@@ -475,7 +475,7 @@ export function Field({ label, hint, labelAccessory, id, hintTone, error, inputR
         aria-invalid={hasError ? true : input["aria-invalid"]}
       />
       {hasError ? (
-        <p id={errorId} className="mt-1 text-xs text-danger">{error}</p>
+        <p id={errorId} role="alert" className="mt-1 text-xs text-danger">{error}</p>
       ) : (
         hint && <p id={hintId} className={`mt-1 text-xs ${hintTone === "danger" ? "text-danger" : "text-fg-tertiary"}`}>{hint}</p>
       )}

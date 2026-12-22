@@ -159,7 +159,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
         </div>
 
         {/* Reserve vertical space unconditionally so the footer doesn't jump. */}
-        <p className="text-xs h-4">
+        <p role="alert" className="text-xs h-4">
           {error && <span className="text-danger">{error}</span>}
         </p>
 

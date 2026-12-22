@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { buttonClasses } from "../Page/buttonClasses";
 import HelpLink from "../Common/HelpLink";
 import { InfoIcon } from "../Common/StatusIcons";
@@ -2196,6 +2197,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           value={stalenessWarningPct}
                           onChange={(e) => setStalenessWarningPct(Number(e.target.value))}
                           onBlur={handleStalenessWarningPctBlur}
+                          {...errorFieldProps(cardAgingError, "card-aging-error")}
                           className="bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
                         />
                         <span className="text-sm text-fg-tertiary">% warning</span>
@@ -2204,7 +2206,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         Warning tint appears when a card has used this percentage of the threshold. Example: 14 days threshold, 50% warning → warning tint after 7 days, stale tint at 14 days. Set 0 to turn the warning tint off.
                       </p>
                     </div>
-                    <p className="text-xs h-4">
+                    <p id="card-aging-error" role="alert" className="text-xs h-4">
                       {cardAgingError && <span className="text-danger">{cardAgingError}</span>}
                     </p>
                   </div>
@@ -2569,7 +2571,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         { value: "admin", label: "Admins only" },
                       ]}
                     />
-                    <p className="text-xs h-4 mt-1">
+                    <p role="alert" className="text-xs h-4 mt-1">
                       {exportRoleError && <span className="text-danger">{exportRoleError}</span>}
                     </p>
                   </DemoInert>
@@ -2592,7 +2594,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       Loading export history…
                     </div>
                   )}
-                  <p className="text-sm h-5 mt-1">
+                  <p role="alert" className="text-sm h-5 mt-1">
                     {exportHistoryError && <span className="text-danger">{exportHistoryError}</span>}
                   </p>
                   {!exportHistoryLoading && !exportHistoryError && exportHistory && exportHistory.length === 0 && (

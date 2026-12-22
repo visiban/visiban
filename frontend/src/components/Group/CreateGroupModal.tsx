@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useCallback, useMemo, useState, useRef } from "react";
 import { createGroup } from "../../api/groups";
 import type { Group } from "../../types";
@@ -151,6 +152,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
                 ref={subgroupInputRef}
                 value={subgroupName}
                 onChange={(e) => { setSubgroupName(e.target.value); setSubgroupError(null); }}
+                {...errorFieldProps(subgroupError, "create-subgroup-error")}
                 onKeyDown={(e) => {
                   // void: handleAddSubgroup already catches its own rejection
                   // and surfaces it via subgroupError.
@@ -169,7 +171,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
               </button>
             </div>
           </div>
-          <p className="text-xs h-4">
+          <p id="create-subgroup-error" role="alert" className="text-xs h-4">
             {subgroupError && <span className="text-danger">{subgroupError}</span>}
           </p>
           {createdSubgroups.length > 0 && (
@@ -223,6 +225,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             autoFocus
             value={name}
             onChange={(e) => { setName(e.target.value); setError(null); }}
+            {...errorFieldProps(error, "create-group-error")}
             onKeyDown={(e) => {
               // void: handleCreate already catches its own rejection and
               // surfaces it via `error`.
@@ -268,7 +271,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
           </div>
         </div>
         {/* Live region stays mounted but takes no room until there is a message. */}
-        <p className={`text-xs ${error ? "" : "-mt-4"}`} role="alert">
+        <p id="create-group-error" className={`text-xs ${error ? "" : "-mt-4"}`} role="alert">
           {error && <span className="text-danger">{error}</span>}
         </p>
       </div>

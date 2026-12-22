@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useState } from "react";
 import { changePassword } from "../../api/auth";
 import type { User } from "../../types";
@@ -65,6 +66,7 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
             type="password"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
+            {...errorFieldProps(error, "fcp-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             required
             autoFocus
@@ -77,6 +79,7 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
             type="password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
+            {...errorFieldProps(error, "fcp-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             required
           />
@@ -88,12 +91,13 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
+            {...errorFieldProps(error, "fcp-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             required
           />
         </div>
 
-        <p className="text-xs h-4">
+        <p id="fcp-error" role="alert" className="text-xs h-4">
           {error && <span className="text-danger">{error}</span>}
         </p>
 

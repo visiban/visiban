@@ -184,7 +184,7 @@ function AddUserModal({ onCreated, onClose }: AddUserModalProps) {
           Force password reset on first login
         </label>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        <p role="alert" className={error ? "text-sm text-danger" : "sr-only"}>{error}</p>
 
         <div className="flex justify-end gap-3 pt-2">
           <Button variant="quiet" onClick={onClose}>Cancel</Button>
@@ -371,7 +371,7 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
               onChange={(checked) => setForm((f) => ({ ...f, single_use: checked }))}
             />
 
-            {createError && <p className="text-sm text-danger">{createError}</p>}
+            <p role="alert" className={createError ? "text-sm text-danger" : "sr-only"}>{createError}</p>
 
             <div className="flex gap-2">
               <Button variant="primary" type="submit" aria-disabled={creating || undefined} aria-busy={creating || undefined} className="aria-disabled:opacity-40">{creating ? "Creating…" : "Create link"}</Button>
@@ -668,7 +668,7 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
           This transfer cannot be undone automatically. The new owner will have full admin access to their transferred boards.
         </p>
 
-        {error && <p className="text-sm text-danger mb-3">{error}</p>}
+        <p role="alert" className={error ? "text-sm text-danger mb-3" : "sr-only"}>{error}</p>
 
         {/* Full screen on a phone: the actions stay pinned while a long board list scrolls. The pinned footer owns the
             home-indicator inset, so it cancels the inset ModalWrapper pads below a `max-sm:inset-0` body (#3217);

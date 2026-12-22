@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useState } from "react";
 import type { BoardColor } from "../../utils/boardColors";
 import { createSwimlane } from "../../api/boards";
@@ -50,6 +51,7 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
+            {...errorFieldProps(error, "add-swimlane-error")}
             // void: handleSave now catches its own rejection and surfaces it via `error`.
             onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) void handleSave(); }}
             placeholder="Swimlane name"
@@ -66,7 +68,7 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
           />
         </div>
-        <p className="text-xs h-4">
+        <p id="add-swimlane-error" role="alert" className="text-xs h-4">
           {error && <span className="text-danger">{error}</span>}
         </p>
         <div>

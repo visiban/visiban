@@ -663,7 +663,7 @@ export default function InviteLinkPanel({
 
       {/* Reserved error slot — always rendered to prevent layout shift.
           h-4 matches text-xs's 1rem line-height so the slot doesn't clip. */}
-      <p className="text-xs h-4">
+      <p role="alert" className="text-xs h-4">
         {createError && <span className="text-danger">{createError}</span>}
       </p>
 

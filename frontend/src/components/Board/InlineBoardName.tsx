@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useEffect, useRef, useState } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -101,6 +102,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
+          {...errorFieldProps(error, "board-name-error")}
           onKeyDown={onKeyDown}
           onBlur={() => void save()}
           aria-label="Board name"
@@ -130,7 +132,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
           </button>
         </>
       )}
-      <span className="absolute left-0 top-full mt-0.5 text-xs h-4 pointer-events-none whitespace-nowrap">
+      <span id="board-name-error" role="alert" className="absolute left-0 top-full mt-0.5 text-xs h-4 pointer-events-none whitespace-nowrap">
         {error && <span className="text-danger">{error}</span>}
       </span>
     </span>

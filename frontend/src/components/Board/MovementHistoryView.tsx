@@ -482,7 +482,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
             </button>
           )}
           {board.capabilities?.movement_export && (
-            <p role="alert" className="w-full text-xs text-danger text-right empty:hidden">{exportError}</p>
+            <p role="alert" className={exportError ? "w-full text-xs text-danger text-right" : "sr-only"}>{exportError}</p>
           )}
         </div>
 

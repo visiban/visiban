@@ -895,7 +895,7 @@ export default function EmailSettingsSection({ currentUser }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-xs h-4">
               {saveError ? (
-                <span className="text-danger">{saveError}</span>
+                <span role="alert" className="text-danger">{saveError}</span>
               ) : saved ? (
                 <span className="text-success">Email settings saved.</span>
               ) : null}
