@@ -598,7 +598,9 @@ valkey:
     # Password auth for the bundled Valkey (#1211). Off by default, so an
     # existing install is unchanged on upgrade; access is then restricted only
     # by NetworkPolicy (networkPolicy.enabled), which also needs a CNI that
-    # enforces it. Recommended on, especially on a shared cluster.
+    # enforces it. With both off, any pod that can reach Valkey can take over
+    # the backend, not just read cached data: turn on at least one (NOTES.txt
+    # warns until you do), and both on a shared cluster.
     #
     # When true, set EXACTLY ONE of password or existingSecret — the render
     # fails on neither or both (there is no auto-generated password: it would
@@ -678,6 +680,7 @@ externalRedis:
 # -- Network policies restrict pod-to-pod traffic to only the paths Visiban
 # needs (ingress→frontend, frontend→backend, backend→postgres/valkey).
 # Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, etc.).
+# Off by default for upgrade compatibility; recommended on. See valkey.auth.
 networkPolicy:
   enabled: false
 

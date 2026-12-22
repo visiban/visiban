@@ -53,6 +53,20 @@ for var in DB_PASSWORD REDIS_PASSWORD; do
     echo "       connection URL it is placed into. Regenerate it with: openssl rand -hex 32"
     exit 1
   fi
+  # The value .env.example ships is public. A first run is refused; a re-run
+  # (this script has rendered nginx/active.conf.template before) only warns,
+  # because an existing database keeps the password it was created with and
+  # refusing would block the upgrade.
+  if [[ "${!var}" == "change-me-in-production" ]]; then
+    if [[ ! -f nginx/active.conf.template ]]; then
+      echo "ERROR: ${var} in .env is still the placeholder from .env.example."
+      echo "       Generate your own with: openssl rand -hex 32"
+      exit 1
+    fi
+    echo "WARNING: ${var} in .env is still the public placeholder from .env.example."
+    echo "         Change it: see 'Replace a placeholder password' in"
+    echo "         docs/administration/compose-operations.md."
+  fi
 done
 
 TLS_MODE="${TLS_MODE:-letsencrypt}"

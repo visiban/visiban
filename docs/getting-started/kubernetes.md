@@ -221,7 +221,7 @@ kubectl exec -n visiban deploy/visiban-backend -- \
 | `valkey.primary.persistence.enabled` | `false` | Keep Valkey's AOF in a PVC across restarts. Not needed: Valkey holds only rebuildable data |
 | `valkey.primary.maxmemory` | `128mb` | Valkey memory ceiling (#1130). Empty means no ceiling |
 | `valkey.primary.maxmemoryPolicy` | `volatile-lru` | Eviction policy applied when `maxmemory` is reached |
-| `valkey.auth.enabled` | `false` | Require a password on the bundled Valkey (#1211). Needs exactly one of the two keys below |
+| `valkey.auth.enabled` | `false` | Require a password on the bundled Valkey (#1211). Needs exactly one of the two keys below. With this and `networkPolicy.enabled` both off, any pod that can reach Valkey can take over the backend: turn on at least one ([why](../administration/helm-operations.md#valkey-password)) |
 | `valkey.auth.password` | `""` | Chart-managed Valkey password, stored in the `<fullname>-valkey-auth` Secret |
 | `valkey.auth.existingSecret` / `valkey.auth.existingSecretPasswordKey` | `""` / `valkey-password` | A Secret you manage instead, and the key holding the password |
 | `externalRedis.url` | `""` | External Valkey (or Redis-compatible) DSN (used when `valkey.enabled: false`) — **must be set** when using an external instance |

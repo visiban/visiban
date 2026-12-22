@@ -182,6 +182,21 @@ docker compose -f docker-compose.prod.yml up -d
 
 <a id="troubleshooting_1"></a>
 
+### Replace a placeholder password
+
+`init-prod.sh` warns when `REDIS_PASSWORD` or `DB_PASSWORD` in `.env` is still the placeholder from `.env.example` (since 1.3; a first install is refused instead). The placeholder is public, so replace it. Generate each value with `openssl rand -hex 32`.
+
+- **`REDIS_PASSWORD`:** set the new value in `.env` and run `./init-prod.sh` again. Compose recreates Valkey and every service that uses it. Boards reconnect on their own.
+- **`DB_PASSWORD`:** PostgreSQL keeps the password its volume was created with, so change it there first, then in `.env`:
+
+    ```bash
+    docker compose -f docker-compose.prod.yml exec db psql -U visiban -d visiban -c '\password visiban'
+    # Set DB_PASSWORD in .env to the same value, then:
+    ./init-prod.sh
+    ```
+
+    The backend cannot connect to the database between the two steps.
+
 ## When production misbehaves
 
 **`certbot: error: Could not bind to port 80`:** Something else is using port 80. Stop it, then re-run the init script:

@@ -710,6 +710,8 @@ lint-selftests-alpine:
         # dumps exit non-zero and keep nothing; retention; restore refusals.
         apk add --no-cache gzip tar coreutils findutils >/dev/null 2>&1 || true
         bash scripts/tests/backup-restore.test.sh
+        # init-prod.sh's .env checks and rendered nginx config, docker stubbed (#3346).
+        bash scripts/tests/init-prod.test.sh
         bash scripts/render-nginx-hsts.sh --self-test
         bash scripts/render-nginx-hsts.sh --check nginx/app.conf.template
         # SPA cache policy (#1633): a missing /assets/* must 404, never fall back to index.html.

@@ -91,6 +91,26 @@ WARNING: Placeholder values still in use:
   OAuth redirects, CSRF, and CORS will misbehave. Set them to your real domain.
 {{- end }}
 
+{{- if and (include "visiban.valkeyEnabled" .) (not (include "visiban.valkeyAuthEnabled" .)) }}
+{{- if .Values.networkPolicy.enabled }}
+
+NOTE: The bundled Valkey has no password (valkey.auth.enabled=false). Only the
+  NetworkPolicy protects it, and only if your cluster's CNI enforces
+  NetworkPolicy. Set a password as well; see "Valkey password" in
+  docs/administration/helm-operations.md.
+{{- else }}
+
+WARNING: The bundled Valkey is unprotected: valkey.auth.enabled=false and
+  networkPolicy.enabled=false. The backend trusts what it reads from Valkey, so
+  any pod in this cluster that can reach it can take over the backend, with its
+  database and secrets, not just read cached data. Turn on at least one, and
+  both on a shared cluster:
+    --set valkey.auth.enabled=true --set valkey.auth.existingSecret=<your-secret>
+    --set networkPolicy.enabled=true   (needs a CNI that enforces NetworkPolicy)
+  See "Valkey password" in docs/administration/helm-operations.md.
+{{- end }}
+{{- end }}
+
 {{- $unsafeHosts := include "visiban.unsafeAllowedHosts" . }}
 {{- if and $unsafeHosts .Values.backend.settings.allowUnsafeHosts }}
 

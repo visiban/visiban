@@ -105,6 +105,11 @@ postgresql:
 
 valkey:
   enabled: true
+  # Recommended as well as the NetworkPolicy below: a password. It needs a
+  # Secret, so it cannot be turned on here.
+  #   auth:
+  #     enabled: true
+  #     existingSecret: visiban-valkey
 
 # ON in production. Requires a CNI that ENFORCES NetworkPolicy — Calico, Cilium,
 # or a managed equivalent. kind's default kindnetd admits these objects and

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# init-prod.sh: the .env checks and the nginx config it renders (#3346, #3347).
+#
+# Runs the real script in a scratch directory with `docker` stubbed, so nothing
+# boots. scripts/prod-compose-drill.sh covers the real boot.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+PASS=0 FAIL=0
+
+ok()  { PASS=$((PASS + 1)); echo "  ok: $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "  FAIL: $1" >&2; }
+has() { if grep -qF -- "$2" "$3"; then ok "$1"; else bad "$1 (no '$2')"; sed 's/^/      /' "$3" >&2; fi; }
+hasnt() { if grep -qF -- "$2" "$3"; then bad "$1 (found '$2')"; else ok "$1"; fi; }
+
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nexit 0\n' > "$WORK/bin/docker"
+chmod +x "$WORK/bin/docker"
+
+# fixture <name> [ENV_LINE...]: a checkout with an .env; sets $D.
+fixture() {
+  D="$WORK/$1"; shift
+  mkdir -p "$D/nginx" "$D/scripts"
+  cp "$ROOT/init-prod.sh" "$D/"
+  cp "$ROOT"/nginx/*.conf.template "$D/nginx/"
+  rm -f "$D/nginx/active.conf.template"
+  cp "$ROOT/scripts/render-nginx-hsts.sh" "$D/scripts/"
+  printf '%s\n' DOMAIN=boards.example.com APP_VERSION=v0.0.0 \
+    DB_PASSWORD=aaaa REDIS_PASSWORD=bbbb TLS_MODE=none "$@" > "$D/.env"
+}
+
+# run: init-prod.sh in $D with a clean environment; sets RC, output in $D/out.
+run() {
+  (cd "$D" && env -i PATH="$WORK/bin:$PATH" HOME="$WORK" bash ./init-prod.sh) > "$D/out" 2>&1
+  RC=$?
+}
+expect_rc() { if [ "$RC" -eq "$2" ]; then ok "$1"; else bad "$1 (exit $RC, want $2)"; sed 's/^/      /' "$D/out" >&2; fi; }
+
+echo "placeholder passwords (#3346)"
+for var in REDIS_PASSWORD DB_PASSWORD; do
+  fixture "first-$var" "$var=change-me-in-production"
+  run
+  expect_rc "$var placeholder is refused on a first install" 1
+  has "$var refusal names the variable" "ERROR: $var in .env is still the placeholder" "$D/out"
+  if [ -e "$D/nginx/active.conf.template" ]; then bad "$var refusal came after rendering"; else ok "$var refused before anything is rendered"; fi
+
+  fixture "rerun-$var" "$var=change-me-in-production"
+  : > "$D/nginx/active.conf.template"
+  run
+  expect_rc "$var placeholder does not block an existing install" 0
+  has "$var placeholder warns on an existing install" "WARNING: $var in .env is still the public placeholder" "$D/out"
+done
+fixture real-passwords
+run
+expect_rc "real passwords pass" 0
+hasnt "real passwords are not called placeholders" "placeholder" "$D/out"
+has ".env.example still ships the value init-prod.sh refuses" "REDIS_PASSWORD=change-me-in-production" "$ROOT/.env.example"
+
+echo
+echo "init-prod: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

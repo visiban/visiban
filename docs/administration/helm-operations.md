@@ -143,7 +143,10 @@ With `valkey.enabled: true` (the default), the chart runs Valkey itself.
 
 ### Valkey password
 
-**Turn on Valkey auth on a shared cluster.** By default the bundled Valkey has no password.
+!!! danger "An unprotected Valkey exposes the whole backend"
+    The backend trusts what it reads from Valkey. If `valkey.auth.enabled` and `networkPolicy.enabled` are both off (the chart defaults), any pod in the cluster that can reach the Valkey Service can take over the backend, including its database access and secrets, not just read cached data. Turn on at least one of the two, and both on a shared cluster. Since 1.3 the notes printed by `helm install` and `helm upgrade` warn until you do.
+
+**Turn on Valkey auth.** By default the bundled Valkey has no password, so that upgrading an existing install changes nothing.
 
 **Why it matters:** The only thing restricting access is the [network policies](#network-policies) below. Those are off by default, and only a CNI that implements them enforces them. (`docker-compose.prod.yml` always runs Valkey with a password.)
 
