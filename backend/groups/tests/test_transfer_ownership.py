@@ -156,14 +156,21 @@ class TransferOwnershipTests(TestCase):
         self.assertEqual(data_arg["owner"]["id"], self.admin_member.id)
 
     @patch("boards.broadcast.broadcast_board_event")
-    def test_no_broadcast_on_failed_transfer(self, mock_broadcast):
-        """No broadcast when the transfer is rejected (wrong confirmation)."""
+    @patch("groups.broadcast.broadcast_group_event")
+    def test_no_broadcast_on_failed_transfer(self, mock_group, mock_board):
+        """No broadcast on either channel when the transfer is rejected."""
         self.client.force_authenticate(self.owner)
-        self.client.post(self.url, {
-            "new_owner_id": self.admin_member.id,
-            "confirmation": "wrong",
-        })
-        mock_broadcast.assert_not_called()
+        rejected = {
+            "wrong confirmation": {"new_owner_id": self.admin_member.id, "confirmation": "wrong"},
+            # Refused by the service, inside the view's transaction.
+            "not a member": {"new_owner_id": 999999, "confirmation": self.group.name},
+        }
+        for label, body in rejected.items():
+            with self.subTest(label), self.captureOnCommitCallbacks(execute=True):
+                r = self.client.post(self.url, body)
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        mock_group.assert_not_called()
+        mock_board.assert_not_called()
 
 
 class TransferOwnershipNonObjectBodyTests(TestCase):
