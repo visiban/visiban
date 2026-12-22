@@ -320,15 +320,17 @@ class ChildrenChangedPingTests(_RollupFixture, TestCase):
 
     def test_parent_tier_writes_never_ping_children_changed(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(f"/api/v1/boards/{self.pboard.pk}/cards/{self.parent.pk}/block/", {"reason": "r"}, format="json")
+            res = self.client.post(f"/api/v1/boards/{self.pboard.pk}/cards/{self.parent.pk}/block/", {"reason": "r"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._pings(), [])
 
     def test_unlinked_child_board_card_pings_nothing(self):
         loose = _make_card(self.col_c, self.lane_c, title="loose")
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(f"{self.cbase}{loose.pk}/move/", {
+            res = self.client.post(f"{self.cbase}{loose.pk}/move/", {
                 "column_id": self.col_doing.pk, "swimlane_id": self.lane_c.pk, "position": 0,
             }, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._pings(), [])
 
     def test_ping_is_deferred_and_rolls_back(self):
@@ -379,15 +381,18 @@ class ContainerRenameTests(_RollupFixture, TestCase):
 
     def test_unchanged_name_and_child_tier_renames_ping_nothing(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"/api/v1/boards/{self.pboard.pk}/", {"name": self.pboard.name, "description": "d"}, format="json")
+            res = self.client.patch(f"/api/v1/boards/{self.pboard.pk}/", {"name": self.pboard.name, "description": "d"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"/api/v1/boards/{self.cboard.pk}/", {"name": "Delivery 2"}, format="json")
+            res = self.client.patch(f"/api/v1/boards/{self.cboard.pk}/", {"name": "Delivery 2"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._pings(), [])
 
     def test_other_column_rename_pings_nothing(self):
         col2 = _make_column(self.pboard, name="Elsewhere", order=3)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"/api/v1/boards/{self.pboard.pk}/columns/{col2.pk}/", {"name": "x"}, format="json")
+            res = self.client.patch(f"/api/v1/boards/{self.pboard.pk}/columns/{col2.pk}/", {"name": "x"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._pings(), [])
 
     def test_above_the_cap_one_reload_ping_per_board(self):

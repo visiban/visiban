@@ -112,7 +112,8 @@ class GateMovedWithAColumnTests(_GateTimelineBase):
     def test_counts_gate_excludes_movement_linked_rows_when_gate_is_filtered_out(self):
         # With `gate` absent from event_types the count comes from its own query,
         # not the page's total, so it must itself skip movement-linked rows.
-        self.move(self.stage, gates_passed=2)
+        res = self.move(self.stage, gates_passed=2)
+        self.assertEqual(res.status_code, 200)
         body = self.get({"include_counts": "true", "event_types": "field"})
         self.assertEqual(body["counts"]["gate"], 0)
         unfiltered = self.get({"include_counts": "true"})
@@ -129,8 +130,10 @@ class GateMovedWithAColumnTests(_GateTimelineBase):
 class GateFilterAndCountTests(_GateTimelineBase):
     def setUp(self):
         super().setUp()
-        self.move(self.stage)
-        self.move(self.stage, gates_passed=1)
+        res = self.move(self.stage)
+        self.assertEqual(res.status_code, 200)
+        res = self.move(self.stage, gates_passed=1)
+        self.assertEqual(res.status_code, 200)
         CardActivity.objects.create(
             card=self.card, event_type=CardActivity.EventType.PRIORITY_CHANGE,
             from_value="low", to_value="high", actor=self.user,

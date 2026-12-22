@@ -90,9 +90,9 @@ for (const [width, height] of [[390, 844], [320, 640], [768, 1024], [1280, 800]]
     const menu = page.getByRole('menu', { name: /^Card actions:/ })
     await expect(menu).toBeVisible()
     const writeItems = menu.getByRole('menuitem', { name: /Move|Assign|Priority|Block|Archive|Delete/ })
+    expect(await writeItems.count()).toBeGreaterThan(0)
     for (const item of await writeItems.all()) await expect(item).toHaveAttribute('aria-disabled', 'true')
-    const archive = menu.getByRole('menuitem', { name: 'Archive card' })
-    if (await archive.count()) await archive.click({ force: true })
+    await menu.getByRole('menuitem', { name: 'Archive card' }).click({ force: true })
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
 

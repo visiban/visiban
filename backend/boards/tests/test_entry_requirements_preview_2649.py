@@ -54,7 +54,8 @@ class PreviewTests(_Fixture):
         })
 
     def test_saves_nothing(self):
-        self._preview(self.admin, self._body())
+        res = self._preview(self.admin, self._body())
+        self.assertEqual(res.status_code, 200)
         self.assertFalse(ColumnEntryRequirement.objects.exists())
         self.dst.refresh_from_db()
         self.assertIsNone(self.dst.entry_enforcement)

@@ -2755,11 +2755,11 @@ describe('GroupDetail', () => {
       })
     })
 
-    it('refetches the group on group.label.* events (#998)', async () => {
+    it.each(['group.label.created', 'group.label.updated', 'group.label.deleted'])('refetches the group on %s (#998)', async (event) => {
       await loadGroup()
       const before = mockGetGroup.mock.calls.length
       act(() => {
-        capturedOnEvent?.({ event: 'group.label.created', data: { id: 7, name: 'Urgent', color: '#f00' } } as BoardEvent)
+        capturedOnEvent?.({ event, data: { id: 7, name: 'Urgent', color: '#f00' } } as BoardEvent)
       })
       await waitFor(() => {
         expect(mockGetGroup.mock.calls.length).toBe(before + 1)

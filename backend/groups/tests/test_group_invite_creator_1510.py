@@ -64,7 +64,8 @@ class PatchDeactivationRevokesLinksTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self._patch(is_active=False)
+            resp = self._patch(is_active=False)
+            self.assertEqual(resp.status_code, 200)
         mock_bc.assert_called_once_with(
             self.group.pk, "invite_link.revoked", {"id": self.group_link.pk},
         )
@@ -180,10 +181,11 @@ class FlagClearRevokesLinksTests(TestCase):
         )
 
     def test_unrelated_patch_revokes_nothing(self):
-        self.client.patch(
+        res = self.client.patch(
             f"/api/v1/admin/users/{self.user.pk}/",
             {"has_completed_tour": True}, format="json",
         )
+        self.assertEqual(res.status_code, 200)
         self.l1.refresh_from_db()
         self.assertTrue(self.l1.is_active)
 
@@ -284,7 +286,8 @@ class AdminDemotionRevokesLinksTests(TestCase):
     def test_demotion_leaves_consumed_single_use_link_alone(self):
         used, _ = GroupInviteLink.generate(self.group, self.creator, single_use=True)
         GroupInviteLink.objects.filter(pk=used.pk).update(used_at=timezone.now())
-        self.client.patch(self._member_url(), {"role": "member"}, format="json")
+        res = self.client.patch(self._member_url(), {"role": "member"}, format="json")
+        self.assertEqual(res.status_code, 200)
         used.refresh_from_db()
         self.assertTrue(used.is_active)
         self.assertEqual(used.status, "used")
@@ -308,7 +311,8 @@ class AdminDemotionRevokesLinksTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self.client.patch(self._member_url(), {"role": "member"}, format="json")
+            res = self.client.patch(self._member_url(), {"role": "member"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertFalse(
             [c for c in mock_bc.call_args_list if c.args[1] == "invite_link.revoked"]
         )

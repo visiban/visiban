@@ -75,6 +75,7 @@ test.describe('touch at 390px', () => {
     const mine = await box(page.getByRole('region', { name: 'My cards' }))
     expect(mine.y).toBeLessThan((await box(page.getByRole('region', { name: 'All boards' }))).y)
     const jump = page.getByRole('region', { name: 'Jump back in' })
-    if (await jump.count()) expect((await box(jump)).y).toBeLessThan(mine.y)
+    await expect(jump).toBeVisible()
+    expect((await box(jump)).y).toBeLessThan(mine.y)
   })
 })

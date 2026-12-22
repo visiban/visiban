@@ -283,7 +283,8 @@ class FieldSetExposureTests(FieldSetTestBase):
 
     def test_public_board_payload_has_no_sets(self):
         # The public board exposes no custom fields, so it exposes no sets.
-        self._create(field_ids=[self.f1.id])
+        res = self._create(field_ids=[self.f1.id])
+        self.assertEqual(res.status_code, 201)
         self.assertNotIn("custom_field_sets", PublicBoardSerializer.Meta.fields)
         self.assertNotIn("field_sets", PublicBoardSerializer.Meta.fields)
 

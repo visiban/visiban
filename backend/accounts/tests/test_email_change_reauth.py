@@ -413,7 +413,8 @@ class PreviousAddressNoticeTests(TestCase):
         with patch(
             "django.core.mail.EmailMessage.send", side_effect=OSError("relay down")
         ), self.assertLogs("accounts.email_change", level="WARNING") as logs:
-            self._change(NEW)
+            resp = self._change(NEW)
+            self.assertEqual(resp.status_code, 200)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, NEW)
         joined = "\n".join(logs.output)
