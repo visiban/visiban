@@ -18,6 +18,7 @@ from rest_framework.test import APIClient
 from accounts.authentication import SCOPE_READ
 from accounts.models import PersonalAccessToken, User
 from boards.models import Board, BoardMembership, Card, CardMovement, CardRelation, Column, Swimlane
+from boards.card_signals import signal_today
 from boards.views.card_query import MY_CARDS_LIMIT
 
 URL = "/api/v1/cards/mine/"
@@ -59,7 +60,7 @@ class MyCardsScopeTests(TestCase):
         row = r.data["results"][0]
         self.assertEqual(row, {
             "id": card.pk, "uid": card.uid, "title": "Mine", "priority": card.priority,
-            "due_date": "2030-01-02", "is_stale": False, "is_blocked": False,
+            "due_date": "2030-01-02", "is_stale": False, "is_blocked": False, "blocked_until": None, "is_waiting": False,
             "board": {"id": self.board.pk, "uid": self.board.uid, "name": "Design"},
             "column": {"id": self.todo.pk, "name": "To do"},
         })
@@ -225,6 +226,23 @@ class MyCardsSignalParityTests(TestCase):
         mine, query = self._both(card)
         self.assertTrue(mine["is_blocked"])
         self.assertEqual(mine["is_blocked"], query["is_blocked"])
+
+    def test_is_waiting_follows_the_one_rule(self):
+        today = signal_today()
+        future = today + datetime.timedelta(days=5)
+        waiting = _card(self.board, self.todo, self.lane, self.sam, title="W", blocked_at=timezone.now(), blocked_until=future)
+        both = _card(self.board, self.todo, self.lane, self.sam, title="B", blocked_at=timezone.now(), blocked_until=future)
+        blocker = _card(self.board, self.todo, self.lane, None, title="Blocker")
+        CardRelation.objects.create(from_card=blocker, to_card=both, relation_type=CardRelation.Type.BLOCKS)
+        expired = _card(self.board, self.todo, self.lane, self.sam, title="E", blocked_at=timezone.now(), blocked_until=today)
+        plain = _card(self.board, self.todo, self.lane, self.sam, title="P", blocked_at=timezone.now())
+        rows = {r["id"]: r for r in self.client.get(URL).data["results"]}
+        self.assertTrue(rows[waiting.pk]["is_waiting"])
+        self.assertTrue(rows[waiting.pk]["is_blocked"])
+        self.assertFalse(rows[both.pk]["is_waiting"])  # a relation also blocks it
+        self.assertTrue(rows[both.pk]["is_blocked"])
+        self.assertFalse(rows[expired.pk]["is_waiting"])  # the wait ended today
+        self.assertFalse(rows[plain.pk]["is_waiting"])
 
 
 class MyCardsAbsentInputGuardTests(TestCase):

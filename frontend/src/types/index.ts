@@ -78,6 +78,8 @@ export interface MyCardRow {
   is_blocked: boolean;
   /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
   blocked_until?: string | null;
+  /** Since 1.3 (#1842): waiting for the date and no blocking relation also blocks the card. Optional so older fixtures type-check. */
+  is_waiting?: boolean;
   board: { id: number; uid: string; name: string };
   column: { id: number; name: string };
 }
@@ -98,7 +100,6 @@ export interface NeedsReassignmentAssignResult {
   code: NeedsReassignmentSkipCode | null;
 }
 
-/** Public pre-login instance config from GET /api/v1/auth/site-config/. */
 /** A scheduled maintenance window (#1128), upcoming or active. */
 export interface MaintenanceWindow {
   /** When writes stop, ISO 8601 UTC. */
@@ -107,6 +108,7 @@ export interface MaintenanceWindow {
   expected_end_at: string | null;
 }
 
+/** Public pre-login instance config from GET /api/v1/auth/site-config/. */
 export interface SiteConfig {
   registration_open: boolean;
   registration_mode: "open" | "invite_only" | "closed";

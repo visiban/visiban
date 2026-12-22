@@ -1094,6 +1094,9 @@ class AutoHealthBoardFieldsMixin(serializers.Serializer):
             "Auto health threshold (#2245): an ABSOLUTE count of flagged cards "
             "in one lane, not a share of its open cards. A lane with at least 1 "
             "flagged card is at_risk; with at least this many, off_track. "
+            "A manually blocked card waiting until a date is not flagged for "
+            "that block until the date, unless an active blocking relation "
+            "also blocks it. "
             "Default 3, minimum 1. Written by board admins."
         ),
     )
@@ -4776,8 +4779,16 @@ class MyCardRowSerializer(serializers.Serializer):
         read_only=True, allow_null=True,
         help_text="The manual block's \"Waiting until\" date, or null (#1842). A waiting card is not stale.",
     )
+    is_waiting = serializers.SerializerMethodField(
+        help_text="True while the card's manual block waits for its date and no active blocking relation also blocks it (#1842). Such a card is not stale.",
+    )
     board = MyCardBoardSerializer(read_only=True)
     column = MyCardColumnSerializer(read_only=True)
+
+    def get_is_waiting(self, obj) -> bool:
+        # The one waiting rule, less relation blocks: the date says nothing about
+        # a blocking card, so that card is not waiting (card_signals.actionable_blocked_q).
+        return is_waiting(obj.blocked_at, obj.blocked_until, signal_today()) and _blocker_count(obj) == 0
 
     def get_is_stale(self, obj) -> bool:
         return _row_is_stale(obj)

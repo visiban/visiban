@@ -888,9 +888,9 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     {openControl}
                     {!phone && bar}
                     {phone && blocked ? (
-                      <span className="shrink-0 text-xs font-semibold text-danger"><span aria-hidden="true">⊘ </span>{rollup.blocked}<span className="sr-only"> blocked</span></span>
+                      <span className={`shrink-0 text-xs font-semibold ${needsAttention ? "text-danger" : "text-fg-secondary"}`}><span aria-hidden="true">⊘ </span>{rollup.blocked}<span className="sr-only"> blocked</span></span>
                     ) : (
-                      <span className={`shrink-0 text-xs ${blocked ? "text-danger font-semibold" : "text-fg-secondary"}`}>{compactRowLabel(row)}</span>
+                      <span className={`shrink-0 text-xs ${needsAttention ? "text-danger font-semibold" : blocked ? "text-fg-secondary font-semibold" : "text-fg-secondary"}`}>{compactRowLabel(row)}</span>
                     )}
                   </div>
                 ) : phone ? (
@@ -1152,7 +1152,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                   </button>
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2 text-xs">
-                  <span className={lane.blocked > 0 ? "text-danger-on-tint font-semibold" : "text-fg-secondary"}>{laneBlockedLabel(lane)}</span>
+                  <span className={lane.blocked - (lane.waiting ?? 0) > 0 ? "text-danger-on-tint font-semibold" : lane.blocked > 0 ? "text-fg-secondary font-semibold" : "text-fg-secondary"}>{laneBlockedLabel(lane)}</span>
                   {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-fg-secondary"><LockIcon size={12} />{phoneHiddenLabel(lane.hidden)}</span>}
                   {idle && <span className="text-warning-on-tint font-semibold">{idle}</span>}
                 </div>
@@ -1184,7 +1184,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 <b className="font-semibold text-fg">{total.active}</b>{total.rest}
                 {lane.blocked === 0 && <> · {laneBlockedLabel(lane)}</>}
               </span>
-              {lane.blocked > 0 && <span className="text-xs text-danger font-semibold"><span aria-hidden="true">⊘</span> {laneBlockedLabel(lane)}</span>}
+              {lane.blocked > 0 && <span className={`text-xs font-semibold ${lane.blocked - (lane.waiting ?? 0) > 0 ? "text-danger" : "text-fg-secondary"}`}><span aria-hidden="true">⊘</span> {laneBlockedLabel(lane)}</span>}
               {idle && <span className="text-xs text-warning font-semibold">{idle}</span>}
               {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-xs text-fg-secondary"><LockIcon size={12} />+{lane.hidden} on a board you can&apos;t open</span>}
               {/* A collapsed band is its name and totals only (canvas 6a); the actions return with the lane, at the

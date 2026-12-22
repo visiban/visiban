@@ -204,6 +204,16 @@ describe('ChildrenModeView', () => {
     r.unmount()
   })
 
+  it('is neutral in the lane band and the one-line row when every blocked child waits (#1842)', async () => {
+    const waitingRollup = { visible: true as const, total: 3, done: 0, doing: 1, todo: 1, blocked: 2, waiting: 2, last_moved_at: null }
+    getChildrenView.mockResolvedValueOnce(view({ lanes: [lane({ blocked: 2, waiting: 2 })], rows: [row({ rollup: waitingRollup })] }))
+    render(<ChildrenModeView boardId={4} laneId={null} options={DEFAULT_CHILDREN_OPTIONS} onOptionsChange={vi.fn()} onOpenParent={vi.fn()} />)
+    const region = await screen.findByRole('region', { name: 'Acme Corp lane' })
+    expect(region.querySelector('.text-danger:not([data-segment]), .text-danger-on-tint, .border-l-danger')).toBeNull()
+    const label = screen.getByText(/blocked.*2 waiting|All blocked/)
+    expect(label).toHaveClass('text-fg-secondary')
+  })
+
   it('draws bands, rows, planned fold, locked row, lane fold and paging, with ARIA names', async () => {
     getChildrenView.mockResolvedValue(view())
     const onOptions = vi.fn()

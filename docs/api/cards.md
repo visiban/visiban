@@ -120,6 +120,7 @@ client shows "50 of 63" when `count` exceeds `results.length`. There is no `next
       "is_stale": false,
       "is_blocked": true,
       "blocked_until": "2027-01-15",
+      "is_waiting": true,
       "board": { "id": 4, "uid": "b81f0c3a95d2e617", "name": "Website relaunch" },
       "column": { "id": 17, "name": "In review" }
     },
@@ -132,6 +133,7 @@ client shows "50 of 63" when `count` exceeds `results.length`. There is no `next
       "is_stale": true,
       "is_blocked": false,
       "blocked_until": null,
+      "is_waiting": false,
       "board": { "id": 9, "uid": "e4a7c2105b8d9f31", "name": "Support" },
       "column": { "id": 52, "name": "Doing" }
     }
@@ -151,6 +153,7 @@ client shows "50 of 63" when `count` exceeds `results.length`. There is no `next
 | `is_stale` | boolean | The card has sat in its column past the board's staleness threshold, as on every other card surface |
 | `is_blocked` | boolean | The card is blocked, as on every other card surface |
 | `blocked_until` | string \| null | The manual block's [waiting date](#waiting-until-since-13) as `YYYY-MM-DD`, or `null` (#1842). Before that date `is_stale` is `false` |
+| `is_waiting` | boolean | *Added in 1.3* (#1842). `true` while the manual block waits for `blocked_until` and no active `blocks` relation also blocks the card; `is_blocked` stays `true`. A client shows "Waiting" instead of "Blocked" for such a row |
 | `board` | object | `{id, uid, name}` of the card's board |
 | `column` | object | `{id, name}` of the card's current column |
 
