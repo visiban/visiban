@@ -1646,8 +1646,9 @@ one. The rules:
   cannot open both answer the same `404`.
 - **Moves.** A card moved to another board in the Django admin loses its links.
   Deleting either card deletes the link.
-- Links are not exported or imported, and the [public share link](boards.md)
-  shows none of this.
+- Links are not exported or imported with a single board; a [group export](groups.md#group-export)
+  is the exception and carries the links between the boards it holds. The
+  [public share link](boards.md) shows none of this.
 - **Rate limit.** The four link writes below (link, Add child, child-side
   unlink, parent-side unlink) share a per-user limit, the `card_link_write` throttle
   scope (default 300 per hour, `CARD_LINK_THROTTLE_WRITE_RATE`), on top of the

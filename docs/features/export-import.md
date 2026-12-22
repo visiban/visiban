@@ -64,10 +64,10 @@ In the API:
 
 **What is left out:**
 
-- boards in subgroups: export each subgroup on its own;
+- boards in subgroups: export each subgroup on its own (an export that includes subgroups is tracked in #3440);
 - boards you can't see, which are not mentioned anywhere, and boards whose export restriction stops you. Links to a board that is left out are left out too;
-- files: cards show "File not included". Use [Export with files](#export-with-files) for a single board;
-- members, the group's own settings (role defaults, shared labels, health status, parent group) and the record of removed links. The importer owns the new group and adds people to it.
+- files: cards show "File not included". Use [Export with files](#export-with-files) for a single board (a group export with files is tracked in #3438);
+- members, the group's own settings (role defaults, shared labels, health status, parent group) and the record of removed links. The importer owns the new group and adds people to it (importing with members, or into an existing group, is tracked in #3439). A large group can take close to the time limit to export; speeding up the shared per-card read is tracked in #3443.
 
 **Who can use it:** any member of the group can export; any signed-in user can import, as for creating a group. Importing never changes an existing group or board. If one board in the file can't be imported, nothing is.
 

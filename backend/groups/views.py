@@ -29,7 +29,7 @@ from visiban.request_shape import (
 from visiban.parsers import LimitedMultiPartParser
 from visiban.utils import get_client_ip
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle
 
 from visiban.cache_outage import FailOpenUserRateThrottle
 from rest_framework.views import APIView
@@ -851,7 +851,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             "Since 1.3. Every board directly in the group that the caller may export (each board's own export "
             "restriction applies), with the parent/child card links and default child boards between them. "
             "Boards in subgroups are not included. Any group member may call it. With estimate=true, returns "
-            "which boards an export would include instead of the file; that is not rate limited or logged."
+            "which boards an export would include instead of the file; that is not counted against the export limit and not logged."
         ),
         parameters=[OpenApiParameter(
             "estimate", bool, description="Return the boards an export would include, not the file.",

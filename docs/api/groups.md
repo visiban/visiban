@@ -393,7 +393,7 @@ The `403` and `409` bodies listed with a `code` are `{"detail": "...", "code": "
 
 **Permission:** group member (any role, inherited included). A group you can't see answers `404`; a group you see only as an ancestor of yours (navigation-only) answers `403`. Each board must also pass its own export restriction (`export_min_role`). A board that does not is left out, with every link to it.
 
-**Rate limit:** throttle scope `board_export`, the same counter as a [board export](boards.md#export-import) (20/hour per user), so a group export counts once however many boards it holds. `?estimate=true` is not counted against it; it is held to the default per-user rate limit instead. Exceeding either returns `429` (no `code`). If the cache is unreachable the limit is lifted rather than answered with an error. Exceeding it returns `429` (no `code`).
+**Rate limit:** throttle scope `board_export`, the same counter as a [board export](boards.md#export-import) (20/hour per user), so a group export counts once however many boards it holds. `?estimate=true` is not counted against it; it is held to the default per-user rate limit instead. Exceeding either returns `429` (no `code`). If the cache is unreachable the limit is lifted rather than answered with an error.
 
 | Parameter | Type | Description |
 |---|---|---|

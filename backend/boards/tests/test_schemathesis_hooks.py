@@ -709,6 +709,7 @@ class MapPathParametersTests(TestCase):
             ("/api/v1/groups/{id}/members/{user_id}/", {"id": "g", "user_id": "u"}, {"id": 9, "user_id": 5}),
             ("/api/v1/groups/{id}/transfer-ownership/", {"id": "g"}, {"id": 9}),
             ("/api/v1/groups/{id}/invite-links/send/", {"id": "g"}, {"id": 9}),
+            ("/api/v1/groups/{id}/export/", {"id": "g"}, {"id": 9}),
         ):
             with self.subTest(path=path):
                 result = _hooks().map_path_parameters(_fake_context(path), params)

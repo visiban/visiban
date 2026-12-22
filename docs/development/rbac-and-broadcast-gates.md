@@ -103,7 +103,7 @@ Current entries:
 
 - **`NO_BROADCAST_BY_DESIGN`:** invite-link creation, which has no event type because a group-channel frame reaches every subscriber and the payload carries the raw token.
 - **`LOOP_FANOUT_BY_DESIGN`:** loops that iterate channels or distinct rows, each frame carrying that row's own payload: admin bulk delete, the blocked-peer fan-out, relation changes, the post-commit membership eviction, the invite-link and share-link revocations, and the column-delete swimlane prune (one `swimlane.updated` per swimlane whose counted columns lost the column, #1150).
-- **`AGENT_REVIEWED`:** `import_board`, whose dispatch through a local variable the call graph can't follow. It was reviewed by hand, not by an agent run. `AGENT_REVIEWED_GUARDS` in this script (same link format and walker as the rbac script's) re-checks that the handler still references `_import_json` and `_import_csv` and that each still reaches `transaction.on_commit` (the JSON importer through `_finish_json_board`, which the group import shares), so deleting the deferral fails the run.
+- **`AGENT_REVIEWED`:** `import_board`, whose dispatch through a local variable the call graph can't follow (reviewed by hand, not by an agent run), and `import_group` (#2972), whose call into the bundle importer is a lazy import in the method (reviewed by the `broadcast-check` agent). `AGENT_REVIEWED_GUARDS` in this script (same link format and walker as the rbac script's) re-checks that the handler still references `_import_json` and `_import_csv` and that each still reaches `transaction.on_commit` (the JSON importer through `_finish_json_board`, which the group import shares), so deleting the deferral fails the run.
 
 ## What `rbac-coverage` checks
 

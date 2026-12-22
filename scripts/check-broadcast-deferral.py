@@ -569,7 +569,7 @@ AGENT_REVIEWED: dict[str, str] = {
         "transaction.on_commit), and the group itself is announced by "
         "GroupViewSet.perform_create through _create_imported_group. Finishing "
         "each board comes after the links are written, so a rolled-back import "
-        "sends nothing. Reviewed by hand, not by a broadcast-check agent run; "
+        "sends nothing. Reviewed by the broadcast-check agent for #2972; "
         "AGENT_REVIEWED_GUARDS below re-checks both calls."
     ),
 }

@@ -212,7 +212,7 @@ export const getGroupHealthHistory = (id: number) =>
 // Export and import a group as one file (#2972)
 // ------------------------------------------------------------------
 
-/** Which boards an export would include. Not rate limited, reads no board content. */
+/** Which boards an export would include. Not counted against the export limit (the default per-user rate limit still applies), reads no board content. */
 export const getGroupExportEstimate = (id: number, signal?: AbortSignal) =>
   client
     .get<GroupExportEstimate>(`/api/v1/groups/${id}/export/`, { params: { estimate: true }, signal })

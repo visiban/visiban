@@ -425,15 +425,18 @@ class CapTests(_Group):
             self.assertIn('"Initiatives": ', self._refused(self.client.get(self._url()), "export_too_large"))
 
     def test_the_username_cap_counts_distinct_names_across_boards(self):
+        # Two names on board 0 and a third on board 1 (plus a case variant of the first): the cap
+        # only trips if the names are tallied across boards, since no board holds three alone.
         data = _fixture()
-        for i, board in enumerate(data["boards"]):
-            board["cards"][0]["assignee"] = f"person{i}"
+        data["boards"][0]["cards"][0]["assignee"] = "person0"
+        data["boards"][0]["swimlanes"][0]["default_team"] = ["person0", "person1"]
+        data["boards"][1]["cards"][0]["assignee"] = "person2"
         data["boards"][1]["cards"][1]["assignee"] = "PERSON0"
         with mock.patch.object(ie, "_IMPORT_MAX_USERNAMES", 2):
-            self.assertEqual(_post(self.client, data).status_code, 201)
-        with mock.patch.object(ie, "_IMPORT_MAX_USERNAMES", 1):
             detail = self._refused(_post(self.client, data), C.LIMIT_EXCEEDED)
-        self.assertEqual(detail, "Board at index 1: Import references more than 1 distinct usernames.")
+        self.assertEqual(detail, "Board at index 1: Import references more than 2 distinct usernames.")
+        with mock.patch.object(ie, "_IMPORT_MAX_USERNAMES", 3):
+            self.assertEqual(_post(self.client, data).status_code, 201)
 
     def test_the_card_cap_stays_per_board_and_is_checked_before_reading(self):
         with mock.patch.object(ie, "_IMPORT_MAX_CARDS", 6):
@@ -533,13 +536,17 @@ class ImportRefusalTests(_Group):
         for data in (_fixture(), {**board, "bundle": None}, {**board, "bundle_version": 0}):
             res = _post(self.client, data, url=url)
             self.assertEqual(self._refused(res, "group_bundle"), detail)
+        # A real exported zip with the bundle swapped in for its board file, so the archive's own
+        # validation runs rather than a mock of it.
+        exported = self.client.get(f"/api/v1/boards/{self.child_board.pk}/export/?format=zip")
+        self.assertEqual(exported.status_code, 200)
         buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w") as archive:
-            archive.writestr("manifest.json", json.dumps({"format": "visiban-board", "version": 1, "files": []}))
-            archive.writestr("board.json", json.dumps(_fixture()))
-        with mock.patch.object(ie._archive.ImportArchive, "validate", autospec=True,
-                               side_effect=lambda a: setattr(a, "board_json", json.dumps(_fixture()).encode())):
-            res = _post(self.client, buffer.getvalue(), url=url, filename="group.zip")
+        with zipfile.ZipFile(io.BytesIO(b"".join(exported.streaming_content))) as source, \
+                zipfile.ZipFile(buffer, "w") as archive:
+            for info in source.infolist():
+                body = json.dumps(_fixture()).encode() if info.filename == "board.json" else source.read(info)
+                archive.writestr(info.filename, body)
+        res = _post(self.client, buffer.getvalue(), url=url, filename="group.zip")
         self.assertEqual(self._refused(res, "group_bundle"), detail)
 
     def test_an_older_server_would_refuse_it_too(self):
