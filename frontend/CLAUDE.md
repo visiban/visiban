@@ -235,7 +235,7 @@ Card density, system signals, card-face chips and links, thresholds, bulk action
 - **Number custom-field formatting (#1391, #3017)** — Every read-only number value goes through `formatCustomFieldValue` → `formatNumberValue`; the Format block's Preset chips set `number_style`, which drives the editor only. → `frontend/ui-conventions/cards.md`
 - **Custom-field choice color picker (#1391)** — `ChoiceColorPicker` is one control per dropdown/multi-select choice row in both field-editor tabs. → `frontend/ui-conventions/cards.md`
 - **Card metadata row coexistence** — Two metadata items for one datum in `CardItem` need a mutual-exclusion rule. → `frontend/ui-conventions/cards.md`
-- **Card-face external links (#352)** — A card may carry one nested link, the MR/PR badge, following the lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
+- **Card-face external links (#352)** — One nested link, the MR/PR badge: lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
 - **URL custom-field links (#1390)** — `CustomFieldLink` is the one renderer for a URL custom-field value. → `frontend/ui-conventions/cards.md`
 - **Threshold and status encoding** — A color-tinted element without its own visible label also carries a glyph and text (WCAG 1.4.1). → `frontend/ui-conventions/cards.md`
 - **Threshold marks on custom fields (#1122, #2217, #2221)** — Shape and weight, never hue. → `frontend/ui-conventions/cards.md`
@@ -351,7 +351,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Locked member rows and assignee pickers (#2164, #1905)** — Locked membership rows drop the role picker and Remove from the DOM; assignee picker rules. → `frontend/ui-conventions/controls-and-settings.md`
 - **Site admin on the Settings layout (#2476)** — Site admin on `SettingsLayout`: section groups, counts and the save bar. → `frontend/ui-conventions/controls-and-settings.md`
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
-- **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; admin page tabs (Overview, Access, History, Settings, #3032) under one shared header and width (#3229); History tab and undo toast; settings layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; admin tabs (Overview, Access, History, Settings, #3032), one header and width (#3229); undo toast. → `frontend/ui-conventions/controls-and-settings.md`
 - **Group export and import (#2972)** — Group bundle dialogs. → `frontend/ui-conventions/controls-and-settings.md`
 - **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
 - **Formatted number inputs (#3014, #3018)** — Number value boxes use `GroupedNumberInput`, never `type="number"`; grouped only for formatted fields. → `frontend/ui-conventions/controls-and-settings.md`
