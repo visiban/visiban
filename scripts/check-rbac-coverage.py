@@ -402,7 +402,7 @@ AGENT_REVIEWED: dict[str, str] = {
         "test_child_group_admin_cannot_use_parent_group."
     ),
     "backend/groups/views.py::GroupViewSet::@action import_group [post]": (
-        "Group bundle import (#2972). Reviewed by hand, not by an rbac-check agent run. "
+        "Group bundle import (#2972). Reviewed by the rbac-check agent for #2972. "
         "Same shape as GroupViewSet::create: any signed-in user may create a group, so "
         "there is no role to resolve. It writes only to the group and boards it creates "
         "(owner = request.user), a target group_id is refused with a 400, and the file "

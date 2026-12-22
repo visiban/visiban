@@ -57,7 +57,7 @@ To import, click **Import** on Home or on a group page and choose the file. Visi
 
 In the API:
 
-- `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see which boards that is first.
+- `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see which boards that is first; it also lists a board you hold a role on whose export is restricted, marked as not included (you can already see its name), and the file leaves it out entirely.
 - `POST /api/v1/groups/import/` creates a new group from that file.
 
 **What comes back:** each board as in its own JSON export, plus parent/child links, planned children (the column they are needed at and when they were released), links of archived cards, and each board's default child board.

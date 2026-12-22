@@ -24,6 +24,7 @@ from boards.services import card_links
 from boards.tests.conftest import _make_board, _make_card, _make_column, _make_swimlane, _make_user
 from boards.views import group_bundle as gb
 from boards.views import import_export as ie
+from visiban import cache_outage
 from groups.models import Group, GroupMembership
 from groups.views import GroupBundleExportThrottle, GroupBundleImportThrottle
 
@@ -272,6 +273,19 @@ class ExportAccessTests(_Group):
         })
         self.assertNotIn("Launch", _client(user).get(self._url()).content.decode())
 
+    def test_a_restricted_board_is_listed_in_the_estimate_but_never_in_the_file(self):
+        # Decided (ADR 0020): a caller needs a role on the board to see its
+        # name, so the estimate lists it with included false; the file does not.
+        user = self._member("bundle_member")
+        self.parent_board.export_min_role = "admin"
+        self.parent_board.save()
+        estimate = _client(user).get(self._url() + "?estimate=true").json()
+        by_id = {b["id"]: b for b in estimate["boards"]}
+        self.assertEqual(by_id[self.parent_board.pk], {"id": self.parent_board.pk, "name": "Initiatives", "included": False})
+        self.assertTrue(by_id[self.child_board.pk]["included"])
+        raw = _client(user).get(self._url()).content.decode()
+        self.assertNotIn("Initiatives", raw)
+
     def test_refusals(self):
         user = self._member("bundle_member")
         Board.objects.filter(group=self.group).update(export_min_role="admin")
@@ -450,8 +464,13 @@ class ThrottleTests(_Group):
         self.assertEqual(GroupBundleImportThrottle.scope, ie.BoardImportThrottle.scope)
         self.assertEqual(GroupBundleExportThrottle.scope, ie.BoardExportThrottle.scope)
 
-    def test_an_export_is_charged_once_on_the_shared_counter_and_an_estimate_not_at_all(self):
-        with mock.patch.object(GroupBundleExportThrottle, "get_rate", return_value="2/hour"), \
+    @staticmethod
+    def _rates(export="2/hour", user="1000/hour"):
+        """A ``get_rate`` that answers per scope, so the estimate's ``user`` scope is told apart."""
+        return lambda throttle: {"board_export": export, "user": user}[throttle.scope]
+
+    def test_an_export_is_charged_once_on_the_shared_counter_and_an_estimate_not_against_it(self):
+        with mock.patch.object(GroupBundleExportThrottle, "get_rate", new=self._rates()), \
                 mock.patch.object(ie.BoardExportThrottle, "get_rate", return_value="2/hour"):
             for _ in range(4):
                 self.assertEqual(self.client.get(self._url() + "?estimate=true").status_code, 200)
@@ -460,6 +479,33 @@ class ThrottleTests(_Group):
             self.assertEqual(self.client.get(board).status_code, 200)
             self.assertEqual(self.client.get(self._url()).status_code, 429)
             self.assertEqual(self.client.get(self._url() + "?estimate=true").status_code, 200)
+
+    def test_an_estimate_is_still_held_to_the_default_user_throttle(self):
+        # throttle_classes on the action replaces the default throttle, so the
+        # estimate must not go unthrottled (it walks the group's boards).
+        with mock.patch.object(GroupBundleExportThrottle, "get_rate", new=self._rates(user="2/hour")):
+            self.assertEqual(self.client.get(self._url() + "?estimate=true").status_code, 200)
+            self.assertEqual(self.client.get(self._url() + "?estimate=true").status_code, 200)
+            self.assertEqual(self.client.get(self._url() + "?estimate=true").status_code, 429)
+
+    def test_the_bundle_throttles_fail_open_on_a_cache_outage(self):
+        # Like the module's other throttles: an unreachable cache is not a 500.
+        import redis
+        from visiban.cache_outage import FailOpenUserRateThrottle
+
+        for throttle_cls in (GroupBundleExportThrottle, GroupBundleImportThrottle):
+            self.assertTrue(issubclass(throttle_cls, FailOpenUserRateThrottle))
+        from django.test import RequestFactory
+        from rest_framework.request import Request
+
+        request = Request(RequestFactory().get(self._url()))
+        for throttle_cls in (GroupBundleExportThrottle, GroupBundleImportThrottle):
+            with mock.patch(
+                "visiban.cache_outage.UserRateThrottle.allow_request",
+                side_effect=redis.exceptions.ConnectionError("down"),
+            ), self.assertLogs("visiban.cache_outage", level="WARNING"):
+                cache_outage._last_warned.clear()
+                self.assertTrue(throttle_cls().allow_request(request, None))
 
     def test_an_import_is_charged_once_on_the_shared_counter(self):
         with mock.patch.object(GroupBundleImportThrottle, "get_rate", return_value="2/hour"), \
@@ -662,6 +708,22 @@ class HostileLinkTests(_Group):
         self.assertEqual(CardParentLink.objects.count(), before)
         rows = [(new_parent, self.former, self.build, None)]
         self.assertEqual(card_links.write_imported_links(rows, created_by=self.owner, board_ids=boards), 1)
+
+
+class UnresolvedLinkTests(_Group):
+    def test_a_link_the_writer_cannot_resolve_is_a_400_and_rolls_back(self):
+        real = gb._plan_bundle
+
+        def broken(data, importer):
+            plan = real(data, importer)
+            link = plan.links[0]
+            return plan._replace(links=[link._replace(column=9999)] + list(plan.links[1:]))
+
+        groups_before, boards_before = Group.objects.count(), Board.objects.count()
+        with mock.patch.object(gb, "_plan_bundle", side_effect=broken):
+            res = _post(self.client, _fixture())
+        self._refused(res, "invalid_import")
+        self.assertEqual((Group.objects.count(), Board.objects.count()), (groups_before, boards_before))
 
 
 class ResolverTests(SimpleTestCase):

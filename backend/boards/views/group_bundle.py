@@ -59,6 +59,10 @@ class ExportErrorCode:
     EXPORT_NOT_IMPORTABLE = "export_not_importable"
 
 
+class _UnresolvedLink(Exception):
+    """A planned link named a card or column the board writer did not create (defensive)."""
+
+
 def _refuse(detail, code, status_code=status.HTTP_400_BAD_REQUEST):
     return Response({"detail": detail, "code": code}, status=status_code)
 
@@ -485,40 +489,49 @@ def import_group_bundle(request, *, create_group, group_data):
     imported_name = single._IMPORTED_NAME_PREFIX + single._import_name_stem(plan.name, fallback="Group")
     group_name = (explicit_name or "").strip() or imported_name[:single._field_max_length(Group, "name")]
 
-    with single._json_import_write_guard(), transaction.atomic():
-        group = create_group(group_name, plan.description)
-        # Rule 6: the row lock and the admin re-read every board placement takes.
-        single.BoardImportExportMixin._lock_import_group(group, user)
-        # Rule 5: one pool and one query for the whole file.
-        usernames = set().union(*(single._json_import_usernames(board) for board in plan.boards))
-        user_map = single._resolve_import_users(usernames, user, group)
-        results = [
-            single._write_json_board(board, user, name=name, group=group, user_map=user_map)
-            for board, name in zip(plan.boards, names)
-        ]
-        defaults_refused = _write_defaults(plan.defaults, results)
-        links_imported = card_links.write_imported_links(
-            [
-                (
-                    results[link.parent[0]].cards[link.parent[1]],
-                    results[link.child[0]].cards[link.child[1]],
-                    results[link.parent[0]].columns[link.column] if link.column is not None else None,
-                    link.released,
-                )
-                for link in plan.links
-            ],
-            created_by=user, board_ids={result.board.pk for result in results},
-        )
-        # Last: computed health skips planned children, and each
-        # board.created payload carries its default child board.
-        for result, board in zip(results, plan.boards):
-            single._finish_json_board(result, board, request)
-        body = {
-            "group": group_data(group),
-            "boards": [{"id": result.board.pk, "name": result.board.name} for result in results],
-            "import_summary": _bundle_summary(
-                plan, names, results, links_imported=links_imported,
-                defaults_dropped=plan.defaults_dropped + defaults_refused,
-            ),
-        }
+    try:
+        with single._json_import_write_guard(), transaction.atomic():
+            group = create_group(group_name, plan.description)
+            # Rule 6: the row lock and the admin re-read every board placement takes.
+            single.BoardImportExportMixin._lock_import_group(group, user)
+            # Rule 5: one pool and one query for the whole file.
+            usernames = set().union(*(single._json_import_usernames(board) for board in plan.boards))
+            user_map = single._resolve_import_users(usernames, user, group)
+            results = [
+                single._write_json_board(board, user, name=name, group=group, user_map=user_map)
+                for board, name in zip(plan.boards, names)
+            ]
+            defaults_refused = _write_defaults(plan.defaults, results)
+            try:
+                link_rows = [
+                    (
+                        results[link.parent[0]].cards[link.parent[1]],
+                        results[link.child[0]].cards[link.child[1]],
+                        results[link.parent[0]].columns[link.column] if link.column is not None else None,
+                        link.released,
+                    )
+                    for link in plan.links
+                ]
+            except (KeyError, IndexError):
+                # A planned link always names a card and a column the writer made.
+                # Defensive only: it turns a planner gap into a 400 (the atomic
+                # block rolls back as the exception leaves it), never a 500.
+                raise _UnresolvedLink from None
+            links_imported = card_links.write_imported_links(
+                link_rows, created_by=user, board_ids={result.board.pk for result in results},
+            )
+            # Last: computed health skips planned children, and each
+            # board.created payload carries its default child board.
+            for result, board in zip(results, plan.boards):
+                single._finish_json_board(result, board, request)
+            body = {
+                "group": group_data(group),
+                "boards": [{"id": result.board.pk, "name": result.board.name} for result in results],
+                "import_summary": _bundle_summary(
+                    plan, names, results, links_imported=links_imported,
+                    defaults_dropped=plan.defaults_dropped + defaults_refused,
+                ),
+            }
+    except _UnresolvedLink:
+        return _refuse("The file's card links could not be resolved.", ImportErrorCode.INVALID_IMPORT)
     return Response(body, status=status.HTTP_201_CREATED)

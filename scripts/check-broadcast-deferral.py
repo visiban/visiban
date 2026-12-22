@@ -560,6 +560,18 @@ AGENT_REVIEWED: dict[str, str] = {
         "invite_link_send and revoke_invite_link reach record_board_event, and "
         "import_trello reaches _broadcast_imported_board (on_commit)."
     ),
+    "backend/groups/views.py::GroupViewSet::@action import_group [post]": (
+        "Group bundle import (#2972). The handler reaches import_group_bundle "
+        "through a lazy import inside the method, which this call graph cannot "
+        "follow, so it reads as reaching no emit. It does reach the same "
+        "deferred sends as a single board import: each imported board is "
+        "finished by _finish_json_board (a plain-data closure deferred with "
+        "transaction.on_commit), and the group itself is announced by "
+        "GroupViewSet.perform_create through _create_imported_group. Finishing "
+        "each board comes after the links are written, so a rolled-back import "
+        "sends nothing. Reviewed by hand, not by a broadcast-check agent run; "
+        "AGENT_REVIEWED_GUARDS below re-checks both calls."
+    ),
 }
 
 # The chain each AGENT_REVIEWED entry relies on, in the same
@@ -576,6 +588,10 @@ AGENT_REVIEWED_GUARDS: dict[str, tuple[tuple[str, str, str], ...]] = {
         (_IMPORT, f"{_MIXIN}._import_json", "_finish_json_board"),
         (_IMPORT, "_finish_json_board", "on_commit"),
         (_IMPORT, f"{_MIXIN}._import_csv", "on_commit"),
+    ),
+    "backend/groups/views.py::GroupViewSet::@action import_group [post]": (
+        ("backend/boards/views/group_bundle.py", "import_group_bundle", "_finish_json_board"),
+        ("backend/groups/views.py", "GroupViewSet._create_imported_group", "perform_create"),
     ),
 }
 

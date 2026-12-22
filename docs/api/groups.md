@@ -393,11 +393,11 @@ The `403` and `409` bodies listed with a `code` are `{"detail": "...", "code": "
 
 **Permission:** group member (any role, inherited included). A group you can't see answers `404`; a group you see only as an ancestor of yours (navigation-only) answers `403`. Each board must also pass its own export restriction (`export_min_role`). A board that does not is left out, with every link to it.
 
-**Rate limit:** counts once toward the same hourly limit as a [board export](boards.md#export-import).
+**Rate limit:** throttle scope `board_export`, the same counter as a [board export](boards.md#export-import) (20/hour per user), so a group export counts once however many boards it holds. `?estimate=true` is not counted against it; it is held to the default per-user rate limit instead. Exceeding either returns `429` (no `code`). If the cache is unreachable the limit is lifted rather than answered with an error. Exceeding it returns `429` (no `code`).
 
 | Parameter | Type | Description |
 |---|---|---|
-| `estimate` | boolean | `true` returns which boards the export would include, instead of the file. Not rate limited, not logged. |
+| `estimate` | boolean | `true` returns which boards the export would include, instead of the file. Not counted against the export limit (the default per-user limit still applies), not logged. |
 
 The file is `<group-name>-<YYYYMMDD-HHMM>.json`:
 
@@ -428,7 +428,7 @@ With `?estimate=true`:
 { "max_boards": 20, "boards": [ { "id": 7, "name": "Delivery", "included": true } ] }
 ```
 
-It lists the boards you can see. `included` is `false` for one its export restriction leaves out.
+It lists the boards you hold a role on. `included` is `false` for one its export restriction leaves out: the entry still shows that board's `id` and `name`, because you need a role on a board to see its name, and the file itself carries nothing of it.
 
 The export writes one entry with `export_format` `group` to each exported board's [export history](boards.md#export-import).
 
@@ -451,7 +451,7 @@ The export writes one entry with `export_format` `group` to each exported board'
 
 **Permission:** any signed-in user, as for `POST /groups/`. Not available in the demo.
 
-**Rate limit:** counts once toward the same hourly limit as a [board import](boards.md#export-import).
+**Rate limit:** throttle scope `board_import`, the same counter as a [board import](boards.md#export-import) (10/hour per user), counted once per request. Exceeding it returns `429` with `code: "throttled"`.
 
 `multipart/form-data`:
 
@@ -493,6 +493,7 @@ A link is dropped and counted, never repaired, if it is malformed, names a colum
 | `400` | `not_a_bundle` | The file is not a group export, for example a single board's. |
 | `400` | `unsupported_bundle_version` | The file's `bundle_version` is one this server does not read. |
 | `400` | `invalid_options` | `group_id` or `options` was sent. |
+| `429` | `throttled` | The `board_import` rate limit is spent. |
 
 A problem in one board is reported as `Board at index 1: ...` with that board's code.
 

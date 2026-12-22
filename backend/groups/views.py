@@ -681,21 +681,25 @@ class GroupMovePreviewThrottle(FailOpenUserRateThrottle):
     scope = "group_move_preview"
 
 
-class GroupBundleImportThrottle(UserRateThrottle):
+class GroupBundleImportThrottle(FailOpenUserRateThrottle):
     """A group import (#2972) spends one of the caller's board imports.
 
     The scope is ``BoardImportThrottle``'s, so both draw on one counter: a
     bundle is held to the row cap of a single board import, and is charged once.
+    Fail-open like this module's other throttles, so a cache outage does not
+    turn the request into a 500.
     """
 
     scope = "board_import"
 
 
-class GroupBundleExportThrottle(UserRateThrottle):
+class GroupBundleExportThrottle(FailOpenUserRateThrottle):
     """A group export (#2972) spends one of the caller's board exports.
 
-    Same scope as ``BoardExportThrottle``, so one counter. The estimate reads
-    no board content and is not counted, like the export-with-files one.
+    Same scope as ``BoardExportThrottle``, so one counter. The estimate reads no
+    board content, so it does not spend that budget, but ``throttle_classes`` on
+    the action replaces the default ``user`` throttle, so the estimate is held to
+    that default scope here instead of going unthrottled.
     """
 
     scope = "board_export"
@@ -703,8 +707,9 @@ class GroupBundleExportThrottle(UserRateThrottle):
     def allow_request(self, request, view):
         from boards.views.group_bundle import is_estimate
 
-        if is_estimate(request):
-            return True
+        self.scope = "user" if is_estimate(request) else "board_export"
+        self.rate = self.get_rate()
+        self.num_requests, self.duration = self.parse_rate(self.rate)
         return super().allow_request(request, view)
 
 

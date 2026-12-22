@@ -85,7 +85,7 @@ The group page uses the same Overview layout as [Home](navigation.md#home). The 
 - the name (admins click it or the pencil to rename), health status, star, and description
 - "N members · N boards · N subgroups" and the live connection status
 - **Invite** and **Group settings** (admins only; in the **Group actions ⋮** menu on a phone)
-- **Group actions ⋮**, with **Export group**: every member can [export the group's boards as one file](export-import.md#export-a-group-of-boards)
+- **Group actions ⋮** (the only menu a plain member sees on desktop), with **Export group**: every member can [export the group's boards as one file](export-import.md#export-a-group-of-boards)
 - **Boards**, with **Show subgroup boards**; each row shows name, description, card count, and health status
 - **Subgroups**, as cards with board and member counts and the "Not reviewed in N days" cue, plus **+ New subgroup** for admins
 - **Members**, a side column (below the content on a phone) that everyone in the group sees, with role chips; admins get **Manage**
