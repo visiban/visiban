@@ -83,9 +83,9 @@ Current entries:
 
 - **`PUBLIC_BY_DESIGN`:** the two container health probes and the public share link.
 - **`VIEWER_PERMITTED_WRITES`:** board and group starring and the two saved-filter actions, all per-user state.
-- **`AGENT_REVIEWED`:** the invite-link join flows, where the capability token is the authorization and no role ladder applies; site-admin lens usage telemetry; and board creation and the two board imports, which write only to a board they create and gate group placement on group admin.
+- **`AGENT_REVIEWED`:** the invite-link join flows, where the capability token is the authorization and no role ladder applies; site-admin lens usage telemetry; and board creation, the two board imports and the group import (#2972). The first three write only to a board they create and gate group placement on group admin; the group import writes only to the group and boards it creates.
 
-**`AGENT_REVIEWED_GUARDS`** records a call chain for an `AGENT_REVIEWED` entry whose safety rests on a guard living in another function. It has three guarded entries: `import_board`, `import_trello` and `BoardViewSet::create`. Each chain starts inside the handler itself and ends at the guard. A link passes when its function still calls, or merely references, the next name (`import_board` only binds `self._import_json` to a local and never calls it, so that link is a reference). The script fails when a link stops doing so. `BoardViewSet::create` has no handler link: it is DRF's inherited `create`, and its serializer is a class attribute, so its chain starts at `BoardSerializer.validate_group`. The limits:
+**`AGENT_REVIEWED_GUARDS`** records a call chain for an `AGENT_REVIEWED` entry whose safety rests on a guard living in another function. It has five guarded entries: `import_board`, `import_trello`, `import_group` (#2972), `CardViewSet::needed` and `BoardViewSet::create`. Each chain starts inside the handler itself and ends at the guard. A link passes when its function still calls, or merely references, the next name (`import_board` only binds `self._import_json` to a local and never calls it, so that link is a reference). The script fails when a link stops doing so. `BoardViewSet::create` has no handler link: it is DRF's inherited `create`, and its serializer is a class attribute, so its chain starts at `BoardSerializer.validate_group`. The limits:
 
 - The chain proves each function still calls or references the next **by name**. It does not prove the call is unconditional, or that the callee still refuses.
 - `AGENT_REVIEWED` entries without a chain are trusted as recorded.
@@ -103,7 +103,7 @@ Current entries:
 
 - **`NO_BROADCAST_BY_DESIGN`:** invite-link creation, which has no event type because a group-channel frame reaches every subscriber and the payload carries the raw token.
 - **`LOOP_FANOUT_BY_DESIGN`:** loops that iterate channels or distinct rows, each frame carrying that row's own payload: admin bulk delete, the blocked-peer fan-out, relation changes, the post-commit membership eviction, the invite-link and share-link revocations, and the column-delete swimlane prune (one `swimlane.updated` per swimlane whose counted columns lost the column, #1150).
-- **`AGENT_REVIEWED`:** `import_board`, whose dispatch through a local variable the call graph can't follow. It was reviewed by hand, not by an agent run. `AGENT_REVIEWED_GUARDS` in this script (same link format and walker as the rbac script's) re-checks that the handler still references `_import_json` and `_import_csv` and that each still calls `transaction.on_commit`, so deleting the deferral fails the run.
+- **`AGENT_REVIEWED`:** `import_board`, whose dispatch through a local variable the call graph can't follow. It was reviewed by hand, not by an agent run. `AGENT_REVIEWED_GUARDS` in this script (same link format and walker as the rbac script's) re-checks that the handler still references `_import_json` and `_import_csv` and that each still reaches `transaction.on_commit` (the JSON importer through `_finish_json_board`, which the group import shares), so deleting the deferral fails the run.
 
 ## What `rbac-coverage` checks
 
