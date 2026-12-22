@@ -60,11 +60,11 @@ This is a decision (#1831, 2026-12-11), not an oversight: leaving the records on
 
 ```bash
 # Dry run (the default): report how many records would be deleted
-docker compose exec backend python manage.py purge_card_history \
+docker compose -f docker-compose.prod.yml exec backend python manage.py purge_card_history \
     --actor admin --card 3f9a0c1d2e4b5a69
 
 # Delete them
-docker compose exec backend python manage.py purge_card_history \
+docker compose -f docker-compose.prod.yml exec backend python manage.py purge_card_history \
     --actor admin --card 3f9a0c1d2e4b5a69 --yes
 ```
 

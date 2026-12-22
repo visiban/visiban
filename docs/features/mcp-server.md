@@ -135,12 +135,12 @@ See [API Reference — MCP Server — Rate limiting](../api/mcp.md#rate-limiting
 ## Self-hosted / Docker Compose deployment notes
 
 - The `/mcp` endpoint is served on the same port as the Django app: no additional container, process, or ingress rule. If you terminate TLS behind a reverse proxy, disable response buffering on the `/mcp` location (the bundled Nginx templates and Helm chart already do this).
-- Set `MCP_SERVER_ENABLED=true` on the backend service and recreate it (`docker compose up -d backend`; a plain `restart` does not re-read `.env`). It is off by default, so `/mcp` 404s until it's set.
+- Set `MCP_SERVER_ENABLED=true` on the backend service and recreate it (`docker compose -f docker-compose.prod.yml up -d backend backend-analytics`; a plain `restart` does not re-read `.env`). It is off by default, so `/mcp` 404s until it's set.
 - **`ALLOWED_HOSTS` / `MCP_ALLOWED_HOSTS`** guard DNS rebinding and apply to every client, browser-based or not: the `Host` header of a request to `/mcp` must match one of these. If `ALLOWED_HOSTS` is `*` (a common self-hosting shortcut), set `MCP_ALLOWED_HOSTS` explicitly to the hostname(s) clients reach `/mcp` on, since a wildcard can't serve as the rebinding allowlist.
 - **`CORS_ALLOWED_ORIGINS`** matters only for a *browser-based* MCP client (for example, a custom web agent, or a future Claude.ai in-browser connector); it controls whether a browser may read the response. A native desktop app like Claude Desktop is not subject to CORS, so this setting has no effect on it.
 
 ```yaml
-# docker-compose.yml
+# docker-compose.prod.yml
 services:
   backend:
     environment:

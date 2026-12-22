@@ -368,7 +368,7 @@ python manage.py prune_board_events --days 7
 Schedule it nightly. Both deployment paths ship an opt-in scheduler. On the Compose `scheduler` profile this job runs by default at `03:00` UTC (since 1.3); set `SCHEDULE_PRUNE_BOARD_EVENTS=off` to disable it. In Helm it is **off** until you set `scheduledJobs.pruneBoardEvents.enabled=true`. Host cron also works:
 
 ```
-0 3 * * * docker compose run --rm backend python manage.py prune_board_events
+0 3 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py prune_board_events
 ```
 
 See [Scheduled Jobs](../administration/scheduled-jobs.md).
