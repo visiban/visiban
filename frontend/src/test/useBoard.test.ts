@@ -810,6 +810,26 @@ describe('useBoard', () => {
       expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 10, swimlane_id: 21, position: 0 }, true)
     })
 
+    // #3360: "Move anyway" lands where the refused move aimed. The end of the cell is read again, a chosen slot is not.
+    it.each([
+      ['a move to the end lands after a card added since the refusal', 1, 2],
+      ['a move to a slot inside the cell keeps that slot', 0, 0],
+      ['a "last" sentinel stays as sent', 9999, 9999],
+    ])('override replay: %s', async (_n, sent, replayed) => {
+      const board = limitedBoard()
+      mockGetBoardFull.mockResolvedValue(board)
+      mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+        code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 1, wip_limit: 1,
+      } } })
+      mockMoveCard.mockResolvedValueOnce({ card: { ...board.cards[0], column: 11, swimlane: 21, version: 2 } })
+      const { result } = renderHook(() => useBoard())
+      await waitFor(() => expect(result.current.board).not.toBeNull())
+      await act(async () => { await result.current.moveCard(100, 11, 21, sent) })
+      act(() => { result.current.addCard({ ...board.cards[1], id: 102, uid: 'carduid00003', position: 1 }) })
+      await act(async () => { await result.current.forceMoveCard() })
+      expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 11, swimlane_id: 21, position: replayed }, true)
+    })
+
     it('evictColumn drops the column from every row limit, nulling an emptied list', async () => {
       const board = limitedBoard()
       board.swimlanes[0] = { ...board.swimlanes[0], limit_column_ids: [11] }

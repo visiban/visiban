@@ -70,6 +70,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, todayInTimezone } from "../../utils/date";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
@@ -302,6 +303,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
 }
 
 export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+  useSharedMinuteClock(); // comment, history, blocked and dimension times in the sheet and its panels keep ticking (#3375)
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);

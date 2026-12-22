@@ -151,6 +151,20 @@ describe('Board grid re-renders during an ACTIVE drag (#2955, real SwimlaneRow +
     expect(Object.isFrozen(NO_CARDS)).toBe(true)
   })
 
+  it('keeps the previous array for every lane and column a card event did not touch (#3373)', () => {
+    const before = groupCardsByLane(boardCards)
+    const changed = boardCards.map((c) => (c.id === 1201 ? { ...c, title: 'Renamed' } : c))
+    const after = groupCardsByLane(changed, before)
+    expect([...after].filter(([lane, list]) => before.get(lane) !== list).map(([lane]) => lane)).toEqual([20])
+    const columnsBefore = groupLaneCardsByColumn(before.get(20)!)
+    const columnsAfter = groupLaneCardsByColumn(after.get(20)!, columnsBefore)
+    expect([...columnsAfter].filter(([col, g]) => columnsBefore.get(col) !== g).map(([col]) => col)).toEqual([1])
+    expect(columnsAfter.get(1)!.byPosition.some((c) => c.title === 'Renamed')).toBe(true)
+    // The same cards in another order are not the same list.
+    expect(groupCardsByLane([...boardCards].reverse(), before).get(20)).not.toBe(before.get(20))
+    expect(groupCardsByLane([], before).size).toBe(0)
+  })
+
   // The harness above stands in for BoardView's wiring; these keep BoardView itself on it. A per-render
   // lane filter or an unmemoized click handler re-renders every cell on each drag target change.
   it('BoardView hands the rows memoized lane cards and a stable card click handler', () => {

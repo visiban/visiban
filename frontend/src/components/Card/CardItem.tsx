@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, memo } from "react";
+import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useContext, memo } from "react";
 import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
 import { CardChildrenCount, CardChildrenCountSkeleton } from "./CardChildrenRollup";
@@ -27,6 +27,8 @@ import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import CardPeekPopover from "./CardPeekPopover";
 import HoverEscape from "./HoverEscape";
+import { CardFaceClockContext } from "./cardFaceClock";
+import { sameJson } from "../../utils/sameJson";
 import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
@@ -159,86 +161,12 @@ function isKeyboardFocus(el: HTMLElement): boolean {
   }
 }
 
-// Custom comparator for React.memo — avoids re-renders when the card object
-// is referentially new but semantically identical.  We compare the scalar
-// fields that affect rendering plus label/assignee identity.
+// Custom comparator for React.memo: a refetch hands every card a new object, so the card is compared
+// by content. The whole card, not a list of the fields the face reads (#3371): the face, its hover
+// peek and its menus read most of them, and one missing from a list is a face that stays stale.
 function arePropsEqual(prev: Props, next: Props): boolean {
-  if (
-    prev.card.id !== next.card.id ||
-    prev.card.updated_at !== next.card.updated_at ||
-    prev.card.title !== next.card.title ||
-    prev.card.parent !== next.card.parent ||
-    prev.card.children_rollup !== next.card.children_rollup ||
-    prev.card.column !== next.card.column ||
-    prev.card.swimlane !== next.card.swimlane ||
-    prev.card.position !== next.card.position ||
-    prev.card.priority !== next.card.priority ||
-    prev.card.due_date !== next.card.due_date ||
-    prev.card.weight !== next.card.weight ||
-    prev.card.description !== next.card.description ||
-    prev.card.last_moved_at !== next.card.last_moved_at ||
-    prev.card.last_move_is_creation !== next.card.last_move_is_creation ||
-    prev.card.attachment_count !== next.card.attachment_count ||
-    // #2892: links and files is one count, reference_count + attachment_count.
-    prev.card.reference_count !== next.card.reference_count ||
-    prev.card.checklist_total !== next.card.checklist_total ||
-    prev.card.checklist_done !== next.card.checklist_done ||
-    // #445: the face suffix reads these; a remote assign or due change must re-render.
-    (prev.card.checklist_open_due_dates ?? []).join() !== (next.card.checklist_open_due_dates ?? []).join() ||
-    (prev.card.checklist_open_assignee_ids ?? []).join() !== (next.card.checklist_open_assignee_ids ?? []).join() ||
-    prev.card.is_stale !== next.card.is_stale ||
-    prev.card.blocker_count !== next.card.blocker_count ||
-    prev.card.blocked_at !== next.card.blocked_at ||
-    prev.card.blocked_reason !== next.card.blocked_reason ||
-    // #1842: a waiting date set, moved or cleared.
-    (prev.card.blocked_until ?? null) !== (next.card.blocked_until ?? null) ||
-    // #2656: the face's "Overridden · N unmet".
-    prev.card.entry_override_at !== next.card.entry_override_at ||
-    prev.card.external_ref?.url !== next.card.external_ref?.url ||
-    prev.card.external_ref?.ref !== next.card.external_ref?.ref ||
-    prev.card.external_ref?.provider !== next.card.external_ref?.provider ||
-    prev.card.archived_at !== next.card.archived_at ||
-    prev.card.assignee?.id !== next.card.assignee?.id ||
-    prev.card.labels.length !== next.card.labels.length ||
-    prev.card.custom_field_values.length !== next.card.custom_field_values.length
-  ) return false;
-
-  // Shallow label identity check
-  for (let i = 0; i < prev.card.labels.length; i++) {
-    const pl = prev.card.labels[i];
-    const nl = next.card.labels[i];
-    // name/color too: label.updated rewrites the embedded label in place (#1888).
-    if (pl.id !== nl.id || pl.name !== nl.name || pl.color !== nl.color) return false;
-  }
-
-  // Custom field value check (#371) — NOT a copy of the labels loop above.
-  // Labels' identity check is sufficient because membership *is* the datum
-  // (present/absent); a custom field's value can change while its
-  // field_definition id stays constant, so an id-only check here would
-  // silently miss value edits and stale-render the chip. Assumes stable
-  // array ordering from the API per card, the same pre-existing assumption
-  // the labels loop already makes.
-  for (let i = 0; i < prev.card.custom_field_values.length; i++) {
-    const p = prev.card.custom_field_values[i];
-    const n = next.card.custom_field_values[i];
-    if (p.field_definition !== n.field_definition || p.value !== n.value) return false;
-  }
-
-  // Dimension plans (#1922): "N need attention" reads each plan's target date.
-  // A plan write bumps the card's updated_at today, but the face must not rely
-  // on that, so compare the plans themselves: length, then each plan's field
-  // and updated_at (a plan's own write stamp), plus target_date, the one field
-  // the face reads.
-  const prevPlans = prev.card.dimension_plans ?? [];
-  const nextPlans = next.card.dimension_plans ?? [];
-  if (prevPlans.length !== nextPlans.length) return false;
-  for (let i = 0; i < prevPlans.length; i++) {
-    const p = prevPlans[i];
-    const n = nextPlans[i];
-    if (p.field_id !== n.field_id || p.updated_at !== n.updated_at || p.target_date !== n.target_date) return false;
-  }
-
   return (
+    sameJson(prev.card, next.card) &&
     prev.onClick === next.onClick &&
     prev.overlay === next.overlay &&
     prev.selected === next.selected &&
@@ -259,7 +187,6 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.staleColumn?.is_done === next.staleColumn?.is_done &&
     prev.staleColumn?.effective_staleness_threshold_days === next.staleColumn?.effective_staleness_threshold_days &&
     prev.staleColumn?.staleness_source === next.staleColumn?.staleness_source &&
-    prev.card.column_entered_at === next.card.column_entered_at &&
     prev.inDoneColumn === next.inDoneColumn &&
     prev.customFieldDefinitions === next.customFieldDefinitions &&
     prev.boardId === next.boardId &&
@@ -271,8 +198,6 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     // Sub-columns and tracks (#2278): a remap or a track value change must
     // repaint the chips and the progress bar. Compared by content, since the
     // phone board derives a fresh array per render.
-    prev.card.gates_passed === next.card.gates_passed &&
-    prev.card.version === next.card.version &&
     prev.trackStatesSpelledOut === next.trackStatesSpelledOut &&
     sameIds(prev.laneNotApplicableIds, next.laneNotApplicableIds) &&
     sameTrackStates(prev.trackStates, next.trackStates) &&
@@ -337,7 +262,46 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, moveRefused = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
+/** What the card root takes from dnd-kit's `useDraggable`, handed down by `CardItem`. */
+type Draggable = ReturnType<typeof useDraggable>;
+interface FaceProps extends Props {
+  dragAttributes: Draggable["attributes"];
+  dragListeners: Draggable["listeners"];
+  setNodeRef: Draggable["setNodeRef"];
+  isDragging: boolean;
+}
+
+function areFacePropsEqual(prev: FaceProps, next: FaceProps): boolean {
+  return (
+    prev.isDragging === next.isDragging &&
+    prev.dragAttributes === next.dragAttributes &&
+    prev.dragListeners === next.dragListeners &&
+    prev.setNodeRef === next.setNodeRef &&
+    arePropsEqual(prev, next)
+  );
+}
+
+/**
+ * A card, and its drag binding (#3372). `useDraggable` reads a dnd-kit context that carries the drop
+ * target, so whoever calls it re-renders each time a dragged card crosses into another cell, and
+ * `memo` cannot stop a context. Only this shell calls it; `CardFace` gets the four values it needs,
+ * which stay the same for every card except the one picked up. Same shape as `DropRegistrar` in
+ * `BoardCell`. Never read a dnd-kit hook in `CardFace`.
+ */
+const CardItem = memo(function CardItem(props: Props) {
+  // Called for a readOnly card too (hook rules), but disabled, so it is non-draggable.
+  // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
+  // More actions, quick-edit chips and the MR/PR link, and a button's children are
+  // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: props.card.id, disabled: !!(props.readOnly || props.moveRefused), attributes: { role: "group" },
+  });
+  return <CardFace {...props} dragAttributes={attributes} dragListeners={listeners} setNodeRef={setNodeRef} isDragging={isDragging} />;
+}, arePropsEqual);
+
+const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: FaceProps) {
+  // Re-reads the clock below when the board's coarse tick moves (#3371); the value itself is not used.
+  const faceClock = useContext(CardFaceClockContext);
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
@@ -347,7 +311,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates, laneNotApplicableIds), [card, allFieldDefinitions, trackStates, laneNotApplicableIds]);
   const dimensionAttention = useMemo(
     () => dimensionsNeedingAttention(card, allFieldDefinitions, todayInTimezone(instanceTimezone()), laneNotApplicableIds),
-    [card, allFieldDefinitions, laneNotApplicableIds],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faceClock is a re-compute trigger for the clock read above
+    [card, allFieldDefinitions, laneNotApplicableIds, faceClock],
   );
   const dimensionChipsVisible = !compact && density !== "dense";
   const dimensionSrText = [
@@ -366,13 +331,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const showExternalRefText = true; // the reference reads at every tier (#2892)
   const externalRef = sections.pull_requests ? (card.external_ref ?? null) : null;
   const linkFileCount = (card.reference_count ?? 0) + card.attachment_count;
-  // useDraggable must be called unconditionally (hook rules). When readOnly,
-  // we do not attach its ref or event listeners so the card is non-draggable.
-  // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
-  // More actions, quick-edit chips and the MR/PR link, and a button's children are
-  // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
-  const draggable = useDraggable({ id: card.id, disabled: readOnly || moveRefused, attributes: { role: "group" } });
-  const { attributes: dragAttributes, listeners, setNodeRef, isDragging } = draggable;
   // #3174: never dnd-kit's aria-disabled on the root. A card the viewer can't move still opens, takes comments
   // and has its card menu, so announcing the whole card as unavailable is wrong; the can't-move state lives on
   // the move controls (Move to… names who to ask, #3236) and the drag stays off.
@@ -1930,6 +1888,6 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     })()}
     </>
   );
-}, arePropsEqual);
+}, areFacePropsEqual);
 
 export default CardItem;

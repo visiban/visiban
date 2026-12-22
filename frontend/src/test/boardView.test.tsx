@@ -2993,7 +2993,30 @@ describe('BoardView', () => {
 
     it('a real drag within the cell (past the slop) still moves the card to the end of the cell', async () => {
       const moveCard = await dropOwnCell({ x: 0, y: 9 })
-      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 2)
+      // Past the last sibling (position 2): slot 2 itself would push that sibling down and land above it (#3360).
+      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 3)
+    })
+
+    // #3360: archive and delete leave gaps, so the end of a cell is one past its highest position, not its card count.
+    it.each([
+      ['another cell with a gap', 'cell:11:20', 1, 6],
+      ['its own cell with a gap', 'cell:10:20', 1, 10],
+    ])('a drop into %s lands after the last card, not at the card count', async (_n, overId, activeId, position) => {
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const at = (id: number, column: number, pos: number) => ({ ...cellCard(id, pos), column })
+      mockBoardContextValue = defaultContext({
+        board: makeBoard({ cards: [at(1, 10, 0), at(2, 10, 9), at(3, 11, 5), at(4, 11, 1)] }), moveCard,
+      })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {
+        capturedOnDragEnd!({
+          active: { id: activeId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+          over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+          delta: { x: 0, y: 40 },
+          activatorEvent: new MouseEvent('mousedown'),
+        } as unknown as DragEndEvent)
+      })
+      expect(moveCard).toHaveBeenCalledWith(1, Number(overId.split(':')[1]), 20, position)
     })
 
     it('a real drag within the cell of the card that is already last sends no move', async () => {
@@ -3380,6 +3403,25 @@ describe('BoardView', () => {
       expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
       expect(dialog).not.toBeInTheDocument()
       await waitFor(() => expect(screen.getByText("Card 'Card 1' moved to column 'Review', swimlane 'Customer A'")).toBeInTheDocument())
+    })
+
+    // #3360: the end of the cell is read when the mover confirms, not when they drop.
+    it('a card added to the cell while the checklist is open stays above the moved card', async () => {
+      const user = userEvent.setup()
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const before = [card(1, 10, 20), { ...card(2, 11, 20), position: 4 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards: before }), moveCard })
+      const { rerender } = render(<BoardView {...defaultProps()} />)
+      await drop(1, 'cell:11:20')
+      await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
+      // The other lane's higher slot does not count: only the target cell does.
+      const cards = [...before, { ...card(3, 11, 20), position: 5 }, { ...card(4, 11, 21), position: 30 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards }), moveCard })
+      rerender(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByRole('checkbox', { name: 'Tests pass' }))
+      await user.click(screen.getByRole('button', { name: 'Move to Review' }))
+      expect(moveCard).toHaveBeenCalledTimes(1)
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 6)
     })
 
     it('focus returns to the moved card after Keep in and after Move', async () => {

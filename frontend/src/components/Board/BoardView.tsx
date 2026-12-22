@@ -42,8 +42,8 @@ import { BoardPreviewBanner } from "./BoardPreviewBanner";
 import { PreviewAsDialog } from "./PreviewAsDialog";
 import { PREVIEW_READ_ONLY_REASON, previewBoard } from "../../utils/boardPreview";
 import { noColumnsSentence, noMatchLine } from "./boardStateCopy";
-import ConnectionStatus from "../Common/ConnectionStatus";
-import { useIsStale } from "../../hooks/useIsStale";
+import BoardConnectionStatus from "./BoardConnectionStatus";
+import { useIsBoardSocketStale } from "../../hooks/useBoardLastEvent";
 import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
 import { useBoardChromeCollapse } from "../../hooks/useBoardChromeCollapse";
 import { useToolbarGiveWay, GIVE_WAY_LAST_STEP } from "../../hooks/useToolbarGiveWay";
@@ -80,6 +80,7 @@ import PhoneBoard from "./PhoneBoard";
 import { cellOrderOf } from "../../utils/phoneReorder";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CardItem from "../Card/CardItem";
+import { CARD_FACE_CLOCK_MS, CardFaceClockContext } from "../Card/cardFaceClock";
 import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
@@ -196,6 +197,7 @@ import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/act
 import type { BoardPresetId, NoticeKey } from "../../types";
 import { usePresetNoticeToast } from "./usePresetNoticeToast";
 import { useOverlayClock } from "../../hooks/useOverlayClock";
+import { useStableMap, useStableSet } from "../../hooks/useStableContents";
 import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
@@ -224,7 +226,7 @@ import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCountsFrom, useChildrenLaneRollups } from "../../hooks/useChildrenLaneCounts";
 import { childBoardHint, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
-import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
+import { appendPosition, groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
 import { useBoardNeedsReassignment } from "../../hooks/useBoardNeedsReassignment";
 import { useColumnRulesSwitch } from "../../hooks/useColumnRulesSwitch";
@@ -990,6 +992,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return () => window.removeEventListener(PRESET_COMMAND_EVENT, onPresetCommand);
   }, []);
   const gridOverlayNow = useOverlayClock(gridOverlay?.refreshMs);
+  // #3371: re-renders the board and every card face each quarter hour, so clock-derived text (todayStr, overdue) moves on a quiet board.
+  const cardFaceClock = useOverlayClock(CARD_FACE_CLOCK_MS, 60_000);
   const gridOverlayOptions = useMemo(
     () => listGridOverlays().map((o) => ({ value: o.id, label: o.label })),
     [],
@@ -1768,7 +1772,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // A counts window already open sends this viewer nothing more (#2849).
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
   }, [reconnectResync, giveUpReplay, bumpChildrenView, scheduleChildrenRecheck]);
-  const { status: socketStatus, lastEventAt: socketLastEventAt, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
+  const { status: socketStatus, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
   // Re-read the board over REST so a revoked or deleted board swaps in the
@@ -2363,7 +2367,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [confirmDeleteColumn, setConfirmDeleteColumn] = useState<Column | null>(null);
   // A drop into a confirm-on-entry column waiting on its checklist (#1101).
   const [pendingPolicyMove, setPendingPolicyMove] = useState<{
-    cardId: number; columnId: number; swimlaneId: number; position: number; gatesPassed?: number;
+    cardId: number; columnId: number; swimlaneId: number; gatesPassed?: number;
   } | null>(null);
   // Name-typed confirmation input for column delete (#965). Only required when the
   // column has cards — empty columns keep the simple Cancel/Delete flow. Reset on
@@ -2660,11 +2664,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     staleWarningPct: board.stale_warning_pct ?? 50,
   };
   // #3174: cards this Member may not drag (assigned to someone else, not theirs), by the menu's rule.
-  const moveRefusedIds = useMemo(
+  const moveRefusedIds = useStableSet(useMemo(
     () => moveRefusedCardIds(board.cards, cardActionContext),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cardActionContext is rebuilt each render; these are the fields cardRefusal reads
     [board.cards, board.current_user_role, currentUser?.id, isBoardModerator, demoMode],
-  );
+  ));
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
@@ -3376,7 +3380,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toolbarNavRef = useRef<HTMLElement>(null);
   const [liveRegionHost, setLiveRegionHost] = useState<HTMLDivElement | null>(null);
   // Board ▾ only ever shows a connected, fresh socket: anything else (or stale) keeps the row, and its status, shown.
-  const isStale = useIsStale(socketStatus, socketLastEventAt);
+  const isStale = useIsBoardSocketStale(board.id, socketStatus);
   const chromeCollapse = useBoardChromeCollapse({
     scrollEl,
     chromeEl,
@@ -3568,8 +3572,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Each lane's cards, grouped once per card list (#2955): a per-render `board.cards.filter(...)`
   // hands every SwimlaneRow a new array, so its per-column grouping and every BoardCell's memo
   // would miss on each BoardView render, including each drag target change.
-  const cardsByLane = useMemo(() => groupCardsByLane(board.cards), [board.cards]);
-  const entryUnmetByCard = useMemo(() => {
+  // The previous arrays are kept for the lanes a card event did not touch (#3373).
+  const prevByLane = useRef<ReturnType<typeof groupCardsByLane>>(undefined);
+  const cardsByLane = useMemo(() => (prevByLane.current = groupCardsByLane(board.cards, prevByLane.current)), [board.cards]);
+  const entryUnmetByCard = useStableMap(useMemo(() => {
     // perf-check: one shared empty map, so a board with no requirements hands
     // the cells and filters the same reference on every card change.
     if (!boardHasEntryRequirements(board.columns)) return NO_ENTRY_UNMET;
@@ -3581,7 +3587,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (n > 0) m.set(c.id, n);
     }
     return m;
-  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
+  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]));
   // The header's "N unmet" per column, counted once from the per-card map
   // (perf-check): the header's own fallback re-evaluates every card of its
   // column whenever its `cards` array changes, which is every board render.
@@ -3624,10 +3630,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (staleColumnId !== null && activeStaleColumnId === null) setStaleColumnId(null);
   }, [staleColumnId, activeStaleColumnId]);
   // The column's stale quick filter shows every stale card in it, the ones other filters hid included.
-  const filteredCardIds: Set<number> | null = useMemo(() => {
+  const filteredCardIds: Set<number> | null = useStableSet(useMemo(() => {
     if (activeStaleColumnId === null) return chipFilteredCardIds;
     return new Set(board.cards.filter((c) => c.column === activeStaleColumnId && c.is_stale && !c.archived_at).map((c) => c.id));
-  }, [chipFilteredCardIds, activeStaleColumnId, board.cards]);
+  }, [chipFilteredCardIds, activeStaleColumnId, board.cards]));
   // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
   // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
   const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
@@ -4135,17 +4141,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
    *    gesture, and re-scaling the whole board because a lane folded would make the
    *    tints untrustworthy.
    * Cards are the filtered (visible) set, so the overlay never contradicts the grid.
+   * The previous cells are kept where a card event did not change the reading (#3373).
    */
+  const prevOverlayCells = useRef<NonNullable<ReturnType<typeof buildGridOverlayState>>["cells"]>(undefined);
   const gridOverlayState = useMemo(
-    () =>
-      buildGridOverlayState(gridOverlay, {
+    () => {
+      const state = buildGridOverlayState(gridOverlay, {
         columns: board.columns.filter((c) => !hiddenColumnIds.has(c.id)),
         swimlanes: board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id)),
         cards: filteredCardIds ? board.cards.filter((c) => filteredCardIds.has(c.id)) : board.cards,
         isFiltered: filteredCardIds !== null,
         now: gridOverlayNow,
         staleness: { boardDays: board.staleness_threshold_days ?? 14 },
-      }),
+      }, prevOverlayCells.current);
+      prevOverlayCells.current = state?.cells;
+      return state;
+    },
     [gridOverlay, gridOverlayNow, board.columns, board.swimlanes, board.cards, hiddenColumnIds, renderHiddenSwimlaneIds, filteredCardIds, board.staleness_threshold_days],
   );
 
@@ -4571,13 +4582,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   // Entry criteria a dragged card would meet in *column* (#1101): none when it
-  // is already there. Stable per board so the memoized cells don't re-render.
+  // is already there. The memoized cells take it as a prop, so it changes only with the card in hand
+  // (its live copy), not with every other card on the board (#3373).
+  const cardInHand = activeCard ? board.cards.find((c) => c.id === activeCard.id) : undefined;
   const getEntryCriteria = useCallback(
-    (cardId: number, column: Column) => {
-      const card = board.cards.find((c) => c.id === cardId);
-      return card ? entryCriteriaFor(card, column) : [];
-    },
-    [board.cards],
+    (cardId: number, column: Column) => (cardInHand?.id === cardId ? entryCriteriaFor(cardInHand, column) : []),
+    [cardInHand],
   );
 
   // Send a drag-and-drop move and announce its outcome once known. Shared by
@@ -4752,12 +4762,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const verdict = Number.isNaN(cardId) ? [] : getDropVerdict(cardId, col, swim);
     // Entry criteria (#1101) are read only when no limit blocks the drop: a
     // blocked move is refused before anyone would check them.
-    const criteria = verdict.length > 0 || Number.isNaN(cardId) ? [] : getEntryCriteria(cardId, col);
+    const dragged = board.cards.find((c) => c.id === cardId);
+    const criteria = verdict.length > 0 || !dragged ? [] : entryCriteriaFor(dragged, col);
     // #2656: a Warn column gives no verdict, but the live region still says
     // the move will be flagged.
     const warn = verdict.length > 0 || Number.isNaN(cardId) ? "" : entryWarnSentenceFor(cardId, col, swim);
     // #2656: "You can override." only for a viewer the server would let force this move.
-    const dragged = board.cards.find((c) => c.id === cardId);
     const viewerCanOverrideEntry = canOverride(overrideEligibility({
       role: currentUser?.is_site_admin && !previewing ? "site_admin" : board.current_user_role,
       userId: currentUser?.id,
@@ -4893,8 +4903,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const targetSwim = board.swimlanes.find((s) => s.id === targetSwimlaneId);
 
     const siblings = board.cards
-      .filter((c) => c.column === targetColumnId && c.swimlane === targetSwimlaneId && c.id !== cardId)
-      .sort((a, b) => a.position - b.position);
+      .filter((c) => c.column === targetColumnId && c.swimlane === targetSwimlaneId && c.id !== cardId);
+    const endPosition = appendPosition(siblings);
 
     // Confirm on entry (#1101): hold the move for the checklist. A limit block
     // wins, in the same order the server applies: when the drop would trip a
@@ -4904,7 +4914,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       targetCol && targetSwim && needsEntryConfirm(card, targetCol)
       && getDropVerdict(cardId, targetCol, targetSwim).length === 0
     ) {
-      setPendingPolicyMove({ cardId, columnId: targetColumnId, swimlaneId: targetSwimlaneId, position: siblings.length, gatesPassed });
+      setPendingPolicyMove({ cardId, columnId: targetColumnId, swimlaneId: targetSwimlaneId, gatesPassed });
       return;
     }
 
@@ -4916,7 +4926,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
     }
-    // A drop into the card's own cell lands it last (siblings.length): when it already is last, nothing changes. (A drop
+    // A drop into the card's own cell lands it last (endPosition): when it already is last, nothing changes. (A drop
     // that barely moved is caught above, #2920, wherever it resolved; this is a real drag within the own cell.)
     if (
       gatesPassed === undefined && card.column === targetColumnId && card.swimlane === targetSwimlaneId
@@ -4925,7 +4935,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
     }
-    commitCardMove(card, targetColumnId, targetSwimlaneId, siblings.length, gatesPassed);
+    commitCardMove(card, targetColumnId, targetSwimlaneId, endPosition, gatesPassed);
     settleCard(cardId);
   };
 
@@ -5205,7 +5215,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </>
   );
   const liveStatus = (
-      <ConnectionStatus
+      <BoardConnectionStatus
+        boardId={board.id}
         hideWhenHealthyOnPhone
         // #3126: in the phone header's line 2, Live is always drawn, dot and word.
         keepHealthyOnPhone={actionsInHeader}
@@ -5214,7 +5225,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // row, where 4px decides whether the Board tab fits at 320px (#2395).
         className={actionsInHeader ? "min-[600px]:mr-1" : "min-[600px]:mr-1 max-[599px]:contents"}
         status={socketStatus}
-        lastEventAt={socketLastEventAt}
         reconnectAttempt={socketReconnectAttempt}
         reconnectingLabel="Offline"
         onRefresh={silentReload}
@@ -5868,6 +5878,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
+    <CardFaceClockContext.Provider value={cardFaceClock}>
       {/* Toolbar (#2269, #3122, #3123): on a desktop board page Live, Activity and Board actions (`tierOneRight`) are
           portaled into the board header, and the Board tab's toolbar is the one measured row below. Nothing folds by
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
@@ -6929,7 +6940,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {pendingPolicyMove && (() => {
-        const { cardId, columnId, swimlaneId, position } = pendingPolicyMove;
+        const { cardId, columnId, swimlaneId } = pendingPolicyMove;
         const card = board.cards.find((c) => c.id === cardId);
         const target = board.columns.find((c) => c.id === columnId);
         const source = card ? board.columns.find((c) => c.id === card.column) : undefined;
@@ -6948,6 +6959,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             criteria={entryCriteriaFor(card, target)}
             onConfirm={() => {
               setPendingPolicyMove(null);
+              // The end of the cell as it is now, not at the drop: a card added while the checklist was open
+              // would otherwise end up below this one (#3360).
+              const position = appendPosition(
+                board.cards.filter((c) => c.column === columnId && c.swimlane === swimlaneId && c.id !== cardId),
+              );
               commitCardMove(card, columnId, swimlaneId, position, pendingPolicyMove.gatesPassed);
               settleCard(card.id);
               focusCardSoon(cardId);
@@ -7068,6 +7084,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           </ModalWrapper>
         );
       })()}
+    </CardFaceClockContext.Provider>
     </RollupLoadingContext.Provider>
     </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
