@@ -1,5 +1,5 @@
 from django.db import migrations
-from django.db.models import F
+from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Upper
 
 BATCH = 500
@@ -8,49 +8,69 @@ BATCH = 500
 def remove_stale_email_addresses(apps, schema_editor):
     """One-time cleanup of address rows that no longer match the account email (#3343).
 
-    ``User.email`` is the account's address. A primary ``EmailAddress`` row
-    holding a different one was left behind by an email change made before
-    changes kept the two in step. On those accounts only:
+    ``User.email`` is the account's address. An email change made before
+    changes kept the two in step could leave ``EmailAddress`` rows for earlier
+    addresses behind: usually a primary one, or an unconfirmed one with no
+    primary at all on an account allauth first saw after it was created. So
+    this looks at accounts that have no primary row for their current address,
+    and on those only:
 
-    - the out-of-date primary row is deleted;
-    - never-confirmed secondary rows are deleted too, because earlier changes
-      can have left more than one. A change still awaiting confirmation
-      (``User.pending_email_address``) and confirmed addresses are kept;
-    - the row for the account email, if there is one, becomes the primary.
+    - deletes the primary row and every unconfirmed row that hold another
+      address. That includes a change still awaiting confirmation, as a direct
+      email change does now; the user can request it again;
+    - keeps confirmed secondary addresses, which cannot be told apart from ones
+      the user added on purpose;
+    - makes the row for the account email, if there is one, the primary.
 
-    Accounts whose primary row matches (ignoring case) are not touched. Data
-    only and idempotent; the reverse is a no-op because deleted rows cannot be
-    restored.
+    Addresses are compared in Python, ignoring case: SQLite's ``UPPER`` folds
+    ASCII only. The query just narrows the candidates. Each batch is read under
+    its user-row locks, because the previous release may still be serving.
+
+    Data only and idempotent; the reverse is a no-op because deleted rows
+    cannot be restored.
     """
     EmailAddress = apps.get_model("account", "EmailAddress")
     User = apps.get_model("accounts", "User")
 
+    rows = EmailAddress.objects.annotate(
+        row_email=Upper("email"), account_email=Upper("user__email")
+    )
+    has_current_primary = rows.filter(
+        user_id=OuterRef("user_id"), primary=True, row_email=F("account_email")
+    )
     user_ids = list(
-        EmailAddress.objects.filter(primary=True)
-        .annotate(row_email=Upper("email"), account_email=Upper("user__email"))
+        rows.filter(Q(primary=True) | Q(verified=False))
         .exclude(row_email=F("account_email"))
+        .filter(~Exists(has_current_primary))
+        .order_by("user_id")
         .values_list("user_id", flat=True)
+        .distinct()
     )
     for start in range(0, len(user_ids), BATCH):
-        users = User.objects.filter(pk__in=user_ids[start : start + BATCH]).values_list(
-            "pk", "email", "pending_email_address_id"
+        # FOR NO KEY UPDATE: waits for email changes, not for inserts that only
+        # reference the user.
+        users = list(
+            User.objects.select_for_update(no_key=True)
+            .filter(pk__in=user_ids[start : start + BATCH])
+            .order_by("pk")
+            .values_list("pk", "email")
         )
-        for user_id, email, pending_id in users:
-            rows = EmailAddress.objects.filter(user_id=user_id)
-            rows.filter(primary=True).delete()
-            unconfirmed = rows.filter(verified=False)
-            if pending_id is not None:
-                unconfirmed = unconfirmed.exclude(pk=pending_id)
-            if email:
-                unconfirmed = unconfirmed.exclude(email__iexact=email)
-            unconfirmed.delete()
-            current = (
-                rows.filter(email__iexact=email).order_by("-verified", "pk").first()
-                if email
-                else None
+        for user_id, email in users:
+            current = (email or "").strip().lower()
+            matching, stale = [], []
+            for row in EmailAddress.objects.filter(user_id=user_id).order_by("-verified", "pk"):
+                if current and row.email.strip().lower() == current:
+                    matching.append(row)
+                elif row.primary or not row.verified:
+                    stale.append(row.pk)
+            if any(row.primary for row in matching):
+                continue
+            User.objects.filter(pk=user_id, pending_email_address_id__in=stale).update(
+                pending_email_address=None
             )
-            if current is not None:
-                rows.filter(pk=current.pk).update(primary=True)
+            EmailAddress.objects.filter(pk__in=stale).delete()
+            if matching:
+                EmailAddress.objects.filter(pk=matching[0].pk).update(primary=True)
 
 
 class Migration(migrations.Migration):

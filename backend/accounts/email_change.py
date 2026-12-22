@@ -151,9 +151,7 @@ def withdraw_unconfirmed_addresses(user) -> None:
     with transaction.atomic():
         email = lock_user_row(user).email
         cancel_email_change(user)
-        unconfirmed = EmailAddress.objects.filter(
-            user_id=user.pk, verified=False, primary=False
-        )
+        unconfirmed = EmailAddress.objects.filter(user_id=user.pk, verified=False)
         if email:
             unconfirmed = unconfirmed.exclude(email__iexact=email)
         unconfirmed.delete()
@@ -170,8 +168,9 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
 
     allauth's own flows (``EmailAddress.set_as_primary``, signup) write the
     primary row first and then copy it to ``User.email``. When the primary row
-    already holds the new address there is nothing to reconcile, and the other
-    rows are addresses the user manages. Otherwise the column was written on
+    already holds the new address the other rows are addresses the user
+    manages, so only a row for the previous address that was never confirmed is
+    deleted. Otherwise the column was written on
     its own: the old primary row and any row for the previous address are
     deleted, a row the account already has for the new address becomes the
     primary one, and a change still awaiting confirmation is withdrawn, so it
@@ -185,6 +184,10 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     rows = EmailAddress.objects.filter(user_id=user.pk)
     with transaction.atomic():
         if new_email and rows.filter(primary=True, email__iexact=new_email).exists():
+            if previous_email:
+                rows.filter(
+                    primary=False, verified=False, email__iexact=previous_email.strip()
+                ).delete()
             return
         stale = Q(primary=True)
         if previous_email:
@@ -496,3 +499,28 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
             email_address.set_as_primary()
             EmailAddress.objects.filter(pk__in=previous_ids).delete()
         _set_pending_pointer(user, None)
+
+
+def note_address_row_was_loaded(sender, instance, raw=False, **kwargs):
+    """``pre_save`` on ``EmailAddress``: remember whether this row came from the database."""
+    instance._was_loaded = not raw and not instance._state.adding
+
+
+def refuse_recreated_address(sender, instance, created=False, **kwargs):
+    """``post_save`` on ``EmailAddress``: a deleted row stays deleted (#3345).
+
+    allauth confirms an address by loading the row, marking it verified and
+    saving it, without a lock. If the row is withdrawn in between (by a password
+    change, a cancelled or replaced change), Django's ``save`` finds nothing to
+    update and inserts it again, now verified. An insert of a row that was loaded
+    from the database can only be that case, so it is undone and answered like
+    any other withdrawn link: not found. No lock is needed: whichever of the two
+    writes comes second decides.
+    """
+    loaded = getattr(instance, "_was_loaded", False)
+    instance._was_loaded = False
+    if created and loaded:
+        from django.http import Http404
+
+        sender.objects.filter(pk=instance.pk).delete()
+        raise Http404("This email address is no longer on the account.")

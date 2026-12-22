@@ -126,6 +126,36 @@ class PasswordWithdrawsUnconfirmedAddressesTests(TestCase):
             [CURRENT],
         )
 
+    def test_account_without_an_email_keeps_only_confirmed_addresses(self):
+        User.objects.filter(pk=self.user.pk).update(email="")
+        credentials.finalize_password_change(self.user)
+        self.assertEqual(
+            set(EmailAddress.objects.filter(user=self.user).values_list("email", flat=True)),
+            {CURRENT, "confirmed@example.com"},
+        )
+
+    def test_out_of_date_unconfirmed_primary_is_removed(self):
+        User.objects.filter(pk=self.user.pk).update(email="moved@example.com")
+        EmailAddress.objects.filter(user=self.user, primary=True).update(verified=False)
+        credentials.finalize_password_change(self.user)
+        self.assertEqual(
+            list(EmailAddress.objects.filter(user=self.user).values_list("email", flat=True)),
+            ["confirmed@example.com"],
+        )
+
+    def test_confirmation_overlapping_a_password_change_does_not_restore_the_address(self):
+        """The row is withdrawn after the confirmation loaded it, before it is saved."""
+        real = EmailAddress.set_verified
+
+        def withdraw_first(address, commit=True):
+            credentials.finalize_password_change(self.user)
+            return real(address, commit=commit)
+
+        with patch.object(EmailAddress, "set_verified", withdraw_first):
+            response = APIClient().post(VERIFY_EMAIL_URL, {"key": self.key}, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.assert_withdrawn()
+
     def test_another_account_is_untouched(self):
         other = User.objects.create_user(username="lee_3345", email="lee@example.com")
         EmailAddress.objects.create(

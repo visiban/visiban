@@ -1920,8 +1920,10 @@ _IMPORT_MAX_ROWS = 50_000
 _IMPORT_MAX_CARDS = 5_000
 # What a native JSON import may hold before it is parsed (#3344): objects and
 # arrays, and the commas between values (``json_limits.exceeds_json_limits``).
-# The caps above need the parsed file, so these bound the memory parsing takes;
-# within them the parsed tree stays under about 350 MB. Sized from the sample
+# The caps above need the parsed file, so these bound the objects parsing builds:
+# measured at the limits, about 350 MB. Text comes on top and is bounded by the
+# byte limits only (Python stores all of a file's text at up to 4 bytes per
+# character when it holds an emoji). Sized from the sample
 # boards, which hold about 2.2 containers and 13 commas per row and card: a file
 # at the 50,000-row and 5,000-card caps holds about 120,000 and 720,000, and
 # the rest is room for custom fields and file entries.
@@ -3785,7 +3787,11 @@ class BoardImportExportMixin:
         ):
             return Response(
                 {
-                    "detail": "The file holds too many values to import. Split the board and import the parts.",
+                    "detail": (
+                        f"The file holds more than {_IMPORT_MAX_JSON_CONTAINERS:,} JSON objects and arrays, "
+                        f"or more than {_IMPORT_MAX_JSON_SEPARATORS:,} commas between values. "
+                        "Split the board and import the parts."
+                    ),
                     "code": ImportErrorCode.LIMIT_EXCEEDED,
                 },
                 status=status.HTTP_400_BAD_REQUEST,

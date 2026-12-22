@@ -144,7 +144,7 @@ With `valkey.enabled: true` (the default), the chart runs Valkey itself.
 ### Valkey password
 
 !!! danger "An unprotected Valkey exposes the whole backend"
-    The backend trusts what it reads from Valkey. If `valkey.auth.enabled` and `networkPolicy.enabled` are both off (the chart defaults), any pod in the cluster that can reach the Valkey Service can take over the backend, including its database access and secrets, not just read cached data. Turn on at least one of the two, and both on a shared cluster. Since 1.3 the notes printed by `helm install` and `helm upgrade` warn until you do.
+    If `valkey.auth.enabled` and `networkPolicy.enabled` are both off (the chart defaults), any pod in the cluster that can reach the Valkey Service puts the whole backend at risk, including its database access and secrets, not just cached data. Turn on at least one of the two, and both on a shared cluster. Since 1.3 the notes printed by `helm install` and `helm upgrade` warn until you do.
 
 **Turn on Valkey auth.** By default the bundled Valkey has no password, so that upgrading an existing install changes nothing.
 

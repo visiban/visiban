@@ -598,8 +598,8 @@ valkey:
     # Password auth for the bundled Valkey (#1211). Off by default, so an
     # existing install is unchanged on upgrade; access is then restricted only
     # by NetworkPolicy (networkPolicy.enabled), which also needs a CNI that
-    # enforces it. With both off, any pod that can reach Valkey can take over
-    # the backend, not just read cached data: turn on at least one (NOTES.txt
+    # enforces it. With both off, any pod that can reach Valkey puts the
+    # whole backend at risk, not just cached data: turn on at least one (NOTES.txt
     # warns until you do), and both on a shared cluster.
     #
     # When true, set EXACTLY ONE of password or existingSecret — the render

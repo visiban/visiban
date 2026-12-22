@@ -1,9 +1,10 @@
 """An address an account no longer uses keeps no ``EmailAddress`` row (#3343)."""
 import importlib
 
-from allauth.account.models import EmailAddress
-from django.apps import apps
+from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from django.core import mail
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -29,6 +30,12 @@ def _addresses(user):
     return set(
         EmailAddress.objects.filter(user=user).values_list("email", "primary", "verified")
     )
+
+
+def _historical_apps():
+    # Leaf state, as in test_data_migrations_executor_1987.
+    loader = MigrationExecutor(connection).loader
+    return loader.project_state(loader.graph.leaf_nodes()).apps
 
 
 class DirectEmailWriteTests(TestCase):
@@ -134,6 +141,24 @@ class DirectEmailWriteTests(TestCase):
         self.assertEqual(self.user.email, NEW)
         self.assertEqual(_addresses(self.user), {(NEW, True, True), (OLD, False, True)})
 
+    def test_allauth_make_primary_drops_an_unconfirmed_previous_address(self):
+        EmailAddress.objects.filter(pk=self.primary.pk).update(verified=False)
+        other = EmailAddress.objects.create(user=self.user, email=NEW, primary=False, verified=True)
+        other.set_as_primary()
+        self.assertEqual(_addresses(self.user), {(NEW, True, True)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+    def test_confirmed_change_drops_a_previous_address_that_was_never_primary(self):
+        EmailAddress.objects.filter(pk=self.primary.pk).update(primary=False, verified=False)
+        self._patch_email("/api/v1/auth/me/", NEW)
+        self.user.refresh_from_db()
+        key = EmailConfirmationHMAC(self.user.pending_email_address).key
+        response = APIClient().post(
+            "/api/v1/auth/registration/verify-email/", {"key": key}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(_addresses(self.user), {(NEW, True, True)})
+
     def test_case_only_change_and_unrelated_save_keep_the_row(self):
         self.user.email = OLD.upper()
         self.user.save(update_fields=["email"])
@@ -160,7 +185,7 @@ class StaleAddressMigrationTests(TestCase):
         return user
 
     def _run(self):
-        _migration.remove_stale_email_addresses(apps, None)
+        _migration.remove_stale_email_addresses(_historical_apps(), None)
 
     def test_out_of_date_primary_and_unconfirmed_rows_removed(self):
         user = self._user(
@@ -175,17 +200,20 @@ class StaleAddressMigrationTests(TestCase):
             user=user, email="pending@example.com", primary=False, verified=False
         )
         User.objects.filter(pk=user.pk).update(pending_email_address=pending)
+        expected = {(NEW, True, False), ("confirmed@example.com", False, True)}
+        for _ in range(2):
+            self._run()
+            self.assertEqual(_addresses(user), expected)
+            user.refresh_from_db()
+            self.assertIsNone(user.pending_email_address_id)
+
+    def test_unconfirmed_row_without_any_primary_removed(self):
+        """The shape allauth leaves on an account created without address rows."""
+        user = self._user("noprim_3343", NEW, (OLD, False, False))
+        both = self._user("both_3343", "b@example.com", ("a@example.com", False, False), ("b@example.com", False, False))
         self._run()
-        expected = {
-            (NEW, True, False),
-            ("confirmed@example.com", False, True),
-            ("pending@example.com", False, False),
-        }
-        self.assertEqual(_addresses(user), expected)
-        self._run()
-        self.assertEqual(_addresses(user), expected)
-        user.refresh_from_db()
-        self.assertEqual(user.pending_email_address_id, pending.pk)
+        self.assertEqual(_addresses(user), set())
+        self.assertEqual(_addresses(both), {("b@example.com", True, False)})
 
     def test_blank_account_email_removes_the_primary(self):
         user = self._user("blank_3343", "", (OLD, True, True))
@@ -195,9 +223,13 @@ class StaleAddressMigrationTests(TestCase):
     def test_matching_accounts_untouched(self):
         rows = {("mixed@example.com", True, True), ("extra@example.com", False, False)}
         user = self._user("fine_3343", "Mixed@Example.com", *rows)
+        lone = self._user("lone_3343", "lone@example.com", ("lone@example.com", False, False))
+        accented = self._user("accent_3343", "JÖRG@example.com", ("jörg@example.com", True, True))
         self._user("no_rows_3343", "none@example.com")
         self._run()
         self.assertEqual(_addresses(user), rows)
+        self.assertEqual(_addresses(lone), {("lone@example.com", False, False)})
+        self.assertEqual(_addresses(accented), {("jörg@example.com", True, True)})
 
     def test_wildcard_characters_are_literal(self):
         user = self._user("wild_3343", "a_b@example.com", ("axb@example.com", True, True))

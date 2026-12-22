@@ -2161,7 +2161,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 | `file_too_large` | `400` native, `413` Trello | The file is over the size limit. |
 | `unsupported_format` | `400` | Native import only: neither a `.json` nor a `.csv` file. |
 | `invalid_file` | `400` | The file cannot be read as its format: not UTF-8, not valid JSON or CSV, an empty CSV, nested too deeply, or JSON that is not an export (not an object; for Trello, no `lists` and `cards`). |
-| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, or a per-card child list (native); lists, cards, labels, members, actions, checklists, attachments, comments, or a per-card list (Trello). |
+| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, a per-card child list, or (since 1.3, JSON only) the JSON objects and arrays or the commas between values in the file (native); lists, cards, labels, members, actions, checklists, attachments, comments, or a per-card list (Trello). |
 | `invalid_options` | `400` | `options` (native) or `mapping` (Trello) is invalid. |
 | `invalid_name` | `400` | `name` is invalid (too long, a NUL character, or not a string). |
 | `invalid_mode` | `400` | Trello only: not exactly one of `?dry_run=true` and `?confirm=true`. |

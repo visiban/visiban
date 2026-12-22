@@ -101,10 +101,9 @@ NOTE: The bundled Valkey has no password (valkey.auth.enabled=false). Only the
 {{- else }}
 
 WARNING: The bundled Valkey is unprotected: valkey.auth.enabled=false and
-  networkPolicy.enabled=false. The backend trusts what it reads from Valkey, so
-  any pod in this cluster that can reach it can take over the backend, with its
-  database and secrets, not just read cached data. Turn on at least one, and
-  both on a shared cluster:
+  networkPolicy.enabled=false. Any pod in this cluster that can reach it puts
+  the whole backend at risk, with its database and secrets, not just cached
+  data. Turn on at least one, and both on a shared cluster:
     --set valkey.auth.enabled=true --set valkey.auth.existingSecret=<your-secret>
     --set networkPolicy.enabled=true   (needs a CNI that enforces NetworkPolicy)
   See "Valkey password" in docs/administration/helm-operations.md.

@@ -62,6 +62,8 @@ for var in DB_PASSWORD REDIS_PASSWORD; do
     if [[ ! -f nginx/active.conf.template ]]; then
       echo "ERROR: ${var} in .env is still the placeholder from .env.example."
       echo "       Generate your own with: openssl rand -hex 32"
+      echo "       Reinstalling over an existing database? Change its password first: see"
+      echo "       'Replace a placeholder password' in docs/administration/compose-operations.md."
       exit 1
     fi
     echo "WARNING: ${var} in .env is still the public placeholder from .env.example."

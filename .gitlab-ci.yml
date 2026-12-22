@@ -619,6 +619,7 @@ lint-selftests-alpine:
         - nginx/app.conf.template
         - nginx/app-http.conf.template
         - init-prod.sh
+        - .env.example  # scripts/tests/init-prod.test.sh reads its placeholder
         - scripts/render-nginx-hsts.sh
         - sonar-project.properties
         - scripts/sonar-scan.sh
