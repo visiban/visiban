@@ -760,7 +760,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             <section aria-labelledby="home-jump-heading">
               <CardHeading as="h2" id="home-jump-heading">Jump back in</CardHeading>
               <p className="mt-0.5 text-xs text-fg-secondary">Recently opened on this device</p>
-              <ul className="mt-3 flex gap-3 overflow-x-auto sm:grid sm:grid-cols-3 sm:overflow-visible">
+              <ul className="relative mt-3 flex gap-3 overflow-x-auto sm:grid sm:grid-cols-3 sm:overflow-visible">
                 {tiles.map(({ board: b, entry }) => (
                   <li key={b.id} className="min-w-[240px] sm:min-w-0 flex-1">
                     <button
