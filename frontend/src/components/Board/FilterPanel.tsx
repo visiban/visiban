@@ -1182,7 +1182,7 @@ export default function FilterPanel({
                       type="button"
                       {...roving(`rec:${entryKey(e)}`)}
                       onClick={() => onChange(applyRecent(filters, e))}
-                      className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                      className={`w-full flex flex-wrap items-center gap-x-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
                     >
                       <span className="min-w-0 break-words">{t.field}:</span>
                       <span className="min-w-[8ch] break-words font-semibold">{t.value}</span>

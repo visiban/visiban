@@ -196,7 +196,7 @@ export function HealthListingPill({ fields, className, compactCue = false }: {
   );
   if (!cue) return pill;
   return (
-    <span className={`inline-flex items-center gap-1.5 min-w-0 max-w-full ${className ?? ""}`}>
+    <span className={`inline-flex flex-wrap items-center gap-x-1.5 min-w-0 max-w-full ${className ?? ""}`}>
       {pill}
       {/* Inside a row button, so never its own tab stop. */}
       <HealthReviewCueBadge cue={cue} compact={compactCue} focusable={false} />

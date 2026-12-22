@@ -49,8 +49,8 @@ export function GroupTreeHeader() {
     <div aria-hidden="true" className={`flex items-center h-8 px-3 border-b border-line ${th}`}>
       <span className="flex-1 min-w-0">Group</span>
       <span className={COL.health}>Health</span>
-      <span className={`${COL.boards} max-md:hidden`}>Boards</span>
-      <span className={`${COL.members} max-md:hidden`}>Members</span>
+      <span className={`${COL.boards} max-md:hidden lg:max-xl:hidden`}>Boards</span>
+      <span className={`${COL.members} max-md:hidden lg:max-xl:hidden`}>Members</span>
       <span className={`${COL.role} max-sm:hidden`}>Role</span>
       <span className={COL.star} />
     </div>
@@ -205,20 +205,23 @@ export default function GroupTree({
               ) : (
                 <span aria-hidden="true" className="w-5 shrink-0" />
               )}
-              <span className={`min-w-0 break-words ${navOnly ? "text-fg-muted" : selected ? "text-fg font-semibold" : "text-fg"}`}>
-                <Highlight name={group.name} match={row.match} />
-              </span>
-              {rollup && (
-                <span className="ml-2 inline-flex items-center gap-1 text-xs text-danger-on-tint whitespace-nowrap">
-                  <HealthStatusShape value={rollup.off ? "off_track" : "at_risk"} className={`w-2.5 h-2.5 shrink-0 ${rollup.off ? "text-danger" : "text-warning"}`} />
-                  {rollup.label}
+              {/* #2883: the labels wrap under the name, so a deep row beside the detail panel never squeezes it away. */}
+              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-1">
+                <span className={`min-w-[8ch] break-words ${navOnly ? "text-fg-muted" : selected ? "text-fg font-semibold" : "text-fg"}`}>
+                  <Highlight name={group.name} match={row.match} />
                 </span>
-              )}
-              {depth >= MAX_GROUP_LEVEL - 2 && !navOnly && (
-                <span className="ml-2 text-xs text-fg-secondary whitespace-nowrap">{`Level ${depth + 1} of ${MAX_GROUP_LEVEL}`}</span>
-              )}
-              {created && <span className="ml-2 text-xs font-semibold text-success-on-tint whitespace-nowrap">Created</span>}
-              {rowActions?.(row)}
+                {rollup && (
+                  <span className="ml-2 inline-flex items-center gap-1 text-xs text-danger-on-tint whitespace-nowrap">
+                    <HealthStatusShape value={rollup.off ? "off_track" : "at_risk"} className={`w-2.5 h-2.5 shrink-0 ${rollup.off ? "text-danger" : "text-warning"}`} />
+                    {rollup.label}
+                  </span>
+                )}
+                {depth >= MAX_GROUP_LEVEL - 2 && !navOnly && (
+                  <span className="ml-2 text-xs text-fg-secondary whitespace-nowrap">{`Level ${depth + 1} of ${MAX_GROUP_LEVEL}`}</span>
+                )}
+                {created && <span className="ml-2 text-xs font-semibold text-success-on-tint whitespace-nowrap">Created</span>}
+                {rowActions?.(row)}
+              </div>
             </div>
             {navOnly ? (
               <span className="shrink-0 inline-flex items-center gap-1 text-xs text-fg-muted pr-3">
@@ -239,8 +242,8 @@ export default function GroupTree({
                     <span className="sr-only">{NO_STATUS_LABEL}</span>
                   )}
                 </span>
-                <span className={`${COL.boards} text-fg-secondary max-md:hidden`}>{group.board_count}<span className="sr-only"> boards</span></span>
-                <span className={`${COL.members} text-fg-secondary max-md:hidden`}>{group.member_count}<span className="sr-only"> members</span></span>
+                <span className={`${COL.boards} text-fg-secondary max-md:hidden lg:max-xl:hidden`}>{group.board_count}<span className="sr-only"> boards</span></span>
+                <span className={`${COL.members} text-fg-secondary max-md:hidden lg:max-xl:hidden`}>{group.member_count}<span className="sr-only"> members</span></span>
                 <span className={`${COL.role} max-sm:hidden`}>{badge && <AccessBadge variant={badge.variant} label="Admin" title={badge.title} />}</span>
                 <span className={COL.star}>
                   <button

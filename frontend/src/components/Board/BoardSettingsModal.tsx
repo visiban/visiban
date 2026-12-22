@@ -1575,8 +1575,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
                 return (
                   <div key={m.user.id} className="py-2.5 border-b border-line/60 last:border-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                    {/* #2883: the role controls wrap under the name instead of squeezing it; the floor is 8ch plus the avatar and gap. */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <div className="flex flex-1 min-w-[calc(8ch+2.25rem)] items-center gap-2.5">
                         <Avatar user={m.user} size="sm" />
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-fg break-words">{userDisplayName(m.user)}</p>
@@ -1604,7 +1605,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="ml-auto flex items-center gap-2 shrink-0">
                         {allContent ? (
                           <>
                             <span

@@ -1737,21 +1737,24 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         className={animateBoardIds.has(b.id) ? "animate-fade-in motion-reduce:animate-none" : undefined}
       >
         <ListRow interactive>
-          <button
-            type="button"
-            onClick={() => navigate(`/boards/${b.id}`)}
-            data-board-id={b.id}
-            data-starred={b.is_starred ? "true" : "false"}
-            className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              {boardIcon}
-              <span className="font-medium min-w-0 break-words">{b.name}</span>
-            </span>
-            {b.description && <span className="block break-words text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
-          </button>
-          <span className="shrink-0 text-xs text-fg-secondary tabular-nums max-sm:hidden">{b.card_count} {b.card_count === 1 ? "card" : "cards"}</span>
-          <HealthListingPill fields={b} />
+          {/* #2883: the count and health pill wrap under the name instead of squeezing it to nothing. */}
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-3">
+            <button
+              type="button"
+              onClick={() => navigate(`/boards/${b.id}`)}
+              data-board-id={b.id}
+              data-starred={b.is_starred ? "true" : "false"}
+              className="flex-1 min-w-[8ch] text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                {boardIcon}
+                <span className="font-medium min-w-0 break-words">{b.name}</span>
+              </span>
+              {b.description && <span className="block break-words text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
+            </button>
+            <span className="shrink-0 text-xs text-fg-secondary tabular-nums max-sm:hidden">{b.card_count} {b.card_count === 1 ? "card" : "cards"}</span>
+            <HealthListingPill fields={b} />
+          </div>
           {(isAdmin || canDeleteThis) && (
             <OverflowMenu
               ariaLabel={`More actions for ${b.name}`}
@@ -1802,24 +1805,26 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               subgroupBoards.map((b) => (
                 <li key={b.id}>
                   <ListRow interactive>
-                    <button
-                      type="button"
-                      data-subgroup-board-id={b.id}
-                      onClick={() => navigate(`/boards/${b.id}`)}
-                      className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        {boardIcon}
-                        <span className="font-medium flex-1 min-w-[8ch] break-words">{b.name}</span>
-                        <BoardGroupPath
-                          ancestors={b.group_detail?.ancestors ?? []}
-                          currentGroupId={groupId}
-                          directGroupName={b.group_name ?? ""}
-                        />
-                      </span>
-                      {b.description && <span className="block break-words text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
-                    </button>
-                    <HealthListingPill fields={b} />
+                    <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-3">
+                      <button
+                        type="button"
+                        data-subgroup-board-id={b.id}
+                        onClick={() => navigate(`/boards/${b.id}`)}
+                        className="flex-1 min-w-[8ch] text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      >
+                        <span className="flex flex-wrap items-center gap-x-2 min-w-0">
+                          {boardIcon}
+                          <span className="font-medium flex-1 min-w-[8ch] break-words">{b.name}</span>
+                          <BoardGroupPath
+                            ancestors={b.group_detail?.ancestors ?? []}
+                            currentGroupId={groupId}
+                            directGroupName={b.group_name ?? ""}
+                          />
+                        </span>
+                        {b.description && <span className="block break-words text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
+                      </button>
+                      <HealthListingPill fields={b} />
+                    </div>
                   </ListRow>
                 </li>
               ))
@@ -1880,11 +1885,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                   onClick={() => navigate(`/groups/${sg.id}`)}
                   className="w-full h-full bg-surface hover:bg-surface-hover border border-line rounded-[10px] p-4 text-left transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
-                  <span className="flex items-center gap-2 mb-1">
+                  <span className="flex flex-wrap items-center gap-x-2 mb-1">
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-fg-tertiary shrink-0" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M2 6a2 2 0 012-2h4l2 2h4a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
                     </svg>
-                    <span className="text-fg font-medium min-w-0 break-words">{sg.name}</span>
+                    <span className="flex-1 min-w-[8ch] text-fg font-medium break-words">{sg.name}</span>
                     <HealthListingPill fields={sg} className="ml-auto" />
                   </span>
                   {/* Counts are withheld (0) for a navigation-only row (#1681). */}

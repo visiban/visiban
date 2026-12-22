@@ -700,9 +700,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           </div>
           <dl className="space-y-2 text-sm">
             {fields.map(({ definition, value }) => (
-              <div key={definition.id} className="flex justify-between gap-3">
-                <dt className="text-fg-secondary">{definition.name}</dt>
-                <dd className={`text-right min-w-0 break-words ${value === null ? "text-fg-tertiary" : "text-fg"}`}>
+              <div key={definition.id} className="flex flex-wrap justify-between gap-x-3">
+                <dt className="min-w-0 break-words text-fg-secondary">{definition.name}</dt>
+                <dd className={`grow basis-[10ch] min-w-0 text-right break-words ${value === null ? "text-fg-tertiary" : "text-fg"}`}>
                   {canEditContent && definition.show_on_card ? (
                     <button
                       type="button"

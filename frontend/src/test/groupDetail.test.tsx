@@ -3204,4 +3204,19 @@ describe('GroupDetail — health status (#1133)', () => {
     const subCard = screen.getByText('Platform').closest('button') as HTMLElement
     await waitFor(() => expect(subCard.querySelector('[data-health-status="on_track"]')).not.toBeNull())
   })
+
+  it('opens an own board and a subgroup board from their rows (#2883)', async () => {
+    const user = userEvent.setup()
+    const own = { ...board, id: 41, name: 'Own row' }
+    const nested = { ...board, id: 42, name: 'Nested row', group: 2, group_name: 'Platform', group_detail: { ancestors: [] } }
+    mockGetGroupBoards.mockResolvedValue([own])
+    mockGetGroupDescendantBoards.mockResolvedValue({ count: 1, offset: 0, page_size: 50, results: [nested] })
+    mockGetGroup.mockResolvedValue(fakeGroup)
+    renderGroupDetail()
+    await user.click((await screen.findByText('Own row')).closest('[data-board-id]') as HTMLElement)
+    expect(mockNavigate).toHaveBeenLastCalledWith('/boards/41')
+    await user.click(screen.getByRole('switch'))
+    await user.click((await screen.findByText('Nested row')).closest('[data-subgroup-board-id]') as HTMLElement)
+    expect(mockNavigate).toHaveBeenLastCalledWith('/boards/42')
+  })
 })

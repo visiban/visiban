@@ -160,16 +160,19 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
               ) : (
                 <span aria-hidden="true" className="w-5 shrink-0" />
               )}
-              <span className={`min-w-0 flex-1 break-words ${disabled ? "text-fg-muted" : selected ? "text-fg font-semibold" : "text-fg"}`}>
-                {row.match ? (
-                  <>
-                    {g.name.slice(0, row.match[0])}
-                    <mark className="bg-info/30 font-bold rounded-sm text-inherit">{g.name.slice(...row.match)}</mark>
-                    {g.name.slice(row.match[1])}
-                  </>
-                ) : g.name}
-              </span>
-              {disabled && <span id={descId} className="text-xs text-fg-tertiary shrink-0">{reason}</span>}
+              {/* #2883: the reason wraps under the name instead of squeezing it. */}
+              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-1">
+                <span className={`min-w-[8ch] flex-1 break-words ${disabled ? "text-fg-muted" : selected ? "text-fg font-semibold" : "text-fg"}`}>
+                  {row.match ? (
+                    <>
+                      {g.name.slice(0, row.match[0])}
+                      <mark className="bg-info/30 font-bold rounded-sm text-inherit">{g.name.slice(...row.match)}</mark>
+                      {g.name.slice(row.match[1])}
+                    </>
+                  ) : g.name}
+                </span>
+                {disabled && <span id={descId} className="text-xs text-fg-tertiary shrink-0">{reason}</span>}
+              </div>
               {selected && !disabled && (
                 <>
                   {currentValue === g.id && <span className="text-xs text-fg-tertiary shrink-0">Current</span>}

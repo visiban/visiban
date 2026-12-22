@@ -183,7 +183,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 
   return (
     <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm">
-      <p className="text-sm text-fg-tertiary mb-4">
+      <p className="text-sm text-fg-tertiary mb-4 break-words">
         Moving <span className="font-medium text-fg">"{board.name}"</span> to:
       </p>
 
@@ -307,13 +307,14 @@ function GroupPickerNode({
       </div>
 
       {hasChildren && expanded && (
-        <div className="relative ml-[22px]">
+        // 34px a level, 14px on a phone: groups nest six deep, and 34px would leave the deepest names no room (#2883).
+        <div className="relative ml-[22px] max-sm:ml-2.5">
           <div className="absolute left-0 top-0 bottom-0 w-px bg-surface-active" />
           {node.children.map((child, i) => {
             const isLast = i === node.children.length - 1;
             return (
-              <div key={child.group.id} className="relative pl-3">
-                <div className="absolute left-0 top-[50%] w-3 h-px bg-surface-active -translate-y-px" />
+              <div key={child.group.id} className="relative pl-3 max-sm:pl-1">
+                <div className="absolute left-0 top-[50%] w-3 max-sm:w-1 h-px bg-surface-active -translate-y-px" />
                 {isLast && (
                   <div className="absolute left-[-1px] w-px bg-surface" style={{ top: "50%", bottom: 0 }} />
                 )}
@@ -365,12 +366,15 @@ function PickerRow({
       {/* Non-color selection cue (#2171), the same check slot as SingleSelectDropdown. Reserves its width on every row. */}
       <SelectedCheck selected={selected} testId="move-board-selected-mark" slotClassName="shrink-0 w-3.5 h-3.5 flex items-center justify-center" />
       <span>{icon}</span>
-      <span className="flex-1 min-w-0 break-words font-medium" title={label}>{label}</span>
-      {note && (
-        <span id={noteId} className="shrink-0 text-xs text-fg-tertiary">
-          {note}
-        </span>
-      )}
+      {/* #2883: the note wraps under the name instead of squeezing it to nothing. */}
+      <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2">
+        <span className="flex-1 min-w-[8ch] break-words font-medium" title={label}>{label}</span>
+        {note && (
+          <span id={noteId} className="text-xs text-fg-tertiary">
+            {note}
+          </span>
+        )}
+      </span>
     </button>
   );
 }

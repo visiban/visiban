@@ -52,22 +52,26 @@ function LensSwimlaneRow({
     <div className="flex border-b border-line-subtle">
       {/* Swimlane label panel — sticky to the left edge of the scroll container */}
       <div
-        className={`group shrink-0 bg-surface px-3 sticky left-0 z-10 border-r border-line-subtle flex items-center gap-1.5 ${
+        className={`group shrink-0 bg-surface px-2 sticky left-0 z-10 border-r border-line-subtle flex items-center gap-1.5 ${
           collapsed ? "py-1" : "py-2"
         }`}
         style={{ width: sidebarWidth }}
       >
-        <span className="flex-1 min-w-0 text-sm text-fg-secondary break-words" title={swimlane.label}>
-          {swimlane.label}
-        </span>
-        {swimlane.is_current && (
-          <span
-            className="shrink-0 bg-primary-emphasis/20 text-info text-xs px-2 py-0.5 rounded-full font-medium"
-            title="The milestone currently being worked on"
-          >
-            Current
+        {/* #2883: "Current" wraps under the label instead of squeezing it. The panel can be 120px wide, where the
+            label takes the whole line, so its floor never exceeds the space there is. */}
+        <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="flex-1 min-w-[min(8ch,100%)] text-sm text-fg-secondary break-words" title={swimlane.label}>
+            {swimlane.label}
           </span>
-        )}
+          {swimlane.is_current && (
+            <span
+              className="shrink-0 bg-primary-emphasis/20 text-info text-xs px-1.5 py-0.5 rounded-full font-medium"
+              title="The milestone currently being worked on"
+            >
+              Current
+            </span>
+          )}
+        </span>
         {/* Focus toggle — hover-reveal (less common action) */}
         <button
           type="button"

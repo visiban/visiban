@@ -607,9 +607,9 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         ) : (
           <div>
             {fields.map((f) => (
-              <div key={f.id} className="flex items-center gap-3 py-2.5 border-b border-line/60 last:border-0">
+              <div key={f.id} className="flex flex-wrap items-center gap-3 py-2.5 border-b border-line/60 last:border-0">
                 <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[f.field_type]}</span>
-                <span className="flex-1 min-w-0 break-words text-sm text-fg" title={f.name}>{f.name}</span>
+                <span className="flex-1 min-w-[8ch] break-words text-sm text-fg" title={f.name}>{f.name}</span>
                 {isDimensionField(f) ? <DimensionBadge /> : <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[f.field_type]}</span>}
                 <FieldSetChip name={setNameOfField.get(f.id)} />
                 {f.show_on_card && (
@@ -851,7 +851,7 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
 
   return (
     <div ref={setNodeRef} style={style} className="group">
-      <div className="flex items-center gap-3 py-2.5 border-b border-line/60 last:border-0">
+      <div className="flex flex-wrap items-center gap-3 py-2.5 border-b border-line/60 last:border-0">
         {/* A real button (#1739): dnd-kit's KeyboardSensor (Space/Enter to lift, arrows to
             move, Space to drop, Escape to cancel) is the keyboard reorder path, so the
             handle must be a named, ringed tab stop. `attributes` adds the sortable
@@ -866,7 +866,7 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
           <span aria-hidden="true">⋮⋮</span>
         </button>
         <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[def.field_type]}</span>
-        <span className="flex-1 min-w-0 break-words text-sm text-fg" title={def.name}>{def.name}</span>
+        <span className="flex-1 min-w-[8ch] break-words text-sm text-fg" title={def.name}>{def.name}</span>
         {isDimensionField(def) ? <DimensionBadge /> : <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>}
         <FieldSetChip name={setName} />
         {isDimensionField(def) ? (

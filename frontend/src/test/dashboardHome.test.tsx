@@ -104,6 +104,14 @@ describe('Home status page (#2474)', () => {
     expect(await within(mine).findByTestId('mycards-empty')).toBeInTheDocument()
   })
 
+  it('opens a board from its All boards row (#2883)', async () => {
+    mockListBoards.mockResolvedValue([mk(7)])
+    renderHome()
+    const all = await screen.findByRole('region', { name: 'All boards' })
+    await userEvent.setup().click(within(all).getByText('Board 7'))
+    expect(mockNavigate).toHaveBeenCalledWith('/boards/7')
+  })
+
   it('hides My cards on first run, where Home leads with onboarding (#3138)', async () => {
     mockListBoards.mockResolvedValue([])
     renderHome()

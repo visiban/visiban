@@ -61,7 +61,7 @@ A group has an optional short **description**, shown under its name. Admins clic
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> **All groups** in the navigation drawer opens `/groups`: every group you can see, as one tree.
 
-- **Tree:** each row shows the group's health, boards, members, your role and a star. Names wrap and are never cut off. Collapse a parent with its chevron; what you collapse is remembered on this browser. A collapsed parent says what is wrong below it, for example "1 off track · 4 at risk below" (counting statuses set on those subgroups, not inherited ones).
+- **Tree:** each row shows the group's health, boards, members, your role and a star. Names wrap and are never cut off. On a window between 1024 and 1279 pixels wide, the tree leaves out the board and member counts to make room for names; the detail panel beside it still shows them. Collapse a parent with its chevron; what you collapse is remembered on this browser. A collapsed parent says what is wrong below it, for example "1 off track · 4 at risk below" (counting statuses set on those subgroups, not inherited ones).
 - **Health shapes:** a solid shape is a status set on that group; a hollow outline of the same shape is a status inherited from a parent. A group with no status shows nothing in the Health column.
 - **Admin chip:** a solid chip means you are an admin of that group directly; a dashed chip means the admin right comes from a parent group (or from site-wide access).
 - **Navigation only:** a parent you can see only because you belong to one of its subgroups shows its name, muted, with a lock and "Navigation only". Its boards, members and health stay hidden.

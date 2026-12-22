@@ -3930,7 +3930,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                       <div key={c.id} data-comment-id={c.id} tabIndex={-1} className="flex gap-2.5 group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis">
                         <Avatar user={c.author} size="sm" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                             <span className="text-xs font-semibold text-fg-secondary min-w-0 break-words" title={authorName}>{authorName}</span>
                             <span className="text-xs text-fg-muted shrink-0 whitespace-nowrap" title={formatDateTimeUser(c.created_at, currentUser)}>{formatCommentTime(c.created_at, currentUser)}</span>
                             {imported && (
