@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import migrations
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Upper
@@ -24,6 +25,12 @@ def remove_stale_email_addresses(apps, schema_editor):
       if there is none, as an email change does now. Without a primary row the
       next address the user confirms would replace the account email.
 
+    Under ``EMAIL_VERIFICATION=mandatory`` an account whose email is blank is
+    left as it is. There, sign-in through a provider needs a confirmed address,
+    and with no address on the account no confirmation mail can be sent, so the
+    user could not get back in without an administrator. The 1.3 upgrade guide
+    tells operators how to find and correct these accounts.
+
     Addresses are compared in Python, ignoring case: SQLite's ``UPPER`` folds
     ASCII only. The query just narrows the candidates. Each batch is read under
     its user-row locks, because the previous release may still be serving.
@@ -33,6 +40,7 @@ def remove_stale_email_addresses(apps, schema_editor):
     """
     EmailAddress = apps.get_model("account", "EmailAddress")
     User = apps.get_model("accounts", "User")
+    skip_blank = getattr(settings, "ACCOUNT_EMAIL_VERIFICATION", "optional") == "mandatory"
 
     rows = EmailAddress.objects.annotate(
         row_email=Upper("email"), account_email=Upper("user__email")
@@ -59,6 +67,8 @@ def remove_stale_email_addresses(apps, schema_editor):
         )
         for user_id, email in users:
             current = (email or "").strip().lower()
+            if skip_blank and not current:
+                continue
             matching, stale = [], []
             for row in EmailAddress.objects.filter(user_id=user_id).order_by("-verified", "pk"):
                 if current and row.email.strip().lower() == current:

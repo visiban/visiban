@@ -3,7 +3,11 @@ import importlib
 
 import pytest
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from allauth.core.context import request_context
+from allauth.socialaccount.internal.flows.login import complete_login
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core import mail
+from django.core.cache import cache
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, override_settings
@@ -14,11 +18,13 @@ from accounts import credentials
 from accounts.email_change import reconcile_addresses_after_email_write
 from accounts.models import User
 from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient
+from accounts.tests.provider_sign_in_helpers import link_identity
 from accounts.tests.test_admin_user_form_concurrent_edits import (
     _PLAIN_STATIC,
     _ROW_VERSION_RE,
     _form_data,
 )
+from accounts.tests.test_social_connect import _request, _sociallogin
 
 PASSWORD = "Str0ng-pass-3343"
 OLD = "old@example.com"
@@ -39,6 +45,110 @@ def _historical_apps():
     # Leaf state, as in test_data_migrations_executor_1987.
     loader = MigrationExecutor(connection).loader
     return loader.project_state(loader.graph.leaf_nodes()).apps
+
+
+def _provider_sign_in(user):
+    """Run allauth's provider callback for *user*; return (signed in, mail recipients)."""
+    provider, uid = link_identity(user, "github")
+    request = _request()
+    request._messages = FallbackStorage(request)  # allauth adds one on sign-in
+    mail.outbox.clear()
+    with request_context(request):
+        complete_login(request, _sociallogin(request, "idp@example.com", provider=provider, uid=uid))
+    signed_in = request.session.get("_auth_user_id") == str(user.pk)
+    return signed_in, [m.to for m in mail.outbox if "/confirm-email/" in m.body]
+
+
+def _password_sign_in(username):
+    return APIClient().post(
+        "/api/v1/auth/login/", {"username": username, "password": PASSWORD}, format="json"
+    )
+
+
+def _confirm(address):
+    response = APIClient().post(
+        "/api/v1/auth/registration/verify-email/",
+        {"key": EmailConfirmationHMAC(address).key},
+        format="json",
+    )
+    assert response.status_code == 200, response.content
+
+
+def _reset_link_recipients(testcase, email):
+    mail.outbox.clear()
+    with testcase.captureOnCommitCallbacks(execute=True):
+        response = APIClient().post(
+            "/api/v1/auth/password/reset/", {"email": email}, format="json"
+        )
+    testcase.assertEqual(response.status_code, 200)
+    return [m.to for m in mail.outbox if "/reset-password/" in m.body]
+
+
+@override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+class MandatoryVerificationAdminEditTests(TestCase):
+    """What the 1.3 upgrade guide says about Django admin email edits."""
+
+    def setUp(self):
+        cache.clear()  # allauth's limit on confirmation mails per address
+        self.user = User.objects.create_user(username="ann_3343", email=OLD, password=PASSWORD)
+        EmailAddress.objects.create(user=self.user, email=OLD, primary=True, verified=True)
+        self.admin = User.objects.create_superuser("root_3343", "root@example.com", PASSWORD)
+        self.client.force_login(self.admin)
+
+    def _admin_sets_email(self, email):
+        url = reverse("admin:accounts_user_change", args=[self.user.pk])
+        version = _ROW_VERSION_RE.search(self.client.get(url).content.decode()).group(1)
+        response = self.client.post(url, _form_data(self.user, email=email, row_version=version))
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, email)
+
+    @_PLAIN_STATIC
+    def test_new_address_must_be_confirmed_before_the_next_sign_in(self):
+        self.assertEqual(_provider_sign_in(self.user), (True, []))
+        self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
+        self._admin_sets_email(NEW)
+        # The provider sign-in stops and mails the new address; the password
+        # sign-in is refused and mails nothing.
+        self.assertEqual(_provider_sign_in(self.user), (False, [[NEW]]))
+        mail.outbox.clear()
+        self.assertEqual(_password_sign_in("ann_3343").status_code, 400)
+        self.assertEqual(mail.outbox, [])
+        _confirm(EmailAddress.objects.get(user=self.user, email=NEW))
+        self.assertEqual(_provider_sign_in(self.user), (True, []))
+        self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
+
+    @_PLAIN_STATIC
+    def test_administrator_can_confirm_the_address(self):
+        self._admin_sets_email(NEW)
+        row = EmailAddress.objects.get(user=self.user, email=NEW)
+        response = self.client.post(
+            reverse("admin:account_emailaddress_changelist"),
+            {"action": "make_verified", "_selected_action": [row.pk]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(_addresses(self.user), {(NEW, True, True)})
+        self.assertEqual(_provider_sign_in(self.user), (True, []))
+        self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
+
+    @_PLAIN_STATIC
+    def test_clearing_the_address_leaves_nothing_to_confirm(self):
+        self._admin_sets_email("")
+        self.assertEqual(_provider_sign_in(self.user), (False, []))
+        self.assertEqual(_password_sign_in("ann_3343").status_code, 400)
+
+    @_PLAIN_STATIC
+    def test_correcting_an_account_the_migration_skipped(self):
+        User.objects.filter(pk=self.user.pk).update(email="")
+        self.user.refresh_from_db()
+        self._admin_sets_email(OLD)  # the same address: stays confirmed
+        self.assertEqual(_addresses(self.user), {(OLD, True, True)})
+        self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
+        User.objects.filter(pk=self.user.pk).update(email="")
+        self.user.refresh_from_db()
+        self._admin_sets_email(NEW)
+        self.assertEqual(_addresses(self.user), {(NEW, True, False)})
+        self.assertEqual(_reset_link_recipients(self, OLD), [])
 
 
 class DirectEmailWriteTests(TestCase):
@@ -231,6 +341,9 @@ class DirectEmailWriteTests(TestCase):
 
 @pytest.mark.migrations
 class StaleAddressMigrationTests(TestCase):
+    def setUp(self):
+        cache.clear()  # allauth's limit on confirmation mails per address
+
     def _user(self, name, email, *rows):
         user = User.objects.create_user(username=name, email=email, password=PASSWORD)
         for address, primary, verified in rows:
@@ -281,9 +394,48 @@ class StaleAddressMigrationTests(TestCase):
             )
 
     def test_blank_account_email_removes_the_primary(self):
-        user = self._user("blank_3343", "", (OLD, True, True))
+        for mode in ("optional", "none"):
+            with self.subTest(mode=mode), override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
+                user = self._user(f"blank_{mode}_3343", "", (OLD, True, True))
+                self._run()
+                self.assertEqual(_addresses(user), set())
+                self.assertEqual(_provider_sign_in(user), (True, []))
+                self.assertEqual(_password_sign_in(user.username).status_code, 200)
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+    def test_blank_account_email_skipped_when_verification_is_mandatory(self):
+        rows = {(OLD, True, True), ("pending@example.com", False, False)}
+        user = self._user("blank_3343", "", *rows)
+        pending = EmailAddress.objects.get(user=user, email="pending@example.com")
+        User.objects.filter(pk=user.pk).update(pending_email_address=pending)
+        spaces = self._user("spaces_3343", "", ("spaces@example.com", True, True))
+        User.objects.filter(pk=spaces.pk).update(email="  ")
         self._run()
-        self.assertEqual(_addresses(user), set())
+        self.assertEqual(_addresses(user), rows)
+        user.refresh_from_db()
+        self.assertEqual(user.pending_email_address_id, pending.pk)
+        self.assertEqual(_addresses(spaces), {("spaces@example.com", True, True)})
+        # The kept address still lets the person in through the provider and
+        # still resets the password; the password alone never signed them in.
+        self.assertEqual(_provider_sign_in(user), (True, []))
+        self.assertEqual(_password_sign_in("blank_3343").status_code, 400)
+        self.assertEqual(_reset_link_recipients(self, OLD), [[OLD]])
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+    def test_other_accounts_are_cleaned_when_verification_is_mandatory(self):
+        user = self._user("stale_3343", NEW, (OLD, True, True))
+        kept = self._user(
+            "kept_3343", "k@example.com", ("k-old@example.com", True, True), ("k2@example.com", False, True)
+        )
+        self.assertEqual(_provider_sign_in(user), (True, []))
+        self._run()
+        self.assertEqual(_addresses(user), {(NEW, True, False)})
+        # Sign-in waits for the current address, which gets the mail.
+        self.assertEqual(_provider_sign_in(user), (False, [[NEW]]))
+        _confirm(EmailAddress.objects.get(user=user, email=NEW))
+        self.assertEqual(_provider_sign_in(user), (True, []))
+        # Any confirmed address on the account is enough for a provider sign-in.
+        self.assertEqual(_provider_sign_in(kept), (True, []))
 
     def test_matching_accounts_untouched(self):
         rows = {("mixed@example.com", True, True), ("extra@example.com", False, False)}
