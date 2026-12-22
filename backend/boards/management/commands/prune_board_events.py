@@ -8,7 +8,8 @@ Usage::
 
     python manage.py prune_board_events
     python manage.py prune_board_events --days 7 --dry-run
-    # Add to cron: 0 3 * * * docker compose run --rm backend python manage.py prune_board_events
+    # Production Compose, add to cron (one line):
+    # 0 3 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py prune_board_events
 
 Consumers are not silently corrupted by a prune. Each batch records the highest
 event id it deleted per board and event type (``BoardEventPruneTypeMark``,

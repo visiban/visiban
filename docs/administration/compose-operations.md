@@ -17,20 +17,56 @@ db-1 | FATAL: database files are incompatible with server
 db-1 | DETAIL: The data directory was initialized by PostgreSQL version 16, which is not compatible with this version 17.x.
 ```
 
-!!! danger "Destructive: this deletes all local database data"
-    Back up anything you need first: `docker compose exec db pg_dump -U visiban visiban > backup.sql`.
+`docker compose exec` can't back up a `db` container that won't start. Dump the data with the **old** PostgreSQL image instead, then recreate the volume.
 
-```bash
-docker compose down -v          # stop all containers and remove volumes
-docker compose up --build       # recreate from scratch
-```
+1. Find the data volume and the old major version (the `FATAL` message names it). The volume is `<project>_pgdata`, normally `visiban-dev_pgdata`.
 
-After the containers start, run migrations and recreate the site admin account:
+    ```bash
+    docker compose down             # keeps the volumes
+    docker volume ls | grep pgdata
+    ```
 
-```bash
-docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py ensure_site_admin
-```
+2. Start the old image on that volume and dump it:
+
+    ```bash
+    docker run -d --name visiban-pg-dump \
+      -v visiban-dev_pgdata:/var/lib/postgresql/data postgres:16-alpine
+    until docker exec visiban-pg-dump pg_isready -h 127.0.0.1 -U visiban; do
+      docker ps -q -f name=visiban-pg-dump | grep -q . || break   # it exited
+      sleep 1
+    done
+    docker exec visiban-pg-dump pg_dump -U visiban visiban > backup.sql
+    ```
+
+    Replace `16` with your old major and the volume name with yours. If the container exits, the `until` loop never finishes (stop it with Ctrl+C), or the dump fails, check `docker logs visiban-pg-dump`, then remove the container with `docker rm -f visiban-pg-dump` before you retry.
+
+3. Verify the dump before you delete anything:
+
+    ```bash
+    tail -n 5 backup.sql            # must include "PostgreSQL database dump complete"
+    ```
+
+    Only if it does, stop and remove the temporary container. Step 4 can't delete the volume while the container exists:
+
+    ```bash
+    docker stop visiban-pg-dump
+    docker rm visiban-pg-dump
+    ```
+
+!!! danger "Destructive: `down -v` deletes all local database data"
+    Run the next step only after `backup.sql` passes the check in step 3. If it doesn't, stop here. The data is still in the volume.
+
+4. Recreate the volume, load the dump into the empty database, then start the stack:
+
+    ```bash
+    docker compose down -v          # remove containers and volumes
+    docker compose up -d db
+    until docker compose exec db pg_isready -h 127.0.0.1 -U visiban; do sleep 1; done
+    docker compose exec -T db psql -U visiban -d visiban -v ON_ERROR_STOP=1 < backup.sql
+    docker compose up --build
+    ```
+
+The backend applies migrations as it starts, and your accounts come back with the dump. If you have nothing to keep, run `docker compose down -v && docker compose up --build`: the backend also creates the site admin account on an empty database.
 
 **The frontend container exits right after upgrading from a pre-1.2 checkout.** The cause is a stale, root-owned `node_modules` volume. See [Upgrading to 1.2.x](upgrade/1.2.md).
 
@@ -49,10 +85,10 @@ CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must be the exact origin the 
 ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP too
 ```
 
-Then restart the backend and the analytics process:
+Then recreate the backend so it reads the new `.env` (a `restart` does not):
 
 ```bash
-docker compose restart backend backend-analytics
+docker compose up -d
 ```
 
 <a id="compose-project-names"></a>

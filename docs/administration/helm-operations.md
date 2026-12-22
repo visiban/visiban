@@ -6,12 +6,14 @@ Secrets, external services, pod security, network policies, backups, upgrades, a
 
 **Go deeper:** [Kubernetes quick start](../getting-started/kubernetes.md), [Upgrading](upgrade.md), [Zero-downtime upgrade](zero-downtime-upgrade.md), [Back up and restore](backup-and-restore.md).
 
+`<chart-version>` in the commands on this page is the chart version you [picked at install](../getting-started/kubernetes.md#1-get-the-chart); `<installed-chart-version>` is the one `helm list` shows.
+
 ## Using a pre-existing Secret
 
 For production clusters, create the Secret outside the chart (for example with Sealed Secrets, External Secrets, or Vault) and reference it:
 
 ```bash
-helm install visiban helm/visiban \
+helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
   --set secret.existingSecret=my-visiban-secret \
   --set postgresql.auth.existingSecret=my-visiban-pg-secret \
@@ -152,7 +154,7 @@ With `valkey.enabled: true` (the default), the chart runs Valkey itself.
 === "Chart-managed password"
 
     ```bash
-    helm upgrade --install visiban helm/visiban -f my-values.yaml \
+    helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml \
       --set valkey.auth.enabled=true \
       --set-string valkey.auth.password="$(openssl rand -hex 32)"
     ```
@@ -164,7 +166,7 @@ With `valkey.enabled: true` (the default), the chart runs Valkey itself.
     ```bash
     kubectl -n <namespace> create secret generic visiban-valkey \
       --from-literal=valkey-password="$(openssl rand -hex 32)"
-    helm upgrade --install visiban helm/visiban -f my-values.yaml \
+    helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml \
       --set valkey.auth.enabled=true \
       --set valkey.auth.existingSecret=visiban-valkey
     ```
@@ -258,7 +260,7 @@ postgresql:
 Turn on network policies to restrict pod-to-pod traffic to only the paths Visiban needs:
 
 ```bash
-helm install visiban helm/visiban \
+helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
   --set networkPolicy.enabled=true \
   ...
@@ -290,7 +292,7 @@ The backend entry covers migrations too, because they run as an init container o
 
 ## Media persistence
 
-User-uploaded attachments are stored on a PersistentVolumeClaim (`<release>-visiban-media`, 5 Gi by default). The backend pod mounts it read-write. The frontend nginx pod does not mount it: attachment downloads are streamed through Django.
+User-uploaded attachments are stored on a PersistentVolumeClaim (`<fullname>-media`, 5 Gi by default; `visiban-media` for a release named `visiban`, `my-release-visiban-media` for `my-release`). The backend pod mounts it read-write. The frontend nginx pod does not mount it: attachment downloads are streamed through Django.
 
 ```yaml
 backend:
@@ -329,7 +331,7 @@ The chart defaults to one replica of each workload. Before you raise `backendRep
 **How it works:** The due-date and staleness notification scans, and the retention prunes, run as Kubernetes CronJobs rendered from `scheduledJobs` in `values.yaml`. Turn them on:
 
 ```bash
-helm upgrade visiban helm/visiban --namespace visiban --reuse-values \
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-chart-version> --namespace visiban --reuse-values \
   --set scheduledJobs.enabled=true
 ```
 
@@ -485,7 +487,7 @@ postgresql:
     The override changes the PostgreSQL pod template, so the `helm upgrade` itself can make the StatefulSet replace the pod. With persistence off, the database is on an `emptyDir` volume and is erased with the pod. Back up anything you need first.
 
 ```bash
-helm upgrade visiban helm/visiban --namespace visiban --reuse-values \
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-chart-version> --namespace visiban --reuse-values \
   -f apparmor-override.yaml
 ```
 
@@ -520,12 +522,16 @@ Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; 
 
 The bundled PostgreSQL does not upgrade major versions in place. To move from PostgreSQL 16 to a chart that bundles 17, migrate your data with a dump and restore. The user and database names below are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
 
-1. **Set the names once, and stop the writers:** scale the backend to zero, and suspend the scheduled-job CronJobs if you enabled them:
+1. **Set the names once, and stop the writers:** remove the backend HorizontalPodAutoscaler if you enabled it (it would scale the backend back up), scale the backend and the webhook dispatcher to zero, and suspend the scheduled-job CronJobs if you enabled them:
    ```bash
    NS=visiban
    RELEASE=visiban
    BACKEND=visiban-backend   # the backend Deployment (kubectl -n "$NS" get deploy)
+   DISPATCHER=visiban-webhook-dispatcher   # the webhook dispatcher Deployment, if enabled
+   kubectl -n "$NS" delete hpa "$BACKEND" --ignore-not-found
    kubectl -n "$NS" scale deployment/"$BACKEND" --replicas=0
+   # NotFound is fine if you don't run the dispatcher
+   kubectl -n "$NS" scale deployment/"$DISPATCHER" --replicas=0
    for cj in $(kubectl -n "$NS" get cronjob -o name); do
      kubectl -n "$NS" patch "$cj" -p '{"spec":{"suspend":true}}'
    done
@@ -553,21 +559,23 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
    kubectl -n "$NS" delete pvc "data-$RELEASE-postgresql-0"
    ```
 
-5. **Upgrade the Helm release with the backend still at zero.** This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
+5. **Upgrade the Helm release with the backend still at zero** and the autoscaler and webhook dispatcher off, whatever your values file says. Both keys were added in 1.3, and a 1.2 chart rejects them, so leave those two `--set` lines out there. This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
    ```bash
-   helm upgrade "$RELEASE" helm/visiban --namespace "$NS" -f my-values.yaml \
+   helm upgrade "$RELEASE" oci://ghcr.io/visiban/charts/visiban --version <chart-version> --namespace "$NS" -f my-values.yaml \
      --set-string postgresql.auth.password="$PG_PASSWORD" \
-     --set backendReplicaCount=0
+     --set backendReplicaCount=0 \
+     --set backendAutoscaling.enabled=false \
+     --set webhooks.dispatcher.enabled=false
    kubectl -n "$NS" rollout status statefulset/"$RELEASE-postgresql" --timeout=180s
    ```
 
-6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without `backendReplicaCount=0`) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
+6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without the three overrides from step 5, so your values file applies again) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
    ```bash
    kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- dropdb -U visiban --force --if-exists visiban
    kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- createdb -U visiban visiban
    kubectl -n "$NS" exec -i "$RELEASE-postgresql-0" -- \
      psql -U visiban -d visiban -1 -v ON_ERROR_STOP=1 < visiban_backup.sql \
-     && helm upgrade "$RELEASE" helm/visiban --namespace "$NS" -f my-values.yaml \
+     && helm upgrade "$RELEASE" oci://ghcr.io/visiban/charts/visiban --version <chart-version> --namespace "$NS" -f my-values.yaml \
           --set-string postgresql.auth.password="$PG_PASSWORD"
    ```
    The upgrade does not resume CronJobs suspended in step 1; resume each one with `kubectl -n "$NS" patch cronjob <name> -p '{"spec":{"suspend":false}}'`.
@@ -588,7 +596,7 @@ kubectl port-forward -n visiban svc/visiban-backend 8000:8000
 **IP allowlist:** for persistent access from a bastion or VPN host. Set `backend.settings.adminAllowedIPs` to a comma-separated list of IPs and/or CIDR ranges:
 
 ```bash
-helm upgrade visiban helm/visiban --reuse-values \
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-chart-version> --reuse-values \
   --set backend.settings.adminAllowedIPs="10.0.0.0/8,192.168.42.7"
 ```
 
