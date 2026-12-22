@@ -25,8 +25,12 @@ the one real deployment.
 | Node | The single k3s node that also runs try.trueppm.com (decided 2026-09-27, #1180) |
 | Namespace | `visiban-demo`, used only by this release |
 | Release | `visiban-demo`. The chart collapses the name, so Services are `visiban-demo-frontend`, `visiban-demo-backend` |
-| Exposure | The node's existing Cloudflare Tunnel (`cloudflared`, TruePPM ADR-0658 D9). No Ingress, no ingress controller, no cert-manager |
+| Exposure | The node's existing Cloudflare Tunnel (`cloudflared`, TruePPM ADR-0658 D9) |
 | Values | `helm/visiban/values-demo.yaml` plus an uncommitted secrets file |
+
+**Yes, but:**
+
+- **Exposure:** there is no Ingress, no ingress controller and no cert-manager.
 
 **The big picture:** Nothing is shared with TruePPM's release except the node and the tunnel.
 
@@ -43,8 +47,9 @@ the one real deployment.
 
 TruePPM ADR-1197 D10: a host that serves a published login must not also run CI jobs,
 because a runner holds credentials and caches a demo visitor must never be near. This is
-already true for try.trueppm.com and applies to this deployment unchanged. No CI job can
-check it. Confirm that the node is not in the runner inventory
+already true for try.trueppm.com and applies to this deployment unchanged.
+
+No CI job can check it. Confirm that the node is not in the runner inventory
 ([CI Runners](ci-runners.md)) and that no `gitlab-runner` service runs on it:
 
 ```bash
@@ -117,7 +122,13 @@ On Ubuntu 26.04, AppArmor can deny signals inside a container, and the bundled P
 sudo journalctl -k | grep 'apparmor="DENIED"' | grep 'operation="signal"'
 ```
 
-The workaround override sets `postgresql.securityContext.container.appArmorProfile.type: Unconfined`, and it removes AppArmor confinement from the PostgreSQL container. It was confirmed on 2026-11-30 on one setup only (Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart `0.8.0-alpha.1`, `values-demo.yaml`): the container's label read `unconfined`, the pod was `1/1` with no restarts, the release reached `deployed`, and both `helm test` suites passed. It is not confirmed with persistence on or on an upgrade of an existing release. For the backend, frontend, and Valkey containers, the kernel log showed no signal denial after install, or when each was restarted once on the same node on 2026-12-17 (the webhook dispatcher was not checked). Read [PostgreSQL restart loop on Ubuntu 26.04](../administration/helm-operations.md#apparmor-ubuntu-2604) for the symptom, the trade-off, and the upstream fix status.
+The workaround override sets `postgresql.securityContext.container.appArmorProfile.type: Unconfined`, and it removes AppArmor confinement from the PostgreSQL container.
+
+- **Confirmed** on 2026-11-30 on one setup only (Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart `0.8.0-alpha.1`, `values-demo.yaml`): the container's label read `unconfined`, the pod was `1/1` with no restarts, the release reached `deployed`, and both `helm test` suites passed.
+- **Not confirmed** with persistence on or on an upgrade of an existing release.
+- **Other containers.** For the backend, frontend, and Valkey containers, the kernel log showed no signal denial after install, or when each was restarted once on the same node on 2026-12-17 (the webhook dispatcher was not checked).
+
+Read [PostgreSQL restart loop on Ubuntu 26.04](../administration/helm-operations.md#apparmor-ubuntu-2604) for the symptom, the trade-off, and the upstream fix status.
 
 If you use it, save the YAML from that section as `~/visiban-apparmor-override.yaml` and add `-f ~/visiban-apparmor-override.yaml` to **every** `helm upgrade --install` below. The demo's PostgreSQL has no persistence, so recreating its pod erases the database; run the upgrade again to reseed.
 
@@ -186,13 +197,16 @@ Only Ubuntu 26.04 has been checked. Other platforms are untested.
    NOT reach the internet.
 
     **Test against the real, already-running backend pod with `kubectl exec` — not a
-    throwaway `kubectl run --rm` pod.** k3s's embedded NetworkPolicy controller
+    throwaway `kubectl run --rm` pod.**
+
+    k3s's embedded NetworkPolicy controller
     (kube-router) builds a per-pod `KUBE-POD-FW-*` iptables chain *after* the pod starts,
     not before. A `kubectl run --rm` pod that runs its check and self-deletes within a few
     seconds can race that chain's provisioning and see unrestricted egress even though
     enforcement is working correctly — a false `NOT ENFORCED` result, not a real gap (this
-    cost a debugging session chasing a phantom node-wide networking failure, #1285). A
-    real, standing pod has had time for its chain to settle, so exec into one instead:
+    cost a debugging session chasing a phantom node-wide networking failure, #1285).
+
+    A real, standing pod has had time for its chain to settle, so exec into one instead:
 
     ```bash
     POD=$(kubectl get pods -n visiban-demo -l app.kubernetes.io/component=backend -o jsonpath='{.items[0].metadata.name}')
@@ -311,14 +325,17 @@ kubectl -n visiban-demo logs deploy/visiban-demo-frontend --tail=20
     runs are kept.
 
 - **Run a reset now**: `kubectl -n visiban-demo create job --from=cronjob/visiban-demo-demo-reset reset-now`.
-  `concurrencyPolicy: Forbid` only stops the *scheduled* CronJob from overlapping itself —
-  it does not know about a manually created Job, so a manual reset that lands within a few
-  seconds of the top of the hour could run alongside the scheduled one (completeness-check,
-  #1180). The flush-and-reseed is one transaction (see the chart docs), so a concurrent run
-  serializes on the database rather than corrupting data, but suspend the CronJob first to
-  avoid the wasted work and the confusing double-reset log:
-  `kubectl -n visiban-demo patch cronjob visiban-demo-demo-reset -p '{"spec":{"suspend":true}}'`,
-  run the manual reset, then `kubectl -n visiban-demo patch cronjob visiban-demo-demo-reset -p '{"spec":{"suspend":false}}'`.
+
+    `concurrencyPolicy: Forbid` only stops the *scheduled* CronJob from overlapping itself —
+    it does not know about a manually created Job, so a manual reset that lands within a few
+    seconds of the top of the hour could run alongside the scheduled one (completeness-check,
+    #1180).
+
+    The flush-and-reseed is one transaction (see the chart docs), so a concurrent run
+    serializes on the database rather than corrupting data, but suspend the CronJob first to
+    avoid the wasted work and the confusing double-reset log:
+    `kubectl -n visiban-demo patch cronjob visiban-demo-demo-reset -p '{"spec":{"suspend":true}}'`,
+    run the manual reset, then `kubectl -n visiban-demo patch cronjob visiban-demo-demo-reset -p '{"spec":{"suspend":false}}'`.
 - **Node sharing.** `values-demo.yaml` enables `demo.resourceQuota` (a ResourceQuota plus a
   LimitRange for the namespace). Check headroom with
   `kubectl -n visiban-demo describe resourcequota`.
