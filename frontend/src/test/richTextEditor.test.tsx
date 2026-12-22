@@ -730,9 +730,27 @@ describe('RichTextEditor toolbar actions (fake non-null editor)', () => {
       const { container, rerender } = render(<RichTextEditor value="old value" onSave={vi.fn()} />)
       fireEvent.click(container.firstChild as Element) // enter edit mode
       commands.setContent.mockClear()
+      editor.storage.markdown.getMarkdown.mockReturnValue('my typing')
 
-      rerender(<RichTextEditor value="externally changed while editing" onSave={vi.fn()} />)
+      rerender(<RichTextEditor value="externally changed while editing" onSave={vi.fn()} showActions />)
       expect(commands.setContent).not.toHaveBeenCalled()
+      expect(screen.getByText('Description changed elsewhere. Save replaces it; Cancel keeps theirs.')).toBeInTheDocument()
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Cancel' }))
+      expect(commands.setContent).toHaveBeenCalledWith('externally changed while editing')
+    } finally {
+      vi.mocked(useEditor).mockReturnValue(null as unknown as ReturnType<typeof useEditor>)
+    }
+  })
+
+  it('follows an outside change while the open draft is untouched (#3361)', () => {
+    const { editor, commands } = makeFakeEditor('old value')
+    vi.mocked(useEditor).mockReturnValue(editor as unknown as ReturnType<typeof useEditor>)
+    try {
+      const { container, rerender } = render(<RichTextEditor value="old value" onSave={vi.fn()} showActions />)
+      fireEvent.click(container.firstChild as Element)
+      rerender(<RichTextEditor value="theirs" onSave={vi.fn()} showActions />)
+      expect(commands.setContent).toHaveBeenCalledWith('theirs', { emitUpdate: false })
+      expect(screen.queryByText(/changed elsewhere/)).not.toBeInTheDocument()
     } finally {
       vi.mocked(useEditor).mockReturnValue(null as unknown as ReturnType<typeof useEditor>)
     }

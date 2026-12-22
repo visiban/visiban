@@ -169,6 +169,7 @@ import { useBoardPan } from "../../hooks/useBoardPan";
 import { usePersistedFilters } from "../../hooks/usePersistedFilters";
 import { useSavedFilters } from "../../hooks/useSavedFilters";
 import { useBoardResync } from "../../hooks/useBoardResync";
+import { useVisibilityResync } from "../../hooks/useVisibilityResync";
 import { computedValueEventUpdater, useComputedValueDefinitions } from "../../hooks/useComputedValueDefinitions";
 import { useComputedValueResults } from "../../hooks/useComputedValueResults";
 import { BAND_DEFAULT_COUNT } from "../../utils/laneBand";
@@ -1760,6 +1761,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // After the re-read starts, so its response keeps the frames a dropped replay was holding.
     giveUpReplay();
     setSocketReconnectSeq((n) => n + 1);
+    // #3366: the open card's comments, checklist and attachments missed the frames too.
+    setCardDetailRefreshTick((t) => t + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     // A counts window already open sends this viewer nothing more (#2849).
@@ -1801,6 +1804,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // open card, so CardDetail can refetch its comments/checklist/attachments
   // without the whole panel remounting (#1310).
   const [cardDetailRefreshTick, setCardDetailRefreshTick] = useState(0);
+  // #3366: a resumed tab re-reads the open card as it does the board (same throttle).
+  useVisibilityResync(useCallback(() => setCardDetailRefreshTick((t) => t + 1), []));
   // Bumped by a `card.children_changed` or `card.children_bulk_changed` (#2500) ping for the open card, so only its Children tab re-reads (#2209).
   const [childrenRefreshTick, setChildrenRefreshTick] = useState(0);
   // Mirrors selectedCard's id into a ref so handleSocketEvent (defined above,
@@ -4169,6 +4174,24 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
   }, [board.columns, insertPosition, lastAddedColumnId, onColumnAdded, onColumnsReordered]);
 
+  // #3379: the column menu's Move left/right. It swaps with the nearest column on screen, so a column
+  // hidden by view preferences never makes a press look like it did nothing.
+  const handleMoveColumn = useCallback((columnId: number, direction: -1 | 1) => {
+    const shown = board.columns.filter((c) => !hiddenColumnIds.has(c.id));
+    const neighbor = shown[shown.findIndex((c) => c.id === columnId) + direction];
+    const from = board.columns.findIndex((c) => c.id === columnId);
+    if (!neighbor || from === -1) return;
+    const to = board.columns.findIndex((c) => c.id === neighbor.id);
+    const { name } = board.columns[from];
+    const total = board.columns.length;
+    // Announced once the outcome is known: a refused reorder rolls back.
+    void Promise.resolve(onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id))).then((ok) => {
+      announceBulk(ok === false
+        ? `Couldn't move column ${name}. The order is unchanged.`
+        : `Column ${name} moved ${direction < 0 ? "left" : "right"}, now ${to + 1} of ${total}.`);
+    });
+  }, [board.columns, hiddenColumnIds, onColumnsReordered, announceBulk]);
+
   const handleSwimlaneAdded = useCallback((swimlane: Swimlane) => {
     markLaneLocalEdit(swimlane.id);
     onSwimlaneAdded(swimlane);
@@ -6357,6 +6380,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isAdmin={isAdmin}
                     columnIndex={idx}
                     onAddColumnAt={isAdmin ? handleAddColumnAt : undefined}
+                    onMoveColumn={isAdmin ? handleMoveColumn : undefined}
+                    canMoveLeft={board.columns.slice(0, idx).some((c) => !hiddenColumnIds.has(c.id))}
+                    canMoveRight={board.columns.slice(idx + 1).some((c) => !hiddenColumnIds.has(c.id))}
                     onColumnUpdated={handleColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
                     isCommitmentPoint={col.id === commitmentColumnId}

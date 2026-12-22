@@ -1638,6 +1638,7 @@ export function useBoard() {
       // An HTTP response is not ordered against frames: applied as what it
       // changed (listChange), it cannot drop a column created meanwhile.
       writeColumnList(await apiReorderColumns(boardId, orderedIds));
+      return true;
     } catch {
       // This failure rolls back without a reload, so the optimistic order
       // must not be replayed over an in-flight fetch's snapshot (#2130),
@@ -1645,6 +1646,7 @@ export function useBoard() {
       retract();
       // A column the old order does not name (one created since) goes last, where the server's create put it.
       setBoard((b) => b ? { ...b, columns: orderByIds(b.columns, prevOrder) } : b);
+      return false;
     }
   }, [boardId, writeBoard, writeColumnList]);
 

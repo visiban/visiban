@@ -64,7 +64,8 @@ export interface BoardContextType {
   removeMember: (userId: number) => void;
   applyColumnOrder: (columns: Column[]) => void;
   applySwimlaneOrder: (swimlanes: Swimlane[]) => void;
-  reorderColumns: (orderedIds: number[]) => Promise<void>;
+  /** Resolves false when the server refused and the order was rolled back; never rejects. */
+  reorderColumns: (orderedIds: number[]) => Promise<boolean | undefined>;
   reorderSwimlanes: (orderedIds: number[]) => Promise<void>;
   updateSwimlane: (swimlane: Swimlane | ((board: BoardFull) => Swimlane)) => void;
   removeSwimlane: (swimlaneId: number) => Promise<void>;
