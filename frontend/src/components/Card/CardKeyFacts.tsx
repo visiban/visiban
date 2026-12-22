@@ -19,6 +19,11 @@ interface Props {
   onEmptyAction?: (action: NonNullable<KeyFact["empty"]>, opener: HTMLElement) => void;
   /** #2905: the Set weight hint is open, for `aria-expanded` on that button. */
   weightPromptOpen?: boolean;
+  /**
+   * #2905 phone: one 48px row per fact instead of a wrapping chip row. Nothing is collapsed into +N
+   * (the list scrolls with the card in the sheet's body), so the measuring below is skipped.
+   */
+  rows?: boolean;
 }
 
 const LINE_GAP = 8;
@@ -45,7 +50,7 @@ function lineIndexes(els: HTMLElement[]): number[] {
  * measured, not guessed: all facts render once, the first two lines' worth stay
  * visible, and the +N button is checked to sit on line two or earlier.
  */
-export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLines = 2, leading, onEmptyAction, weightPromptOpen = false }: Props) {
+export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLines = 2, leading, onEmptyAction, weightPromptOpen = false, rows = false }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const [expanded, setExpanded] = useState(false);
   // null = unconstrained (measuring); a number = how many facts stay visible.
@@ -88,7 +93,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
 
   useLayoutEffect(() => {
     const ul = listRef.current;
-    if (!ul || expanded) return;
+    if (!ul || expanded || rows) return;
     // The leading Review button is measured too (it shares the wrapping row), but is never collapsed.
     const leadEl = ul.querySelector<HTMLElement>("[data-fact-leading]");
     const items = [...ul.querySelectorAll<HTMLElement>("[data-fact-index]")];
@@ -105,7 +110,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
     if (!more) return;
     const lines = lineIndexes([...lead, ...items.filter((el) => !el.hidden), more]);
     if (lines[lines.length - 1] >= maxLines && visibleCount > 1) setVisibleCount(visibleCount - 1);
-  }, [visibleCount, expanded, signature, maxLines]);
+  }, [visibleCount, expanded, signature, maxLines, rows]);
 
   if (facts.length === 0 && !leading) return null;
 
@@ -113,7 +118,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
   const canCollapse = expanded && visibleCount !== null && visibleCount < facts.length;
 
   return (
-    <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className="flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line">
+    <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className={rows ? "flex flex-col gap-1.5 px-3 pb-3 pt-2 border-b border-line" : "flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line"}>
       {leading && <li data-fact-leading="">{leading}</li>}
       {facts.map((fact, i) => {
         const hidden = !expanded && visibleCount !== null && i >= visibleCount;
@@ -130,7 +135,8 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
             <span className={`truncate ${fact.threshold ? "font-semibold text-fg" : ""}`}>{fact.text}</span>
           </>
         );
-        const chip = `inline-flex items-center gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 border border-line rounded px-1.5 py-0.5 text-xs ${toneClass} ${fact.empty ? "border-dashed" : ""}`;
+        // Phone rows (#2905): full width, 48px, text-sm. Chips stay the dense 24px family everywhere else.
+        const chip = `${rows ? "flex w-full min-h-12 gap-2 px-3 text-sm" : "inline-flex gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 px-1.5 text-xs"} items-center border border-line rounded py-0.5 ${toneClass} ${fact.empty ? "border-dashed" : ""}`;
         return (
           <li key={fact.key} data-fact-index={i} data-fact-key={fact.key} hidden={hidden}>
             {inert ? (

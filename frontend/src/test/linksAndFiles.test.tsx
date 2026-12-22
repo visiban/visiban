@@ -290,7 +290,7 @@ describe("LinksAndFiles", () => {
   it("a failed load shows neither a count nor the empty state", async () => {
     vi.mocked(api.getCardReferences).mockRejectedValue(new Error("boom"));
     setup();
-    expect(await screen.findByText(/Could not load links/)).toBeInTheDocument();
+    expect(await screen.findByText(/Failed to load links and files/)).toBeInTheDocument();
     expect(screen.queryByTestId("links-files-count")).toBeNull();
     expect(screen.queryByTestId("links-empty")).toBeNull();
   });
@@ -717,7 +717,7 @@ describe("onPinnedChange (#2905 first-screen Pinned strip)", () => {
     vi.mocked(api.getCardReferences).mockRejectedValue(new Error("boom"));
     const onPinnedChange = vi.fn();
     setup({ onPinnedChange });
-    await screen.findByText(/Could not load links/i);
+    await screen.findByText(/Failed to load links and files/i);
     expect(onPinnedChange.mock.calls.every((c) => c[0] === null)).toBe(true);
   });
 

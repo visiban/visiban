@@ -116,7 +116,7 @@ Click a card to open its **detail panel** (from the summary, click **Open card**
 
 **Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, **Dock to edge** (left of **×**) keeps the panel at the right edge at any width; the button then reads **Open next to card**. The choice is remembered in this browser, for every card, and applies to the [summary](#card-peek-sheet) too.
 
-**Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls. In order, it shows:
+**Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls (on a phone's **Card** tab it scrolls with the card). In order, it shows:
 
 - the card's column, with the [sub-column](sub-columns.md) on a split stage (**Build · Review**; the breadcrumb under the title names it too) and the swimlane when the board has more than one
 - the assignee and the due date (marked with ⚑ when overdue)
@@ -130,7 +130,9 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - **Set weight** opens a hint (what weight means, and how much of the column's limit is used, for example "17 of 20 used") with a **Suggested 3** button that uses the weight most cards on the board carry. It is saved only when you press it; **Choose weight** jumps to the Weight field.
 - **Clicking a fact** jumps to its field: the panel switches to the **Card** tab if needed, scrolls the field to the top, and focuses it (or the section, when you can't edit it). Viewers can use every fact except the column.
 - **The column** is the **Review ▾** button (named "Move card: in Review") for people who can move the card, and plain text for others.
-- **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel keeps two lines.
+- **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel shows the facts as 48 px rows instead (see Card panel on a phone below).
+
+**Card panel on a phone** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** the full-screen card panel is laid out for a thumb. A row of tabs under the title is always visible: **Card**, **Children** (when the card has children) and **Comments and history** with its count. The section chips (**About**, **Progress**, **Links and files**, **Connected**) appear only when the **Card** tab is taller than the screen, and jump to each section. On the **Card** tab the key facts are 48 px rows that are easy to tap, and they scroll with the card. A bar at the bottom holds **Move**, **Add** and **Comment**: **Move** opens the move menu, **Add** offers Checklist, Link, File or image and Related card for the sections that are still empty (on the public demo only Checklist), and **Comment** puts the cursor in the comment box. If you can't act on the card there is no bar, and on **Comments and history** there is none either (the comment box is already there). On the **Children** and **Comments and history** tabs the key facts stay compact chips. On the **Comments and history** tab, **Comments**, **Moves** and **Field changes** toggles choose which kinds of history show; at least one stays on, and they keep their setting when you switch tabs and come back. If your role can read but not edit, a line at the top of the **Card** tab says so: **View only: you can read**, or **You can read and comment on this card** if you can comment (you can then still add a checklist, link or file).
 
 **Pinned strip <span class="vb-version" title="Added in 1.3">1.3+</span>:** below Next action, up to two items you pinned in **Links and files** show as compact chips with their title and source (for example "Google Sheets"). Click one to open it in a new tab. If more are pinned, **+N more in Links and files** scrolls to that section. The strip appears only when something is pinned, and it reads the same list as the section, so pinning or unpinning there updates it at once.
 
@@ -141,7 +143,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - Jumping to something inside a collapsed section (a key fact, a section chip, or **Why is this stale?**) opens it for that card without changing what you chose.
 - A section with something to act on (a field the column still requires, a failed save or load) opens by itself on that card and says it "Stays open while something here needs attention". Once resolved, it stays open until you collapse it.
 
-**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both. After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips and key facts step aside so only the title, box and **Post** remain.
+**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both. After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips step aside, as do key facts that are fixed under the title.
 
 **Rich comments <span class="vb-version" title="Added in 1.3">1.3+</span>:** the comment box and **Edit** on your own comment use a rich editor.
 
@@ -168,11 +170,13 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - **Limits** are enforced as for drag-and-drop. A blocked move's popover names the column and shows the limit's numbers. For a soft WIP or weight limit, board admins also get **Move anyway (admin override)** there; the card's assignee gets **Move anyway (assignee override)**, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves. Hard WIP limits have no override.
 - **Who can't:** Collaborators and Viewers see the column as plain text. A Member sees plain text on a card assigned to someone else that they did not create, with the reason, for example "Assigned to Jordan. Ask Jordan or a board admin to move it." That card's **Move to…** menu on the board shows the same sentence instead of the column list.
 
+**Hidden on this board <span class="vb-version" title="Added in 1.3">1.3+</span>:** when the board has [card sections](board.md#card-sections) switched off and this card still holds values in them, one line lists them, for example "Hidden on this board: Weight 3 · Priority High". The values stay saved. Board admins get **Turn back on**, which opens **Board settings → Cards**; everyone else reads the line only.
+
 **Section chips <span class="vb-version" title="Added in 1.3">1.3+</span>:** on a **Card** tab taller than the panel, a chip row stays at the top of the body (a card that fits has none): **About**, **Progress** (checklist done and total), **Links and files** (item count) and **Connected** (relation count). Click a chip to scroll to its section, opening it if collapsed; the section you are reading is highlighted. The row is one Tab stop: <kbd>←</kbd> and <kbd>→</kbd> move between chips (wrapping), <kbd>Home</kbd> and <kbd>End</kbd> go to the first or last. A loading count shows no number. A section with nothing in it has no chip (see below).
 
 **Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** shows how long the card has spent in each column, as one bar split by column and a list of days, the current column in bold. A card with no recorded moves counts from its creation. It updates when the card moves, including a move by someone else. If it fails to load it says so, with **Retry**. The move-by-move history is on the **Comments and history** tab.
 
-Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. The Checklist heading is unchanged.
+Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
 
 While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card. Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
 
@@ -256,7 +260,7 @@ The preference is stored per user in `localStorage` under the key `user:prefs:ca
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Experimental. An installed extension (for example an Enterprise module) can add a read-only section to a card's **Card** tab, after Weight. Each section has its own heading and shows plain label and value rows. Without an extension nothing is shown, and the tab looks as it always has.
+Experimental. An installed extension (for example an Enterprise module) can add a read-only section to a card's **Card** tab: last in **About** (after Weight) unless the extension asks for **Progress** or **Connected** instead. Each section has its own heading and shows plain label and value rows. Without an extension nothing is shown, and the tab looks as it always has.
 
 ## Drag and drop
 

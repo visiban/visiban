@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { movementGateNote } from "../../utils/stages";
 import { getCardTimeline } from "../../api/cards";
 import type { TimelineCounts, TimelineEventGroup, TimelinePage } from "../../api/cards";
+import { ALL_TOGGLES, HISTORY_TOGGLES, type HistoryToggle } from "./historyToggles";
 import type { CardTimelineEntry, CardActivity, CardGateTransition, CardMovement, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatRelativeTime, formatDateTimeUser } from "../../utils/date";
@@ -37,23 +38,30 @@ interface ActivityTabPanelProps {
    * page is fetched with `event_types`; the per-type counts still come from it.
    */
   excludeGroups?: readonly TimelineEventGroup[];
+  /**
+   * Which of the three toggles are on, owned by the caller (#2905). The Comments and history tab
+   * unmounts this panel when another tab opens, so the caller keeps the state: the toggles and
+   * the comment thread they show or hide then read one value, and all three survive a tab round
+   * trip. Without it the panel keeps its own state, every toggle on at mount.
+   */
+  shownTypes?: readonly HistoryToggle[];
+  /** Every toggle change, with the toggles now on. */
+  onShownTypesChange?: (types: HistoryToggle[]) => void;
+  /**
+   * The Comments toggle's number when comments are listed outside the timeline (#2905): the
+   * comments the thread shows, the same number as the tab label. The timeline's own `comment`
+   * count also counts edits and deletions, so one comment edited twice would read 3. Used only
+   * while `excludeGroups` leaves the comment group out; undefined shows no number.
+   */
+  commentCount?: number;
+  /** "Open the board's full history" (#2905): the host closes the card and opens the board's Full history view (`?view=history`). Omitted where the host has none. */
+  onOpenBoardHistory?: () => void;
 }
-
-const EVENT_TYPE_OPTIONS: readonly { value: TimelineEventGroup; label: string }[] = [
-  { value: "move",       label: "Column moves" },
-  // #2365: a move between sub-columns inside a stage (or a stage remap).
-  { value: "gate",       label: "Sub-column moves" },
-  { value: "comment",    label: "Comments" },
-  { value: "field",      label: "Field changes" },
-  { value: "checklist",  label: "Checklist" },
-  { value: "attachment", label: "Attachments" },
-  { value: "system",     label: "System events" },
-];
 
 // #967: every type starts shown, so History answers "what changed and when"
 // without a filter step, and the unfiltered first page CardDetail already
 // fetched on open (for the tab count and the Last activity line) is reused.
-const ALL_GROUPS: TimelineEventGroup[] = EVENT_TYPE_OPTIONS.map((o) => o.value);
+const ALL_GROUP_COUNT = HISTORY_TOGGLES.reduce((n, o) => n + o.groups.length, 0);
 const LAST_ON_REASON = "At least one type stays shown";
 
 type ChecklistEventType =
@@ -168,6 +176,7 @@ function formatDuration(ms: number): string {
 export default function ActivityTabPanel({
   boardId, cardId, userDateFormat = "MM/DD/YYYY", user,
   initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused, excludeGroups,
+  shownTypes, onShownTypesChange, commentCount, onOpenBoardHistory,
 }: ActivityTabPanelProps) {
   const [entries, setEntries] = useState<CardTimelineEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -177,13 +186,24 @@ export default function ActivityTabPanel({
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
-  const options = excludeGroups?.length ? EVENT_TYPE_OPTIONS.filter((o) => !excludeGroups.includes(o.value)) : EVENT_TYPE_OPTIONS;
-  const offered = options.map((o) => o.value);
-  const [selectedTypes, setSelectedTypes] = useState<TimelineEventGroup[]>(offered);
-  // Every offered type is on: the empty state reads "No history yet", not "No matching events".
-  const allShown = selectedTypes.length === offered.length;
+  const options = HISTORY_TOGGLES;
+  const [ownTypes, setOwnTypes] = useState<readonly HistoryToggle[]>(ALL_TOGGLES);
+  // One source of truth: the caller's state when it owns the toggles, else this panel's.
+  const selectedTypes = shownTypes ?? ownTypes;
+  const commentsOutside = excludeGroups?.includes("comment") ?? false;
+  // Server groups the timeline asks for: the toggled-on ones, less anything the caller lists elsewhere.
+  const selectedGroups = HISTORY_TOGGLES
+    .filter((o) => selectedTypes.includes(o.value))
+    .flatMap((o) => o.groups)
+    .filter((g) => !excludeGroups?.includes(g));
+  const groupsKey = selectedGroups.join(",");
+  // Only toggles whose events live elsewhere (Comments, with the thread outside the timeline) are on: nothing is
+  // requested, so the area says History is hidden instead of reporting "0 events" for a filter that matched none.
+  const historyHidden = selectedGroups.length === 0;
+  // Every toggle is on: the empty state reads "No history yet", not "No matching events".
+  const allShown = selectedTypes.length === ALL_TOGGLES.length;
   // No `event_types` filter at all: only then is CardDetail's unfiltered first page this list.
-  const unfiltered = allShown && offered.length === ALL_GROUPS.length;
+  const unfiltered = selectedGroups.length === ALL_GROUP_COUNT;
   const allShownRef = useRef(unfiltered);
   allShownRef.current = unfiltered;
   const onFirstPageRef = useRef(onFirstPage);
@@ -215,7 +235,20 @@ export default function ActivityTabPanel({
       offset: pageOffset,
     };
     if (!allShownRef.current) {
-      params.event_types = selectedTypes.join(",");
+      params.event_types = groupsKey;
+    }
+    // Nothing to ask for (every selected toggle lives elsewhere): an empty
+    // `event_types` means "every event" on the server, so show an empty list
+    // instead of sending it.
+    if (selectedGroups.length === 0) {
+      requestSeqRef.current += 1;
+      setEntries([]);
+      setTotalCount(0);
+      setHasMore(false);
+      setLoadingMore(false);
+      setError(false);
+      setLoading(false);
+      return;
     }
     if (reset) {
       requestSeqRef.current += 1;
@@ -267,7 +300,7 @@ export default function ActivityTabPanel({
     fetchPage(0, true);
     // fetchPage/adoptFirstPage only set state; initialPage is adopted by the next effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only on card or filter change; see comment above
-  }, [boardId, cardId, selectedTypes.join(",")]);
+  }, [boardId, cardId, groupsKey]);
 
   // CardDetail refetched its first page (open, or another session's change).
   const adoptedPageRef = useRef(initialPage);
@@ -299,14 +332,16 @@ export default function ActivityTabPanel({
     fetchPage(offset, false);
   };
 
-  const toggleType = (group: TimelineEventGroup) => {
-    const on = selectedTypes.includes(group);
+  const toggleType = (value: HistoryToggle) => {
+    const on = selectedTypes.includes(value);
     // aria-disabled does not stop activation: guard the last type shown.
     if (on && selectedTypes.length === 1) return;
-    setSelectedTypes(on
-      ? selectedTypes.filter((g) => g !== group)
-      : offered.filter((g) => g === group || selectedTypes.includes(g)));
-    // Pagination resets: the first effect above re-fetches.
+    const next = on
+      ? selectedTypes.filter((g) => g !== value)
+      : ALL_TOGGLES.filter((g) => g === value || selectedTypes.includes(g));
+    setOwnTypes(next);
+    onShownTypesChange?.(next);
+    // Pagination resets: the first effect above re-fetches when the groups changed.
   };
 
   // Build the timeline: collapse checklist groups for cleaner display.
@@ -322,18 +357,19 @@ export default function ActivityTabPanel({
           {options.map((o) => {
             const on = selectedTypes.includes(o.value);
             const lastOn = on && selectedTypes.length === 1;
-            const count = counts?.[o.value];
+            const count = o.value === "comment" && commentsOutside
+              ? commentCount
+              : counts ? o.groups.reduce((n, g) => n + (counts[g] ?? 0), 0) : undefined;
             return (
               <button
                 key={o.value}
                 type="button"
                 aria-pressed={on}
-                aria-label={count !== undefined ? `${o.label}, ${count}` : undefined}
                 aria-disabled={lastOn || undefined}
                 aria-describedby={lastOn ? `history-filter-reason-${cardId}` : undefined}
                 title={lastOn ? LAST_ON_REASON : undefined}
                 onClick={() => toggleType(o.value)}
-                className={`max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center gap-1 py-1 rounded border transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 inline-flex items-center gap-1 py-1 rounded border transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                   on ? "px-2 bg-surface-hover border-line-strong text-fg font-medium" : "px-4 border-line text-fg-tertiary hover:text-fg"
                 } ${lastOn ? "cursor-not-allowed" : ""}`}
               >
@@ -346,12 +382,24 @@ export default function ActivityTabPanel({
           })}
         </div>
         <p id={`history-filter-reason-${cardId}`} className="sr-only">{LAST_ON_REASON}</p>
-        {/* Always mounted: a filter change announces the new total. */}
+        {/* Always mounted: a filter change announces the new total, or that History is hidden. */}
         <span role="status" aria-live="polite" aria-atomic="true" className="text-xs text-fg-muted">
-          {loading
-            ? "Loading…"
-            : `${totalCount} event${totalCount !== 1 ? "s" : ""}`}
+          {historyHidden
+            ? "History hidden"
+            : loading
+              ? "Loading…"
+              : `${totalCount} event${totalCount !== 1 ? "s" : ""}`}
         </span>
+        {onOpenBoardHistory && (
+          // #2905: this list is the card's; the board's own history (every card) is its Full history view, which the host opens.
+          <button
+            type="button"
+            onClick={onOpenBoardHistory}
+            className="self-start max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            Open the board&apos;s full history
+          </button>
+        )}
       </div>
 
       {/* Loading state (initial load) */}
@@ -370,7 +418,7 @@ export default function ActivityTabPanel({
           <button
             type="button"
             onClick={() => fetchPage(0, true)}
-            className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+            className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
           >
             Retry
           </button>
@@ -395,11 +443,13 @@ export default function ActivityTabPanel({
             <path strokeLinecap="round" strokeLinejoin="round"
               d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <p className="text-sm text-fg-tertiary">No events match the current filter</p>
+          <p className="text-sm text-fg-tertiary">
+            {historyHidden ? "History is hidden. Turn on Moves or Field changes to show it." : "No events match the current filter"}
+          </p>
           <button
             type="button"
-            onClick={() => setSelectedTypes(offered)}
-            className="max-sm:min-h-11 py-1 text-xs text-info hover:underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+            onClick={() => { setOwnTypes(ALL_TOGGLES); onShownTypesChange?.([...ALL_TOGGLES]); }}
+            className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 py-1 text-xs text-info hover:underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
           >
             Show all types
           </button>

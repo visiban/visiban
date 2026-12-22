@@ -139,7 +139,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
                   <button
                     type="button"
                     onClick={onRetry}
-                    className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+                    className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
                   >
                     Retry
                   </button>

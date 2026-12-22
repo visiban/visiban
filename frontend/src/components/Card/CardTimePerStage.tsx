@@ -3,6 +3,7 @@ import { chartTint } from "../../utils/chartScale";
 import { getCardMovements } from "../../api/cards";
 import type { Card, CardMovement, Column } from "../../types";
 import { computeTimeInColumns, type ColumnDwell } from "../../utils/cardPeek";
+import SectionLoadFailure from "./SectionLoadFailure";
 import SectionSkeleton from "./SectionSkeleton";
 
 /** A key that a deleted column's name cannot collide with a live column's id. */
@@ -58,17 +59,7 @@ export default function CardTimePerStage({ boardId, card, columns, onErrorChange
     <div data-testid="card-time-per-stage" aria-busy={loading}>
       <h4 ref={headingRef} tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-2 focus:outline-none">Time per stage</h4>
       {failed ? (
-        // Same shape as the Next action panel's failed read: the alert is the message only.
-        <p className="flex flex-wrap items-center gap-2 text-xs">
-          <span role="alert" className="text-danger">Failed to load time per stage. Please try again.</span>
-          <button
-            type="button"
-            onClick={retry}
-            className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
-          >
-            Retry
-          </button>
-        </p>
+        <SectionLoadFailure what="time per stage" onRetry={retry} />
       ) : loading ? (
         <SectionSkeleton rows={2} testId="time-per-stage-skeleton" />
       ) : dwell.length === 0 ? (

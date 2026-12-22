@@ -28,9 +28,11 @@ Some entries say more:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Seven toggles above the timeline choose what it shows: **Column moves**, **Sub-column moves**, **Comments**, **Field changes**, **Checklist**, **Attachments**, and **System events**, each with the card's count. All start on, and at least one stays on. They are the only timeline filter; a saved **Show full history** choice is ignored.
+Three toggles above the timeline choose what the tab shows: **Comments** (the thread above History), **Moves** (column and sub-column moves) and **Field changes** (field edits plus checklist, attachment and system events), each with the card's count; the **Comments** number is the same one the tab counts. All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back. Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Dimensions**. They are the only timeline filter; a saved **Show full history** choice is ignored.
 
-Comment edits and deletions count as **Comments**; relations as **System events**.
+**Open the board's full history** closes the card and opens the board's [Full history](#board-level-movement-history) view (the same as <kbd>H</kbd>). If only **Comments** is on, the History area says it is hidden: turn on **Moves** or **Field changes**, or choose **Show all types**.
+
+Comment edits and deletions count as **Comments**; relations as **Field changes**.
 
 ### Duration between entries
 
@@ -40,7 +42,7 @@ Each movement shows how long the card stayed in that column ("Spent 3h here"), e
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Each checklist row has an assignee button and a due-date button. Changes appear under **Checklist**, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
+Each checklist row has an assignee button and a due-date button. Changes appear under **Field changes**, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
 
 - The entry keeps the item's wording from that time (over 40 characters: cut with "…", hover for all). Older entries read "Checklist item assignee: old → new".
 - The card face adds one suffix to its checklist count (a check mark and "3/7"): `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.

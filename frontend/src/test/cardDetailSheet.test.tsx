@@ -989,7 +989,7 @@ describe('CardDetail sheet — loading (#1914, frame 6)', () => {
     ;(getChecklist as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('boom'))
     render(<CardDetail {...defaultProps()} />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Archive card' })).not.toHaveAttribute('aria-disabled'))
-    expect(screen.getByText(/failed to load/)).toBeInTheDocument()
+    expect(screen.getByText(/failed to load/i)).toBeInTheDocument()
   })
 })
 

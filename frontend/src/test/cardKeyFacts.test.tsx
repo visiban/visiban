@@ -233,6 +233,18 @@ describe('buildKeyFacts (#1916)', () => {
     expect(button.querySelector('svg[data-threshold-mark="alert"]')).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('phone rows (#2905): one full-width 48px row per fact, nothing collapsed into +N', () => {
+    const facts = buildKeyFacts(input(makeCard({ due_date: '2999-01-01' }), makeBoard()))
+    expect(facts.length).toBeGreaterThan(1)
+    render(<CardKeyFacts facts={facts} onJump={vi.fn()} rows />)
+    const list = screen.getByRole('list', { name: 'Key facts' })
+    expect(list.className).toContain('flex-col')
+    const buttons = within(list).getAllByRole('button')
+    expect(buttons).toHaveLength(facts.length)
+    buttons.forEach((b) => { expect(b.className).toContain('min-h-12'); expect(b.className).toContain('w-full') })
+    expect(within(list).queryByText(/^\+\d/)).toBeNull()
+  })
+
   it('leaves a pinned value short of its threshold unmarked (#1122)', () => {
     const spend = { ...dealField, field_type: 'number' as const, threshold_direction: 'above' as const, threshold_warn: 50 }
     const card = makeCard({ custom_field_values: [{ field_definition: 55, value: '10' }] })

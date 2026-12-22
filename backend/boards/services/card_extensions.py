@@ -33,6 +33,10 @@ MAX_DISPLAY = 200
 MAX_CHOICES = 50
 MAX_CHOICE = 80
 FIELD_TYPES = ("text", "number", "date", "choice")
+#: Where in the Card tab a section renders (#2905). Closed set; missing means ``about``.
+#: Shared with ``CARD_EXTENSION_GROUPS`` in ``parseCardExtensionSections.ts``.
+SECTION_GROUPS = ("about", "progress", "connected")
+DEFAULT_GROUP = "about"
 
 _ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -112,7 +116,21 @@ def _clean_field(raw):
     return out
 
 
-def _clean_section(ext_id, raw):
+def _group(ext):
+    """The extension's ``group`` attribute: missing or ``None`` is ``about``.
+
+    Any other value outside ``SECTION_GROUPS`` drops the section (a typo must
+    not silently move it, and the client would drop it too).
+    """
+    group = getattr(ext, "group", None)
+    if group is None:
+        return DEFAULT_GROUP
+    if not isinstance(group, str) or group not in SECTION_GROUPS:
+        raise _Invalid("group")
+    return group
+
+
+def _clean_section(ext_id, raw, group=DEFAULT_GROUP):
     if not isinstance(raw, dict):
         raise _Invalid("section_shape")
     fields = raw.get("fields")
@@ -123,7 +141,12 @@ def _clean_section(ext_id, raw):
         raise _Invalid("duplicate_key")
     if not clean:
         raise _Invalid("no_fields")
-    section = {"id": ext_id, "title": _label(raw.get("title"), MAX_TITLE, "title"), "fields": clean}
+    section = {
+        "id": ext_id,
+        "title": _label(raw.get("title"), MAX_TITLE, "title"),
+        "group": group,
+        "fields": clean,
+    }
     # Same round-trip as the analytics summary: DRF's own renderer, so a NaN or
     # a lone surrogate fails here rather than in the response renderer.
     return json.loads(JSONRenderer().render(section))
@@ -156,10 +179,12 @@ def sections_for_card(card, user, role):
                 raise _Invalid("duplicate_id")
             seen_ids.add(ext_id)
             called += 1
+            # Checked before the call: a misconfigured group is never called.
+            group = _group(ext)
             raw = ext.section(card, user, role)
             if raw is None:
                 continue
-            sections.append(_clean_section(ext_id, raw))
+            sections.append(_clean_section(ext_id, raw, group))
         except Exception as exc:
             reason = exc.args[0] if isinstance(exc, _Invalid) and exc.args else type(exc).__name__
             # Name and reason only: never values, labels, titles or exception text.

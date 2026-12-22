@@ -186,12 +186,11 @@ test.describe('card detail', () => {
     await line.click()
     await expect(dialog.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.getByRole('tabpanel').getByRole('listitem').first()).toBeFocused()
-    // Six type toggles: the seven timeline groups less Comments, which the thread above lists (#2905).
+    // Three type toggles (#2905): Comments (the thread above), Moves (column and sub-column moves), Field changes.
     const show = dialog.getByRole('group', { name: 'Show' })
-    await expect(show.getByRole('button')).toHaveCount(6)
-    await expect(show.getByRole('button', { name: /^Comments/ })).toHaveCount(0)
-    await expect(show.getByRole('button', { name: /Column moves/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(show.getByRole('button', { name: /Column moves/ })).toContainText('2')
+    await expect(show.getByRole('button')).toHaveCount(3)
+    await expect(show.getByRole('button', { name: /^Moves/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(show.getByRole('button', { name: /^Moves/ })).toContainText('2')
   })
 
   test('key facts: each fact jumps to its field and moves focus there (#1916)', async ({ page }) => {
@@ -373,15 +372,14 @@ test.describe('card detail', () => {
       await expect(facts.locator('[data-fact-more]')).toHaveCount(0)
     })
 
-    test('long pinned values collapse into a +N that counts the hidden chips, keeping the due date', async ({ page }) => {
+    test('long pinned values stay as 48px rows with no +N (#2905 revises the #1916 phone rule)', async ({ page }) => {
       const long = 'x'.repeat(40)
       const facts = await openWith(page, [long, long, long, long, long])
-      const more = facts.locator('[data-fact-more]')
-      await expect(more).toHaveCount(1)
+      await expect(facts.locator('[data-fact-more]')).toHaveCount(0)
+      await expect(facts.locator('li[data-fact-index][hidden]')).toHaveCount(0)
       await expect(facts.getByRole('button', { name: /Go to Due date/ })).toBeVisible()
-      const hidden = await facts.locator('li[data-fact-index][hidden]').count()
-      expect(hidden).toBeGreaterThan(0)
-      await expect(more).toContainText(`+${hidden}`)
+      const first = await facts.getByRole('button', { name: /Go to Field0/ }).boundingBox()
+      expect(first?.height ?? 0).toBeGreaterThanOrEqual(47.5)
     })
   })
 

@@ -86,7 +86,7 @@ import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from ".
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import { type CardNavCell, BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
 import CardDetail from "../Card/CardDetail";
-import { cardDraftBlocks } from "../Card/descriptionDraftGuard";
+import { cardDraftBlocks, descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
@@ -2008,7 +2008,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Set only by the lane band shortcuts that open Board settings on the Swimlane fields tab: the lane menu's
   // "Change field order…" (#1458) and the lane details' manage link (#2439; the "N fields" grid's link went in #2658); every other opener
   // leaves it undefined so Board settings opens on Members as before.
-  const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | "summary-widgets" | undefined>(undefined);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | "summary-widgets" | "cards" | undefined>(undefined);
   // #2664: Summary's "Add a widget" and "Edit {label}" open the Summary widgets section with its form open.
   const [summaryWidgetsOpen, setSummaryWidgetsOpen] = useState<{ openAdd?: boolean; editId?: number }>({});
   const openSummaryWidgetSettings = useCallback((opts?: { openAdd?: boolean; editId?: number }) => {
@@ -5263,6 +5263,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )
       : createPortal(tierOneControls, boardHeaderSlot)
     : tierOneControls;
+  // The card sheet's ways out to the board (#2905), shared by both of its hosts (the Analytics view and the board).
+  const openCardSections = isAdmin ? () => { setSettingsInitialTab("cards"); setShowSettings(true); } : undefined;
+  const openBoardHistory = () => {
+    // The full history is the `?view=history` view, the same entry as the H key (showHistory); it unmounts the sheet, so a held description asks first.
+    const openHistory = () => { setSelectedCard(null); setViewRef.current("history"); };
+    if (descriptionDraftBlocks(openHistory)) return;
+    openHistory();
+  };
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
@@ -5411,6 +5419,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             key={selectedCard.id}
             card={liveSelectedCard ?? selectedCard}
             board={board}
+            onOpenCardSections={openCardSections}
+            onOpenBoardHistory={openBoardHistory}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}
@@ -6737,6 +6747,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             initialTab={selectedCard.id === tourCardId ? "comments" : assigneeFocusCardId === selectedCard.id ? "details" : undefined}
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
+            onOpenCardSections={openCardSections}
+            onOpenBoardHistory={openBoardHistory}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}

@@ -25,6 +25,8 @@ type StateName =
   | 'card detail dialog'
   | 'card detail sections'
   | 'card detail sections collapsed'
+  | 'card comments and history'
+  | 'card phone sheet'
   | 'command palette'
   | 'filter bar expanded'
   | 'settings page'
@@ -88,9 +90,12 @@ async function settleAnimations(page: Page): Promise<void> {
   )
 }
 
-async function scan(page: Page, state: StateName): Promise<void> {
+async function scan(page: Page, state: StateName, include?: string): Promise<void> {
   await settleAnimations(page)
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()
+  const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS)
+  // A state that is one surface over the page (a full-screen sheet) can scope the scan to it.
+  if (include) builder.include(include)
+  const results = await builder.analyze()
   const baseline = BASELINE[state] ?? {}
   const found = new Set(results.violations.map((v) => v.id))
 
@@ -243,6 +248,38 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         await expect(dialog.getByRole('toolbar', { name: 'Jump to section' })).toBeVisible({ timeout: 5_000 })
         await expect(dialog.getByTestId('card-time-per-stage').getByRole('img')).toBeVisible()
         await scan(page, 'card detail sections')
+      })
+
+      // #2905: the Comments and history tab with its three History toggles, all on and with two off.
+      test('card comments and history', async ({ page }) => {
+        await openFace(page)
+        await page.getByText(CARD.title).first().click()
+        const dialog = page.getByRole('dialog')
+        await dialog.getByRole('tab', { name: /^Comments and history/ }).click()
+        const show = dialog.getByRole('group', { name: 'Show' })
+        await expect(show.getByRole('button')).toHaveCount(3, { timeout: 5_000 })
+        await expect(dialog.getByRole('button', { name: "Open the board's full history" })).toBeVisible()
+        await scan(page, 'card comments and history')
+        await show.getByRole('button', { name: /^Comments/ }).click()
+        await show.getByRole('button', { name: /^Moves/ }).click()
+        await expect(show.getByRole('button', { name: /^Field changes/ })).toHaveAttribute('aria-disabled', 'true')
+        await scan(page, 'card comments and history')
+      })
+
+      // #2905: the phone sheet (390px) with its tab chip row, 48px key facts and the Move / Add / Comment bar.
+      test('card phone sheet', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await openFace(page)
+        await page.getByText(CARD.title).first().click()
+        const bar = page.getByTestId('card-phone-bar')
+        await expect(bar).toBeVisible({ timeout: 5_000 })
+        await expect(page.getByTestId('card-tablist')).toBeVisible()
+        await scan(page, 'card phone sheet')
+        const add = bar.getByRole('button', { name: 'Add' })
+        await expect(add).toBeVisible()
+        await add.click()
+        await expect(bar.getByRole('group', { name: 'Add to this card' })).toBeVisible()
+        await scan(page, 'card phone sheet')
       })
     })
   }

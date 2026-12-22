@@ -1,8 +1,8 @@
-import { useEffect, useId, useState } from "react";
-import { getCardExtensions } from "../../api/cards";
-import type { CardExtensionField, CardExtensionSection } from "../../types";
+import { useId } from "react";
+import type { CardExtensionField, CardExtensionGroup, CardExtensionSection } from "../../types";
 import { formatDateStr } from "../../utils/date";
-import { parseCardExtensionSections } from "./parseCardExtensionSections";
+import SectionLoadFailure from "./SectionLoadFailure";
+import { useCardExtensionSections } from "./useCardExtensionSections";
 
 interface Props {
   boardId: number;
@@ -43,30 +43,40 @@ function ExtensionSection({ section, userDateFormat }: { section: CardExtensionS
 }
 
 /**
+ * The sections of one `group` (#2905): About, Progress or Connected, each placed last in that Card-tab
+ * section. Without `group`, every section. Renders nothing when there are none.
+ */
+export function CardExtensionSectionList({ sections, group, userDateFormat = "MM/DD/YYYY" }: {
+  sections: CardExtensionSection[];
+  group?: CardExtensionGroup;
+  userDateFormat?: string;
+}) {
+  const shown = group ? sections.filter((s) => s.group === group) : sections;
+  if (shown.length === 0) return null;
+  return (
+    <div data-testid={group ? `card-extension-group-${group}` : undefined} className="contents">
+      {shown.map((s) => <ExtensionSection key={s.id} section={s} userDateFormat={userDateFormat} />)}
+    </div>
+  );
+}
+
+/**
+ * The failed read of the extension sections (#2905): one line for all of them, since which groups they
+ * belong to is unknown. Fixed copy, because the error text may carry extension content.
+ */
+export function CardExtensionFailure({ onRetry }: { onRetry: () => void }) {
+  return <SectionLoadFailure what="extension details" onRetry={onRetry} />;
+}
+
+/**
  * Card-detail extension sections (#2212, experimental): read-only records an in-process extension
- * attaches to a card, rendered in the Card tab after Weight. Plain text only, no colors of its own.
- * While loading, after a failed fetch, and when there are no sections, NOTHING renders: no heading,
- * placeholder, skeleton or reserved space, so with no extension registered the tab is unchanged.
+ * attaches to a card. Plain text only, no colors of its own. While loading and when there are no
+ * sections, NOTHING renders: no heading, placeholder, skeleton or reserved space. A failed read shows
+ * `CardExtensionFailure`. The opened card uses `useCardExtensionSections` once, a
+ * `CardExtensionSectionList` per group and the failure line last in About.
  */
 export default function CardExtensionSections({ boardId, cardId, userDateFormat = "MM/DD/YYYY" }: Props) {
-  const [sections, setSections] = useState<CardExtensionSection[]>([]);
-
-  useEffect(() => {
-    let live = true;
-    setSections([]);
-    getCardExtensions(boardId, cardId)
-      .then((payload) => { if (live) setSections(parseCardExtensionSections(payload)); })
-      .catch(() => {
-        // No payload or error text: it may carry extension content.
-        if (live) console.warn("Card extension sections: fetch failed; nothing rendered.");
-      });
-    return () => { live = false; };
-  }, [boardId, cardId]);
-
-  if (sections.length === 0) return null;
-  return (
-    <>
-      {sections.map((s) => <ExtensionSection key={s.id} section={s} userDateFormat={userDateFormat} />)}
-    </>
-  );
+  const { sections, failed, retry } = useCardExtensionSections(boardId, cardId);
+  if (failed) return <CardExtensionFailure onRetry={retry} />;
+  return <CardExtensionSectionList sections={sections} userDateFormat={userDateFormat} />;
 }
