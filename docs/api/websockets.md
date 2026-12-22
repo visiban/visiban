@@ -487,11 +487,13 @@ card's `card.unarchived` frame carries its current position.
 
 A `card.moved` frame carries the same `card` and `movement` as the [move response](cards.md#post-apiv1boardsboard_idcardsidmove):
 
+The example shows only four fields of `card`; the frame carries the whole card object.
+
 ```json
 {
   "event": "card.moved",
   "data": {
-    "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05", "column": 3, "swimlane": 2, ... },
+    "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05", "column": 3, "swimlane": 2 },
     "movement": {
       "id": 42,
       "card_uid": "3a9f1c2d7e4b8a05", "card_title": "Fix login bug",

@@ -72,7 +72,7 @@ CI validates the schema and fuzzes the API against it. That is contributor conte
 
 ## Versioning
 
-The schema is generated live from the deployed code, so `GET /api/schema/` always reflects the exact version running behind it, consistent with the `/api/v1/` URL versioning scheme (see [`docs/api/authentication.md`](authentication.md) for the versioning contract).
+The schema is generated live from the deployed code, so `GET /api/schema/` always reflects the exact version running behind it, consistent with the `/api/v1/` URL versioning scheme (see [API versioning](../architecture/api-versioning.md) for the versioning contract).
 
 **How it works:** The schema's `info.version` is derived from the running instance's `APP_VERSION` (the same value `GET /api/v1/version/` returns, bare semver for a release tag), so it never drifts from the deployed release. An instance with no `APP_VERSION` set (or an empty one) reports `dev`.
 
