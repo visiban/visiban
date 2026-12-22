@@ -254,15 +254,15 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Card tab sections, section chips and Time per stage (#2905)** — About open by default, open set kept per user (#3175); headings are disclosures; chips only when content overflows; empty Connected hidden for readers; Time per stage in Progress. → `frontend/ui-conventions/card-detail.md`
 - **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
 - **Card detail tabs and the History type filter (#967)** — Card detail tabs are Details, Comments and History; the History type filter. → `frontend/ui-conventions/card-detail.md`
-- **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — A destructive editor action sits far left in the footer; form error slot; locked attributes. → `frontend/ui-conventions/card-detail.md`
-- **Card detail key-facts row and section counts (#1916)** — The key-facts row is header row 3 of the card detail sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`
-- **Checklist item trailing controls (#445)** — Checklist item assignee and due controls are always visible, never hover-revealed. → `frontend/ui-conventions/card-detail.md`
-- **Card-detail extension sections and parent-item naming (#2212)** — Card-detail extension sections render plain text only; parent-item naming. → `frontend/ui-conventions/card-detail.md`
+- **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — The destructive action sits far left. → `frontend/ui-conventions/card-detail.md`
+- **Card detail key-facts row and section counts (#1916)** — Header row 3 of the sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`
+- **Checklist item trailing controls (#445)** — Assignee and due controls are always visible, never hover-revealed. → `frontend/ui-conventions/card-detail.md`
+- **Card-detail extension sections and parent-item naming (#2212)** — Extension sections render plain text only. → `frontend/ui-conventions/card-detail.md`
 - **One child board per parent, never split (#2208, #2206)** — A parent's children all live on one board; no UI path may split them. → `frontend/ui-conventions/card-detail.md`
 - **Child progress footer — segment key (#2210)** — A parent card's child progress footer: one segment per child, with its key. → `frontend/ui-conventions/card-detail.md`
-- **Phone bottom-sheet selects and inactive-date helpers (#2549, #2552)** — Phone bottom-sheet selects opt in with `SelectDropdown phoneSheet`; inactive-date helpers. → `frontend/ui-conventions/card-detail.md`
+- **Phone bottom-sheet selects and inactive-date helpers (#2549, #2552)** — Opt in with `SelectDropdown phoneSheet`. → `frontend/ui-conventions/card-detail.md`
 - **Children tab and its lens (#2209)** — Children tab layout thresholds are measured on their own container, never an outer width. → `frontend/ui-conventions/card-detail.md`
-- **Child progress, live cues and failed reads (#2210, #2448, #2441)** — Child progress live-change ring, live cues and failed reads. → `frontend/ui-conventions/card-detail.md`
+- **Child progress, live cues and failed reads (#2210, #2448, #2441)** — Live-change ring, live cues and failed reads. → `frontend/ui-conventions/card-detail.md`
 - **Field sets (#2570)** — Field set size toggles use `aria-pressed`; progress excludes some field types. → `frontend/ui-conventions/card-detail.md`
 - **Links and files (#2890)** — One list of links, files and the PR/MR row; names wrap; Remove is a delayed DELETE with Undo; Replace file is upload-then-delete. → `frontend/ui-conventions/card-detail.md`
 - **Paste and drop (#2895)** — One handler at the sheet routes by focus (`cardPaste.ts`); http(s) links only, never fetched; uploads via `useCardUploads` with spec copy; Undo DELETEs at once; Alt+L/U/P and F2 by `e.code`; phone Add sheet; demo adds nothing. → `frontend/ui-conventions/card-detail.md`

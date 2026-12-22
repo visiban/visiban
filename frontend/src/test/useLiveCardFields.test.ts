@@ -35,7 +35,9 @@ describe('useLiveCardFields (#3361)', () => {
 
   it('does not let the echo of an earlier own save undo a newer local value', () => {
     const { hook, localCardRef } = setup()
-    act(() => hook.result.current.noteSent({ priority: 'high', assignee_id: 4, weight: 2 }))
+    act(() => {
+      hook.result.current.noteSent({ priority: 'high', assignee_id: 4, weight: 2 })
+    })
     localCardRef.current = card({ priority: 'low' })
     hook.rerender({ live: card({ version: 2, priority: 'high', assignee: { id: 4 } as Card['assignee'] }) })
     expect(localCardRef.current.priority).toBe('low')
@@ -56,13 +58,17 @@ describe('useLiveCardFields (#3361)', () => {
     expect(localCardRef.current.title).toBe('Mine')
     expect(titleBaselineRef.current).toBe('Theirs')
     expect(hook.result.current.titleChangedElsewhere).toBe(true)
-    act(() => hook.result.current.noteSent({ title: 'Mine' }))
+    act(() => {
+      hook.result.current.noteSent({ title: 'Mine' })
+    })
     expect(hook.result.current.titleChangedElsewhere).toBe(false)
   })
 
   it('does not flag the echo of the user’s own title save', () => {
     const { hook, localCardRef } = setup()
-    act(() => hook.result.current.noteSent({ title: 'Mine' }))
+    act(() => {
+      hook.result.current.noteSent({ title: 'Mine' })
+    })
     localCardRef.current = card({ title: 'Mine again' })
     hook.rerender({ live: card({ version: 2, title: 'Mine' }) })
     expect(hook.result.current.titleChangedElsewhere).toBe(false)
@@ -76,7 +82,9 @@ describe('useLiveCardFields pending saves and further fields (#3361)', () => {
   it('does not record a save that changes nothing, so a later teammate value is followed', () => {
     const { hook, localCardRef } = setup(card({ priority: 'high' }))
     hook.rerender(v(2, { priority: 'high' }))
-    act(() => hook.result.current.noteSent({ priority: 'high' }))
+    act(() => {
+      hook.result.current.noteSent({ priority: 'high' })
+    })
     hook.rerender(v(3, { priority: 'low' }))
     hook.rerender(v(4, { priority: 'high' }))
     expect(localCardRef.current.priority).toBe('high')
@@ -103,7 +111,9 @@ describe('useLiveCardFields pending saves and further fields (#3361)', () => {
 
   it('recognizes the echo of its own external reference by its parts', () => {
     const { hook, localCardRef } = setup()
-    act(() => hook.result.current.noteSent({ external_ref: { ...ref } }))
+    act(() => {
+      hook.result.current.noteSent({ external_ref: { ...ref } })
+    })
     localCardRef.current = card({ external_ref: null })
     hook.rerender(v(2, { external_ref: { ...ref } }))
     expect(localCardRef.current.external_ref).toBeNull()
