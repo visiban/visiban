@@ -1,6 +1,6 @@
 # Export and import boards
 
-Download a board as CSV, JSON or a zip with its files, or create a board from a file.
+Download a board as CSV, JSON or a zip with its files, or a group of boards as one file. Create a board or a group from a file.
 
 **Why it matters:** it is how you back up a board, analyze it elsewhere, or move it to another instance.
 
@@ -29,7 +29,7 @@ Below the threshold, **Export board** is not in the menu and direct API calls re
 
 #### Export audit history
 
-Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json` / `zip`, `group` for a [group export](#export-a-group-of-boards), which adds one entry to each board in the file, or `movements_<format>` for movement-history exports, shown as "Movements (CSV)"), whether files were included and, if so, how many and how many bytes (1.3+), and the number of rows exported (cards for a board export, movements for a movement export). Admins can review the log under **Board Settings → Export → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged. A CSV download that is interrupted partway is still listed, because part of the board was delivered; its row count is then the board's card count.
+Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json` / `zip`, `group` for a [group export](#export-a-group-of-boards), which adds one entry to each board in the file, shown as "Group export", or `movements_<format>` for movement-history exports, shown as "Movements (CSV)"), whether files were included and, if so, how many and how many bytes (1.3+), and the number of rows exported (cards for a board export, movements for a movement export). Admins can review the log under **Board Settings → Export → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged. A CSV download that is interrupted partway is still listed, because part of the board was delivered; its row count is then the board's card count.
 
 This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** planned for Visiban Enterprise, which is not available yet and would record administrative activity across the whole instance.
 
@@ -51,6 +51,12 @@ An export with files is a `.zip` holding `board.json` (the same JSON export, wit
 
 Boards that work together, such as a parent board and its [child board](child-cards.md), can be exported as one file and imported again with the links between their cards.
 
+Open the group, choose **Export group** in the **Group actions ⋮** menu, check the list of boards and click **Export**. The list also shows the boards an export restriction leaves out.
+
+To import, click **Import** on Home or on a group page and choose the file. Visiban recognizes a group export and creates a new top-level group. Give it a name, or leave the name blank for "Imported: " and the name in the file. Keep the page open until the import finishes; the new group then opens with a notice of what was restored.
+
+In the API:
+
 - `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see which boards that is first.
 - `POST /api/v1/groups/import/` creates a new group from that file.
 
@@ -67,7 +73,7 @@ Boards that work together, such as a parent board and its [child board](child-ca
 
 **Limits:** 20 boards, and across all of them the limits of a single import: 50,000 rows, 1,000 different usernames and the import file size. Each board can have 5,000 cards. An export over a limit is refused, so every file you get can be imported. A group export or import counts once toward your hourly board export or import limit.
 
-A group export does not open under **Import** for a single board, and a board export does not open as a group: each refuses the other with a message. For the file format and error codes, see [the groups API](../api/groups.md#group-export).
+**Import** recognizes both kinds of file. In the API each has its own endpoint, and each refuses the other's file with a message. For the file format and error codes, see [the groups API](../api/groups.md#group-export).
 
 #### Computed values in a JSON export
 
@@ -113,7 +119,7 @@ A [group export](#export-a-group-of-boards) has its own `bundle_version` (1). Ea
 
 ### Import
 
-Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
+Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. A [group export](#export-a-group-of-boards) (1.3+) opens from the same button and creates a new group. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
 
 **JSON import** restores full card history:
 

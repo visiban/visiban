@@ -35,7 +35,7 @@ describe('ImportBoardModal', () => {
   })
 
   it('renders with a file input and Import button', () => {
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     expect(screen.getByText('Import Board')).toBeInTheDocument()
     expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
@@ -45,7 +45,7 @@ describe('ImportBoardModal', () => {
   })
 
   it('states the import limits the server enforces (#3164)', async () => {
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const notice = screen.getByText(/Imports are limited to/)
     await waitFor(() => expect(getSiteConfig).toHaveBeenCalled())
@@ -75,7 +75,7 @@ describe('ImportBoardModal', () => {
 
     it('shows and enforces a raised server limit', async () => {
       vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 50 * MB } as SiteConfig)
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       const notice = screen.getByText(/Imports are limited to/)
       await waitFor(() => expect(within(notice).getByText('50 MB').tagName).toBe('STRONG'))
 
@@ -86,7 +86,7 @@ describe('ImportBoardModal', () => {
 
     it('leaves a .zip export with files to the server limit (#2897)', async () => {
       vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 25 * MB } as SiteConfig)
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       await waitFor(() => expect(screen.getByText('25 MB')).toBeInTheDocument())
       const user = userEvent.setup()
       const zip = Object.defineProperty(new File(['PK'], 'board.zip', { type: 'application/zip' }), 'size', { value: 200 * MB })
@@ -99,7 +99,7 @@ describe('ImportBoardModal', () => {
     })
 
     it('detects a .zip by its type when the name has no extension (#2897)', async () => {
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       const user = userEvent.setup({ applyAccept: false })
       await user.upload(
         document.querySelector('input[type="file"]') as HTMLInputElement,
@@ -110,7 +110,7 @@ describe('ImportBoardModal', () => {
 
     it('refuses a file over a raised limit and names that limit', async () => {
       vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 50 * MB } as SiteConfig)
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       await waitFor(() => expect(screen.getByText('50 MB')).toBeInTheDocument())
 
       await submit(50 * MB + 1)
@@ -120,7 +120,7 @@ describe('ImportBoardModal', () => {
 
     it('follows a lowered limit that is not whole megabytes', async () => {
       vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 1.5 * MB } as SiteConfig)
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       await waitFor(() => expect(screen.getByText('1.5 MB')).toBeInTheDocument())
 
       await submit(2 * MB)
@@ -130,7 +130,7 @@ describe('ImportBoardModal', () => {
 
     it('formats a limit under 1 MB in KB', async () => {
       vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 512 * 1024 } as SiteConfig)
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       await waitFor(() => expect(screen.getByText('512.0 KB')).toBeInTheDocument())
     })
 
@@ -139,7 +139,7 @@ describe('ImportBoardModal', () => {
       [1280, '1.3 KB'],
     ])('rounds a half-tenth limit of %i bytes up to %s', async (bytes, label) => {
       vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: bytes } as SiteConfig)
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       await waitFor(() => expect(screen.getByText(label)).toBeInTheDocument())
     })
 
@@ -149,7 +149,7 @@ describe('ImportBoardModal', () => {
       ['the value is not a positive number', () => vi.mocked(getSiteConfig).mockResolvedValue({ board_import_max_bytes: 0 } as SiteConfig)],
     ])('keeps the 25 MB default when %s', async (_label, arrange) => {
       arrange()
-      render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+      render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
       await waitFor(() => expect(getSiteConfig).toHaveBeenCalled())
       expect(screen.getByText('25 MB')).toBeInTheDocument()
 
@@ -161,18 +161,18 @@ describe('ImportBoardModal', () => {
 
   it('shows the Trello link only when onSwitchToTrello is provided', async () => {
     const user = userEvent.setup()
-    const { unmount } = render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    const { unmount } = render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
     expect(screen.queryByRole('button', { name: 'Import a Trello export' })).not.toBeInTheDocument()
     unmount()
 
     const onSwitch = vi.fn()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} onSwitchToTrello={onSwitch} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} onSwitchToTrello={onSwitch} />)
     await user.click(screen.getByRole('button', { name: 'Import a Trello export' }))
     expect(onSwitch).toHaveBeenCalledTimes(1)
   })
 
   it('has a hidden file input that accepts .json, .csv and .zip', () => {
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     expect(fileInput).toBeTruthy()
@@ -180,7 +180,7 @@ describe('ImportBoardModal', () => {
   })
 
   it('Import button is disabled when no file is selected', () => {
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const importBtn = screen.getByText('Import')
     expect(importBtn).toBeDisabled()
@@ -188,7 +188,7 @@ describe('ImportBoardModal', () => {
 
   it('shows file name and size after selecting a valid file', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const file = new File(['{"name":"Test Board"}'], 'board.json', { type: 'application/json' })
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -202,7 +202,7 @@ describe('ImportBoardModal', () => {
 
   it('validates file type and shows error for unsupported formats', async () => {
     const user = userEvent.setup({ applyAccept: false })
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     // Select a .txt file (unsupported) — applyAccept: false lets us bypass the HTML accept filter
     const file = new File(['hello world'], 'data.txt', { type: 'text/plain' })
@@ -222,7 +222,7 @@ describe('ImportBoardModal', () => {
   })
 
   it('associates the File and Board name labels with their controls (#1440)', () => {
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const picker = screen.getByLabelText('File', { exact: false, selector: 'button' })
     expect(picker.tagName).toBe('BUTTON')
@@ -235,7 +235,7 @@ describe('ImportBoardModal', () => {
 
   it('keeps the chosen file in the picker accessible name (#1440)', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(fileInput, new File(['{}'], 'board.json', { type: 'application/json' }))
     expect(screen.getByRole('button', { name: /^File\s+board\.json/ })).toBeInTheDocument()
@@ -243,7 +243,7 @@ describe('ImportBoardModal', () => {
 
   it('accepts a .csv file without error', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const file = new File(['col1,col2\nval1,val2'], 'export.csv', { type: 'text/csv' })
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -263,7 +263,7 @@ describe('ImportBoardModal', () => {
 
   it('shows error when file exceeds the 25 MB default limit', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     // Use a tiny file with a mocked size property — avoids allocating 26 MB in CI
     const file = Object.defineProperty(
@@ -285,7 +285,7 @@ describe('ImportBoardModal', () => {
 
   it('passes optional board name override to onImport', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const file = new File(['{}'], 'board.json', { type: 'application/json' })
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -305,7 +305,7 @@ describe('ImportBoardModal', () => {
 
   it('calls onCancel when Cancel button is clicked', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     await user.click(screen.getByText('Cancel'))
     expect(onCancel).toHaveBeenCalledOnce()
@@ -313,7 +313,7 @@ describe('ImportBoardModal', () => {
 
   it('calls onCancel when clicking the backdrop', async () => {
     const user = userEvent.setup()
-    const { container } = render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    const { container } = render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     // The outer div is the backdrop
     const backdrop = container.firstChild as HTMLElement
@@ -326,7 +326,7 @@ describe('ImportBoardModal', () => {
     const user = userEvent.setup()
     onImport.mockRejectedValue({ response: { data: { detail: 'Invalid board format' } } })
 
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const file = new File(['{}'], 'board.json', { type: 'application/json' })
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -346,7 +346,7 @@ describe('ImportBoardModal', () => {
     const user = userEvent.setup()
     onImport.mockRejectedValue({ response: { data: { detail: 'Invalid board format' } } })
 
-    render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
 
     const file = new File(['{}'], 'board.json', { type: 'application/json' })
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -396,7 +396,7 @@ describe('Export dropdown (BoardView)', () => {
 describe('ImportBoardModal — keyboard (#1376)', () => {
   it('the file dropzone is a real button that opens the file chooser on Enter and Space', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
     const zone = screen.getByRole('button', { name: /click to select a \.json, \.csv or \.zip file/i })
     expect(zone).toHaveAttribute('type', 'button')
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click')
@@ -422,7 +422,7 @@ describe('ImportBoardModal — Include options (#119)', () => {
 
   async function setup(file: File = jsonFile()) {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} />)
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(input, file)
     return { user, input, file }
@@ -432,7 +432,7 @@ describe('ImportBoardModal — Include options (#119)', () => {
   const summary = () => document.getElementById('import-summary')
 
   it('shows no Include options before a file is chosen', () => {
-    render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} />)
     expect(screen.queryByRole('group', { name: 'Include' })).not.toBeInTheDocument()
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     expect(summary()).toBeNull()
@@ -440,7 +440,7 @@ describe('ImportBoardModal — Include options (#119)', () => {
 
   it('shows no Include options for an unsupported file', async () => {
     const user = userEvent.setup({ applyAccept: false })
-    render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} />)
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(input, new File(['x'], 'data.txt', { type: 'text/plain' }))
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
@@ -1053,7 +1053,6 @@ describe('countImportWarnings (#1526)', () => {
     renderNotice(
       <ImportSkippedToast
         summary={{
-          options_applied: { labels: true, cards: true, comments: true, checklist: true, history: true },
           skipped: { cards: 0, comments: 0, checklist_items: 0, label_refs: 0, movements: 0, activities: 0 },
           warnings: ['Skipped column: empty.'],
         }}

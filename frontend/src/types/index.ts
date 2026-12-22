@@ -3510,6 +3510,50 @@ export interface ImportFilesSummary {
  *  `summary` (the same object as `import_summary`). */
 export type ImportBoardResponse = Board & { import_summary: ImportSummary; board: Board; summary: ImportSummary };
 
+/** `import_summary.skipped` of a group import (#2972): the board import's counts added up
+ *  over the boards, plus entries of the file that were dropped. */
+export interface GroupImportSkippedCounts extends ImportSkippedCounts {
+  /** Parent/child links that could not be restored. */
+  parent_links: number;
+  /** Default child boards that could not be restored. */
+  default_child_boards: number;
+}
+
+/** `import_summary` of `POST /groups/import/` (#2972). No `options_applied`: a group
+ *  export is always imported whole. */
+export interface GroupImportSummary {
+  skipped: GroupImportSkippedCounts;
+  links_imported: number;
+  notices: string[];
+  /** Each starts with its board's name. */
+  warnings: string[];
+  files: ImportFilesSummary;
+}
+
+/** `POST /api/v1/groups/import/` response (#2972). */
+export interface ImportGroupResponse {
+  group: Group;
+  /** Ids and names only: not enough for the shell's board list. */
+  boards: { id: number; name: string }[];
+  import_summary: GroupImportSummary;
+}
+
+/** `GET /api/v1/groups/{id}/export/?estimate=true` (#2972): the boards the caller can see. */
+export interface GroupExportEstimate {
+  /** Most boards one file may hold. */
+  max_boards: number;
+  /** `included` is false for a board whose export restriction leaves it out. */
+  boards: { id: number; name: string; included: boolean }[];
+}
+
+/** Stable `code` on a group-export error body (#2972). Absent on a 401, 404, 429 and a
+ *  403 for someone who is not a member. */
+export type GroupExportErrorCode =
+  | 'nothing_to_export'
+  | 'export_restricted'
+  | 'export_too_large'
+  | 'export_not_importable';
+
 /** Stable `code` on a board-import error body (#1903; `boards/import_errors.py`).
  *  Errors raised outside the importer carry DRF's code instead
  *  (`not_authenticated`, `permission_denied`, `not_found`, `throttled`, `parse_error`, ...). */
@@ -3540,9 +3584,14 @@ export type ImportErrorCode =
   // The archive's files would pass the board's or the site's storage budget
   // (the same codes as the attachment upload).
   | 'board_storage_quota_exceeded'
-  | 'instance_storage_quota_exceeded';
+  | 'instance_storage_quota_exceeded'
+  // Group exports (#2972). The board import was given one; the group import was
+  // given something else, or a format version it does not read.
+  | 'group_bundle'
+  | 'not_a_bundle'
+  | 'unsupported_bundle_version';
 
-/** Every 4xx body from the two import endpoints. Branch on `code`; `detail` may be reworded. */
+/** Every 4xx body from the board, Trello and group import endpoints. Branch on `code`; `detail` may be reworded. */
 export interface ImportErrorResponse {
   detail: string;
   /** New codes may be added; treat an unknown one like `invalid_import`. */

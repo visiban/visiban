@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken } from "./joinToken";
-import type { HealthHistory, GroupHistoryEntry, GroupHistoryPage, GroupMovePreview, GroupMoveResult, BoardUser, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
+import type { HealthHistory, GroupHistoryEntry, GroupHistoryPage, GroupMovePreview, GroupMoveResult, GroupExportEstimate, ImportGroupResponse, BoardUser, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
 
 /** First page only (50 groups). Use `listAllGroups` wherever the full set matters (#3029). */
 export const listGroups = () =>
@@ -207,3 +207,37 @@ export const moveGroup = (groupId: number, parent: number | null, cardAssignment
 /** The group's last 20 health status changes, newest first (#2242). Needs access to the group itself. */
 export const getGroupHealthHistory = (id: number) =>
   client.get<HealthHistory>(`/api/v1/groups/${id}/health-history/`).then((r) => r.data);
+
+// ------------------------------------------------------------------
+// Export and import a group as one file (#2972)
+// ------------------------------------------------------------------
+
+/** Which boards an export would include. Not rate limited, reads no board content. */
+export const getGroupExportEstimate = (id: number, signal?: AbortSignal) =>
+  client
+    .get<GroupExportEstimate>(`/api/v1/groups/${id}/export/`, { params: { estimate: true }, signal })
+    .then((r) => r.data);
+
+/** The `filename` of a Content-Disposition header; null when the browser may not read it (cross-origin). */
+function dispositionFilename(header: unknown): string | null {
+  const match = typeof header === "string" ? /filename="?([^";]+)"?/i.exec(header) : null;
+  return match ? match[1].trim() : null;
+}
+
+/**
+ * The group's boards as one file. Through axios, not `window.open`: a refusal is
+ * expected here and must be shown, not opened as raw JSON in a new tab. Its error
+ * body is a Blob too; read it with `describeGroupExportError`.
+ */
+export const exportGroup = (id: number, signal?: AbortSignal) =>
+  client
+    .get<Blob>(`/api/v1/groups/${id}/export/`, { responseType: "blob", signal })
+    .then((r) => ({ blob: r.data, filename: dispositionFilename(r.headers?.["content-disposition"]) }));
+
+/** Create a new top-level group from a group export. `name` is sent only when it is not empty. */
+export const importGroup = (file: File, name?: string) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (name) formData.append("name", name);
+  return client.post<ImportGroupResponse>("/api/v1/groups/import/", formData).then((r) => r.data);
+};

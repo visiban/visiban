@@ -352,6 +352,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Site admin on the Settings layout (#2476)** — Site admin on `SettingsLayout`: section groups, counts and the save bar. → `frontend/ui-conventions/controls-and-settings.md`
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
 - **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; admin page tabs (Overview, Access, History, Settings, #3032) under one shared header and width (#3229); History tab and undo toast; settings layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Group export and import (#2972)** — `ImportBoardModal` group mode, `GroupExportModal`: one file read, blob download, board names. → `frontend/ui-conventions/controls-and-settings.md`
 - **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
 - **Formatted number inputs (#3014, #3018)** — Number value boxes use `GroupedNumberInput`, never `type="number"`; grouped only for formatted fields. → `frontend/ui-conventions/controls-and-settings.md`
 - **Transitions: what may move (#1219)** — Only card drop settle, column collapse/expand and existing hover changes; at most 200ms, never delaying a result, off under reduced motion → `frontend/ui-conventions/controls-and-settings.md`
