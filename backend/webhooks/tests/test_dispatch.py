@@ -268,6 +268,55 @@ class FairnessAndCostTests(DispatcherBase):
         self.assertEqual(self.sub.cursor, first.pk)
 
 
+@override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=15)
+class SlowReceiverTests(DispatcherBase):
+    """One slow receiver takes a bounded turn (#3353). Time is injected."""
+
+    SLOW_URL = "https://slow.example.com/h"
+
+    def setUp(self):
+        super().setUp()
+        self.slow = self.sub
+        self.slow.set_url(self.SLOW_URL, "slow.example.com")
+        self.slow.save()
+        self.fast = make_subscription(self.board, self.admin)
+        self.now = 0.0
+
+    def run_timed(self, *, budget=50, cost=9.0):
+        sent = []
+
+        def post(url, body, headers, **kwargs):
+            slow = url == self.SLOW_URL
+            self.now += cost if slow else 0.1
+            sent.append(("slow" if slow else "fast", json.loads(body)["id"]))
+            return 200
+
+        with patch("visiban.egress.guarded_post", post):
+            dispatch.run_once(budget_seconds=budget, clock=lambda: self.now)
+        return sent
+
+    def test_slow_subscription_yields_and_nothing_is_lost_or_repeated(self):
+        ids = [self.event().pk for _ in range(6)]
+        first = self.run_timed()
+        # 9 s per send: two sends pass the 15 s cap; the fast one gets it all.
+        self.assertEqual(first, [("slow", i) for i in ids[:2]] + [("fast", i) for i in ids])
+        sent = first + self.run_timed() + self.run_timed()
+        self.assertEqual([i for who, i in sent if who == "slow"], ids)
+        self.assertEqual([i for who, i in sent if who == "fast"], ids)
+
+    def test_at_least_one_event_per_turn_even_under_a_tiny_cap(self):
+        ids = [self.event().pk for _ in range(2)]
+        with override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=0.000001):
+            sent = self.run_timed()
+        self.assertEqual(sent, [("slow", ids[0]), ("fast", ids[0])])
+
+    def test_zero_turns_the_cap_off(self):
+        ids = [self.event().pk for _ in range(6)]
+        with override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=0):
+            sent = self.run_timed()
+        self.assertEqual([i for who, i in sent if who == "slow"], ids)
+
+
 class RedactionParityTests(DispatcherBase):
     """The webhook payload never has a key the viewer feed does not."""
 

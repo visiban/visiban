@@ -24,6 +24,11 @@ Guarantees, and how each one is kept
 * **Head-of-line blocking per subscription.** A failure stops that
   subscription for this run and backs it off; the next run retries the same
   row. Later rows are not delivered past a failed one, so order holds.
+* **Bounded turn per subscription.** One dispatcher sends one request at a
+  time, so a subscription gives up its turn after
+  ``WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`` (#3353). The request in flight is
+  finished, at least one is attempted per turn, and the cursor resumes there
+  next run.
 * **Standing re-derived every run (owner decision D4).** ``configured_by``
   must still be an active account with an admin or site-admin role on the
   board. A NULL (deleted) account fails closed.
@@ -531,9 +536,12 @@ def _lease_seconds(budget_remaining: float) -> float:
 
 
 def _process(sub_id: int, deadline: float, clock, result: RunResult):
+    """Deliver one subscription's turn. *deadline* is the whole run's."""
+    turn = float(_setting("WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS", 15.0))
+    turn_deadline = min(deadline, clock() + turn) if turn > 0 else deadline
     now = timezone.now()
     token = uuid.uuid4()
-    lease_until = now + timedelta(seconds=_lease_seconds(deadline - clock()))
+    lease_until = now + timedelta(seconds=_lease_seconds(turn_deadline - clock()))
     # Conditional UPDATE: row count 1 means this run holds the lease. Works on
     # every backend, unlike select_for_update(skip_locked=True).
     got = (
@@ -546,14 +554,14 @@ def _process(sub_id: int, deadline: float, clock, result: RunResult):
         result.lost_lease += 1
         return
     try:
-        _deliver(sub_id, token, deadline, clock, result)
+        _deliver(sub_id, token, deadline, turn_deadline, clock, result)
     finally:
         WebhookSubscription.objects.filter(pk=sub_id, lease_token=token).update(
             lease_until=None, lease_token=None
         )
 
 
-def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
+def _deliver(sub_id: int, token, deadline: float, turn_deadline: float, clock, result: RunResult):
     sub = WebhookSubscription.objects.select_related("configured_by").get(pk=sub_id)
     board = Board.objects.select_related("owner", GROUP_ANCESTOR_SELECT_RELATED).get(pk=sub.board_id)
 
@@ -637,12 +645,15 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
     pending = cursor  # cursor value not yet written (skipped rows)
     recovered = False
     delivered_here = False
+    attempted = False
     for payload in payloads:
         event_id = int(payload["id"])
         if not sub.wants(payload["event"]):
             pending = event_id
             continue
-        if clock() >= deadline:
+        # The turn cap applies only after one request, so a slow database read
+        # or a tiny cap can never leave a subscription without progress.
+        if clock() >= (turn_deadline if attempted else deadline):
             break
         state = _configured_state(sub, token)
         if state is None:
@@ -683,6 +694,7 @@ def _deliver(sub_id: int, token, deadline: float, clock, result: RunResult):
                 )
             break
         attempt_at = timezone.now()
+        attempted = True
         try:
             status, code = post(url, body, headers)
         finally:
