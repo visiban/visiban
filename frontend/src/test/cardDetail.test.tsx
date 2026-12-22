@@ -1066,7 +1066,7 @@ describe('CardDetail', () => {
   it('renders the relations in the Connected section, after Progress (#449, #2905)', async () => {
     render(<CardDetail {...defaultProps()} />)
     // #3305: an editor's empty Connected is the Add row's Related card until pressed.
-    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Related card' }))
     const relations = await screen.findByRole('button', { name: /Relations/ })
     expect(relations).toBeInTheDocument()
 
@@ -4040,7 +4040,7 @@ describe('CardDetail — MR/PR link section (#352)', () => {
     const props = defaultProps()
     render(<CardDetail {...props} />)
     // #3305: the PR/MR field sits in Links and files, which an empty card shows from the Add row's Link.
-    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Link' }))
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Link' }))
     await userEvent.click(screen.getByRole('button', { name: '+ Link a pull or merge request' }))
     await userEvent.click(screen.getByLabelText('URL'))
     await userEvent.paste('https://github.com/acme/web/pull/12')
@@ -5975,7 +5975,7 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
     const input = screen.getByTestId('card-file-input') as HTMLInputElement
     const click = vi.spyOn(input, 'click')
-    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'File or image' }))
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'File or image' }))
     expect(click).toHaveBeenCalled()
     expect(linksSection()).toHaveAttribute('hidden')
   })
