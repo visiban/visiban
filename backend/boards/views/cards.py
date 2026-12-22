@@ -2125,13 +2125,12 @@ class CardViewSet(viewsets.ModelViewSet):
                 if group in self._TIMELINE_ACTIVITY_GROUPS:
                     activity_event_types.extend(self._TIMELINE_ACTIVITY_GROUPS[group])
 
-        # --- Build raw entry lists ---
-        # Use unsliced querysets for accurate total counts, then cap each at
-        # offset+limit rows before iterating. Both querysets are ordered newest-
-        # first, so the top (offset+limit) rows from each source are guaranteed
-        # to contain every row that could appear on the requested page.
-        raw_entries: list[dict] = []
-
+        # --- Find the page ---
+        # Each source is ordered newest-first, so its top (offset+limit) rows
+        # are guaranteed to contain every row that could appear on the requested
+        # page. Only their (timestamp, id) keys are read and merged; the rows
+        # themselves are loaded for the page alone (#3359), so a deep page does
+        # not load every full row before it.
         fetch_cap = offset + limit
 
         # Each source is read plain from row 0 to fetch_cap; a short read is
@@ -2139,44 +2138,67 @@ class CardViewSet(viewsets.ModelViewSet):
         # (#2239). The Window(Count) these replaced read the card's whole
         # history on every page (#798's round-trip saving cost more than it saved).
         if include_moves:
-            movements_qs = (
+            move_keys, move_count = fetch_page_and_total(
                 CardMovement.objects.filter(card=card)
-                .select_related("moved_by")
                 # Tie-broken (#2400): each page re-reads rows 0..fetch_cap, so
                 # same-instant rows must come back in the same order every time.
                 .order_by("-moved_at", "-id")
+                .values_list("moved_at", "id"),
+                0, fetch_cap,
             )
-            capped_movements, move_count = fetch_page_and_total(movements_qs, 0, fetch_cap)
         else:
             move_count = 0
-            capped_movements = []
+            move_keys = []
 
         if activity_event_types:
-            activities_qs = (
+            activity_keys, activity_count = fetch_page_and_total(
                 CardActivity.objects.filter(card=card, event_type__in=activity_event_types)
-                # assigned_by (#2594) is joined, not fetched per row.
-                .select_related("actor", "assigned_by")
                 .order_by("-created_at", "-id")
+                .values_list("created_at", "id"),
+                0, fetch_cap,
             )
-            capped_activities, activity_count = fetch_page_and_total(activities_qs, 0, fetch_cap)
         else:
             activity_count = 0
-            capped_activities = []
+            activity_keys = []
 
         if include_gates:
-            gates_qs = (
+            gate_keys, gate_count = fetch_page_and_total(
                 CardGateTransition.objects.filter(card=card, movement__isnull=True)
-                .select_related("actor")
                 .order_by("-created_at", "-id")
+                .values_list("created_at", "id"),
+                0, fetch_cap,
             )
-            capped_gates, gate_count = fetch_page_and_total(gates_qs, 0, fetch_cap)
         else:
             gate_count = 0
-            capped_gates = []
+            gate_keys = []
 
         total_count = move_count + activity_count + gate_count
 
-        for m in capped_movements:
+        # Merged newest-first. The sort is stable, so entries of one instant stay
+        # in this source order (move, gate, activity) and then newest id first.
+        keys = [
+            (ts, kind, pk)
+            for kind, source in (("move", move_keys), ("gate", gate_keys), ("activity", activity_keys))
+            for ts, pk in source
+        ]
+        keys.sort(key=lambda k: k[0], reverse=True)
+        page_rank = {(kind, pk): rank for rank, (_, kind, pk) in enumerate(keys[offset: offset + limit])}
+
+        def _page_rows(kind, queryset):
+            ids = [pk for k, pk in page_rank if k == kind]
+            return list(queryset.filter(pk__in=ids)) if ids else []
+
+        page_movements = _page_rows("move", CardMovement.objects.filter(card=card).select_related("moved_by"))
+        page_gates = _page_rows("gate", CardGateTransition.objects.filter(card=card).select_related("actor"))
+        # assigned_by (#2594) is joined, not fetched per row.
+        page_activities = _page_rows(
+            "activity", CardActivity.objects.filter(card=card).select_related("actor", "assigned_by"),
+        )
+
+        # --- Build the page's entries ---
+        raw_entries: list[dict] = []
+
+        for m in page_movements:
             actor_obj = m.moved_by
             raw_entries.append({
                 "id": m.id,
@@ -2212,8 +2234,8 @@ class CardViewSet(viewsets.ModelViewSet):
         # Gate entries (#2365): ``data`` is the CardGateTransition REST shape
         # (security invariant Rule 10), serialized in one pass over rows whose
         # actor was select_related, so the page adds no per-row query.
-        gate_data = CardGateTransitionSerializer(capped_gates, many=True).data if capped_gates else []
-        for g, g_data in zip(capped_gates, gate_data):
+        gate_data = CardGateTransitionSerializer(page_gates, many=True).data if page_gates else []
+        for g, g_data in zip(page_gates, gate_data):
             raw_entries.append({
                 "id": g.id,
                 "kind": "gate",
@@ -2230,7 +2252,7 @@ class CardViewSet(viewsets.ModelViewSet):
         # before the activity's time. One query over this card's closed
         # blocks, only when the page has an unblocked entry.
         block_spans = []
-        if any(a.event_type == CardActivity.EventType.UNBLOCKED for a in capped_activities):
+        if any(a.event_type == CardActivity.EventType.UNBLOCKED for a in page_activities):
             block_spans = list(
                 card.blocks.filter(unblocked_at__isnull=False)
                 .order_by("unblocked_at")
@@ -2247,7 +2269,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 return None
             return max(0, int((match[1] - match[0]).total_seconds()))
 
-        for a in capped_activities:
+        for a in page_activities:
             actor_obj = a.actor
             data = {
                 "event_type": a.event_type,
@@ -2286,11 +2308,8 @@ class CardViewSet(viewsets.ModelViewSet):
                 "data": data,
             })
 
-        # --- Sort merged list newest-first ---
-        raw_entries.sort(key=lambda e: e["ts"], reverse=True)
-
-        # --- Slice for pagination ---
-        page = raw_entries[offset: offset + limit]
+        # --- Back into the merged order ---
+        page = sorted(raw_entries, key=lambda e: page_rank[e["kind"], e["id"]])
 
         # --- Build next/previous URLs ---
         base_url = request.build_absolute_uri(request.path)

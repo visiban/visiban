@@ -53,12 +53,17 @@ def _refetch_swimlane(swimlane):
     change or lazily re-query per value. One targeted re-read keeps the
     broadcast payload correct and its query count fixed.
     """
-    return (
-        Swimlane.objects.filter(pk=swimlane.pk)
+    return _refetch_swimlanes([swimlane])[0]
+
+
+def _refetch_swimlanes(swimlanes):
+    """``_refetch_swimlane`` for several rows in one prefetch pass, in the order given (#3359)."""
+    fresh = (
+        Swimlane.objects
         .select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
-        .first()
-        or swimlane
+        .in_bulk([lane.pk for lane in swimlanes])
     )
+    return [fresh.get(lane.pk, lane) for lane in swimlanes]
 
 
 def _require_live_swimlane_definitions(field_pairs):
