@@ -611,7 +611,7 @@ Set a new password using the token from the reset email. **No authentication req
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 
 !!! note
-    *Changed in 1.2.* A successful reset deletes the API token issued by `POST /api/v1/auth/login/` and all of the account's Personal Access Tokens, and clears a pending forced password change (`must_change_password`). Existing sessions end because the password changed. The old `/accounts/password/reset/key/<uid>-<token>/` URL redirects to the app's reset page, which calls this endpoint.
+    *Changed in 1.2.* A successful reset deletes the API token issued by `POST /api/v1/auth/login/` and all of the account's Personal Access Tokens, and clears a pending forced password change (`must_change_password`). Existing sessions end because the password changed. Since 1.3, a reset also withdraws a pending email change and removes never-confirmed addresses other than the account's email (see [API token on password change](#api-token-on-password-change)). The old `/accounts/password/reset/key/<uid>-<token>/` URL redirects to the app's reset page, which calls this endpoint.
 
 ---
 
@@ -653,6 +653,8 @@ Failed password changes count toward the same per-account and per-IP failed-atte
 #### API token on password change
 
 A password change here or via `POST /api/v1/auth/password/change/` below revokes the API token issued by `POST /api/v1/auth/login/` and all Personal Access Tokens; a caller authenticated with that token gets a replacement in the optional `key` field. allauth's change and set pages and the Django admin's own-password form do the same.
+
+Every way of setting a password, including a reset link, an administrator and the `changepassword` command, also withdraws an email change that is still waiting for confirmation and removes any address other than the account's email that was never confirmed (**changed in 1.3**). Request the change again after setting the password.
 
 - **Signed in with a session (the browser SPA):** the session stays signed in. The response has no `key` field. Log in again to get a new API token.
 - **Authenticated with the login API token:** the response's optional `key` field holds a new token. Use it for later requests in place of the token you sent, which is revoked. A client that loses the response (for example, to a dropped connection) must log in again to get a token. The response is sent with `Cache-Control: no-store`.
@@ -879,6 +881,8 @@ Update the authenticated user's profile. All fields are optional.
 
 **Notice to the previous address** (**added in 1.2**) — once an account's email actually changes to a different address (a direct change, a confirmed change under `EMAIL_VERIFICATION=mandatory`, or a change on the `/accounts/email/` page or in the Django admin), the previous address gets a short notice that the email changed. The notice omits the new address. A case-only change, or an account that had no address, sends nothing. A failed send does not undo or fail the change.
 
+**The previous address leaves the account** (**changed in 1.3**) — the same change removes the previous address from the account's list of addresses, so password reset and sign-in matching no longer recognize it, and withdraws a change still waiting for confirmation. The new address becomes the primary one, unconfirmed unless the account had already confirmed it. The exception is **Make Primary** on the `/accounts/email/` page, which keeps the other address, if it was confirmed, as a secondary one until it is removed there, and leaves a pending change pending.
+
 **Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), an address added to or confirmed on the account (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change under `EMAIL_VERIFICATION=mandatory`) sends a short notice to the account's current email (at most one such notice per account per hour), never to the added address; a confirmation that changes the account's email sends only the previous-address notice above. When the first password on such an account is set through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`, the account's email address and every verified address on the account (at most ten in all) receive a short notice, one message each. The notices contain fixed text only, and a failed send does not fail the request. Accounts with a password get neither notice.
 
 **Changing `email` when verification is mandatory** — when the instance sets `EMAIL_VERIFICATION=mandatory` and `email` differs from the current address (ignoring case), the request still returns `200 OK`, but:
@@ -890,7 +894,7 @@ Update the authenticated user's profile. All fields are optional.
 - Sending `email` equal to the current address (ignoring case) while a change is pending **withdraws** it (only the address exactly as stored is not a change; a case-only difference is a change, so a request authenticated with a token is refused with `403 Forbidden`, a session on an account with a password must also send `current_password` or gets `400`, and a session on an account without a password needs a recent provider sign-in or gets `403` with `"code": "recent_login_required"`, see `email` above): `pending_email` returns to `null` and the pending link stops working ([`DELETE /api/v1/auth/me/pending-email/`](#delete-apiv1authmepending-email) does the same thing explicitly). A `PATCH` that omits `email` leaves a pending change alone. A round-trip update, where a client GETs the profile, modifies it, and PATCHes or PUTs the full object back (including `PUT /api/v1/auth/user/`), sends the current `email` and therefore **also withdraws** a pending change. Clients should send `email` only when the user edited it.
 - Choosing an address that is already a verified address of your own account applies it immediately — unless that address collides with another account's username or active email (1.2+, #1221, #1312), in which case the request answers `400` instead (see the error table below), the same collision rule the initial request-time check above applies.
 - An address already verified by another account, or (1.2+, #1221) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
-- `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation.
+- `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation. [Setting a password](#api-token-on-password-change) does remove the never-confirmed ones (since 1.3).
 
 With `optional` (the default) or `none`, `email` is written directly, as before (including `""` to clear it), and `pending_email` stays `null`.
 
@@ -947,7 +951,7 @@ Only the address the pending change tracks is removed. Concurrent change request
 
 **Response** `204 No Content` — no body. Re-fetch the profile with [`GET /api/v1/auth/me/`](#get-apiv1authme) or `GET /api/v1/auth/user/`, or set `pending_email` to `null`, to show the new state. Before 1.2.0 GA this returned `200` with the updated profile; it was changed to `204` to match the other 1.2 revoke endpoints (#2005).
 
-Idempotent: with no change pending it changes nothing and still returns `204`. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never removed.
+Idempotent: with no change pending it changes nothing and still returns `204`. Other unconfirmed addresses on the account (for example, ones imported by a social login) are not removed by this call.
 
 | Status | Reason |
 |---|---|

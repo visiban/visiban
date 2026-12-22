@@ -14,7 +14,25 @@ class AccountsConfig(AppConfig):
 
         from allauth.account.signals import email_added, email_confirmed
 
-        from .email_change import apply_confirmed_email_change
+        from allauth.account.models import EmailAddress
+        from django.db.models.signals import post_save, pre_save
+
+        from .email_change import (
+            apply_confirmed_email_change,
+            note_address_row_was_loaded,
+            refuse_recreated_address,
+        )
+
+        pre_save.connect(
+            note_address_row_was_loaded,
+            sender=EmailAddress,
+            dispatch_uid="accounts.note_address_row_was_loaded",
+        )
+        post_save.connect(
+            refuse_recreated_address,
+            sender=EmailAddress,
+            dispatch_uid="accounts.refuse_recreated_address",
+        )
 
         from django.contrib.auth.signals import user_logged_in, user_logged_out
 

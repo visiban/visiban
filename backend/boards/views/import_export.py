@@ -62,6 +62,7 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.cards import active_wip_limit
 from ..services.date_shift import shift_board_dates
+from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
 from ..services.staleness import parse_staleness_days
 from ..permissions import SITE_ADMIN, group_derived_board_roles
 from ..card_sections import board_card_sections, stored_card_sections
@@ -1927,6 +1928,22 @@ _IMPORT_MAX_ROWS = 50_000
 # #3164: 5,000 cards / 49,435 rows imported in 7.8 s, well inside the 90 s
 # proxy timeout, so the row cap stayed at 50,000.
 _IMPORT_MAX_CARDS = 5_000
+# What a native JSON import may hold before it is parsed (#3344): objects and
+# arrays, and the commas between values (``json_limits.exceeds_json_limits``).
+# The caps above need the parsed file, so these bound the objects parsing builds:
+# measured at the limits, about 350 MB. Text comes on top and has its own bound
+# below. Sized from the sample
+# boards, which hold about 2.2 containers and 13 commas per row and card: a file
+# at the 50,000-row and 5,000-card caps holds about 120,000 and 720,000, and
+# the rest is room for custom fields and file entries.
+_IMPORT_MAX_JSON_CONTAINERS = 500_000
+_IMPORT_MAX_JSON_SEPARATORS = 2_000_000
+# Memory for the text of a native JSON import, decoded and parsed
+# (``json_limits.exceeds_text_limit``). Above what the 25 MB ``.json`` limit can
+# reach (25 MB of plain text with one emoji takes 100 MB decoded and at most 100
+# MB parsed), and above any 64 MB ``board.json`` without an emoji in it. With
+# one, a real board fits up to about 50 MB.
+_IMPORT_MAX_JSON_TEXT_BYTES = 256 * 1024 * 1024
 _IMPORT_MAX_COLUMNS = 50
 _IMPORT_MAX_SWIMLANES = 100
 # Columns in a CSV import's header line, unnamed ones included. A wider header
@@ -3661,8 +3678,42 @@ class JsonImportResult:
 
 def _load_json_upload(file):
     """``(data, None)`` for an uploaded JSON file, or ``(None, refusing Response)``."""
+    raw = file.read()
+    # Before the decode and the parse, for the .json upload and the
+    # archive's board.json alike: nothing after this line can bound the
+    # memory they take (#3344).
+    if exceeds_json_limits(
+        raw,
+        max_containers=_IMPORT_MAX_JSON_CONTAINERS,
+        max_separators=_IMPORT_MAX_JSON_SEPARATORS,
+    ):
+        return None, Response(
+            {
+                "detail": (
+                    f"The file holds more than {_IMPORT_MAX_JSON_CONTAINERS:,} JSON objects and arrays, "
+                    f"or more than {_IMPORT_MAX_JSON_SEPARATORS:,} commas between values. "
+                    "Split the board and import the parts."
+                ),
+                "code": ImportErrorCode.LIMIT_EXCEEDED,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if exceeds_text_limit(raw, max_bytes=_IMPORT_MAX_JSON_TEXT_BYTES):
+        return None, Response(
+            {
+                "detail": (
+                    "The file's text would take more than "
+                    f"{_IMPORT_MAX_JSON_TEXT_BYTES // (1024 * 1024)} MB of memory to read. "
+                    "Split the board and import the parts."
+                ),
+                "code": ImportErrorCode.LIMIT_EXCEEDED,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     try:
-        return json.loads(file.read().decode("utf-8")), None
+        # Rebound so the bytes are released before the tree is built.
+        raw = raw.decode("utf-8")
+        return json.loads(raw), None
     # JSONDecodeError is a ValueError, and so is the "too many digits"
     # refusal of a huge integer literal; deep nesting raises
     # RecursionError (#1507). Only the type is logged: the message can
