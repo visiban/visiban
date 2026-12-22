@@ -11,6 +11,15 @@ import type { Card } from "../types";
 /** One shared empty list, so a lane or cell with no cards gets the same reference every time. Frozen: never mutate it. */
 export const NO_CARDS = Object.freeze([]) as unknown as Card[];
 
+/**
+ * The `position` that puts a card after every card in `cellCards` (#3360): one past the highest, 0 for
+ * an empty cell. Never the card count: the server reads `position` as a raw slot, and archiving or
+ * deleting a card leaves a gap, so a count can name a slot in the middle of the cell.
+ */
+export function appendPosition(cellCards: readonly Card[]): number {
+  return cellCards.reduce((max, c) => Math.max(max, c.position), -1) + 1;
+}
+
 /** The board's cards per lane id, each in board order (what `cards.filter(c => c.swimlane === id)` gave). */
 export function groupCardsByLane(cards: readonly Card[]): Map<number, Card[]> {
   const byLane = new Map<number, Card[]>();

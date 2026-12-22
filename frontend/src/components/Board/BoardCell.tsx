@@ -430,7 +430,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
             </div>
           )}
           {/* Drop placeholder (#2326): where the card lands. A drop always appends
-              (handleDragEnd sends the cell's count), so it sits after the last card. */}
+              (handleDragEnd sends one past the cell's highest position, #3360), so it sits after the last card. */}
           {dropOpen && cards.length > 0 && (
             <div
               aria-hidden="true"

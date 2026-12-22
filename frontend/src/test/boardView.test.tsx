@@ -2915,7 +2915,30 @@ describe('BoardView', () => {
 
     it('a real drag within the cell (past the slop) still moves the card to the end of the cell', async () => {
       const moveCard = await dropOwnCell({ x: 0, y: 9 })
-      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 2)
+      // Past the last sibling (position 2): slot 2 itself would push that sibling down and land above it (#3360).
+      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 3)
+    })
+
+    // #3360: archive and delete leave gaps, so the end of a cell is one past its highest position, not its card count.
+    it.each([
+      ['another cell with a gap', 'cell:11:20', 1, 6],
+      ['its own cell with a gap', 'cell:10:20', 1, 10],
+    ])('a drop into %s lands after the last card, not at the card count', async (_n, overId, activeId, position) => {
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const at = (id: number, column: number, pos: number) => ({ ...cellCard(id, pos), column })
+      mockBoardContextValue = defaultContext({
+        board: makeBoard({ cards: [at(1, 10, 0), at(2, 10, 9), at(3, 11, 5), at(4, 11, 1)] }), moveCard,
+      })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {
+        capturedOnDragEnd!({
+          active: { id: activeId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+          over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+          delta: { x: 0, y: 40 },
+          activatorEvent: new MouseEvent('mousedown'),
+        } as unknown as DragEndEvent)
+      })
+      expect(moveCard).toHaveBeenCalledWith(1, Number(overId.split(':')[1]), 20, position)
     })
 
     it('a real drag within the cell of the card that is already last sends no move', async () => {

@@ -222,7 +222,7 @@ import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCountsFrom, useChildrenLaneRollups } from "../../hooks/useChildrenLaneCounts";
 import { childBoardHint, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
-import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
+import { appendPosition, groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
 import { useBoardNeedsReassignment } from "../../hooks/useBoardNeedsReassignment";
 import { useColumnRulesSwitch } from "../../hooks/useColumnRulesSwitch";
@@ -4847,8 +4847,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const targetSwim = board.swimlanes.find((s) => s.id === targetSwimlaneId);
 
     const siblings = board.cards
-      .filter((c) => c.column === targetColumnId && c.swimlane === targetSwimlaneId && c.id !== cardId)
-      .sort((a, b) => a.position - b.position);
+      .filter((c) => c.column === targetColumnId && c.swimlane === targetSwimlaneId && c.id !== cardId);
+    const endPosition = appendPosition(siblings);
 
     // Confirm on entry (#1101): hold the move for the checklist. A limit block
     // wins, in the same order the server applies: when the drop would trip a
@@ -4858,7 +4858,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       targetCol && targetSwim && needsEntryConfirm(card, targetCol)
       && getDropVerdict(cardId, targetCol, targetSwim).length === 0
     ) {
-      setPendingPolicyMove({ cardId, columnId: targetColumnId, swimlaneId: targetSwimlaneId, position: siblings.length, gatesPassed });
+      setPendingPolicyMove({ cardId, columnId: targetColumnId, swimlaneId: targetSwimlaneId, position: endPosition, gatesPassed });
       return;
     }
 
@@ -4870,7 +4870,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
     }
-    // A drop into the card's own cell lands it last (siblings.length): when it already is last, nothing changes. (A drop
+    // A drop into the card's own cell lands it last (endPosition): when it already is last, nothing changes. (A drop
     // that barely moved is caught above, #2920, wherever it resolved; this is a real drag within the own cell.)
     if (
       gatesPassed === undefined && card.column === targetColumnId && card.swimlane === targetSwimlaneId
@@ -4879,7 +4879,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
     }
-    commitCardMove(card, targetColumnId, targetSwimlaneId, siblings.length, gatesPassed);
+    commitCardMove(card, targetColumnId, targetSwimlaneId, endPosition, gatesPassed);
     settleCard(cardId);
   };
 
