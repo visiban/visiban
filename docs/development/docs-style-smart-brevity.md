@@ -179,9 +179,9 @@ example, "Done", "Closed", or "Released"). Marking it tells Visiban to:
 
 ### Steps
 
-1. Open the column header overflow menu on your Done column (the **⋯** icon that appears on hover).
-2. Choose **Edit**.
-3. Check **Mark as done column**.
+1. Open the header's **⋮** menu on your Done column.
+2. Choose **Column settings…**, then **Completion**.
+3. Check **Count as completed**.
 4. Save.
 
 The column label does not change on the board — the "done" designation is only reflected
@@ -210,8 +210,8 @@ Mark every column where work finishes (for example "Done", "Closed", or "Release
 
 <a id="steps"></a>
 
-**To mark it:** open the column's **⋯** header menu (it appears on hover) → **Edit** →
-check **Mark as done column** → **Save**.
+**To mark it:** open the column's **⋮** header menu → **Column settings…** → **Completion** →
+check **Count as completed** → **Save**.
 
 **Yes, but:** the column label doesn't change on the board. The "done" flag shows up only
 in analytics views. You can mark more than one column, for example both "Closed Won" and
