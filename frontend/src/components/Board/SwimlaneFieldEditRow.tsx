@@ -1,5 +1,6 @@
 import type { SwimlaneCustomFieldDefinition } from "../../types";
 import CustomFieldValueInput from "../Card/CustomFieldValueInput";
+import ThresholdNote from "../Card/ThresholdNote";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
   serverError?: string | null;
   /** The user's `date_format` preference (#1993). */
   userDateFormat?: string;
+  /** The viewer's timezone, for "today" in date thresholds (#2217). */
+  userTimezone?: string;
 }
 
 /**
@@ -29,7 +32,7 @@ interface Props {
  * debounce, clicking Save within that window of the last keystroke would drop
  * those characters, because the timer never fires before the form is read.
  */
-export default function SwimlaneFieldEditRow({ definition, value, onChange, onInvalidChange, serverError, userDateFormat }: Props) {
+export default function SwimlaneFieldEditRow({ definition, value, onChange, onInvalidChange, serverError, userDateFormat, userTimezone }: Props) {
   // ToggleField renders its own label and description, so a checkbox row must
   // not print them again — same carve-out CustomFieldEditRow makes.
   const isCheckbox = definition.field_type === "checkbox";
@@ -55,6 +58,8 @@ export default function SwimlaneFieldEditRow({ definition, value, onChange, onIn
         serverError={serverError}
         userDateFormat={userDateFormat}
       />
+      {/* #2217: follows the draft, so the words change as the value is typed. */}
+      <ThresholdNote definition={definition} value={value} userTimezone={userTimezone} />
       {!isCheckbox && definition.help_text && (
         <p className="text-xs text-fg-tertiary mt-1">{definition.help_text}</p>
       )}

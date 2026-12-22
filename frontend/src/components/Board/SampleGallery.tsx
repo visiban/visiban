@@ -23,6 +23,8 @@ interface Props {
   onRetryList: () => void;
   /** Move focus to a card (after Change, a canceled load, or a failed load). */
   focusRequest: SampleFocusRequest | null;
+  /** Holds every card still (a group import is running); the cards stay focusable. */
+  disabled?: boolean;
 }
 
 const INCLUDE_LABELS: Record<SampleBoardInclude, string> = {
@@ -82,6 +84,7 @@ export default function SampleGallery({
   onSelect,
   onRetryList,
   focusRequest,
+  disabled = false,
 }: Props) {
   const narrow = useIsNarrow();
   const cols = narrow ? 1 : 2;
@@ -221,7 +224,7 @@ export default function SampleGallery({
             {visible.map((s, index) => {
               const isLoading = pending?.id === s.id && pending.status === "loading";
               const isError = pending?.id === s.id && pending.status === "error";
-              const blocked = loadingAny && !isLoading;
+              const blocked = disabled || (loadingAny && !isLoading);
               const tone = isError
                 ? "border-danger"
                 : isLoading
@@ -260,7 +263,7 @@ export default function SampleGallery({
                         aria-disabled={blocked || isLoading ? true : undefined}
                         aria-label={isError ? `Try again, ${s.title} sample` : `Use this sample: ${s.title}`}
                         onClick={() => {
-                          if (!loadingAny) onSelect(s);
+                          if (!loadingAny && !disabled) onSelect(s);
                         }}
                         onFocus={() => setActiveId(s.id)}
                         onKeyDown={(e) => onKeyDown(e, index)}

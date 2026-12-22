@@ -494,13 +494,18 @@ export const createSwimlaneCustomFieldDefinition = (boardId: number, data: {
   number_decimals?: number | null;
   number_style?: NumberStyle;
   choice_colors?: Record<string, string>;
+  threshold_direction?: ThresholdDirection;
+  threshold_warn?: number | null;
+  threshold_alert?: number | null;
+  threshold_warn_days?: number | null;
+  threshold_alert_days?: number | null;
 }) =>
   client.post<SwimlaneCustomFieldDefinition>(`/api/v1/boards/${boardId}/swimlane-custom-fields/`, data).then((r) => r.data);
 
 export const updateSwimlaneCustomFieldDefinition = (
   boardId: number,
   fieldId: number,
-  data: Partial<Pick<SwimlaneCustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_row" | "is_admin_only" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "band_visibility">>
+  data: Partial<Pick<SwimlaneCustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_row" | "is_admin_only" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "band_visibility" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days">>
 ) =>
   client.patch<SwimlaneCustomFieldDefinition>(`/api/v1/boards/${boardId}/swimlane-custom-fields/${fieldId}/`, data).then((r) => r.data);
 

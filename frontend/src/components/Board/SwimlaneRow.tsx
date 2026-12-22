@@ -463,6 +463,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
+      userTimezone={userTimezone}
       // #2940: inline on the one-line band; a long value truncates, and hovering, tabbing to or tapping it
       // shows the full text (BandFieldReveal, #2943).
       singleLine
@@ -834,7 +835,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               </div>
             )}
             {/* The aligned field grid (#2354). */}
-            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
+            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
           </div>
         )}
 
@@ -1055,6 +1056,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           onClose={() => setEditing(false)}
           swimlaneFieldDefinitions={swimlaneFieldDefinitions}
           userDateFormat={userDateFormat}
+          userTimezone={userTimezone}
         />
       )}
     </>

@@ -172,21 +172,21 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(page.getByRole('note')).toHaveCount(0)
   })
 
-  // #3123 — Board ▾ takes the tabs' spot, not the end slot (#3025 put it there), so the admin's "+ Column" stays at
-  // the end of the row while the tabs are folded, and the Board menu has no Add column copy.
-  test('+ Column stays in the row and opens the add-column dialog while the tabs are folded (#3123)', async ({ page }) => {
+  // #3336 — the toolbar has no Add column; Board actions, in the header that never collapses, keeps it while the tabs
+  // are folded, and the Board menu has no copy.
+  test('Board actions opens the add-column dialog while the tabs are folded (#3336)', async ({ page }) => {
     await openBoard(page)
-    await expect(page.getByTestId('toolbar-add-column')).toBeVisible()
     await wheel(page, 600)
     await expect(boardMenu(page)).toBeVisible()
-    const add = page.getByRole('button', { name: 'Add column', exact: true })
-    await expect(add).toBeVisible()
-    expect((await add.boundingBox())!.x).toBeGreaterThan((await boardMenu(page).boundingBox())!.x)
-    await add.click()
+    await expect(page.getByTestId('toolbar-add-column')).toHaveCount(0)
+    const actions = page.getByRole('banner').getByRole('button', { name: 'Board actions', exact: true })
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'Add column…' }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByPlaceholder('e.g. In Progress')).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Add Column', exact: true })).toBeVisible()
+    await expect(dialog.getByPlaceholder('e.g. In Progress')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(actions).toBeFocused()
   })
 
   // Board ▾ unmounts whenever the row comes back. Focus on it, or in its open menu, goes to the current tab, never to

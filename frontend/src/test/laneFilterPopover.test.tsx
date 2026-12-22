@@ -15,7 +15,7 @@ const fakeUser: User = {
 }
 
 const def = (id: number, name: string, field_type: SwimlaneCustomFieldDefinition['field_type'], extra: Partial<SwimlaneCustomFieldDefinition> = {}): SwimlaneCustomFieldDefinition => ({
-  id, uid: `slf${id}`, name, field_type, choices: [], position: id, show_on_row: false, is_admin_only: false,
+  id, uid: `slf${id}`, name, field_type, choices: [], position: id, show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false,
   is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
   created_at: '', ...extra,
 })

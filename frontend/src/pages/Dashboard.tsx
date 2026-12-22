@@ -24,6 +24,7 @@ import { forSampleImport, hasImportSkips } from "../utils/importSummary";
 import { DEMO_IMPORT_REASON, DEMO_NEW_BOARD_REASON, DEMO_NEW_GROUP_REASON, DEMO_STAR_REASON } from "../constants/demoCopy";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { useShellNavData } from "../contexts/ShellNavContext";
+import { useGroupImport } from "../hooks/useGroupImport";
 import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
 import { isImeComposing } from "../utils/imeComposition";
@@ -403,6 +404,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       void navigate(`/boards/${board.id}`);
     }
   };
+
+  const handleImportGroup = useGroupImport(useCallback(() => setImportingBoard(false), []));
 
   const isLoaded = !loadingBoards && !loadingGroups;
   const isEmpty = isLoaded && !loadFailed && boards.length === 0 && groups.length === 0;
@@ -864,6 +867,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       {importingBoard && (
         <ImportBoardModal
           onImport={handleImportBoard}
+          onImportGroup={handleImportGroup}
           onCancel={() => setImportingBoard(false)}
           dateFormat={user.date_format}
           onSwitchToTrello={() => {

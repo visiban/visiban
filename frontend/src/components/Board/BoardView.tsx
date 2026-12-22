@@ -89,6 +89,7 @@ import CardDetail from "../Card/CardDetail";
 import { cardDraftBlocks, descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
+import { publishPageActions } from "../../utils/pageActions";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
 import BoardSettingsModal from "./BoardSettingsModal";
 import { canEditSwimlaneFieldOrder } from "../../utils/swimlaneFieldOrder";
@@ -451,6 +452,12 @@ const PreviewIcon = (
     <circle cx="12" cy="12" r="3" />
   </svg>
 );
+// #3336 — Add column…, the stroke plus.
+const AddColumnIcon = (
+  <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true">
+    <path d="M8 3v10M3 8h10" />
+  </svg>
+);
 const ShortcutsIcon = (
   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
     <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -482,6 +489,17 @@ const FIRST_OPEN_RESYNC_MS = 1000;
  * columns changing here are the rest. Not `card.updated`: it fires on every comment and changes no count; a
  * parent's title or assignee edit is caught on its own (`parentRowChanged`).
  */
+/**
+ * Where the next column of an "Insert column left / right" dialog session goes (#3336): right after the one added
+ * last. Anchored to its id, not a counted index, because a failed order save leaves that column last
+ * (useBoard.reorderColumns) and another user can add or delete columns mid-session. Falls back to the index when
+ * there is no anchor or it is gone.
+ */
+function columnInsertIndex(ids: number[], anchorId: number | null, fallback: number): number {
+  const anchor = anchorId === null ? -1 : ids.indexOf(anchorId);
+  return anchor === -1 ? fallback : anchor + 1;
+}
+
 const CHILDREN_VIEW_EVENTS = new Set([
   // Not `card.created`: a new card has no children yet, so it changes no count (#2370 fix A12). `card.moved`
   // counts only for a card with children (it can change lanes); see `movesChildrenCount`.
@@ -2007,6 +2025,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [showAddColumn, setShowAddColumn] = useState(false);
   // When non-null, new column is inserted at this index (0 = first)
   const [insertPosition, setInsertPosition] = useState<number | null>(null);
+  // The column "Add and add another" created last in this dialog session (#3336).
+  const [lastAddedColumnId, setLastAddedColumnId] = useState<number | null>(null);
   const [showAddSwimlane, setShowAddSwimlane] = useState(false);
   // When non-null, new swimlane is inserted at this index (0 = first)
   const [insertSwimlanePosition, setInsertSwimlanePosition] = useState<number | null>(null);
@@ -4139,17 +4159,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // hold the new column; leave it out before splicing it in, or the order names it twice (#2964,
       // the same guard handleSwimlaneAdded has).
       const currentIds = board.columns.filter((c) => c.id !== col.id).map((c) => c.id);
+      const at = columnInsertIndex(currentIds, lastAddedColumnId, insertPosition);
+      setLastAddedColumnId(col.id);
+      setInsertPosition(at + 1);
       const newOrder = [
-        ...currentIds.slice(0, insertPosition),
+        ...currentIds.slice(0, at),
         col.id,
-        ...currentIds.slice(insertPosition),
+        ...currentIds.slice(at),
       ];
       // onColumnsReordered (useBoard.reorderColumns) does its own optimistic
       // update + rollback on failure and never rejects. Its rollback restores
       // the old order only, so the column just added stays (#2964).
-      void onColumnsReordered(newOrder);
+      return onColumnsReordered(newOrder);
     }
-  }, [board.columns, insertPosition, onColumnAdded, onColumnsReordered]);
+  }, [board.columns, insertPosition, lastAddedColumnId, onColumnAdded, onColumnsReordered]);
 
   // #3379: the column menu's Move left/right. It swaps with the nearest column on screen, so a column
   // hidden by view preferences never makes a press look like it did nothing.
@@ -4954,6 +4977,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const rulesSwitchOn = columnRules.switchProps ? columnRules.switchProps.checked : null;
   const rulesSwitchLocked = columnRules.switchProps?.locked === true;
   const rulesSwitchChange = columnRules.switchProps?.onChange;
+  // #3336 — who is offered "Add column…" (Board actions ⋮, every width) and the ⌘K "Add column…" / "Add swimlane…"
+  // commands: an admin who can write (not maintenance mode, not Preview as…), on the Board tab's grid. Children and
+  // Matrix mode draw no column grid. A board with no columns qualifies: the dialogs apply there too.
+  const canAddStructure = view === "board" && isAdmin && canEdit && !childrenMode && !matrixMode;
+  // The palette lives in the shell and cannot open these dialogs itself; published as page commands (#3024), so it
+  // inherits the "Close the open dialog first" guard and the focus handoff.
+  useEffect(() => {
+    if (!canAddStructure) return;
+    return publishPageActions([
+      { id: "add-column", label: "Add column…", onBoard: true, run: () => { setInsertPosition(null); setShowAddColumn(true); } },
+      { id: "add-swimlane", label: "Add swimlane…", onBoard: true, run: () => { setInsertSwimlanePosition(null); setShowAddSwimlane(true); } },
+    ]);
+  }, [canAddStructure]);
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
     if (isPhone && rulesSwitchOn !== null && rulesSwitchChange) {
@@ -4982,6 +5018,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         label: "Rename board",
         icon: RenameIcon,
         onSelect: onRenameBoard,
+      });
+    }
+    // #3336: appends at the end. The toolbar's "+ Column" is gone; this, ⌘K and the column menu are the keyboard paths.
+    if (canAddStructure) {
+      items.push({
+        id: "add-column",
+        label: "Add column…",
+        icon: AddColumnIcon,
+        onSelect: () => { setInsertPosition(null); setShowAddColumn(true); },
       });
     }
     if (isAdmin) {
@@ -5031,7 +5076,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -5769,17 +5814,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     staleCounts.has(c.id) && !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && !(showSubColumns && stageSubColumns(c).length > 0));
   // #2926 — the toolbar's quick filters (on phones too since #3126, which removed the phone Show row); hidden in Children and Matrix modes.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
-  // #3025 — the always-visible, keyboard-reachable way to add a column to a board that has columns (the
-  // separators' "+" is mouse-only). Admins who can write, on the desktop grid only: PhoneBoard has its own,
-  // Matrix and Children modes draw no column grid, a 0-column board has the empty state's "+ Add column",
-  // and maintenance mode (canEdit false) makes the toolbar read-only. It appends, as that empty state does.
-  const openAddColumnAtEnd = () => { setInsertPosition(null); setShowAddColumn(true); };
-  const addColumnShown = view === "board" && !isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
-  // #3126: the phone action row ends with "+" (Add column) for admins, under the same gate.
-  const phoneAddColumnShown = view === "board" && isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
-  // #3026 — the same gate, plus at least one lane: with none, the empty state's "+ Add swimlane" is the control.
+  // #3026 — the always-visible "+ Add swimlane" after the last lane: desktop grid only, and only once there is a
+  // column and a lane (with none, the empty state's control is the one).
   const openAddSwimlaneAt = (boardIndex: number | null) => { setInsertSwimlanePosition(boardIndex); setShowAddSwimlane(true); };
-  const addSwimlaneShown = addColumnShown && board.swimlanes.length > 0;
+  const addSwimlaneShown = canAddStructure && !isPhone && board.columns.length > 0 && board.swimlanes.length > 0;
   // #3123 give-way steps 3 and 1/5 (see useToolbarGiveWay).
   const toolbarChips = (
     <>
@@ -5851,17 +5889,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             {!childrenMode && filtersControl}
             {lanesMenuShown && lanesMenu}
             {viewControl}
-            {phoneAddColumnShown && (
-              <button
-                type="button"
-                data-testid="toolbar-add-column"
-                aria-label="Add column"
-                onClick={openAddColumnAtEnd}
-                className="inline-flex items-center justify-center w-11 h-11 rounded border border-line-strong bg-surface text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                <svg aria-hidden="true" data-testid="add-column-plus" className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-              </button>
-            )}
             {quickFiltersShown && <div data-testid="board-phone-quick-filters" className="basis-full min-w-0 pt-1 [&>*]:flex-wrap [&>*]:gap-y-1.5">{toolbarChips}</div>}
             {quickFiltersShown && (
               <div data-testid="board-phone-caption" className="basis-full pt-1 text-xs text-fg-secondary">
@@ -5883,8 +5910,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 </div>
               </BoardTabsRowReveal>
             )}
-            {/* #3123: one row, "what I see, then create": the tabs (or Board ▾ in the same spot while the #2927 scroll
-                rule folds them), quick filters, Filters, the lane controls, View, then the counts and + Column after a
+            {/* #3123: one row, "what I see": the tabs (or Board ▾ in the same spot while the #2927 scroll
+                rule folds them), quick filters, Filters, the lane controls, View, then the counts after a
                 spacer. DOM order is drawn order and tab order. It never wraps by breakpoint: on measured overflow the
                 controls give way one step at a time (useToolbarGiveWay), and only past the last step may it wrap. */}
             <div
@@ -5912,23 +5939,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <div className="flex items-center gap-2 shrink-0">{viewControl}</div>
               <div className="flex-1 min-w-0" />
               {quickFiltersShown && <div className="flex items-center shrink-0">{toolbarCount}</div>}
-              {addColumnShown && (
-                // #3025 — the toolbar's create action, last (it changes the board; everything before it changes the view).
-                // #3041: a Tooltip names it at every width, so the icon-only step-5 state is named on hover and focus.
-                <Tooltip content="Add column">
-                <button
-                  type="button"
-                  data-testid="toolbar-add-column"
-                  aria-label="Add column"
-                  onClick={openAddColumnAtEnd}
-                  className="inline-flex items-center justify-center gap-1 h-9 min-w-9 px-2.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {/* #3123: the canvas's stroke plus, not a text "+"; the name stays "Add column". */}
-                  <svg aria-hidden="true" data-testid="add-column-plus" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                  <span className={giveWayStep >= GIVE_WAY_LAST_STEP ? "sr-only" : undefined}>Column</span>
-                </button>
-                </Tooltip>
-              )}
               {/* A portal into the board header on a board page (#3122); with no page header (a BoardView rendered
                   alone) the board-wide controls end the row. */}
               {tierOneRight}
@@ -6205,6 +6215,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onClose={() => setChildrenEditLaneId(null)}
               swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               userDateFormat={userDateFormat}
+              userTimezone={userTimezone}
             />
           )}
         </SectionErrorBoundary>
@@ -6595,7 +6606,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 );
               })()}
               {/* #3026 — the always-visible, focusable way to add a lane once one exists (the separators' "+" is
-                  mouse-only). Admin-only like #3025's + Column; PhoneBoard has its own button. Pinned to the left
+                  mouse-only). Admin-only; PhoneBoard has its own button. Pinned to the left
                   edge so it stays in view when the board scrolls sideways. */}
               {addSwimlaneShown && (
                 <div className="sticky left-4 w-fit py-2">
@@ -6863,10 +6874,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <AddColumnModal
           boardId={board.id}
           boardColors={boardColors}
-          willBecomeIntake={wouldBecomeIntakeColumn(board.columns, insertPosition)}
+          willBecomeIntake={wouldBecomeIntakeColumn(
+            board.columns,
+            insertPosition === null ? null : columnInsertIndex(board.columns.map((c) => c.id), lastAddedColumnId, insertPosition),
+          )}
           replacesIntake={intakeColumnId !== null}
           onAdded={handleColumnAdded}
-          onClose={() => { setShowAddColumn(false); setInsertPosition(null); }}
+          onClose={() => { setShowAddColumn(false); setInsertPosition(null); setLastAddedColumnId(null); }}
+          // #3336: the opener can be gone (empty state button, ⌘K from nowhere); never drop focus to <body>.
+          restoreFocusTo={() => scrollEl}
         />
       )}
 
@@ -6876,6 +6892,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           boardColors={boardColors}
           onAdded={(swimlane) => { handleSwimlaneAdded(swimlane); setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
           onClose={() => { setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
+          restoreFocusTo={() => scrollEl}
         />
       )}
 

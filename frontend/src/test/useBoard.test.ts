@@ -1591,7 +1591,7 @@ describe('useBoard', () => {
       result.current.applySwimlaneFieldDefinitions([
         {
           id: 2, uid: 'sfduid0001', name: 'Owner', field_type: 'text', choices: [], choice_colors: {}, position: 0,
-          show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+          show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
           number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
         },
       ])
@@ -1623,7 +1623,7 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
     const def = (id: number, name: string) => ({
       id, uid: `sfduid${id}`, name, field_type: 'text', choices: [], choice_colors: {}, position: id,
-      show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+      show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
     }) as never
     act(() => {
@@ -3497,7 +3497,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
   describe('swimlane responses are shaped to the role of the board they are applied to (#2147)', () => {
     const fieldDef = (id: number, isAdminOnly: boolean): SwimlaneCustomFieldDefinition => ({
       id, uid: `sfd${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
-      show_on_row: false, is_admin_only: isAdminOnly, is_required: false, help_text: '',
+      show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: isAdminOnly, is_required: false, help_text: '',
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
     }) as SwimlaneCustomFieldDefinition
     const defs = [fieldDef(5, true), fieldDef(6, false)]

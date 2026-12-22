@@ -1,0 +1,1 @@
+- A small Playwright suite in `frontend/e2e-real/` runs five golden journeys against a real backend, with no API mocks; see `docs/development/testing.md` (#1422).

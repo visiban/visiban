@@ -269,10 +269,12 @@ arrives as `swimlane.updated`, whose payload carries the swimlane's
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `swimlane_custom_field.created` | New swimlane field definition created | Full `SwimlaneCustomFieldDefinitionSerializer` object |
-| `swimlane_custom_field.updated` | Definition renamed, retyped, or its choices/pinning/visibility/number format/choice colors changed | Full `SwimlaneCustomFieldDefinitionSerializer` object |
+| `swimlane_custom_field.updated` | Definition renamed, retyped, or its choices/pinning/visibility/number format/choice colors/thresholds (1.3+) changed | Full `SwimlaneCustomFieldDefinitionSerializer` object |
 | `swimlane_custom_field.deleted` | Definition deleted (and every swimlane value with it) | `{ "swimlane_custom_field_uid": <string> }` |
 | `swimlane_custom_field.reordered` | Definition order changed | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
 | `swimlane_custom_field.bulk_updated` | *(1.3+, #2712)* One write changed several definitions at once. Today that is the first write that sets lane field tiers on a board whose fields have none (a `band_visibility` change, a new field, or a `lane_details_cap` change), which gives every field its tier | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — only the definitions that changed, in position order. Replace each by `id`, all in one step. The same rows then follow as one `swimlane_custom_field.updated` each, for clients that predate this event; a client that applied this event can apply them again with no change. Applying only those per-row events, one at a time, can show a field as hidden on the lane band for one frame |
+
+*(1.3+, #2217)* The four `swimlane_custom_field.*` events that carry definitions include the five [threshold fields](boards.md#threshold-marking). For a definition with `is_admin_only: true` they are reset to `""` and `null` for every subscriber below `admin`; admins and site admins receive the real values.
 
 ### Computed value events (since 1.3)
 
