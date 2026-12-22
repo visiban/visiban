@@ -61,6 +61,10 @@ class ArchivedCardsPageTests(TestCase):
         # The per-card annotations must not run for the rows OFFSET skips.
         self.assertNotIn("card_movements", paged[0])
         self.assertNotIn('"title"', paged[0])
+        # The tie-break must be in the query: the outcome tests can pass without
+        # it when the database happens to return tied rows in that order.
+        order_by = paged[0].partition(" ORDER BY ")[2]
+        self.assertIn('"cards"."id" DESC', order_by)
 
     def test_empty_page_loads_no_cards(self):
         self.archive(1)
