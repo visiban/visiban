@@ -193,7 +193,7 @@ image: ghcr.io/visiban/visiban/backend@sha256:<digest>
 
 That service now ignores `APP_VERSION` until you edit the file again for the next upgrade.
 
-**Tip:** comment each line with its `vX.Y.Z` tag, since `docker compose ps`/`images` shows only the digest.
+**Tip:** comment each line with its `vX.Y.Z` tag, since `docker compose -f docker-compose.prod.yml ps` (or `images`) shows only the digest.
 
 ### Pinning the Helm chart by digest
 

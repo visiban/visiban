@@ -366,14 +366,14 @@ With no board default (the default for existing and new boards) and no link, the
 
 ## Views
 
-The toolbar provides four views for the same board data:
+The tab row provides these views of the same board data:
 
 | View | Description |
 |---|---|
 | **Board** | Default kanban grid with drag-and-drop |
 | **Summary** | Table of swimlanes with card counts, stage distribution, and cards finished in the last 7 and 30 days |
 | **Analytics** | Heatmap of average dwell time per stage, outlier detection, stalled card list, CSV export |
-| **History** | Chronological log of all card movements across the board, filterable by swimlane, column, assignee, and date range |
+| **Lens** | Issues from the connected repository; shown only on a board with an [issue lens](issue-board-lens.md) |
 
 See [Analytics](analytics.md) for details on the Summary and Analytics views.
 

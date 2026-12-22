@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { User, Notification } from '../types'
@@ -435,6 +435,54 @@ describe('Notification dropdown', () => {
     await waitFor(() => {
       expect(screen.getByText('No notifications')).toBeInTheDocument()
     })
+  })
+
+  it('exposes the bell and panel state, and Escape closes with focus on the bell (#3380)', async () => {
+    const user = userEvent.setup({ delay: null })
+    mockedListNotifications.mockResolvedValue([])
+    renderNavbar()
+    const bell = screen.getByTitle(/Notifications/)
+    expect(bell).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(bell).toHaveAttribute('aria-expanded', 'false')
+    await user.click(bell)
+    expect(bell).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument()
+    await user.tab()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument()
+    expect(bell).toHaveFocus()
+  })
+
+  it('closes when focus moves out of the popover (#3380)', async () => {
+    const user = userEvent.setup({ delay: null })
+    mockedListNotifications.mockResolvedValue([])
+    render(
+      <MemoryRouter>
+        <Navbar user={testUser} onLogout={vi.fn()} onUserUpdated={vi.fn()} />
+        <button type="button">Outside</button>
+      </MemoryRouter>
+    )
+    await user.click(screen.getByTitle(/Notifications/))
+    act(() => screen.getByRole('button', { name: 'Outside' }).focus())
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument()
+  })
+
+  it('says it is loading, then reports a failure with a Retry instead of "No notifications" (#3380)', async () => {
+    const user = userEvent.setup({ delay: null })
+    let fail: (e: Error) => void = () => {}
+    mockedListNotifications.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    renderNavbar()
+    await user.click(screen.getByTitle(/Notifications/))
+    expect(screen.getByText('Loading notifications…')).toBeInTheDocument()
+    expect(screen.queryByText('No notifications')).not.toBeInTheDocument()
+    await act(async () => { fail(new Error('boom')) })
+    expect(screen.getByText("Couldn't load notifications.")).toBeInTheDocument()
+    expect(screen.queryByText('No notifications')).not.toBeInTheDocument()
+
+    mockedListNotifications.mockResolvedValueOnce([])
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('No notifications')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toHaveFocus()
   })
 })
 

@@ -1299,6 +1299,13 @@ class Card(models.Model):
                 fields=["board", "assignee"], name="card_board_open_assignee_idx",
                 condition=models.Q(archived_at__isnull=True, assignee__isnull=False),
             ),
+            # #3356: the archived-cards list, newest first. Without it the page
+            # walks archived_at over every board's cards and discards the rest.
+            # Partial: active cards are never read by it. Built concurrently.
+            models.Index(
+                fields=["board", "-archived_at", "-id"], name="card_board_archived_idx",
+                condition=models.Q(archived_at__isnull=False),
+            ),
             # Trigram indexes for server-side card search. They serve ILIKE on
             # the bare columns, not Django's icontains (which PostgreSQL gets as
             # UPPER(col) LIKE). Card search therefore filters with the
@@ -2258,7 +2265,9 @@ class CardChecklist(models.Model):
 
     class Meta:
         db_table = "card_checklist_items"
-        ordering = ["position"]
+        # id breaks ties (#3418): rows written before positions were unique per
+        # card can share one, and PostgreSQL may return those in any order.
+        ordering = ["position", "id"]
         indexes = [
             # Covers the default ORDER BY position for a given card without a
             # filesort on cards with many checklist items.
@@ -2586,7 +2595,8 @@ class SavedFilter(models.Model):
 class BoardExportLog(models.Model):
     """Audit entry for a successful board export (#842).
 
-    Written by ``BoardImportExportMixin.export``: after the response body is
+    Written by ``BoardImportExportMixin.export`` (and one row per board by a
+    group export, ``views/group_bundle.py``, #2972): after the response body is
     assembled for JSON, and before the first byte is sent for the streamed
     CSV (#2585), where ``row_count`` is the board's card count until the
     stream completes. A CSV download that is cut off therefore still has its
@@ -2623,7 +2633,7 @@ class BoardExportLog(models.Model):
     )
     export_format = models.CharField(
         max_length=20,
-        help_text="Export format string as requested (e.g. ``json`` / ``csv``).",
+        help_text="Export format string as requested (e.g. ``json`` / ``csv``).",  # "group": in a group export (#2972)
     )
     row_count = models.PositiveIntegerField(
         help_text=(
@@ -3027,6 +3037,18 @@ class NumberStyle(models.TextChoices):
     PLAIN = "plain", "Number"
     PERCENT = "percent", "Percent"
     CURRENCY = "currency", "Currency"
+
+
+#: The threshold-marking columns (#1122, #2217) and their "off" values, shared
+#: by both definition models, their serializers and the redaction in
+#: ``boards.permissions``.
+THRESHOLD_DEFAULTS = {
+    "threshold_direction": "",
+    "threshold_warn": None,
+    "threshold_alert": None,
+    "threshold_warn_days": None,
+    "threshold_alert_days": None,
+}
 
 
 class CustomFieldDefinition(models.Model):
@@ -3484,6 +3506,21 @@ class SwimlaneCustomFieldDefinition(models.Model):
     choice_colors = models.JSONField(
         default=dict, blank=True, db_default=models.Value({}, output_field=models.JSONField()),
     )
+    # Threshold marking (#2217): same five columns, meaning and serializer-level
+    # rules as CustomFieldDefinition's (#1122); see the notes there. One rule is
+    # the lane model's own: on an ``is_admin_only`` field the config is for
+    # board admins, like the field's values, although the rest of the
+    # definition reaches every role. ``boards.permissions
+    # .without_admin_only_lane_thresholds`` applies it on every read surface.
+    ThresholdDirection = CustomFieldDefinition.ThresholdDirection
+    threshold_direction = models.CharField(
+        max_length=5, choices=CustomFieldDefinition.ThresholdDirection.choices, blank=True,
+        default="", db_default="",
+    )
+    threshold_warn = models.FloatField(null=True, blank=True)
+    threshold_alert = models.FloatField(null=True, blank=True)
+    threshold_warn_days = models.SmallIntegerField(null=True, blank=True)
+    threshold_alert_days = models.SmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -3722,8 +3759,9 @@ class CardParentLink(models.Model):
     stale copy would be read as an authorization input. Every path that moves
     a card to another board removes its links instead (``unlink_all``).
 
-    Links are not exported or imported in v1 (threat model, Rule 5), and
-    deleting either card removes the link with it (``CASCADE``).
+    A single-board export never carries a link. A group export (#2972) does,
+    between boards of that one file, and its import recreates them (ADR 0020).
+    Deleting either card removes the link with it (``CASCADE``).
     """
 
     parent = models.ForeignKey(

@@ -126,7 +126,7 @@ Without the `scheduler` profile, schedule the same commands from host cron:
 The chart renders one `CronJob` per enabled entry under `scheduledJobs`, each running in the backend image with the backend's environment and runtime Secret.
 
 ```bash
-helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --reuse-values \
+helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-chart-version> --reuse-values \
   --set scheduledJobs.enabled=true
 ```
 

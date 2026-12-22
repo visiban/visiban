@@ -1,5 +1,5 @@
 import { errorFieldProps } from "../utils/fieldError";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEscapeStack } from "../hooks/useEscapeStack";
 import { useConfirmFocusReturn } from "../hooks/useConfirmFocusReturn";
@@ -211,6 +211,8 @@ const TTL_OPTIONS: { label: string; value: number | null }[] = [
   { label: "Never", value: null },
 ];
 
+const TTL_SELECT_OPTIONS = TTL_OPTIONS.map((o) => ({ value: String(o.value ?? ""), label: o.label }));
+
 function formatExpiry(link: AdminInviteLink): string {
   if (!link.expires_at) return "Never";
   return new Date(link.expires_at).toLocaleDateString("en-US", {
@@ -247,11 +249,10 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
     return false;
   }, 40);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const expiresRef = useRef<HTMLSelectElement>(null);
 
   // Opening the form moves focus to its first field (the New link button that opened it stays put otherwise).
   useEffect(() => {
-    if (showForm) expiresRef.current?.focus();
+    if (showForm) document.getElementById("invite-expires")?.focus();
   }, [showForm]);
 
   useEffect(() => {
@@ -354,17 +355,15 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
           <form onSubmit={handleCreate} className="flex flex-col gap-4 max-w-sm">
             <div className="flex flex-col gap-1">
               <label htmlFor="invite-expires" className="text-sm font-medium text-fg-secondary">Expires after</label>
-              <select
+              <SelectDropdown
                 id="invite-expires"
-                ref={expiresRef}
-                value={form.expires_in_days ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, expires_in_days: e.target.value === "" ? null : Number(e.target.value) }))}
-                className="w-full h-9 max-sm:h-11 bg-surface border border-line-strong text-fg rounded px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                {TTL_OPTIONS.map((o) => (
-                  <option key={String(o.value)} value={o.value ?? ""}>{o.label}</option>
-                ))}
-              </select>
+                value={String(form.expires_in_days ?? "")}
+                onChange={(v) => setForm((f) => ({ ...f, expires_in_days: v === "" ? null : Number(v) }))}
+                options={TTL_SELECT_OPTIONS}
+                phoneSheet
+                sheetLabel="Expires after"
+                className="w-full [&>button]:w-full [&>button]:min-h-9 [&>button]:max-sm:min-h-11 [&>button]:[@media(pointer:coarse)]:min-h-11"
+              />
               {form.expires_in_days === null && (
                 <p className="text-xs text-warning-on-tint">Never-expiring links are a security risk — use with caution.</p>
               )}
@@ -1402,6 +1401,11 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
   // Phone row actions (#2476): the row whose ⋯ bottom sheet is open, and that ⋯ for focus return.
   const [sheetUserId, setSheetUserId] = useState<number | null>(null);
   const sheetTriggerRef = useRef<HTMLElement | null>(null);
+  // Memoized: a new `options` identity would reset the highlight of an open menu.
+  const statusOptions = useMemo(
+    () => USER_STATUS_FILTERS.map((f) => ({ value: f.id, label: counts?.[f.id] !== undefined ? `${f.label} (${counts[f.id]})` : f.label })),
+    [counts],
+  );
   // Set by confirmAndRun so a sheet action can tell "opened a confirm" (the sheet stays, showing
   // it) from "ran" (the sheet closes) without each action saying which it is.
   const confirmOpenedRef = useRef(false);
@@ -1532,7 +1536,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
     // would shift the server's pages by one (a user skipped by Next, or an emptied last page under
     // a stale "Showing x of N"), so the page is fetched again and the server sets list, total and
     // counts. Its kebab unmounts, so focus moves to the visible filter control, a control that
-    // outlives the row: the select on a phone, where the pills are hidden (frontend/CLAUDE.md, #2211).
+    // outlives the row: the dropdown on a phone, where the pills are hidden (frontend/CLAUDE.md, #2211).
     const q = queryRef.current;
     // Under Inactive, only a change of is_active can move a row out (the row cannot see token use,
     // and no other row action changes sign-in or token activity), so other actions keep it in place.
@@ -1543,7 +1547,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
       void fetchUsers(q.search, q.offset, q.statusFilter);
       setTimeout(() => {
         const group = '[role="group"][aria-label="Filter users"]';
-        document.querySelector<HTMLElement>(isPhone ? `${group} select` : `${group} [aria-pressed="true"]`)?.focus();
+        document.querySelector<HTMLElement>(isPhone ? `${group} [role="combobox"]` : `${group} [aria-pressed="true"]`)?.focus();
       }, 0);
       return;
     }
@@ -1944,23 +1948,25 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
         />
       </div>
 
-      {/* Pills on desktop, a native select with counts below sm (frontend/CLAUDE.md, one DOM). */}
+      {/* Pills on desktop, a dropdown with counts below sm (frontend/CLAUDE.md, one DOM). */}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter users">
         <div className="flex flex-wrap gap-2 max-sm:hidden">
           {USER_STATUS_FILTERS.map((f) => (
             <FilterPill key={f.id} label={f.label} count={counts?.[f.id]} selected={statusFilter === f.id} onClick={() => handleStatusChange(f.id)} />
           ))}
         </div>
-        <select
-          aria-label="User status"
-          value={statusFilter}
-          onChange={(e) => handleStatusChange(e.target.value as AdminUserStatus)}
-          className="sm:hidden h-11 w-full rounded border border-line-strong bg-surface px-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        >
-          {USER_STATUS_FILTERS.map((f) => (
-            <option key={f.id} value={f.id}>{counts?.[f.id] !== undefined ? `${f.label} (${counts[f.id]})` : f.label}</option>
-          ))}
-        </select>
+        <div className="sm:hidden w-full">
+          <label htmlFor="admin-user-status" className="mb-1 block text-sm font-medium text-fg-secondary">User status</label>
+          <SelectDropdown
+            id="admin-user-status"
+            value={statusFilter}
+            onChange={(v) => { if (v !== statusFilter) handleStatusChange(v); }}
+            options={statusOptions}
+            phoneSheet
+            sheetLabel="User status"
+            className="w-full [&>button]:w-full [&>button]:min-h-11"
+          />
+        </div>
       </div>
       {statusFilter === "inactive" && <p className="text-xs text-fg-secondary">{INACTIVE_DESCRIPTION}</p>}
 
@@ -2303,8 +2309,10 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
   }, [searchParams, setSearchParams]);
 
   useEscapeStack(() => {
-    const tag = (document.activeElement as HTMLElement)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    const el = document.activeElement as HTMLElement | null;
+    const tag = el?.tagName;
+    // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.getAttribute("role") === "combobox") return false;
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
     if (window.history.length > 1) { void navigate(-1); return; }

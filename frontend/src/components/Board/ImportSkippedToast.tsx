@@ -1,19 +1,23 @@
 import { useEffect, useRef } from "react";
-import type { ImportSummary } from "../../types";
 import { useToast } from "../../contexts/useToast";
 import {
+  BOARD_IMPORTED_LEAD,
   formatImportSkipped,
   IMPORT_SKIPPED_TOAST_MS,
-  IMPORT_WARNINGS_HEADLINE,
   countImportWarnings,
   importNotices,
   importWarnings,
+  importWarningsHeadline,
   skippedFiles,
   unmatchedAssignees,
+  unrestoredLinks,
+  type ImportNoticeSummary,
 } from "../../utils/importSummary";
 
 interface Props {
-  summary: ImportSummary;
+  summary: ImportNoticeSummary;
+  /** Replaces "Board imported." when something else was: a group (#2972). */
+  lead?: string;
   onDismiss: () => void;
 }
 
@@ -48,17 +52,17 @@ function renderList(label: string, items: string[]) {
   );
 }
 
-export default function ImportSkippedToast({ summary, onDismiss }: Props) {
+export default function ImportSkippedToast({ summary, lead = BOARD_IMPORTED_LEAD, onDismiss }: Props) {
   const { notify, dismiss } = useToast();
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
 
   useEffect(() => {
     const warnings = importWarnings(summary);
-    const skippedMessage = formatImportSkipped(summary);
+    const skippedMessage = formatImportSkipped(summary, lead);
     const notices = importNotices(summary);
     const message = skippedMessage
-      ?? (warnings.length > 0 ? IMPORT_WARNINGS_HEADLINE : notices.length > 0 ? "Board imported." : null);
+      ?? (warnings.length > 0 ? importWarningsHeadline(lead) : notices.length > 0 ? lead : null);
     if (!message) return;
     const warningCount = countImportWarnings(warnings);
     notify({
@@ -75,20 +79,20 @@ export default function ImportSkippedToast({ summary, onDismiss }: Props) {
       // unmatched assignees the user may need to reassign (#2198), is never
       // timed out: a loss the user did not opt into persists.
       // Files the export did not carry (#2897) persist for the same reason.
-      durationMs: warnings.length > 0 || notices.length > 0 || unmatchedAssignees(summary) > 0
+      durationMs: warnings.length > 0 || notices.length > 0 || unmatchedAssignees(summary) > 0 || unrestoredLinks(summary) > 0
         || skippedFiles(summary).files > 0 || skippedFiles(summary).unsupported > 0
         || skippedFiles(summary).references > 0
         ? null
         : IMPORT_SKIPPED_TOAST_MS,
       announceText: [
-        skippedMessage ?? (warnings.length > 0 || notices.length > 0 ? "Board imported." : message),
+        skippedMessage ?? (warnings.length > 0 || notices.length > 0 ? lead : message),
         warnings.length > 0 ? `${warningCount} import ${warningCount === 1 ? "warning" : "warnings"}.` : "",
         notices.length > 0 ? `${notices.length} import ${notices.length === 1 ? "note" : "notes"}.` : "",
       ].filter(Boolean).join(" "),
       onDismiss: () => dismissRef.current(),
       testId: "import-notice",
     });
-  }, [summary, notify]);
+  }, [summary, lead, notify]);
 
   useEffect(() => () => dismiss(IMPORT_TOAST_KEY), [dismiss]);
 

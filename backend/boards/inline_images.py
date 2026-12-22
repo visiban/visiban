@@ -24,7 +24,8 @@ What is removed, per format:
   are kept. So APP1 (Exif and XMP), APP13 (IPTC), COM comments, JPGn,
   reserved and any other markers go. A kept segment must match its declared
   structure (#3321, #3323), only one frame header, JFIF APP0 and Adobe APP14
-  are allowed, and a JFIF thumbnail is removed. Tables after the last scan are removed.
+  are allowed, and a JFIF thumbnail is removed. Tables that no scan reads are
+  removed (#3327).
   Scan data is copied unchanged.
 - PNG: rewritten from an allow-list (#3296). Only the chunks needed to
   render are kept; ``eXIf``, text chunks, ``tIME``, unknown or private chunks
@@ -43,6 +44,7 @@ file that is not one of these four image types is refused (#3310).
 """
 from __future__ import annotations
 
+import re
 import struct
 import zlib
 
@@ -94,6 +96,24 @@ def inline_type_error(filename: str, declared_type: str) -> str | None:
     return None
 
 
+# How much parsing one import may spend on its inline images (#3327).
+# Counted in parsing steps. A photo takes about one step per 256 bytes of scan
+# data (a 5 MB photo about 20,000); a screenshot takes tens to a few hundred.
+MAX_IMPORT_CLEANING_UNITS = 2_000_000
+_SCAN_BYTES_PER_UNIT = 256
+
+
+class CleaningWork:
+    """Running total of the parsing done on a set of images (#3327).
+
+    Counted in parsing steps, not seconds, so the same files give the same
+    result on any machine. Units stay counted when an image is refused.
+    """
+
+    def __init__(self) -> None:
+        self.units = 0
+
+
 class InlineImageError(ValueError):
     """The image cannot be accepted as an inline image; the message is user-facing."""
 
@@ -128,9 +148,10 @@ _JPEG_STANDALONE = frozenset(range(0xD0, 0xD8)) | {0x01}
 # The kept segments below are all needed to decode the image, so one that does
 # not match its structure refuses the file rather than being dropped (#3323):
 # dropping it would store a broken picture. The APPn segments are optional and
-# are dropped instead. Every other marker is left out. Unlike PNG, a repeated
-# table is kept: progressive files redefine tables between scans. Its values are
-# not interpreted, so the structure check cannot vouch for them.
+# are dropped instead. Every other marker is left out. Unlike PNG, a table may
+# repeat: progressive files redefine tables between scans, so ``_JpegTables``
+# keeps each definition that a scan reads. The values in a table are not
+# interpreted.
 
 
 def _jpeg_frame_ok(body: bytes) -> bool:
@@ -143,44 +164,126 @@ def _jpeg_scan_header_ok(body: bytes) -> bool:
     return bool(body) and 1 <= body[0] <= 4 and len(body) == 4 + 2 * body[0]
 
 
-def _jpeg_dqt_ok(body: bytes) -> bool:
+# The four parsers below split a table segment into its tables, keyed by slot:
+# (marker, table id). ``None`` means the segment does not match its structure. A
+# later table for the same slot in one segment replaces the earlier one, as it
+# does in a decoder.
+_JpegSlots = dict[tuple[int, int], bytes]
+
+
+def _jpeg_quantization_tables(body: bytes) -> _JpegSlots | None:
     """Whole quantization tables only: an id byte, then 64 one- or two-byte values."""
+    tables: _JpegSlots = {}
     i = 0
     while i < len(body):
         precision, table = body[i] >> 4, body[i] & 0x0F
-        if precision > 1 or table > 3:
-            return False
-        i += 1 + 64 * (precision + 1)
-    return i == len(body)
+        end = i + 1 + 64 * (precision + 1)
+        if precision > 1 or table > 3 or end > len(body):
+            return None
+        tables[0xDB, table] = body[i:end]
+        i = end
+    return tables
 
 
-def _jpeg_dht_ok(body: bytes) -> bool:
+def _jpeg_huffman_tables(body: bytes) -> _JpegSlots | None:
     """Whole Huffman tables only: an id byte, 16 code counts, then that many values."""
+    tables: _JpegSlots = {}
     i = 0
     while i < len(body):
         table_class, table = body[i] >> 4, body[i] & 0x0F
         if table_class > 1 or table > 3 or i + 17 > len(body):
-            return False
+            return None
         values = sum(body[i + 1:i + 17])
-        if values > 256:
-            return False
-        i += 17 + values
-    return i == len(body)
+        end = i + 17 + values
+        if values > 256 or end > len(body):
+            return None
+        tables[0xC4, body[i]] = body[i:end]
+        i = end
+    return tables
 
 
-def _jpeg_dac_ok(body: bytes) -> bool:
+def _jpeg_arithmetic_tables(body: bytes) -> _JpegSlots | None:
     """Arithmetic conditioning: (table id, value) pairs, each table at most once."""
     ids = body[::2]
-    return (len(body) % 2 == 0 and len(set(ids)) == len(ids)
-            and all(i >> 4 <= 1 and i & 0x0F <= 3 for i in ids))
+    if len(body) % 2 or len(set(ids)) != len(ids) or any(i >> 4 > 1 or i & 0x0F > 3 for i in ids):
+        return None
+    return {(0xCC, body[i]): body[i:i + 2] for i in range(0, len(body), 2)}
 
 
-def _jpeg_dri_ok(body: bytes) -> bool:
-    return len(body) == 2
+def _jpeg_restart_interval(body: bytes) -> _JpegSlots | None:
+    return {(0xDD, 0): body} if len(body) == 2 else None
 
 
-_JPEG_TABLE_CHECKS = {0xC4: _jpeg_dht_ok, 0xCC: _jpeg_dac_ok,
-                      0xDB: _jpeg_dqt_ok, 0xDD: _jpeg_dri_ok}
+_JPEG_TABLE_PARSERS = {0xC4: _jpeg_huffman_tables, 0xCC: _jpeg_arithmetic_tables,
+                       0xDB: _jpeg_quantization_tables, 0xDD: _jpeg_restart_interval}
+_JPEG_PROGRESSIVE = frozenset({0xC2, 0xCA})
+_JPEG_ARITHMETIC = frozenset({0xC9, 0xCA})
+# Baseline, extended and progressive frames, whose table use is worked out below.
+_JPEG_KNOWN_FRAMES = frozenset({0xC0, 0xC1}) | _JPEG_PROGRESSIVE | _JPEG_ARITHMETIC
+
+
+def _jpeg_slots_read(frame_marker: int, frame: bytes, header: bytes) -> set[tuple[int, int]] | None:
+    """The table slots a scan reads, or ``None`` for a frame type not worked out here.
+
+    Leans toward keeping: the quantization tables of every frame component
+    count, not only those in this scan, since decoders differ on when they load
+    them. A sequential scan reads a DC (class 0) and an AC (class 1) table per
+    component; a progressive scan is one or the other, by its first coefficient.
+    """
+    if frame_marker not in _JPEG_KNOWN_FRAMES:
+        return None
+    slots = {(0xDD, 0)} | {(0xDB, table) for table in frame[8::3]}
+    coding = 0xCC if frame_marker in _JPEG_ARITHMETIC else 0xC4
+    progressive, first_coefficient = frame_marker in _JPEG_PROGRESSIVE, header[-3]
+    for ids in header[2:-3:2]:
+        if not progressive or first_coefficient == 0:
+            slots.add((coding, ids >> 4))
+        if not progressive or first_coefficient > 0:
+            slots.add((coding, 0x10 | ids & 0x0F))
+    return slots
+
+
+class _JpegTables:
+    """Drops each table definition that is replaced, or left, before a scan reads it (#3327).
+
+    A scan decodes with the last definition of each slot it reads. That
+    definition is always kept, so the decoded image is the same.
+    """
+
+    def __init__(self) -> None:
+        self._current: dict[tuple[int, int], _JpegSlots] = {}  # slot -> the segment that defines it
+        self._read: set[tuple[int, int]] = set()
+
+    def define(self, segment: _JpegSlots) -> None:
+        for slot in segment:
+            self._drop_unread(slot)
+            self._current[slot] = segment
+            self._read.discard(slot)
+
+    def scan(self, slots: set[tuple[int, int]] | None) -> None:
+        self._read.update(self._current if slots is None else slots & self._current.keys())
+
+    def finish(self) -> None:
+        for slot in self._current:
+            self._drop_unread(slot)
+
+    def _drop_unread(self, slot: tuple[int, int]) -> None:
+        if slot in self._current and slot not in self._read:
+            del self._current[slot][slot]
+
+
+def _jpeg_table_segment(segment: _JpegSlots) -> bytes:
+    """The segment for the tables left in it; empty when there are none."""
+    if not segment:
+        return b""
+    marker = next(iter(segment))[0]
+    body = b"".join(segment.values())
+    return bytes((0xFF, marker)) + struct.pack(">H", len(body) + 2) + body
+
+
+# The first marker that is not part of scan data: 0xFF followed by anything but
+# a stuffed 0x00, a restart marker or a fill byte.
+_JPEG_SCAN_END = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
 
 
 def _jpeg_scan_end(data: bytes, i: int) -> int:
@@ -192,19 +295,10 @@ def _jpeg_scan_end(data: bytes, i: int) -> int:
     resumes at that marker rather than copying the rest of the file, which
     would keep anything appended after the end of the image.
     """
-    n = len(data)
-    while True:
-        j = data.find(b"\xff", i)
-        if j == -1 or j + 1 >= n:
-            raise InlineImageError(_UNREADABLE)
-        nxt = data[j + 1]
-        if nxt == 0x00 or 0xD0 <= nxt <= 0xD7:
-            i = j + 2
-            continue
-        if nxt == 0xFF:
-            i = j + 1
-            continue
-        return j
+    end = _JPEG_SCAN_END.search(data, i)
+    if end is None:
+        raise InlineImageError(_UNREADABLE)
+    return end.start()
 
 
 def _jpeg_app_ok(marker: int, body: bytes) -> bool:
@@ -233,32 +327,23 @@ def _jpeg_icc_ok(bodies: list[bytes]) -> bool:
     return _iccp_length_ok(b"".join(b[14:] for b in ordered))
 
 
-def _without_ranges(data: bytearray, ranges: list[tuple[int, int]]) -> bytes:
-    """``data`` without the ascending ``(start, length)`` ranges, in one pass."""
-    view = memoryview(data)
-    pieces, previous = [], 0
-    for start, length in ranges:
-        pieces.append(view[previous:start])
-        previous = start + length
-    pieces.append(view[previous:])
-    return b"".join(pieces)
-
-
-def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
+def _strip_jpeg(data: bytes, work: CleaningWork) -> tuple[bytes, int, int]:
     if data[:2] != b"\xff\xd8":
         raise InlineImageError(_UNREADABLE)
-    out = bytearray(b"\xff\xd8")
+    out: list[bytes | _JpegSlots] = [b"\xff\xd8"]  # Table segments stay split until the end.
     i = 2
     size: tuple[int, int] | None = None
     scanned = False
     segments = 0
     seen_app: set[int] = set()
-    icc_ranges: list[tuple[int, int]] = []
+    icc_at: list[int] = []  # Their places in ``out``.
     icc_bodies: list[bytes] = []
-    unused: list[tuple[int, int]] = []  # Table segments that no scan has read yet.
+    tables = _JpegTables()
+    frame_marker, frame = 0, b""
     n = len(data)
     while i < n:
         segments += 1
+        work.units += 1
         if segments > _MAX_SEGMENTS:
             raise InlineImageError(_UNREADABLE)
         if data[i] != 0xFF:
@@ -275,11 +360,13 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         if marker == 0xD9:  # End of image: anything after it is dropped (#3268).
             if not scanned:
                 break  # EOI before any scan: no image data.
-            out += b"\xff\xd9"
-            drop = unused
+            out.append(b"\xff\xd9")
             if icc_bodies and not _jpeg_icc_ok(icc_bodies):
-                drop = sorted(unused + icc_ranges)
-            return _without_ranges(out, drop), size[0], size[1]
+                for at in icc_at:
+                    out[at] = b""
+            tables.finish()
+            stripped = b"".join(_jpeg_table_segment(p) if isinstance(p, dict) else p for p in out)
+            return stripped, size[0], size[1]
         if i + 2 > n:
             raise InlineImageError(_UNREADABLE)
         (length,) = struct.unpack(">H", data[i:i + 2])
@@ -294,23 +381,27 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
                 raise InlineImageError(_UNREADABLE)
             height, width = struct.unpack(">HH", body[1:5])
             size = (width, height)
-            out += segment
+            frame_marker, frame = marker, body
+            out.append(segment)
             continue
-        if marker in _JPEG_TABLE_CHECKS:
-            if not _JPEG_TABLE_CHECKS[marker](body):
+        if marker in _JPEG_TABLE_PARSERS:
+            work.units += len(body) // 64  # Count tables, not only segments.
+            defined = _JPEG_TABLE_PARSERS[marker](body)
+            if defined is None:
                 raise InlineImageError(_UNREADABLE)
-            unused.append((len(out), len(segment)))
-            out += segment
+            tables.define(defined)
+            out.append(defined)
             continue
         if marker == 0xDA:  # Start of scan: entropy-coded data up to the next marker.
             if size is None or not _jpeg_scan_header_ok(body):
                 raise InlineImageError(_UNREADABLE)
-            out += segment
+            work.units += 1  # Working out its tables takes as long again.
+            tables.scan(_jpeg_slots_read(frame_marker, frame, body))
             start = i
             i = _jpeg_scan_end(data, i)
-            out += data[start:i]
+            work.units += (i - start) // _SCAN_BYTES_PER_UNIT  # Long scan runs use up the budget too.
+            out += (segment, data[start:i])
             scanned = True
-            unused.clear()
             continue
         if marker not in _JPEG_KEEP_APP:
             continue  # Allow-list (#3323): COM, other APPn, JPGn, reserved and unknown markers.
@@ -320,7 +411,7 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
         if marker == 0xE2:
             if not body.startswith(b"ICC_PROFILE\x00"):
                 continue
-            icc_ranges.append((len(out), len(segment)))
+            icc_at.append(len(out))
             icc_bodies.append(body)
         # APP0 only as JFIF: a JFXX extension can embed a thumbnail with its own EXIF.
         elif marker in (0xE0, 0xEE):
@@ -331,7 +422,7 @@ def _strip_jpeg(data: bytes) -> tuple[bytes, int, int]:
                 # The thumbnail is a second copy of the picture that need not
                 # match it (an earlier crop), so only the header is kept.
                 segment = b"\xff\xe0\x00\x10" + body[:12] + b"\x00\x00"
-        out += segment
+        out.append(segment)
     raise InlineImageError(_UNREADABLE)
 
 
@@ -366,7 +457,11 @@ _PNG_TRNS_LENGTHS = {0: 2, 2: 6}  # color type 3 has one byte per palette entry
 _MAX_ICC_PROFILE_BYTES = 8 * 1024 * 1024
 
 
-def _png_iccp_ok(body: bytes) -> bool:
+# Unpacking this much of a profile takes about as long as one parsing step.
+_PROFILE_BYTES_PER_UNIT = 2048
+
+
+def _png_iccp_ok(body: bytes, work: CleaningWork) -> bool:
     """Whether iCCP is a name, then one zlib stream holding exactly one profile (#3311)."""
     name_end = body.find(b"\x00", 0, 80)
     if name_end < 1 or body[name_end + 1:name_end + 2] != b"\x00":  # 0 = zlib
@@ -375,7 +470,10 @@ def _png_iccp_ok(body: bytes) -> bool:
     try:
         profile = stream.decompress(body[name_end + 2:], _MAX_ICC_PROFILE_BYTES)
     except zlib.error:
+        # How much was unpacked is not known here, so count the most it can be.
+        work.units += _MAX_ICC_PROFILE_BYTES // _PROFILE_BYTES_PER_UNIT
         return False
+    work.units += len(profile) // _PROFILE_BYTES_PER_UNIT
     return stream.eof and not stream.unused_data and _iccp_length_ok(profile)
 
 
@@ -398,7 +496,7 @@ def _png_length_ok(ctype: bytes, length: int, color_type: int, palette_entries: 
     return True  # IDAT and fdAT have no specified length; iCCP is checked by content
 
 
-def _strip_png(data: bytes) -> tuple[bytes, int, int]:
+def _strip_png(data: bytes, work: CleaningWork) -> tuple[bytes, int, int]:
     if not data.startswith(_PNG_SIGNATURE):
         raise InlineImageError(_UNREADABLE)
     out = bytearray(_PNG_SIGNATURE)
@@ -411,6 +509,7 @@ def _strip_png(data: bytes) -> tuple[bytes, int, int]:
     seen: set[bytes] = set()
     while i + 8 <= n:
         chunks += 1
+        work.units += 1
         if chunks > _PNG_MAX_CHUNKS:
             raise InlineImageError(_UNREADABLE)
         (length,) = struct.unpack(">I", data[i:i + 4])
@@ -436,7 +535,7 @@ def _strip_png(data: bytes) -> tuple[bytes, int, int]:
                 and not (ctype == b"PLTE" and color_type in (0, 4))
                 and _png_length_ok(ctype, length, color_type, palette_entries))
         if ctype == b"iCCP":
-            keep = keep and _png_iccp_ok(data[i + 8:i + 8 + length])
+            keep = keep and _png_iccp_ok(data[i + 8:i + 8 + length], work)
             # Only the first is tried, pass or fail: each try can unpack up to
             # _MAX_ICC_PROFILE_BYTES, so many bad copies would cost seconds of CPU.
             seen.add(ctype)
@@ -500,7 +599,7 @@ def _webp_size(fourcc: bytes, body: bytes) -> tuple[int, int] | None:
 _ANMF_KEEP = frozenset({b"ALPH", b"VP8 ", b"VP8L"})
 
 
-def _webp_anmf(body: bytes) -> tuple[bytes, int]:
+def _webp_anmf(body: bytes, work: CleaningWork) -> tuple[bytes, int]:
     """Rebuild an ANMF chunk keeping its frame header, one image and its alpha.
 
     Also returns how many sub-chunks were dropped, which the caller counts
@@ -514,6 +613,7 @@ def _webp_anmf(body: bytes) -> tuple[bytes, int]:
     dropped = 0
     j = 16
     while j + 8 <= len(body):
+        work.units += 1
         (ln,) = struct.unpack("<I", body[j + 4:j + 8])
         if j + 8 + ln > len(body):
             raise InlineImageError(_UNREADABLE)
@@ -538,7 +638,7 @@ def _webp_anmf(body: bytes) -> tuple[bytes, int]:
     return chunk, dropped
 
 
-def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
+def _strip_webp(data: bytes, work: CleaningWork) -> tuple[bytes, int, int]:
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise InlineImageError(_UNREADABLE)
     (riff_size,) = struct.unpack("<I", data[4:8])
@@ -557,6 +657,7 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
     animated = False
     while i + 8 <= n:
         walked += 1
+        work.units += 1
         if walked > _MAX_SEGMENTS:
             raise InlineImageError(_UNREADABLE)
         fourcc = data[i:i + 4]
@@ -588,7 +689,7 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
             seen.add(fourcc)
             has_image = has_image or fourcc in (b"VP8 ", b"VP8L", b"ANMF")
             if fourcc == b"ANMF":
-                frame_chunk, dropped = _webp_anmf(body)
+                frame_chunk, dropped = _webp_anmf(body, work)
                 chunks += frame_chunk
                 walked += dropped
                 if walked > _MAX_SEGMENTS:  # the last frame has no next loop turn to check it
@@ -618,21 +719,26 @@ def _strip_webp(data: bytes) -> tuple[bytes, int, int]:
 _GIF_KEEP_APPS = frozenset({b"NETSCAPE2.0", b"ANIMEXTS1.0"})
 
 
-def _gif_sub_blocks(data: bytes, i: int) -> int:
+# A sub-block is one length byte to read, much less than a whole block.
+_GIF_SUB_BLOCKS_PER_UNIT = 16
+
+
+def _gif_sub_blocks(data: bytes, i: int, work: CleaningWork) -> int:
     """Return the index just past the sub-block chain starting at ``i``."""
     n = len(data)
-    while True:
-        if i >= n:
-            raise InlineImageError(_UNREADABLE)
+    count = 0
+    length = -1
+    while length != 0 and i < n:
+        count += 1
         length = data[i]
         i += 1 + length
-        if length == 0:
-            if i > n:
-                raise InlineImageError(_UNREADABLE)
-            return i
+    work.units += count // _GIF_SUB_BLOCKS_PER_UNIT
+    if length != 0:  # The data ended before the chain did.
+        raise InlineImageError(_UNREADABLE)
+    return i
 
 
-def _gif_size(data: bytes) -> tuple[bytes, int, int]:
+def _gif_size(data: bytes, work: CleaningWork) -> tuple[bytes, int, int]:
     """Rewrite a GIF without comment or application extensions (#3296)."""
     if len(data) < 13 or data[:6] not in (b"GIF87a", b"GIF89a"):
         raise InlineImageError(_UNREADABLE)
@@ -647,6 +753,7 @@ def _gif_size(data: bytes) -> tuple[bytes, int, int]:
     blocks = 0
     while i < n:
         blocks += 1
+        work.units += 1
         if blocks > _MAX_SEGMENTS:
             raise InlineImageError(_UNREADABLE)
         introducer = data[i]
@@ -662,14 +769,14 @@ def _gif_size(data: bytes) -> tuple[bytes, int, int]:
                     raise InlineImageError(_UNREADABLE)
                 first = data[i + 2]
                 ident = data[i + 3:i + 3 + first]
-                end = _gif_sub_blocks(data, i + 2)
+                end = _gif_sub_blocks(data, i + 2, work)
                 # A looping extension is exactly one 3-byte sub-block; any other
                 # payload could smuggle data under an allowed name.
                 body = i + 3 + first
                 keep = (len(ident) == first and ident in _GIF_KEEP_APPS
                         and end == body + 5 and data[body] == 3)
             else:
-                end = _gif_sub_blocks(data, i + 2)
+                end = _gif_sub_blocks(data, i + 2, work)
                 # Allow-list: a graphic control extension that is exactly one
                 # 4-byte sub-block. Plain text (browsers do not render it),
                 # comments and unknown labels are dropped.
@@ -686,7 +793,7 @@ def _gif_size(data: bytes) -> tuple[bytes, int, int]:
             j += 1  # LZW minimum code size
             if j > n:
                 raise InlineImageError(_UNREADABLE)
-            end = _gif_sub_blocks(data, j)
+            end = _gif_sub_blocks(data, j, work)
             out += data[i:end]
             i = end
         else:
@@ -702,16 +809,20 @@ _HANDLERS = {
 }
 
 
-def sanitize_inline_image(data: bytes, content_type: str) -> bytes:
+def sanitize_inline_image(data: bytes, content_type: str, work: CleaningWork | None = None) -> bytes:
     """Return ``data`` with metadata removed, or raise ``InlineImageError``.
 
     ``content_type`` must already have passed the upload signature check.
     Raises for a type this module does not handle, rather than passing it
     through (absent-input guard, #1075).
+
+    ``work`` adds up the parsing across several images, for a caller that stops
+    at a total; this function applies no total itself. A single upload passes
+    none: its size limit bounds it.
     """
     handler = _HANDLERS.get((content_type or "").split(";")[0].strip().lower())
     if handler is None:
         raise InlineImageError(_UNREADABLE)
-    stripped, width, height = handler(data)
+    stripped, width, height = handler(data, CleaningWork() if work is None else work)
     _check_pixels(width, height)
     return stripped

@@ -5,6 +5,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
@@ -267,6 +268,72 @@ class FairnessAndCostTests(DispatcherBase):
         self.assertEqual(self.sub.cursor, first.pk)
 
 
+@override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=15)
+class SlowReceiverTests(DispatcherBase):
+    """One slow receiver takes a bounded turn (#3353). Time is injected."""
+
+    SLOW_URL = "https://slow.example.com/h"
+
+    def setUp(self):
+        super().setUp()
+        self.slow = self.sub
+        self.slow.set_url(self.SLOW_URL, "slow.example.com")
+        self.slow.save()
+        self.fast = make_subscription(self.board, self.admin)
+        self.now = 0.0
+
+    def run_timed(self, *, budget=50, cost=9.0):
+        sent = []
+
+        def post(url, body, headers, **kwargs):
+            slow = url == self.SLOW_URL
+            self.now += cost if slow else 0.1
+            sent.append(("slow" if slow else "fast", json.loads(body)["id"]))
+            return 200
+
+        with patch("visiban.egress.guarded_post", post):
+            dispatch.run_once(budget_seconds=budget, clock=lambda: self.now)
+        return sent
+
+    def test_slow_subscription_yields_and_nothing_is_lost_or_repeated(self):
+        ids = [self.event().pk for _ in range(6)]
+        first = self.run_timed(budget=30)
+        # 9 s per send: two pass the 15 s cap, the fast one gets its whole
+        # turn, then the slow one gets the time that is left.
+        self.assertEqual(
+            first,
+            [("slow", i) for i in ids[:2]] + [("fast", i) for i in ids] + [("slow", i) for i in ids[2:4]],
+        )
+        sent = first + self.run_timed() + self.run_timed()
+        self.assertEqual([i for who, i in sent if who == "slow"], ids)
+        self.assertEqual([i for who, i in sent if who == "fast"], ids)
+
+    def test_a_lone_backlog_uses_the_whole_run(self):
+        self.fast.delete()
+        ids = [self.event().pk for _ in range(6)]
+        self.assertEqual([i for _, i in self.run_timed()], ids)
+
+    @override_settings(WEBHOOK_MAX_EVENTS_PER_RUN=3)
+    def test_further_turns_stay_inside_the_per_run_event_cap(self):
+        ids = [self.event().pk for _ in range(6)]
+        sent = self.run_timed()
+        self.assertEqual([i for who, i in sent if who == "slow"], ids[:3])
+
+    def test_at_least_one_event_per_turn_even_under_a_tiny_cap(self):
+        ids = [self.event().pk for _ in range(2)]
+        with override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=0.000001):
+            sent = self.run_timed()
+        # One per turn, alternating until both are caught up.
+        self.assertEqual(sent, [("slow", ids[0]), ("fast", ids[0]), ("slow", ids[1]), ("fast", ids[1])])
+
+    def test_zero_turns_the_cap_off(self):
+        ids = [self.event().pk for _ in range(6)]
+        with override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=0):
+            sent = self.run_timed()
+        # The whole backlog in one turn, before the fast one gets any.
+        self.assertEqual(sent[:6], [("slow", i) for i in ids])
+
+
 class RedactionParityTests(DispatcherBase):
     """The webhook payload never has a key the viewer feed does not."""
 
@@ -293,6 +360,13 @@ class RedactionParityTests(DispatcherBase):
                 {"field_definition": secret_field.pk, "value": "1M"}, {"field_definition": open_field.pk, "value": "Ann"},
             ]},
         )
+        # #2217: a definition row stored while the field was shared; it is
+        # admin-only now, so its thresholds must not be delivered.
+        self.event(
+            "swimlane_custom_field.updated",
+            data={"id": secret_field.pk, "name": "Budget", "is_admin_only": False,
+                  "threshold_direction": "above", "threshold_warn": 7319.58},
+        )
         self.event("board.star_changed", data={"user_id": self.admin.pk}, actor_id=self.admin.pk)
         self.event("share_link.updated", data={"board_uid": "u", "active": True})
 
@@ -301,7 +375,7 @@ class RedactionParityTests(DispatcherBase):
         c.force_login(viewer)
         feed = {row["id"]: row for row in c.get(f"/api/v1/boards/{self.board.pk}/events/").data["results"]}
 
-        self.assertEqual(rec.events, ["member.added", "member.updated", "board.updated", "swimlane.updated"])
+        self.assertEqual(rec.events, ["member.added", "member.updated", "board.updated", "swimlane.updated", "swimlane_custom_field.updated"])
 
         def keys(obj, prefix=""):
             out = set()
@@ -327,6 +401,7 @@ class RedactionParityTests(DispatcherBase):
         self.assertNotIn("is_starred", sent)
         self.assertNotIn("1M", sent)
         self.assertIn("Ann", sent)
+        self.assertNotIn("7319.58", sent)
 
 
 class SubscribableTypesTests(TestCase):
@@ -396,6 +471,49 @@ class FailureTests(DispatcherBase):
         self.assertIsNone(self.sub.failing_since)
         self.assertEqual(self.sub.last_error_code, "")
 
+    def test_a_failing_disable_notice_keeps_the_count_and_backoff(self):
+        self.event()
+        WebhookSubscription.objects.filter(pk=self.sub.pk).update(consecutive_failures=19)
+        with patch("webhooks.notices.notify_disabled", side_effect=RuntimeError("boom")):
+            rec, result = self.run_with(500)
+            self.assertEqual((len(rec.calls), result.errored, result.disabled), (1, 1, 0))
+            self.assertTrue(self.sub.enabled)
+            self.assertEqual(self.sub.consecutive_failures, 20)
+            self.assertGreater(self.sub.next_attempt_at, self.sub.last_attempt_at)
+            rec, _ = self.run_with(500)
+        self.assertEqual(rec.calls, [])
+
+    def test_failure_of_a_post_in_flight_across_a_reconfiguration_is_dropped(self):
+        # #3351: the POST went to the old URL, so neither the count nor the
+        # turn-off threshold applies to the new one.
+        self.event()
+        WebhookSubscription.objects.filter(pk=self.sub.pk).update(consecutive_failures=19)
+
+        def reconfigure_then_fail(url, body, headers, **kwargs):
+            WebhookSubscription.objects.filter(pk=self.sub.pk).update(
+                configured_at=timezone.now(), consecutive_failures=0
+            )
+            return 500
+
+        with patch("visiban.egress.guarded_post", reconfigure_then_fail):
+            result = dispatch.run_once()
+        self.sub.refresh_from_db()
+        self.assertTrue(self.sub.enabled)
+        self.assertEqual((self.sub.consecutive_failures, self.sub.last_error_code), (0, ""))
+        self.assertIsNone(self.sub.next_attempt_at)
+        self.assertIsNone(self.sub.failing_since)
+        self.assertEqual(result.disabled, 0)
+        self.assertEqual(self.sub.cursor, 0)
+
+    def test_failure_without_a_configuration_stamp_records_nothing(self):
+        token = uuid.uuid4()
+        WebhookSubscription.objects.filter(pk=self.sub.pk).update(lease_token=token)
+        dispatch._record_failure(
+            self.sub.pk, token, "http_error", 500, timezone.now(), dispatch.RunResult(), configured_at=None
+        )
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.consecutive_failures, 0)
+
     def test_backoff_progression_is_capped(self):
         with patch("webhooks.dispatch.secrets.SystemRandom") as rnd:
             rnd.return_value.uniform.return_value = 0
@@ -444,7 +562,9 @@ class FailureTests(DispatcherBase):
         self.assertIn("Reason:  Repeated delivery failures (failures)", msg.body)
         self.assertIn(f"/boards/{self.board.pk}?settings=webhooks", msg.body)
         self.assertIn("sent even if you turned email notifications off", msg.body)
-        text = msg.subject + msg.body
+        # The board and webhook ids are expected in the body and can contain the digits of
+        # the receiver's status (board 1500), so drop them before looking for it (#2866).
+        text = (msg.subject + msg.body).replace(f"/boards/{self.board.pk}?", "/boards/?").replace(f"#{self.sub.pk}", "#")
         for leak in ("hooks.example.com", "s3cr3tpath", "token=abc", "whsec_", "500"):
             self.assertNotIn(leak, text)
         # The HTML alternative (#2066): the same three facts, one button, the footer.

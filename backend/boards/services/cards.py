@@ -56,6 +56,7 @@ exact HTTP status and body the endpoint returned before the extraction.
 """
 
 import logging
+from functools import partial
 from dataclasses import dataclass
 
 from django.db import connection, transaction
@@ -1495,6 +1496,7 @@ def update_card(
     expected_version=None,
     notify_assignee=True,
     deferred_card_updates=None,
+    deferred_effects=None,
 ):
     """Apply a field update, recording a ``CardActivity`` row per changed field.
 
@@ -1534,8 +1536,15 @@ def update_card(
     render every collected card in one pass and record one ``card.updated``
     each, inside the same transaction (``record_card_updated_frames``). Only
     a bulk writer under a lock sets it (the group move's "Unassign now",
-    #3080), where rendering each card separately cost one prefetch pass per
-    card while the lock was held.
+    #3080, and the needs-reassignment bulk assign, #3354), where rendering
+    each card separately cost one prefetch pass per card while the lock was
+    held.
+
+    ``deferred_effects`` (a list) goes with it for a bulk writer that keeps the
+    single-card order after the commit: frame, then ``CARD_MUTATION_HOOKS``,
+    then the assignment notice. The hooks and the notice are appended as
+    no-argument callables instead of being registered. The caller must call each
+    one, in order, after it recorded the frames and in the same transaction.
 
     The whole sequence — save, activity rows, notification, deferred broadcast
     registration — is one transaction, so a failure at any step rolls back
@@ -1773,13 +1782,18 @@ def update_card(
         if old_title != card.title or old_assignee_id != card.assignee_id:
             from .card_links import announce_child_shown_changed
             announce_child_shown_changed([card.pk], board=board, actor_id=actor.id)
-        _fire_hooks("card.updated", card.id, board_id, actor.id)
+        effects = [partial(_fire_hooks, "card.updated", card.id, board_id, actor.id)]
         # Registered last on purpose — see the comment at the assignee branch.
         if assignment_notifications:
-            create_notifications(
-                assignment_notifications,
+            effects.append(partial(
+                create_notifications, assignment_notifications,
                 context={"previous_assignee_name": old_assignee_name},
-            )
+            ))
+        if deferred_effects is not None:
+            deferred_effects.extend(effects)
+        else:
+            for effect in effects:
+                effect()
         if deferred_card_updates is not None:
             deferred_card_updates.append(card.pk)
     return CardMutationResult(card=card, payload=payload)

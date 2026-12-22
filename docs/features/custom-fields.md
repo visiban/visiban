@@ -130,7 +130,7 @@ Numbers are computed with decimal arithmetic, so `0.1 + 0.2` is `0.3`, never `0.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A number or date card field can mark values past a threshold, such as an over-budget spend or a close renewal. In the field editor's **Thresholds**, choose a direction and enter a **Warn at** value, an **Alert at** value, or both; **Off** clears them.
+A number or date field, on cards or on swimlanes, can mark values past a threshold, such as an over-budget spend or a close renewal. In the field editor's **Thresholds** (**Board settings → Card fields** or **Swimlane fields**), choose a direction and enter a **Warn at** value, an **Alert at** value, or both; **Off** clears them.
 
 | Direction | Number field | Date field |
 |---|---|---|
@@ -141,7 +141,9 @@ A number or date card field can mark values past a threshold, such as an over-bu
 - **Boundaries count:** **Above** `5000` marks `5000`.
 - **Dates use days from today** in your profile timezone (UTC if unset): `0` is today, `3` three days ahead, `-2` two days ago. **On or before** with **Warn at** `14` and **Alert at** `0` warns two weeks ahead and alerts from the day itself.
 - **Marking:** on the card face, bold text and one chevron (`›`) at warning, two (`»`) at alert, pointing left for **Below**; no red or amber, which already mean priority and urgency. The [hover peek](#hover-peek), detail panel and screen readers spell it out (`Alert: at or above $6,000`).
-- **Card fields only:** swimlane fields, filter chips and Summary show no marks. Invalid values are never marked.
+- **Swimlane fields:** the same mark shows on the [lane band](swimlane-fields.md#threshold-marks-on-swimlane-fields), in its details and on a phone.
+- **Summary widgets:** a **lowest** or **highest** of a card field with thresholds is marked, per row and in the overall row. A total, an average or a count is never compared with a threshold.
+- **Not marked:** [filter](#filtering-by-custom-fields) chips, because a chip shows what you filter for, not a value; and invalid values.
 - **Changing the type** clears them.
 
 ### URL fields

@@ -4,7 +4,7 @@ import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } from "@dnd-kit/sortable";
 import type { Card, CardDensity, Column, CustomFieldDefinition, Swimlane } from "../../types";
-import CardItem from "../Card/CardItem";
+import BoardCardItem from "../Card/BoardCardItem";
 import { canEditCardContent } from "../../utils/cardContentAccess";
 import { createCard } from "../../api/cards";
 import LaneTeamAssignee from "./LaneTeamAssignee";
@@ -227,7 +227,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   const dropOpen = isOver && isDraggingCard && !blockedBy;
   // The placeholder is as tall as the lifted card, so the cell shows the space it needs.
   const visibleCards = filteredCardIds ? cards.filter((c) => filteredCardIds.has(c.id)) : cards;
-  // Per-card derivations memoized so CardItem's shallow memo keeps holding.
+  // Per-card derivations memoized so BoardCardItem's shallow memo keeps holding.
   const trackStatesById = useMemo(() => {
     const m = new Map<number, CardTrackState[]>();
     if ((column.tracks ?? []).length === 0) return m;
@@ -245,10 +245,10 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   const placeholderHeight = Math.max(40, Math.round(drag?.height ?? 40));
 
   const renderCard = (card: Card) => (
-      <CardItem
+      <BoardCardItem
         key={card.id}
         card={card}
-        onClick={(opts) => onCardClick(card, opts)}
+        onCardClick={onCardClick}
         selected={selectedCardIds.has(card.id)}
         highlighted={highlightedCardId === card.id}
         current={currentCardId === card.id}
@@ -257,7 +257,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         // No selection checkbox while the card detail sheet is open
         // (#1914): it would take focus out of the aria-modal sheet and
         // raise the bulk toolbar behind it. A click there swaps cards.
-        onSelect={canEdit && currentCardId == null ? () => onToggleCardSelection(card.id) : undefined}
+        onToggleSelection={canEdit && currentCardId == null ? onToggleCardSelection : undefined}
         density={density}
         userTimezone={userTimezone}
         currentUserId={currentUserId}
@@ -430,7 +430,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
             </div>
           )}
           {/* Drop placeholder (#2326): where the card lands. A drop always appends
-              (handleDragEnd sends the cell's count), so it sits after the last card. */}
+              (handleDragEnd sends one past the cell's highest position, #3360), so it sits after the last card. */}
           {dropOpen && cards.length > 0 && (
             <div
               aria-hidden="true"

@@ -212,3 +212,38 @@ describe("ticking the source item follows its own rule (#3089)", () => {
     expect(screen.queryAllByRole("checkbox")).toHaveLength(count);
   });
 });
+
+describe("NextActionPanel, value changed elsewhere (#3361)", () => {
+  const panel = (typed: string, onSave: (v: string) => Promise<void>) => (
+    <NextActionPanel action={{ kind: "typed", text: typed }} typed={typed} canEdit onSave={onSave} />
+  );
+  const open = (onSave = vi.fn().mockResolvedValue(undefined)) => {
+    const view = render(panel("Old", onSave));
+    fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+    return { ...view, onSave, input: screen.getByRole("textbox") as HTMLInputElement };
+  };
+
+  it("follows their value into an untouched draft, and does not save over it", () => {
+    const { rerender, onSave, input } = open();
+    rerender(panel("Theirs", onSave));
+    expect(input.value).toBe("Theirs");
+    fireEvent.blur(input);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps a typed draft and offers theirs without saving it on the way", () => {
+    const { rerender, onSave, input } = open();
+    fireEvent.change(input, { target: { value: "Mine" } });
+    rerender(panel("Theirs", onSave));
+    expect(input.value).toBe("Mine");
+    expect(screen.getByRole("status")).toHaveTextContent('Changed elsewhere to "Theirs". Saving replaces it.');
+    const theirs = screen.getByRole("button", { name: "Use theirs" });
+    // A pointer press is prevented, so the field never blurs.
+    expect(fireEvent.mouseDown(theirs)).toBe(false);
+    fireEvent.blur(input, { relatedTarget: theirs });
+    fireEvent.click(theirs);
+    expect(input.value).toBe("Theirs");
+    expect(screen.queryByRole("button", { name: "Use theirs" })).not.toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});

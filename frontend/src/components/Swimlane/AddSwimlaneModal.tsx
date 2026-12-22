@@ -14,9 +14,11 @@ interface Props {
   onClose: () => void;
   /** Colors in use on the board, offered in the custom color popover (#2098). */
   boardColors?: BoardColor[];
+  /** Focus target when the control that opened the dialog is gone at close (#3336). */
+  restoreFocusTo?: () => HTMLElement | null;
 }
 
-export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColors }: Props) {
+export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColors, restoreFocusTo }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [color, setColor] = useState(PALETTE_COLORS[0]);
@@ -47,7 +49,7 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
   };
 
   return (
-    <ModalWrapper open={true} onClose={onClose} title="Add Swimlane" maxWidth="max-w-sm">
+    <ModalWrapper open={true} onClose={onClose} title="Add Swimlane" maxWidth="max-w-sm" restoreFocusTo={restoreFocusTo}>
       <div className="flex flex-col gap-3">
         <div>
           <label className="text-xs text-fg-tertiary mb-1 block">Name *</label>

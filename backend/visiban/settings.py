@@ -833,6 +833,11 @@ WEBHOOK_MAX_PER_USER = env.int("WEBHOOK_MAX_PER_USER", default=25)
 WEBHOOK_MAX_TOTAL = env.int("WEBHOOK_MAX_TOTAL", default=1000)
 WEBHOOK_MAX_EVENTS_PER_RUN = env.int("WEBHOOK_MAX_EVENTS_PER_RUN", default=100)
 WEBHOOK_RUN_BUDGET_SECONDS = env.float("WEBHOOK_RUN_BUDGET_SECONDS", default=50.0)
+# Longest one webhook keeps the dispatcher in one turn, plus the request already
+# in flight, so a slow receiver yields its turn (#3353) and gets another once
+# the others have had theirs. At least one event is attempted per turn. 0 turns
+# the cap off.
+WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS = env.float("WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS", default=15.0)
 WEBHOOK_BACKOFF_BASE_SECONDS = env.int("WEBHOOK_BACKOFF_BASE_SECONDS", default=30)
 WEBHOOK_BACKOFF_MAX_SECONDS = env.int("WEBHOOK_BACKOFF_MAX_SECONDS", default=3600)
 WEBHOOK_DISABLE_AFTER_FAILURES = env.int("WEBHOOK_DISABLE_AFTER_FAILURES", default=20)
@@ -1147,8 +1152,10 @@ CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localho
 CORS_ALLOW_CREDENTIALS = True
 # Response headers a cross-origin client may read. Browsers hide non-safelisted
 # headers from cross-origin JS unless exposed; GET /boards/{id}/cards/ signals
-# its count and truncation in these (#1724).
-CORS_EXPOSE_HEADERS = ["X-Total-Count", "X-Truncated"]
+# its count and truncation in these (#1724), downloads name the file in
+# Content-Disposition, and throttled responses give the wait in Retry-After
+# (#3444).
+CORS_EXPOSE_HEADERS = ["X-Total-Count", "X-Truncated", "Content-Disposition", "Retry-After"]
 
 # Guard: refuse to start in production if CORS_ALLOWED_ORIGINS contains a
 # localhost or loopback origin. Developers sometimes leave the default env value

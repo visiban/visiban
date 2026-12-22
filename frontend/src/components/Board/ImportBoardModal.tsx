@@ -9,6 +9,15 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { formatDateStr } from "../../utils/date";
 import type { ImportOptions, SampleBoardSummary } from "../../types";
 import { isImeComposing } from "../../utils/imeComposition";
+import {
+  bundleAnnouncement,
+  bundleTitle,
+  describeGroupImportError,
+  readBundleInfo,
+  type BundleInfo,
+  type BundleMessage,
+} from "../../utils/groupBundleCopy";
+import { plural } from "./trello/trelloImportCopy";
 
 /** What the modal knows about the import beyond the file and options. */
 export interface ImportMeta {
@@ -20,6 +29,8 @@ interface Props {
   /** Called with a third `options` argument only when the user deselected
    *  something; a default import passes just `(file, name)` (#119). */
   onImport: (file: File, name?: string, options?: ImportOptions, meta?: ImportMeta) => Promise<void>;
+  /** Called instead of `onImport` when the chosen file is a group export (#2972). */
+  onImportGroup: (file: File, name?: string) => Promise<void>;
   onCancel: () => void;
   /** When provided, shows a link that switches to the Trello import wizard (#456). */
   onSwitchToTrello?: () => void;
@@ -132,13 +143,25 @@ function localToday(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** The top-level `date_anchor` of a chosen JSON file, or null (#1949). The
+interface ImportFileInfo {
+  dateAnchor: string | null;
+  members: number;
+  bundle: BundleInfo | null;
+}
+
+const NOTHING_READ: ImportFileInfo = { dateAnchor: null, members: 0, bundle: null };
+
+/** What a chosen JSON file says about itself, in one read.
+ *
+ *  `dateAnchor` is its top-level `date_anchor`, or null (#1949). The
  *  server reads the same key and shifts the dates by default; the modal reads
  *  it only to decide whether to show the Dates controls. Only a string counts,
  *  exactly as on the server, so the opt-out is offered whenever the server
- *  would shift. A file that is not parseable JSON shows none: the server
+ *  would shift. `bundle` is set when the file is a group export (#2972), which
+ *  has its own endpoint. `members` is how many members the file lists (#1441).
+ *  A file that is not parseable JSON shows none of them: the server
  *  reports its own error on submit. */
-function readDateAnchor(file: File): Promise<{ anchor: string | null; members: number }> {
+function readImportFile(file: File): Promise<ImportFileInfo> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -148,22 +171,31 @@ function readDateAnchor(file: File): Promise<{ anchor: string | null; members: n
         const anchor = obj?.date_anchor;
         // #1441: the member option is offered only when the file lists members.
         const members = Array.isArray(obj?.members) ? obj.members.length : 0;
-        resolve({ anchor: typeof anchor === "string" ? anchor : null, members });
+        resolve({
+          dateAnchor: typeof anchor === "string" ? anchor : null,
+          members,
+          bundle: readBundleInfo(data),
+        });
       } catch {
-        resolve({ anchor: null, members: 0 });
+        resolve(NOTHING_READ);
       }
     };
-    reader.onerror = () => resolve({ anchor: null, members: 0 });
+    reader.onerror = () => resolve(NOTHING_READ);
     reader.readAsText(file);
   });
 }
 
-export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello, dateFormat }: Props) {
+export default function ImportBoardModal({ onImport, onImportGroup, onCancel, onSwitchToTrello, dateFormat }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [maxBytes, setMaxBytes] = useState(DEFAULT_IMPORT_MAX_BYTES);
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // True while a JSON file is read to learn whether it is a group export (#2972).
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState<BundleMessage | null>(null);
+  // Group mode (#2972): set once the chosen file turns out to be a group export.
+  const [bundle, setBundle] = useState<BundleInfo | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [include, setInclude] = useState<IncludeState>(ALL_INCLUDED);
   // Date shift (#1949): `fileAnchor` is a chosen file's own date_anchor (a
   // sample's comes from the manifest instead). `shiftTo` is the "Adjust dates"
@@ -176,7 +208,11 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [today, setToday] = useState(localToday);
   const [shiftTo, setShiftTo] = useState(today);
-  const anchorRead = useRef(0);
+  const readSeq = useRef(0);
+  // The chosen file's read. Submit awaits it, so a group export picked and
+  // imported at once is never uploaded to the board endpoint first.
+  const fileRead = useRef<Promise<ImportFileInfo> | null>(null);
+  const mounted = useRef(true);
   // The modal's one polite live region: the Cards cascade (#119) and a sample
   // load starting or canceled. A failed sample is the card's own role="alert".
   const [cascadeAnnouncement, setCascadeAnnouncement] = useState("");
@@ -195,9 +231,11 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
   // it is re-checked so a deliberate uncheck (e.g. History) survives the round trip.
   const dependentsMemo = useRef<Pick<IncludeState, DependentKey> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const fileLabelId = useId();
   const fileButtonId = useId();
   const nameInputId = useId();
+  const nameErrorId = useId();
   const adjustPanelId = useId();
   const shiftToId = useId();
   const shiftToErrorId = useId();
@@ -235,6 +273,16 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  // A refused name is fixed in its field, so go there.
+  useEffect(() => {
+    if (nameError) nameRef.current?.focus();
+  }, [nameError]);
+
+  useEffect(() => {
     loadList();
     return () => {
       listAbort.current?.abort();
@@ -262,12 +310,15 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
    *  previous file (possibly a different format) do not carry over. */
   const resetSelection = () => {
     setError(null);
+    setNameError(null);
     setInclude(ALL_INCLUDED);
     dependentsMemo.current = null;
     setCascadeAnnouncement("");
     // A new file is dated around today again, with the adjuster closed. A
-    // pending read of the previous file's anchor is discarded.
-    anchorRead.current += 1;
+    // pending read of the previous file is discarded, and its group mode too.
+    readSeq.current += 1;
+    fileRead.current = null;
+    setBundle(null);
     setFileAnchor(null);
     setFileMembers(0);
     setIncludeMembers(false);
@@ -278,6 +329,21 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     setShiftTo(now);
   };
 
+  const startRead = (chosen: File): Promise<ImportFileInfo> => {
+    const readId = readSeq.current;
+    const read = readImportFile(chosen).then((info) => {
+      if (readSeq.current === readId) {
+        setFileAnchor(info.dateAnchor);
+        setFileMembers(info.members);
+        setBundle(info.bundle);
+        if (info.bundle) setCascadeAnnouncement(bundleAnnouncement(info.bundle));
+      }
+      return info;
+    });
+    fileRead.current = read;
+    return read;
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] ?? null;
     // Choosing a file wins over a sample still loading.
@@ -285,18 +351,12 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     setSampleLoad(null);
     setFile(selected);
     resetSelection();
-    // An over-limit file is refused on submit; never parse one just to look for an anchor.
-    if (selected && detectFormat(selected) === "JSON" && selected.size <= maxBytes) {
-      const readId = anchorRead.current;
-      void readDateAnchor(selected).then(({ anchor, members }) => {
-        if (anchorRead.current !== readId) return;
-        setFileAnchor(anchor);
-        setFileMembers(members);
-      });
-    }
+    // An over-limit file is refused on submit; never parse one just to look inside.
+    if (selected && detectFormat(selected) === "JSON" && selected.size <= maxBytes) void startRead(selected);
   };
 
   const selectSample = async (sample: SampleBoardSummary) => {
+    if (holding) return; // it would replace the file being imported
     abortSampleLoad();
     const ctrl = new AbortController();
     sampleAbort.current = ctrl;
@@ -369,18 +429,35 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     // that the server checks and names (`archive_too_large`); the native
     // JSON/CSV limit read from site-config does not apply to it.
     if (format !== "ZIP" && file.size > maxBytes) {
-      setError(`File is too large. Maximum size is ${formatImportLimit(maxBytes)}.`);
+      setError({ tone: "danger", text: `File is too large. Maximum size is ${formatImportLimit(maxBytes)}.` });
       return;
     }
 
     if (format === "Unknown") {
-      setError("Unsupported file format. Please upload a .json, .csv or .zip file.");
+      setError({ tone: "danger", text: "Unsupported file format. Please upload a .json, .csv or .zip file." });
       return;
     }
 
     setSubmitting(true);
     setError(null);
+    setNameError(null);
+    let group: BundleInfo | null = null;
     try {
+      if (format === "JSON" && !source) {
+        const readId = readSeq.current;
+        setReading(true);
+        try {
+          group = (await (fileRead.current ?? startRead(file))).bundle;
+        } finally {
+          if (mounted.current) setReading(false);
+        }
+        // Closed, or another file chosen, while the file was being read.
+        if (!mounted.current || readSeq.current !== readId) return;
+      }
+      if (group) {
+        await onImportGroup(file, name.trim() || undefined);
+        return;
+      }
       const chosen = optionsPayload(include, format === "CSV");
       const dates = datesPayload();
       const memberOption: ImportOptions | undefined = showMembers && includeMembers ? { import_members: true } : undefined;
@@ -394,25 +471,53 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
       else if (options) await onImport(file, name.trim() || undefined, options);
       else await onImport(file, name.trim() || undefined);
     } catch (err: unknown) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        "Import failed. Please check your file and try again.";
-      setError(detail);
+      if (group) {
+        showGroupError(err, group);
+        return;
+      }
+      const data = (err as { response?: { data?: { detail?: string; code?: string } } })?.response?.data;
+      if (data?.code === "group_bundle" && format === "JSON" && !source) {
+        // The browser could not read what the server could. The next submit
+        // goes to the group endpoint; nothing is sent again on its own.
+        const unread: BundleInfo = { groupName: null, boardNames: [] };
+        fileRead.current = Promise.resolve({ dateAnchor: null, members: 0, bundle: unread });
+        setBundle(unread);
+        setCascadeAnnouncement("");
+        setError({
+          tone: "warning",
+          text: "This file is a group export. Check the name below, then import it as a group.",
+        });
+        return;
+      }
+      setCascadeAnnouncement("");
+      setError({ tone: "danger", text: data?.detail ?? "Import failed. Please check your file and try again." });
     } finally {
       setSubmitting(false);
     }
   };
 
+  function showGroupError(err: unknown, { boardNames }: BundleInfo) {
+    const message = describeGroupImportError(err, { boardNames, limit: formatImportLimit(maxBytes) });
+    setCascadeAnnouncement("");
+    if (message?.field === "name") setNameError(message.text);
+    else setError(message);
+  }
+
   const format = file ? detectFormat(file) : null;
+  // A group import cannot be called back once it is sent, so the dialog holds still until it answers.
+  const importingGroup = submitting && bundle !== null;
+  // Between Import and the file read answering, it may still turn out to be a group, so hold still too.
+  const holding = importingGroup || reading;
   // A .zip carries a JSON export, so it takes the JSON options (#2897).
-  const showInclude = format === "JSON" || format === "CSV" || format === "ZIP";
+  // A group export is always imported whole (#2972).
+  const showInclude = bundle === null && (format === "JSON" || format === "CSV" || format === "ZIP");
   const isCsv = format === "CSV";
   // #1441: JSON files that list members; never CSV, never a sample.
   const showMembers = format === "JSON" && !source && fileMembers > 0;
   // The Dates controls appear only when the import would shift: a sample, or a
   // JSON file that carries its own date_anchor.
   const anchor = source?.date_anchor ?? fileAnchor;
-  const showDates = format === "JSON" && anchor !== null;
+  const showDates = bundle === null && format === "JSON" && anchor !== null;
   // `max` only constrains the native picker: a typed later day is refused here
   // (inline error, submit blocked) rather than sent for the server to 400.
   const targetInvalid = showDates && shiftDates && shiftTo !== "" && shiftTo > today;
@@ -466,8 +571,11 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
     <ModalWrapper
       open={true}
       onClose={onCancel}
-      title="Import Board"
-      subtitle="Upload a Visiban JSON or CSV export to create a new board. JSON also preserves full card history — movements and activity log."
+      dismissable={!holding}
+      title={bundle ? "Import Group" : "Import Board"}
+      subtitle={bundle
+        ? "Creates a new group with every board in the file."
+        : "Upload a Visiban JSON or CSV export to create a board, or a group export to create a group. JSON also preserves full card history."}
       maxWidth="max-w-[640px]"
       panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
       noPadding
@@ -486,6 +594,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
               onSelect={(sample) => void selectSample(sample)}
               onRetryList={loadList}
               focusRequest={focusRequest}
+              disabled={holding}
             />
           )}
 
@@ -522,14 +631,15 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
               type="button"
               id={fileButtonId}
               aria-labelledby={`${fileLabelId} ${fileButtonId}`}
-              className="block w-full border border-dashed border-line-strong rounded-lg p-4 text-center cursor-pointer hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="block w-full border border-dashed border-line-strong rounded-lg p-4 text-center cursor-pointer hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={holding}
               onClick={() => fileRef.current?.click()}
             >
               {file ? (
                 <span className="block text-sm">
                   <span className="block text-fg font-medium break-all">{file.name}</span>
                   <span className="block text-fg-tertiary text-xs mt-0.5">
-                    {formatFileSize(file.size)} &middot; {format}
+                    {formatFileSize(file.size)} &middot; {bundle ? "Group export" : format}
                   </span>
                 </span>
               ) : (
@@ -544,6 +654,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
               type="file"
               accept=".json,.csv,.zip"
               onChange={handleFileChange}
+              disabled={holding}
               className="hidden"
             />
           </div>}
@@ -553,13 +664,16 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
             <>
               <div className="flex gap-2.5 bg-surface-hover/50 border border-line-strong rounded-lg px-3 py-2.5 text-xs text-fg-secondary">
                 <span className="shrink-0 text-fg-tertiary mt-px" aria-hidden="true"><InfoIcon size={12} /></span>
-                <div>
+                {bundle ? <div>
+                  <p>A group export holds up to <strong className="text-fg">20 boards</strong>, <strong className="text-fg">5,000 cards</strong> on each board and <strong className="text-fg">50,000 rows</strong> in all, in a <strong className="text-fg">{formatImportLimit(maxBytes)}</strong> file.</p>
+                  <p><HelpLink topic="groups.export" variant="text" /></p>
+                </div> : <div>
                   <p>Imports are limited to <strong className="text-fg">5,000 cards</strong>, <strong className="text-fg">50 columns</strong>, <strong className="text-fg">100 swimlanes</strong>, and a <strong className="text-fg">{formatImportLimit(maxBytes)}</strong> file. A board with a long history can reach the 50,000-row limit (about 2,850 cards) or the file size limit first. For larger boards, split into smaller boards before importing.</p>
                   <p><HelpLink topic="board.import" variant="text" /></p>
-                </div>
+                </div>}
               </div>
 
-              {onSwitchToTrello && !submitting && (
+              {onSwitchToTrello && !submitting && !bundle && (
                 <p className="text-xs text-fg-tertiary">
                   Coming from Trello?{" "}
                   <button
@@ -577,21 +691,44 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
           {/* Optional name override */}
           <div>
             <label htmlFor={nameInputId} className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
-              Board name <span className="text-fg-muted normal-case">(optional override)</span>
+              {bundle ? "Group name" : "Board name"} <span className="text-fg-muted normal-case">(optional override)</span>
             </label>
             <input
+              ref={nameRef}
               id={nameInputId}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              // Not native `disabled`: Enter in this field starts the import, and a
+              // disabled field would drop focus out of the dialog.
+              readOnly={holding}
+              aria-disabled={holding || undefined}
+              aria-invalid={nameError !== null || undefined}
+              aria-describedby={nameErrorId}
+              onChange={(e) => { setName(e.target.value); setNameError(null); }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isImeComposing(e)) void handleSubmit(); // handleSubmit manages its own submitting/error state and never rejects
                 // Escape is owned by the escape stack (#1973): the sample-load handler (48) cancels a load,
                 // otherwise ModalWrapper (40) closes. An inline onCancel here would run it twice.
               }}
-              placeholder={'Leave blank for "Imported: <name from file>"'}
-              className="w-full bg-surface border border-line focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent text-fg-secondary rounded px-3 py-1.5 text-sm placeholder-fg-muted transition"
+              placeholder={`Leave blank for "Imported: ${bundle?.groupName ?? "<name from file>"}"`}
+              className={`w-full bg-surface border focus:outline-none focus:ring-2 text-fg-secondary rounded px-3 py-1.5 text-sm placeholder-fg-muted transition aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${
+                nameError ? "border-danger focus:ring-danger-emphasis" : "border-line focus:ring-primary-emphasis focus:border-transparent"
+              }`}
             />
+            {/* Always mounted, so a message never shifts the form (frontend/CLAUDE.md #1437). */}
+            <p id={nameErrorId} role="alert" className="text-xs text-danger mt-0.5 min-h-4">{nameError}</p>
           </div>
+
+          {/* A group export is imported whole: what is in it stands where Include would be (#2972). */}
+          {bundle && (
+            <div>
+              <p className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">In this file</p>
+              <div className="bg-sunken border border-line rounded-lg px-3 py-2.5 space-y-1">
+                <p className="text-sm text-fg break-words">{bundleTitle(bundle)}</p>
+                <p className="text-xs text-fg-tertiary">Creates a new top-level group that you own. Existing groups and boards are not changed.</p>
+                <p className="text-xs text-fg-tertiary">Members and files are not in the file. Add people to the group after the import.</p>
+              </div>
+            </div>
+          )}
 
           {/* What to import (#119) — only once a supported file is chosen. */}
           {showInclude && (
@@ -719,35 +856,48 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
             </fieldset>
           )}
 
-          {/* The one live region for the Cards cascade; the per-row
-              consequence slots are deliberately not live. */}
-          <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-            {cascadeAnnouncement}
-          </div>
+        </div>
 
-          {/* Error */}
-          <div role="alert" className={error ? "bg-danger/10 border border-danger/30 rounded-lg px-4 py-3" : "sr-only"}>
-            {error && <p className="text-danger-on-tint text-sm">{error}</p>}
-          </div>
+        {/* The one live region, between the scrolling body and the footer so an error is
+            never below the fold. The callout replaces the sr-only text: both would be
+            read twice. The per-row consequence slots are deliberately not live. */}
+        <div role="status" aria-live="polite" aria-atomic="true" className="shrink-0">
+          {error ? (
+            <div className="px-4 sm:px-6 py-3">
+              <div className={`border rounded-lg px-4 py-3 ${error.tone === "warning" ? "bg-warning/10 border-warning/30 text-warning-on-tint" : "bg-danger/10 border-danger/30 text-danger-on-tint"}`}>
+                <p className="text-sm break-words">{error.text}</p>
+                {error.note && <p className="text-xs mt-0.5">{error.note}</p>}
+              </div>
+            </div>
+          ) : importingGroup ? (
+            <p className="px-4 sm:px-6 py-3 text-xs text-fg-tertiary">
+              {`Importing ${bundle.boardNames.length > 0 ? plural(bundle.boardNames.length, "board", "boards") : "the group"}. Keep this page open; a large file can take a minute.`}
+            </p>
+          ) : (
+            <span className="sr-only">{cascadeAnnouncement}</span>
+          )}
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-line flex items-center justify-end gap-3">
+        <div className="px-6 py-4 border-t border-line flex flex-wrap items-center justify-end gap-3">
           <button
-            onClick={onCancel}
-            className="text-fg-secondary text-sm hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+            onClick={() => { if (!holding) onCancel(); }}
+            aria-disabled={holding || undefined}
+            className="text-fg-secondary text-sm hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
-            disabled={!file || submitting}
+            // A group import keeps the button focusable while it works; handleSubmit ignores a second press.
+            disabled={!file || (submitting && !bundle && !reading)}
+            aria-disabled={holding || undefined}
             aria-describedby={
               showInclude && !submitting ? (showDates ? "import-summary import-dates-hint" : "import-summary") : undefined
             }
-            className="bg-button-primary hover:bg-button-primary-hover disabled:opacity-40 disabled:cursor-not-allowed text-on-primary text-sm font-medium px-5 py-2 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="bg-button-primary hover:bg-button-primary-hover disabled:opacity-40 disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:cursor-not-allowed text-on-primary text-sm font-medium px-5 py-2 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            {submitting ? "Importing..." : "Import"}
+            {submitting ? "Importing..." : bundle ? "Import group" : "Import"}
           </button>
         </div>
     </ModalWrapper>

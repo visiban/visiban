@@ -109,6 +109,11 @@
             "frontendUrl": { "type": "string" },
             "siteDomain": { "type": "string" },
             "forceInsecureCookies": { "type": "boolean" },
+            "secureHstsSeconds": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "description": "SECURE_HSTS_SECONDS: max-age of the backend's Strict-Transport-Security header (#3347). null (default) keeps the backend default of 1 year; 0 sends no header."
+            },
             "mcpServerEnabled": {
               "description": "MCP_SERVER_ENABLED (#1835). true mounts the MCP server at /mcp; false (default) leaves the variable unset, so /mcp returns 404.",
               "type": "boolean"

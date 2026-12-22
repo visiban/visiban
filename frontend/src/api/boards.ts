@@ -91,9 +91,6 @@ export const resolveBoardJoinToken = async (token: string) =>
 export const joinBoard = async (token: string) =>
   client.post<BoardJoinResult>(`/api/v1/boards/join/${encodeURIComponent(safeJoinToken(token))}/`).then((r) => r.data);
 
-export const listBoards = () =>
-  client.get<{ results: Board[] }>("/api/v1/boards/").then((r) => r.data.results);
-
 /**
  * Live stale and blocked counts for the given boards (#3186), for Home. Boards the caller cannot
  * open are left out of the response. At most 200 ids (the server's cap).
@@ -103,16 +100,20 @@ export const getBoardAttentionCounts = (boardIds: number[]) =>
     .get<BoardAttentionCounts>("/api/v1/boards/attention-counts/", { params: { ids: boardIds.join(",") } })
     .then((r) => r.data);
 
-/** Every board the caller can see, walking all pages; for pickers that must not stop at page one (#2570). */
-export const listAllBoards = async () => {
+/** Walks every page of the board list (#2570, #3362): one page is 50 rows, so a single request
+ * silently drops the rest. */
+const walkBoards = async (filter: Record<string, string>) => {
   const boards: Board[] = [];
   for (let offset = 0; ; ) {
-    const { data } = await client.get<{ count: number; results: Board[] }>("/api/v1/boards/", { params: { offset, page_size: 200 } });
+    const { data } = await client.get<{ count: number; results: Board[] }>("/api/v1/boards/", { params: { ...filter, offset, page_size: 200 } });
     boards.push(...data.results);
     offset += data.results.length;
     if (data.results.length === 0 || offset >= (data.count ?? offset)) return boards;
   }
 };
+
+/** Every board the caller can see. */
+export const listAllBoards = () => walkBoards({});
 
 export const listBoardTemplates = () =>
   client.get<BoardTemplate[]>("/api/v1/boards/templates/").then((r) => r.data);
@@ -180,8 +181,7 @@ export const starBoard = (id: number) =>
 export const unstarBoard = (id: number) =>
   client.delete<Board>(`/api/v1/boards/${id}/star/`).then((r) => r.data);
 
-export const listStarredBoards = () =>
-  client.get<{ results: Board[] }>("/api/v1/boards/", { params: { starred: "true" } }).then((r) => r.data.results);
+export const listStarredBoards = () => walkBoards({ starred: "true" });
 
 // Columns
 export const createColumn = (boardId: number, data: { name: string; color?: string; wip_limit?: number; weight_limit?: number }) =>
@@ -510,13 +510,18 @@ export const createSwimlaneCustomFieldDefinition = (boardId: number, data: {
   number_decimals?: number | null;
   number_style?: NumberStyle;
   choice_colors?: Record<string, string>;
+  threshold_direction?: ThresholdDirection;
+  threshold_warn?: number | null;
+  threshold_alert?: number | null;
+  threshold_warn_days?: number | null;
+  threshold_alert_days?: number | null;
 }) =>
   client.post<SwimlaneCustomFieldDefinition>(`/api/v1/boards/${boardId}/swimlane-custom-fields/`, data).then((r) => r.data);
 
 export const updateSwimlaneCustomFieldDefinition = (
   boardId: number,
   fieldId: number,
-  data: Partial<Pick<SwimlaneCustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_row" | "is_admin_only" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "band_visibility">>
+  data: Partial<Pick<SwimlaneCustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_row" | "is_admin_only" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "band_visibility" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days">>
 ) =>
   client.patch<SwimlaneCustomFieldDefinition>(`/api/v1/boards/${boardId}/swimlane-custom-fields/${fieldId}/`, data).then((r) => r.data);
 

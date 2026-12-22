@@ -1,7 +1,7 @@
 """Stable machine-readable ``code`` values for board-import error bodies (#1903).
 
-Every error body from ``POST /boards/import/`` and ``POST /boards/import/trello/``
-is ``{"detail": <message>, "code": <code>}``. ``detail`` is prose for a person
+Every error body from ``POST /boards/import/``, ``POST /boards/import/trello/``
+and ``POST /groups/import/`` (#2972) is ``{"detail": <message>, "code": <code>}``. ``detail`` is prose for a person
 and may be reworded in any release; ``code`` is the contract a client branches
 on, so a value here is never renamed or removed (add new ones freely).
 
@@ -70,6 +70,14 @@ class ImportErrorCode:
     #: The archive's files would take the site past ``ATTACHMENT_MAX_BYTES_PER_INSTANCE``.
     INSTANCE_STORAGE_QUOTA_EXCEEDED = "instance_storage_quota_exceeded"
 
+    # Group bundles (#2972).
+    #: The single-board import was given a group export.
+    GROUP_BUNDLE = "group_bundle"
+    #: ``POST /groups/import/`` was given a file that is not a group export.
+    NOT_A_BUNDLE = "not_a_bundle"
+    #: The group export's ``bundle_version`` is one this server does not read.
+    UNSUPPORTED_BUNDLE_VERSION = "unsupported_bundle_version"
+
     ALL = (
         NO_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, INVALID_FILE, LIMIT_EXCEEDED,
         INVALID_OPTIONS, INVALID_NAME, INVALID_MODE, FILE_MISMATCH, INVALID_IMPORT,
@@ -77,6 +85,7 @@ class ImportErrorCode:
         ARCHIVE_COMPRESSION_RATIO, ARCHIVE_BOARD_JSON_TOO_LARGE, ARCHIVE_UNSAFE_ENTRY, ARCHIVE_CHECKSUM_MISMATCH,
         ARCHIVE_INVALID, ARCHIVE_FILE_REFUSED, IMPORT_BUSY, IMPORT_DAILY_LIMIT,
         BOARD_STORAGE_QUOTA_EXCEEDED, INSTANCE_STORAGE_QUOTA_EXCEEDED,
+        GROUP_BUNDLE, NOT_A_BUNDLE, UNSUPPORTED_BUNDLE_VERSION,
     )
 
 

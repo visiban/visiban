@@ -55,7 +55,7 @@ async function renderModal(overrides: { onImport?: Mock; onCancel?: Mock } = {})
   const onImport = overrides.onImport ?? vi.fn().mockResolvedValue(undefined)
   const onCancel = overrides.onCancel ?? vi.fn()
   const user = userEvent.setup()
-  render(<ImportBoardModal onImport={onImport} onCancel={onCancel} />)
+  render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={onCancel} />)
   // The heading renders while the list is still loading; wait for the cards too.
   await screen.findAllByRole('button', { name: /^Use this sample: / })
   return { user, onImport, onCancel }
@@ -395,7 +395,7 @@ describe('SampleGallery — loading and cancel', () => {
   it('unmounting aborts an in-flight sample request', async () => {
     mockFile.mockReturnValue(deferred<Blob>().promise)
     const user = userEvent.setup()
-    const { unmount } = render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    const { unmount } = render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
     await user.click(await screen.findByRole('button', { name: 'Use this sample: Sales Overlay' }))
     const signal = mockFile.mock.calls[0][1] as AbortSignal
     unmount()
@@ -437,7 +437,7 @@ describe('SampleGallery — errors', () => {
   it('shows a banner with Retry when the list is unavailable, and recovers on Retry', async () => {
     mockList.mockRejectedValueOnce(new Error('503'))
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
 
     expect(await screen.findByText('Samples aren’t available right now.')).toBeInTheDocument()
     expect(screen.getByText('You can still upload your own file below.')).toBeInTheDocument()
@@ -459,14 +459,14 @@ describe('SampleGallery — errors', () => {
 
   it('treats an empty list as unavailable rather than hiding the section', async () => {
     mockList.mockResolvedValue([])
-    render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
     expect(await screen.findByText('Samples aren’t available right now.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Start from a sample' })).toBeInTheDocument()
   })
 
   it('does not steal focus from a control the user already reached', async () => {
     mockList.mockRejectedValueOnce(new Error('503'))
-    render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
     const zone = screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })
     zone.focus()
     await screen.findByText('Samples aren’t available right now.')
@@ -475,7 +475,7 @@ describe('SampleGallery — errors', () => {
 
   it('aborts the list request on unmount', async () => {
     mockList.mockReturnValue(deferred<SampleBoardSummary[]>().promise)
-    const { unmount } = render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    const { unmount } = render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
     const signal = mockList.mock.calls[0][0] as AbortSignal
     expect(screen.getByText('Loading samples…')).toBeInTheDocument()
     unmount()

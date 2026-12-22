@@ -43,9 +43,15 @@ A third limit bounds how long one admitted request may run:
   and ``render`` before the ``with`` ends), so encoding counts against both
   the concurrency limit and the deadline. Past the deadline the request
   ends with a 503 ``analytics_timeout``, and the ``finally`` below gives the
-  slot back. That is the guarantee for a client that went away: under ASGI
-  a sync view learns of a disconnect only when it writes its response, so a
-  request whose client left still runs, but never longer than this bound.
+  slot back.
+
+A REST request whose client disconnects ends sooner (#2846):
+``visiban.client_disconnect`` sets the request's event, and every deadline
+check above reads it first and raises ``AnalyticsAbandoned``. It is
+cooperative, so a statement already running finishes (or meets its
+``statement_timeout``) before the next check. The time limit stays the
+guarantee: a request with no such event (an MCP tool, the test client, a
+server that delivers no disconnect) has that bound alone.
 
 The limits are per process: the counters are module globals, so an instance
 runs up to ``ANALYTICS_MAX_CONCURRENT`` replays in each server process of
@@ -79,6 +85,8 @@ from django.db import OperationalError, connection
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
+from visiban.client_disconnect import disconnect_signal
+
 logger = logging.getLogger(__name__)
 
 # Requests one user may have running or waiting at once. Two fits the web
@@ -93,6 +101,9 @@ MAX_WAITERS = 4
 # never wait.
 REST_WAIT_SECONDS = 8.0
 RETRY_AFTER_SECONDS = 10
+# How often a waiting request looks whether its client has gone. The event is
+# set on the event loop, which must not take ``_cond`` to wake the waiter.
+WAIT_DISCONNECT_POLL_SECONDS = 0.5
 # The ceiling on streamed rows, as a multiple of ANALYTICS_MAX_MOVEMENTS. A
 # streamed row is folded into its card's placement and dropped, so it costs
 # CPU time and no lasting memory; the ceiling exists only so a runaway pass
@@ -226,21 +237,37 @@ class AnalyticsTimedOut(APIException):
         return {"code": ANALYTICS_TIMEOUT_CODE, "detail": ANALYTICS_TIMEOUT_DETAIL}
 
 
+class AnalyticsAbandoned(APIException):
+    """The client disconnected, so the request was stopped.
+
+    Nobody receives this answer. It is an ``APIException`` so the view ends
+    the way any refusal does, and 499 (nginx's "client closed request")
+    rather than a 5xx so it is not logged as a server error.
+    """
+
+    status_code = 499
+    default_detail = "The client closed the connection."
+    default_code = "client_disconnected"
+
+
 class Ticket:
     """One request's movement budget and deadline, shared by every load it runs.
 
     ``movements`` counts held rows against ``budget``; ``streamed`` counts
     rows a pass folds and drops, against ``budget * STREAMED_ROWS_MULTIPLE``.
     ``deadline`` is a ``time.monotonic()`` instant; every ticket has one.
+    ``gone`` is the request's client-disconnect event, or ``None`` when nothing
+    can signal it, which leaves the deadline as the only bound.
     """
 
-    __slots__ = ("budget", "movements", "streamed", "deadline", "_until_check")
+    __slots__ = ("budget", "movements", "streamed", "deadline", "gone", "_until_check")
 
-    def __init__(self, budget, deadline):
+    def __init__(self, budget, deadline, gone=None):
         self.budget = budget
         self.movements = 0
         self.streamed = 0
         self.deadline = deadline
+        self.gone = gone
         self._until_check = DEADLINE_CHECK_ROWS
 
     def remaining(self):
@@ -248,7 +275,9 @@ class Ticket:
         return self.deadline - time.monotonic()
 
     def check_deadline(self):
-        """Raise ``AnalyticsTimedOut`` once the deadline has passed."""
+        """Raise once the client has gone (``AnalyticsAbandoned``) or the deadline has passed (``AnalyticsTimedOut``)."""
+        if self.gone is not None and self.gone.is_set():
+            raise AnalyticsAbandoned()
         if self.remaining() <= 0:
             raise AnalyticsTimedOut()
 
@@ -289,7 +318,7 @@ def active_ticket():
 
 
 def check_deadline():
-    """Raise ``AnalyticsTimedOut`` once the running request's deadline has passed.
+    """Raise once the running request's deadline has passed or its client has gone.
 
     For the CPU work between queries (replay, aggregation, payload building),
     which neither the query wrapper nor the row loops see. Called at section
@@ -331,8 +360,14 @@ def _user_key(user):
     return user.pk
 
 
-def _admit(key, wait):
-    """Take a slot for ``key``; ``False`` when refused. Caller holds no lock."""
+def _admit(key, wait, gone=None):
+    """Take a slot for ``key``; ``False`` when refused. Caller holds no lock.
+
+    ``gone`` is the request's client-disconnect event, if it has one: a request
+    whose client leaves while it waits raises ``AnalyticsAbandoned``. It is read
+    only while no slot is free, so a waiter woken for a free slot always takes
+    it, and then passes the wake-up on through ``_release``.
+    """
     global _running, _waiting
     limit = settings.ANALYTICS_MAX_CONCURRENT
     with _cond:
@@ -344,7 +379,7 @@ def _admit(key, wait):
             _in_flight[key] = _in_flight.get(key, 0) + 1
             _waiting += 1
             # Every way out of the wait that does not take the slot (a time
-            # out, or an exception from the test seam or from the wait
+            # out, a client that left, or an exception from the test seam or from the wait
             # itself) gives the user's in-flight count back.
             admitted = False
             try:
@@ -355,6 +390,10 @@ def _admit(key, wait):
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         return False
+                    if gone is not None:
+                        if gone.is_set():
+                            raise AnalyticsAbandoned()
+                        remaining = min(remaining, WAIT_DISCONNECT_POLL_SECONDS)
                     _cond.wait(remaining)
                 admitted = True
             finally:
@@ -498,11 +537,12 @@ class _DeadlineWrapper:
 
 
 def _log(user_id, board_id, endpoint, movements, streamed, started, outcome):
-    # A refusal or a failure is a WARNING so it can be alerted on (#2780). "error"
+    # A refusal or a failure is a WARNING so it can be alerted on (#2780).
+    # "disconnected" is neither: people close pages. "error"
     # is WARNING, not ERROR: whatever raised is logged (with its traceback) by its
     # own handler, and a second ERROR for one request would double the alert.
     logger.log(
-        logging.INFO if outcome == "ok" else logging.WARNING,
+        logging.INFO if outcome in ("ok", "disconnected") else logging.WARNING,
         "analytics.replay user_id=%d board_id=%d endpoint=%s movements=%d streamed=%d duration_ms=%d outcome=%s",
         user_id, board_id, endpoint, movements, streamed, int((time.monotonic() - started) * 1000), outcome,
     )
@@ -518,12 +558,19 @@ def analytics_slot(user, *, board_id, endpoint, wait=False):
     ``wait=False`` and are refused at once. The slot is taken and released
     in the thread that runs the replay. Once admitted, the request runs at
     most ``ANALYTICS_MAX_SECONDS`` and is otherwise stopped with
-    ``AnalyticsTimedOut``.
+    ``AnalyticsTimedOut``; one whose client disconnects, waiting or running,
+    is stopped with ``AnalyticsAbandoned``.
     """
     key = _user_key(user)
     started = time.monotonic()
     previous = active_ticket()
-    if not _admit(key, wait):
+    gone = disconnect_signal()
+    try:
+        admitted = _admit(key, wait, gone)
+    except AnalyticsAbandoned:
+        _log(key, board_id, endpoint, 0, 0, started, "disconnected")
+        raise
+    if not admitted:
         _log(key, board_id, endpoint, 0, 0, started, "busy")
         raise AnalyticsBusy()
     ticket = None
@@ -537,7 +584,7 @@ def analytics_slot(user, *, board_id, endpoint, wait=False):
     # the ``try``, and ``restore`` runs in a ``try`` of its own whose
     # ``finally`` gives the slot back; its error still propagates.
     try:
-        ticket = Ticket(movement_budget(), _deadline())
+        ticket = Ticket(movement_budget(), _deadline(), gone)
         _local.ticket = ticket
         wrapper = _DeadlineWrapper(ticket)
         with connection.execute_wrapper(wrapper):
@@ -557,6 +604,9 @@ def analytics_slot(user, *, board_id, endpoint, wait=False):
         raise
     except AnalyticsTimedOut:
         outcome = "timeout"
+        raise
+    except AnalyticsAbandoned:
+        outcome = "disconnected"
         raise
     finally:
         try:

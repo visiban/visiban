@@ -59,25 +59,11 @@ test.describe('board toolbar row (#2926)', () => {
     expect(Math.abs((await centre(chips)) - (await centre(filters)))).toBeLessThanOrEqual(4)
     await expect(controls.getByRole('button', { name: 'Lanes', exact: true })).toBeVisible()
     await expect(controls.getByTestId('board-count')).toContainText(`${CARDS.length} cards`)
-    await expect(controls.getByRole('button', { name: 'Add column', exact: true })).toBeVisible()
+    // #3336: adding a column is in Board actions, never in the toolbar.
+    await expect(controls.getByRole('button', { name: 'Add column' })).toHaveCount(0)
     // Nothing scrolls sideways inside the row.
     expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
-
-  // #3025 (owner, 2026-12-11): when the end slot wraps to a second line, "+ Column" sits at that line's right end, under View.
-  for (const width of [1280, 1440]) {
-    test(`${width}px with a filter active: "+ Column" is at the right end of the toolbar row`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 })
-      await openBoard(page, BOARD_FULL.columns, '?f_priorities=medium&f_search=card')
-      const controls = page.getByTestId('board-controls')
-      const add = controls.getByTestId('toolbar-add-column')
-      await expect(add).toBeVisible()
-      const a = await box(add)
-      const row = await box(controls)
-      // Wrapped to the second line or not, the button's right edge is the toolbar row's right end.
-      expect(a.x + a.width).toBeGreaterThan(row.x + row.width - 24)
-    })
-  }
 
   test('390px: the toolbar never scrolls the page sideways (#2763)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 })

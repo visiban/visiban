@@ -1,11 +1,12 @@
 """The dimension matrix read endpoint (#2652)."""
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 import jsonschema
 
 from django.db import connection
 from django.http import QueryDict
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from drf_spectacular.generators import SchemaGenerator
@@ -201,6 +202,30 @@ class DimensionMatrixShapeTests(_Base):
         groups = {g["key"]: g for g in resp.data["groups"]}
         self.assertEqual(groups[self.todo.pk]["total"], 2)
         self.assertEqual(groups[self.todo.pk]["not_ready"], 1)
+
+
+class DimensionMatrixInstanceTimezoneTests(_Base):
+    """A plan is overdue on the instance's date, not the UTC one (#3419)."""
+
+    def attention(self, zone, instant, target):
+        with override_settings(INSTANCE_TIMEZONE=zone), patch(
+            "django.utils.timezone.now", return_value=datetime.fromisoformat(instant)
+        ):
+            card = self.card("A")
+            CardDimensionPlan.objects.create(card=card, field_definition=self.sec, target_date=target)
+            resp = self.get()
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data["rows"][0]["needs_attention"]
+
+    def test_west_of_utc_target_is_not_passed_until_the_local_day_ends(self):
+        self.assertEqual(
+            self.attention("America/Los_Angeles", "2026-12-22T02:00:00+00:00", date(2026, 12, 21)), 0
+        )
+
+    def test_east_of_utc_target_is_passed_when_the_local_day_has_ended(self):
+        self.assertEqual(
+            self.attention("Pacific/Auckland", "2026-12-21T23:00:00+00:00", date(2026, 12, 21)), 1
+        )
 
 
 class DimensionMatrixFilterTests(_Base):

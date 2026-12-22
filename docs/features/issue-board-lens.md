@@ -51,7 +51,7 @@ backend:
     gitLensEnabled: true
 ```
 
-Pass the values file on every install and upgrade (`helm upgrade --install visiban helm/visiban -f my-values.yaml`). Chart versions before 0.8.0 reject this key.
+Pass the values file on every install and upgrade (`helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml`). Chart versions before 0.8.0 reject this key.
 
 The chart renders `GIT_LENS_ENABLED=true` on every backend pod. Turning it on adds the `git_lens` tables, so the backend pod's `migrate` init container applies them on rollout.
 
@@ -101,7 +101,7 @@ Drag the thin edge between a column and its neighbor to widen or narrow it, or d
 
 A new lens defaults to **Pipeline**: it derives a Backlog → To Do → Doing → Review → Done workflow from repository state, rather than from status labels. Pipeline is the most useful view; Status labels degrades to a plain open/closed split for repositories with no `status::`-style labels.
 
-Change the column dimension in **Settings → Lens → Columns**:
+Change the column dimension with the **Columns** dropdown in the toolbar on the **Lens** tab (a board admin sets the saved default under **Board settings → Issue lens**):
 
 | Option | What becomes a column |
 |---|---|
@@ -131,7 +131,7 @@ Each card shows the branch name or MR that placed it there, so you see the evide
 
 By default, swimlanes group issues by **milestone**. Issues with no milestone appear in an **Ungrouped** swimlane at the bottom.
 
-Change the swimlane dimension in **Settings → Lens → Swimlanes**:
+Change the swimlane dimension with the **Swimlanes** dropdown in the toolbar on the **Lens** tab (a board admin sets the saved default under **Board settings → Issue lens**):
 
 | Option | What becomes a swimlane |
 |---|---|

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { formatRelativeTime } from "../../utils/date";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { formatShortcut } from "../../utils/platform";
 import ActiveMark from "../Common/ActiveMark";
 import { HistoryIcon } from "./toolbarIcons";
@@ -106,6 +107,7 @@ export default function BoardActivityDrawer({
   feed, onClose, onOpenHistory, tab: drawerTab = "recent", onTabChange, archivedContent,
   historyStatus = "ready", onRetryHistory, truncated = false, now = Date.now, onRestoreBoardOrder,
 }: Props) {
+  useSharedMinuteClock(); // keeps the relative times below ticking (#3375)
   const tabRefs = useRef<Record<DrawerTab, HTMLButtonElement | null>>({ recent: null, archived: null });
   // Roving tabindex + arrow keys: a real ARIA tabs widget (frontend/CLAUDE.md § active state).
   const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {

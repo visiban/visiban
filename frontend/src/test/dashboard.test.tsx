@@ -32,7 +32,7 @@ vi.mock('../api/boards', () => ({
   // The import modal fetches the sample list on open (#1452); empty = gallery unavailable.
   listSampleBoards: vi.fn().mockResolvedValue([]),
   getSampleBoardFile: vi.fn(),
-  listBoards: vi.fn(),
+  listAllBoards: vi.fn(),
   createBoard: vi.fn(),
   deleteBoard: vi.fn(),
   importBoard: vi.fn(),
@@ -65,14 +65,14 @@ vi.mock('../api/auth', () => ({
   getSiteConfig: vi.fn().mockResolvedValue({}),
 }))
 
-import { listBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport } from '../api/boards'
+import { listAllBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport } from '../api/boards'
 import { listAllGroups, createGroup } from '../api/groups'
 import { getPageActions } from '../utils/pageActions'
 import type { TrelloImportPreview } from '../types'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { findFilledAlert } from './findAlert'
 
-const mockListBoards = listBoards as ReturnType<typeof vi.fn>
+const mockListBoards = listAllBoards as ReturnType<typeof vi.fn>
 const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockDeleteBoard = deleteBoard as ReturnType<typeof vi.fn>
 const mockCreateBoard = createBoard as ReturnType<typeof vi.fn>
@@ -163,7 +163,7 @@ describe('Dashboard', () => {
 
   it.each([
     ['listAllGroups rejects, boards ok (empty)', false],
-    ['listBoards rejects, groups ok (empty)', true],
+    ['listAllBoards rejects, groups ok (empty)', true],
   ])('partial failure (%s): error + Retry show and no empty state masquerades as no data', async (_label, boardsFail) => {
     if (boardsFail) {
       mockListBoards.mockRejectedValueOnce(new Error('x'))

@@ -7,6 +7,7 @@ import MenuNotch from "./MenuNotch";
 import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import {
   HEALTH_STATUS_DESCRIPTIONS, HEALTH_STATUS_LABELS, HEALTH_STATUS_TEXT, HEALTH_STATUS_VALUES,
   NO_STATUS_LABEL, type HealthDisplayValue, type HealthStatus,
@@ -220,6 +221,7 @@ export default function HealthStatusPopover({
   health_status_changed_at, health_status_changed_by, health_status_note, health_status_origin,
   auto = null, onRecompute,
 }: HealthStatusPopoverProps) {
+  useSharedMinuteClock(); // the set line and the history times keep ticking (#3375)
   const fields: HealthFields = { health_status, effective_health_status, health_status_source, health_status_origin };
   const mode = requestedMode;
   const detailed = mode === "detailed";

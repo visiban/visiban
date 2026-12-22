@@ -2814,7 +2814,17 @@ describe('GroupDetail — navigation (#1374)', () => {
   it('names the tab after the loaded group (#3382)', async () => {
     renderGroupDetail()
     await screen.findByText('New board')
-    expect(document.title).toBe('Engineering – Visiban')
+    await waitFor(() => expect(document.title).toBe('Engineering – Visiban'))
+  })
+
+  it('Escape on the closed Section picker does not leave the page (#3456)', async () => {
+    setupAdmin()
+    renderGroupDetail()
+    await openGroupSettings()
+    const picker = await screen.findByRole('combobox', { name: 'Section' })
+    picker.focus()
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it.each([404, 403])('shows the unavailable page instead of redirecting when the group fails to load with %i (#2041)', async (status) => {
@@ -2900,7 +2910,7 @@ describe('GroupDetail — navigation (#1374)', () => {
       setupAdmin()
       render(<Harness />)
       await screen.findByText('New board')
-      expect(document.title).toBe('Engineering – Visiban')
+      await waitFor(() => expect(document.title).toBe('Engineering – Visiban'))
       mockGetGroup.mockImplementation(() => new Promise(() => {}))
       fireEvent.click(screen.getByText('go-to-2'))
       await waitFor(() => expect(document.title).toBe('Group – Visiban'))

@@ -66,11 +66,11 @@ test.describe('board view', () => {
     await expect(page.getByText('New task').first()).toBeVisible({ timeout: 5_000 })
   })
 
-  test('an admin adds columns from the toolbar "+ Column" and the column menu with the keyboard (#3025)', async ({ page }) => {
-    // A blank-template-style board: exactly one column.
-    const one = { ...BOARD_FULL, columns: [COLUMN_TODO], cards: [] }
+  test('an admin adds three columns in one dialog session, then from Board actions, the column menu and ⌘K, by keyboard (#3336)', async ({ page }) => {
+    // A blank board: no columns yet.
+    const one = { ...BOARD_FULL, columns: [], cards: [] }
     await routeBoard(page, one)
-    let server = [COLUMN_TODO]
+    let server: (typeof COLUMN_TODO)[] = []
     let nextId = 50
     await page.route(`**/api/v1/boards/${one.id}/columns/`, async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
@@ -89,28 +89,75 @@ test.describe('board view', () => {
       (await page.getByRole('button', { name: /^Actions for column / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace(/^Actions for column "|"$/g, ''))))
 
     await page.goto(`/boards/${one.id}`)
-    await expect.poll(names).toEqual([COLUMN_TODO.name])
-    // The toolbar's "+ Column" (tier 2, after View), from the keyboard: it appends.
-    const add = page.getByTestId('board-controls').getByRole('button', { name: 'Add column', exact: true })
-    await expect(add).toBeVisible()
-    await add.focus()
-    await page.keyboard.press('Enter')
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
-    await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
-    await expect(dialog).toBeHidden()
-    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Review'])
+    const dialog = page.getByRole('dialog', { name: 'Add Column' })
+    const name = dialog.getByPlaceholder('e.g. In Progress')
+    const note = dialog.getByTestId('intake-takeover-note')
+    const addAnother = async (value: string) => {
+      await name.fill(value)
+      // Tab to the button from Name, as a keyboard user does.
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Tab')
+        if (await dialog.getByRole('button', { name: 'Add and add another' }).evaluate((el) => el === document.activeElement)) break
+      }
+      await page.keyboard.press('Enter')
+      await expect(dialog.getByRole('status')).toContainText(`Added “${value}”.`)
+      await expect(name).toHaveValue('')
+      await expect(name).toBeFocused()
+    }
 
-    // The kebab is revealed on hover/focus; focus it and open it from the keyboard.
-    await page.getByRole('button', { name: `Actions for column "${COLUMN_TODO.name}"` }).focus()
+    await page.getByRole('button', { name: '+ Add column' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(note).toBeVisible()
+    await addAnother('Backlog')
+    // A not-done column exists now, so the next one is not the intake.
+    await expect(note).toHaveCount(0)
+    await addAnother('Doing')
+    await name.fill('Done')
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeHidden()
+    await expect.poll(names).toEqual(['Backlog', 'Doing', 'Done'])
+    // The empty-state button that opened it is gone: focus goes to the board, not <body>.
+    await expect(page.getByRole('region', { name: 'Board', exact: true })).toBeFocused()
+
+    // No toolbar button (#3336); Board actions appends.
+    await expect(page.getByTestId('toolbar-add-column')).toHaveCount(0)
+    const actions = page.getByRole('banner').getByRole('button', { name: 'Board actions', exact: true })
+    await actions.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitem', { name: 'Add column…' }).focus()
+    await page.keyboard.press('Enter')
+    await name.fill('Released')
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeHidden()
+    await expect(actions).toBeFocused()
+    await expect.poll(names).toEqual(['Backlog', 'Doing', 'Done', 'Released'])
+
+    // Insert column right, twice in one session: the columns land in the order entered. The kebab is revealed on
+    // hover/focus; focus it and open it from the keyboard.
+    await page.getByRole('button', { name: 'Actions for column "Backlog"' }).focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Insert column right' }).click()
-    await dialog.getByPlaceholder('e.g. In Progress').fill('Doing')
-    await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
+    await addAnother('Ready')
+    await addAnother('Review')
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect.poll(names).toEqual(['Backlog', 'Ready', 'Review', 'Doing', 'Done', 'Released'])
+
+    // Typed into the combobox once it is there: keys sent before the palette has mounted are lost.
+    const runCommand = async (label: string) => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByRole('combobox', { name: 'Command palette search' }).fill(label)
+      await expect(page.getByRole('option', { name: `${label}…` })).toBeVisible()
+      await page.keyboard.press('Enter')
+    }
+    await runCommand('Add column')
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    // Inserted right of "To Do", ahead of "Review".
-    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Doing', 'Review'])
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)
+    await runCommand('Add swimlane')
+    await expect(page.getByRole('dialog', { name: 'Add Swimlane' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)
   })
 
   // #1990: the last header separator (the one before the right gutter) resizes the last column too.

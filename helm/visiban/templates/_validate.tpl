@@ -37,6 +37,16 @@ manage the Secret in that case and cannot inspect its contents.
 {{- fail "\n\nVisiban: backend.email.host is set but backend.email.fromAddress is empty or still points at example.com.\nVisiban refuses to send mail from a placeholder sender — it fails SPF/DMARC and silently breaks password resets.\n\nSet a real sender:\n    --set backend.email.fromAddress=noreply@yourdomain.com\n\nOr leave backend.email.host empty and configure email after install in Admin -> Settings -> Email.\n" -}}
 {{- end }}
 {{- end }}
+{{- /* values.schema.json cannot compare two values, so the HPA bounds are checked here (#1466). */}}
+{{- $hpa := .Values.backendAutoscaling | default dict }}
+{{- if $hpa.enabled }}
+{{- $min := int ($hpa.minReplicas | default 2) }}
+{{- $max := int ($hpa.maxReplicas | default 5) }}
+{{- if gt $min $max }}
+{{- fail (printf "\n\nVisiban: backendAutoscaling.minReplicas (%d) is greater than backendAutoscaling.maxReplicas (%d).\nKubernetes rejects such a HorizontalPodAutoscaler at apply time. Set both, for example:\n    --set backendAutoscaling.minReplicas=2 --set backendAutoscaling.maxReplicas=5\n" $min $max) -}}
+{{- end }}
+{{- end }}
+
 {{- if and .Values.backend.email.useTls .Values.backend.email.useSsl }}
 {{- fail "\n\nVisiban: backend.email.useTls and backend.email.useSsl cannot both be true.\nUse STARTTLS on port 587 (useTls), or implicit SSL on port 465 (useSsl).\n" -}}
 {{- end }}
