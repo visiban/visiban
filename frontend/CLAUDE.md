@@ -249,7 +249,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Rich text editor** — `RichTextEditor` is the only editor; view mode uses `react-markdown`, never `dangerouslySetInnerHTML`. → `frontend/ui-conventions/card-detail.md`
 - **Swapping the open card (#449)** — Open a different card from `CardDetail` only via the `visiban:open-card` event. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet placement (#1914)** — Card detail sheet placement rules, including peek suppression while the sheet is open. → `frontend/ui-conventions/card-detail.md`
-- **Waiting until on a block (#1842)** — One optional date in the block form; the banner is neutral until it comes. Decide with `isWaiting()`, never `blocked_until != null`. → `frontend/ui-conventions/card-detail.md`
+- **Waiting until on a block (#1842)** — `isWaiting()`. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet: Dock to edge toggle (#1915)** — A user's Dock to edge pin goes into the pure placement function and ranks below full screen. → `frontend/ui-conventions/card-detail.md`
 - **Card tab sections, section chips and Time per stage (#2905)** — About open by default, open set kept per user (#3175); headings are disclosures; chips only when content overflows; empty Connected hidden for readers; Time per stage in Progress. → `frontend/ui-conventions/card-detail.md`
 - **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
@@ -314,7 +314,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 
 - **Admin table row overflow menu (#1291)** — Fold low-frequency admin table row actions into a row overflow menu before the cell overflows. → `frontend/ui-conventions/controls-and-settings.md`
 - **Feature parity between self-service and admin-initiated equivalents** — Self-service and admin-initiated equivalents share one component and copy (e.g. `EmailInviteForm`). → `frontend/ui-conventions/controls-and-settings.md`
-- **Maintenance schedule form (#1128)** — Date/time pairs wrap by own width; half-filled end refused; Cancel schedule on a started window is the turn-off confirm. → `frontend/ui-conventions/controls-and-settings.md`
+- **Maintenance schedule form (#1128)** — Pairs wrap. → `frontend/ui-conventions/controls-and-settings.md`
 - **Links (#3066)** — No `link` color; `text-info` plus underline. → `frontend/ui-conventions/controls-and-settings.md`
 - **Color swatch pickers** — Any row of color swatches uses the shared `ColorSwatchPicker`; never hand-roll swatch buttons. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`
