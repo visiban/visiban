@@ -31,12 +31,16 @@ runs as the author of the fixture card, comment, checklist item, and attachment,
 and as the actor of the fixture group move that the undo route reverses
 (``rbac_matrix.assign_ownership``), so the role gate is what is measured.
 
+A second axis swaps each child id for one belonging to another board or group,
+which must be a 404 that changes nothing. A 5xx from any request fails the run.
+
 Adding a route: the failing test names it. Add an ``EXPECTED`` entry from the
 route's documented minimum role (``docs/features/rbac/roles.md``,
 ``docs/api/``), never from what the route happens to return today. If the route
 has a path parameter ``MatrixWorld`` cannot fill, give it a fixture row.
 """
 
+from django.db.models import Model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -60,9 +64,11 @@ from boards.models import (
 )
 from boards.tests.conftest import _denied_write_counts
 from boards.tests.rbac_matrix import (
+    BOARD_ADMIN,
     NON_MEMBER,
     POLICIES,
     PRINCIPALS,
+    SITE_ADMIN,
     SKIP_PREFIX,
     MatrixWorld,
     assign_ownership,
@@ -86,6 +92,29 @@ _EXTRA_AUDITED = (
 BODIES = {
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/needed/"): {"needed_at_column": None},
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): {"next_action": "ship it"},
+}
+
+_CARD = "/api/v1/boards/{board_pk}/cards/{id}/"
+
+# The foreign-id axis needs the handler to reach its lookup, so routes that
+# validate the body first get a valid one (built from this board's rows).
+SCOPING_BODIES = {
+    ("POST", _CARD + "block/"): lambda world: {"reason": "waiting"},
+    ("PUT", _CARD + "block/category/"): lambda world: {"category": "internal"},
+    ("POST", _CARD + "move/"): lambda world: {
+        "column_id": world.column2.pk, "swimlane_id": world.swimlane.pk, "position": 0,
+    },
+    ("POST", _CARD + "parent/"): lambda world: {"parent_id": world.card.pk},
+    ("PUT", "/api/v1/boards/{board_pk}/columns/{id}/configuration/"): lambda world: {
+        "column": {"name": "Renamed"},
+    },
+}
+
+# Routes whose card id must name another fixture card to be addressable: the
+# fixture card has no parent to unlink, and cannot be linked under itself.
+SCOPING_RESOURCES = {
+    ("DELETE", _CARD + "parent/"): {"id": "child_card"},
+    ("POST", _CARD + "parent/"): {"id": "related_card"},
 }
 
 # (method, path template) -> policy name from ``rbac_matrix.POLICIES`` or
@@ -239,9 +268,13 @@ def _is_denied(principal, status_code):
 # turns it on to measure the role gate (#863).
 @override_settings(WEBHOOKS_ENABLED=True, DEMO_MODE=False)
 class RbacMatrixTests(TestCase):
+    maxDiff = None
+
     @classmethod
     def setUpTestData(cls):
         cls.world = MatrixWorld()
+        # Another board and group that the board_admin principal has no role on.
+        cls.foreign = MatrixWorld(prefix="other", principals=False)
 
     def test_every_write_route_has_an_expected_outcome(self):
         routes = set(enumerate_write_routes())
@@ -290,7 +323,8 @@ class RbacMatrixTests(TestCase):
             admitted = POLICIES[policy]
             for principal in PRINCIPALS:
                 exercised += 1
-                client = APIClient()
+                # A crashed handler answers 500 here, and is reported below.
+                client = APIClient(raise_request_exception=False)
 
                 def request():
                     # A real session, not force_authenticate: some routes
@@ -302,6 +336,8 @@ class RbacMatrixTests(TestCase):
                     return response.status_code, before, _denied_write_counts(_EXTRA_AUDITED)
 
                 status_code, before, after = run_rolled_back(request)
+                if status_code >= 500:
+                    mismatches.append(f"{method} {path} as {principal}: server error {status_code}")
                 denied = _is_denied(principal, status_code)
                 if denied == (principal in admitted):
                     mismatches.append(
@@ -315,3 +351,71 @@ class RbacMatrixTests(TestCase):
                     )
         self.assertGreater(exercised, 700, "matrix exercised too few requests")
         self.assertEqual(mismatches, [], "role x endpoint mismatches:")
+
+    def _send_as(self, principal, method, url, body):
+        """Send one rolled-back request; return ``(status, before, after)``."""
+        user = self.world.users[principal]
+        client = APIClient(raise_request_exception=False)
+
+        def request():
+            client.force_login(user)
+            for world in (self.world, self.foreign):
+                assign_ownership(world, user)
+                SavedFilter.objects.filter(pk=world.saved_filter.pk).update(user=user)
+            before = self._state()
+            response = getattr(client, method.lower())(url, body, format="json")
+            return response.status_code, before, self._state()
+
+        return run_rolled_back(request)
+
+    def _state(self):
+        """Row counts, plus every column of each foreign fixture row."""
+        rows = {
+            name: type(row).objects.filter(pk=row.pk).values().first()
+            for name, row in vars(self.foreign).items()
+            if isinstance(row, Model)
+        }
+        return {**_denied_write_counts(_EXTRA_AUDITED), **rows}
+
+    def test_child_id_from_another_board_or_group_is_refused(self):
+        """A child id from elsewhere under this URL is a 404 and changes nothing.
+
+        Run as the admin of this board and group, and as a site admin, who may
+        open both: the URL still has to match. Each route is also sent with its
+        own ids, which must not be a 404, so a route that answers 404 to
+        everything cannot pass.
+        """
+        mismatches = []
+        exercised = 0
+        for (method, path), policy in sorted(EXPECTED.items()):
+            children = self.world.child_params(path)
+            if not children or policy.startswith(SKIP_PREFIX):
+                continue
+            route = (method, path)
+            build = SCOPING_BODIES.get(route)
+            body = build(self.world) if build else BODIES.get(route, {})
+            as_resource = SCOPING_RESOURCES.get(route)
+            # Each child id swapped alone, then all of them together.
+            swaps = [(name,) for name in children]
+            if len(children) > 1:
+                swaps.append(tuple(children))
+            for principal in (BOARD_ADMIN, SITE_ADMIN):
+                if principal not in POLICIES[policy]:
+                    continue
+                own_url = self.world.resolve_url(path, as_resource=as_resource)
+                self.assertIsNotNone(own_url, f"{method} {path} has no fixture")
+                own, _, _ = self._send_as(principal, method, own_url, body)
+                if own == 404 or own >= 500:
+                    mismatches.append(f"{method} {path} as {principal}: own ids got {own}")
+                for swap in swaps:
+                    exercised += 1
+                    url = self.world.resolve_url(path, self.foreign, swap, as_resource=as_resource)
+                    status_code, before, after = self._send_as(principal, method, url, body)
+                    case = f"{method} {path} as {principal}, foreign {swap}"
+                    if status_code != 404:
+                        mismatches.append(f"{case}: got {status_code}")
+                    if before != after:
+                        changed = [k for k in before if before[k] != after[k]]
+                        mismatches.append(f"{case}: rows changed {changed}")
+        self.assertGreater(exercised, 100, "foreign-id axis exercised too few requests")
+        self.assertEqual(mismatches, [], "ids from another board or group:")
