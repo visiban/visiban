@@ -57,7 +57,7 @@ interface Props<T extends string> {
    * instead of an anchored menu (#2552, the planned-children Needed field). Same listbox, keys and focus.
    */
   phoneSheet?: boolean;
-  /** The phone sheet's accessible name (the field's label, e.g. "Needed"); falls back to `ariaLabel`. Does not rename the trigger. */
+  /** Names the listbox at every width, and the phone sheet's dialog (the field's label, e.g. "Needed"); falls back to `ariaLabel`. Does not rename the trigger. */
   sheetLabel?: string;
 }
 
@@ -356,7 +356,7 @@ export default function SelectDropdown<T extends string>({
             ref={listRef}
             onScroll={onScroll}
             role="listbox"
-            aria-label={sheet ? (sheetLabel ?? ariaLabel) : undefined}
+            aria-label={sheetLabel ?? ariaLabel}
             className="min-h-0 overflow-y-auto scroll-pb-8"
           >
             {options.map((opt, i) => (
@@ -387,7 +387,7 @@ export default function SelectDropdown<T extends string>({
                       if (!opt.disabled) handleSelect(opt.value);
                     }
                   }}
-                  className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 text-sm transition ${opt.disabled
+                  className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm transition ${opt.disabled
                     ? "cursor-not-allowed text-fg-muted"
                     : `group cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
                 >

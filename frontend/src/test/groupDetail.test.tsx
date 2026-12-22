@@ -2811,6 +2811,16 @@ describe('GroupDetail — navigation (#1374)', () => {
     }
   })
 
+  it('Escape on the closed Section picker does not leave the page (#3456)', async () => {
+    setupAdmin()
+    renderGroupDetail()
+    await openGroupSettings()
+    const picker = await screen.findByRole('combobox', { name: 'Section' })
+    picker.focus()
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
   it.each([404, 403])('shows the unavailable page instead of redirecting when the group fails to load with %i (#2041)', async (status) => {
     mockGetGroup.mockRejectedValue({ response: { status } })
     mockGetGroupMembers.mockRejectedValue({ response: { status } })

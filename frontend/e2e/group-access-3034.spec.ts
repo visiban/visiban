@@ -196,7 +196,7 @@ for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     const strip = page.getByRole('navigation', { name: 'Group sections' })
     // The first content box of each view: its left edge must be the same on every tab. On Settings that is the
-    // section rail (a select on phones), not the h3, which sits to the right of the rail.
+    // section rail (a dropdown on phones), not the h3, which sits to the right of the rail.
     const content = {
       Overview: page.getByRole('heading', { name: 'Boards' }).first(),
       Access: page.getByTestId('group-access-tab'),

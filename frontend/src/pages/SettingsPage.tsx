@@ -1472,8 +1472,10 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
   };
 
   useEscapeStack(() => {
-    const tag = (document.activeElement as HTMLElement)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    const el = document.activeElement as HTMLElement | null;
+    const tag = el?.tagName;
+    // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.getAttribute("role") === "combobox") return false;
     if (hasUnsaved()) { setLeaving({ kind: "leave" }); return; }
     goBack();
   }, 0);
