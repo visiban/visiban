@@ -38,6 +38,10 @@ const ADD_ICON = (
 );
 
 interface Props {
+  /** #3379: the menu's keyboard path for reordering; an end of the board has no item that way. */
+  onMoveColumn?: (columnId: number, direction: -1 | 1) => void;
+  canMoveLeft?: boolean;
+  canMoveRight?: boolean;
   /** "Show sub-columns" (#2278): off, a gated stage is one normal-width column and gets no sub-column count row (#2531). */
   showSubColumns?: boolean;
   /** Colors in use on the board, for the edit modal's custom color popover (#2098). */
@@ -108,7 +112,7 @@ interface Props {
   tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, showColumnRules = false }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -142,7 +146,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // Focus returns to the opener on Escape/Enter (#2087); a blur-commit never steals focus back.
   const renameTriggerRef = useRef<HTMLButtonElement>(null);
   const focusTriggerRef = useRef(false);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `col:${column.id}`, disabled: !isAdmin });
+  // #3379: dnd-kit's `attributes` are deliberately not spread anywhere. They make the drag dot a focusable
+  // "button" with pick-up instructions, and the board has no keyboard drag; the column menu moves it instead.
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `col:${column.id}`, disabled: !isAdmin });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.3 : undefined };
 
   const cardCount = cards.length;
@@ -325,6 +331,19 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [lanesKey],
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // #3379: moving a column moves its DOM node, which can drop focus: put it back on this column's menu.
+  const onMoveColumnRef = useRef(onMoveColumn);
+  onMoveColumnRef.current = onMoveColumn;
+  const refocusMenuRef = useRef(false);
+  useEffect(() => {
+    if (!refocusMenuRef.current) return;
+    refocusMenuRef.current = false;
+    document.querySelector<HTMLElement>(`[data-motion-column="${column.id}"] [data-testid="column-actions"]`)?.focus();
+  }, [columnIndex, column.id]);
+  const moveColumn = (direction: -1 | 1) => {
+    refocusMenuRef.current = true;
+    onMoveColumnRef.current?.(column.id, direction);
+  };
   // #3115: the menu is headed by the column's color dot and name.
   const menuHeading = (
     <>
@@ -339,6 +358,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       const adminItems: OverflowItem[] = [
       { id: "rename", label: "Rename", onSelect: startRenaming },
       { id: "settings", label: "Column settings…", onSelect: () => setEditTab("general") },
+      // #3379: the keyboard path for reordering (the dot is drag-only).
+      ...(onMoveColumn && canMoveLeft ? [{ id: "move-left", label: "Move column left", separatorBefore: true, onSelect: () => moveColumn(-1) }] : []),
+      ...(onMoveColumn && canMoveRight ? [{ id: "move-right", label: "Move column right", separatorBefore: !canMoveLeft, onSelect: () => moveColumn(1) }] : []),
       // #3025: a keyboard path to insert a column next to this one (the hover separators are mouse-only).
       ...(onAddColumnAt && columnIndex !== undefined ? [
         { id: "add-column-left", label: "Insert column left", separatorBefore: true, onSelect: () => onAddColumnAt(columnIndex) },
@@ -373,7 +395,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       return [...head, { ...first, separatorBefore: true }, ...rest];
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startRenaming/setEditTab/onRequestDelete's closures are stable; only the fields read by the memoized items are listed
-    [column.id, column.name, onRequestDelete, hasPolicy, onAddColumnAt, columnIndex, coarse, isAdmin],
+    [column.id, column.name, onRequestDelete, hasPolicy, onAddColumnAt, columnIndex, coarse, isAdmin, !!onMoveColumn, canMoveLeft, canMoveRight],
   );
 
   // #2931 — the start-gate glyph button, after the name in the expanded header and in the status-glyph
@@ -425,7 +447,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         style={style}
         className="w-10 shrink-0 border-r border-line bg-surface/50"
         data-no-pan
-        {...attributes}
         {...listeners}
       />
     );
@@ -434,9 +455,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   if (collapsed) {
     return (
       <>
-      {/* No role on the strip (#2839): it holds the admin drag handle (dnd-kit's role="button",
-          tabindex=0), and a role="button" container may not hold a focusable control (axe
-          `nested-interactive`, WCAG 4.1.2; the card's fix is #2560). The Expand control is a real
+      {/* No role on the strip (#2839): it holds the admin drag handle above a stretched control, and a
+          role="button" container may not hold another (axe `nested-interactive`, WCAG 4.1.2; the card's
+          fix is #2560). The Expand control is a real
           <button> stretched over the strip (sibling of the handle, which sits above it), so a click
           anywhere on the strip and Enter/Space on the focused control both expand. The commitment
           glyph button (#2931) sits above it the same way. */}
@@ -473,11 +494,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         />
         {/* Color dot is the drag handle — same pattern as expanded header */}
         <span
-          className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "relative z-[1] cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+          className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "relative z-[1] cursor-grab active:cursor-grabbing" : ""}`}
           style={{ backgroundColor: column.color }}
           title={isAdmin ? "Drag to reorder" : undefined}
+          aria-hidden="true"
           data-column-drag-handle
-          {...(isAdmin ? { ...attributes, ...listeners } : {})}
+          {...(isAdmin ? listeners : {})}
         />
         <span
           className={`text-xs leading-4 tabular-nums pointer-events-none ${
@@ -604,7 +626,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
             style={{ backgroundColor: column.color }}
             title={isAdmin ? "Drag to reorder" : undefined}
-            {...(isAdmin ? { ...attributes, ...listeners } : {})}
+            aria-hidden="true"
+            {...(isAdmin ? listeners : {})}
           />
           {renaming ? (
             <input
@@ -670,7 +693,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {!coarse && (
             <div className="relative w-0 h-full shrink-0">
               <div style={{ backgroundColor: columnTintStyle(column.color).backgroundColor }} data-testid="column-kebab-reveal" className="absolute right-0 top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
-                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} heading={menuHeading} />
+                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} heading={menuHeading} triggerTestId="column-actions" />
               </div>
             </div>
           )}

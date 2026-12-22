@@ -21,6 +21,7 @@ test.describe('card sheet keys (#2905)', () => {
       }
       const detail = CARDS.find((c) => url.pathname.endsWith(`/cards/${c.id}/`))
       if (detail) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) })
+      if (url.pathname.endsWith('/stage-history/')) return route.fallback()
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
     })
   })

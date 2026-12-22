@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AddColumnModal from '../components/Board/AddColumnModal'
 import { createColumn } from '../api/boards'
@@ -87,5 +87,63 @@ describe('AddColumnModal', () => {
     r.unmount()
     render(<AddColumnModal boardId={1} onAdded={vi.fn()} onClose={vi.fn()} willBecomeIntake replacesIntake />)
     expect(screen.getByTestId('intake-takeover-note')).toHaveTextContent(/current intake column can be named/)
+  })
+
+  // #3336 — Add and add another.
+  it('add-another clears every field, stays open, returns focus to Name and announces each column', async () => {
+    vi.mocked(createColumn).mockImplementation(async (_b, data) => ({ id: 1, name: (data as { name: string }).name }) as never)
+    const user = userEvent.setup()
+    const props = setup()
+    const name = screen.getByPlaceholderText('e.g. In Progress')
+    for (const [i, value] of ['Backlog', 'Doing', 'Review'].entries()) {
+      await user.type(name, value)
+      await user.type(screen.getByPlaceholderText('e.g. 5'), '3')
+      await user.type(screen.getByPlaceholderText('e.g. 20'), '8')
+      screen.getByRole('button', { name: 'Add and add another' }).focus()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(i === 0 ? `Added “${value}”.` : `Added “${value}”. ${i + 1} columns added.`))
+      expect(name).toHaveValue('')
+      expect(name).toHaveFocus()
+      expect(screen.getByPlaceholderText('e.g. 5')).toHaveValue('')
+      expect(screen.getByPlaceholderText('e.g. 20')).toHaveValue('')
+    }
+    expect(vi.mocked(props.onAdded).mock.calls.map(([c]) => c.name)).toEqual(['Backlog', 'Doing', 'Review'])
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(props.onClose).toHaveBeenCalled()
+  })
+
+  it('a failed add-another keeps the typed values and shows the error', async () => {
+    vi.mocked(createColumn).mockRejectedValue(new Error('boom'))
+    const user = userEvent.setup()
+    const props = setup()
+    await user.type(screen.getByPlaceholderText('e.g. In Progress'), 'Doing')
+    await user.type(screen.getByPlaceholderText('e.g. 5'), '3')
+    await user.click(screen.getByRole('button', { name: 'Add and add another' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to add column. Please try again.')
+    expect(screen.getByPlaceholderText('e.g. In Progress')).toHaveValue('Doing')
+    expect(screen.getByPlaceholderText('e.g. 5')).toHaveValue('3')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+  })
+
+  it('holds both submit buttons until the create and the order save finish', async () => {
+    vi.mocked(createColumn).mockResolvedValue(col as never)
+    let saved = () => {}
+    const onAdded = vi.fn(() => new Promise<void>((resolve) => { saved = resolve }))
+    const user = userEvent.setup()
+    setup({ onAdded })
+    await user.type(screen.getByPlaceholderText('e.g. In Progress'), 'Doing')
+    await user.click(screen.getByRole('button', { name: 'Add and add another' }))
+    await waitFor(() => expect(onAdded).toHaveBeenCalled())
+    // Only the pressed button reads "Adding…".
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add Column' })).toBeDisabled()
+    await user.type(screen.getByPlaceholderText('e.g. In Progress'), '{Enter}')
+    expect(createColumn).toHaveBeenCalledTimes(1)
+    await act(async () => { saved() })
+    expect(screen.getByPlaceholderText('e.g. In Progress')).toHaveValue('')
   })
 })

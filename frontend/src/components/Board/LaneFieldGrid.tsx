@@ -1,6 +1,7 @@
 import type { LaneBandField, LaneTierFields } from "../../utils/laneBand";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
+import { isValidForType, laneThreshold } from "../../utils/customFieldValue";
 
 interface Props {
   id: string;
@@ -11,6 +12,8 @@ interface Props {
   /** Every eligible field in order, empty values included (`laneGridFields`). */
   fields: LaneBandField[];
   userDateFormat?: string;
+  /** The viewer's timezone, for "today" in date thresholds (#2217). */
+  userTimezone?: string;
   /** False drops the top divider (the Hidden on band group sits under its own heading). */
   divider?: boolean;
 }
@@ -22,7 +25,7 @@ interface Props {
  * names), and an unset value is "—", so the same field sits in the same slot on
  * every lane. One column at phone width follows from the 18rem track minimum.
  */
-export default function LaneFieldGrid({ id, laneColor, fields, userDateFormat, divider = true }: Props) {
+export default function LaneFieldGrid({ id, laneColor, fields, userDateFormat, userTimezone, divider = true }: Props) {
   return (
     <dl
       id={id}
@@ -41,7 +44,7 @@ export default function LaneFieldGrid({ id, laneColor, fields, userDateFormat, d
           {/* Every value wraps in full (#2883): a clamp cut chips off silently and left the rest of a long text
               value to a `title` alone. */}
           <dd className={`min-w-0 flex-1 text-sm font-medium text-fg break-words`}>
-            <CustomFieldValueDisplay definition={def} value={value} variant="grid-value" userDateFormat={userDateFormat} />
+            <CustomFieldValueDisplay definition={def} value={value} variant="grid-value" userDateFormat={userDateFormat} userTimezone={userTimezone} />
           </dd>
         </div>
       ))}
@@ -54,6 +57,8 @@ interface TierDetailsProps {
   laneColor?: string;
   tiers: LaneTierFields;
   userDateFormat?: string;
+  /** The viewer's timezone, for "today" in date thresholds (#2217). */
+  userTimezone?: string;
   /** Admins only (#2435): opens Board settings on Swimlane fields. Omitted, the link is not rendered. */
   onManage?: () => void;
   /** Phone band: lifts the link to the 44px touch target. */
@@ -66,20 +71,23 @@ interface TierDetailsProps {
  * `aria-labelledby`, no second expander: Edit swimlane is admin-only, so this is how a
  * non-admin reads a Hidden field), then the counts footer.
  */
-export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, onManage, touch = false }: TierDetailsProps) {
+export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, userTimezone, onManage, touch = false }: TierDetailsProps) {
   const headingId = `${id}-hidden-heading`;
   const { details, hidden } = tiers;
   // #2662: a zero count is left out ("4 in details", "2 hidden on band", nothing when both are 0).
   const countText = [details.length > 0 && `${details.length} in details`, hidden.length > 0 && `${hidden.length} hidden on band`].filter(Boolean).join(" · ");
+  // Legend for the marks (#2217): the grid has no focusable reveal, so the words need a visible line.
+  const anyMarked = [...details, ...hidden].some(({ def, value }) => value !== "" && value !== undefined && laneThreshold(def, value, isValidForType(def, value), userTimezone ?? "").level !== "none");
   return (
     <div id={id} className="basis-full w-full" data-testid="swimlane-lane-details" onDoubleClick={(e) => e.stopPropagation()}>
-      {details.length > 0 && <LaneFieldGrid id={`${id}-details`} laneColor={laneColor} fields={details} userDateFormat={userDateFormat} />}
+      {details.length > 0 && <LaneFieldGrid id={`${id}-details`} laneColor={laneColor} fields={details} userDateFormat={userDateFormat} userTimezone={userTimezone} />}
       {hidden.length > 0 && (
         <section aria-labelledby={headingId} className={`mt-2 ${details.length > 0 ? "" : "pt-2 border-t border-line"}`} data-testid="swimlane-hidden-group">
           <h4 id={headingId} className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Hidden on band</h4>
-          <LaneFieldGrid id={`${id}-hidden`} fields={hidden} userDateFormat={userDateFormat} divider={false} />
+          <LaneFieldGrid id={`${id}-hidden`} fields={hidden} userDateFormat={userDateFormat} userTimezone={userTimezone} divider={false} />
         </section>
       )}
+      {anyMarked && <p className="mt-1 text-xs text-fg-muted" data-testid="swimlane-threshold-legend">Marked values are past a warn or alert threshold.</p>}
       <p className="flex flex-wrap items-center gap-x-1 mt-1 text-xs text-fg-muted" data-testid="swimlane-lane-details-footer">
         {countText && <span>{countText}</span>}
         {onManage && (

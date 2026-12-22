@@ -272,6 +272,9 @@ The Analytics endpoints (`summary`, `analytics` and every `metrics/*` except
 concurrency limit and size limit ([Analytics limits](../administration/limits.md#analytics-limits)).
 These codes and settings follow the 1.0+ compatibility rules.
 
+A card's [`stage-history/`](cards.md#get-apiv1boardsboard_idcardsidstage-history) takes no slot, so it
+is never refused `analytics_busy`, but the size and time limits apply to the one card's history.
+
 When no slot comes free within a few seconds (or the server already has its
 limit of waiting requests, or you already have two Analytics requests running
 or waiting, in which case the refusal is immediate):

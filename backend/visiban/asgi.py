@@ -29,6 +29,7 @@ except ModuleNotFoundError as exc:
         raise
 
 from mcp_server.asgi_mount import mount_mcp_server  # noqa: E402
+from visiban.client_disconnect import ClientDisconnectSignal  # noqa: E402
 
 # TicketAuthMiddleware nests INSIDE AuthMiddlewareStack, not outside it (#1109).
 # AuthMiddleware.resolve_scope() unconditionally overwrites scope["user"] from
@@ -45,7 +46,10 @@ application = ProtocolTypeRouter(
         # off. Only the "http" value is wrapped — the enterprise routing
         # extension point above is deliberately untouched, since enterprise
         # registers against its current shape.
-        "http": mount_mcp_server(get_asgi_application()),
+        #
+        # ClientDisconnectSignal wraps only the Django app (#2846): it lets a
+        # running sync view see that its client has gone.
+        "http": mount_mcp_server(ClientDisconnectSignal(get_asgi_application())),
         # OptionalOriginValidator is outermost: a present Origin header must
         # match the configured origins; a missing one (non-browser ticket
         # clients) passes through to the auth middleware unchanged.

@@ -8,7 +8,9 @@ from django.db.models import Case, Exists, IntegerField, OuterRef, Q, Subquery, 
 from rest_framework.generics import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema, extend_schema_view, inline_serializer,
+)
 from rest_framework import serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -24,6 +26,7 @@ from visiban.request_shape import (
     parse_offset,
     require_json_object,
 )
+from visiban.parsers import LimitedMultiPartParser
 from visiban.utils import get_client_ip
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
@@ -678,6 +681,60 @@ class GroupMovePreviewThrottle(FailOpenUserRateThrottle):
     scope = "group_move_preview"
 
 
+class GroupBundleImportThrottle(FailOpenUserRateThrottle):
+    """A group import (#2972) spends one of the caller's board imports.
+
+    The scope is ``BoardImportThrottle``'s, so both draw on one counter: a
+    bundle is held to the row cap of a single board import, and is charged once.
+    Fail-open like this module's other throttles, so a cache outage does not
+    turn the request into a 500.
+    """
+
+    scope = "board_import"
+
+
+class GroupBundleExportThrottle(FailOpenUserRateThrottle):
+    """A group export (#2972) spends one of the caller's board exports.
+
+    Same scope as ``BoardExportThrottle``, so one counter. The estimate reads no
+    board content, so it does not spend that budget, but ``throttle_classes`` on
+    the action replaces the default ``user`` throttle, so the estimate is held to
+    that default scope here instead of going unthrottled.
+    """
+
+    scope = "board_export"
+
+    def allow_request(self, request, view):
+        from boards.views.group_bundle import is_estimate
+
+        self.scope = "user" if is_estimate(request) else "board_export"
+        self.rate = self.get_rate()
+        self.num_requests, self.duration = self.parse_rate(self.rate)
+        return super().allow_request(request, view)
+
+
+_IMPORT_ERROR_SCHEMA = inline_serializer(
+    name="GroupImportError",
+    fields={
+        "detail": drf_serializers.CharField(help_text="Human-readable message. May be reworded; do not match on it."),
+        "code": drf_serializers.CharField(help_text=(
+            "Stable machine-readable code; the board import's codes, of which group_bundle, not_a_bundle and "
+            "unsupported_bundle_version are about group exports. New codes may be added."
+        )),
+    },
+)
+_EXPORT_ERROR_SCHEMA = inline_serializer(
+    name="GroupExportError",
+    fields={
+        "detail": drf_serializers.CharField(),
+        "code": drf_serializers.CharField(required=False, help_text=(
+            "nothing_to_export, export_too_large or export_not_importable (400); export_restricted (403). "
+            "Absent on an error raised before the export itself (401, 404, 429, and a 403 for a non-member)."
+        )),
+    },
+)
+
+
 @extend_schema_view(list=extend_schema(parameters=[_GROUPS_STARRED_PARAMETER]))
 class GroupViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for groups, scoped to groups the requesting user is a member of."""
@@ -777,6 +834,151 @@ class GroupViewSet(viewsets.ModelViewSet):
             # update/partial_update run _require_group_admin first.
             context["group_access"] = full_group_access
         return context
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # The board import's error contract (#1903) holds for a group import
+        # too: every error body carries a string ``code``. Runs after
+        # handle_exception, so it covers what DRF builds for a raised one.
+        if getattr(self, "action", None) == "import_group":
+            from boards.views.import_export import _with_import_error_code
+
+            _with_import_error_code(response)
+        return super().finalize_response(request, response, *args, **kwargs)
+
+    @extend_schema(
+        summary="Export the group's boards as one file",
+        description=(
+            "Since 1.3. Every board directly in the group that the caller may export (each board's own export "
+            "restriction applies), with the parent/child card links and default child boards between them. "
+            "Boards in subgroups are not included. Any group member may call it. With estimate=true, returns "
+            "which boards an export would include instead of the file; that is not counted against the export limit and not logged."
+        ),
+        parameters=[OpenApiParameter(
+            "estimate", bool, description="Return the boards an export would include, not the file.",
+        )],
+        responses={
+            200: PolymorphicProxySerializer(
+                component_name="GroupExportResponse",
+                resource_type_field_name=None,
+                serializers=[
+                    inline_serializer(name="GroupExportBundle", fields={
+                        "bundle": drf_serializers.CharField(help_text="Always `visiban-group`."),
+                        "bundle_version": drf_serializers.IntegerField(),
+                        "group": inline_serializer(name="GroupExportBundleGroup", fields={
+                            "name": drf_serializers.CharField(),
+                            "description": drf_serializers.CharField(allow_blank=True),
+                        }),
+                        "boards": drf_serializers.ListField(
+                            child=drf_serializers.DictField(), help_text="Board exports, as GET /boards/{id}/export/?format=json.",
+                        ),
+                        "default_child_boards": inline_serializer(
+                            name="GroupExportBundleDefaultChildBoard", many=True, fields={
+                                "board": drf_serializers.IntegerField(help_text="Index into `boards`."),
+                                "child_board": drf_serializers.IntegerField(help_text="Index into `boards`."),
+                            },
+                        ),
+                        "links": inline_serializer(name="GroupExportBundleLink", many=True, fields={
+                            "parent": drf_serializers.ListField(
+                                child=drf_serializers.IntegerField(), help_text="[board index, card index].",
+                            ),
+                            "child": drf_serializers.ListField(
+                                child=drf_serializers.IntegerField(), help_text="[board index, card index].",
+                            ),
+                            "needed_at_column": drf_serializers.CharField(
+                                allow_null=True, help_text="Name of a column on the parent's board.",
+                            ),
+                            "planned_released_at": drf_serializers.DateTimeField(allow_null=True),
+                        }),
+                    }),
+                    inline_serializer(name="GroupExportEstimate", fields={
+                        "max_boards": drf_serializers.IntegerField(),
+                        "boards": inline_serializer(name="GroupExportEstimateBoard", many=True, fields={
+                            "id": drf_serializers.IntegerField(),
+                            "name": drf_serializers.CharField(),
+                            "included": drf_serializers.BooleanField(
+                                help_text="False when the board's export restriction leaves it out.",
+                            ),
+                        }),
+                    }),
+                ],
+            ),
+            **{code: _EXPORT_ERROR_SCHEMA for code in (400, 401, 403, 404, 429)},
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="export", throttle_classes=[GroupBundleExportThrottle])
+    def export(self, request, pk=None):
+        """Export the group's boards as one file (#2972); see ``boards/views/group_bundle.py``."""
+        group = self.get_object()
+        # get_queryset() also returns navigation-only ancestors: 403 for those.
+        _require_group_member(request.user, group)
+        from boards.views.group_bundle import export_group_bundle
+
+        return export_group_bundle(request, group)
+
+    @extend_schema(
+        summary="Import a group export as a new group",
+        description=(
+            "Since 1.3. Creates a new top-level group, owned by the caller, holding every board of a file from "
+            "GET /groups/{id}/export/ and the card links between them, all or nothing. Any signed-in user may "
+            "call it, as for creating a group."
+        ),
+        request={"multipart/form-data": {"type": "object", "properties": {
+            "file": {"type": "string", "format": "binary", "description": "A .json group export."},
+            "name": {"type": "string", "description": (
+                "Group name, used as given. When omitted, the group is named 'Imported: <name in the file>'."
+            )},
+        }, "required": ["file"]}},
+        responses={
+            201: inline_serializer(name="GroupImportResponse", fields={
+                "group": GroupSerializer(),
+                "boards": inline_serializer(name="GroupImportBoard", many=True, fields={
+                    "id": drf_serializers.IntegerField(),
+                    "name": drf_serializers.CharField(),
+                }),
+                "import_summary": inline_serializer(name="GroupImportSummary", fields={
+                    "skipped": drf_serializers.DictField(child=drf_serializers.IntegerField(), help_text=(
+                        "The board import's `skipped` counts added up over the boards, plus `parent_links` and "
+                        "`default_child_boards`: entries of the file that were dropped."
+                    )),
+                    "links_imported": drf_serializers.IntegerField(),
+                    "notices": drf_serializers.ListField(child=drf_serializers.CharField()),
+                    "warnings": drf_serializers.ListField(
+                        child=drf_serializers.CharField(), help_text="Each starts with its board's name.",
+                    ),
+                    "files": drf_serializers.DictField(child=drf_serializers.IntegerField(), help_text=(
+                        "Card files, as in a board import: imported, skipped, unsupported, bytes, references_skipped."
+                    )),
+                }),
+            }),
+            **{code: _IMPORT_ERROR_SCHEMA for code in (400, 401, 403, 404, 429)},
+        },
+    )
+    @action(detail=False, methods=["post"], url_path="import", parser_classes=[LimitedMultiPartParser],
+            throttle_classes=[GroupBundleImportThrottle])
+    def import_group(self, request):
+        """Create a new group from a group export (#2972); see ``boards/views/group_bundle.py``."""
+        from boards.views.group_bundle import import_group_bundle
+
+        return import_group_bundle(
+            request, create_group=self._create_imported_group, group_data=self._imported_group_data,
+        )
+
+    def _create_imported_group(self, name, description):
+        """A new top-level group through the ordinary create path, broadcast included."""
+        from rest_framework.exceptions import ParseError
+
+        serializer = self.get_serializer(data={"name": name, "description": description})
+        if not serializer.is_valid():
+            # ``{"detail", "code"}`` like every import error, not a field map.
+            field, messages = next(iter(serializer.errors.items()))
+            raise ParseError(f"Group '{field}': {messages[0]}", code="invalid_import")
+        self.perform_create(serializer)
+        return serializer.instance
+
+    def _imported_group_data(self, group):
+        # Full detail: the importer owns the group.
+        context = {"request": self.request, "group_access": full_group_access}
+        return GroupSerializer(self._annotated_groups().get(pk=group.pk), context=context).data
 
     def perform_create(self, serializer):
         parent = serializer.validated_data.get("parent")

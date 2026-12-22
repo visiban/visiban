@@ -103,7 +103,7 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
 }))
 vi.mock('../api/cards', async (orig) => ({
   ...(await orig<typeof import('../api/cards')>()),
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   // The peek history's sub-column moves (#2365).
   getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
 }))

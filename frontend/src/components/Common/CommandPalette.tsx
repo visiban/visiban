@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useRecentBoardsPref } from "../../hooks/useRecentBoardsPref";
-import { listBoards } from "../../api/boards";
+import { listAllBoards } from "../../api/boards";
 import type { Board, BoardFull, Card, Column, Group } from "../../types";
 import { useShellNavData } from "../../contexts/ShellNavContext";
 import { HealthListingPill } from "./HealthStatusPill";
@@ -180,7 +180,7 @@ export default function CommandPalette({
     setAnnounce("");
     setGroupsOnly(false);
     setLoadingBoards(true);
-    listBoards()
+    listAllBoards()
       .then((b) => {
         setBoards(b);
         pruneByIds(new Set(b.map((x) => x.id)));

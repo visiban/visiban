@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  *    measurement moves straight on).
  * 3. Quick filters drop their word (it stays as the accessible name and the tooltip).
  * 4. Shown tabs take their own line above the row.
- * 5. Counts hide, and + Column becomes an icon button.
+ * 5. Counts hide.
  *
  * Filters, Lanes, View, the active-filter count and the child-board count never give way. If the row still
  * overflows at step 5 the caller lets it wrap, so the page never scrolls sideways.
@@ -31,7 +31,7 @@ export const GIVE_WAY_STEPS: readonly { step: number; text: string }[] = [
   { step: 2, text: "View's child-board hint becomes a badge" },
   { step: 3, text: "quick filters drop their word" },
   { step: 4, text: "the tabs take their own line" },
-  { step: 5, text: "the count hides and + Column becomes an icon" },
+  { step: 5, text: "the count hides" },
 ];
 
 /** The same order as one sentence for the Keyboard shortcuts dialog. */

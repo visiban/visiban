@@ -116,3 +116,4 @@ clients/typescript/*.tgz
 
 # Playwright output
 /test-results/
+frontend/test-results-real/

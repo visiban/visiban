@@ -401,6 +401,17 @@ AGENT_REVIEWED: dict[str, str] = {
         "Tests: test_group_placement_roles.py test_import_denied_below_admin, "
         "test_child_group_admin_cannot_use_parent_group."
     ),
+    "backend/groups/views.py::GroupViewSet::@action import_group [post]": (
+        "Group bundle import (#2972). Reviewed by the rbac-check agent for #2972. "
+        "Same shape as GroupViewSet::create: any signed-in user may create a group, so "
+        "there is no role to resolve. It writes only to the group and boards it creates "
+        "(owner = request.user), a target group_id is refused with a 400, and the file "
+        "names cards and boards only by index into itself, so it reaches no existing row. "
+        "Gate: GroupViewSet permission_classes (IsAuthenticated, both forced-flow gates, "
+        "TokenHasScope) plus GroupBundleImportThrottle. The new group is still locked and "
+        "its admin re-read (_lock_import_group) before the first board. "
+        "Tests: backend/boards/tests/test_group_bundle_2972.py."
+    ),
     "backend/boards/views/import_export.py::BoardImportExportMixin::@action import_trello [post]": (
         "Trello board import. Reviewed by the rbac-check agent for #2069. It "
         "writes only to a board execute_plan creates (owner = request.user, "
@@ -530,6 +541,11 @@ AGENT_REVIEWED_GUARDS: dict[str, tuple[GuardLink, ...]] = {
         (_IMPORT, f"{_MIXIN}.import_trello", "_resolve_import_group"),
         (_IMPORT, f"{_MIXIN}.import_trello", "_lock_import_group"),
     ) + _PLACEMENT_CHAIN,
+    "backend/groups/views.py::GroupViewSet::@action import_group [post]": (
+        ("backend/groups/views.py", "GroupViewSet.import_group", "import_group_bundle"),
+        ("backend/boards/views/group_bundle.py", "import_group_bundle", "_lock_import_group"),
+        (_IMPORT, f"{_MIXIN}._lock_import_group", "require_group_admin_reread"),
+    ),
     "backend/boards/views/cards.py::CardViewSet::@action needed [post]": (
         ("backend/boards/views/cards.py", "CardViewSet.needed", "set_needed"),
         ("backend/boards/services/planned_children.py", "set_needed", "_write_roles"),

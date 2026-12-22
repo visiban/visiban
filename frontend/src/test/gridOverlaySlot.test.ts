@@ -123,6 +123,17 @@ describe('buildGridOverlayState', () => {
     expect(buildGridOverlayState(undefined, ctx([1], [1]))).toBeNull()
   })
 
+  it('keeps the previous object for a cell that reads the same, and only for that one (#3373)', () => {
+    const cards = [makeCard(1, 1, 1), makeCard(2, 1, 1), makeCard(3, 1, 1), makeCard(4, 1, 1), makeCard(5, 2, 1)]
+    const before = buildGridOverlayState(getGridOverlay('card-count'), ctx([1, 2], [1], cards))!.cells
+    const after = buildGridOverlayState(getGridOverlay('card-count'), ctx([1, 2], [1], [...cards, makeCard(6, 2, 1)]), before)!.cells
+    expect(after.get(cellKey(1, 1))).toBe(before.get(cellKey(1, 1)))
+    expect(after.get(cellKey(2, 1))).toMatchObject({ value: 2, label: '2 cards' })
+    // A new maximum moves the other cell's level, so that cell must not keep its old object.
+    const rescaled = buildGridOverlayState(getGridOverlay('card-count'), ctx([1, 2], [1], [...cards, ...[6, 7, 8, 9, 10, 11, 12].map((id) => makeCard(id, 2, 1))]), before)!.cells
+    expect(rescaled.get(cellKey(1, 1))).toMatchObject({ value: 4, encoding: { level: 2 } })
+  })
+
   it('scales the card-count overlay across the visible grid', () => {
     const cards = [
       makeCard(1, 1, 1), makeCard(2, 1, 1), makeCard(3, 1, 1), makeCard(4, 1, 1),

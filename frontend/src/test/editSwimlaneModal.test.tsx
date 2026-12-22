@@ -279,7 +279,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
   const onClose = vi.fn()
   const crmDef = {
     id: 7, uid: 'sfuid0000007', name: 'CRM', field_type: 'url' as const, choices: [], position: 0,
-    show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
+    show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
   }
 
   beforeEach(() => { vi.clearAllMocks() })
@@ -378,7 +378,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
         onClose={onClose}
         swimlaneFieldDefinitions={[{
           id: 3, uid: 'sfuid0000003', name: 'Markets', field_type: 'multi_select',
-          choices: ['EMEA', 'APAC'], position: 0, show_on_row: true, is_admin_only: false,
+          choices: ['EMEA', 'APAC'], position: 0, show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false,
           is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
         }]}
       />
@@ -399,7 +399,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     const onDeleted = vi.fn()
     const def: SwimlaneCustomFieldDefinition = {
       id: 5, uid: 'sfuid0000005', name: 'Owner', field_type: 'dropdown', choices: ['Bob', 'Ed', 'Sally'],
-      position: 0, show_on_row: true, is_admin_only: false, is_required: false, help_text: '',
+      position: 0, show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
     }
 
@@ -450,7 +450,7 @@ describe('EditSwimlaneModal — date format (#1993)', () => {
   it('shows a date row in the userDateFormat preference', () => {
     const dateDef = {
       id: 8, uid: 'sfuid0000008', name: 'Renewal', field_type: 'date' as const, choices: [], position: 0,
-      show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
+      show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }
     render(
       <EditSwimlaneModal

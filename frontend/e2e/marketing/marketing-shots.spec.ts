@@ -158,7 +158,7 @@ async function mockApi(page: Page): Promise<void> {
     }
 
     // Card detail drawer
-    const card = new RegExp(`^/api/v1/boards/${BOARD_ID}/cards/${DETAIL_CARD.id}/(\\w+)/$`).exec(p)
+    const card = new RegExp(`^/api/v1/boards/${BOARD_ID}/cards/${DETAIL_CARD.id}/([\\w-]+)/$`).exec(p)
     if (card) {
       switch (card[1]) {
         case 'timeline': {
@@ -168,6 +168,8 @@ async function mockApi(page: Page): Promise<void> {
           const results = types ? TIMELINE.filter((e) => types.includes(e.kind === 'move' ? 'move' : e.event_type)) : TIMELINE
           return json(route, { count: results.length, next: null, previous: null, results })
         }
+        case 'stage-history':
+          return json(route, { segments: [], blocked_spans: [] })
         case 'comments':
           return json(route, COMMENTS)
         case 'checklist':

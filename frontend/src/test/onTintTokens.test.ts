@@ -307,7 +307,7 @@ describe('card metadata on an aging tint (#1844)', () => {
   const TINTED = ['warning', 'stale', 'stale2x', 'stale3x'] as const
   // Sibling components CardItem imports that never render inside the row: they are portaled.
   // Plain .ts modules CardItem imports values from: no markup, so no text color to scan (#1104).
-  const NO_MARKUP = ['cardParent', 'childrenRollup', 'rollupLoading', 'HoverEscape', 'rowDrop'] // cardParent.ts: the hidden-parent copy and the re-read event name; HoverEscape renders null (#3155); rowDrop.ts: the Compact row's drop planner (#3317)
+  const NO_MARKUP = ['cardFaceClock', 'cardParent', 'childrenRollup', 'rollupLoading', 'HoverEscape', 'rowDrop'] // cardParent.ts: the hidden-parent copy and the re-read event name; HoverEscape renders null (#3155); rowDrop.ts: the Compact row's drop planner (#3317)
   const PORTALED = ['CardPeekPopover', 'CustomFieldQuickEditPopover', 'CardContextMenu'] // CardContextMenu: type-only import in CardItem; the menu itself is portaled (#2059)
   const themes = [
     ['dark', darkBlock],

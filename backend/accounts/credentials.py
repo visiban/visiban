@@ -24,6 +24,8 @@ from django.db import transaction
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
 
+from .email_change import withdraw_unconfirmed_addresses
+
 
 def lock_user_row(user):
     """Lock *user*'s row and return the freshly read row.
@@ -45,7 +47,7 @@ def finalize_password_change(user, *, first_password=False):
     Shared by the routes listed in the module docstring through which a user
     sets their own password. Every caller runs it inside the same transaction as the
     password save, so the new password and these writes commit together. Its
-    own ``atomic()`` block keeps its two writes together in any case.
+    own ``atomic()`` block keeps its writes together in any case.
 
     - Clears ``must_change_password``: choosing a new password is exactly what
       the forced-change flag asks for, whichever of those routes the user reached.
@@ -58,6 +60,9 @@ def finalize_password_change(user, *, first_password=False):
       REST views and allauth keep alive with ``update_session_auth_hash``, and
       a REST caller that authenticated with the ``Token`` gets a new one from
       ``reissue_auth_token`` in the same transaction.
+    - Withdraws a pending email change and any other address that was never
+      confirmed (#3345), so an address change started under the old password
+      cannot complete after it (``email_change.withdraw_unconfirmed_addresses``).
 
     ``must_change_username`` is left alone: a password change does not answer
     a username request. Idempotent, so a second call is harmless.
@@ -74,6 +79,7 @@ def finalize_password_change(user, *, first_password=False):
         user.save(update_fields=["must_change_password"])
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
+        withdraw_unconfirmed_addresses(user)
         if first_password:
             from .no_password_notices import notify_verified_addresses_of_first_password
 
@@ -429,7 +435,8 @@ def revoke_credentials_after_operator_reset(user):
     deployment, for example to recover an account whose owner cannot sign in.
     Every credential issued under the previous password is revoked (Personal
     Access Tokens and the DRF ``Token``); sessions end on their own because the
-    session auth hash is derived from the password hash.
+    session auth hash is derived from the password hash. Unconfirmed addresses
+    are withdrawn (#3345).
 
     Unlike ``require_password_change_after_admin_set``, ``must_change_password``
     is left as it is: the operator typed the new password and is usually the
@@ -441,6 +448,7 @@ def revoke_credentials_after_operator_reset(user):
         lock_user_row(user)
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
+        withdraw_unconfirmed_addresses(user)
 
 
 def require_password_change_after_admin_set(user):
@@ -448,6 +456,7 @@ def require_password_change_after_admin_set(user):
 
     Every credential issued under the previous password is revoked. Sessions
     end on their own: the session auth hash is derived from the password hash.
+    Unconfirmed addresses are withdrawn, as on a self-service change (#3345).
 
     When the administrator set a usable password, they now know it, so the
     account owner must choose a new one before continuing (the same rule
@@ -463,3 +472,4 @@ def require_password_change_after_admin_set(user):
             user.save(update_fields=["must_change_password"])
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
+        withdraw_unconfirmed_addresses(user)

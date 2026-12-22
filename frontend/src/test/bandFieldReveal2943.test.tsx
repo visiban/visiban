@@ -15,6 +15,17 @@ function band(value: string, props: { definition?: FieldDefinitionShape; hideNam
 
 afterEach(() => cleanup())
 
+describe('a marked band value (#2217)', () => {
+  it('is always a focus/tap reveal, even when not clipped and not single-line', () => {
+    const marked = def({ field_type: 'number', threshold_direction: 'above', threshold_warn: 10, threshold_alert: null } as Partial<FieldDefinitionShape>)
+    band('50', { definition: marked, singleLine: false, full: false })
+    expect(screen.getByTestId('band-field')).toHaveAttribute('tabindex', '0')
+    cleanup()
+    band('5', { definition: marked, singleLine: false, full: false })
+    expect(screen.queryByTestId('band-field')).not.toBeInTheDocument()
+  })
+})
+
 describe('Band field reveal (#2943)', () => {
   it('a value that is not clipped adds no tab stop and keeps its title', () => {
     band('Jo')
@@ -319,5 +330,65 @@ describe('Band field reveal (#2943)', () => {
       act(() => screen.getByTestId('band-field').focus())
       expect(screen.getByRole('tooltip').style.top).toBe('8px')
     } finally { restore() }
+  })
+})
+
+describe('Threshold marks on lane values (#2217)', () => {
+  const spend = (over: Partial<FieldDefinitionShape> = {}) => def({
+    name: 'Spend', field_type: 'number', number_prefix: '$', threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, ...over,
+  })
+
+  it('a marked value carries the chevron, weight and words, and its tooltip states the phrase', () => {
+    const { container } = band('6500', { definition: spend() })
+    const pair = screen.getByTestId('band-field')
+    expect(container.querySelector('svg[data-threshold-mark="alert"]')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText('$6,500')).toHaveClass('font-semibold', 'text-fg')
+    expect(screen.getByText(', Alert: at or above $6,000')).toHaveClass('sr-only')
+    // The words are nowhere else on screen, so the pair is a tab stop although nothing is clipped.
+    expect(pair).toHaveAttribute('tabindex', '0')
+    act(() => pair.focus())
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Spend: $6,500 (Alert: at or above $6,000)')
+  })
+
+  it('no hue: neither the pair nor the mark uses a danger or warning token', () => {
+    const { container } = band('6500', { definition: spend() })
+    expect(container.innerHTML).not.toMatch(/(text|bg|border)-(danger|warning)/)
+  })
+
+  it('an uncrossed, off, unparseable or wrong-type value is unmarked and adds no tab stop', () => {
+    for (const [value, d] of [
+      ['4999', spend()], ['6500', spend({ threshold_direction: '', threshold_warn: null, threshold_alert: null })],
+      ['lots', spend()], ['6500', spend({ field_type: 'text' })],
+    ] as const) {
+      const { container, unmount } = band(value, { definition: d })
+      expect(container.querySelector('svg[data-threshold-mark]')).toBeNull()
+      expect(screen.getByTestId('band-field')).not.toHaveAttribute('tabindex')
+      unmount()
+    }
+  })
+
+  it('the phone band (full) reveals the words on tap when marked, and stays plain when not', () => {
+    const { unmount } = band('5000', { definition: spend(), full: true, singleLine: false })
+    fireEvent.click(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Warning: at or above $5,000')
+    unmount()
+    band('10', { definition: spend(), full: true, singleLine: false })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+  })
+
+  it('the Details grid value carries the mark, the words and the title', () => {
+    const { container } = render(<CustomFieldValueDisplay definition={spend({ threshold_direction: 'below', threshold_warn: 100, threshold_alert: null })} value="100" variant="grid-value" />)
+    expect(container.querySelector('svg[data-threshold-mark="warn"] g')).toHaveAttribute('transform')
+    expect(screen.getByText('$100')).toHaveClass('font-semibold')
+    expect(screen.getByTitle('$100 (Warning: at or below $100)')).toBeInTheDocument()
+    expect(screen.getByText(', Warning: at or below $100')).toHaveClass('sr-only')
+  })
+
+  it('the legacy row chip and the read-only detail variant draw no mark of their own', () => {
+    for (const variant of ['row-chip', 'detail', 'chip'] as const) {
+      const { container, unmount } = render(<CustomFieldValueDisplay definition={spend()} value="6500" variant={variant} />)
+      expect(container.querySelector('svg[data-threshold-mark]')).toBeNull()
+      unmount()
+    }
   })
 })

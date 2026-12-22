@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { checkAndFlagDemoReset } from "../utils/demoReset";
 import { probeSession } from "../utils/sessionProbe";
+import { recordBoardLastEvent } from "./useBoardLastEvent";
 
 export type BoardEvent = {
   event: string;
@@ -84,13 +85,8 @@ export function useBoardSocket(
   boardId: number | null,
   onEvent: (event: BoardEvent) => void,
   options?: { onReconnected?: () => void; onFirstConnected?: () => void; onServerClose?: () => void },
-): { connected: boolean; status: SocketStatus; lastEventAt: number | null; reconnectAttempt: number } {
+): { connected: boolean; status: SocketStatus; reconnectAttempt: number } {
   const [status, setStatus] = useState<SocketStatus>("connecting");
-  // `lastEventAt` ticks once per incoming message (including pings). It's used
-  // by ConnectionStatus + useIsStale to decide when to show the "stale" badge.
-  // Kept in state (not ref) so consumers re-render when a new event lands;
-  // pings arrive every 30 s so the re-render cost is negligible.
-  const [lastEventAt, setLastEventAt] = useState<number | null>(null);
   // Reconnect counter: increments on every `onclose → reconnecting` transition,
   // resets on successful open. Surfaced by ConnectionStatus during the
   // "reconnecting" state; intentionally not shown during the first "connecting".
@@ -114,6 +110,7 @@ export function useBoardSocket(
 
   useEffect(() => {
     if (!boardId) return;
+    const socketBoardId = boardId;
 
     // When VITE_API_URL is "" (the default in production Docker builds, meaning
     // the API is served from the same origin via nginx), fall back to
@@ -164,7 +161,9 @@ export function useBoardSocket(
       ws.onmessage = (e) => {
         resetPingTimeout();
         serverCloses = 0;
-        setLastEventAt(Date.now());
+        // Not React state (#3375): the caller is BoardView, and a frame that changes nothing on the
+        // board, such as a ping, must not re-render it. See useBoardLastEvent.
+        recordBoardLastEvent(socketBoardId, Date.now());
         try {
           const data = JSON.parse(e.data) as BoardEvent;
           // Silently consume server keepalive pings — they are not board events.
@@ -229,8 +228,9 @@ export function useBoardSocket(
       clearTimeout(reconnectTimer);
       clearTimeout(pingTimer);
       ws?.close(1000);
+      recordBoardLastEvent(socketBoardId, null);
     };
   }, [boardId]);
 
-  return { connected: status === "connected", status, lastEventAt, reconnectAttempt };
+  return { connected: status === "connected", status, reconnectAttempt };
 }

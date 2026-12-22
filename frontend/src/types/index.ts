@@ -851,7 +851,7 @@ export interface CustomFieldDefinition {
   choice_colors: Record<string, string>;
   /**
    * Threshold marking (#1122): `""` = off. `"above"` marks a value at or over
-   * a threshold, `"below"` one at or under it. Card fields only; display-only.
+   * a threshold, `"below"` one at or under it. Display-only; swimlane fields carry the same five keys (#2217).
    */
   threshold_direction: ThresholdDirection;
   /** Number fields: warning / alert threshold (finite), `null` = unset. */
@@ -951,8 +951,8 @@ export interface FieldDefinitionShape {
   /** #1391 per-choice colors; optional here for the same reason as the number options. */
   choice_colors?: Record<string, string>;
   /**
-   * #1122 threshold marking. Optional here — only card-field definitions
-   * declare them (swimlane fields have no thresholds) — and absent means off.
+   * #1122 / #2217 threshold marking. Optional in this *shape* only, for the
+   * same reason as the number options: absent means off.
    */
   threshold_direction?: ThresholdDirection;
   threshold_warn?: number | null;
@@ -1017,6 +1017,17 @@ export interface SwimlaneCustomFieldDefinition {
    * absent reads exactly like `null`. The serializer always sends it.
    */
   band_visibility?: LaneTier | null;
+  /**
+   * Threshold marking (#2217): the same five fields and rules as
+   * `CustomFieldDefinition`'s (#1122), read through `thresholdLevel`. On an
+   * `is_admin_only` field the server sends anyone below board admin the "off"
+   * values (`""` and nulls), so "off" here never means "not configured".
+   */
+  threshold_direction: ThresholdDirection;
+  threshold_warn: number | null;
+  threshold_alert: number | null;
+  threshold_warn_days: number | null;
+  threshold_alert_days: number | null;
   created_at: string;
 }
 
@@ -1902,6 +1913,36 @@ export interface WebhookTestResult {
   status_code: number | null;
   /** Time to the receiver's status line; null when nothing answered. */
   latency_ms: number | null;
+}
+
+/** One stay of a card in one column and one swimlane (#1388), from `stage-history/`. */
+export interface CardStageSegment {
+  /** null once the column is deleted; `column_name` keeps its last name. */
+  column_uid: string | null;
+  column_name: string;
+  /** null with a name: that swimlane was deleted. null with "": the history does not say. */
+  swimlane_id: number | null;
+  swimlane_name: string;
+  /** null only on a current stay the history has no record of entering. */
+  entered_at: string | null;
+  /** null on the last segment while the card is there, and on an earlier unmeasured one whose end was never recorded. */
+  left_at: string | null;
+  /** false when the history does not say how long the stay was. */
+  measured: boolean;
+  /** true where a recorded restore from the archive started this stay. */
+  restored: boolean;
+}
+
+/** When a card was manually blocked (#1388); `ended_at` is null while it still is. */
+export interface CardBlockedSpan {
+  started_at: string;
+  ended_at: string | null;
+}
+
+/** `GET /boards/{id}/cards/{id}/stage-history/` (#1388), oldest first. */
+export interface CardStageHistory {
+  segments: CardStageSegment[];
+  blocked_spans: CardBlockedSpan[];
 }
 
 export interface CardMovement {
@@ -3469,6 +3510,50 @@ export interface ImportFilesSummary {
  *  `summary` (the same object as `import_summary`). */
 export type ImportBoardResponse = Board & { import_summary: ImportSummary; board: Board; summary: ImportSummary };
 
+/** `import_summary.skipped` of a group import (#2972): the board import's counts added up
+ *  over the boards, plus entries of the file that were dropped. */
+export interface GroupImportSkippedCounts extends ImportSkippedCounts {
+  /** Parent/child links that could not be restored. */
+  parent_links: number;
+  /** Default child boards that could not be restored. */
+  default_child_boards: number;
+}
+
+/** `import_summary` of `POST /groups/import/` (#2972). No `options_applied`: a group
+ *  export is always imported whole. */
+export interface GroupImportSummary {
+  skipped: GroupImportSkippedCounts;
+  links_imported: number;
+  notices: string[];
+  /** Each starts with its board's name. */
+  warnings: string[];
+  files: ImportFilesSummary;
+}
+
+/** `POST /api/v1/groups/import/` response (#2972). */
+export interface ImportGroupResponse {
+  group: Group;
+  /** Ids and names only: not enough for the shell's board list. */
+  boards: { id: number; name: string }[];
+  import_summary: GroupImportSummary;
+}
+
+/** `GET /api/v1/groups/{id}/export/?estimate=true` (#2972): the boards the caller can see. */
+export interface GroupExportEstimate {
+  /** Most boards one file may hold. */
+  max_boards: number;
+  /** `included` is false for a board whose export restriction leaves it out. */
+  boards: { id: number; name: string; included: boolean }[];
+}
+
+/** Stable `code` on a group-export error body (#2972). Absent on a 401, 404, 429 and a
+ *  403 for someone who is not a member. */
+export type GroupExportErrorCode =
+  | 'nothing_to_export'
+  | 'export_restricted'
+  | 'export_too_large'
+  | 'export_not_importable';
+
 /** Stable `code` on a board-import error body (#1903; `boards/import_errors.py`).
  *  Errors raised outside the importer carry DRF's code instead
  *  (`not_authenticated`, `permission_denied`, `not_found`, `throttled`, `parse_error`, ...). */
@@ -3499,9 +3584,14 @@ export type ImportErrorCode =
   // The archive's files would pass the board's or the site's storage budget
   // (the same codes as the attachment upload).
   | 'board_storage_quota_exceeded'
-  | 'instance_storage_quota_exceeded';
+  | 'instance_storage_quota_exceeded'
+  // Group exports (#2972). The board import was given one; the group import was
+  // given something else, or a format version it does not read.
+  | 'group_bundle'
+  | 'not_a_bundle'
+  | 'unsupported_bundle_version';
 
-/** Every 4xx body from the two import endpoints. Branch on `code`; `detail` may be reworded. */
+/** Every 4xx body from the board, Trello and group import endpoints. Branch on `code`; `detail` may be reworded. */
 export interface ImportErrorResponse {
   detail: string;
   /** New codes may be added; treat an unknown one like `invalid_import`. */

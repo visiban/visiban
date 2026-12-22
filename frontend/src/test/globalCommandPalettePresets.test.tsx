@@ -13,7 +13,7 @@ import type { BoardFull } from "../types";
 import { publishActivePreset } from "../boardPresets/activePresetStore";
 
 vi.mock("../api/boards", () => ({
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   getBoardFull: vi.fn(() => Promise.reject(new Error("not used"))),
 }));
 

@@ -321,7 +321,6 @@ def _jpeg_with_segment(marker, body):
 
 
 DQT8 = b"\x00" + bytes(64)
-DQT16 = b"\x11" + bytes(128)
 DHT = b"\x10\x02" + bytes(15) + b"\x01\x02"
 
 
@@ -334,11 +333,16 @@ class JpegSegmentTests(TestCase):
         self.assertEqual(sanitize_inline_image(data, "image/jpeg"), data)
 
     def test_well_formed_tables_are_kept(self):
-        for name, marker, body in (("dqt", 0xDB, DQT8 + DQT16), ("dht", 0xC4, DHT + b"\x00" + bytes(16)),
-                                   ("dri", 0xDD, b"\x00\x08"), ("dac", 0xCC, b"\x00\x10\x10\x05"),
-                                   ("empty dqt", 0xDB, b""), ("empty dht", 0xC4, b""), ("empty dac", 0xCC, b"")):
+        # Both Huffman tables the scan reads, and the restart interval.
+        for name, marker, body in (("dht", 0xC4, DHT + b"\x00" + bytes(16)), ("dri", 0xDD, b"\x00\x08")):
             with self.subTest(segment=name):
                 self.assert_kept(_jpeg_with_segment(marker, body))
+
+    def test_segment_without_tables_is_dropped(self):
+        for marker in (0xDB, 0xC4, 0xCC):
+            with self.subTest(marker=hex(marker)):
+                self.assertEqual(sanitize_inline_image(_jpeg_with_segment(marker, b""), "image/jpeg"),
+                                 _jpeg(extra_app=False))
 
     def test_table_after_the_last_scan_is_dropped(self):
         src = _jpeg(extra_app=False)

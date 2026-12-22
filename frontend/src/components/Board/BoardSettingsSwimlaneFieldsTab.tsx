@@ -19,7 +19,8 @@ import {
 } from "../../api/boards";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
 import NumberFormatFields from "./NumberFormatFields";
-import { EMPTY_NUMBER_FORMAT, choiceColorsPayload, draftChoiceColor, numberFormatDraftFrom, numberFormatPayload, pastedChoicesToAdd, withChoiceColor, withoutChoiceColor, type NumberFormatDraft } from "../../utils/customFieldValue";
+import ThresholdFields from "./ThresholdFields";
+import { EMPTY_NUMBER_FORMAT, EMPTY_THRESHOLD_DRAFT, thresholdDraftFrom, thresholdPayload, type ThresholdDraft, choiceColorsPayload, draftChoiceColor, numberFormatDraftFrom, numberFormatPayload, pastedChoicesToAdd, withChoiceColor, withoutChoiceColor, type NumberFormatDraft } from "../../utils/customFieldValue";
 import ChoiceColorPicker from "./ChoiceColorPicker";
 import SortableChoiceList from "./SortableChoiceList";
 import { resolveChoiceColor } from "../../constants/choiceColors";
@@ -140,19 +141,21 @@ interface FormState {
   number_format: NumberFormatDraft;
   /** #1391: per-choice colors keyed by the choice text as typed; sent only for choice types. */
   choice_colors: Record<string, string>;
+  /** #2217: threshold marking; sent only for number and date fields. */
+  thresholds: ThresholdDraft;
   is_admin_only: boolean;
 }
 
 function emptyForm(): FormState {
   // is_admin_only defaults ON, matching the model default. Loosening a field
   // later is additive; tightening one changes what an install already exposes.
-  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, is_admin_only: true };
+  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, is_admin_only: true };
 }
 
 function formFromDefinition(d: SwimlaneCustomFieldDefinition): FormState {
   return {
     name: d.name, field_type: d.field_type, choices: [...d.choices],
-    help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, is_admin_only: d.is_admin_only,
+    help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), is_admin_only: d.is_admin_only,
   };
 }
 
@@ -326,6 +329,9 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     // Format block; refuse to save rather than send something the server 400s.
     const numberFormat = numberFormatPayload(form.field_type === "number", form.number_format);
     if (!numberFormat) return;
+    // #2217: same rule for an invalid Thresholds block.
+    const thresholds = thresholdPayload(form.field_type, form.thresholds);
+    if (!thresholds) return;
 
     setSaving(true);
     setFormError(null);
@@ -338,6 +344,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           choice_colors: hasChoices(form.field_type) ? choiceColorsPayload(choices, form.choice_colors) : undefined,
           help_text: form.help_text.trim() || undefined,
           ...numberFormat,
+          ...thresholds,
           is_admin_only: form.is_admin_only,
         });
         commit([...fields, created]);
@@ -349,6 +356,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           choice_colors: hasChoices(form.field_type) ? choiceColorsPayload(choices, form.choice_colors) : undefined,
           help_text: form.help_text.trim() || undefined,
           ...numberFormat,
+          ...thresholds,
           is_admin_only: form.is_admin_only,
         });
         commit(fields.map((f) => (f.id === editingId ? updated : f)));
@@ -909,7 +917,8 @@ function FieldEditPanel({
             <button
               key={opt.value}
               disabled={locked}
-              onClick={locked ? undefined : () => setForm((f) => ({ ...f, field_type: opt.value }))}
+              // #2217: thresholds never carry across a type change (the server clears them too).
+              onClick={locked || selected ? undefined : () => setForm((f) => ({ ...f, field_type: opt.value, thresholds: EMPTY_THRESHOLD_DRAFT }))}
               className={`border rounded px-2.5 py-1 text-xs flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed ${
                 selected ? "border-primary-emphasis text-fg bg-primary/10 font-medium" : "border-line text-fg-secondary hover:border-line-strong"
               }`}
@@ -943,6 +952,15 @@ function FieldEditPanel({
         <NumberFormatFields
           draft={form.number_format}
           onChange={(next) => setForm((f) => ({ ...f, number_format: next }))}
+        />
+      )}
+
+      {(form.field_type === "number" || form.field_type === "date") && (
+        <ThresholdFields
+          isDate={form.field_type === "date"}
+          draft={form.thresholds}
+          shownOn="swimlanes"
+          onChange={(next) => setForm((f) => ({ ...f, thresholds: next }))}
         />
       )}
 

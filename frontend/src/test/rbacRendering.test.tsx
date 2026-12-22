@@ -12,8 +12,8 @@ vi.mock('../api/boards', () => ({
 
 // Mock the cards API used by CardDetail
 vi.mock('../api/cards', () => ({
-  // Time per stage (#2905): the Progress section reads the card's movements on mount.
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Time per stage (#2905): the Progress section reads the card's stage history on mount.
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.
   blockCard: vi.fn(),
   unblockCard: vi.fn(),

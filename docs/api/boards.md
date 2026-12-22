@@ -1493,7 +1493,7 @@ Because the CSV is streamed, an error after the first chunk (a database outage, 
 
 Since 1.3 (#1101), each column object also carries its [policy](#column-policy-since-13) (`null` when it has none). Additive: `schema_version` stays `2`, and JSON import restores it after checking it like the column API does.
 
-Since 1.3 (#2454), the payload also carries the board's `parent_name_singular`, `parent_name_plural` and `cards_can_have_children`. Additive: `schema_version` stays `2`. JSON import restores them on the new board, applying the same rules as a `PATCH` (names are trimmed, at most 24 characters, and refused with `400` if they contain control, zero-width or bidi characters; `cards_can_have_children` must be a boolean). A file without the keys imports with the defaults (empty names, flag off). Parent/child links, planned children (`needed_at_column`, `planned_released_at`), the removed-link record and `default_child_board` are not exported or imported, so an imported board with the flag on starts with no links. A single-board export will not carry them; the accepted design carries them only in a bundle of connected boards (#2762, decided; see [Decision record](../adr/0020-parent-links-export-import.md#parent-links-export-import)). See [Export & import](../features/export-import.md#export-import). CSV import and export carry no board settings and are unchanged.
+Since 1.3 (#2454), the payload also carries the board's `parent_name_singular`, `parent_name_plural` and `cards_can_have_children`. Additive: `schema_version` stays `2`. JSON import restores them on the new board, applying the same rules as a `PATCH` (names are trimmed, at most 24 characters, and refused with `400` if they contain control, zero-width or bidi characters; `cards_can_have_children` must be a boolean). A file without the keys imports with the defaults (empty names, flag off). See [Export & import](../features/export-import.md#export-import). CSV import and export carry no board settings and are unchanged. Parent/child links, planned children (`needed_at_column`, `planned_released_at`), the removed-link record and `default_child_board` are not in a single board's export, so an imported board with the flag on starts with no links; [a group's export](groups.md#group-export) carries them between its boards (#2762, #2972; see [Decision record](../adr/0020-parent-links-export-import.md#parent-links-export-import)).
 
 Since 1.3 (#2761), the payload also carries these board settings, all additive (`schema_version` stays `2`; a file without the keys imports with the defaults):
 
@@ -1716,7 +1716,7 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
 |---|---|
 | `actor` | The user who performed the export, or `null` if the user has since been deleted. |
 | `actor_role_label` | Role the actor held at the moment of export. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"`, `"owner"`, `"site_admin"` — captured at write time, not recomputed on read. Distinct from `Board.export_min_role`, which only accepts the lower four values. |
-| `export_format` | `"csv"`, `"json"` or (since 1.3) `"zip"` for board exports; `"movements_<format>"` (lowercased, at most 20 characters) for movement history exports. The web UI renders `movements_<format>` as `Movements (<FORMAT>)`. |
+| `export_format` | `"csv"`, `"json"` or (since 1.3) `"zip"` for board exports; `"group"` (since 1.3) when the board was part of a [group export](groups.md#group-export); `"movements_<format>"` (lowercased, at most 20 characters) for movement history exports. The web UI renders `movements_<format>` as `Movements (<FORMAT>)`. |
 | `row_count` | Number of rows exported: cards for a board export, movements for a movement-history export (`movements_<format>`). |
 | `created_at` | ISO 8601 timestamp. |
 | `files_included` | Boolean, since 1.3 (#2897). `true` for an export with files. |
@@ -1834,6 +1834,9 @@ A JSON import also caps its child collections (#1507). The caps sit well above a
 | Distinct usernames referenced (card and checklist item `assignee`, dimension plan `owner`, swimlane `default_team` names, movement `moved_by`, activity and gate transition `actor`, block `blocked_by` and `unblocked_by`, including those in `deleted_card_history`, and `members` names when `import_members` is on; capitalization is ignored). Since 1.3 plan owners and `default_team` names count whatever the import options, so a file that names more than 1,000 people across all of these is refused even if it imported before | 1,000 |
 | `dimension_plans` entries per card (one per possible dimension field) | 30 |
 | Rows written by the whole import (see below) | 50,000 |
+| JSON objects and arrays in the whole file, counted before it is parsed (since 1.3) | 500,000 |
+| Commas between JSON values in the whole file, counted before it is parsed (since 1.3) | 2,000,000 |
+| Memory for the file's text, estimated before it is parsed (since 1.3). A `.json` file within the 25 MB default limit never reaches it. A `board.json` in a `.zip` can, from about 50 MB, if it contains emoji | 256 MB |
 
 The whole-import limit caps every row the import inserts. It is counted from the file before anything is written, regardless of the import options, so no import writes more than 50,000 rows. It counts 3 for the board itself (the board, your membership, and its `board.created` event); one per column, swimlane, label, and custom field definition; one per swimlane custom field value; one per `members` entry when `import_members` is on; and, for each card, 1 for the card, 1 for its MR/PR link, one per custom field value, one per comment, movement, activity, and label name, two per checklist item (the item and its "checklist item added" entry), and 2 for the "label added" and "weight changed" entries the importer may add.
 
@@ -1862,7 +1865,7 @@ Error messages quote only a short, truncated part of any file value. A value tha
 
 #### Import with files (since 1.3)
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Send the `.zip` from [`?format=zip`](#get-apiv1boardsidexportformatzip) as `file`. `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`; card files are stored through the same checks as an attachment upload. An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image. If it cannot be an inline image, it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count; the import does not fail for it. Every byte is verified against the manifest and its SHA-256 name before anything is written. Limits and their environment variables are in [Limits](../administration/limits.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
+<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Send the `.zip` from [`?format=zip`](#get-apiv1boardsidexportformatzip) as `file`. `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`; card files are stored through the same checks as an attachment upload. An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image. If it cannot be an inline image, or is past the [limit on inline images per import](../administration/limits.md#import-with-files), it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count; the import does not fail for it. Every byte is verified against the manifest and its SHA-256 name before anything is written. Limits and their environment variables are in [Limits](../administration/limits.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
 
 A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
@@ -2159,11 +2162,12 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 | `file_too_large` | `400` native, `413` Trello | The file is over the size limit. |
 | `unsupported_format` | `400` | Native import only: neither a `.json` nor a `.csv` file. |
 | `invalid_file` | `400` | The file cannot be read as its format: not UTF-8, not valid JSON or CSV, an empty CSV, nested too deeply, or JSON that is not an export (not an object; for Trello, no `lists` and `cards`). |
-| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, or a per-card child list (native); lists, cards, labels, members, actions, checklists, attachments, comments, or a per-card list (Trello). |
+| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, a per-card child list, or (since 1.3, JSON only) the JSON objects and arrays, the commas between values or the memory for the text of the file (native); lists, cards, labels, members, actions, checklists, attachments, comments, a per-card list, or the JSON objects and arrays or the commas between values in the file (Trello). |
 | `invalid_options` | `400` | `options` (native) or `mapping` (Trello) is invalid. |
 | `invalid_name` | `400` | `name` is invalid (too long, a NUL character, or not a string). |
 | `invalid_mode` | `400` | Trello only: not exactly one of `?dry_run=true` and `?confirm=true`. |
 | `file_mismatch` | `400` | Trello only: on `confirm`, `file_sha256` does not match the uploaded file. |
+| `group_bundle` | `400` | Native import only (#2972): the file is a [group export](groups.md#group-import), or has a `bundle` or `bundle_version` key. Import it with `POST /api/v1/groups/import/`. |
 | `invalid_import` | `400` | Any other problem with the file's contents: a missing field, a wrong type, a reference to an undefined column or swimlane, a value that cannot be stored, or, on Trello `confirm`, no lists to import. |
 
 Errors raised before or around the importer carry the framework's code for them instead, for example `not_authenticated` or `authentication_failed` (`401`), `permission_denied` (`403`), `not_found` (`404`), `unsupported_media_type` (`415`), `throttled` (`429`), and `parse_error` (`400`, a malformed multipart body). One `400` has no `code`: a request in a charset other than UTF-8 is refused before it reaches the API (`{"detail": "Unsupported request charset. Use UTF-8."}`), on every endpoint.
@@ -2247,6 +2251,7 @@ Unmatched members are listed in the preview by their Trello name (from the uploa
 | Attachments (all cards) | 20,000 |
 | Label or member references on one card | 500 |
 | JSON objects and arrays in the file | 1,000,000 |
+| Commas between JSON values in the file (since 1.3) | 2,000,000 |
 
 **Rate limits**
 
@@ -3428,7 +3433,7 @@ An optional `number_style` on a `"number"` definition, on card and swimlane cust
 
 > **Added in 1.3**
 
-Optional, **display-only** thresholds on a card custom field of type `"number"` or `"date"`. A client marks a card's value once it reaches a threshold; the value itself never changes. Swimlane (row) custom fields have no thresholds (#2217). These are new fields on an existing endpoint: they are **stable and additive**, and a client that ignores them is unaffected.
+Optional, **display-only** thresholds on a card custom field, or a [swimlane custom field](#swimlane-custom-fields-since-12) (#2217), of type `"number"` or `"date"`. A client marks a value once it reaches a threshold; the value itself never changes. The rules are the same for both, except that an admin-only swimlane field's thresholds are [shown to board admins only](#thresholds-on-admin-only-fields-since-13). These are new fields on an existing endpoint: they are **stable and additive**, and a client that ignores them is unaffected.
 
 ```json
 { "name": "Spend", "field_type": "number", "threshold_direction": "above", "threshold_warn": 5000, "threshold_alert": 6000 }
@@ -3469,11 +3474,16 @@ Optional, **display-only** thresholds on a card custom field of type `"number"` 
   number (`"1e3"`, `"+5"`, `"1.50"` all parse); one that does not parse is not marked. A
   date value is compared by its day offset from **today in the viewer's timezone** (the
   same "today" as due dates); a value that is not a calendar date is not marked.
-- **Export and import.** The JSON export's `custom_fields` entries carry the five keys
-  (additive — `schema_version` is unchanged), and import validates them with the same
-  rules. An older server ignores them on import.
-- **Events.** `custom_field.created` / `custom_field.updated` carry the full definition, so
-  the five fields arrive with them.
+- **Export and import.** The JSON export's `custom_fields` and, since #2217,
+  `swimlane_custom_fields` entries carry the five keys (additive — `schema_version` is
+  unchanged), and import validates them with the same rules. An older server ignores
+  them on import. A non-admin's export leaves out an admin-only swimlane definition
+  entirely, so its thresholds never leave in a file.
+- **Board `/full/`.** `custom_field_definitions` and `swimlane_custom_field_definitions`
+  carry the five keys; an admin-only swimlane field's read as off below `admin`.
+- **Events.** `custom_field.created` / `custom_field.updated` and the
+  `swimlane_custom_field.*` [events](websockets.md#custom-field-events-since-12) carry the
+  full definition, so the five fields arrive with them.
 
 #### Choice colors
 
@@ -3754,7 +3764,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `choices` | string[] | no | Permitted values; required, non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_row` | boolean | no | Legacy pin flag; no effect on the board since 1.3 (the swimlane band shows fields by order). Max 8 per board |
-| `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members and are omitted entirely from share-link payloads. Does not affect who can read the *definition* — see [Swimlanes](#swimlanes) for the values visibility rule. |
+| `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members and are omitted entirely from share-link payloads. Does not affect who can read the *definition*, except its [thresholds](#thresholds-on-admin-only-fields-since-13) — see [Swimlanes](#swimlanes) for the values visibility rule. |
 | `is_required` | boolean | no | **Deprecated (#1433).** Has no effect and is kept only for API compatibility; marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but never enforced in 1.x: a swimlane write that leaves the field empty is accepted. Removed only in a future major release |
 | `help_text` | string | no | Hint shown next to the input |
 | `number_prefix` | string | no | *Since 1.2.* Display-only text before a number value; `""` (default) for none. `"number"` fields only — see [Number formatting](#number-formatting) |
@@ -3763,6 +3773,11 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `number_style` | string | no | *Since 1.3 (#3017).* Format preset: `"plain"` (default), `"percent"` or `"currency"`. Display-only; non-plain on `"number"` fields only, and it must agree with the prefix, suffix and decimals — see [Number format presets](#number-format-presets-since-13). Returned on every response; a create without it is `"plain"` |
 | `choice_colors` | object | no | *Since 1.2.* Display-only `{choice: color}` map, each color a palette key or a `#RRGGBB` hex (*hex since 1.3*); `{}` (default) for none. `"dropdown"` and `"multi_select"` fields only — see [Choice colors](#choice-colors) |
 | `band_visibility` | string \| null | no | *Since 1.3 (#2439).* Where the field shows on a lane band: `"band"`, `"details"`, `"hidden"`, or `null` (derived from position). See [Band visibility](#band-visibility-since-13) |
+| `threshold_direction` | string | no | *Since 1.3 (#2217).* `""` (default, off), `"above"` or `"below"`. `"number"` and `"date"` fields only. The five threshold fields follow [Threshold marking](#threshold-marking), and on an `is_admin_only` field a caller below `admin` reads them as off: see [Thresholds on admin-only fields](#thresholds-on-admin-only-fields-since-13) |
+| `threshold_warn` | number \| null | no | *Since 1.3 (#2217).* Warning threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_alert` | number \| null | no | *Since 1.3 (#2217).* Alert threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_warn_days` | integer \| null | no | *Since 1.3 (#2217).* Warning threshold as a signed day offset from today; `null` (default) for none. `"date"` fields only |
+| `threshold_alert_days` | integer \| null | no | *Since 1.3 (#2217).* Alert threshold as a signed day offset from today; `null` (default) for none. `"date"` fields only |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 
 #### Band visibility (since 1.3)
@@ -3784,14 +3799,23 @@ A create is a tier write: it materializes a board without tiers first (#2658), a
 
 **Stability:** `band_visibility` and `lane_details_cap` follow the 1.0 API rules: the values are only ever added to, `null` stays a valid value, and the field is never required on write.
 
+#### Thresholds on admin-only fields (since 1.3)
+
+Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them (#2217). Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
+
+- **Where it applies:** the list and single reads below, `GET /boards/{id}/full/`, the [WebSocket events](websockets.md#custom-field-events-since-12), the [change feed](events.md) and webhooks (which read as a viewer). A JSON export by a non-admin leaves the whole admin-only definition out.
+- **Change feed:** the field's **current** `is_admin_only` decides, so an event recorded while the field was shared no longer shows its thresholds once the field is admin-only or deleted.
+- **Sorting:** `?ordering=` ignores the threshold fields on this endpoint.
+
 ### `GET /api/v1/boards/{id}/swimlane-custom-fields/`
 List the board's swimlane custom field definitions, in `position` order. Available to **all
 board members, including viewers** — a reader needs the schema to make sense of the values
 they can already see. This lists the schema regardless of `is_admin_only`; it is the
-*values* that are withheld from non-admins, not the field's existence. Paginated with the
+*values* and [thresholds](#thresholds-on-admin-only-fields-since-13) that are withheld from
+non-admins, not the field's existence. Paginated with the
 project-wide offset pagination.
 
-**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `band_visibility`, `created_at`. Any other value is ignored and the default order applies.
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `band_visibility`, `created_at`. Any other value, the threshold fields included, is ignored and the default order applies.
 
 ### `GET /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Get a single definition. Available to all board members. A definition `id` belonging to
@@ -3821,7 +3845,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 ### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13))
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13)), `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days` (1.3+; see [Threshold marking](#threshold-marking))
 
 `PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send. `PUT` requires `name`; any other writable field you leave out keeps its current value, it is not reset to its default. Every rule and error below applies to both.
 
@@ -3839,6 +3863,9 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   or a non-empty map on a type without choices — see [Choice colors](#choice-colors).
   Renaming or removing a choice prunes its color; retyping away from a choice type clears
   the map.
+- `400 Bad Request` keyed by the offending threshold field for a pair that breaks a
+  [threshold rule](#threshold-marking) (wrong type, direction without a value, alert not
+  beyond the warning).
 
 > Removing (or renaming) a choice on a dropdown or multi-select does **not** rewrite rows
 > that already hold it: the stored value keeps reading back. A dropdown value that is no
