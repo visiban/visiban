@@ -370,7 +370,8 @@ class StageActionTests(_StageBase):
 
         with patch("boards.services.stages._broadcast.record_board_event") as record, \
                 self.captureOnCommitCallbacks(execute=True):
-            self.client.put(self.stage_url(), {"sub_columns": []}, format="json")
+            resp = self.client.put(self.stage_url(), {"sub_columns": []}, format="json")
+            self.assertEqual(resp.status_code, 200)
         events = [c.args[1] for c in record.call_args_list]
         self.assertIn(_broadcast.EVT_COLUMN_UPDATED, events)
         payload = record.call_args_list[0].args[2]

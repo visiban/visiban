@@ -345,7 +345,8 @@ class MandatoryEmailChangeTests(TestCase):
         self.assertEqual(self.user.pending_email_address_id, row.pk)
 
     def test_deleting_the_tracked_row_clears_the_pending_change(self):
-        self.client.patch("/api/v1/auth/me/", {"email": "erin@new.example"}, format="json")
+        res = self.client.patch("/api/v1/auth/me/", {"email": "erin@new.example"}, format="json")
+        self.assertEqual(res.status_code, 200)
         EmailAddress.objects.filter(email="erin@new.example").delete()
         self.user.refresh_from_db()
         self.assertIsNone(self.user.pending_email_address_id)

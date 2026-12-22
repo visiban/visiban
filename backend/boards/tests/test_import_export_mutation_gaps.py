@@ -489,9 +489,10 @@ class ImportJsonValidationTests(ImportBase):
         )
 
     def test_nothing_is_created_by_a_rejected_import(self):
-        self.post(
+        res = self.post(
             _minimal(cards=[{"title": "B", "column": "Nope", "swimlane": "General"}])
         )
+        self.assertEqual(res.status_code, 400)
         self.assertEqual(Board.objects.count(), 0)
 
 

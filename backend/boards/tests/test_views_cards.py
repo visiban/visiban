@@ -203,10 +203,11 @@ class CardUpdateTests(TestCase):
     def test_unchanged_due_date_does_not_log_activity(self, _):
         self.card.due_date = "2099-06-15"
         self.card.save()
-        self.client.patch(
+        res = self.client.patch(
             f"/api/v1/boards/{self.board.id}/cards/{self.card.id}/",
             {"due_date": "2099-06-15"},
         )
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(
             CardActivity.objects.filter(
                 card=self.card, event_type=CardActivity.EventType.DUE_DATE_CHANGE

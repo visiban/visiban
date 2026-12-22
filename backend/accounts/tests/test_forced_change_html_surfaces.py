@@ -542,7 +542,8 @@ class AllauthFinalizationTests(TestCase):
 
     def test_reset_by_key_leaves_the_username_flag(self):
         user = _user("uflag", must_change_username=True)
-        _redeem_reset_on_allauth_html_page(user)
+        res = _redeem_reset_on_allauth_html_page(user)
+        self.assertEqual(res.status_code, 302)
         user.refresh_from_db()
         self.assertTrue(user.must_change_username)
 

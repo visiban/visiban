@@ -73,7 +73,8 @@ class CommentAddBroadcastTests(BroadcastGapsMixin, TestCase):
     def test_comment_add_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(self._url(), {"body": "Hello!"})
+                resp = self.client.post(self._url(), {"body": "Hello!"})
+                self.assertEqual(resp.status_code, 201)
                 mock_broadcast.assert_not_called()
 
 
@@ -132,7 +133,8 @@ class ChecklistBroadcastTests(BroadcastGapsMixin, TestCase):
     def test_checklist_add_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(self._list_url(), {"text": "Step one"})
+                resp = self.client.post(self._list_url(), {"text": "Step one"})
+                self.assertEqual(resp.status_code, 201)
                 mock_broadcast.assert_not_called()
 
     def test_checklist_update_broadcasts_card_updated_after_commit(self):
@@ -177,7 +179,8 @@ class LabelBroadcastTests(BroadcastGapsMixin, TestCase):
     def test_label_create_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(self._list_url(), {"name": "Bug", "color": "#EF4444"})
+                resp = self.client.post(self._list_url(), {"name": "Bug", "color": "#EF4444"})
+                self.assertEqual(resp.status_code, 201)
                 mock_broadcast.assert_not_called()
 
     def test_label_update_broadcasts_label_updated_after_commit(self):
@@ -203,7 +206,8 @@ class LabelBroadcastTests(BroadcastGapsMixin, TestCase):
         label_uid = label.uid
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.delete(self._detail_url(label.pk))
+                resp = self.client.delete(self._detail_url(label.pk))
+                self.assertEqual(resp.status_code, 204)
             delete_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "label.deleted"]
             self.assertEqual(len(delete_calls), 1)
             payload = delete_calls[0][0][2]
@@ -271,7 +275,8 @@ class MembershipBroadcastTests(BroadcastGapsMixin, TestCase):
         user_id = self.other_user.pk
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.delete(self._remove_url(self.other_user.pk))
+                resp = self.client.delete(self._remove_url(self.other_user.pk))
+                self.assertEqual(resp.status_code, 204)
             remove_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "member.removed"]
             self.assertEqual(len(remove_calls), 1)
             payload = remove_calls[0][0][2]
@@ -305,11 +310,12 @@ class ReorderBroadcastTests(BroadcastGapsMixin, TestCase):
     def test_column_reorder_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(
+                resp = self.client.post(
                     f"/api/v1/boards/{self.board.pk}/columns/reorder/",
                     {"order": [self.col2.pk, self.col.pk]},
                     format="json",
                 )
+                self.assertEqual(resp.status_code, 200)
                 mock_broadcast.assert_not_called()
 
     def test_swimlane_reorder_broadcasts_swimlane_reordered_after_commit(self):
@@ -328,11 +334,12 @@ class ReorderBroadcastTests(BroadcastGapsMixin, TestCase):
     def test_swimlane_reorder_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(
+                resp = self.client.post(
                     f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/",
                     {"order": [self.swim2.pk, self.swim.pk]},
                     format="json",
                 )
+                self.assertEqual(resp.status_code, 200)
                 mock_broadcast.assert_not_called()
 
 
@@ -355,14 +362,16 @@ class CardDeletedOnCommitTests(BroadcastGapsMixin, TestCase):
     def test_card_deleted_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.delete(f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/")
+                resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/")
+                self.assertEqual(resp.status_code, 204)
                 mock_broadcast.assert_not_called()
 
     def test_card_deleted_payload_contains_card_uid(self):
         card_uid = self.card.uid
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.delete(f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/")
+                resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/")
+                self.assertEqual(resp.status_code, 204)
             delete_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "card.deleted"]
             self.assertEqual(len(delete_calls), 1)
             payload = delete_calls[0][0][2]
@@ -377,7 +386,8 @@ class ColumnDeletedPayloadTests(BroadcastGapsMixin, TestCase):
         col_uid = col2.uid
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.delete(f"/api/v1/boards/{self.board.pk}/columns/{col2.pk}/")
+                resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/columns/{col2.pk}/")
+                self.assertEqual(resp.status_code, 204)
             delete_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "column.deleted"]
             self.assertEqual(len(delete_calls), 1)
             payload = delete_calls[0][0][2]
@@ -392,7 +402,8 @@ class SwimlaneDeletedPayloadTests(BroadcastGapsMixin, TestCase):
         swim_uid = swim2.uid
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.delete(f"/api/v1/boards/{self.board.pk}/swimlanes/{swim2.pk}/")
+                resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/swimlanes/{swim2.pk}/")
+                self.assertEqual(resp.status_code, 204)
             delete_calls = [c for c in mock_broadcast.call_args_list if c[0][1] == "swimlane.deleted"]
             self.assertEqual(len(delete_calls), 1)
             payload = delete_calls[0][0][2]
@@ -416,8 +427,9 @@ class CardUpdatedOnCommitTests(BroadcastGapsMixin, TestCase):
     def test_card_updated_broadcast_not_called_before_commit(self):
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.patch(
+                resp = self.client.patch(
                     f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/",
                     {"title": "Updated Title"},
                 )
+                self.assertEqual(resp.status_code, 200)
                 mock_broadcast.assert_not_called()

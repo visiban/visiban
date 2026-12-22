@@ -137,7 +137,8 @@ class AdvancedFiltersOpenTests(_Base):
 
     def test_another_user_is_untouched(self):
         other = User.objects.create_user(username="qd_other", password="pass")
-        self.client.patch(ME, {"advanced_filters_open": True, "show_column_rules": False}, format="json")
+        res = self.client.patch(ME, {"advanced_filters_open": True, "show_column_rules": False}, format="json")
+        self.assertEqual(res.status_code, 200)
         other.refresh_from_db()
         self.assertIsNone(other.advanced_filters_open)
         self.assertIsNone(other.show_column_rules)
@@ -315,7 +316,8 @@ class NoticeDismissEndpointTests(_Base):
             UserNoticeDismissal.objects.create(user=self.user, key="tip_tracks")
 
     def test_rows_go_with_the_account(self):
-        self.client.post(dismiss_url("tip_tracks"))
+        res = self.client.post(dismiss_url("tip_tracks"))
+        self.assertEqual(res.status_code, 204)
         self.user.delete()
         self.assertFalse(UserNoticeDismissal.objects.exists())
 
