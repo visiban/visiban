@@ -1,10 +1,10 @@
 # Keep attachments private, on disk or in a bucket
 
-Visiban validates every attachment before it's written to storage and serves downloads through an authenticated view, not a public file mount. If you move attachment storage to S3, GCS, or Azure Blob, keep the bucket private.
+Visiban validates every attachment before it's written to storage and serves downloads through an authenticated view, not a public file mount. Attachments are stored on a local or shared filesystem. Object storage is not built in, tested or supported.
 
-**Why it matters:** attachments hold sensitive user content. The board-membership check in `ServeMediaView` is the primary access control, and bucket hardening is defense-in-depth.
+**Why it matters:** attachments hold sensitive user content.
 
-**The big picture:** this page covers upload validation, authenticated serving, external object storage hardening, and cleaning up orphaned files.
+**The big picture:** this page covers upload validation, authenticated serving, general bucket hardening, and cleaning up orphaned files.
 
 ---
 
@@ -14,7 +14,7 @@ Two independent checks validate every card attachment before it is written to st
 
 ### MIME type allowlist
 
-The browser-supplied `Content-Type` header is checked against an allowlist. Anything not listed is rejected with `HTTP 400` before any bytes reach disk or object storage.
+The browser-supplied `Content-Type` header is checked against an allowlist. Anything not listed is rejected with `HTTP 400` before any bytes are stored.
 
 | Category | Allowed MIME types |
 |---|---|
@@ -48,8 +48,9 @@ Attachment download URLs send `Content-Disposition: attachment`, so browsers pro
   location rejects any request that doesn't come from Django's redirect.
 - **Off** (development default, and the Helm chart): Django streams the file
   body directly via `FileResponse`. Helm sets this because the frontend Nginx
-  pod doesn't mount the media PVC — only the backend does, so a
-  `ReadWriteOnce` storage class works even with multiple backend replicas.
+  pod doesn't mount the media PVC; only the backend does. A `ReadWriteOnce`
+  volume attaches to one node, so backend replicas on different nodes need a
+  `ReadWriteMany` storage class.
 
 A request that matches no real, permitted attachment gets `404` (never `403`), so a guessed path can't confirm a file exists.
 
@@ -59,20 +60,15 @@ A request that matches no real, permitted attachment gets `404` (never `403`), s
 
 Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by default. There is no `django-storages` (or equivalent) dependency in the shipped image, and `STORAGES` in `backend/visiban/settings.py` is hardcoded to `FileSystemStorage`.
 
-**Yes, but:** moving to S3-compatible storage is a supported customization, not a built-in toggle. See
-[Scaling → Attachment storage](../architecture/scaling.md#attachment-storage)
-for the `django-storages` install and settings override, which you need
-before running more than one backend replica.
+**Yes, but:** object storage is not built in, tested or supported. See [Scaling → Attachment storage](../architecture/scaling.md#attachment-storage).
 
-Every download still goes through the authenticated `ServeMediaView` (see [above](#authenticated-serving-not-a-bare-static-file-mount)); Django's storage backend changes only where bytes are read from, not who can request them. Most bucket-level hardening below is therefore defense-in-depth, not the primary access control. `X-Accel-Redirect` works only for local files Nginx can read, so `USE_X_ACCEL_REDIRECT` has no effect on S3: Django streams every download itself via `FileResponse` after fetching it from the bucket.
+The rest of this section is general bucket hardening, for reference only.
 
 ### Block public access
 
 !!! warning
     Attachment files contain potentially sensitive user content. The storage
-    bucket **must not** be publicly accessible — `ServeMediaView`'s board
-    membership check is the only thing standing between a card attachment and
-    the internet if the bucket itself is public.
+    bucket **must not** be publicly accessible.
 
 - **AWS S3:** Enable "Block all public access" on the bucket.
 - **Google Cloud Storage:** Do not grant `allUsers` or `allAuthenticatedUsers` any role on the bucket.
@@ -104,7 +100,7 @@ account used by the Visiban backend. Example AWS S3 bucket policy:
 
 ### Disable CORS on the bucket
 
-Attachment downloads always proxy through the backend, never straight from the bucket to the browser, so the bucket needs no permissive CORS policy. If your infrastructure requires one, restrict `AllowedOrigins` to your application's own domain.
+Do not add a permissive CORS policy to the bucket. If your infrastructure requires one, restrict `AllowedOrigins` to your application's own domain.
 
 ### Enable server-side encryption
 
@@ -138,7 +134,7 @@ docker compose exec backend python manage.py purge_orphaned_attachments --yes
 - It skips files modified within the last 24 hours, because an upload writes the file before its row. Change this with `--min-age-hours N` (at least 1).
 - It checks the database again immediately before each deletion.
 - It prints counts only. Add `--verbosity 2` to list file names, which can contain a user's original upload name; avoid that under a scheduled job whose output is collected. It never writes paths to the application log.
-- Removal runs one file at a time after the delete commits, inside the request that deleted. On local storage that is quick. Deleting a board with thousands of attachments on S3-style storage can take long enough to hit a proxy timeout even though the delete itself committed; any file not removed is picked up by the next run of this command.
+- Removal runs one file at a time after the delete commits, inside the request that deleted. On local storage that is quick. Deleting a board with thousands of attachments on slow network storage can take long enough to hit a proxy timeout even though the delete itself committed; any file not removed is picked up by the next run of this command.
 - Bulk database operations that fire no signals, such as `TRUNCATE` (which `seed_demo_data --reset-database` uses) or raw SQL deletes, leave their files behind; this command removes them.
 - With the default `FileSystemStorage` on a volume that is not shared between replicas, it sees only the files on the node it runs on. Run it on each node.
 

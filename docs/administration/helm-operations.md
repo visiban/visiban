@@ -290,7 +290,7 @@ The backend entry covers migrations too, because they run as an init container o
 
 ## Media persistence
 
-User-uploaded attachments are stored on a PersistentVolumeClaim (`<release>-visiban-media`, 5 Gi by default). The backend pod mounts it read-write; the frontend nginx pod mounts it read-only, for X-Accel-Redirect.
+User-uploaded attachments are stored on a PersistentVolumeClaim (`<release>-visiban-media`, 5 Gi by default). The backend pod mounts it read-write. The frontend nginx pod does not mount it: attachment downloads are streamed through Django.
 
 ```yaml
 backend:
@@ -302,7 +302,7 @@ backend:
     # storageClassName: "gp3"
 ```
 
-**Watch out:** If the backend and frontend pods run on **different nodes**, the PVC must support `ReadWriteMany` (RWX), or use a pod affinity rule to put them on the same node.
+**Watch out:** If you run more than one backend replica on **different nodes**, the PVC must support `ReadWriteMany` (RWX), or use a pod affinity rule to keep the backend pods on the same node. The frontend pods can run on any node.
 
 To use an `emptyDir` instead (data lost on pod restart):
 

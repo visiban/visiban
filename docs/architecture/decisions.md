@@ -153,3 +153,7 @@ This page used to hold every architecture decision in one running log. Since #13
 ## Connect account starts through the API
 
 [ADR 0033](../adr/0033-connect-account-via-api.md)
+
+## Object storage for attachments
+
+[ADR 0035](../adr/0035-object-storage-media-backend.md) (Proposed)
