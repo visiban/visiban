@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, BOARD_LIST_ITEM, BOARD_USER, CARD } from './fixtures/board'
@@ -18,6 +19,26 @@ async function overflow(page: Page) {
     const d = document.documentElement
     return { down: d.scrollHeight - d.clientHeight, across: d.scrollWidth - d.clientWidth }
   })
+}
+
+/**
+ * Absolutely positioned content (sr-only text included) that lays out outside the scroller it sits in.
+ * Inside a sideways scroller such an element keeps its place in the unscrolled row, so it widens the
+ * positioned page pane around it and the pane scrolls sideways.
+ */
+async function escapes(page: Page) {
+  return page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#root *')).flatMap((el) => {
+    if (getComputedStyle(el).position !== 'absolute' || !el.offsetParent) return []
+    let scroller = el.parentElement
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement
+    if (!scroller || scroller.contains(el.offsetParent)) return []
+    return [`"${el.textContent?.slice(0, 40)}" in ${scroller.tagName}.${scroller.className}`.slice(0, 160)]
+  }))
+}
+
+/** The pane shows everything it holds at this width: nothing to scroll sideways to. */
+async function expectNoSidewaysPane(pane: Locator, where: string) {
+  await expect.poll(() => pane.evaluate((el) => el.scrollWidth - el.clientWidth), { message: `${where}: the pane scrolls sideways` }).toBe(0)
 }
 
 /** Lengthen every page-sized scroll pane, scroll it to its end, and check the document stayed put. */
@@ -52,6 +73,7 @@ async function expectContained(page: Page, where: string) {
   expect(panes.length, `${where}: no scroll pane found`).toBeGreaterThan(0)
   expect(panes.some((p) => p.scrolled > 0), `${where}: nothing scrolled ${JSON.stringify(panes)}`).toBe(true)
   expect(panes.filter((p) => p.scrolled > 0 && !p.contained), `${where}: sr-only content escapes a pane`).toEqual([])
+  expect(await escapes(page), `${where}: content escapes the scroller it sits in`).toEqual([])
   expect(await overflow(page), `${where}: the document scrolls`).toEqual({ down: 0, across: 0 })
   const header = (await page.locator('header').first().boundingBox())!
   expect(Math.round(header.y), `${where}: the header left the screen`).toBe(0)
@@ -137,6 +159,17 @@ test.describe('page scroll containment (#3455)', () => {
     for (const query of ['', '?tab=access', '?tab=history', '?tab=settings', '?tab=settings&section=invite-links', '?tab=settings&section=danger-zone']) {
       await atEveryWidth(page, `/groups/11${query}`, title)
     }
+    const subgroup = (id: number) => ({
+      ...group, id, name: `Subgroup ${id}`, parent: 11, parent_name: group.name, health_status: 'at_risk', effective_health_status: 'at_risk',
+      health_status_source: null, health_status_changed_at: '2026-01-01T00:00:00Z', health_review_days: 7, health_review_due_at: '2026-01-08T00:00:00Z',
+    })
+    await page.route(/\/api\/v1\/groups\/11\/subgroups\/(\?.*)?$/, (r) => r.fulfill(json([12, 13, 14].map(subgroup))))
+    await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT })
+    await page.goto('/groups/11')
+    await expect(page.getByRole('button', { name: /Subgroup 14/ }).last()).toBeAttached()
+    await expectNoSidewaysPane(page.locator('main').last(), 'group with subgroups')
+    await expectContained(page, 'group with subgroups')
+
     await atEveryWidth(page, '/needs-reassignment', () => expect(page.getByRole('heading', { name: 'Needs reassignment', level: 2 })).toBeVisible())
   })
 
@@ -162,8 +195,30 @@ test.describe('page scroll containment (#3455)', () => {
     await openAnalytics(page)
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: HEIGHT })
-      await expect(page.getByTestId('analytics-page')).toBeVisible()
+      await expect(page.getByTestId('flow-column-box').first()).toBeVisible()
+      await expectNoSidewaysPane(page.getByTestId('analytics-page'), `analytics at ${width}`)
       await expectContained(page, `analytics at ${width}`)
+    }
+  })
+
+  // Rows that scroll sideways inside a page pane, with sr-only text in the part that is off screen.
+  test('Home with a row of recent boards', async ({ page }) => {
+    const boards = [1, 2, 3].map((id) => ({ ...BOARD_LIST_ITEM, id, uid: `board0000${id}x`, name: `Board ${id}` }))
+    await routeAuth(page)
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: 3, next: null, previous: null, results: boards })))
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: 0, next: null, previous: null, results: [] })))
+    await page.route(/\/api\/v1\/boards\/attention-counts\/\?/, (r) => r.fulfill(json({
+      computed_at: '2026-12-16T10:42:00Z', results: boards.map((b) => ({ board: b.id, stale: 4, blocked: 2 })),
+    })))
+    await page.addInitScript((recent) => localStorage.setItem('user:prefs:recent-boards:1', recent), JSON.stringify(boards.map(({ id, name }) => ({ id, name }))))
+    const tiles = page.getByRole('region', { name: 'Jump back in' })
+    await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT })
+    await page.goto('/')
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: HEIGHT })
+      await expect(tiles.getByText('4 stale')).toHaveCount(3)
+      await expectNoSidewaysPane(page.locator('main').last(), `Home at ${width}`)
+      await expectContained(page, `Home tiles at ${width}`)
     }
   })
 
