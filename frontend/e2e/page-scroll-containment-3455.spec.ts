@@ -180,5 +180,20 @@ test.describe('page scroll containment (#3455)', () => {
       }],
     })))
     await atEveryWidth(page, `/share/${token}`, () => expect(page.getByText(CARD.title).first()).toBeVisible())
+
+    // The document no longer scrolls, so each pane scrolls from the keyboard.
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: HEIGHT })
+      const pane = page.getByRole('region', { name: 'Board', exact: true })
+      await expect(pane).toHaveAttribute('tabindex', '0')
+      await expectContained(page, `share keyboard at ${width}`)
+      await pane.evaluate((n) => { n.scrollTop = 0 })
+      await pane.focus()
+      await page.keyboard.press('PageDown')
+      await expect.poll(() => pane.evaluate((n) => n.scrollTop)).toBeGreaterThan(0)
+    }
+    // Print keeps every row: the pane's full height becomes page height.
+    await page.emulateMedia({ media: 'print' })
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(2500)
   })
 })

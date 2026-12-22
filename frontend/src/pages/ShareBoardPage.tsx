@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { getPublicBoard } from "../api/boards";
 import type { BoardPublic, CardSections, PublicCard, PublicColumn, PublicComputedValue, PublicSwimlane, Label } from "../types";
@@ -221,6 +221,9 @@ function StaticColumnHeader({ column, cardCount, cards }: { column: PublicColumn
 // Static board grid — no DndContext needed
 // ---------------------------------------------------------------------------
 
+// #3455: the document no longer scrolls, so each board pane takes focus to scroll from the keyboard.
+const SCROLL_FOCUS = "focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis";
+
 function StaticBoardGrid({ board }: { board: BoardPublic }) {
   const sections = resolveCardSections(board.card_sections);
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
@@ -239,7 +242,7 @@ function StaticBoardGrid({ board }: { board: BoardPublic }) {
   const labelW = 160;
 
   return (
-    <div className="relative overflow-auto flex-1 bg-page">
+    <div role="region" aria-label="Board" tabIndex={0} className={`relative overflow-auto flex-1 bg-page ${SCROLL_FOCUS}`}>
       <div
         style={{
           display: "grid",
@@ -392,16 +395,20 @@ export default function ShareBoardPage() {
 
   const laneCount = board.swimlanes.length;
   const cardCount = board.cards.length;
+  const summary = (
+    <p data-testid="share-board-summary" className={`${isPhone ? "-mx-4 -mt-4 " : ""}px-4 py-2 text-sm text-fg-secondary border-b border-line`}>
+      {laneCount} lane{laneCount !== 1 ? "s" : ""} · {cardCount} card{cardCount !== 1 ? "s" : ""}. A read-only snapshot of this board. Cards
+      can&apos;t be opened or moved here. Reload to see the latest.
+    </p>
+  );
   // #3455: the board area is the scroller, so the header stays on screen; print keeps every row.
   return (
     <div className="flex flex-col h-dvh print:h-auto bg-page" data-testid="share-board-page">
       <ShareBoardHeader boardName={board.name} />
-      <p data-testid="share-board-summary" className="px-4 py-2 text-sm text-fg-secondary border-b border-line">
-        {laneCount} lane{laneCount !== 1 ? "s" : ""} · {cardCount} card{cardCount !== 1 ? "s" : ""}. A read-only snapshot of this board. Cards
-        can&apos;t be opened or moved here. Reload to see the latest.
-      </p>
+      {/* On a phone the summary scrolls with the cards, so only the header is pinned (#3455). */}
+      {!isPhone && summary}
       <main className="flex-1 flex flex-col min-h-0">
-        {isPhone ? <PhoneBoard board={board} /> : <StaticBoardGrid board={board} />}
+        {isPhone ? <PhoneBoard board={board} summary={summary} /> : <StaticBoardGrid board={board} />}
       </main>
     </div>
   );
@@ -411,7 +418,7 @@ export default function ShareBoardPage() {
  * Phones (#2480): one column at a time, chosen with a select ("Lead (3)"), lanes stacked with
  * their counts, full-width cards — the board redesign's phone pattern (#2277).
  */
-function PhoneBoard({ board }: { board: BoardPublic }) {
+function PhoneBoard({ board, summary }: { board: BoardPublic; summary: ReactNode }) {
   const sections = resolveCardSections(board.card_sections);
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
   const swimlanes = [...board.swimlanes].sort((a, b) => a.position - b.position);
@@ -420,7 +427,8 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
   if (!column) return null;
   const inColumn = board.cards.filter((c) => c.column === column.id);
   return (
-    <div className="flex-1 min-h-0 relative overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4" data-testid="share-phone-board">
+    <div role="region" aria-label="Board" tabIndex={0} className={`flex-1 min-h-0 relative overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4 ${SCROLL_FOCUS}`} data-testid="share-phone-board">
+      {summary}
       <div>
         <label htmlFor="share-phone-column" className="mb-1 block text-sm font-medium text-fg-secondary">Column</label>
         <select
