@@ -8,11 +8,11 @@ const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
 afterEach(() => vi.useRealTimers())
 
 describe('tooltips can be hovered (#3385)', () => {
-  /* eslint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a bare parent stands in for a clickable card */
+  /* eslint-disable jsx-a11y/click-events-have-key-events -- a bare parent stands in for a clickable card */
   it.each([
     ['Tooltip', (onClick: () => void) => <div onClick={onClick}><Tooltip content="Tip" delay={0}><button>trigger</button></Tooltip></div>],
     ['RoleInfoTooltip', (onClick: () => void) => <div onClick={onClick}><RoleInfoTooltip label="trigger">Tip</RoleInfoTooltip></div>],
-  /* eslint-enable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
+  /* eslint-enable jsx-a11y/click-events-have-key-events */
   ])('%s stays while the pointer is on the box and describes its trigger', (_, ui) => {
     vi.useFakeTimers()
     const parent = vi.fn()
