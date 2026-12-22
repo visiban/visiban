@@ -358,8 +358,8 @@ class BoardAttentionCountsThrottle(UserRateThrottle):
     Fails closed (a plain ``UserRateThrottle``) like the other cost throttles in this module: the
     bound matters more than the counts, and Home already degrades a counts failure to its own
     "couldn't load" state with a Retry, never to a board-list failure. Home sends one request per
-    load or Retry, so 20/min leaves room for reloads without letting one user drive the aggregate
-    over many large boards dozens of times a minute.
+    200 boards on each load or Retry, so 20/min leaves room for reloads without letting one user
+    drive the aggregate over many large boards dozens of times a minute.
     """
 
     scope = "board_attention_counts"
@@ -893,7 +893,8 @@ class BoardViewSet(
             "Runs the auto health computation (#2245) for this board at once: "
             "the same code path as the nightly compute_health_status job. Each "
             "lane's status is computed from its own open cards (overdue, stale "
-            "or blocked; a card counts once; at least 1 flagged card is "
+            "or blocked, except a card waiting until a date that no active "
+            "blocking relation also blocks; a card counts once; at least 1 flagged card is "
             "at_risk, at least health_off_track_cards is off_track; no open "
             "cards is null) and the board's is the worst of its lanes' "
             "effective statuses. Always advances health_computed_at. Board "
@@ -1724,7 +1725,8 @@ class BoardViewSet(
             "(not archived, not in a done column). Stale: the card's own staleness rule (its column's "
             "threshold, counted from when it entered the column, or from its release from planned if "
             "that is later). Blocked: blocked by hand or by an "
-            "active blocking card on the same board. One entry per accessible board asked for, with "
+            "active blocking card on the same board. A card waiting until a date (#1842) counts as "
+            "neither until that date, unless an active blocking card blocks it. One entry per accessible board asked for, with "
             "zeros when it has no open card. Throttled per user (`board_attention_counts`)."
         ),
     )

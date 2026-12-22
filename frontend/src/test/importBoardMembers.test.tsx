@@ -30,7 +30,7 @@ function sentOptions(): Record<string, unknown> | null {
 
 async function upload(file: File) {
   const user = userEvent.setup()
-  render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} />)
+  render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} />)
   await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file)
   await screen.findByRole('group', { name: 'Include' })
   return user
@@ -83,7 +83,7 @@ describe('ImportBoardModal member option (#1441)', () => {
 
   it('is not offered for a CSV file', async () => {
     const user = userEvent.setup()
-    render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} />)
     await user.upload(
       document.querySelector('input[type="file"]') as HTMLInputElement,
       new File(['a,b'], 'b.csv', { type: 'text/csv' }),

@@ -43,7 +43,7 @@ from groups.health import valid_health_status
 from groups.health_history import computed_health_change_row, record_computed_health_change
 from groups.models import HealthStatus
 
-from ..card_signals import blocked_q, open_cards_q, overdue_q, signal_today
+from ..card_signals import actionable_blocked_q, open_cards_q, overdue_q, signal_today
 
 COUNT_KEYS = ("open", "overdue", "stale", "blocked", "flagged")
 EMPTY_COUNTS = dict.fromkeys(COUNT_KEYS, 0)
@@ -82,7 +82,8 @@ def lane_counts(board):
     # AC-4 f); a done or never-stale column's cards are never stale here.
     rule = StaleRule.for_board(board, timezone.now(), skip_done=True)
     overdue = overdue_q(today)
-    blocked = blocked_q()
+    # A waiting card (#1842) is neither stale nor something to act on.
+    blocked = actionable_blocked_q(today)
     stale = Q(_is_stale_annotated=True)
     qs = _annotate_is_stale(Card.objects.filter(board_id=board.pk).filter(open_cards_q()), rule)
     rows = qs.values("swimlane_id").annotate(
@@ -106,7 +107,7 @@ def attention_counts_for_boards(board_ids, now=None):
     The same stale and blocked rule as :func:`lane_counts` (open cards only:
     not archived, not in a done column; each column's effective threshold and
     the age from column entry; a manual block or an active same-board
-    ``blocks`` relation), summed per board instead of per lane, and whether
+    ``blocks`` relation, less cards waiting until a date, #1842), summed per board instead of per lane, and whether
     or not the board has auto health on. A parity test pins the two together.
 
     Does not check access: the caller passes only ids the viewer may open.
@@ -132,7 +133,7 @@ def attention_counts_for_boards(board_ids, now=None):
     qs = _annotate_is_stale(Card.objects.filter(board_id__in=ids).filter(open_cards_q()), rule)
     rows = qs.values("board_id").annotate(
         stale=Count("id", filter=Q(_is_stale_annotated=True)),
-        blocked=Count("id", filter=blocked_q()),
+        blocked=Count("id", filter=actionable_blocked_q(rule.today)),
     ).order_by()
     for row in rows:
         out[row["board_id"]] = {"stale": row["stale"], "blocked": row["blocked"]}

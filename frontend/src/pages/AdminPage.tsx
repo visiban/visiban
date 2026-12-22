@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEscapeStack } from "../hooks/useEscapeStack";
 import { useConfirmFocusReturn } from "../hooks/useConfirmFocusReturn";
@@ -21,6 +21,7 @@ import {
 import Avatar from "../components/Common/Avatar";
 import EmailInviteForm from "../components/Common/EmailInviteForm";
 import BoardInvitesTab from "../components/Admin/BoardInvitesTab";
+import MaintenanceSchedule, { type MaintenanceWindowPatch } from "../components/Admin/MaintenanceSchedule";
 import LegacyTokensTab from "../components/Admin/LegacyTokensTab";
 import EmailSettingsSection from "../components/Admin/EmailSettingsSection";
 import UserActionsSheet, { type SheetAction } from "../components/Admin/UserActionsSheet";
@@ -31,6 +32,7 @@ import { bulkSummary, useBulkUserActions, type BulkResult } from "../components/
 import { bulkSelectRefusal, canToggleActive as canToggleActiveFor, canToggleAdmin as canToggleAdminFor, isSuperuserOnlyRow as isSuperuserOnlyRowFor } from "../components/Admin/userRowGates";
 import SelectDropdown from "../components/Common/SelectDropdown";
 import { formatLastSignIn } from "../utils/lastSignIn";
+import { useNowAtBoundaries } from "../hooks/useNowAtBoundaries";
 import Navbar from "../components/Layout/Navbar";
 import OverflowMenu, { type OverflowItem } from "../components/Layout/OverflowMenu";
 import ModalWrapper from "../components/shared/ModalWrapper";
@@ -204,6 +206,8 @@ const TTL_OPTIONS: { label: string; value: number | null }[] = [
   { label: "Never", value: null },
 ];
 
+const TTL_SELECT_OPTIONS = TTL_OPTIONS.map((o) => ({ value: String(o.value ?? ""), label: o.label }));
+
 function formatExpiry(link: AdminInviteLink): string {
   if (!link.expires_at) return "Never";
   return new Date(link.expires_at).toLocaleDateString("en-US", {
@@ -240,11 +244,10 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
     return false;
   }, 40);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const expiresRef = useRef<HTMLSelectElement>(null);
 
   // Opening the form moves focus to its first field (the New link button that opened it stays put otherwise).
   useEffect(() => {
-    if (showForm) expiresRef.current?.focus();
+    if (showForm) document.getElementById("invite-expires")?.focus();
   }, [showForm]);
 
   useEffect(() => {
@@ -347,17 +350,15 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
           <form onSubmit={handleCreate} className="flex flex-col gap-4 max-w-sm">
             <div className="flex flex-col gap-1">
               <label htmlFor="invite-expires" className="text-sm font-medium text-fg-secondary">Expires after</label>
-              <select
+              <SelectDropdown
                 id="invite-expires"
-                ref={expiresRef}
-                value={form.expires_in_days ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, expires_in_days: e.target.value === "" ? null : Number(e.target.value) }))}
-                className="w-full h-9 max-sm:h-11 bg-surface border border-line-strong text-fg rounded px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                {TTL_OPTIONS.map((o) => (
-                  <option key={String(o.value)} value={o.value ?? ""}>{o.label}</option>
-                ))}
-              </select>
+                value={String(form.expires_in_days ?? "")}
+                onChange={(v) => setForm((f) => ({ ...f, expires_in_days: v === "" ? null : Number(v) }))}
+                options={TTL_SELECT_OPTIONS}
+                phoneSheet
+                sheetLabel="Expires after"
+                className="w-full [&>button]:w-full [&>button]:min-h-9 [&>button]:max-sm:min-h-11 [&>button]:[@media(pointer:coarse)]:min-h-11"
+              />
               {form.expires_in_days === null && (
                 <p className="text-xs text-warning-on-tint">Never-expiring links are a security risk — use with caution.</p>
               )}
@@ -726,8 +727,15 @@ const MAINTENANCE_MESSAGE_MAX = 1000;
 // 90% of the cap, matching the 500/450 precedent in CreateGroupModal.
 const MAINTENANCE_MESSAGE_WARN = 900;
 const MAINTENANCE_SWITCH_ID = "maintenance-mode-switch";
+const CANCEL_SCHEDULE_ID = "maintenance-cancel-schedule";
+const MAINTENANCE_CONFIRM = {
+  enable: "Turn on maintenance mode? Everyone but admins becomes read-only right away.",
+  disable: "Turn off maintenance mode? This also cancels the scheduled window.",
+};
+/** Cancel schedule on a window that has started is turning maintenance off, and says so (#1128). */
+const CANCEL_STARTED_CONFIRM = "Cancel the schedule? Maintenance is on now, so this also turns it off.";
 
-function GeneralSection() {
+function GeneralSection({ currentUser }: { currentUser: User }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -741,17 +749,27 @@ function GeneralSection() {
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   // Turning maintenance mode ON is instance-wide and takes effect instantly for
   // every user, so it goes through the inline-confirmation pattern. Turning it
-  // OFF just restores normal service and needs no confirmation.
-  const [confirmingEnable, setConfirmingEnable] = useState(false);
-  // Cancel returns focus to the switch (#1367). Switch takes an id, not a ref, so look it up.
-  const [refocusSwitch, setRefocusSwitch] = useState(0);
+  // OFF just restores normal service and needs no confirmation, unless it would
+  // also cancel a scheduled window (#1128).
+  const [confirming, setConfirming] = useState<"enable" | "disable" | null>(null);
+  // Closing the confirm returns focus to the control that opened it (#1367): the switch, or Cancel
+  // schedule. Switch takes an id, not a ref, so look it up.
+  const confirmOpenerRef = useRef(MAINTENANCE_SWITCH_ID);
+  const [refocusOpener, setRefocusOpener] = useState(0);
   useEffect(() => {
-    if (refocusSwitch > 0) document.getElementById(MAINTENANCE_SWITCH_ID)?.focus();
-  }, [refocusSwitch]);
-  useConfirmAnnouncement(confirmingEnable ? "Turn on maintenance mode? Everyone but admins becomes read-only right away." : null);
+    if (refocusOpener > 0) (document.getElementById(confirmOpenerRef.current) ?? document.getElementById(MAINTENANCE_SWITCH_ID))?.focus();
+  }, [refocusOpener]);
+  const fromSchedule = confirming === "disable" && confirmOpenerRef.current === CANCEL_SCHEDULE_ID;
+  const confirmMessage = confirming ? (fromSchedule ? CANCEL_STARTED_CONFIRM : MAINTENANCE_CONFIRM[confirming]) : null;
+  const openConfirm = (which: "enable" | "disable", openerId: string) => {
+    confirmOpenerRef.current = openerId;
+    setConfirming(which);
+  };
+  const closeConfirm = () => { setConfirming(null); setRefocusOpener((n) => n + 1); };
+  useConfirmAnnouncement(confirmMessage);
   // Escape cancels the open confirm before the page-level Escape-to-navigate handler (#1238).
   useEscapeStack(() => {
-    if (confirmingEnable) { setConfirmingEnable(false); setRefocusSwitch((n) => n + 1); return; }
+    if (confirming) { closeConfirm(); return; }
     return false;
   }, 40);
 
@@ -786,14 +804,23 @@ function GeneralSection() {
     setMaintenanceMessage(serverMaintenanceMessage);
   }
 
-  /** One optimistic PATCH: apply `optimistic`, save `patch`, roll back with `rollback` on failure. */
+  // A window can start while this page is open, so whether maintenance is on is the saved state or a
+  // start that has passed, as on the server (#1128). Older servers omit the dates.
+  const windowStart = settings?.maintenance_scheduled_start_at ?? null;
+  const windowEnd = settings?.maintenance_expected_end_at ?? null;
+  const windowStartMs = windowStart ? Date.parse(windowStart) : null;
+  const now = useNowAtBoundaries([windowStartMs]);
+  const windowActive = windowStartMs !== null && windowStartMs <= now;
+  const maintenanceOn = (settings?.maintenance_mode ?? false) || windowActive;
+
+  /** One optimistic PATCH: apply `patch`, save it, roll back with `rollback` on failure. True once saved. */
   const saveSetting = async (
     patch: Partial<SiteSettings>,
     rollback: (s: SiteSettings) => SiteSettings,
     failure: string,
     onRollback?: () => void,
-  ) => {
-    if (!settings || saving) return;
+  ): Promise<boolean> => {
+    if (!settings || saving) return false;
     setSettings((s) => (s ? { ...s, ...patch } : s));
     setSaving(true);
     setError(null);
@@ -807,13 +834,48 @@ function GeneralSection() {
       setSaved(true);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => setSaved(false), 3000);
+      return true;
     } catch {
       setSettings((s) => (s ? rollback(s) : s));
       onRollback?.();
       setError(failure);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  // Not optimistic, unlike saveSetting: showing the window as saved and then rolling it back would
+  // re-seed the date fields and lose what the admin typed.
+  const saveSchedule = async (patch: MaintenanceWindowPatch): Promise<boolean> => {
+    if (!settings || saving) return false;
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      setSettings(await patchAdminSettings(patch));
+      setSaved(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSaved(false), 3000);
+      return true;
+    } catch (err: unknown) {
+      // A 400 carries the server's reason (a past start, a date too far out); show it, not a generic retry.
+      const data = (err as { response?: { status?: number; data?: unknown } }).response?.data;
+      const status = (err as { response?: { status?: number } }).response?.status;
+      const detail = status === 400 && data && typeof data === "object"
+        ? Object.values(data as Record<string, unknown>).flat().filter((m): m is string => typeof m === "string").join(" ")
+        : "";
+      setError(detail || "Could not save the schedule. Try again.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelSchedule = async (): Promise<boolean> => {
+    // Once the window has started, canceling it is turning maintenance off.
+    if (windowActive) { openConfirm("disable", CANCEL_SCHEDULE_ID); return false; }
+    return saveSchedule({ maintenance_scheduled_start_at: null, maintenance_expected_end_at: null });
   };
 
   const handleChange = (mode: RegistrationMode) => {
@@ -840,13 +902,14 @@ function GeneralSection() {
 
   const handleMaintenanceToggleClick = (next: boolean) => {
     if (!next) {
-      handleMaintenanceToggle(false);
+      if (windowStart) openConfirm("disable", MAINTENANCE_SWITCH_ID);
+      else handleMaintenanceToggle(false);
       return;
     }
     // Deliberately does NOT flip the switch optimistically first: Cancel then
     // has nothing to revert, so the control never visibly flickers on and back
     // off for a change that was never made.
-    setConfirmingEnable(true);
+    openConfirm("enable", MAINTENANCE_SWITCH_ID);
   };
 
   const handleMaintenanceMessageBlur = () => {
@@ -882,7 +945,7 @@ function GeneralSection() {
         {saved && <span className="text-success">Settings saved.</span>}
       </p>
 
-      {settings?.maintenance_mode && (
+      {maintenanceOn && (
         <div role="status" className="rounded-[10px] border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-on-tint">
           Maintenance mode is on. Members see the notice and can't make changes.
         </div>
@@ -964,21 +1027,36 @@ function GeneralSection() {
               <p className="mt-0.5 text-sm text-fg-secondary">
                 Block writes for all non-admin users; reads keep working. Site admins are exempt and keep full read/write access.
               </p>
+              {windowActive && (
+                <p className="mt-0.5 text-sm text-fg-secondary">On because of a schedule. Turning it off cancels the window.</p>
+              )}
             </div>
             <MaintenanceSwitch
-              checked={settings?.maintenance_mode ?? false}
+              checked={maintenanceOn}
               onChange={handleMaintenanceToggleClick}
               busy={saving}
             />
           </div>
-          {confirmingEnable && (
+          {confirming && (
             <InlineConfirm
-              message="Turn on maintenance mode? Everyone but admins becomes read-only right away."
-              actionLabel="Turn on maintenance mode"
-              onConfirm={() => { setConfirmingEnable(false); handleMaintenanceToggle(true); }}
-              onCancel={() => { setConfirmingEnable(false); setRefocusSwitch((n) => n + 1); }}
+              key={confirming}
+              message={confirmMessage}
+              actionLabel={confirming === "enable" ? "Turn on maintenance mode" : fromSchedule ? "Cancel schedule and turn off" : "Turn off maintenance mode"}
+              cancelLabel={fromSchedule ? "Keep schedule" : undefined}
+              onConfirm={() => { closeConfirm(); handleMaintenanceToggle(confirming === "enable"); }}
+              onCancel={closeConfirm}
             />
           )}
+
+          <MaintenanceSchedule
+            startAt={windowStart}
+            endAt={windowEnd}
+            user={currentUser}
+            busy={saving}
+            cancelButtonId={CANCEL_SCHEDULE_ID}
+            onSave={saveSchedule}
+            onCancelSchedule={handleCancelSchedule}
+          />
 
           <div className="pt-3 border-t border-line-subtle">
             <div className="flex items-center justify-between mb-1">
@@ -1318,6 +1396,11 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
   // Phone row actions (#2476): the row whose ⋯ bottom sheet is open, and that ⋯ for focus return.
   const [sheetUserId, setSheetUserId] = useState<number | null>(null);
   const sheetTriggerRef = useRef<HTMLElement | null>(null);
+  // Memoized: a new `options` identity would reset the highlight of an open menu.
+  const statusOptions = useMemo(
+    () => USER_STATUS_FILTERS.map((f) => ({ value: f.id, label: counts?.[f.id] !== undefined ? `${f.label} (${counts[f.id]})` : f.label })),
+    [counts],
+  );
   // Set by confirmAndRun so a sheet action can tell "opened a confirm" (the sheet stays, showing
   // it) from "ran" (the sheet closes) without each action saying which it is.
   const confirmOpenedRef = useRef(false);
@@ -1448,7 +1531,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
     // would shift the server's pages by one (a user skipped by Next, or an emptied last page under
     // a stale "Showing x of N"), so the page is fetched again and the server sets list, total and
     // counts. Its kebab unmounts, so focus moves to the visible filter control, a control that
-    // outlives the row: the select on a phone, where the pills are hidden (frontend/CLAUDE.md, #2211).
+    // outlives the row: the dropdown on a phone, where the pills are hidden (frontend/CLAUDE.md, #2211).
     const q = queryRef.current;
     // Under Inactive, only a change of is_active can move a row out (the row cannot see token use,
     // and no other row action changes sign-in or token activity), so other actions keep it in place.
@@ -1459,7 +1542,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
       void fetchUsers(q.search, q.offset, q.statusFilter);
       setTimeout(() => {
         const group = '[role="group"][aria-label="Filter users"]';
-        document.querySelector<HTMLElement>(isPhone ? `${group} select` : `${group} [aria-pressed="true"]`)?.focus();
+        document.querySelector<HTMLElement>(isPhone ? `${group} [role="combobox"]` : `${group} [aria-pressed="true"]`)?.focus();
       }, 0);
       return;
     }
@@ -1860,23 +1943,25 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
         />
       </div>
 
-      {/* Pills on desktop, a native select with counts below sm (frontend/CLAUDE.md, one DOM). */}
+      {/* Pills on desktop, a dropdown with counts below sm (frontend/CLAUDE.md, one DOM). */}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter users">
         <div className="flex flex-wrap gap-2 max-sm:hidden">
           {USER_STATUS_FILTERS.map((f) => (
             <FilterPill key={f.id} label={f.label} count={counts?.[f.id]} selected={statusFilter === f.id} onClick={() => handleStatusChange(f.id)} />
           ))}
         </div>
-        <select
-          aria-label="User status"
-          value={statusFilter}
-          onChange={(e) => handleStatusChange(e.target.value as AdminUserStatus)}
-          className="sm:hidden h-11 w-full rounded border border-line-strong bg-surface px-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        >
-          {USER_STATUS_FILTERS.map((f) => (
-            <option key={f.id} value={f.id}>{counts?.[f.id] !== undefined ? `${f.label} (${counts[f.id]})` : f.label}</option>
-          ))}
-        </select>
+        <div className="sm:hidden w-full">
+          <label htmlFor="admin-user-status" className="mb-1 block text-sm font-medium text-fg-secondary">User status</label>
+          <SelectDropdown
+            id="admin-user-status"
+            value={statusFilter}
+            onChange={(v) => { if (v !== statusFilter) handleStatusChange(v); }}
+            options={statusOptions}
+            phoneSheet
+            sheetLabel="User status"
+            className="w-full [&>button]:w-full [&>button]:min-h-11"
+          />
+        </div>
       </div>
       {statusFilter === "inactive" && <p className="text-xs text-fg-secondary">{INACTIVE_DESCRIPTION}</p>}
 
@@ -2219,8 +2304,10 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
   }, [searchParams, setSearchParams]);
 
   useEscapeStack(() => {
-    const tag = (document.activeElement as HTMLElement)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    const el = document.activeElement as HTMLElement | null;
+    const tag = el?.tagName;
+    // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.getAttribute("role") === "combobox") return false;
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
     if (window.history.length > 1) { void navigate(-1); return; }
@@ -2262,8 +2349,8 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
       id: "general",
       label: "General",
       group: "Instance",
-      keywords: ["registration", "uploads", "maintenance", "maintenance mode", "file uploads", "notice"],
-      render: () => <GeneralSection />,
+      keywords: ["registration", "uploads", "maintenance", "maintenance mode", "maintenance window", "schedule", "file uploads", "notice"],
+      render: () => <GeneralSection currentUser={user} />,
     },
     {
       id: "email",

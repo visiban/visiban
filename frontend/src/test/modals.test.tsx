@@ -287,7 +287,7 @@ describe('CreateBoardModal', () => {
 
 describe('ImportBoardModal', () => {
   it('renders modal with file input', () => {
-    render(<ImportBoardModal onImport={vi.fn()} onCancel={vi.fn()} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByText('Import Board')).toBeInTheDocument()
     expect(screen.getByText('Click to select a .json, .csv or .zip file')).toBeInTheDocument()
     expect(screen.getByText('Import')).toBeDisabled()
@@ -295,7 +295,7 @@ describe('ImportBoardModal', () => {
 
   it('calls onCancel when cancel is clicked', async () => {
     const onCancel = vi.fn()
-    render(<ImportBoardModal onImport={vi.fn()} onCancel={onCancel} />)
+    render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={onCancel} />)
     await userEvent.setup().click(screen.getByText('Cancel'))
     expect(onCancel).toHaveBeenCalledOnce()
   })

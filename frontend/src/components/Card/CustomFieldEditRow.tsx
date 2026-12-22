@@ -4,9 +4,9 @@ import CustomFieldValueInput from "./CustomFieldValueInput";
 import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
-import { thresholdLevel, thresholdPhrase, urlErrorFromServer } from "../../utils/customFieldValue";
+import { urlErrorFromServer } from "../../utils/customFieldValue";
 import { isValueFilled } from "../../utils/fieldSets";
-import ThresholdMark from "./ThresholdMark";
+import ThresholdNote from "./ThresholdNote";
 
 const CARD_DETAIL_FIELD_ESCAPE_PRIORITY = 41;
 
@@ -17,7 +17,7 @@ interface Props {
   disabled: boolean;
   onSave: (value: string) => Promise<void>;
   userDateFormat?: string;
-  /** The viewer's timezone, for "today" in date thresholds (#1122); blank = the browser's. */
+  /** The viewer's timezone, for "today" in date thresholds (#1122); blank = UTC. */
   userTimezone?: string;
   /** Inside a field set block (#2570): an empty value is dashed, or reads "Not set" when read-only. */
   fieldSetCell?: boolean;
@@ -60,8 +60,6 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
   // checkbox's ToggleField renders the field name + help text internally —
   // duplicating them in this row's own label would show the name twice.
   const isCheckbox = definition.field_type === "checkbox";
-  const level = value ? thresholdLevel(definition, value, new Date(), userTimezone) : "none";
-  const phrase = thresholdPhrase(definition, level);
 
   return (
     <div>
@@ -90,12 +88,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
       )}
       {/* #1122: a crossed threshold in words, beside the read-only display
           and the editable input alike. Neutral text: no hue. */}
-      {phrase && (
-        <p className="text-xs text-fg-secondary font-medium mt-1 inline-flex items-center gap-1" data-testid="custom-field-threshold">
-          <ThresholdMark level={level} direction={definition.threshold_direction} />
-          {phrase}
-        </p>
-      )}
+      <ThresholdNote definition={definition} value={value} userTimezone={userTimezone} />
       {!isCheckbox && definition.help_text && (
         <p className="text-xs text-fg-muted mt-1">{definition.help_text}</p>
       )}

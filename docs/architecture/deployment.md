@@ -112,7 +112,7 @@ The [Kubernetes (Helm) guide](../getting-started/kubernetes.md) has every step a
 
 ## Scaling out
 
-If a single server shows latency under load, follow the sequence in [Scaling](scaling.md): worker tuning, S3 for attachments, connection pooling, horizontal replicas, read replicas.
+If a single server shows latency under load, follow the sequence in [Scaling](scaling.md): worker tuning, shared attachment storage, connection pooling, horizontal replicas, read replicas.
 
 ## Rate limiting
 

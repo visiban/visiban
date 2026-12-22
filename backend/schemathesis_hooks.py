@@ -46,7 +46,8 @@ Still 404 on purpose (no seedable id, or the id is in the request body):
 `/boards/{id}/invite-links/{link_id}/` (unseeded id, and a member fails the admin check
 first),
 `/auth/registration/verify-email/` (needs a signup key), `/boards/import/trello/` (no
-Trello export), `/cards/{id}/move/` (target ids live in the body). The confirm-email routes
+Trello export), `/groups/import/` (a bundle file is required, so the fuzzer only reaches
+the 400 refusals; #2972), `/cards/{id}/move/` (target ids live in the body). The confirm-email routes
 are excluded in the job (#1321).
 
 `/auth/me/connected-accounts/{provider}/` used to be on that list (it needs a linked social
@@ -677,6 +678,7 @@ _PATH_PARAM_OVERRIDES = {
     },
     "/api/v1/boards/{board_pk}/cards/{id}/move/": {"board_pk": "board_pk", "id": "card_id"},
     "/api/v1/boards/{board_pk}/cards/{id}/movements/": {"board_pk": "board_pk", "id": "card_id"},
+    "/api/v1/boards/{board_pk}/cards/{id}/stage-history/": {"board_pk": "board_pk", "id": "card_id"},
     "/api/v1/boards/{board_pk}/cards/{id}/status/": {"board_pk": "board_pk", "id": "card_id"},
     "/api/v1/boards/{board_pk}/cards/{id}/timeline/": {"board_pk": "board_pk", "id": "card_id"},
     "/api/v1/boards/{board_pk}/columns/": {"board_pk": "board_pk"},
@@ -775,6 +777,7 @@ _PATH_PARAM_OVERRIDES = {
         "id": "group_pk", "link_id": "group_invite_link_id",
     },
     "/api/v1/groups/{id}/history/": {"id": "group_pk"},  # #3032
+    "/api/v1/groups/{id}/export/": {"id": "group_pk"},  # #2972
     # #3031 — the fuzz user is a plain MEMBER, so the move routes answer a declared 403.
     "/api/v1/groups/{id}/move/": {"id": "group_pk"},
     "/api/v1/groups/{id}/move-preview/": {"id": "group_pk"},

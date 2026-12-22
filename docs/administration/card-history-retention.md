@@ -60,11 +60,11 @@ This is a decision (#1831, 2026-12-11), not an oversight: leaving the records on
 
 ```bash
 # Dry run (the default): report how many records would be deleted
-docker compose exec backend python manage.py purge_card_history \
+docker compose -f docker-compose.prod.yml exec backend python manage.py purge_card_history \
     --actor admin --card 3f9a0c1d2e4b5a69
 
 # Delete them
-docker compose exec backend python manage.py purge_card_history \
+docker compose -f docker-compose.prod.yml exec backend python manage.py purge_card_history \
     --actor admin --card 3f9a0c1d2e4b5a69 --yes
 ```
 
@@ -118,7 +118,7 @@ The selector that picks movement and block records also picks the card's [change
 - in `card.moved`, the movement's `card_title` and `notes`, and the same card fields inside `card`;
 - the `reason` of the `override` object (since 1.3), on a `card.created`, `card.unarchived` or `card.moved` event that carries one.
 
-**What stays:** every key; the card's `uid` and `id`, column, swimlane, position, labels, priority, due date and weight; its `is_blocked` and `blocked_at`; its assignee and creator; in `card.moved`, the movement's columns, swimlanes, mover and time; and the event's ID, type, actor and time. The event's `redacted_at` field shows when it was redacted. `card.deleted` and `card.archived` events carry only the card UID and are not changed. A block's `resolution` is never in an event; it is only in the block record, which the purge deletes.
+**What stays:** every key; the card's `uid` and `id`, column, swimlane, position, labels, priority, due date and weight; its `is_blocked`, `blocked_at` and `blocked_until`; its assignee and creator; in `card.moved`, the movement's columns, swimlanes, mover and time; and the event's ID, type, actor and time. The event's `redacted_at` field shows when it was redacted. `card.deleted` and `card.archived` events carry only the card UID and are not changed. A block's `resolution` is never in an event; it is only in the block record, which the purge deletes.
 
 How the selector applies to events:
 

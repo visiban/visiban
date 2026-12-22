@@ -26,9 +26,11 @@ import datetime
 import math
 import re
 
-from django.db.models import BooleanField, Case, DateTimeField, F, Value, When
+from django.db.models import BooleanField, Case, DateTimeField, F, Q, Value, When
 from django.db.models.functions import Coalesce, Greatest
 from django.db.models.lookups import LessThan
+
+from ..card_signals import signal_date, waiting_q
 
 # ``staleness_source`` values. Part of the public API and frozen at GA
 # (#2913 AC-5): add values, never rename or remove one.
@@ -131,13 +133,17 @@ def board_stale_days(board):
     return max(1, board.staleness_threshold_days)
 
 
-def stale_age_start(*, column_entered_at, last_moved_at, created_at, planned_active, planned_released_at):
+def stale_age_start(*, column_entered_at, last_moved_at, created_at, planned_active, planned_released_at, waiting):
     """When a card's stale age starts counting, or ``None`` (#2913 AC-3).
 
     The start of its open visit to its current column, else its last move,
     else its creation; then the later of that and a released planned child's
     ``planned_released_at``. ``None`` while the card is a planned child (it is
-    never stale then). Swimlane moves, sub-column moves and reorders do not
+    never stale then), and while it is ``waiting`` (#1842,
+    ``card_signals.is_waiting``): a card blocked until a date not reached yet is
+    not stale. When that date comes the age is the real one, so the card may be
+    stale at once. ``waiting`` has no default, so no caller can forget to ask.
+    Swimlane moves, sub-column moves and reorders do not
     open a visit, so they do not reset the age; leaving a column and coming
     back does. A done-column card has no ``column_entered_at`` (the annotation
     short-circuits it), so it falls back to its last move.
@@ -145,7 +151,7 @@ def stale_age_start(*, column_entered_at, last_moved_at, created_at, planned_act
     :func:`stale_age_start_expression` is the SQL twin, used only where the
     database must filter or count.
     """
-    if planned_active:
+    if planned_active or waiting:
         return None
     base = column_entered_at or last_moved_at or created_at
     if planned_released_at is not None and (base is None or planned_released_at > base):
@@ -153,8 +159,8 @@ def stale_age_start(*, column_entered_at, last_moved_at, created_at, planned_act
     return base
 
 
-def stale_age_start_expression():
-    """SQL twin of :func:`stale_age_start`.
+def stale_age_start_expression(today):
+    """SQL twin of :func:`stale_age_start`; ``today`` decides which cards are waiting (#1842).
 
     Reads the ``_column_entered_at``, ``_last_moved_at``, ``_planned_active``
     and ``_planned_released_at`` annotations. Django inlines an annotation's
@@ -168,7 +174,7 @@ def stale_age_start_expression():
         F("_planned_released_at"), Value(_NO_RELEASE_FLOOR, output_field=DateTimeField()), output_field=DateTimeField()
     )
     return Case(
-        When(_planned_active=True, then=Value(None, output_field=DateTimeField())),
+        When(Q(_planned_active=True) | waiting_q(today), then=Value(None, output_field=DateTimeField())),
         default=Greatest(base, release_or_floor, output_field=DateTimeField()),
         output_field=DateTimeField(),
     )
@@ -236,7 +242,9 @@ class StaleRule:
     release) is the caller's choice; this class only owns the threshold.
     """
 
-    def __init__(self, *, cutoffs, default_cutoff, board_id=None):
+    def __init__(self, *, cutoffs, default_cutoff, today, board_id=None):
+        # The instance-zone date of the rule's ``now``: which cards are waiting (#1842).
+        self.today = today
         # The board the rule was built for, so a reader can check a card is on it.
         self.board_id = board_id
         # column id -> aware datetime, or None for "never stale".
@@ -268,7 +276,7 @@ class StaleRule:
             days = resolve(column)
             cutoffs[column.pk] = None if days is None else now - datetime.timedelta(days=days)
         default_cutoff = now - datetime.timedelta(days=board_stale_days(board))
-        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff, board_id=board.pk)
+        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff, today=signal_date(now), board_id=board.pk)
 
     @classmethod
     def for_boards(cls, columns, now, *, skip_done=True):
@@ -293,7 +301,7 @@ class StaleRule:
         for column in columns:
             days = resolve(column)
             cutoffs[column.pk] = None if days is None else now - datetime.timedelta(days=days)
-        return cls(cutoffs=cutoffs, default_cutoff=None, board_id=None)
+        return cls(cutoffs=cutoffs, default_cutoff=None, today=signal_date(now), board_id=None)
 
     def cutoff_for(self, column_id):
         """The cutoff for a card in ``column_id`` (``None``: never stale)."""

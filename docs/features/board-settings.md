@@ -30,7 +30,7 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-**Board settings → Rules & limits → Stale card threshold** holds the board default and one row per column. A card is stale once it has been in its column longer than the column's threshold. The clock counts from when a card enters a column, or from its release for a card released from planned if that is later; moving between swimlanes does not restart it.
+**Board settings → Rules & limits → Stale card threshold** holds the board default and one row per column. A card is stale once it has been in its column longer than the column's threshold. The clock counts from when a card enters a column, or from its release for a card released from planned if that is later; moving between swimlanes does not restart it. A blocked card that is [waiting until a date](blocked-cards.md#waiting-until) is not stale before that date.
 
 Each column row is tagged with where its number comes from (**Board default**, **Custom**, **Never**, or **Done column**) with a sentence such as "Stale after 14 days". **Stale now** counts the cards that are stale with the numbers on screen; while you edit a column it also says what was counted before ("was 1 at 14 days"). **Card aging** beside the board default shows where the card tint starts. On a phone each column is its own card with its days field, a **Never** checkbox and a status line. Members who cannot edit see the same tags, sentences and counts.
 

@@ -1,7 +1,7 @@
 """Admin API views — all endpoints gated by IsSiteAdmin."""
 import logging
 from typing import NamedTuple
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
@@ -70,6 +70,7 @@ from .models import (
     record_invite_link_revoked,
     record_legacy_token_revoked,
     record_email_test,
+    maintenance_window_errors,
     record_site_setting_changes,
     snapshot_email_setting,
     snapshot_site_setting,
@@ -130,6 +131,26 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         max_length=MAINTENANCE_MESSAGE_MAX_LENGTH,
         trim_whitespace=True,
     )
+    # A maintenance window planned in advance (#1128). null means no window. Turning
+    # maintenance_mode off clears both.
+    maintenance_scheduled_start_at = drf_serializers.DateTimeField(
+        default_timezone=dt_timezone.utc,
+        required=False,
+        allow_null=True,
+        help_text=(
+            "When a scheduled maintenance window begins and non-admin writes stop. A new value "
+            "must be in the future. null means no window. Added in 1.3 (#1128)."
+        ),
+    )
+    maintenance_expected_end_at = drf_serializers.DateTimeField(
+        default_timezone=dt_timezone.utc,
+        required=False,
+        allow_null=True,
+        help_text=(
+            "When the scheduled window is expected to be over. An estimate shown to people: it "
+            "never turns maintenance off. Needs a start, and must be after it. Added in 1.3 (#1128)."
+        ),
+    )
     # Personal access token lifetime policy (#1572). null means unset (no site
     # maximum / no pre-filled expiry), which is the default and today's
     # behavior. An absent key leaves the stored value alone; null clears it.
@@ -159,6 +180,14 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         # against nothing and pass, so the view always supplies it.
         self.current = kwargs.pop("current", None)
         super().__init__(*args, **kwargs)
+
+    def to_representation(self, instance):
+        # Whether maintenance is in effect, not the stored "turned on by hand" flag:
+        # during a scheduled window writes ARE blocked, and an admin client that read
+        # false here would show the switch as off (#1128).
+        data = super().to_representation(instance)
+        data["maintenance_mode"] = instance.maintenance_in_effect()
+        return data
 
     def validate_docs_base_url(self, value):
         # Validated here, at the API boundary, with the same rule the model
@@ -190,6 +219,39 @@ class SiteSettingSerializer(drf_serializers.Serializer):
                     f"maximum lifetime ({max_days} days)."
                 ),
             })
+
+        # Maintenance window (#1128).
+        turning_off = attrs.get("maintenance_mode") is False
+        window_fields = ("maintenance_scheduled_start_at", "maintenance_expected_end_at")
+        if turning_off:
+            if any(attrs.get(field) is not None for field in window_fields):
+                # Off cancels the window, so this asks for two opposite things.
+                raise drf_serializers.ValidationError({
+                    "maintenance_mode": (
+                        "Turning maintenance off cancels the scheduled window. Send the dates "
+                        "in a separate request."
+                    ),
+                })
+            return attrs
+        if (
+            "maintenance_scheduled_start_at" in attrs
+            and attrs["maintenance_scheduled_start_at"] is None
+            and "maintenance_expected_end_at" not in attrs
+        ):
+            # Clearing the start cancels the window, and an estimate for no window
+            # means nothing.
+            attrs["maintenance_expected_end_at"] = None
+        # Judged only when a date was sent: a window left inconsistent by a direct
+        # database write must not make every other setting unsavable.
+        if any(field in attrs for field in window_fields):
+            errors = maintenance_window_errors(
+                merged("maintenance_scheduled_start_at"),
+                merged("maintenance_expected_end_at"),
+                previous_start=current.maintenance_scheduled_start_at,
+                now=timezone.now(),
+            )
+            if errors:
+                raise drf_serializers.ValidationError(errors)
         return attrs
 
 
@@ -979,6 +1041,8 @@ class AdminSettingsView(APIView):
             for field in (
                 "maintenance_mode",
                 "maintenance_message",
+                "maintenance_scheduled_start_at",
+                "maintenance_expected_end_at",
                 "pat_max_lifetime_days",
                 "pat_default_lifetime_days",
                 "docs_base_url",
@@ -986,6 +1050,30 @@ class AdminSettingsView(APIView):
                 if field in validated:
                     setattr(setting, field, validated[field])
                     update_fields.append(field)
+
+            # Off cancels a scheduled window too, active or future (#1128).
+            if validated.get("maintenance_mode") is False:
+                update_fields = list(dict.fromkeys(update_fields + setting.end_maintenance()))
+
+            # The window is judged again on the locked row, for the same reason as
+            # the rule below, and against the start that row really held. This clock
+            # reading is also the one the audit diff uses.
+            now = timezone.now()
+            window_submitted = (
+                "maintenance_scheduled_start_at" in validated
+                or "maintenance_expected_end_at" in validated
+            )
+            window_errors = maintenance_window_errors(
+                setting.maintenance_scheduled_start_at,
+                setting.maintenance_expected_end_at,
+                previous_start=before["maintenance_scheduled_start_at"],
+                now=now,
+            ) if window_submitted else {}
+            if window_errors:
+                return Response(
+                    {field: [message] for field, message in window_errors.items()},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             # The serializer judged default <= max against the row read before
             # the lock; a concurrent PATCH may have changed the other half since.
@@ -1004,6 +1092,7 @@ class AdminSettingsView(APIView):
                     after=setting,
                     actor=request.user,
                     source=AdminActionLog.Source.ADMIN_API,
+                    now=now,
                 )
 
         return Response(SiteSettingSerializer(setting).data)

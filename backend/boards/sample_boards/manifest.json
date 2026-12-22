@@ -13,7 +13,7 @@
     ],
     "file": "software_development.json",
     "order": 1,
-    "sha256": "0ec994660d54d6ed41c048edabf9cf86f6075040624415e1c85ed6d9e218da92",
+    "sha256": "2614f396e7bed53ebde9de71bb322d6699f82f51694ae72cd0132441a4132be2",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -31,7 +31,7 @@
     ],
     "file": "sales_overlay.json",
     "order": 2,
-    "sha256": "f7b8e9cb498396da9da50eb01f5b9ae58b4d55ce0a07033359f327d0dcd5bbe1",
+    "sha256": "d34e3eccf4d1971643db8691f83aa05f0e80eafb949000b53e3a7068e1d9b8b8",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -49,7 +49,7 @@
     ],
     "file": "simple_kanban.json",
     "order": 3,
-    "sha256": "199a6b728881bb84d198c0ee96f2d4cc00d6f34cd1a598774030e4626c397126",
+    "sha256": "8d39f8620043681b1d0148bf30e854fb2f5746d686fb226a6c09b8aa14b66920",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -67,7 +67,7 @@
     ],
     "file": "sales_pipeline.json",
     "order": 4,
-    "sha256": "2e5d74c787c9c85b5326853bedd0a8feb77df46863db58a86805a01ad5bad2b2",
+    "sha256": "9ebf137f15fcced3ee8f2cb521c110ae4689b2f54213b6c77a20c34e2c4ec883",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -85,7 +85,7 @@
     ],
     "file": "product_roadmap.json",
     "order": 5,
-    "sha256": "d73dfd06037c4e843b90aafa4f9fa8f14a63d1dfa454d743462b5b4a4ef00032",
+    "sha256": "8e54df2db95ecee010ff78c2e12dba6b9a0c910c34e2af801dddd394f436a4c1",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -103,7 +103,7 @@
     ],
     "file": "customer_support.json",
     "order": 6,
-    "sha256": "7afa852e1c42e174b2b6c485aefc49ae7bc399ec2da209dae47d487a1da7a972",
+    "sha256": "4baf2b11284d833601e30ed8cd6acb9e877e648b4c25b3b3e670994b1571ff17",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -121,7 +121,7 @@
     ],
     "file": "customer_success.json",
     "order": 7,
-    "sha256": "4841c66ded8f2565282a4cb453aaa5b3730ac3267bd56921e2b8009ea3dd3deb",
+    "sha256": "21fbe00231bb5c24c7b5b40c457b42100e0494c44c5e98f09a86c52806b38ed1",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -139,7 +139,7 @@
     ],
     "file": "project_delivery.json",
     "order": 8,
-    "sha256": "2a232b6a936727e8b50057cfb174b21d97e4e3419bda4cbd315c5f4fcd89c80c",
+    "sha256": "a9ff8e687521046d391e21a3128f5bc80ebcc898b24427c2da657461f438bfdf",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -157,7 +157,7 @@
     ],
     "file": "content_production.json",
     "order": 9,
-    "sha256": "749f82ce11a26683e7bab413093c71eefea858d989c4a2abff949c24a7c2b914",
+    "sha256": "3ac554fa3beae08ab853a24a2824667e88dc00ef0d0020f7e6a1a0c6502ce2b3",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -175,7 +175,7 @@
     ],
     "file": "hiring_recruiting.json",
     "order": 10,
-    "sha256": "2665d8ecdc743bd39938300edfabfa9cdcef664bb932c755ce92f3d503ee9eaf",
+    "sha256": "082b724028fd60e6e7488af650f7f71345d484286d41607c32c4b0206dfe65d2",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -193,7 +193,7 @@
     ],
     "file": "infra_devops.json",
     "order": 11,
-    "sha256": "205465c709d2f4eee026ee7bf4945009011ec437f1ff38491252824397c6c800",
+    "sha256": "c933796b02737a511e032e7e45eef5340d8a787b9431684d44100f8bc0fc2869",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -211,7 +211,7 @@
     ],
     "file": "legal_compliance.json",
     "order": 12,
-    "sha256": "d41440b1f41538263118aae2672006e3cb0700b40e4ea16c359d07edc90f3d3f",
+    "sha256": "f6a6d5d86d88c2a4483a0f638d558f34310c7db4177e4ef3172bcf75b3c8bf98",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   }

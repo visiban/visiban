@@ -11,6 +11,7 @@
  */
 import { agingReference, agingTint } from "./agingTint";
 import { effectiveStaleDays } from "./staleness";
+import { isWaiting } from "./cardWaiting";
 import { archiveCard, moveCard, updateCard } from "../api/cards";
 import type { BoardFull, Card, Column, Priority } from "../types";
 import { userDisplayName } from "../types";
@@ -154,7 +155,8 @@ export interface CardActionContext {
 /** Whether a card is stale or near-stale (the aging ramp's warning stage or later), as its face shows it. */
 function isStaleOrNear(card: Card, ctx: CardActionContext): boolean {
   const column = ctx.columns?.find((c) => c.id === card.column);
-  if (!column || column.is_done) return false;
+  // A waiting card is not stale or on its way there (#1842).
+  if (!column || column.is_done || isWaiting(card)) return false;
   const days = effectiveStaleDays(column, ctx.stalenessDays ?? 14);
   if (days === null) return false;
   return card.is_stale || agingTint(agingReference(card), days, ctx.staleWarningPct ?? 50).stage !== "none";

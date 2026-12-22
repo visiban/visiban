@@ -4,8 +4,8 @@ import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull, User } from '../types'
 
 vi.mock('../api/cards', () => ({
-  // Time per stage (#2905): the Progress section reads the card's movements on mount.
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Time per stage (#2905): the Progress section reads the card's stage history on mount.
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.
@@ -236,7 +236,7 @@ describe('CardDetail — manual block (#1149)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Block…' }))
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Vendor' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlockCard).toHaveBeenCalledWith(1, 1, 'Vendor', null)
+    expect(mockBlockCard).toHaveBeenCalledWith(1, 1, 'Vendor', null, null)
     expect(onUpdated).toHaveBeenCalledWith(blocked)
     expect(await screen.findByTestId('card-blocked-banner')).toHaveTextContent('Vendor')
     expect(screen.queryByRole('button', { name: 'Block…' })).not.toBeInTheDocument()

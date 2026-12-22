@@ -64,7 +64,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/webhooks/WebhookList.tsx': 2, // opens the detail, which wraps both
   'components/Card/CardItem.tsx': 5, // card face: one-row titles, and pinned-field NAMES, which give way so the value stays whole (#2910); labels and values are never cut (#2906)
   'components/Card/CardCompactRow.tsx': 1, // Compact title (#3317): full title in `title`, the accessible name and the peek
-  'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
+  'components/Card/CardPeekPopover.tsx': 3, // preview; opening the card shows it, and the detail banner shows a waiting reason in full (#1842)
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card
   'components/Card/ChildBoardPreview.tsx': 2, // the child board is one link away
@@ -151,7 +151,7 @@ const WRAPPED: Record<string, string[]> = {
   'components/Group/InviteLinkPanel.tsx': ['{link.name || "Default"}'],
   // Fourth #2883 pass: the focus banner's lane name and the card sheet's parent label and back link.
   'components/Board/BoardView.tsx': ['{focusedSwimlane?.name}'],
-  'components/Card/CardDetail.tsx': ['{backParent.title}', '{parentSingular(board.parent_name_singular)}', '{swimlane?.name}', '{column?.name}'],
+  'components/Card/CardDetail.tsx': ['{parentSingular(board.parent_name_singular)}', '{swimlane?.name}', '{column?.name}'],
   // Fifth #2883 pass (#3209): the card sheet breadcrumb wraps, the phone group drill-down names wrap, the lane Details panel no longer clamps.
   'components/Group/Browser/GroupsPhoneDrillDown.tsx': ['{level?.name ?? "Groups"}', '{level ? level.name : "Groups"}', '{`+ New subgroup in ${level.name}`}'],
 }
@@ -197,7 +197,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/Lens/LensProvenanceBanner.tsx': 1, // provider identity, app copy
   'components/Card/CardChildrenRollup.tsx': 4, // aria-hidden under a labeled group
   'components/Card/CardContextMenu.tsx': 2, // menu entries, app copy
-  'components/Card/CardDetail.tsx': 4, // move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
+  'components/Card/CardDetail.tsx': 5, // back-to-parent title (#3219: two lines, whole on keyboard focus; the Card tab's Parent row wraps it in full), move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
   'components/Card/CardItem.tsx': 4, // card face (#2906, #2910)
   'components/Card/CardKeyFacts.tsx': 1, // key-fact chip text, app copy
   'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
@@ -302,7 +302,6 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Common/CommandPalette.tsx', '{sublabel}', 1, 'max-w-[140px]'],
   // Fourth pass: names beside content-sized siblings keep a floor so they wrap rather than stack by character.
   ['components/Board/BoardView.tsx', '{focusedSwimlane?.name}', 1, 'min-w-[8ch] max-w-[24rem] break-words'],
-  ['components/Card/CardDetail.tsx', '{backParent.title}', 1, 'min-w-[8ch] break-words'],
   ['components/Card/CardDetail.tsx', '{parentSingular(board.parent_name_singular)}', 1, 'min-w-[8ch] break-words'],
 ]
 
@@ -341,6 +340,8 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   // column, so no width depends on font metrics (the 6rem cap plus 9.5rem floor wrapped Close with Linux fonts).
   ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
   ['components/Card/CardDetail.tsx', 'className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading"', '"max-w-[6rem]"'],
+  // #3219: a long parent title in the back link is clamped at rest and whole on keyboard focus, never clipped for good.
+  ['components/Card/CardDetail.tsx', 'break-words line-clamp-2 group-focus-visible/back:line-clamp-none">{backParent.title}', 'min-w-[8ch] break-words">{backParent.title}'],
   // #3219: the header's Block..., Previous, Next, Close and Dock take a 44px coarse-pointer target outside full-screen.
   ['components/Card/CardDetail.tsx', '"w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"', '"w-7 h-7"'],
   ['components/Card/CardDetail.tsx', 'max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1.5 -my-1', 'max-sm:min-h-11 px-3 py-1.5 -my-1'],

@@ -7,7 +7,9 @@
 # refused, so a password is required (below).
 #
 # Usage:
-#   helm install visiban ./helm/visiban -f helm/visiban/values-dev.yaml \
+#   curl -fsSLO https://gitlab.com/visiban/visiban/-/raw/<release-tag>/helm/visiban/values-dev.yaml
+#   helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
+#     -f values-dev.yaml \
 #     --set-string secret.djangoSecretKey="$(python3 -c 'import secrets;print(secrets.token_hex(50))')" \
 #     --set-string postgresql.auth.password="$(openssl rand -hex 24)" \
 #     --set backend.settings.allowedHosts=visiban.localtest.me \
@@ -15,6 +17,11 @@
 #     --set backend.settings.frontendUrl=http://visiban.localtest.me \
 #     --set backend.settings.siteDomain=visiban.localtest.me \
 #     --set ingress.host=visiban.localtest.me
+#
+# <chart-version> is the chart's `version:`; <release-tag> is the Git tag of that
+# chart's `appVersion:` (v1.2.0 for 1.2.0). `helm show chart` prints both.
+# From a repository checkout, skip the curl and use ./helm/visiban (no --version)
+# and -f helm/visiban/values-dev.yaml.
 #
 # CI lints this file (helm-lint), so a values key it names that no template
 # reads fails the pipeline rather than silently doing nothing.

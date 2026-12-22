@@ -85,7 +85,8 @@ test('a child drags to another column in its row: one column-only move, no bounc
   await page.mouse.up()
   await expect(cell(mode, PARENT.id, 102).getByRole('link', { name: /^Usage export spec/ })).toBeVisible()
   // The card shows in Review before the request lands (optimistic), so wait for the one move.
-  await expect.poll(() => moves).toEqual([{ column_id: 102, position: 1 }])
+  // 9999 is "last": the server clamps it to the end of the cell (#3360).
+  await expect.poll(() => moves).toEqual([{ column_id: 102, position: 9999 }])
   // The re-read after the move keeps it in Review: no bounce back to To do.
   await expect(cell(mode, PARENT.id, 100).getByRole('link', { name: /^Usage export spec/ })).toHaveCount(0)
   await expect(mode.getByRole('link', { name: /^Usage export spec/ })).toBeFocused()

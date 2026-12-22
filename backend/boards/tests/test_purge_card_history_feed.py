@@ -909,6 +909,8 @@ class EveryPayloadFieldIsClassifiedTests(TestCase):
         "column_entered_at",
         "attachment_count", "reference_count", "checklist_total", "checklist_done", "is_stale",
         "archived_at", "version", "blocker_count", "is_blocked", "blocked_at",
+        # #1842: the date a block is expected to clear — a date, not user text.
+        "blocked_until",
         # #445: dates and user ids of open checklist items — structure, not user text.
         "checklist_open_due_dates", "checklist_open_assignee_ids",
         # #1102: count of gates passed inside a stage — structure, not user text.

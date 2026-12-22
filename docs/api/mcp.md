@@ -51,7 +51,7 @@ MCP_SERVER_ENABLED=true
     ```
 
     ```bash
-    helm upgrade --install visiban helm/visiban -f my-values.yaml
+    helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml
     ```
 
     Chart versions before 0.8.0 (Visiban 1.2 and earlier) reject this key.
@@ -491,7 +491,7 @@ Lists a board's cards, ordered by column position, then swimlane position, then 
 
 *Changed in 1.2: `limit`, `offset` and `include_meta` are new and optional, and the card fields are unchanged. A call that omits them returns the same array as before; the only difference is the in-band notice and `_meta` on a call that was truncated (#1762).*
 
-**Returns:** by default, an array of `{id, uid, version, title, description, next_action, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, gates_passed, dimension_plans}`. `gates_passed` (*added in 1.3*, #1102) is how many sub-columns of its gated stage the card has passed, `0` outside a stage. `dimension_plans` (*added in 1.3*, #2704) has one `{field, owner, next_action, target_date, updated_at}` entry per planned [dimension](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), `[]` when none is planned: `field` is a `{id, uid, name}` object (its `name` is what `set_dimension_plan` takes), `owner` a `{username, display_name}` object or `null`, `target_date` a `YYYY-MM-DD` string or `null`. Every card in tool and resource output (`board://`, `card://`) carries it; the compact `aging_cards` rows do not. `assignee` is a `{username, display_name}` object or `null` (see [User fields](#user-fields)); `labels` is an array of names; `column`/`swimlane` are `{id, uid, name}` objects so a result can be fed straight into `move_card`. `uid`, `version`, and the `uid` inside `column`/`swimlane` are new in 1.3 (#1974; see [Stable identifiers](#stable-identifiers-uid) and [Optimistic concurrency](#optimistic-concurrency)).
+**Returns:** by default, an array of `{id, uid, version, title, description, next_action, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, blocked_until, gates_passed, dimension_plans}`. `blocked_until` (*added in 1.3*, #1842) is the block's [waiting date](cards.md#waiting-until-since-13) or `null`. `gates_passed` (*added in 1.3*, #1102) is how many sub-columns of its gated stage the card has passed, `0` outside a stage. `dimension_plans` (*added in 1.3*, #2704) has one `{field, owner, next_action, target_date, updated_at}` entry per planned [dimension](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), `[]` when none is planned: `field` is a `{id, uid, name}` object (its `name` is what `set_dimension_plan` takes), `owner` a `{username, display_name}` object or `null`, `target_date` a `YYYY-MM-DD` string or `null`. Every card in tool and resource output (`board://`, `card://`) carries it; the compact `aging_cards` rows do not. `assignee` is a `{username, display_name}` object or `null` (see [User fields](#user-fields)); `labels` is an array of names; `column`/`swimlane` are `{id, uid, name}` objects so a result can be fed straight into `move_card`. `uid`, `version`, and the `uid` inside `column`/`swimlane` are new in 1.3 (#1974; see [Stable identifiers](#stable-identifiers-uid) and [Optimistic concurrency](#optimistic-concurrency)).
 
 `next_action` (*added in 1.3*, #2893) is the card's typed Next action, at most 200 characters, `""` when none; it is read-only through MCP: `create_card` and `update_card` do not take it, and a call that passes it with any non-null value is rejected with a `validation_error` tool error (`errors` `` {"next_action": ["This field is read-only over MCP; `create_card` and `update_card` do not take it."]} ``) and nothing is created or changed. `blocked_at` (ISO 8601, or `null`) and `blocked_reason` (`""` when not blocked) are the card's manual blocked state, *added in 1.3* (#1149; see [`block_card`](#block_card)).
 
@@ -554,13 +554,13 @@ Cards that have been in their current column longer than the given percentile of
 
 > **Added in 1.3** (#2789)
 
-The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold, 1.3+; items add `column_age_days` and `stale_threshold_days`). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
+The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold, 1.3+; items add `column_age_days` and `stale_threshold_days`). A card waiting until a date (#1842) is left out until that date, unless an active blocking relation blocks it. It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
 
 **Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `from_date`, `to_date` (`YYYY-MM-DD`, optional, same rules as on `board_flow_metrics`, replacing `window_days` for that p85); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
 
 **Errors:** `board_not_found`, `validation_error`, and `analytics_busy`, `analytics_timeout`, `analytics_too_large` (see [Tool errors](#tool-errors)). It never waits for an analytics slot.
 
-**Returns:** `{window_days, from_date, to_date, swimlane_id, label_id, window, definition, stalled_threshold_days, cycle_time_percentiles, items, items_total, sampled, cards}`.
+**Returns:** `{window_days, from_date, to_date, swimlane_id, label_id, window, definition, stalled_threshold_days, waiting_excluded, cycle_time_percentiles, items, items_total, sampled, cards}`. `waiting_excluded` (#1842) counts the cards left out because they are waiting until a date.
 
 `window_days` is `null` and `from_date`/`to_date` hold the range applied (a missing end filled in) when a date range was sent; for a rolling window `from_date` and `to_date` are `null`. `window` is the same span as on `board_flow_metrics`.
 
@@ -624,7 +624,7 @@ Updates one or more fields on a card. Requires `admin` or `member` board role an
 
 Marks a card manually blocked, with a reason, so its blocked time is measured and can be grouped by reason. Same rules as the REST [block endpoint](cards.md#block-and-unblock-since-13): requires `admin` or `member` board role (a `member` may block only cards they created, unless a moderator) and the `mcp:write` scope.
 
-**Arguments:** `card_id` and `reason` (required). `reason` is trimmed and must then be 1-500 characters; a blank or longer one returns `validation_error` with `errors.reason`.
+**Arguments:** `card_id` and `reason` (required). `reason` is trimmed and must then be 1-500 characters; a blank or longer one returns `validation_error` with `errors.reason`. `until` (`YYYY-MM-DD`, optional, #1842) sets a [waiting date](cards.md#waiting-until-since-13), tomorrow to 90 days from today; out of range returns `validation_error` with `errors.until`. Changing the date later is REST only.
 
 **Returns:** the updated card, same shape as `create_card`, with `blocked_at` and `blocked_reason` set and `version` bumped. Writes a block record and a `blocked` activity, and broadcasts `card.updated` with the full card. Returns `card_already_blocked` if the card already has an open block.
 

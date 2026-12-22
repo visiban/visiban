@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import HealthStatusControl from '../components/Common/HealthStatusControl'
+import { HealthComputedTime } from '../components/Common/HealthComputedBlock'
+import HealthStatusPopover from '../components/Common/HealthStatusPopover'
 import HealthStatusPill from '../components/Common/HealthStatusPill'
 import HealthOffTrackInput, { parseHealthOffTrack } from '../components/Common/HealthOffTrackInput'
 import {
@@ -289,5 +291,51 @@ describe('HealthOffTrackInput (#2245)', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     resolve()
     expect(await screen.findByText('Saved')).toBeInTheDocument()
+  })
+})
+
+// BoardView no longer re-renders on a socket ping (#3375), so each of these keeps its own time.
+describe('health times tick on a quiet board (#3375)', () => {
+  const later = () => act(() => { vi.advanceTimersByTime(2 * 60 * 60_000) })
+
+  it('the computed time, in the popover block and in Board settings', () => {
+    render(<HealthComputedTime computedAt={hoursAgo(3)} prefix="Last computed" />)
+    expect(screen.getByText('3h ago')).toBeInTheDocument()
+    later()
+    expect(screen.getByText('5h ago')).toBeInTheDocument()
+  })
+
+  it('the set line and the history rows of an open popover', async () => {
+    const priya = { id: 3, username: 'priya', display_name: 'Priya', avatar_url: '' }
+    const history: HealthHistory = {
+      results: [{ id: 1, kind: 'manual', from_status: null, to_status: 'at_risk', note: null, reason: '', changed_by: priya, changed_at: hoursAgo(4) }], has_more: false,
+    } as unknown as HealthHistory
+    render(
+      <HealthStatusPopover
+        entityKind="board" entityName="Roadmap" parentName={null} anchorRect={new DOMRect()} triggerRef={{ current: null }}
+        onDismiss={vi.fn()} onSave={vi.fn()} fetchHistory={() => Promise.resolve(history)}
+        health_status="at_risk" effective_health_status="at_risk" health_status_source={null}
+        health_status_changed_at={hoursAgo(3)} health_status_changed_by={priya} health_status_note={null}
+      />,
+    )
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: /History/ }))
+    expect(await screen.findByText('4h ago')).toBeInTheDocument()
+    expect(screen.getByTestId('health-set-line')).toHaveTextContent('Set 3h ago by Priya')
+    later()
+    expect(screen.getByText('6h ago')).toBeInTheDocument()
+    expect(screen.getByTestId('health-set-line')).toHaveTextContent('Set 5h ago by Priya')
+  })
+
+  it('the caption and the tooltip of the closed control', () => {
+    render(
+      <HealthStatusControl
+        entityKind="board" entityName="Roadmap" parentName={null} canEdit={false} showCaption mode="detailed" onSave={vi.fn()}
+        health_status="at_risk" effective_health_status="at_risk" health_status_source={null}
+        health_status_changed_at={hoursAgo(3)} health_status_changed_by={null} health_status_note={null}
+      />,
+    )
+    expect(screen.getByText(/^Set 3h ago/)).toBeInTheDocument()
+    later()
+    expect(screen.getByText(/^Set 5h ago/)).toBeInTheDocument()
   })
 })

@@ -72,7 +72,7 @@ Nothing changes for SSO sign-in or the reset email sent from the app.
 **Watch out: SMTP requirement.** Password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Email](email.md). If email is not configured, reset emails are silently dropped (no error is shown to the user). In that case, administrators can reset passwords manually:
 
 ```bash
-docker compose exec backend python manage.py changepassword <username>
+docker compose -f docker-compose.prod.yml exec backend python manage.py changepassword <username>
 ```
 
 This revokes the account's personal access tokens and API auth token, so credentials issued under the old password stop working. It does not change whether the account must choose a new password.

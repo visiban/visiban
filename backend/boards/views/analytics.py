@@ -1826,6 +1826,9 @@ _ATTENTION_RESPONSE = inline_serializer(
     name="FlowAttention",
     fields={
         "definition": serializers.CharField(),
+        "waiting_excluded": serializers.IntegerField(
+            help_text="Since 1.3 (#1842): cards waiting until a date, left out of `items`. A waiting card an active relation blocks is listed.",
+        ),
         "stalled_threshold_days": serializers.IntegerField(),
         "cycle_time_percentiles": _PERCENTILES_FIELD,
         "items": inline_serializer(

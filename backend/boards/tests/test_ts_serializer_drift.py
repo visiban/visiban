@@ -45,6 +45,9 @@ from boards.serializers import (
     CardChecklistSerializer,
     CardCommentSerializer,
     CardMovementSerializer,
+    CardBlockedSpanSerializer,
+    CardStageHistorySerializer,
+    CardStageSegmentSerializer,
     CardSerializer,
     CardTimelineEntrySerializer,
     ColumnSerializer,
@@ -113,6 +116,10 @@ _DRIFT_PAIRS: list[tuple[type, str, set[str]]] = [
     (SwimlaneCustomFieldDefinitionSerializer, "SwimlaneCustomFieldDefinition", set()),
     (LabelSerializer, "Label", set()),
     (CardMovementSerializer, "CardMovement", set()),
+    # A card's stays per stage (#1388).
+    (CardStageHistorySerializer, "CardStageHistory", set()),
+    (CardStageSegmentSerializer, "CardStageSegment", set()),
+    (CardBlockedSpanSerializer, "CardBlockedSpan", set()),
     (CardCommentSerializer, "CardComment", set()),
     (CardActivitySerializer, "CardActivity", set()),
     # Manual block history (#1149).

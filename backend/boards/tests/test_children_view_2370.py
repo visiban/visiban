@@ -29,7 +29,7 @@ from boards.tests.test_move_schema_contract import _openapi3_nullable_to_jsonsch
 
 LANE_KEYS = {
     "id", "name", "position", "parents", "child_boards", "total", "in_progress",
-    "done", "doing", "todo", "blocked", "hidden", "folded", "last_moved_at",
+    "done", "doing", "todo", "blocked", "waiting", "hidden", "folded", "last_moved_at",
     "planned", "planned_only",
 }
 ROW_KEYS = {

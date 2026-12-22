@@ -1,3 +1,4 @@
+import { useSharedMinuteClock } from "../../../hooks/useSharedMinuteClock";
 import { relativeTime } from "../../../utils/relativeTime";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
  * frontend/CLAUDE.md).
  */
 export default function LensFreshness({ fetchedAt, refetching, onRefresh }: Props) {
+  useSharedMinuteClock(); // "Synced" keeps ticking on a quiet board (#3375)
   const ts = Date.parse(fetchedAt);
   const synced = Number.isNaN(ts) ? null : relativeTime(ts, Date.now());
 

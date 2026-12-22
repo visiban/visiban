@@ -140,10 +140,15 @@ BASE_PAYLOAD = {
         },
         {
             "name": "Budget", "field_type": "number", "position": 1, "number_prefix": "$",
-            "number_suffix": "k", "number_decimals": 1,
+            "number_suffix": "k", "number_decimals": 1, "threshold_direction": "above",
+            "threshold_warn": 5.5, "threshold_alert": 8.5,
         },
         # A percent field takes no prefix and the suffix "%".
         {"name": "Share", "field_type": "number", "position": 2, "number_style": "percent", "number_suffix": "%"},
+        {
+            "name": "Renewal", "field_type": "date", "position": 3, "threshold_direction": "below",
+            "threshold_warn_days": 30, "threshold_alert_days": 7,
+        },
     ],
     "custom_fields": [
         {
@@ -186,7 +191,7 @@ BASE_PAYLOAD = {
             "title": "One", "column": "Doing", "swimlane": "Lane", "position": 0, "gates_passed": 1,
             "description": "Card body", "priority": "high", "assignee": _ME, "created_by": _ME,
             "due_date": "2026-12-01", "weight": 5, "next_action": "Ping the vendor",
-            "blocked_at": "2026-11-04T09:00:00+00:00", "blocked_reason": "Vendor", "labels": ["Risk"],
+            "blocked_at": "2026-11-04T09:00:00+00:00", "blocked_reason": "Vendor", "blocked_until": "2026-11-20", "labels": ["Risk"],
             "created_at": "2026-11-01T09:00:00+00:00",
             "custom_field_values": {"Estimate": "3", "Design review": "In review"},
             "custom_field_values_changed_at": {

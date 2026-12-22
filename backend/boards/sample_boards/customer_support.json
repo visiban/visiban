@@ -576,7 +576,12 @@
         "Premier": "violet",
         "Standard": "slate"
       },
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "CSM",
@@ -592,7 +597,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "ARR",
@@ -608,7 +618,12 @@
       "number_decimals": 0,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Renewal date",
@@ -624,7 +639,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Escalation contact",
@@ -640,7 +660,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     }
   ],
   "field_sets": [],
@@ -817,6 +842,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -1041,6 +1067,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -1261,6 +1288,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -1498,6 +1526,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -1632,6 +1661,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -1845,6 +1875,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -2031,6 +2062,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -2183,6 +2215,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -2377,6 +2410,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -2623,6 +2657,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -2791,6 +2826,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -2912,6 +2948,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -3084,6 +3121,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -3349,6 +3387,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -3520,6 +3559,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -3689,6 +3729,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -3853,6 +3894,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -4071,6 +4113,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -4225,6 +4268,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -4393,6 +4437,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -4644,6 +4689,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -4841,6 +4887,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -5016,6 +5063,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -5143,6 +5191,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -5365,6 +5414,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -5499,6 +5549,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -5841,6 +5892,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -6044,6 +6096,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -6193,6 +6246,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -6407,6 +6461,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -6590,6 +6645,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -6864,6 +6920,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -7034,6 +7091,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -7301,6 +7359,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -7509,6 +7568,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -7705,6 +7765,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -7853,6 +7914,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -7996,6 +8058,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -8208,6 +8271,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -8379,6 +8443,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-09-08T10:00:00+00:00",
@@ -8571,6 +8636,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -8740,6 +8806,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -8857,6 +8924,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -9001,6 +9069,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -9251,6 +9320,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -9422,6 +9492,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-09-28T01:00:00+00:00",
@@ -9683,6 +9754,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -9841,6 +9913,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -10132,6 +10205,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -10389,6 +10463,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -10612,6 +10687,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -10783,6 +10859,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-18T21:00:00+00:00",
@@ -10952,6 +11029,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -11127,6 +11205,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -11408,6 +11487,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -11580,6 +11660,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -11729,6 +11810,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -11900,6 +11982,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-11-01T08:00:00+00:00",
@@ -12070,6 +12153,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -12336,6 +12420,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -12453,6 +12538,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -12717,6 +12803,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -12869,6 +12956,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -13018,6 +13106,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -13325,6 +13414,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -13470,6 +13560,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -13695,6 +13786,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -13838,6 +13930,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -13987,6 +14080,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -14136,6 +14230,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -14354,6 +14449,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -14477,6 +14573,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -14570,6 +14667,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -14802,6 +14900,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -15005,6 +15104,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -15176,6 +15276,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-07T03:00:00+00:00",
@@ -15385,6 +15486,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -15573,6 +15675,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -15721,6 +15824,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -15853,6 +15957,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -16024,6 +16129,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-13T21:00:00+00:00",
@@ -16363,6 +16469,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -16533,6 +16640,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -16628,6 +16736,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -16785,6 +16894,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -16934,6 +17044,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -17219,6 +17330,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -17357,6 +17469,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -17491,6 +17604,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -17726,6 +17840,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -17897,6 +18012,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-29T07:00:00+00:00",
@@ -18128,6 +18244,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -18286,6 +18403,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -18552,6 +18670,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -18673,6 +18792,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -18844,6 +18964,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-29T08:00:00+00:00",
@@ -19070,6 +19191,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -19223,6 +19345,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -19329,6 +19452,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -19473,6 +19597,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -19622,6 +19747,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -19919,6 +20045,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -20058,6 +20185,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -20215,6 +20343,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -20334,6 +20463,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -20483,6 +20613,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -20650,6 +20781,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -20874,6 +21006,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -21036,6 +21169,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -21143,6 +21277,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -21292,6 +21427,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -21467,6 +21603,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -21680,6 +21817,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -21762,6 +21900,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -22020,6 +22159,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -22191,6 +22331,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-31T08:00:00+00:00",
@@ -22448,6 +22589,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -22582,6 +22724,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -22753,6 +22896,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-01T03:00:00+00:00",
@@ -22953,6 +23097,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -23097,6 +23242,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -23246,6 +23392,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -23415,6 +23562,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -23549,6 +23697,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -23698,6 +23847,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -23986,6 +24136,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -24135,6 +24286,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -24343,6 +24495,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -24514,6 +24667,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-24T07:00:00+00:00",
@@ -24675,6 +24829,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -24824,6 +24979,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -24973,6 +25129,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -25122,6 +25279,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -25271,6 +25429,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -25420,6 +25579,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -25569,6 +25729,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -25718,6 +25879,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -25867,6 +26029,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26016,6 +26179,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26165,6 +26329,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26314,6 +26479,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26463,6 +26629,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26612,6 +26779,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26761,6 +26929,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -26910,6 +27079,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -27059,6 +27229,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -27208,6 +27379,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -27357,6 +27529,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -27506,6 +27679,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -27677,6 +27851,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-09-17T00:00:00+00:00",
@@ -27838,6 +28013,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -27987,6 +28163,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -28136,6 +28313,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -28285,6 +28463,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -28456,6 +28635,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-11-21T15:00:00+00:00",
@@ -28617,6 +28797,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -28788,6 +28969,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-16T09:00:00+00:00",
@@ -28971,6 +29153,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-23T16:00:00+00:00",
@@ -29154,6 +29337,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-29T21:00:00+00:00",
@@ -29337,6 +29521,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-04T16:00:00+00:00",
@@ -29520,6 +29705,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-13T13:00:00+00:00",
@@ -29703,6 +29889,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-18T18:00:00+00:00",
@@ -29864,6 +30051,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -30013,6 +30201,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -30184,6 +30373,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-08T12:00:00+00:00",
@@ -30367,6 +30557,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-15T17:00:00+00:00",
@@ -30550,6 +30741,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-22T21:00:00+00:00",
@@ -30733,6 +30925,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-26T03:00:00+00:00",
@@ -30916,6 +31109,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-03-08T02:00:00+00:00",
@@ -31077,6 +31271,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -31248,6 +31443,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-08T11:00:00+00:00",
@@ -31431,6 +31627,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-23T22:00:00+00:00",
@@ -31614,6 +31811,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-11-07T06:00:00+00:00",
@@ -31797,6 +31995,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-11-18T09:00:00+00:00",
@@ -31958,6 +32157,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -32107,6 +32307,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -32278,6 +32479,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-20T05:00:00+00:00",
@@ -32439,6 +32641,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -32610,6 +32813,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-02T19:00:00+00:00",
@@ -32771,6 +32975,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -32942,6 +33147,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-13T06:00:00+00:00",
@@ -33103,6 +33309,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -33252,6 +33459,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -33401,6 +33609,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -33572,6 +33781,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-08T03:00:00+00:00",
@@ -33733,6 +33943,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -33904,6 +34115,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-16T04:00:00+00:00",
@@ -34087,6 +34299,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-22T23:00:00+00:00",
@@ -34270,6 +34483,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-03-05T04:00:00+00:00",
@@ -34431,6 +34645,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -34580,6 +34795,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -34751,6 +34967,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-18T17:00:00+00:00",
@@ -34934,6 +35151,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-27T21:00:00+00:00",
@@ -35117,6 +35335,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-11-19T07:00:00+00:00",
@@ -35278,6 +35497,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -35427,6 +35647,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -35598,6 +35819,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-18T08:00:00+00:00",
@@ -35781,6 +36003,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-25T07:00:00+00:00",
@@ -35964,6 +36187,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-31T22:00:00+00:00",
@@ -36147,6 +36371,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-07T01:00:00+00:00",
@@ -36308,6 +36533,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -36479,6 +36705,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-16T11:00:00+00:00",
@@ -36662,6 +36889,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-24T20:00:00+00:00",
@@ -36845,6 +37073,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-03T03:00:00+00:00",
@@ -37006,6 +37235,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -37177,6 +37407,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-15T14:00:00+00:00",
@@ -37360,6 +37591,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-23T03:00:00+00:00",
@@ -37543,6 +37775,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-25T00:00:00+00:00",
@@ -37704,6 +37937,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -37875,6 +38109,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-09-19T03:00:00+00:00",
@@ -38036,6 +38271,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -38207,6 +38443,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-22T19:00:00+00:00",
@@ -38390,6 +38627,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-27T05:00:00+00:00",
@@ -38573,6 +38811,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-11-10T19:00:00+00:00",
@@ -38756,6 +38995,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-05T02:00:00+00:00",
@@ -38939,6 +39179,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-14T12:00:00+00:00",
@@ -39122,6 +39363,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-18T12:00:00+00:00",
@@ -39283,6 +39525,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -39454,6 +39697,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-03T04:00:00+00:00",
@@ -39637,6 +39881,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-09T02:00:00+00:00",
@@ -39798,6 +40043,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -39947,6 +40193,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -40118,6 +40365,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-26T06:00:00+00:00",
@@ -40279,6 +40527,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -40428,6 +40677,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -40599,6 +40849,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-14T08:00:00+00:00",
@@ -40782,6 +41033,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-19T17:00:00+00:00",
@@ -40965,6 +41217,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-27T08:00:00+00:00",
@@ -41126,6 +41379,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -41297,6 +41551,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-10T10:00:00+00:00",
@@ -41480,6 +41735,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-29T03:00:00+00:00",
@@ -41663,6 +41919,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-17T20:00:00+00:00",
@@ -41824,6 +42081,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -41995,6 +42253,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-10T02:00:00+00:00",
@@ -42178,6 +42437,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-26T04:00:00+00:00",
@@ -42361,6 +42621,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-14T19:00:00+00:00",
@@ -42522,6 +42783,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -42671,6 +42933,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -42820,6 +43083,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -42969,6 +43233,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -43118,6 +43383,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -43267,6 +43533,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -43416,6 +43683,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -43565,6 +43833,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -43714,6 +43983,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -43885,6 +44155,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-06T13:00:00+00:00",
@@ -44046,6 +44317,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -44195,6 +44467,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -44344,6 +44617,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -44515,6 +44789,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-20T03:00:00+00:00",
@@ -44698,6 +44973,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-01T06:00:00+00:00",
@@ -44859,6 +45135,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -45008,6 +45285,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -45179,6 +45457,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-19T13:00:00+00:00",
@@ -45340,6 +45619,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -45511,6 +45791,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-22T03:00:00+00:00",
@@ -45694,6 +45975,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-28T00:00:00+00:00",
@@ -45877,6 +46159,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-11T22:00:00+00:00",
@@ -46038,6 +46321,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -46209,6 +46493,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-13T18:00:00+00:00",
@@ -46392,6 +46677,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-24T21:00:00+00:00",
@@ -46575,6 +46861,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-10-01T08:00:00+00:00",
@@ -46736,6 +47023,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -46907,6 +47195,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2025-12-21T15:00:00+00:00",
@@ -47090,6 +47379,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-01-04T13:00:00+00:00",
@@ -47251,6 +47541,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -47422,6 +47713,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-01T00:00:00+00:00",
@@ -47605,6 +47897,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-02-10T07:00:00+00:00",
@@ -47788,6 +48081,7 @@
       ],
       "blocked_at": null,
       "blocked_reason": "",
+      "blocked_until": null,
       "blocks": [
         {
           "blocked_at": "2026-03-02T08:00:00+00:00",

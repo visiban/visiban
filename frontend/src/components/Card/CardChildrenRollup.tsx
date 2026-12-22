@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardChildrenRollup as Rollup, CardChildrenRollupVisible, CardDensity } from "../../types";
-import { ROLLUP_SEGMENT_MAX, SEGMENT_CLASS, movementLine, neededNow, plannedPrefix, rollupSentence, rollupWarnings, type SegmentState, type Tone } from "./childrenRollup";
+import { ROLLUP_SEGMENT_MAX, SEGMENT_CLASS, movementLine, neededNow, plannedPrefix, rollupSentence, rollupWarnings, waitingSuffix, type SegmentState, type Tone } from "./childrenRollup";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { todayInTimezone } from "../../utils/date";
@@ -137,7 +137,7 @@ export default function CardChildrenRollup({ rollup, density, stalenessDays, now
   const blockedNode = visible.blocked > 0 && (
     <span data-testid="rollup-blocked" className="inline-flex items-center gap-0.5 text-xs font-semibold text-danger-on-tint shrink-0">
       <BlockedFilledIcon size={12} />
-      {allBlocked ? "All blocked" : bare ? visible.blocked : `${visible.blocked} blocked`}
+      {allBlocked ? "All blocked" : bare ? visible.blocked : `${visible.blocked} blocked`}{bare ? "" : waitingSuffix(visible.waiting)}
     </span>
   );
   const segs = segments(visible);

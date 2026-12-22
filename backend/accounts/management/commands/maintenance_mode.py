@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import (
     AdminActionLog,
@@ -35,7 +36,7 @@ class Command(BaseCommand):
         group.add_argument(
             "--off",
             action="store_true",
-            help="Disable maintenance mode and restore normal service",
+            help="Disable maintenance mode, cancel any scheduled window, and restore normal service",
         )
         parser.add_argument(
             "--message",
@@ -66,9 +67,13 @@ class Command(BaseCommand):
                 setting.maintenance_message = message
                 update_fields.append("maintenance_message")
 
-            if options["on"] or options["off"]:
-                setting.maintenance_mode = bool(options["on"])
+            if options["on"]:
+                setting.maintenance_mode = True
                 update_fields.append("maintenance_mode")
+            elif options["off"]:
+                # Also cancels a scheduled window (#1128): clearing the flag alone
+                # would leave an active window blocking writes.
+                update_fields += setting.end_maintenance()
 
             if update_fields:
                 # Goes through save() rather than .update() so the cache
@@ -89,7 +94,11 @@ class Command(BaseCommand):
                     source=AdminActionLog.Source.CLI,
                 )
 
-        if setting.maintenance_mode:
+        start = setting.maintenance_scheduled_start_at
+        end = setting.maintenance_expected_end_at
+        now = timezone.now()
+        in_effect = setting.maintenance_in_effect(now)
+        if in_effect:
             self.stdout.write(
                 self.style.WARNING("Maintenance mode is ON — non-admin writes are blocked.")
             )
@@ -97,3 +106,13 @@ class Command(BaseCommand):
             self.stdout.write("  Run with --off to restore normal service.")
         else:
             self.stdout.write(self.style.SUCCESS("Maintenance mode is OFF — writes are allowed."))
+
+        if start is not None:
+            verb = "started" if start <= now else "starts"
+            self.stdout.write(f"  Scheduled window: {verb} {start.isoformat()}")
+            if end is not None:
+                self.stdout.write(
+                    f"  Expected end: {end.isoformat()} (an estimate; it does not turn maintenance off)"
+                )
+            if not in_effect:
+                self.stdout.write("  Run with --off to cancel the window.")

@@ -11,11 +11,11 @@ import type { BoardFull } from "../types";
 // wrapper specifically; the inner CommandPalette is covered by
 // commandPalette.test.tsx.
 
-// Mock listBoards — the palette fetches boards on open regardless of mode.
+// Mock listAllBoards — the palette fetches boards on open regardless of mode.
 // Both boards are starred so the empty-query default view lists them (starred
 // boards are pinned to the top of the palette's default results).
 vi.mock("../api/boards", () => ({
-  listBoards: vi.fn(() =>
+  listAllBoards: vi.fn(() =>
     Promise.resolve([
       { id: 1, name: "Q2 Roadmap", group_name: "Platform", uid: "b1", is_starred: true },
       { id: 2, name: "Login & Onboarding", group_name: "Auth", uid: "b2", is_starred: true },
@@ -167,7 +167,7 @@ describe("GlobalCommandPalette — off-board mode (no BoardProvider)", () => {
     expect(screen.getByPlaceholderText('Search boards and groups')).toBeInTheDocument();
   });
 
-  it("lists boards (fetched via listBoards) in the results", async () => {
+  it("lists boards (fetched via listAllBoards) in the results", async () => {
     renderOffBoard("/");
     fireEvent.keyDown(document, { key: "k", metaKey: true });
     await waitFor(() => {

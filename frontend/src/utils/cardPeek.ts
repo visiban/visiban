@@ -4,10 +4,8 @@ import { getTrackStates, isDimensionField, movementGateNote } from "./stages";
 
 /**
  * Pure derivations for the card peek sheet (#2273). Kept out of the component
- * so the time-in-column arithmetic and the status strip are testable alone.
+ * so the status strip and the field rows are testable alone.
  */
-
-const DAY_MS = 86_400_000;
 
 export interface PeekStatusStrip {
   previous: Column | null;
@@ -44,74 +42,6 @@ export function getCardTrackStates(
   definitions?: CustomFieldDefinition[],
 ): PeekTrackState[] {
   return getTrackStates(card, column, swimlane, definitions).map(({ id, name, state, fromLane }) => ({ id, name, state, fromLane }));
-}
-
-export interface ColumnDwell {
-  /** Column id, or null when the column was deleted (name is then all that is left). */
-  columnId: number | null;
-  name: string;
-  /** Whole days, rounded down; a visit under a day is 0. */
-  days: number;
-  ms: number;
-  current: boolean;
-}
-
-/**
- * Time the card spent in each column, derived from its movement history. A
- * column visited twice is summed. Archive and unarchive rows do not move the
- * card, so they are skipped. The open visit runs to `now`.
- */
-export function computeTimeInColumns(
-  card: Card,
-  movements: CardMovement[],
-  columns: Column[],
-  now: number = Date.now(),
-): ColumnDwell[] {
-  const moves = movements
-    .filter((m) => m.movement_type === "move")
-    .sort((a, b) => new Date(a.moved_at).getTime() - new Date(b.moved_at).getTime());
-  if (moves.length === 0) {
-    // No movement rows (an imported or legacy card): it has been in its column
-    // since it was created.
-    const col = columns.find((c) => c.id === card.column);
-    if (!col) return [];
-    const ms = Math.max(0, now - new Date(card.created_at).getTime());
-    return [{ columnId: col.id, name: col.name, days: Math.floor(ms / DAY_MS), ms, current: true }];
-  }
-
-  const order: string[] = [];
-  const byKey = new Map<string, ColumnDwell>();
-  const add = (columnId: number | null, name: string, ms: number) => {
-    const key = columnId !== null ? `id:${columnId}` : `name:${name}`;
-    const existing = byKey.get(key);
-    if (existing) {
-      existing.ms += ms;
-      return;
-    }
-    order.push(key);
-    byKey.set(key, { columnId, name, days: 0, ms, current: false });
-  };
-
-  // A first row that already has an origin means the card pre-dates the log:
-  // its time in that origin runs from creation.
-  const first = moves[0];
-  if (first.from_column !== null || first.from_column_name) {
-    const start = new Date(card.created_at).getTime();
-    const end = new Date(first.moved_at).getTime();
-    add(first.from_column, first.from_column_name, Math.max(0, end - start));
-  }
-  moves.forEach((m, i) => {
-    const start = new Date(m.moved_at).getTime();
-    const end = i + 1 < moves.length ? new Date(moves[i + 1].moved_at).getTime() : now;
-    add(m.to_column, m.to_column_name, Math.max(0, end - start));
-  });
-
-  const nameOf = (id: number | null, fallback: string) =>
-    (id !== null ? columns.find((c) => c.id === id)?.name : undefined) ?? fallback;
-  return order.map((key) => {
-    const d = byKey.get(key)!;
-    return { ...d, name: nameOf(d.columnId, d.name), days: Math.floor(d.ms / DAY_MS), current: d.columnId === card.column };
-  });
 }
 
 export interface PeekFieldRow {

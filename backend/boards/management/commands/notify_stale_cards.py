@@ -8,7 +8,8 @@ Recipients opt in with the ``notif_stale`` preference (``notif_due_soon`` before
 
 Usage:
     python manage.py notify_stale_cards
-    # Add to cron: 0 8 * * * docker compose run --rm backend python manage.py notify_stale_cards
+    # Production Compose, add to cron (one line):
+    # 0 8 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py notify_stale_cards
 """
 
 from django.core.management.base import BaseCommand
@@ -17,6 +18,7 @@ from django.utils import timezone
 from accounts.models import User
 from boards.models import Board, Card, Notification
 from boards.notifications_email import drain_email_on_exit
+from boards.card_signals import is_waiting
 from boards.serializers import _annotate_is_stale
 from boards.services.staleness import StaleRule, stale_age_start
 from boards.services.notifications import clip_text, create_notifications, quoted_card_verb
@@ -157,6 +159,8 @@ class Command(BaseCommand):
                     created_at=card.created_at,
                     planned_active=bool(card._planned_active),
                     planned_released_at=card._planned_released_at,
+                    # Always False here: the SQL filter above left waiting cards out (#1842).
+                    waiting=is_waiting(card.blocked_at, card.blocked_until, rule.today),
                 )
                 days_stale = (now - stale_since).days
                 day_word = "day" if days_stale == 1 else "days"

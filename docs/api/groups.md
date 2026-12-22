@@ -279,7 +279,7 @@ Each row has the public user fields `id`, `username`, `display_name` and `avatar
 | Status | When |
 |---|---|
 | `400 Bad Request` | `parent` missing; `parent` names an unknown or not-administered group, the group itself or a subgroup, or would exceed 6 levels (same body as `PATCH parent`); `{"parent": ["This group is already there."]}`; invalid `card_assignment`. |
-| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. The cap applies to the cards the move would unassign; `count` (also quoted in `detail`) follows the caller's view, as in `cards_assigned_to_losers` on the preview, so it can be higher than that number. Nothing is saved. |
+| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. The cap applies to the cards the move would unassign, and the web dialog leaves that comparison to the server; `count` (also quoted in `detail`) follows what the caller can see, as in `cards_assigned_to_losers` on the preview. Nothing is saved. |
 | `401 Unauthorized` | Unauthenticated. |
 | `403 Forbidden` | Not a group admin, or no authority over the group's place in the tree. |
 | `403 Forbidden` | `{"detail": "<reason>", "code": "group_move_refused"}` — an installed extension refused the move; nothing is saved. |
@@ -385,6 +385,121 @@ A group reference is `{"id": 18, "name": "Payments", "visible": true}`. When the
 | `409 Conflict` | `undo_parent_gone` | The group it was moved from no longer exists. |
 
 The `403` and `409` bodies listed with a `code` are `{"detail": "...", "code": "undo_expired"}`. Unauthenticated requests get `401 Unauthorized`.
+
+<a id="group-export"></a>
+### `GET /api/v1/groups/{id}/export/`
+
+*(1.3+, #2972)* Export every board directly in the group, with the [parent/child links](cards.md#parent-and-children-since-13) between them, as one JSON file. Boards in subgroups are not included.
+
+**Permission:** group member (any role, inherited included). A group you can't see answers `404`; a group you see only as an ancestor of yours (navigation-only) answers `403`. Each board must also pass its own export restriction (`export_min_role`). A board that does not is left out, with every link to it.
+
+**Rate limit:** throttle scope `board_export`, the same counter as a [board export](boards.md#export-import) (20/hour per user), so a group export counts once however many boards it holds. `?estimate=true` is not counted against it; it is held to the default per-user rate limit instead. Exceeding either returns `429` (no `code`). If the cache is unreachable the limit is lifted rather than answered with an error.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `estimate` | boolean | `true` returns which boards the export would include, instead of the file. Not counted against the export limit (the default per-user limit still applies), not logged. |
+
+The file is `<group-name>-<YYYYMMDD-HHMM>.json`:
+
+```json
+{
+  "bundle": "visiban-group",
+  "bundle_version": 1,
+  "group": { "name": "Delivery group", "description": "" },
+  "boards": [ { "schema_version": 2, "name": "Initiatives" }, { "schema_version": 2, "name": "Delivery" } ],
+  "default_child_boards": [ { "board": 0, "child_board": 1 } ],
+  "links": [
+    { "parent": [0, 4], "child": [1, 0], "needed_at_column": "Build", "planned_released_at": null }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `boards` | Each entry is that board's own [JSON export](boards.md#export-import), unchanged (shortened above). Admin-only swimlane data is included only where you are a board admin. |
+| `default_child_boards` | Indexes into `boards`. |
+| `links[].parent`, `links[].child` | `[board index, card index]`: a position in `boards`, then in that board's `cards`. |
+| `links[].needed_at_column` | Name of a column on the parent's board for a [planned child](../features/child-cards.md), or `null`. |
+| `links[].planned_released_at` | When a planned child was released, or `null`. |
+
+With `?estimate=true`:
+
+```json
+{ "max_boards": 20, "boards": [ { "id": 7, "name": "Delivery", "included": true } ] }
+```
+
+It lists the boards you hold a role on. `included` is `false` for one its export restriction leaves out: the entry still shows that board's `id` and `name`, because you need a role on a board to see its name, and the file itself carries nothing of it.
+
+The export writes one entry with `export_format` `group` to each exported board's [export history](boards.md#export-import).
+
+**Error responses** (`{"detail", "code"}`):
+
+| Status | `code` | When |
+|---|---|---|
+| `400` | `nothing_to_export` | The group has no board you can see. |
+| `400` | `export_too_large` | More than 20 boards, or over a limit the import has (see below). |
+| `400` | `export_not_importable` | A board could not be imported again, for example one with no column. `detail` names it. |
+| `403` | `export_restricted` | You can see boards, but may export none of them. |
+| `403` | none | You see the group only as an ancestor of one of yours. |
+| `404` | none | The group does not exist or you can't see it. |
+| `429` | none | Rate limited. |
+
+<a id="group-import"></a>
+### `POST /api/v1/groups/import/`
+
+*(1.3+, #2972)* Create a new top-level group, owned by you, from a group export. All boards are created or none is. No existing group, board or card is read or changed.
+
+**Permission:** any signed-in user, as for `POST /groups/`. Not available in the demo.
+
+**Rate limit:** throttle scope `board_import`, the same counter as a [board import](boards.md#export-import) (10/hour per user), counted once per request. Exceeding it returns `429` with `code: "throttled"`.
+
+`multipart/form-data`:
+
+| Field | Required | Description |
+|---|---|---|
+| `file` | Yes | A `.json` group export. |
+| `name` | No | Name of the new group. Default: `Imported: <name in the file>`. |
+
+`group_id` and `options` are not supported, and a value for either is refused.
+
+Boards keep their names from the file; a repeated name gets ` - 1`, ` - 2` and so on. Assignees, dimension plan owners and default teams are matched as in a board import. Members are not imported.
+
+A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the parent's board must allow children and the child's must not, a child has one parent, a parent's children are on one board, and a parent has at most 100. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
+
+**Response:** `201 Created`
+
+```json
+{
+  "group": { "id": 31, "name": "Imported: Delivery group" },
+  "boards": [ { "id": 88, "name": "Initiatives" }, { "id": 89, "name": "Delivery" } ],
+  "import_summary": {
+    "skipped": { "assignees": 1, "parent_links": 0, "default_child_boards": 0 },
+    "links_imported": 5,
+    "notices": [ "Members were not imported. Add people to the group to give them access to its boards." ],
+    "warnings": [],
+    "files": { "imported": 0, "skipped": 2, "unsupported": 0, "bytes": 0, "references_skipped": 0 }
+  }
+}
+```
+
+`group` is the full group, as in the group list, and `skipped` has every key of a [board import](boards.md#import-summary) added up over the boards, plus the two shown last (both shortened above). `warnings` start with the board's name. `files.skipped` counts files the boards list, which a group export does not carry.
+
+**Limits:** 20 boards; 50,000 rows and 1,000 different usernames across the file, where each link and each default child board is a row; 5,000 cards on each board; the board import's file size limit.
+
+**Error responses:** `{"detail", "code"}` with the [board import's codes](boards.md#import-error-codes), and:
+
+| Status | `code` | When |
+|---|---|---|
+| `400` | `not_a_bundle` | The file is not a group export, for example a single board's. |
+| `400` | `unsupported_bundle_version` | The file's `bundle_version` is one this server does not read. |
+| `400` | `invalid_options` | `group_id` or `options` was sent. |
+| `429` | `throttled` | The `board_import` rate limit is spent. |
+
+A problem in one board is reported as `Board at index 1: ...` with that board's code.
+
+**Broadcasts:** `group.created` for the group and one `board.created` for each board.
+
+**Stability:** both endpoints and the file format are new in 1.3. From 1.3.0 on they follow the same compatibility rules as the rest of the API; they may still change in a 1.3 pre-release.
 
 ### `DELETE /api/v1/groups/{id}/`
 Delete a group. Requires the group owner, who must also hold an admin membership on the group itself, or a user with access to all content (`can_access_all_content`). The `is_site_admin` flag alone does not grant it. *(1.3+)* The owner must hold an admin membership on the group itself; ownership alone, or a membership on a subgroup or an ancestor, is not enough, and the caller gets the same `403`. A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`; a caller who cannot see the group at all gets `404`.

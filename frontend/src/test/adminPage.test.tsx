@@ -131,6 +131,8 @@ const fakeSettings: SiteSettings = {
   uploads_enabled: true,
   maintenance_mode: false,
   maintenance_message: '',
+  maintenance_scheduled_start_at: null,
+  maintenance_expected_end_at: null,
   pat_max_lifetime_days: null,
   pat_default_lifetime_days: null,
   docs_base_url: null,
@@ -1282,6 +1284,20 @@ describe('AdminPage — Escape key', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/')
   })
 
+  it('Escape on the closed Expires after picker keeps the New link form; an open menu closes first (#3456)', async () => {
+    await renderAdminPageSettled(adminUser, 'users')
+    fireEvent.click(screen.getByRole('button', { name: /^Invite links\b/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New link' }))
+    const picker = screen.getByRole('combobox', { name: 'Expires after' })
+    picker.focus()
+    fireEvent.click(picker)
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('combobox', { name: 'Expires after' })).toBeInTheDocument()
+  })
+
   it('says older used/expired links are hidden when the server truncated the list (#2254)', async () => {
     mockGetAdminInviteLinks.mockResolvedValue({
       links: [{ id: 7, prefix: 'vbnl_zz', status: 'pending', single_use: false, expires_at: null, use_count: 0, created_by_username: 'admin' }],
@@ -1403,6 +1419,97 @@ describe('admin API — api/auth.ts', () => {
 // ---------------------------------------------------------------------------
 // Tests: maintenance mode (#783)
 // ---------------------------------------------------------------------------
+
+describe('AdminPage — scheduled maintenance window (#1128)', () => {
+  const inHours = (h: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 + h * 3_600_000).toISOString()
+  const withWindow = (start: string): SiteSettings => ({ ...fakeSettings, maintenance_scheduled_start_at: start })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetAdminSettings.mockResolvedValue(fakeSettings)
+    mockGetAdminUsers.mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
+    mockGetAdminInviteLinks.mockResolvedValue([])
+    mockGetAdminEmailSettings.mockResolvedValue(fakeEmailSettings)
+  })
+
+  // A month out: the server and the form both refuse a start more than 366 days away.
+  const startDay = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+  const typeStart = () => {
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: startDay } })
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+  }
+
+  it('saves a window and reports it', async () => {
+    mockPatchAdminSettings.mockResolvedValue(withWindow(inHours(5)))
+    await renderAdminPageSettled(adminUser, 'general')
+    typeStart()
+    expect(await screen.findByText('Settings saved.')).toBeInTheDocument()
+    expect(mockPatchAdminSettings).toHaveBeenCalledWith({
+      maintenance_scheduled_start_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), maintenance_expected_end_at: null,
+    })
+    expect(screen.getByTestId('maintenance-schedule-state')).toHaveTextContent(/^Scheduled: /)
+    expect(screen.getByLabelText('Maintenance mode')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('keeps what was typed when the save fails', async () => {
+    mockPatchAdminSettings.mockRejectedValue(new Error('network'))
+    await renderAdminPageSettled(adminUser, 'general')
+    typeStart()
+    expect(await screen.findByText('Could not save the schedule. Try again.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Start date')).toHaveValue(startDay)
+  })
+
+  it("shows the server's reason when the save is refused with a 400", async () => {
+    mockPatchAdminSettings.mockRejectedValue({
+      response: { status: 400, data: { maintenance_scheduled_start_at: 'Date must be within 366 days from now.' } },
+    })
+    await renderAdminPageSettled(adminUser, 'general')
+    typeStart()
+    expect(await screen.findByText('Date must be within 366 days from now.')).toBeInTheDocument()
+    expect(screen.queryByText('Could not save the schedule. Try again.')).not.toBeInTheDocument()
+  })
+
+  it('cancels an upcoming window without a confirm', async () => {
+    mockGetAdminSettings.mockResolvedValue(withWindow(inHours(5)))
+    mockPatchAdminSettings.mockResolvedValue(fakeSettings)
+    await renderAdminPageSettled(adminUser, 'general')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel schedule' }))
+    await waitFor(() => expect(mockPatchAdminSettings).toHaveBeenCalledWith({
+      maintenance_scheduled_start_at: null, maintenance_expected_end_at: null,
+    }))
+    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveFocus())
+  })
+
+  it('reads On during a window, and turning it off is confirmed', async () => {
+    // maintenance_mode false: loaded before the start, which has passed since.
+    mockGetAdminSettings.mockResolvedValue(withWindow(inHours(-1)))
+    mockPatchAdminSettings.mockResolvedValue(fakeSettings)
+    await renderAdminPageSettled(adminUser, 'general')
+    const toggle = screen.getByLabelText('Maintenance mode')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('On because of a schedule. Turning it off cancels the window.')).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(screen.getByText('Turn off maintenance mode? This also cancels the scheduled window.')).toBeInTheDocument()
+    expect(mockPatchAdminSettings).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off maintenance mode' }))
+    await waitFor(() => expect(mockPatchAdminSettings).toHaveBeenCalledWith({ maintenance_mode: false }))
+    await waitFor(() => expect(screen.getByLabelText('Maintenance mode')).toHaveAttribute('aria-checked', 'false'))
+  })
+
+  it('canceling a window that has started asks first, and Escape returns focus to the button', async () => {
+    mockGetAdminSettings.mockResolvedValue(withWindow(inHours(-1)))
+    await renderAdminPageSettled(adminUser, 'general')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel schedule' }))
+    expect(await screen.findByText('Cancel the schedule? Maintenance is on now, so this also turns it off.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel schedule and turn off' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep schedule' })).toHaveFocus()
+    expect(mockPatchAdminSettings).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel schedule' })).toHaveFocus())
+  })
+})
 
 describe('AdminPage — maintenance mode', () => {
   beforeEach(() => {
