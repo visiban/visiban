@@ -180,7 +180,7 @@ describe('MovementHistoryView', () => {
     mockGetBoardMovements.mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
     renderHistory()
     await screen.findByText(/No card movements recorded yet/)
-    expect(screen.queryByText('Export')).not.toBeInTheDocument()
+    expect(screen.queryByText('Export CSV')).not.toBeInTheDocument()
   })
 
   it('shows Export button when capabilities.movement_export is true', async () => {
@@ -188,7 +188,7 @@ describe('MovementHistoryView', () => {
     mockGetBoardMovements.mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
     renderHistory(boardWithExport)
     await screen.findByText(/No card movements recorded yet/)
-    expect(screen.getByText('Export')).toBeInTheDocument()
+    expect(screen.getByText('Export CSV')).toBeInTheDocument()
   })
 
   it('shows pagination when there are more results than page size', async () => {

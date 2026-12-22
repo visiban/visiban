@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getBoardMovements } from "../../api/boards";
+import { exportBoardMovementsCsv, getBoardMovements } from "../../api/boards";
 import type { BoardFull, CardMovement, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
@@ -57,6 +57,28 @@ function hasFilters(f: HistoryFilters): boolean {
     f.until !== "" ||
     f.parentId !== null
   );
+}
+
+// FileReader rather than Blob.text(), which older Safari (and jsdom) lack.
+const readBlob = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+
+// A refused blob request carries its JSON error body as a Blob too.
+async function exportErrorMessage(err: unknown): Promise<string> {
+  const fallback = "Couldn't export the movement history. Try again.";
+  const body = (err as { response?: { data?: unknown } } | null)?.response?.data;
+  if (!(body instanceof Blob)) return fallback;
+  try {
+    const detail = (JSON.parse(await readBlob(body)) as { detail?: unknown }).detail;
+    return typeof detail === "string" ? detail : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -232,10 +254,36 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
     return () => { cancelled = true; };
   }, [board.id, filters, page]);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const runExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      // Every filtered row, not just the page on screen.
+      const params = filtersToParams(filters, 1);
+      delete params.offset;
+      const { blob, filename } = await exportBoardMovementsCsv(board.id, params);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportError(await exportErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // Reset to page 1 and clear selection when filters change.
   const applyFilters = useCallback((next: HistoryFilters) => {
     setFilters(next);
     setPage(1);
+    setExportError("");
     setSelectedMovement(null);
     // A dismissed Parent filter must leave the URL too (rule R-G): BoardView's setView keeps existing
     // params, so a stale `parent` would bring the removed filter back on reload or History -> Board -> History.
@@ -424,9 +472,17 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
             </button>
           )}
           {board.capabilities?.movement_export && (
-            <button className="ml-auto px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-              Export
+            <button
+              type="button"
+              onClick={() => void runExport()}
+              aria-disabled={exporting}
+              className="ml-auto px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40"
+            >
+              {exporting ? "Exporting…" : "Export CSV"}
             </button>
+          )}
+          {board.capabilities?.movement_export && (
+            <p role="alert" className="w-full text-xs text-danger text-right empty:hidden">{exportError}</p>
           )}
         </div>
 

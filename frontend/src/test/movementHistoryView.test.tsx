@@ -7,9 +7,10 @@ import type { BoardFull, CardMovement } from '../types'
 
 vi.mock('../api/boards', () => ({
   getBoardMovements: vi.fn(),
+  exportBoardMovementsCsv: vi.fn(),
 }))
 
-import { getBoardMovements } from '../api/boards'
+import { exportBoardMovementsCsv, getBoardMovements } from '../api/boards'
 const mockGetMovements = getBoardMovements as ReturnType<typeof vi.fn>
 
 // ---------------------------------------------------------------------------
@@ -737,5 +738,45 @@ describe('MovementHistoryView Parent filter (#2209, #2499)', () => {
     expect(screen.getByTestId('history-parent-chip')).toHaveTextContent('Initech: security review')
     dismissChip()
     expect(screen.queryByTestId('history-parent-chip')).not.toBeInTheDocument()
+  })
+})
+
+describe('MovementHistoryView export (#3383)', () => {
+  const board = { ...fakeBoard, capabilities: { movement_export: true } } as unknown as BoardFull
+  const renderIt = () => render(<MemoryRouter initialEntries={['/?column_id=11']}><MovementHistoryView board={board} /></MemoryRouter>)
+
+  beforeEach(() => {
+    mockGetMovements.mockResolvedValue({ count: 0, results: [] })
+    vi.mocked(exportBoardMovementsCsv).mockReset()
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+  })
+
+  it('requests the CSV with the active filters and saves it under the server filename', async () => {
+    let done!: (v: { blob: Blob; filename: string }) => void
+    vi.mocked(exportBoardMovementsCsv).mockReturnValue(new Promise((r) => { done = r }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    renderIt()
+    const button = screen.getByRole('button', { name: 'Export CSV' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(exportBoardMovementsCsv).toHaveBeenCalledTimes(1)
+    expect(exportBoardMovementsCsv).toHaveBeenCalledWith(1, { to_column_id: '11' })
+    expect(screen.getByRole('button', { name: 'Exporting…' })).toHaveAttribute('aria-disabled', 'true')
+    done({ blob: new Blob(['a']), filename: 'history.csv' })
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe('history.csv')
+    click.mockRestore()
+  })
+
+  it.each([
+    [{ response: { data: new Blob([JSON.stringify({ detail: 'Export is restricted on this board.' })]) } }, 'Export is restricted on this board.'],
+    [{ response: { data: new Blob(['<html>']) } }, "Couldn't export the movement history. Try again."],
+    [new Error('offline'), "Couldn't export the movement history. Try again."],
+  ])('shows why the export failed', async (err, message) => {
+    vi.mocked(exportBoardMovementsCsv).mockRejectedValue(err)
+    renderIt()
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
   })
 })

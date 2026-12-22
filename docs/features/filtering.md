@@ -385,6 +385,8 @@ The active view is kept in the page address (`?view=`), so you can bookmark and 
 
 When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
 
+When a movement export backend is installed (enterprise), the filter row has **Export CSV**. It downloads every movement matching the current filters, not only the page on screen, and follows the board's export role and rate limit. If the export is refused, the reason shows under the button. Without a backend there is no button.
+
 #### Filters
 
 All filters are URL-synced and persist across page reloads.
