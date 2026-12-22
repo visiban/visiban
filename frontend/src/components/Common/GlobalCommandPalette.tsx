@@ -128,15 +128,16 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
     return actions;
   }, [board, activePreset, columnRulesSwitch]);
 
-  // #3024: the current page's commands (Home publishes New board, Import board, New group).
+  // #3024: the current page's commands (Home publishes New board, Import board, New group; the board view publishes
+  // Add column… and Add swimlane… for admins, #3336).
   const pageActions = usePageActions();
   const pageStaticActions = useMemo(
-    (): StaticAction[] => pageActions.map((a) => ({
+    (): StaticAction[] => pageActions.filter((a) => (a.onBoard === true) === boardMode).map((a) => ({
       id: `${PAGE_ACTION_PREFIX}${a.id}`,
       label: a.label,
       disabledReason: a.disabledReason ?? (overDialog ? "Close the open dialog first" : undefined),
     })),
-    [pageActions, overDialog],
+    [pageActions, overDialog, boardMode],
   );
 
   const handleClose = useCallback(() => setOpen(false), []);
@@ -209,7 +210,8 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
         onClose={handleClose}
         onOpenCard={handleOpenCard}
         onAction={handleAction}
-        presetActions={presetActions}
+        // #3336: the board view's own commands go with the presets: board-wide, so hidden while a card is targeted.
+        presetActions={[...presetActions, ...pageStaticActions]}
       />
     );
   }

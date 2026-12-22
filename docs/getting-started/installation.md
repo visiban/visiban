@@ -24,7 +24,7 @@ Run `init-prod.sh` with `docker-compose.prod.yml` to run Visiban for real. To tr
 
 **Why 4 GB is the floor:** At idle, the production stack uses about 350 MB for PostgreSQL, 350 MB for the daphne workers, and 160 MB combined for Valkey, nginx, and Docker overhead. That leaves no safe margin on a 1 GB host. 4 GB gives headroom for startup, migrations, and WebSocket bursts without risking OOM kills.
 
-**Disk:** Image pulls and build cache take about 3–4 GB on their own. The main open-ended cost is file attachments: each card attachment can be up to 10 MB. The figures above assume light-to-moderate attachment use. If your team attaches a lot, plan for more storage or configure S3-compatible object storage.
+**Disk:** Image pulls and build cache take about 3–4 GB on their own. The main open-ended cost is file attachments: each card attachment can be up to 10 MB. The figures above assume light-to-moderate attachment use. If your team attaches a lot, plan for more storage. Object storage is not built in, tested or supported; see [Attachment storage](../architecture/scaling.md#attachment-storage).
 
 <a id="prerequisites"></a>
 

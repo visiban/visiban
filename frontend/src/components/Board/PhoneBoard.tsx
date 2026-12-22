@@ -741,7 +741,7 @@ export default function PhoneBoard({
           const laneActionsOpen = openLaneActions.has(lane.id);
           const hasActions = canAdd || hasLaneMenu || !!childrenAction || lanePillVisible(lane, healthAutoEnabled);
           const renderField = ({ def, value }: LaneBandField) => (
-            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} full />
+            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} userTimezone={userTimezone} full />
           );
           return (
             <section key={lane.id} aria-label={lane.name} data-testid="phone-lane" className="flex flex-col gap-2">
@@ -800,7 +800,7 @@ export default function PhoneBoard({
                       </span>
                     )}
                     {fieldsOpen && (
-                      <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
+                      <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
                     )}
                   </div>
                 )}
@@ -972,6 +972,7 @@ export default function PhoneBoard({
           onClose={() => setEditingLane(null)}
           swimlaneFieldDefinitions={swimlaneFieldDefinitions}
           userDateFormat={userDateFormat}
+          userTimezone={userTimezone}
         />
       )}
       {policy && policyRect && (

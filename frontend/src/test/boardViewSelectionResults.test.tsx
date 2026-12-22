@@ -81,7 +81,7 @@ vi.mock('../api/boards', () => ({
   exportBoardJson: vi.fn(),
   // CommandPalette fetches board list when opened; resolve with empty list so tests
   // that open the palette don't hit an unmocked API call.
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
 }))
 
 vi.mock('../components/Board/SummaryView', () => ({

@@ -22,7 +22,7 @@ Open **Board Settings → Swimlane fields**, or **Manage swimlane fields** under
 
 - **Reorder:** drag the `⋮⋮` handle, or with the keyboard: Tab, Space, arrows, Space.
 - **Count:** the header shows, for example, `12 of 30`, warns at **28–29 fields**, and disables **+ Add field** at **30 fields**.
-- **Editor:** as for [card fields](custom-fields.md#adding-or-editing-a-field), including [number format](custom-fields.md#number-formatting) and [choice colors](custom-fields.md#choice-colors), but with no pin toggle.
+- **Editor:** as for [card fields](custom-fields.md#adding-or-editing-a-field), including [number format](custom-fields.md#number-formatting), [thresholds](#threshold-marks-on-swimlane-fields) (1.3+) and [choice colors](custom-fields.md#choice-colors), but with no pin toggle.
 - **Admin only:** **on by default** for a new field. An admin-only value is withheld from every non-admin role over the API and WebSocket. A padlock marks it in the settings list, the band and the Edit Swimlane modal.
 
 !!! note "Field type is locked once a swimlane holds a value"
@@ -78,6 +78,16 @@ The [band](swimlanes.md#swimlanes) is one line, pinned under the column headers:
 - **Density:** every card density and the Classic preset show the same fields, collapsed lanes keep them, and the phone layout shows Band fields on the lane header and the rest in one column.
 
 *Changed in 1.3:* swimlane fields are not pinned; **Show** decides the band. The API keeps `show_on_row`, which has no effect.
+
+#### Threshold marks on swimlane fields
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A number or date swimlane field takes the same [thresholds](custom-fields.md#threshold-marking) as a card field. A value past one is bold with a chevron: one at warning, two at alert.
+
+- **Where:** on the band, in **Details** and on the phone band. Hover, focus or tap a marked band value to read the words (`Spend: $6,500 (Alert: at or above $6,000)`); **Edit swimlane** shows them under the input.
+- **The mark doesn't move the field:** one shown in Details stays there. Set **Show** to **Band** to keep it in view.
+- **Admin-only fields:** only board admins receive the thresholds, like the values. Everyone else sees the field with thresholds off.
 
 #### Hiding field names on row chips
 

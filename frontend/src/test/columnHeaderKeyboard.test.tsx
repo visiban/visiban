@@ -71,21 +71,21 @@ describe('ColumnHeader — keyboard (#1376)', () => {
     const handle = document.querySelector('[data-column-drag-handle]') as HTMLElement
     expect(expand.tagName).toBe('BUTTON')
     expect(expand.contains(handle)).toBe(false)
-    expect(handle).toHaveAttribute('role', 'button')
-    expect(handle).toHaveAttribute('tabindex', '0')
+    // #3379: a drag-only dot is not a keyboard control.
+    expect(handle).not.toHaveAttribute('role')
+    expect(handle).not.toHaveAttribute('tabindex')
     expect(expand.parentElement).not.toHaveAttribute('role')
     expect(expand.parentElement!.querySelectorAll('[role="button"] [tabindex], button [tabindex], [role="button"] button, [role="button"] a').length).toBe(0)
   })
 
   // #2839 — only an admin's dot is interactive, so only it sits above the stretched Expand button.
-  it('collapsed strip: a non-admin dot is not lifted above the Expand button, an admin dot is and has a focus ring', () => {
+  it('collapsed strip: a non-admin dot is not lifted above the Expand button, an admin dot is', () => {
     const { unmount } = render(<ColumnHeader column={column} cards={[]} boardId={1} isAdmin={false} onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed onToggleCollapse={vi.fn()} />)
     expect((document.querySelector('[data-column-drag-handle]') as HTMLElement).className).not.toContain('z-[1]')
     unmount()
     render(<ColumnHeader column={column} cards={[]} boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed onToggleCollapse={vi.fn()} />)
     const cls = (document.querySelector('[data-column-drag-handle]') as HTMLElement).className
     expect(cls).toContain('z-[1]')
-    expect(cls).toContain('focus:ring-2')
   })
 
   it('Space/Enter on the focused drag-handle dot does not expand a collapsed column', async () => {
@@ -553,6 +553,41 @@ describe('ColumnHeader kebab reveal (#2926 ux-review)', () => {
     // The zero-width anchor sits between the name and the stats.
     expect(reveal.parentElement!.nextElementSibling).toBe(stats)
     expect(reveal.className).toContain('right-0')
+  })
+})
+
+// #3379 — keyboard path to reorder columns
+describe('ColumnHeader — move column left/right (#3379)', () => {
+  const open = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: 'Actions for column "Backlog"' }))
+
+  it('reports the direction from the menu and offers nothing past an end', async () => {
+    const user = userEvent.setup()
+    const onMoveColumn = vi.fn()
+    renderHeader({ onMoveColumn, canMoveRight: true, columnIndex: 0 })
+    await open(user)
+    expect(screen.queryByRole('menuitem', { name: 'Move column left' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Move column right' }))
+    expect(onMoveColumn).toHaveBeenCalledWith(column.id, 1)
+  })
+
+  it('returns focus to the column menu once the column has moved', async () => {
+    const user = userEvent.setup()
+    const onMoveColumn = vi.fn()
+    const base = { column, cards: [], boardId: 1, isAdmin: true, onColumnUpdated: vi.fn(), onRequestDelete: vi.fn(), collapsed: false, onToggleCollapse: vi.fn(), onMoveColumn, canMoveLeft: true }
+    const { rerender } = render(<ColumnHeader {...base} columnIndex={1} />)
+    await open(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Move column left' }))
+    expect(onMoveColumn).toHaveBeenCalledWith(column.id, -1)
+    ;(document.activeElement as HTMLElement).blur()
+    rerender(<ColumnHeader {...base} columnIndex={0} />)
+    expect(screen.getByRole('button', { name: 'Actions for column "Backlog"' })).toHaveFocus()
+  })
+
+  it('the drag dot is not in the accessibility tree as a button', () => {
+    renderHeader()
+    expect(screen.queryByTitle('Drag to reorder')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.queryByTitle('Drag to reorder')).not.toHaveAttribute('tabindex')
   })
 })
 

@@ -18,6 +18,8 @@ The navbar shows a bell icon with an unread count badge. Clicking it opens a dro
 
 Click **Mark all read** to dismiss all notifications at once. Read notifications do not reappear after a page refresh or navigation.
 
+The popover closes on **Escape**, on a click outside it, or when keyboard focus leaves it. If the list cannot be loaded it says so and offers **Retry**.
+
 If you can no longer open a notification's board, the notification leaves the bell. Notifications on a board you were removed from are marked read the next time you open the bell (since 1.3), so they stay read even if you are added back to the board; before 1.3 they reappeared. Notifications on a deleted board are removed with it. This also covers a notification email whose link now opens a board you cannot reach.
 
 !!! note "Notification limit"

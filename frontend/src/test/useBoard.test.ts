@@ -1611,7 +1611,7 @@ describe('useBoard', () => {
       result.current.applySwimlaneFieldDefinitions([
         {
           id: 2, uid: 'sfduid0001', name: 'Owner', field_type: 'text', choices: [], choice_colors: {}, position: 0,
-          show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+          show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
           number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
         },
       ])
@@ -1643,7 +1643,7 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
     const def = (id: number, name: string) => ({
       id, uid: `sfduid${id}`, name, field_type: 'text', choices: [], choice_colors: {}, position: id,
-      show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+      show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
     }) as never
     act(() => {
@@ -3298,7 +3298,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((res) => { finish = res }))
     const { result } = await renderBoard(twoByTwo())
     const resolve = startFetch(result)
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => { pending = result.current.reorderColumns([11, 10]) })
     // The snapshot holds a column this client never received.
     await resolve(twoByTwo({ columns: [col(10), col(11), col(12)] }))
@@ -3311,7 +3311,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
   it('a failed reorder right after an insert keeps the new column on the board (#2964)', async () => {
     mockReorderColumns.mockRejectedValueOnce({ response: { status: 500 } })
     const { result } = await renderBoard(twoByTwo())
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => {
       result.current.addColumn(col(12, { name: 'Inserted' }))
       pending = result.current.reorderColumns([10, 12, 11])
@@ -3326,7 +3326,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     let fail!: (e: unknown) => void
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((_res, rej) => { fail = rej }))
     const { result } = await renderBoard(twoByTwo())
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => { pending = result.current.reorderColumns([11, 10]) })
     act(() => {
       result.current.addColumn(col(12, { name: 'From a teammate' }))
@@ -3342,7 +3342,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((_res, rej) => { fail = rej }))
     const { result } = await renderBoard(twoByTwo())
     const resolve = startFetch(result)
-    let pending!: Promise<void>
+    let pending!: Promise<unknown>
     act(() => { pending = result.current.reorderColumns([11, 10]) })
     await act(async () => { fail({ response: { status: 500 } }); await pending })
     await resolve(twoByTwo({ columns: [col(10), col(11, { name: 'Snapshot' })] }))
@@ -3517,7 +3517,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
   describe('swimlane responses are shaped to the role of the board they are applied to (#2147)', () => {
     const fieldDef = (id: number, isAdminOnly: boolean): SwimlaneCustomFieldDefinition => ({
       id, uid: `sfd${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
-      show_on_row: false, is_admin_only: isAdminOnly, is_required: false, help_text: '',
+      show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: isAdminOnly, is_required: false, help_text: '',
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
     }) as SwimlaneCustomFieldDefinition
     const defs = [fieldDef(5, true), fieldDef(6, false)]

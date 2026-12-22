@@ -4285,6 +4285,67 @@ playwright-e2e:
       junit: frontend/test-results/junit.xml
     expire_in: 7 days
 
+# ─── Frontend — E2E against a real backend (#1422) ──────────────────────────
+#
+# Five golden journeys in frontend/e2e-real/ with nothing mocked: the browser,
+# daphne, Postgres and Valkey. Kept off the required MR path: it runs by itself
+# only when the suite changes and on the nightly (the load-test schedule, so no
+# new schedule is needed), and is a manual job on other merge requests. See
+# docs/development/testing.md.
+
+playwright-e2e-real:
+  extends: .pip-cache
+  stage: test
+  needs: []
+  image: mcr.microsoft.com/playwright:v1.59.1-noble
+  services:
+    - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
+      alias: postgres
+      command: *pg_ci_fast_flags
+    - name: ${DOCKERHUB_MIRROR}/valkey/valkey:8-alpine
+      alias: valkey
+  variables:
+    POSTGRES_DB: "${CI_POSTGRES_DB}"
+    POSTGRES_USER: "${CI_POSTGRES_USER}"
+    POSTGRES_PASSWORD: "${CI_POSTGRES_PASSWORD}"
+    E2E_DATABASE_URL: "postgres://${CI_POSTGRES_USER}:${CI_POSTGRES_PASSWORD}@postgres:5432/${CI_POSTGRES_DB}"
+    E2E_REDIS_URL: "redis://valkey:6379/0"
+    E2E_REDIS_CACHE_URL: "redis://valkey:6379/1"
+    E2E_PYTHON: "/tmp/venv/bin/python"
+  rules:
+    # #2471: changes: is always true on a schedule, so schedules are decided first.
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $LOAD_TEST_SCHEDULE == "true"'
+      allow_failure: true
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - frontend/e2e-real/**/*
+        - frontend/playwright.real.config.ts
+      allow_failure: true
+    # Manual on merge requests only: an un-played manual job on main would make
+    # the release guard (scripts/wait-for-main-pipeline.py) refuse every release.
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: true
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-venv python3-pip > /dev/null
+    - python3 -m venv /tmp/venv
+    - . /tmp/venv/bin/activate
+    - !reference [.pip-floor, script]
+    - pip install --quiet -r backend/requirements.txt
+    - cd frontend
+    - npm ci --prefer-offline
+  script:
+    - npx playwright test -c playwright.real.config.ts
+  artifacts:
+    when: always
+    paths:
+      - frontend/test-results-real/
+    reports:
+      junit: frontend/test-results-real/junit.xml
+    expire_in: 7 days
+
 # ─── WebSocket event reachability (#1078) ────────────────────────────────────
 #
 # Reconciles the three places a WebSocket event name lives — emitted (the
