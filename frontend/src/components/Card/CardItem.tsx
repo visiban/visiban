@@ -262,7 +262,44 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, moveRefused = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
+/** What the card root takes from dnd-kit's `useDraggable`, handed down by `CardItem`. */
+type Draggable = ReturnType<typeof useDraggable>;
+interface FaceProps extends Props {
+  dragAttributes: Draggable["attributes"];
+  dragListeners: Draggable["listeners"];
+  setNodeRef: Draggable["setNodeRef"];
+  isDragging: boolean;
+}
+
+function areFacePropsEqual(prev: FaceProps, next: FaceProps): boolean {
+  return (
+    prev.isDragging === next.isDragging &&
+    prev.dragAttributes === next.dragAttributes &&
+    prev.dragListeners === next.dragListeners &&
+    prev.setNodeRef === next.setNodeRef &&
+    arePropsEqual(prev, next)
+  );
+}
+
+/**
+ * A card, and its drag binding (#3372). `useDraggable` reads a dnd-kit context that carries the drop
+ * target, so whoever calls it re-renders each time a dragged card crosses into another cell, and
+ * `memo` cannot stop a context. Only this shell calls it; `CardFace` gets the four values it needs,
+ * which stay the same for every card except the one picked up. Same shape as `DropRegistrar` in
+ * `BoardCell`. Never read a dnd-kit hook in `CardFace`.
+ */
+const CardItem = memo(function CardItem(props: Props) {
+  // Called for a readOnly card too (hook rules), but disabled, so it is non-draggable.
+  // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
+  // More actions, quick-edit chips and the MR/PR link, and a button's children are
+  // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: props.card.id, disabled: !!(props.readOnly || props.moveRefused), attributes: { role: "group" },
+  });
+  return <CardFace {...props} dragAttributes={attributes} dragListeners={listeners} setNodeRef={setNodeRef} isDragging={isDragging} />;
+}, arePropsEqual);
+
+const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: FaceProps) {
   // Re-reads the clock below when the board's coarse tick moves (#3371); the value itself is not used.
   const faceClock = useContext(CardFaceClockContext);
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
@@ -294,13 +331,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const showExternalRefText = true; // the reference reads at every tier (#2892)
   const externalRef = sections.pull_requests ? (card.external_ref ?? null) : null;
   const linkFileCount = (card.reference_count ?? 0) + card.attachment_count;
-  // useDraggable must be called unconditionally (hook rules). When readOnly,
-  // we do not attach its ref or event listeners so the card is non-draggable.
-  // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
-  // More actions, quick-edit chips and the MR/PR link, and a button's children are
-  // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
-  const draggable = useDraggable({ id: card.id, disabled: readOnly || moveRefused, attributes: { role: "group" } });
-  const { attributes: dragAttributes, listeners, setNodeRef, isDragging } = draggable;
   // #3174: never dnd-kit's aria-disabled on the root. A card the viewer can't move still opens, takes comments
   // and has its card menu, so announcing the whole card as unavailable is wrong; the can't-move state lives on
   // the move controls (Move to… names who to ask, #3236) and the drag stays off.
@@ -1858,6 +1888,6 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     })()}
     </>
   );
-}, arePropsEqual);
+}, areFacePropsEqual);
 
 export default CardItem;

@@ -215,6 +215,8 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
       await moveOver(target)
       counts.push(Object.keys(cellRenders).length)
       expect(cellRenders).toEqual(expected)
+      // #3372: no face re-renders on a target change, not the dragged card's, its drag copy's or those in the cell entered.
+      expect(faceRenders).toEqual({})
     }
     expect(counts).toEqual([1, 2, 2, 2, 2, 1, 2, 1])
   })
@@ -235,6 +237,20 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
     expect(vi.mocked(mockBoardContextValue.moveCard).mock.calls[0]).toEqual(call)
   })
 
+  it('picks up and drops: only the dragged card changes its face, and it reads as lifted while it is', async () => {
+    renderBoard()
+    const face = () => document.querySelector('[data-card-id="1"]')!
+    clearCells()
+    await pickUp(1)
+    // Every cell re-renders at pickup (it takes the drag as a prop); of the 16 faces only the picked-up card's does.
+    expect(Object.keys(faceRenders)).toEqual(['1'])
+    expect(face().className).toContain('opacity-25')
+    clearCells()
+    await act(async () => { fireEvent.mouseUp(document, { button: 0, clientX: x, clientY: 0 }); await settle() })
+    expect(Object.keys(faceRenders)).toEqual(['1'])
+    expect(face().className).not.toContain('opacity-25')
+  })
+
   // The render count above sees BoardCell's own renders, not SubColumnDrop's (a plain child of the
   // cell), so this keeps every droppable in BoardCell.tsx inside the DropRegistrar leaf.
   it('calls useDroppable only in the DropRegistrar leaf', () => {
@@ -247,7 +263,9 @@ describe('BoardView re-renders during an ACTIVE card drag (#2955, real BoardView
 })
 
 describe('BoardView re-renders only the card faces that changed (#3371, real BoardView and CardItem)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // dnd-kit swallows clicks for 50ms after a drop, and the last test above ends with one.
+    await new Promise((r) => setTimeout(r, 60))
     steer.id = null
     Element.prototype.scrollIntoView = vi.fn()
     clearCells()
