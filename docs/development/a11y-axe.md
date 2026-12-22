@@ -1,11 +1,18 @@
 # Accessibility scans (axe-core)
 
 `frontend/e2e/a11y.spec.ts` runs [axe-core](https://github.com/dequelabs/axe-core) through
-`@axe-core/playwright` at WCAG 2.1 A and AA on sixteen states, four of them on the Analytics tab (Overview, a breakdown, the drill drawer and Swimlanes, #2787): board view, card detail dialog,
-command palette, filter bar (expanded), settings page, member management modal (Board Settings,
-Members tab), Board Settings with the "Find a setting" box empty, with a query that has results and with a query that has none (#2942), mobile navigation (375 px), the group tree (the nav drawer's nested Groups list), and a group
-detail page with its subgroup boards and Load more footer. It runs inside the existing `playwright-e2e` CI job,
-so there is no separate job to find.
+`@axe-core/playwright` at WCAG 2.1 A and AA on sixteen states:
+
+- board view, card detail dialog, command palette, filter bar (expanded) and settings page
+- four of them on the Analytics tab (Overview, a breakdown, the drill drawer and Swimlanes, #2787)
+- member management modal (Board Settings, Members tab)
+- Board Settings with the "Find a setting" box empty, with a query that has results and with a
+  query that has none (#2942)
+- mobile navigation (375 px)
+- the group tree (the nav drawer's nested Groups list)
+- a group detail page with its subgroup boards and Load more footer
+
+It runs inside the existing `playwright-e2e` CI job, so there is no separate job to find.
 
 ## What fails the job
 
@@ -37,7 +44,9 @@ in an adjacent span needs a real space before it); use the contrast-checked colo
 ## The baseline
 
 `BASELINE` in the spec records violations that a scanned state already has, each tied to an open
-issue. It is currently empty. When an entry exists, fix its issue, then remove the matching entries. Never add an entry for a regression you just introduced;
+issue. It is currently empty.
+
+When an entry exists, fix its issue, then remove the matching entries. Never add an entry for a regression you just introduced;
 fix the regression. A new entry needs an open tracking issue.
 
 Each entry names its issue only as a `// SUPPRESSED-UNTIL(#N)` comment on the same line:

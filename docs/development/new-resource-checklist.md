@@ -40,9 +40,25 @@ Each item in the second column is either a backticked constant from a table belo
 
 ## Registry constants in `scripts/check-*.py`
 
-`bash scripts/tests/new-resource-checklist.test.sh` fails when any module-level UPPER_CASE collection constant in `scripts/check-*.py` has neither a row in this section nor a row in "Not a registry" below. There is no name-suffix list, because a list of suffixes would itself go stale. The first cell of each row is the backticked constant name and the second cell names its script. A name shared by two scripts (`AGENT_REVIEWED`) has one row per script.
+`bash scripts/tests/new-resource-checklist.test.sh` fails when any module-level
+UPPER_CASE collection constant in `scripts/check-*.py` has neither a row in this
+section nor a row in "Not a registry" below. There is no name-suffix list,
+because a list of suffixes would itself go stale.
 
-A "collection" is a dict, set, tuple or list literal, a call to `frozenset`, `set`, `dict`, `list` or `tuple`, or any other call with a collection argument. That last case covers a dataclass value such as `BOARD = ChannelSpec(emit_funcs=frozenset({...}), handlers=(...))`. A leading underscore does not exempt a constant: only self-test fixtures named `_FIXTURE*`, `_FIX_*` or `_SELF_TEST*` are skipped. Classify honestly: if adding a resource, helper, view or role vocabulary could require extending the constant, it is a registry and needs a row here with a trigger and verify command.
+The first cell of each row is the backticked constant name and the second cell
+names its script. A name shared by two scripts (`AGENT_REVIEWED`) has one row
+per script.
+
+A "collection" is a dict, set, tuple or list literal, a call to `frozenset`,
+`set`, `dict`, `list` or `tuple`, or any other call with a collection argument.
+That last case covers a dataclass value such as
+`BOARD = ChannelSpec(emit_funcs=frozenset({...}), handlers=(...))`. A leading underscore
+does not exempt a constant: only self-test fixtures named `_FIXTURE*`, `_FIX_*`
+or `_SELF_TEST*` are skipped.
+
+Classify honestly: if adding a resource, helper, view or role vocabulary could
+require extending the constant, it is a registry and needs a row here with a
+trigger and verify command.
 
 Verify rbac rows with `python3 scripts/check-rbac-coverage.py && bash scripts/tests/check-rbac-coverage.test.sh`. Verify broadcast rows with `python3 scripts/check-broadcast-deferral.py && bash scripts/tests/check-broadcast-deferral.test.sh`. Verify serializer rows with `bash scripts/tests/check-serializer-ts-parity.test.sh` and `python3 scripts/check-serializer-ts-parity.py`.
 

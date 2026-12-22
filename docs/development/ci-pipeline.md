@@ -66,17 +66,27 @@ Key design decisions:
 | `gitleaks-scan` | Secrets in the whole working tree | MR, `main` | Yes, any finding | Yes (the `main` rule matches a schedule on `main`) |
 | `gitleaks-commits` | Secrets in each of the MR's own commits (`merge-base..HEAD`), so a secret removed or annotated in a later commit is still caught | MR only | Yes, any finding | N/A (not run on schedules) |
 | `gitleaks-history` | Secrets in history reachable from the pipeline commit | `main` only (post-merge tripwire) | No (not run on MRs) | Yes, on `main` pipelines, including a schedule on `main` |
-| `secret_detection` + `secret-detection-gate` | GitLab secret-detection component | MR, `main` | Yes, via the gate. The component job exits 0 on findings, so `allow_failure: false` on it alone only catches an analyzer crash; `secret-detection-gate` reads its report and fails on any unsuppressed finding | Yes (same rules on `main`) |
+| `secret_detection` + `secret-detection-gate` | GitLab secret-detection component | MR, `main` | Yes, via the gate | Yes (same rules on `main`) |
 | `semgrep-sast` + `sast-severity-gate` | GitLab SAST component (Python, TypeScript/JavaScript) | MR, `main` | Yes, via the gate, at High/Critical only; Low/Medium/Info stay visible in the MR security widget | Yes (same rules on `main`) |
 | `backend-sast` | bandit, medium+ | MR and `main`, when `backend/**/*.py` or `clients/**/*.py` changed | Yes | Yes (`changes:` matches on a schedule) |
 | `frontend-sast` | eslint-plugin-security (`error` rules only; object-injection and timing rules are `warn`) | MR and `main`, when `frontend/src/**/*.{ts,tsx}` changed | Yes | Yes (`changes:` matches on a schedule) |
 | `clients-typescript-sast` | eslint-plugin-security (same rule set) on `clients/typescript` | MR and `main`, when `clients/typescript/**` changed | Yes | Yes (`changes:` matches on a schedule) |
-| `trivy-scan` | HIGH/CRITICAL vulnerabilities, Dockerfile/Helm misconfigurations, and secrets in the repo filesystem | MR when a Dockerfile, a dependency manifest or lockfile (`requirements.txt`, `requirements.lock`, `requirements-build.lock`, `package-lock.json`), `helm/`, `.gitlab-ci.yml`, `.trivyignore.yaml`, or the expiry script changed; nightly (`CVE_SCAN=true`). Not every `main` push | Yes (`--exit-code 1`, no `allow_failure`) | Yes |
+| `trivy-scan` | HIGH/CRITICAL vulnerabilities, Dockerfile/Helm misconfigurations, and secrets in the repo filesystem | MR on a matching change; nightly (`CVE_SCAN=true`) | Yes (`--exit-code 1`, no `allow_failure`) | Yes |
 | `backend-dep-scan` (pip-audit) | CVEs in `backend/requirements.lock`, minus expiring accepted risks | MR when a backend requirements file, `backend/osv-scanner.toml`, or `scripts/pip-audit-gate.py` changed; nightly (`CVE_SCAN=true`) | No (`allow_failure: true` on MRs) | Yes (`allow_failure: false`) |
 | `frontend-dep-scan` (npm audit) | HIGH/CRITICAL CVEs in `frontend/package-lock.json`, minus expiring accepted risks | MR when `package-lock.json` changed; nightly (`CVE_SCAN=true`) | No (`allow_failure: true` on MRs) | Yes (`allow_failure: false`) |
-| `dep-scan-osv` | OSV advisories for `backend/requirements.txt`, `frontend/package-lock.json` and `clients/typescript/package-lock.json` (accepted risks in each directory's `osv-scanner.toml`) | Every MR, `main`, and nightly (`OSV_SCAN=true`) | Yes for HIGH/CRITICAL (CVSS 7.0 or higher, or a HIGH/CRITICAL advisory label when unscored) and for a missing or unparseable report (exit 1). MEDIUM, LOW, and unscored advisories exit 2, which `allow_failure: exit_codes: [2]` turns into a warning | Same: blocks on HIGH/CRITICAL, warns on the rest |
-| `backend-license-check` / `frontend-license-check` | A blocklist over `backend/requirements.lock` and the frontend dependency tree: GPL, AGPL, SSPL, BUSL, any license containing the word "proprietary", and empty or unknown values. Other unrecognized strings pass (`scripts/license-gate.py`; LGPL and MPL are allowed) | MR and `main` | Yes | Yes (runs and blocks on every scheduled `main` pipeline except the Sonar one) |
+| `dep-scan-osv` | OSV advisories for `backend/requirements.txt`, `frontend/package-lock.json` and `clients/typescript/package-lock.json` | Every MR, `main`, and nightly (`OSV_SCAN=true`) | Yes for HIGH/CRITICAL | Same: blocks on HIGH/CRITICAL, warns on the rest |
+| `backend-license-check` / `frontend-license-check` | A blocklist over `backend/requirements.lock` and the frontend dependency tree | MR and `main` | Yes | Yes (runs and blocks on every scheduled `main` pipeline except the Sonar one) |
 | `sonar:scan` | SonarCloud analysis and coverage import | Nightly (`SONAR_SCHEDULED=true`) only | No | No (`allow_failure: true`, `qualitygate.wait=false`; dashboard refresh, not a gate) |
+
+**Yes, but:**
+
+- **`secret_detection` + `secret-detection-gate`:** the component job exits 0 on findings, so `allow_failure: false` on it alone only catches an analyzer crash; `secret-detection-gate` reads its report and fails on any unsuppressed finding.
+- **`trivy-scan`:** on an MR it runs when a Dockerfile, a dependency manifest or lockfile (`requirements.txt`, `requirements.lock`, `requirements-build.lock`, `package-lock.json`), `helm/`, `.gitlab-ci.yml`, `.trivyignore.yaml`, or the expiry script changed. It does not run on every `main` push.
+- **`dep-scan-osv`:**
+    - Accepted risks are in each directory's `osv-scanner.toml`.
+    - HIGH/CRITICAL means CVSS 7.0 or higher, or a HIGH/CRITICAL advisory label when unscored. A missing or unparseable report also blocks (exit 1).
+    - MEDIUM, LOW, and unscored advisories exit 2, which `allow_failure: exit_codes: [2]` turns into a warning.
+- **`backend-license-check` / `frontend-license-check`:** the blocklist is GPL, AGPL, SSPL, BUSL, any license containing the word "proprietary", and empty or unknown values. Other unrecognized strings pass (`scripts/license-gate.py`; LGPL and MPL are allowed).
 
 Notes:
 

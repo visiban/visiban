@@ -53,8 +53,12 @@ produces. `sonar:scan` declares `needs:` on both producer jobs with `artifacts: 
 
 | Original | Rewritten copy | Rewrite | Why |
 |---|---|---|---|
-| `backend/coverage.xml` | `backend/coverage.sonar.xml` | An empty `<source></source>` becomes `<source><repo>/backend</source>` | `backend/.coveragerc` sets `relative_files = true` so parallel test shards can combine. That makes the report list filenames relative to `backend/` with no source root. |
+| `backend/coverage.xml` | `backend/coverage.sonar.xml` | An empty `<source></source>` becomes `<source><repo>/backend</source>` | The report lists filenames relative to `backend/` with no source root. |
 | `frontend/coverage/lcov.info` | `frontend/coverage/lcov.sonar.info` | `SF:src/...` becomes `SF:frontend/src/...` | Vitest records paths relative to `frontend/`. |
+
+**Yes, but:**
+
+- **`backend/coverage.xml`:** `backend/.coveragerc` sets `relative_files = true` so parallel test shards can combine, which is what causes this.
 
 - The originals are never modified, because GitLab's coverage tooling still reads them.
 - A missing report only prints a warning, so one failed producer doesn't abort the whole scan.
@@ -79,8 +83,12 @@ in `sonar-project.properties`:
 | `**/tests/**`, `**/test_*.py`, `**/conftest.py`, `**/*.test.ts`, `**/*.test.tsx`, `frontend/src/test/**` | Test code is the measuring instrument, not the subject |
 | `frontend/e2e/**` | Playwright specs assert flows; they aren't themselves covered |
 | `**/migrations/**` | Auto-generated schema operations. Data-migration logic is tested through the function it calls |
-| `scripts/**`, `backend/scripts/**` | Repo tooling (CI gate scripts, release helpers). None of it ships in an image or bundle, and no test runner instruments it |
+| `scripts/**`, `backend/scripts/**` | Repo tooling (CI gate scripts, release helpers) |
 | `backend/factories.py` | Test-data factory module |
+
+**Yes, but:**
+
+- **`scripts/**`, `backend/scripts/**`:** None of it ships in an image or bundle, and no test runner instruments it.
 
 **Watch out:** Nothing under product source is excluded to reach a number. If you are tempted to add an exclusion because a file is hard to cover, write the test instead.
 
@@ -111,7 +119,9 @@ Sonar scans `main` nightly, so a branch can't see the findings it introduces. Wh
 
 ### Why the floating-promise rule has its own config and job
 
-`no-floating-promises` needs type information, so ESLint has to build the TypeScript program for all of `src/` (`parserOptions.projectService`). That costs several times the memory of the untyped lint. With the rule in `eslint.config.js`, `npm run lint` died with `Reached heap limit` under `frontend-lint`'s `--max-old-space-size=1024`, and `frontend-lint` cannot raise its ESLint cap: a 1500 MB job-wide cap was already OOM-killed (exit 137) on the 2 GB runner. Only that job's two `tsc` steps run at 1536 MB, because the app project outgrew 1024. So the rule lives in `eslint.typeaware.config.js`, which enables only that rule, and runs in `frontend-lint-typeaware` with its own heap. `npm run lint` and editors keep the fast untyped parse and never see the rule.
+`no-floating-promises` needs type information, so ESLint has to build the TypeScript program for all of `src/` (`parserOptions.projectService`). That costs several times the memory of the untyped lint. With the rule in `eslint.config.js`, `npm run lint` died with `Reached heap limit` under `frontend-lint`'s `--max-old-space-size=1024`, and `frontend-lint` cannot raise its ESLint cap: a 1500 MB job-wide cap was already OOM-killed (exit 137) on the 2 GB runner.
+
+Only that job's two `tsc` steps run at 1536 MB, because the app project outgrew 1024. So the rule lives in `eslint.typeaware.config.js`, which enables only that rule, and runs in `frontend-lint-typeaware` with its own heap. `npm run lint` and editors keep the fast untyped parse and never see the rule.
 
 `npm run lint:typeaware` is four ESLint processes, one after the other, so each heap is freed before the next starts (#2532). Peak heap tracks how many files the rule asks for types on, and the 420-odd files in `src/test` dominate it:
 
@@ -122,7 +132,11 @@ Sonar scans `main` nightly, so a branch can't see the findings it introduces. Wh
 | `lint:typeaware:test-rest` | `eslint.typeaware.config.js` | the rest of `src/test/` (other letters, uppercase) |
 | `lint:typeaware:default-project` | `eslint.typeaware.defaultproject.config.js` | `src/test/cardPeek.test.tsx` only, with `projectService.allowDefaultProject` |
 
-The first three share one config and are partitioned with `--ignore-pattern` complements in `package.json`, not file lists, so a new file or top-level directory under `src/` is linted automatically, exactly once. A 2026-11-28 check of the four runs' file lists against `find src -name '*.ts' -o -name '*.tsx'` gave 456 + 172 + 249 + 1 = 878 files, 878 in the find, no file in two runs and none missing. The default-project file shares a stem with `cardPeek.test.ts`, so `tsc` skips it and only the default project can parse it. Rules, plugins and `DEFAULT_PROJECT_FILES` live in `eslint.typeaware.base.js`; add a file there if the main runs report a parse error for another file `tsc` skips.
+The first three share one config and are partitioned with `--ignore-pattern` complements in `package.json`, not file lists, so a new file or top-level directory under `src/` is linted automatically, exactly once.
+
+A 2026-11-28 check of the four runs' file lists against `find src -name '*.ts' -o -name '*.tsx'` gave 456 + 172 + 249 + 1 = 878 files, 878 in the find, no file in two runs and none missing. The default-project file shares a stem with `cardPeek.test.ts`, so `tsc` skips it and only the default project can parse it.
+
+Rules, plugins and `DEFAULT_PROJECT_FILES` live in `eslint.typeaware.base.js`; add a file there if the main runs report a parse error for another file `tsc` skips.
 
 Measured on 2026-11-28 in `node:22-alpine` with `docker --memory=2g`, using a host `node_modules` mounted read-only (the 2026-11-22 table below used `npm ci` in the container, so compare rows within a date):
 
@@ -144,7 +158,9 @@ Measured on 2026-11-28 in `node:22-alpine` with `docker --memory=2g`, using a ho
 | `test-rest` | 896 MB | `Reached heap limit` | 1.07 GB | 33 s |
 | `default-project` | 1536 MB | passes | 0.40 GB | 3 s |
 
-Splitting only the default-project file off the single run was not enough: the main run still needed 1408 MB. Splitting by file count is what helps: all of `src/test` in one process needs about 1280 MB, each half passes at 1024 MB, and non-test `src/` passes at 896 MB. Every process therefore has at least a third of headroom under the job's 1536 MB cap and peaks well under the 2 GB runner limit. (Timings vary with whether the container was cold; the 12 to 35 s spread is not a property of the split.)
+Splitting only the default-project file off the single run was not enough: the main run still needed 1408 MB. Splitting by file count is what helps: all of `src/test` in one process needs about 1280 MB, each half passes at 1024 MB, and non-test `src/` passes at 896 MB.
+
+Every process therefore has at least a third of headroom under the job's 1536 MB cap and peaks well under the 2 GB runner limit. (Timings vary with whether the container was cold; the 12 to 35 s spread is not a property of the split.)
 
 The first measurement on 2026-11-22, for reference (unsplit):
 
@@ -156,7 +172,9 @@ The first measurement on 2026-11-22, for reference (unsplit):
 | `npm run lint:typeaware` | 1536 MB (the job's cap) | passes | 1.66 GB | 19 s |
 | `npm run lint:typeaware` | none (Node's default in a 2 GB container) | `Reached heap limit` | 1.18 GB | 13 s |
 
-The job was `allow_failure: true` when a main-pipeline run of the old single process died at the 1536 MB cap (exit 134, `Reached heap limit`) on 2026-11-28 while the same job had passed about 11 minutes earlier (pipeline 3126903899 at 15:51Z, then 3126919278 at 16:02Z). It stays `allow_failure: true` until it has passed on the real runners: [CI Runners](../maintainers/ci-runners.md) records no runner's memory, and `frontend-lint`'s 1500 MB kill (that job also runs `tsc`) suggests the runner has less headroom than a 2 GB container. Do not raise the cap past 1536 MB; if a process starts hitting the limit as `src/test` grows, split it further with another `--ignore-pattern` pair.
+The job was `allow_failure: true` when a main-pipeline run of the old single process died at the 1536 MB cap (exit 134, `Reached heap limit`) on 2026-11-28 while the same job had passed about 11 minutes earlier (pipeline 3126903899 at 15:51Z, then 3126919278 at 16:02Z).
+
+It stays `allow_failure: true` until it has passed on the real runners: [CI Runners](../maintainers/ci-runners.md) records no runner's memory, and `frontend-lint`'s 1500 MB kill (that job also runs `tsc`) suggests the runner has less headroom than a 2 GB container. Do not raise the cap past 1536 MB; if a process starts hitting the limit as `src/test` grows, split it further with another `--ignore-pattern` pair.
 
 Run it locally from `frontend/`:
 
@@ -164,7 +182,9 @@ Run it locally from `frontend/`:
 NODE_OPTIONS=--max-old-space-size=1536 npm run lint:typeaware
 ```
 
-An `eslint-disable` comment for `no-floating-promises` is used by the type-aware run and unused by `npm run lint`. ESLint has no per-rule switch for unused-directive reporting, so `eslint.config.js` filters out only that rule's unused-directive warnings (`typeAwareDirectiveFilter`); an unused directive for any other rule still counts toward `frontend-lint`'s `--max-warnings 15`. The type-aware config turns unused-directive reporting off, because every other rule's directive is unused there. It also registers the other plugins (with no rules enabled) so their directives resolve; add a plugin there when `eslint.config.js` gains one.
+An `eslint-disable` comment for `no-floating-promises` is used by the type-aware run and unused by `npm run lint`. ESLint has no per-rule switch for unused-directive reporting, so `eslint.config.js` filters out only that rule's unused-directive warnings (`typeAwareDirectiveFilter`); an unused directive for any other rule still counts toward `frontend-lint`'s `--max-warnings 15`. The type-aware config turns unused-directive reporting off, because every other rule's directive is unused there.
+
+It also registers the other plugins (with no rules enabled) so their directives resolve; add a plugin there when `eslint.config.js` gains one.
 
 `jsx-a11y/no-static-element-interactions` is deliberately not enabled: it is stricter than Sonar S1082 and would flag widespread existing sites.
 
@@ -284,11 +304,9 @@ host defaults to sonarcloud.io, so `SONAR_HOST_URL` is not set.
 | Expiry | **UNKNOWN.** Record it here and in the [Tokens and Rotation](../maintainers/tokens-and-rotation.md#inventory) inventory the day the token is created or rotated |
 
 !!! warning "The owner and expiry are not recorded yet"
-    Neither value can be read from GitLab's API or from this repository, so this page does not
-    guess them. Whoever holds the token must open SonarCloud → My Account → Security, find
-    it, and write the expiry date in both places. Until then, treat the token as one that could
-    expire at any time. The first symptom is a yellow `sonar:scan` on the nightly pipeline, and
-    nothing alerts on it.
+    Neither value can be read from GitLab's API or from this repository, so this page does not guess them. Whoever holds the token must open SonarCloud → My Account → Security, find it, and write the expiry date in both places. Until then, treat the token as one that could expire at any time.
+
+    The first symptom is a yellow `sonar:scan` on the nightly pipeline, and nothing alerts on it.
 
 **Watch out:** `SONAR_TOKEN` is **protected**, so GitLab injects it only into pipelines on a protected branch
 or tag. The schedule must therefore target `main`: a schedule on an unprotected branch runs
@@ -365,10 +383,8 @@ pipeline** on `main` with `SONAR_SCHEDULED=true`. Then:
 3. Confirm the SonarCloud dashboard's last-analysis date is current and Coverage is above 0%.
 
 !!! note "The schedule is audited only when a read token exists"
-    `schedule-config-check` fails the next scheduled pipeline when a `schedule && $VAR ==
-    "true"` rule has no active schedule setting `VAR=true`. It can only read schedules when a
-    `GITLAB_API_TOKEN` variable is configured; without one it warns and passes. See
-    [CI Gate Self-Tests § Scheduled pipelines](ci-gates.md#scheduled-pipelines).
+    `schedule-config-check` fails the next scheduled pipeline when a `schedule && $VAR == "true"` rule has no active schedule setting `VAR=true`. It can only read schedules when a `GITLAB_API_TOKEN` variable is configured; without one it warns and passes. See [CI Gate Self-Tests § Scheduled pipelines](ci-gates.md#scheduled-pipelines).
+
     The token has existed since 2026-10-31 (#1996), so a deleted schedule is now caught.
 
 ## When the nightly `sonar:scan` is yellow
@@ -383,12 +399,22 @@ To diagnose a yellow job, read its log and match the symptom:
 |---|---|---|
 | `Not authorized`, `401`, or a token error | `SONAR_TOKEN` expired, was revoked, or its owner lost access | [Rotate the token](#rotate-the-token) |
 | `SONAR_TOKEN` empty, or no token error but no analysis | The variable is missing, or the pipeline ran on a ref where a protected variable is not injected | Confirm the variable exists and the schedule targets `main` |
-| An error saying CI analysis cannot run while Automatic Analysis is enabled (exact wording varies) | Someone turned on Automatic Analysis in SonarCloud | Turn it off in the project's administration settings (in the current SonarCloud UI this is under **Administration → Analysis Method**). Automatic Analysis also ignores `sonar-project.properties`, so all the suppressions would stop applying |
+| An error saying CI analysis cannot run while Automatic Analysis is enabled (exact wording varies) | Someone turned on Automatic Analysis in SonarCloud | Turn it off in the project's administration settings (in the current SonarCloud UI this is under **Administration → Analysis Method**) |
 | `resolved: 0 class entries` or `0 SF files`, or Coverage reads 0.0% | A report rewrite regressed, or a producer job failed and its report is missing | Check `sonar-scan-selftest` (member of `lint-selftests-alpine`), then run `scripts/sonar-scan.sh --prep-only` locally against fresh reports |
 | `! backend/coverage.xml not found` or `! frontend/coverage/lcov.info not found` | `backend-test-coverage` or `frontend-test` failed on `main` that night | Fix that job first; the scan still ran for the other half |
-| `MissingObjectException: Missing blob ...` from `FileBlamer.blameParent` (jgit) | Most likely the runner's reused builds dir held git state jgit could not read: `git checkout` succeeded but jgit could not read a blob reachable from `main` (#3278). Unconfirmed. The one trace-backed candidate is a depth-20 shallow fetch by earlier jobs in the same runner slot, followed by a depth-0 fetch into the same `.git`; nothing in the trace proves it. The discriminator is the `MissingObjectException` stack trace itself in `FileBlamer.blameParent` (`Reinitialized existing Git repository` is normal on every fetch-strategy job) | `sonar:scan` sets `GIT_STRATEGY: clone` so it never reuses that state. If it still occurs, reopen #3278 or file a new issue, and clear the builds dir on the runner named in the job header and re-run. Do not set `sonar.scm.disabled`: it removes the blame data behind new-code detection |
+| `MissingObjectException: Missing blob ...` from `FileBlamer.blameParent` (jgit) | Unconfirmed: most likely git state in the runner's reused builds dir that jgit could not read (#3278) | `sonar:scan` sets `GIT_STRATEGY: clone` so it never reuses that state |
 | Image pull failure, or a network or timeout error | A transient registry or SonarCloud problem | Re-run the job. If it persists, check the pinned `sonar-scanner-cli` image in `.gitlab-ci.yml` |
 | Job did not appear in the pipeline at all | The schedule is missing, inactive, or lacks `SONAR_SCHEDULED=true` | [Create or restore the schedule](#create-or-restore-it) |
+
+**Yes, but:**
+
+- **CI analysis error with Automatic Analysis enabled:** Automatic Analysis also ignores `sonar-project.properties`, so all the suppressions would stop applying.
+- **`MissingObjectException`:**
+    - `git checkout` succeeded but jgit could not read a blob reachable from `main`.
+    - The one trace-backed candidate is a depth-20 shallow fetch by earlier jobs in the same runner slot, followed by a depth-0 fetch into the same `.git`; nothing in the trace proves it.
+    - The discriminator is the `MissingObjectException` stack trace itself in `FileBlamer.blameParent` (`Reinitialized existing Git repository` is normal on every fetch-strategy job).
+    - If it still occurs, reopen #3278 or file a new issue, and clear the builds dir on the runner named in the job header and re-run.
+    - Do not set `sonar.scm.disabled`: it removes the blame data behind new-code detection.
 
 A red `lint:sonar-exclusions` (member of `lint-selftests-alpine`) is a different problem: a suppression glob matches no tracked
 file. Delete the criterion or repoint it at the new path. Never widen the glob to make the

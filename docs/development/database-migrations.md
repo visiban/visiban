@@ -111,7 +111,9 @@ There are **five** ways to build an index or a uniqueness constraint in a Django
 | `Meta.indexes` / `Meta.constraints` in `CreateModel` `options` | **no** | same reason — built with the new table (e.g. `boards/0061_add_card_external_ref`) |
 | `AddIndex` under `SeparateDatabaseAndState(state_operations=...)` | **no** | state only, emits no DDL |
 
-**Watch out:** The field-level patterns are the easiest to reach for and the easiest to miss in review. `makemigrations` generates them silently from a one-word model change, and nothing in the generated file says "index". `unique=True` in particular doesn't look like an index at all, but Django implements it as one, under the same lock. Declare the index in the model's `Meta.indexes` (or the uniqueness in `Meta.constraints`) instead, and add it concurrently.
+**Watch out:** The field-level patterns are the easiest to reach for and the easiest to miss in review. `makemigrations` generates them silently from a one-word model change, and nothing in the generated file says "index".
+
+`unique=True` in particular doesn't look like an index at all, but Django implements it as one, under the same lock. Declare the index in the model's `Meta.indexes` (or the uniqueness in `Meta.constraints`) instead, and add it concurrently.
 
 The check also fails a migration that uses a concurrent operation without setting `atomic = False`. That combination raises `NotSupportedError` at `migrate` time. It's loud, but only once it reaches an environment that runs migrations: usually CI at the earliest and production at the worst.
 
@@ -139,7 +141,9 @@ The same check fails on foreign-key changes that name no index at all (#1798):
 An `AlterField` states only the new definition, so the check learns the old one by replaying
 the same app's earlier migrations in filename order, following `RenameField` and
 `RenameModel`. If it can't find the earlier definition, or `null` isn't written as a literal,
-it flags the operation. It compares source text, so respelling a value (or renaming the
+it flags the operation.
+
+It compares source text, so respelling a value (or renaming the
 target model) can flag an operation that changes nothing; use the exemption comment there. Custom `AlterField` subclasses such as
 `DropNotNullKeepingForeignKey` aren't flagged, but the definition they set is recorded.
 
@@ -159,7 +163,11 @@ validation rule needs two comments if both locks are genuinely harmless.
 
 Use `db_default=` for a `NOT NULL` column, so the database keeps the default.
 
-**Why it matters:** A `NOT NULL` column added with only a Python-level `default=` is safe for the rows that already exist, but not for a rolling deploy. On PostgreSQL, Django adds the column with the default and then **drops the database default** at the end of `AddField`. Old application pods keep running during the rollout, and an `INSERT` from one of them that doesn't name the new column then fails with a `NOT NULL` violation until that pod drains. Any table written on a user-facing path (signup, login, board or card creation, membership changes) is exposed.
+**Why it matters:** A `NOT NULL` column added with only a Python-level `default=` is safe for the rows that already exist, but not for a rolling deploy.
+
+On PostgreSQL, Django adds the column with the default and then **drops the database default** at the end of `AddField`. Old application pods keep running during the rollout, and an `INSERT` from one of them that doesn't name the new column then fails with a `NOT NULL` violation until that pod drains.
+
+Any table written on a user-facing path (signup, login, board or card creation, membership changes) is exposed.
 
 ```python
 migrations.AddField(
@@ -201,7 +209,9 @@ class Migration(migrations.Migration):
     ]
 ```
 
-Declare the index on the model's `Meta.indexes` as usual. `makemigrations` will generate a plain `AddIndex`, and you replace it by hand with `AddIndexConcurrently`. Django has no setting that makes the autodetector emit the concurrent form, so hand-editing the generated file is the intended workflow. The CI check catches the times you forget.
+Declare the index on the model's `Meta.indexes` as usual. `makemigrations` will generate a plain `AddIndex`, and you replace it by hand with `AddIndexConcurrently`.
+
+Django has no setting that makes the autodetector emit the concurrent form, so hand-editing the generated file is the intended workflow. The CI check catches the times you forget.
 
 ---
 
@@ -209,13 +219,19 @@ Declare the index on the model's `Meta.indexes` as usual. `makemigrations` will 
 
 **Never put a concurrent operation in the same migration as any other schema operation.**
 
-**Why it matters:** `atomic = False` means there's no transaction, and therefore no rollback. If a later operation fails, every earlier one stays applied while Django records the migration as *not* applied. The retry re-runs the earlier operations against a database that already has them, and fails again. The migration is now wedged and has to be untangled by hand.
+**Why it matters:** `atomic = False` means there's no transaction, and therefore no rollback. If a later operation fails, every earlier one stays applied while Django records the migration as *not* applied.
 
-`boards/0024_enforce_wip_limits_and_card_index` is the shape to avoid: it combines `AddField(enforce_wip_limits)` with an `AddIndex` on `cards`. It's safe today precisely *because* it's atomic. Adding `atomic = False` to it to make the index concurrent would trade a guaranteed-atomic migration for one that can leave the column added and the migration unrecorded. Split instead: one migration for the field, and a second one (non-atomic, single operation) for the index.
+The retry re-runs the earlier operations against a database that already has them, and fails again. The migration is now wedged and has to be untangled by hand.
+
+`boards/0024_enforce_wip_limits_and_card_index` is the shape to avoid: it combines `AddField(enforce_wip_limits)` with an `AddIndex` on `cards`. It's safe today precisely *because* it's atomic.
+
+Adding `atomic = False` to it to make the index concurrent would trade a guaranteed-atomic migration for one that can leave the column added and the migration unrecorded. Split instead: one migration for the field, and a second one (non-atomic, single operation) for the index.
 
 ### Recovering from a failed concurrent build
 
-An interrupted `CREATE INDEX CONCURRENTLY` doesn't roll back. It leaves a real, named index in the catalog marked **`INVALID`**. The index is maintained on every write but used by no query, so the symptom is a slow database with an index that looks present. Check for it and drop it before retrying:
+An interrupted `CREATE INDEX CONCURRENTLY` doesn't roll back. It leaves a real, named index in the catalog marked **`INVALID`**.
+
+The index is maintained on every write but used by no query, so the symptom is a slow database with an index that looks present. Check for it and drop it before retrying:
 
 ```bash
 psql "$DATABASE_URL" -c "SELECT indexrelid::regclass AS name, indisvalid
@@ -317,9 +333,11 @@ class Migration(migrations.Migration):
 
 Migration `0030_card_trigram_search_indexes` uses this same `SeparateDatabaseAndState` shape
 for its GIN indexes; read it for a worked example already in the tree.
+
 When the uniqueness only has to hold for non-null values, a *partial* `UniqueConstraint`
 (`condition=Q(col__isnull=False)`) is simpler: Django implements it as a unique index on
 every backend, so the `ALTER TABLE ... ADD CONSTRAINT ... USING INDEX` step drops out.
+
 `boards/0089_board_share_token_hash_uniq` is the worked example. It drops a leftover
 index of the same name before the build, because a failed `CREATE INDEX CONCURRENTLY` leaves
 an `INVALID` index that `IF NOT EXISTS` would skip. On SQLite it calls
@@ -343,8 +361,9 @@ TypeError: AddConstraintNotValid.constraint must be a check constraint.
 
 `check_migration_concurrency` flags the index a foreign key builds and an `AlterField` that
 creates or re-creates its constraint (see [Foreign keys](#foreign-keys)). For a new column it
-flags the constraint's validation only when the column is added with a default (#2620). When a
-new column is backfilled before it is constrained, which recipe applies is a judgment call the
+flags the constraint's validation only when the column is added with a default (#2620).
+
+When a new column is backfilled before it is constrained, which recipe applies is a judgment call the
 check can't make for you. It comes down to whether the column being constrained already holds
 data.
 
@@ -391,7 +410,9 @@ table in one plain `AddField`, no `NOT VALID` split needed.
 `db_index=False` is required; the check fails without it. `ForeignKey` builds a b-tree index on the
 column by default — same as an explicit `db_index=True` on any other field — and that index
 build *does* scan the whole table under `ACCESS EXCLUSIVE`, whether the new column's values
-are `NULL` or not. `accounts/0031` splits it out for exactly this reason: `db_index=False`
+are `NULL` or not.
+
+`accounts/0031` splits it out for exactly this reason: `db_index=False`
 here, then a separate `AddIndexConcurrently` in `accounts/0032_user_pending_email_addr_idx`.
 Follow that shape — `boards/0044` predates the split and left its default index
 inline, which was only harmless because `cardchecklist` was small at the time.
@@ -399,8 +420,9 @@ inline, which was only harmless because `cardchecklist` was small at the time.
 The constraint half reads no rows, as long as the new column has no default. On PostgreSQL,
 Django writes the column and its constraint as one `ADD COLUMN ... REFERENCES` statement.
 PostgreSQL skips validating a foreign key on a column added without a default, because every
-existing row is `NULL`, and marks the constraint valid without reading a row. Measured on
-PostgreSQL 17 for #2620, on a 4-million-row table: about 1 ms, no rows read. The statement
+existing row is `NULL`, and marks the constraint valid without reading a row.
+
+Measured on PostgreSQL 17 for #2620, on a 4-million-row table: about 1 ms, no rows read. The statement
 still takes `ACCESS EXCLUSIVE` on the table and `SHARE ROW EXCLUSIVE` on the referenced one,
 like any `ADD COLUMN`, but only for that long.
 
@@ -425,7 +447,9 @@ Once the column already has real, non-`NULL` values — an existing plain intege
 turned into a proper `ForeignKey`, or a nullable one already backfilled with real
 references — PostgreSQL can't skip the scan, and a plain `AddField` / `AlterField` /
 `AddConstraint` validates the whole table under `ACCESS EXCLUSIVE` for as long as the scan
-takes. The safe path is the same shape as a check constraint — add `NOT VALID`, validate
+takes.
+
+The safe path is the same shape as a check constraint — add `NOT VALID`, validate
 later, under a weaker lock — but reached by hand, because there's no
 `AddConstraintNotValid` for a `ForeignKey`:
 
@@ -585,12 +609,16 @@ one for the whole scan. `check_migration_concurrency` fails on it (see
 duration and only flags the `null=False` direction when it's written out.
 
 The change that's needed is only `ALTER COLUMN ... DROP NOT NULL`, which is
-catalog-only and leaves the existing constraint in place. `boards/0079_cardmovement_card_nullable`
+catalog-only and leaves the existing constraint in place.
+
+`boards/0079_cardmovement_card_nullable`
 (#1469) is the precedent: a small `AlterField` subclass whose PostgreSQL `database_forwards`
 runs only that statement and whose state change is the inherited `AlterField`'s, so
 `makemigrations --check` stays clean. Other backends fall through to the normal path (SQLite
 rebuilds the table, which is fine locally). Its `database_backwards` refuses while any row
-holds `NULL`, rather than deleting data to restore `NOT NULL`. Confirm the result with
+holds `NULL`, rather than deleting data to restore `NOT NULL`.
+
+Confirm the result with
 `python manage.py sqlmigrate <app> <migration>` against PostgreSQL: the output should be the
 single `DROP NOT NULL`.
 
@@ -631,7 +659,9 @@ example; its docstring carries the reasoning.
 
     **Why:** one unbatched `UPDATE` in one transaction holds a row lock on every row it
     touches until commit. During a rolling upgrade, writes from pods still on the old release
-    then block for the whole run. With small committed batches, a blocked write waits for one
+    then block for the whole run.
+
+    With small committed batches, a blocked write waits for one
     batch, not the table. A keyset cursor (not `OFFSET`) keeps each batch cheap however far
     in it is.
 3. **Select only the rows that will change.** `0152` filters on `value_changed_at__isnull=True`
@@ -717,7 +747,9 @@ The comment must sit on the operation's own line or within the four lines above 
 
 Everything above is about how long a lock is held. This section is about a different
 failure: an operation that validates every existing row and **fails outright** if one of
-them doesn't comply. A migration that adds a `CheckConstraint`, makes an existing column
+them doesn't comply.
+
+A migration that adds a `CheckConstraint`, makes an existing column
 `NOT NULL`, or turns on `unique=True` doesn't degrade gracefully when a row disagrees — the
 migration partially applies, the deploying pod's migrate step errors, health checks fail, and
 the deploy is stuck in a crash-loop until someone intervenes by hand. That is a worse outcome
@@ -733,7 +765,9 @@ python manage.py check_migration_constraint_safety
 It's a second, independent scan alongside `check_migration_concurrency` — same syntactic
 AST approach, same job, different rule. The two overlap in which operations they watch but
 not in what they check: `check_migration_concurrency` asks "how long is the lock held",
-this one asks "can this fail against the data that is already there". A migration can pass
+this one asks "can this fail against the data that is already there".
+
+A migration can pass
 one and fail the other. In particular, `AddConstraintNotValid` (the concurrency-safe half of
 the #1081 pattern) never fails against existing data — that's what `NOT VALID` means — but
 the `ValidateConstraint` that must follow it still scans the whole table and fails exactly
@@ -801,10 +835,13 @@ line or within the four lines above it, and the reason after the colon is mandat
 `CheckConstraint` requires `single_use=True OR used_at IS NULL`, and both columns were added
 by the immediately preceding migration with defaults of `False` / `NULL` — every
 pre-existing row already satisfies the constraint by construction, but that fact lives in a
-field default the scanner never inspects. It predates this check and is grandfathered by
+field default the scanner never inspects.
+
+It predates this check and is grandfathered by
 filename in `GRANDFATHERED` rather than commented in place, for the same reason #1081's
 fourteen are: the migration is already applied everywhere, and editing applied history to
 add a comment is a needless risk for a file nobody will hand-author again.
+
 `accounts/migrations/0002_user_display_name.py` is grandfathered alongside it — a genuinely
 unsafe `AddField`, but from `accounts`' second-ever migration, applied only ever against an
 empty `users` table on every install that has run it, including every fresh install today.
@@ -881,7 +918,9 @@ one.
 **`0030` is the one worth arguing about, and it still loses.** Its trigram GIN indexes on
 `cards` are by far the slowest build in the tree, and unlike the others it's already
 raw-SQL-with-`IF NOT EXISTS`, so switching it to `CREATE INDEX CONCURRENTLY IF NOT EXISTS`
-would be a two-word edit. The argument against is the interaction between those two clauses: a
+would be a two-word edit.
+
+The argument against is the interaction between those two clauses: a
 `CONCURRENTLY` build that's interrupted leaves an **INVALID** index behind — present in the
 catalog, used by no query — and `IF NOT EXISTS` would then skip recreating it on the retry.
 The current idempotency, which is the whole reason that migration was written the way it was,
@@ -921,7 +960,9 @@ matches, and it's on you to make that true.
     `AddField(board.enforce_wip_limits)` with its `AddIndex`. Building only the index by hand
     and then faking `0024` would leave Django believing `enforce_wip_limits` exists when the
     column doesn't — and the first card move that consults a WIP limit fails with
-    `ProgrammingError: column "enforce_wip_limits" does not exist`. Before faking any
+    `ProgrammingError: column "enforce_wip_limits" does not exist`.
+
+    Before faking any
     migration, read it and hand-apply **every** operation in it, not just the one you came
     for. It's the same reason new migrations must never combine a concurrent operation with
     anything else.
@@ -942,47 +983,58 @@ installs have already run them; these are documented instead.
 
 - **Foreign-key validation on `accounts/0031` and `boards/0078` (corrected by #2620).** The
   audit recorded both as validating their new foreign key with a scan whose cost tracks the
-  table's size. That was wrong. `accounts/0031` adds a nullable FK
-  (`pending_email_address`) to `users`, and `boards/0078_cardmovement_board_snapshots` adds
-  a nullable `board` FK to `card_movements`. Neither has a default, so Django emits
-  `ADD COLUMN ... REFERENCES` and PostgreSQL marks the constraint valid without reading a
-  row (see [Adding a foreign key](#adding-a-foreign-key)). Each takes `ACCESS EXCLUSIVE` on
-  its own table and `SHARE ROW EXCLUSIVE` on the referenced one for a catalog-only change,
-  the same as any `ADD COLUMN`. #1894 declined a lint for this because a lint can't tell a
-  large table from a small one. The shape that really scans, a constrained FK added with a
-  default, scans every row of any existing table. `check_migration_concurrency` now flags it
-  regardless of table size, the same as its index rules.
+  table's size. That was wrong.
+
+    `accounts/0031` adds a nullable FK
+    (`pending_email_address`) to `users`, and `boards/0078_cardmovement_board_snapshots` adds
+    a nullable `board` FK to `card_movements`. Neither has a default, so Django emits
+    `ADD COLUMN ... REFERENCES` and PostgreSQL marks the constraint valid without reading a
+    row (see [Adding a foreign key](#adding-a-foreign-key)). Each takes `ACCESS EXCLUSIVE` on
+    its own table and `SHARE ROW EXCLUSIVE` on the referenced one for a catalog-only change,
+    the same as any `ADD COLUMN`.
+
+    #1894 declined a lint for this because a lint can't tell a
+    large table from a small one. The shape that really scans, a constrained FK added with a
+    default, scans every row of any existing table. `check_migration_concurrency` now flags it
+    regardless of table size, the same as its index rules.
 - **NOT NULL columns first shipped with a Python-only `default=`.** `accounts/0027`,
   `accounts/0030`, `accounts/0034` and `boards/0052` added `NOT NULL` columns with
   `default=` but no `db_default=`, which is the rolling-deploy hazard described under
-  [A NOT NULL column with a default](#a-not-null-column-with-a-default). Later additive
-  migrations restored the database default (`accounts/0038` and `boards/0072`), so a 1.2 GA
-  install has it. Both migrations first shipped in `1.2.0-beta.2`, so only an install that
-  ran `1.2.0-beta.1` or a 1.2 alpha and has not yet applied them lacks the default, which matters only if an old-release pod inserts rows during the
-  rollout. See the [upgrade guide](../administration/upgrade/1.2.md#12-migrations-and-database-defaults).
+  [A NOT NULL column with a default](#a-not-null-column-with-a-default).
+
+    Later additive
+    migrations restored the database default (`accounts/0038` and `boards/0072`), so a 1.2 GA
+    install has it. Both migrations first shipped in `1.2.0-beta.2`, so only an install that
+    ran `1.2.0-beta.1` or a 1.2 alpha and has not yet applied them lacks the default, which matters only if an old-release pod inserts rows during the
+    rollout. See the [upgrade guide](../administration/upgrade/1.2.md#12-migrations-and-database-defaults).
 - **`RunPython` UPDATE shares a transaction with `ADD COLUMN`.** `accounts/0030` updates
   `users` in the same transaction as its column additions, so the UPDATE runs while
   `ACCESS EXCLUSIVE` is held. (`accounts/0036` is a standalone `RunPython` with no schema
   change; it only row-locks superuser rows, which is negligible.) Fine for typical sizes; see the
   [upgrade guide](../administration/upgrade/1.2.md) for very large installs.
 - **`boards/0054` overwrites system template columns** by slug, and its reverse restores
-  constants rather than prior database values. See the upgrade guide. The forward step
-  writes its `NEW_COLUMNS` literals over `BoardTemplate.columns_json` for each slug it lists,
-  so it would also replace an admin's edit to one of those system templates. The reverse
-  (`unfix_columns`) writes the `OLD_COLUMNS` literals back; it does not restore whatever the
-  row held before the forward step ran, so migrating back past `0054` loses such an edit too.
-  This is acknowledged rather than fixed (#2013): the table is small, the step is idempotent,
-  and the migration has shipped. A future data migration that rewrites rows by natural key
-  should snapshot the prior values if its reverse is meant to be value-exact.
+  constants rather than prior database values. See the upgrade guide.
+
+    The forward step
+    writes its `NEW_COLUMNS` literals over `BoardTemplate.columns_json` for each slug it lists,
+    so it would also replace an admin's edit to one of those system templates. The reverse
+    (`unfix_columns`) writes the `OLD_COLUMNS` literals back; it does not restore whatever the
+    row held before the forward step ran, so migrating back past `0054` loses such an edit too.
+
+    This is acknowledged rather than fixed (#2013): the table is small, the step is idempotent,
+    and the migration has shipped. A future data migration that rewrites rows by natural key
+    should snapshot the prior values if its reverse is meant to be value-exact.
 - **`accounts/0033` has an unneeded dependency** on `boards/0061` and `auth/0012` (an
   autodetector artifact). Remove it at the next squash; don't edit it now.
 - **Frozen history:** the duplicate `boards/0033` (merged by `0035`) and the missing
   `boards/0053` aren't to be renumbered. No `boards/0053_*` migration has ever existed in
   git history: `0054_fix_board_template_drift` depends directly on
   `0052_board_show_wip_at_limit`, so the dependency chain is intact and nothing is
-  missing from it. Django orders migrations by their `dependencies`, not by the number in
-  the filename, and `scripts/check-migration-numbering.sh` does not flag a skipped number.
-  Don't add a `0053` to fill the gap (#2013).
+  missing from it.
+
+    Django orders migrations by their `dependencies`, not by the number in
+    the filename, and `scripts/check-migration-numbering.sh` does not flag a skipped number.
+    Don't add a `0053` to fill the gap (#2013).
 - **allauth pin:** `accounts/0031` and `0033` depend on allauth's
   `account.0009_emailaddress_unique_primary_email`. 1.1.0 and 1.2 both pin
   `django-allauth==65.14.3`, which ships it;
@@ -992,10 +1044,12 @@ installs have already run them; these are documented instead.
   `ADD CONSTRAINT ... FOREIGN KEY`, which validates the new column under a lock on both
   tables at a cost that tracks the size of `card_activities`. `0134` and `0141` say adding
   the constraint valid would scan `cards` and `card_activities` respectively under
-  `SHARE ROW EXCLUSIVE`. Neither holds for a nullable column with no default, which all
-  three describe: PostgreSQL skips validation (measured on 16 and 17; see
-  [Adding a foreign key](#adding-a-foreign-key)). Don't cite those comments as a reason to
-  split such an `AddField`. Applied migrations are left unedited.
+  `SHARE ROW EXCLUSIVE`.
+
+    Neither holds for a nullable column with no default, which all
+    three describe: PostgreSQL skips validation (measured on 16 and 17; see
+    [Adding a foreign key](#adding-a-foreign-key)). Don't cite those comments as a reason to
+    split such an `AddField`. Applied migrations are left unedited.
 
 ---
 
