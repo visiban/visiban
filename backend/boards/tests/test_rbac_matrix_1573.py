@@ -40,8 +40,11 @@ route's documented minimum role (``docs/features/rbac/roles.md``,
 has a path parameter ``MatrixWorld`` cannot fill, give it a fixture row.
 """
 
+from datetime import timedelta
+
 from django.db.models import Model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from boards.models import (
@@ -101,6 +104,9 @@ _CARD = "/api/v1/boards/{board_pk}/cards/{id}/"
 SCOPING_BODIES = {
     ("POST", _CARD + "block/"): lambda world: {"reason": "waiting"},
     ("PUT", _CARD + "block/category/"): lambda world: {"category": "internal"},
+    ("PUT", _CARD + "block/until/"): lambda world: {
+        "until": str(timezone.localdate() + timedelta(days=3)), "reason": "waiting",
+    },
     ("POST", _CARD + "move/"): lambda world: {
         "column_id": world.column2.pk, "swimlane_id": world.swimlane.pk, "position": 0,
     },
