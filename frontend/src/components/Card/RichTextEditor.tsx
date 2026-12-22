@@ -1241,7 +1241,7 @@ export default function RichTextEditor({
           "w-full text-sm bg-sunken border border-info rounded-b-lg px-3 py-2",
           "outline-none",
           minHeight,
-          "overflow-y-auto resize-y",
+          "relative overflow-y-auto resize-y",
           // Base text color on the root tiptap element — prevents browser-default
           // black text from showing against the dark bg-sunken background
           "[&_.tiptap]:outline-none",

@@ -239,7 +239,7 @@ function StaticBoardGrid({ board }: { board: BoardPublic }) {
   const labelW = 160;
 
   return (
-    <div className="overflow-auto flex-1 bg-page">
+    <div className="relative overflow-auto flex-1 bg-page">
       <div
         style={{
           display: "grid",
@@ -392,8 +392,9 @@ export default function ShareBoardPage() {
 
   const laneCount = board.swimlanes.length;
   const cardCount = board.cards.length;
+  // #3455: the board area is the scroller, so the header stays on screen; print keeps every row.
   return (
-    <div className="flex flex-col min-h-screen bg-page" data-testid="share-board-page">
+    <div className="flex flex-col h-dvh print:h-auto bg-page" data-testid="share-board-page">
       <ShareBoardHeader boardName={board.name} />
       <p data-testid="share-board-summary" className="px-4 py-2 text-sm text-fg-secondary border-b border-line">
         {laneCount} lane{laneCount !== 1 ? "s" : ""} · {cardCount} card{cardCount !== 1 ? "s" : ""}. A read-only snapshot of this board. Cards
@@ -419,7 +420,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
   if (!column) return null;
   const inColumn = board.cards.filter((c) => c.column === column.id);
   return (
-    <div className="flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4" data-testid="share-phone-board">
+    <div className="flex-1 min-h-0 relative overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4" data-testid="share-phone-board">
       <div>
         <label htmlFor="share-phone-column" className="mb-1 block text-sm font-medium text-fg-secondary">Column</label>
         <select

@@ -110,7 +110,7 @@ export default function LensGrid({
   }
 
   return (
-    <div className="flex-1 overflow-auto bg-sunken">
+    <div className="flex-1 relative overflow-auto bg-sunken">
       <div className="min-w-max">
         {/* Header row — sticky to the top of the scroll container */}
         <div className="flex sticky top-0 z-20 border-b border-line bg-surface">

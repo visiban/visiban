@@ -297,6 +297,10 @@ There is **no persistent sidebar and no collapsed rail** (owner decision 2026-11
 - **A control that replaces a click-to-edit title keeps an edit path at every width** and returns focus to its trigger after save or cancel (Rename board in Board actions returns focus to the board name).
 - **Shell icons come from `shellIcons.tsx`**: 16px stroke icons in `currentColor`. No emoji anywhere in the header, drawer, switcher or account menu.
 
+### Vertical scrollers are positioned (#3455)
+
+Every element with a vertical scroll class (`overflow-y-auto`, `overflow-auto`, `overflow-y-scroll`) also carries `relative`, or is already `absolute`, `fixed` or `sticky`, at the widths where it scrolls. `sr-only` is `position: absolute`: with no positioned ancestor inside the scrolled content it is laid out against the document, which then scrolls past the app into blank space and takes the header with it. Put the class on the same line as the overflow class, add no `z-index` with it, and give a page its header by sizing the page to the screen (`h-dvh`) and letting its own pane scroll, as the shared board does. `src/test/scrollerPositioning3455.test.ts` fails on a new unpositioned scroller; an exception goes in its `ALLOWED` list with a reason. `e2e/page-scroll-containment-3455.spec.ts` measures the pages.
+
 ## Downstream boards in the drawer and switcher (#2643)
 
 Upstream/downstream is derived from card links (`GET /boards/flows/`, ids only, both ends visible to the viewer), loaded apart from the board list by `useLoadShellNavData` (`flows`, `flowsStatus`, `reloadFlows`) and indexed by `buildFlowIndex` in `shellNavModel.ts`. The drawer refetches it on open, at most every 30 seconds (a failed load always retries), and polls it every 30 seconds while open and the tab is visible (#2853); the switcher never refetches. The shell's board list walks every page (`listAllBoards`), since pairs whose ends are missing from it are dropped.

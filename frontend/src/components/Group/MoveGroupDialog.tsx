@@ -148,7 +148,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
         </div>
       ) : (
         <div className="flex flex-col">
-          <div className="flex flex-col gap-4 p-4 max-h-[70dvh] overflow-y-auto">
+          <div className="flex flex-col gap-4 p-4 max-h-[70dvh] relative overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="border border-line rounded-lg bg-sunken p-3">
                 <p className="text-xs text-fg-tertiary">Now</p>

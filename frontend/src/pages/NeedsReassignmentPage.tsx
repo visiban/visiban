@@ -251,7 +251,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   return (
     <div className="h-full bg-page flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Needs reassignment" }]} />
-      <main className="flex-1 min-h-0 overflow-y-auto">
+      <main className="flex-1 min-h-0 relative overflow-y-auto">
         <div className="mx-auto w-full flex flex-col gap-4 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
           {/* The actions take their own full-width line on phones instead of squeezing the title. */}
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
@@ -472,7 +472,7 @@ export function AssigneePickerDialog({ target, restoreFocusTo, onClose, onPick }
                 : "No one else can be assigned on this board."}
             </p>
           )}
-          <ul aria-label="People" className="flex flex-col max-h-80 overflow-y-auto">
+          <ul aria-label="People" className="flex flex-col max-h-80 relative overflow-y-auto">
             {people.map((p) => (
               <li key={p.id}>
                 <button

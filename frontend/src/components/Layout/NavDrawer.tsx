@@ -380,7 +380,7 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
             <CloseIcon />
           </button>
         </div>
-        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 py-2">
+        <nav aria-label="Main" className="flex-1 relative overflow-y-auto px-2 py-2">
           <ul className="flex flex-col gap-0.5 pb-1">
             <li>
               <Link to="/" aria-current={pathname === "/" ? "page" : undefined} className={`${ROW} ${pathname === "/" ? ROW_ACTIVE : ROW_IDLE}`}>

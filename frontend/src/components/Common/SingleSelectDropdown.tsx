@@ -444,7 +444,7 @@ export default function SingleSelectDropdown<T extends string | number>({
         </div>
       )}
       {/* Inner scroll region so the overflow fade can sit over it (#1455 rule (b)). */}
-      <div ref={listRef} onScroll={onScroll} className={portalMenu ? "min-h-0 overflow-y-auto scroll-pb-8" : undefined}>
+      <div ref={listRef} onScroll={onScroll} className={portalMenu ? "min-h-0 relative overflow-y-auto scroll-pb-8" : undefined}>
       {menuHeader !== undefined && menuHeader !== null && (
         <div id={`${id}-header`} className="px-3 py-1.5 text-xs text-fg-tertiary">{menuHeader}</div>
       )}

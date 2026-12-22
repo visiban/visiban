@@ -122,7 +122,7 @@ export default function ColumnPolicyPopover({ columnName, policy, anchorRect, on
           tabIndex={0}
           role="region"
           aria-label="Policy criteria"
-          className="overflow-y-auto focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+          className="relative overflow-y-auto focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           style={{ maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN, "6rem") }}
         >
           <CriteriaSection heading="Entry criteria" items={policy.entry} />

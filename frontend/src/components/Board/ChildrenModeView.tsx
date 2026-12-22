@@ -1007,7 +1007,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     <div
       ref={rootRef}
       data-testid="children-mode"
-      className={`flex-1 min-h-0 overflow-y-auto ${phone ? "" : "scroll-pt-16"} bg-sunken`}
+      className={`flex-1 min-h-0 relative overflow-y-auto ${phone ? "" : "scroll-pt-16"} bg-sunken`}
       onFocus={(e) => { focusedLane.current = (e.target as HTMLElement).closest<HTMLElement>("[data-lane-section]")?.dataset.laneSection ?? null; }}
       onBlur={(e) => { const t = e.target as HTMLElement; queueMicrotask(() => { if (t.isConnected) focusedLane.current = null; }); }}
     >

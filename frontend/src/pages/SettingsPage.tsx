@@ -1493,7 +1493,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     <div className="h-full bg-sunken flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Settings" }]} />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 relative overflow-y-auto">
         {/* h2 under the app shell, whose header owns the h1 (#2473). */}
         <SettingsLayout
           title={

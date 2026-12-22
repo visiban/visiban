@@ -357,7 +357,7 @@ export default function SelectDropdown<T extends string>({
             onScroll={onScroll}
             role="listbox"
             aria-label={sheet ? (sheetLabel ?? ariaLabel) : undefined}
-            className="min-h-0 overflow-y-auto scroll-pb-8"
+            className="min-h-0 relative overflow-y-auto scroll-pb-8"
           >
             {options.map((opt, i) => (
               <div key={opt.value}>

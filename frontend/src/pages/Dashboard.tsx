@@ -718,7 +718,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     <div className="h-full bg-sunken flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} primaryAction={headerActions} />
 
-      <main className="flex-1 overflow-y-auto max-sm:pb-24">
+      <main className="flex-1 relative overflow-y-auto max-sm:pb-24">
         <OverviewLayout heading={heading} aside={aside}>
           {/* The alert is always mounted and only its text changes: a region that mounts together
               with its text is not reliably announced (#1435, #1437). Empty, it is `sr-only`: still in

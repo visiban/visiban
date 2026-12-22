@@ -324,7 +324,7 @@ export default function MultiSelectDropdown({
         aria-multiselectable="true"
         aria-label={label}
         onScroll={onScroll}
-        className="py-1 min-h-0 overflow-y-auto scroll-pb-8"
+        className="py-1 min-h-0 relative overflow-y-auto scroll-pb-8"
       >
         {groups ? groups.map((group) => group.options.some((o) => matches(o)) && (
           <div key={group.label} role="group" aria-label={group.label}>

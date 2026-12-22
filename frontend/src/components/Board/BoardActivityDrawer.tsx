@@ -360,7 +360,7 @@ export default function BoardActivityDrawer({
         className="flex-1 min-h-0 flex flex-col"
       >
       {drawerTab === "archived" ? (
-        <div className="flex-1 overflow-y-auto" tabIndex={0}>{archivedContent}</div>
+        <div className="flex-1 relative overflow-y-auto" tabIndex={0}>{archivedContent}</div>
       ) : (
       <>
       {/* Feed */}
@@ -369,7 +369,7 @@ export default function BoardActivityDrawer({
         role="region"
         aria-label="Recent activity"
         aria-busy={historyStatus === "loading"}
-        className="flex-1 overflow-y-auto px-4 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        className="flex-1 relative overflow-y-auto px-4 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
         tabIndex={0}
       >
         {showHistoryError && (

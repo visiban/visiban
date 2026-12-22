@@ -186,7 +186,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
       headerBorder
     >
         {/* Body — scrollable */}
-        <div className="overflow-y-auto flex-1 px-6 py-5 space-y-5">
+        <div className="relative overflow-y-auto flex-1 px-6 py-5 space-y-5">
 
           {/* Board name */}
           <div>

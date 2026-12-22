@@ -2365,7 +2365,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         ) : undefined}
       />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 relative overflow-y-auto">
         <PageFrame heading={pageHeader}>
           {view === "history" ? (
             <OverviewLayout bare>

@@ -184,7 +184,7 @@ export default function RelationCardPicker({
           id="relation-picker-list"
           role="listbox"
           aria-label="Matching cards"
-          className="border border-line-strong rounded-lg bg-surface shadow-lg max-h-56 overflow-y-auto py-1"
+          className="border border-line-strong rounded-lg bg-surface shadow-lg max-h-56 relative overflow-y-auto py-1"
         >
           {options.map((c, i) => (
             <Fragment key={c.id}>

@@ -583,7 +583,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
       headerBorder
     >
         {/* Body */}
-        <div className="px-4 sm:px-6 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
+        <div className="px-4 sm:px-6 py-5 space-y-4 flex-1 min-h-0 relative overflow-y-auto">
           {!source && (
             <SampleGallery
               samples={samples}
