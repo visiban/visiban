@@ -16,6 +16,7 @@ vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.
 vi.mock('../api/cards', () => ({
   // Time per stage (#2905): the Progress section reads the card's movements on mount.
   getCardMovements: vi.fn().mockResolvedValue([]),
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   blockCard: vi.fn(),
   unblockCard: vi.fn(),
