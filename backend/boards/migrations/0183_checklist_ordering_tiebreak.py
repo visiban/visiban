@@ -5,7 +5,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("boards", "0181_export_with_files_2897"),
+        ("boards", "0182_card_blocked_until"),
     ]
 
     operations = [
