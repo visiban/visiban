@@ -1174,6 +1174,10 @@ slot checks the deadline first and, on PostgreSQL, runs under a
 `statement_timeout` of the time left (never looser than the session's own), and
 `Ticket.count_rows` reads the clock every `DEADLINE_CHECK_ROWS` rows; past it
 the request ends with `AnalyticsTimedOut` and the same `finally` frees the slot.
+A REST request whose client disconnects ends at the same checks with
+`AnalyticsAbandoned` (#2846, `visiban/client_disconnect.py`). That signal is
+an addition, never the bound: with no signal (MCP, a direct caller) the deadline
+applies alone. Tests: `test_analytics_disconnect_2846.py`.
 A direct caller's fresh counter has a deadline too. The refusal bodies
 (`analytics_busy` `503`, `analytics_timeout` `503`, `analytics_too_large` `422`) and `Retry-After` are
 constant: no counts, limits or queue positions.

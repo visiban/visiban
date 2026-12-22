@@ -3483,12 +3483,16 @@ def _zip_overhead(file_count):
     return 256 * (file_count + 2) + 22
 
 
-def _prepare_inline_file(archive, sha, filename, content_type):
+def _prepare_inline_file(archive, sha, filename, content_type, work):
     """The SHA-256 to store for an inline entry, or ``None`` if it cannot be inline (#3320).
 
     The same type check and metadata handling as an upload with
     ``source=description`` or ``comment``. ``None`` means the caller keeps the
     file's bytes as an ordinary attachment, so one entry never fails an import.
+
+    ``work`` is the import's ``CleaningWork``. Once it reaches
+    ``MAX_IMPORT_CLEANING_UNITS`` the rest of the import's inline files are kept
+    as ordinary attachments too, without being read (#3327).
     """
     from .. import inline_images
 
@@ -3496,9 +3500,11 @@ def _prepare_inline_file(archive, sha, filename, content_type):
         return None
     if content_type not in inline_images.INLINE_IMAGE_TYPES:
         return None
+    if work.units >= inline_images.MAX_IMPORT_CLEANING_UNITS:
+        return None
     data = archive.open_file(sha, content_type).read()
     try:
-        return archive.add(inline_images.sanitize_inline_image(data, content_type))
+        return archive.add(inline_images.sanitize_inline_image(data, content_type, work))
     except inline_images.InlineImageError:
         return None
 
@@ -3523,14 +3529,14 @@ def _plan_import_files(cards, archive):
     uploaded with ``source`` reset to ``upload`` and counted in ``not_inline``.
     """
     import mimetypes
-    from ..inline_images import INLINE_SOURCES
+    from ..inline_images import INLINE_SOURCES, CleaningWork
     from ..models import CardAttachment
     from .cards import _ALLOWED_MIME_TYPES, _sanitize_attachment_filename, _validate_upload_mime
 
     max_count = int(getattr(django_settings, "ATTACHMENT_MAX_PER_CARD", 0) or 0)
     max_bytes = int(getattr(django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD", 0) or 0)
     plan, skipped, unsupported, checked, used = {}, 0, 0, set(), set()
-    inline, not_inline = {}, 0
+    inline, not_inline, work = {}, 0, CleaningWork()
     for ci, card in enumerate(cards):
         rows, count, total = [], 0, 0
         for entry in card.get("attachments") or ():
@@ -3557,7 +3563,9 @@ def _plan_import_files(cards, archive):
             if source in INLINE_SOURCES:
                 # Once per distinct file and type, however many cards list it.
                 if (sha, content_type) not in inline:
-                    inline[sha, content_type] = _prepare_inline_file(archive, sha, filename, content_type)
+                    inline[sha, content_type] = _prepare_inline_file(
+                        archive, sha, filename, content_type, work,
+                    )
                 cleaned = inline[sha, content_type]
                 if cleaned is None:
                     source = CardAttachment.Source.UPLOAD
