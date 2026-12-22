@@ -188,7 +188,8 @@ import pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
 text = p.read_text()
 start = text.index(sys.argv[2])
-nxt = re.search(r"\n    def ", text[start + 1:])
+indent = re.match(r" *", sys.argv[2]).group()  # a module function may nest a def
+nxt = re.search(rf"\n{indent}def ", text[start + 1:])
 end = start + 1 + nxt.start() if nxt else len(text)
 body, n = re.subn(r"^ *transaction\.on_commit\(_broadcast_created\)\n", "", text[start:end], flags=re.M)
 assert n >= 1, "fixture drift: no on_commit(_broadcast_created) in " + sys.argv[2]
@@ -200,7 +201,7 @@ PY
   check "$1: the finding names the broken link" \
     "$(grep -q "no longer calls on_commit" <<<"$OUT" && echo 0 || echo 1)"
 }
-strip_importer_on_commit ondeferjson2125 "    def _import_json(self"
+strip_importer_on_commit ondeferjson2125 "def _finish_json_board("
 strip_importer_on_commit ondefercsv2125 "    def _import_csv(self"
 
 echo ""

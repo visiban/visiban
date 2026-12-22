@@ -1706,7 +1706,10 @@ def board_flow_metrics(*, board_id, window_days=None, swimlane_id=None, label_id
         return _error_payload(exc)
 
     # The analytics gate (#2428): never waits on MCP, and the slot is taken
-    # and released in this (sync) thread, the one that runs the replay.
+    # and released in this (sync) thread, the one that runs the replay. The SDK
+    # encodes the returned dict after that, outside the slot, on purpose
+    # (#2846): encoding here would be done again by the SDK, and the result is
+    # size-capped.
     try:
         with analytics_slot(user, board_id=board.pk, endpoint="mcp_board_flow_metrics", wait=False):
             # Range-bounded like REST's metrics/* endpoints (#2445): every number here

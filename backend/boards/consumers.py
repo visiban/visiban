@@ -23,6 +23,7 @@ from .permissions import (
     per_user_event_visible,
     site_admin_field_visible,
     without_actor_scoped_fields,
+    without_admin_only_lane_threshold_config,
 )
 
 # How often (in seconds) the server sends a keepalive ping to each client.
@@ -368,6 +369,15 @@ class BoardConsumer(AsyncWebsocketConsumer):
         )
         if scoped is not payload.get("data"):
             payload = {**payload, "data": scoped}
+        # The threshold config of an admin-only swimlane field (#2217) goes to
+        # admin / site_admin subscribers only. Judged on the role re-resolved by
+        # the access re-check above, and on the row's own flag: the frame is
+        # live, so that flag is the current one.
+        lane_fields = without_admin_only_lane_threshold_config(
+            payload.get("event"), payload.get("data"), self._role,
+        )
+        if lane_fields is not payload.get("data"):
+            payload = {**payload, "data": lane_fields}
         await self.send(text_data=json.dumps(payload))
 
     async def access_recheck(self, event):

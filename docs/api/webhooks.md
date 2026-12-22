@@ -137,6 +137,8 @@ The `201` response is the subscription object plus `url` and `secret`, with `Cac
 
 Send only the keys you change. Changing `url` validates it again, makes the caller the owner (`configured_by`), and leaves the secret unchanged.
 
+*(1.3+)* A `PATCH` that includes `url`, even with the current value, also resets `consecutive_failures`, `failing_since`, the retry delay (`next_attempt_at`) and `last_error_code`, so the next run sends to the new URL without waiting. `last_status_code` and `last_attempt_at` still describe the last attempt made. A webhook that is turned off stays off (use `reenable`). A delivery already in flight to the old URL is not counted against the new one.
+
 ### `POST {id}/reenable/`
 
 Resets the failure state and makes the caller the owner. On a webhook that is already on it does the same (and ignores `resume_from`).
@@ -171,7 +173,7 @@ Returns the subscription object plus a new `secret`, with `Cache-Control: no-sto
 
 Only one previous secret is kept: rotating during an overlap replaces it with the secret being retired and starts a new window.
 
-**With `0`, or an empty body**, the old secret stops signing immediately and any open overlap ends: a dispatcher run that started before the rotation stops before its next delivery. A delivery already in flight may still be signed with the old secret, and it is retried with the new one if your receiver rejects it.
+**With `0`, or an empty body**, the old secret stops signing immediately and any open overlap ends: a dispatcher run that started before the rotation stops before its next delivery. A delivery already in flight may still be signed with the old secret, and it is retried with the new one if your receiver rejects it. *(1.3+)* That rejection does not count as a failure or start a retry delay (the same holds for any delivery in flight across a `url` change or `reenable`).
 
 If the current secret cannot be decrypted (or is empty), the rotation still succeeds, no overlap opens and `previous_secret_expires_at` is `null`.
 

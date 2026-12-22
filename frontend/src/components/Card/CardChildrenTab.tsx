@@ -368,7 +368,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     try {
       const target = moveTargetState(col, childBoard, { userId: currentUserId, child });
       // No `swimlane_id`: the server keeps the child's current lane; the one read here can be stale (#2370 audit).
-      await moveCard(childBoard.id, child.id, { column_id: col.id, position: col.card_count, ...(reason ? { override_reason: reason } : {}) }, target.force);
+      // 9999 lands it last: `card_count` is a count, not a slot, so a gap left by an archived card puts it higher (#3360).
+      await moveCard(childBoard.id, child.id, { column_id: col.id, position: 9999, ...(reason ? { override_reason: reason } : {}) }, target.force);
       const doneAfter = counts.done
         + (col.is_done ? 1 : 0)
         - (columns.find((c) => c.id === child.column_id)?.is_done ? 1 : 0);

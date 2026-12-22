@@ -218,6 +218,8 @@ _IMPORT_EXPORT_TESTS = (
     # #3277 round 2: export and import with files (#2897) and the description image
     # unmapping on import (#3268) merged after the list was chosen.
     "test_import_archive.py",
+    "test_inline_image_work_and_tables.py",
+    "test_inline_image_segments_import.py",
     "test_import_description_refs_3268.py",
     # Each kills survivors no file above does (block category and health history on import).
     "test_block_category_3020.py",
@@ -225,6 +227,9 @@ _IMPORT_EXPORT_TESTS = (
     "test_swimlane_health_history.py",
     # #3277 round 2: exact messages, boundaries and counts of the #2897 helpers; no database.
     "test_import_export_mutation_gaps_3277_files.py",
+    # #2972: the group export and import, which drive the plan, write and finish steps
+    # with a tally and a shared user map.
+    "test_group_bundle_2972.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let

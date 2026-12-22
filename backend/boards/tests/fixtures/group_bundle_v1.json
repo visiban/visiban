@@ -1,0 +1,38 @@
+{
+  "bundle": "visiban-group",
+  "bundle_version": 1,
+  "group": {"name": "Delivery group", "description": "Two connected boards"},
+  "boards": [
+    {
+      "schema_version": 2,
+      "name": "Initiatives",
+      "description": "",
+      "cards_can_have_children": true,
+      "columns": [
+        {"name": "Plan", "position": 0, "color": "#64748b", "allow_card_creation": true, "is_done": false},
+        {"name": "Build", "position": 1, "color": "#3b82f6", "allow_card_creation": false, "is_done": false}
+      ],
+      "swimlanes": [{"name": "General", "position": 0, "color": "#3b82f6"}],
+      "labels": [],
+      "cards": [{"title": "Launch", "column": "Plan", "swimlane": "General", "position": 0}]
+    },
+    {
+      "schema_version": 2,
+      "name": "Delivery",
+      "description": "",
+      "cards_can_have_children": false,
+      "columns": [{"name": "To do", "position": 0, "color": "#64748b", "allow_card_creation": true, "is_done": false}],
+      "swimlanes": [{"name": "General", "position": 0, "color": "#3b82f6"}],
+      "labels": [],
+      "cards": [
+        {"title": "Write docs", "column": "To do", "swimlane": "General", "position": 0},
+        {"title": "Ship it", "column": "To do", "swimlane": "General", "position": 1}
+      ]
+    }
+  ],
+  "default_child_boards": [{"board": 0, "child_board": 1}],
+  "links": [
+    {"parent": [0, 0], "child": [1, 0], "needed_at_column": "Build", "planned_released_at": null},
+    {"parent": [0, 0], "child": [1, 1], "needed_at_column": null, "planned_released_at": null}
+  ]
+}

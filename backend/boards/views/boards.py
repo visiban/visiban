@@ -39,6 +39,7 @@ from visiban.request_shape import (
     optional_text,
     parse_offset,
     query_text,
+    optional_bool,
     require_json_object,
 )
 
@@ -358,8 +359,8 @@ class BoardAttentionCountsThrottle(UserRateThrottle):
     Fails closed (a plain ``UserRateThrottle``) like the other cost throttles in this module: the
     bound matters more than the counts, and Home already degrades a counts failure to its own
     "couldn't load" state with a Retry, never to a board-list failure. Home sends one request per
-    load or Retry, so 20/min leaves room for reloads without letting one user drive the aggregate
-    over many large boards dozens of times a minute.
+    200 boards on each load or Retry, so 20/min leaves room for reloads without letting one user
+    drive the aggregate over many large boards dozens of times a minute.
     """
 
     scope = "board_attention_counts"
@@ -2480,15 +2481,9 @@ class BoardViewSet(
             and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
         ):
             return _group_admin_floor_refusal()
-        raw_mod = body.get("is_moderator")
-        # Normalize: None means "not provided", else coerce to bool.
-        # Multipart forms send "false"/"true" as strings.
-        if raw_mod is None:
-            is_moderator = None
-        elif isinstance(raw_mod, str):
-            is_moderator = raw_mod.lower() not in ("false", "0", "")
-        else:
-            is_moderator = bool(raw_mod)
+        # None means "not provided". Multipart forms send "false"/"true" as
+        # strings. Anything unparseable is a 400, never a grant (#3421).
+        is_moderator = optional_bool(body, "is_moderator")
         if is_moderator and member_role in (
             BoardMembership.Role.COLLABORATOR,
             BoardMembership.Role.VIEWER,

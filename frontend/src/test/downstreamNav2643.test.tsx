@@ -11,7 +11,6 @@ import type { Board, BoardFlowLink, Group, User } from '../types'
 
 const mockListBoardFlows = vi.fn()
 vi.mock('../api/boards', () => ({
-  listBoards: vi.fn(() => Promise.resolve([])),
   listAllBoards: vi.fn(() => Promise.resolve([])),
   listStarredBoards: vi.fn(() => Promise.resolve([])),
   listBoardFlows: () => mockListBoardFlows(),

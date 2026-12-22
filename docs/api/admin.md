@@ -913,8 +913,9 @@ The response includes a one-time `raw_token` field. Note that the [group](groups
   "revoked_at": null,
   "created_at": "2026-03-27T10:00:00Z",
   "use_count": 0,
-  "status": "active",
+  "status": "pending",
   "created_by_username": "admin",
+  "delivery": "link",
   "raw_token": "kT2vNa8f3b1c9e2d7f4a0b5c6d8e1f2a3b4c5d6e7"
 }
 ```
@@ -995,7 +996,8 @@ Revoke an invite link immediately. The link can no longer be used for registrati
   "created_at": "2026-03-20T10:00:00Z",
   "use_count": 0,
   "status": "revoked",
-  "created_by_username": "admin"
+  "created_by_username": "admin",
+  "delivery": "link"
 }
 ```
 

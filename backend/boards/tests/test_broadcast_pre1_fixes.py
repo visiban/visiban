@@ -57,6 +57,9 @@ class BoardConsumerMemberRemovedTests(TestCase):
         # check, so the #1477 per-frame re-check is served from the cache.
         from boards.consumers import _now
         consumer._access_verified_at = _now()
+        # connect() resolves the role; board_event reads it to scope the lane
+        # threshold config of an admin-only field (#2217).
+        consumer._role = "member"
         return consumer
 
     def _run(self, coro):

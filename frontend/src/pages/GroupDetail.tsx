@@ -37,7 +37,11 @@ import TrelloImportModal from "../components/Board/TrelloImportModal";
 import { importBoard, deleteBoard } from "../api/boards";
 import type { Board, BoardEventPayload, Group, GroupHistoryEntry, GroupMembership, HealthStatus, ImportOptions, User } from "../types";
 import SectionEmptyState from "../components/Common/SectionEmptyState";
-import { forSampleImport, hasImportSkips } from "../utils/importSummary";
+import { forSampleImport, groupImportLead, hasImportSkips } from "../utils/importSummary";
+import ImportSkippedToast from "../components/Board/ImportSkippedToast";
+import { ExportIcon } from "../components/Board/toolbarIcons";
+import GroupExportModal from "../components/Group/GroupExportModal";
+import { useGroupImport, type GroupImportNavState } from "../hooks/useGroupImport";
 import SelectDropdown from "../components/Common/SelectDropdown";
 import Spinner from "../components/Common/Spinner";
 import RoleInfoTooltip from "../components/Common/RoleInfoTooltip";
@@ -208,8 +212,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   }, 40);
 
   useEscapeStack(() => {
-    const tag = (document.activeElement as HTMLElement)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    const el = document.activeElement as HTMLElement | null;
+    const tag = el?.tagName;
+    // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.getAttribute("role") === "combobox") return false;
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
     if (window.history.length > 1) { void navigate(-1); return; }
@@ -236,6 +242,9 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const [creatingBoard, setCreatingBoard] = useState(false);
   const [importingBoard, setImportingBoard] = useState(false);
   const [trelloImporting, setTrelloImporting] = useState(false);
+  const [exportingGroup, setExportingGroup] = useState(false);
+  // Group import notice (#2972), with the group it belongs to.
+  const [groupImport, setGroupImport] = useState<(GroupImportNavState & { groupId: number }) | null>(null);
   const [showSubgroupBoards, setShowSubgroupBoards] = useState(false);
   const [subgroupBoards, setSubgroupBoards] = useState<Board[]>([]);
   const [loadingSubgroupBoards, setLoadingSubgroupBoards] = useState(false);
@@ -514,6 +523,27 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const viewHeadingRef = useRef<HTMLHeadingElement>(null);
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const labelInputRef = useRef<HTMLInputElement>(null);
+  // An import lands here in the navigation state. Read in an effect, not a
+  // useState initializer: this page is not remounted between groups, and an
+  // import can start on one. Cleared from history, so a reload or Back does not
+  // show the notice again.
+  useEffect(() => {
+    const incoming = (location.state as { groupImport?: GroupImportNavState } | null)?.groupImport;
+    if (!incoming) return;
+    setGroupImport({ ...incoming, groupId });
+    void navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+  }, [location, navigate, groupId]);
+  // The notice belongs to one group: leaving it drops it for good.
+  useEffect(() => {
+    setGroupImport((prev) => (prev && prev.groupId !== groupId ? null : prev));
+    setExportingGroup(false);
+  }, [groupId]);
+  const dismissGroupImport = useCallback(() => setGroupImport(null), []);
+  // The import dialog's opener went away with the page it was on, so focus goes to the new group's name.
+  const importedGroupReady = groupImport !== null && !loading && group?.id === groupImport.groupId;
+  useEffect(() => {
+    if (importedGroupReady) viewHeadingRef.current?.focus();
+  }, [importedGroupReady]);
   const captureFocusedBoardId = useCallback(() => {
     const el = document.activeElement as HTMLElement | null;
     const raw = el?.getAttribute?.("data-board-id");
@@ -1143,6 +1173,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     void navigate(`/boards/${board.id}`);
   };
 
+  const handleImportGroup = useGroupImport(useCallback(() => setImportingBoard(false), []));
+
   const handleImportBoard = async (file: File, name?: string, options?: ImportOptions, meta?: ImportMeta) => {
     const board = options ? await importBoard(file, name, groupId, options) : await importBoard(file, name, groupId);
     shellAddBoard(board);
@@ -1509,7 +1541,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     </button>
   );
 
-  // Phone: the header actions fold into one menu (New board, Import, Invite, Group settings).
+  // Phone: the header actions fold into one menu; wider screens keep their buttons and the menu holds only what has none.
   // #3033: the Needs reassignment queue narrowed to this group's boards. Shown
   // to admins of this group only; the server still scopes the list to boards
   // the caller administers, so the filter never widens what they see.
@@ -1526,6 +1558,13 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       { id: "needs-reassignment", label: "Cards needing reassignment", onSelect: () => navigate(needsReassignmentHref) },
     ] : []),
   ];
+
+  // Export group (#2972) is for every member, and a GET, so the demo has it too. A navigation-only group has no content to export.
+  // Phone items carry no icon, so this one has none there either: the menu aligns labels only when all or none have one.
+  const exportItem = group.navigation_only ? [] : [
+    { id: "export-group", label: "Export group", icon: phoneViewport ? undefined : ExportIcon, onSelect: () => setExportingGroup(true) },
+  ];
+  const headerMenuItems = phoneViewport ? [...phoneItems, ...exportItem] : exportItem;
 
   const statusSetLine = group.health_status !== null && group.health_status !== undefined
     ? healthSetLine(group.health_status_changed_at ?? null, group.health_status_changed_by ?? null)
@@ -1609,14 +1648,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 <Link to={needsReassignmentHref} className={buttonClasses("quiet")}>Cards needing reassignment</Link>
               </div>
             )}
-            {phoneItems.length > 0 && (
-              <div className="sm:hidden">
-                <OverflowMenu
-                  ariaLabel="Group actions"
-                  triggerClassName="shrink-0 h-11 w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                  items={phoneItems}
-                />
-              </div>
+            {headerMenuItems.length > 0 && (
+              <OverflowMenu
+                ariaLabel="Group actions"
+                triggerClassName="shrink-0 h-9 w-9 max-sm:h-11 max-sm:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                items={headerMenuItems}
+              />
             )}
           </>
         }
@@ -2429,12 +2466,23 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       {importingBoard && (
         <ImportBoardModal
           onImport={handleImportBoard}
+          onImportGroup={handleImportGroup}
           onCancel={() => setImportingBoard(false)}
           dateFormat={user.date_format}
           onSwitchToTrello={() => {
             setImportingBoard(false);
             setTrelloImporting(true);
           }}
+        />
+      )}
+
+      {exportingGroup && <GroupExportModal group={group} onClose={() => setExportingGroup(false)} />}
+
+      {groupImport && groupImport.groupId === group.id && (
+        <ImportSkippedToast
+          summary={groupImport.summary}
+          lead={groupImportLead(groupImport.boards, groupImport.summary.links_imported)}
+          onDismiss={dismissGroupImport}
         />
       )}
 

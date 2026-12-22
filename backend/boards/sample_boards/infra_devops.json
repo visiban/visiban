@@ -559,7 +559,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Tier",
@@ -583,7 +588,12 @@
         "Tier 2": "amber",
         "Tier 3": "slate"
       },
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "SLO",
@@ -599,7 +609,12 @@
       "number_decimals": 2,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Dashboard",
@@ -615,7 +630,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     },
     {
       "name": "Break-glass contact",
@@ -631,7 +651,12 @@
       "number_decimals": null,
       "number_style": "plain",
       "choice_colors": {},
-      "band_visibility": null
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
     }
   ],
   "field_sets": [],

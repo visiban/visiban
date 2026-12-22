@@ -80,6 +80,7 @@ Card creation requires the column's *Allow card creation* setting and at least t
 | Item | Who | Shortcut |
 |---|---|---|
 | **Rename board** (the name turns into a text field) | board admins | |
+| **Add column…** <span class="vb-version" title="Added in 1.3">1.3+</span> (on the Board tab in Cards view) | board admins | |
 | **Board settings** | board admins | <kbd>⌘,</kbd> |
 | **Export board** | those allowed to export | <kbd>⌘⇧E</kbd> |
 | **Full history** | | <kbd>H</kbd> |
@@ -96,12 +97,12 @@ For a viewer the menu ends with "Rename and Board settings are for board admins.
 Under the header, the phone toolbar is:
 
 - The **Board | Summary | Analytics** tabs, equal width, so none is cut off.
-- A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards), then **+** for **Add column** (board admins).
+- A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards). Board admins add a column from **Board actions ⋮**.
 - The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
 
 **Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes** (before, they were a row of their own under the toolbar); Show as, density and the other display options are in **View** (before, they were reached through **Filters**); lane value filters are in **Filters**.
 
-**The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
+**The board toolbar** holds what you see: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
 **View menu**, in order:
 
@@ -175,8 +176,8 @@ Columns represent pipeline stages. Each column has:
 
 **Managing a column:**
 
-- Drag a column header left or right to reorder it.
-- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name. Board admins get five items: **Rename**, **Column settings…**, **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames. On touch the menu starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
+- Drag a column header's color dot left or right to reorder it, or use **Move column left** / **Move column right** in its `⋮` menu (the keyboard path; admins).
+- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name. Board admins get **Rename**, **Column settings…**, **Move column left** / **right** (not offered past an end of the board), **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames. On touch the menu starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
 
     <a id="column-settings"></a>**Column settings** <span class="vb-version" title="Changed in 1.3">1.3+</span> is one dialog with a list of sections on the left. Each entry in the list shows the section's current value, and a section you changed says **Edited**:
 
@@ -207,13 +208,19 @@ Both highlight in blue across their full length on hover. Separators are mouse-o
 
 To add a column:
 
-- **+ Column** button at the end of the board toolbar: it appends a column at the end. When the toolbar runs short it shows only its **+**; hover or focus it to see its name.
+- **Add column…** in **Board actions ⋮** (desktop menu and phone sheet) <span class="vb-version" title="Added in 1.3">1.3+</span>: it appends a column at the end.
+- **Add column…** in the [command palette](keyboard-shortcuts.md) (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) <span class="vb-version" title="Added in 1.3">1.3+</span>, which also appends.
 - **Insert column left / Insert column right** in a column's `⋮` kebab menu insert a column on that side of it.
+
+The **Add Column** dialog has two ways to finish <span class="vb-version" title="Added in 1.3">1.3+</span>: **Add Column** (or <kbd>Enter</kbd>) creates the column and closes the dialog; **Add and add another** creates it, clears the fields and leaves the dialog open with the cursor in **Name**, so you can set up a board's columns in one pass. Columns added that way after **Insert column left / right** land side by side in the order you enter them. Once one has been added, **Cancel** reads **Done**, since closing does not remove it.
+
+**Add column…** in Board actions and the command palette's **Add column…** / **Add swimlane…** are for board admins on the Board tab in Cards view, and are not offered while the site is in maintenance mode (except to site admins).
 
 To add a swimlane (once the board has one; an empty board shows **+ Add swimlane** in its empty state):
 
 - **+ Add swimlane** below the last swimlane appends one at the end.
 - **Add swimlane above… / Add swimlane below…** in a swimlane's `⋮` menu insert one on that side of it.
+- **Add swimlane…** in the command palette <span class="vb-version" title="Added in 1.3">1.3+</span> appends one at the end.
 
 ### Swimlane actions
 
@@ -298,7 +305,7 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 - **Loading:** a skeleton of column headers, a lane band and cards, announced to screen readers as "Loading board".
 - **No cards yet:** the column headers stay, and below them a panel says "No cards yet" with **Add a card** for people who can add cards and **Import cards** for people who can create boards in the board's group. **Import cards** opens the group's import dialog, which imports a file as a new board in that group. The sentence leaves out what you can't do: "Add the first card to Prospect, or import cards from a file." when you can do both.
 - **Filters or a Show chip match nothing:** on a desktop each swimlane shrinks to its band, reading **No matching cards** (on a phone each lane's empty note reads **No matching cards in** the column name while a filter is active, and the line below sits above the lanes), and below the lanes a line names the cause: the chip ("No cards are due soon", "No cards are overdue", "No cards are stale") when the chip alone empties the board, or "No cards match the active filters" otherwise. **Show all cards** clears the card filters, the selected saved filter and the Show chip; it keeps your lane filters, including **Hide lanes with no matching cards**. With **Hide lanes with no matching cards** on, the bands are hidden and only the line shows. An empty board shows only "No cards yet". When lane filters (with **Hide lanes with no matching cards**) hide every lane, "No lanes match your lane filters" with **Clear lane filters** takes precedence, unless no card matches either, when the line and **Show all cards** show.
-- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the toolbar reads **Offline**. Moves are paused so a move never lands on a board others changed meanwhile: dragging, **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and peek) are disabled, with "Moves are paused while the board is offline" beside them. Everything else still works. If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
+- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the board header reads **Offline**. Moves are paused so a move never lands on a board others changed meanwhile: dragging, **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and peek) are disabled, with "Moves are paused while the board is offline" beside them. Everything else still works. If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
 - **Dragging:** the card you drag tilts and casts a deep shadow (no tilt or lift with reduced motion), and its place in the cell stays dimmed. The cell under it gets a blue dashed edge, and a dashed placeholder after the last card shows where it will land; a cell that would put a column or lane over its limit turns amber instead and names the limit.
 - **Load error:** "The board didn't load." with **Try again**, which fetches the board again without reloading the page.
 - **Keyboard:** every drag has a keyboard equivalent. Focus a card (<kbd>Tab</kbd>, then the arrow keys to go card to card, [1.3+](keyboard-shortcuts.md#move-between-cards)) and press <kbd>V</kbd>, or <kbd>Menu</kbd> or <kbd>Shift+F10</kbd> and choose **Move to…**: **Move earlier in this cell** and **Move later in this cell** reorder the card one place (each appears only when there is a card that way), and the columns below move it to another column. To change swimlane, open the card and use **Move** in its details. Select several cards with the checkbox on each card and use **Move to…** in the bulk toolbar, which moves them to a column. In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
@@ -306,9 +313,9 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 ## Real-time indicator
 
-The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the toolbar row):
+The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the header's second line):
 
-- **Healthy** — quiet: a small dot with the word "Live" (on a phone, a healthy connection shows nothing)
+- **Healthy** — quiet: a small dot with the word "Live" (below 360px wide, the dot only)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed
 
 Board state updates automatically when other users move cards or make changes. See [Real-time Updates](realtime.md).
@@ -405,7 +412,6 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 - **Lanes** opens the [Lanes menu](swimlanes.md#the-lanes-menu), the one home for **Go to lane**, **Filter by lane…**, **Sort lanes by**, **Collapse all** / **Expand all** and **Hide lanes with no matching cards**. While a personal sort is on, the button reads **Lanes (only you):** and the sort, for example **Lanes (only you): Sorted by Priority ↓**, and the line under the toolbar says only you see it.
 - **View**, which opens the View menu. Its first item is **Show column rules** (1.3+, everyone but board admins, and only once a column has a rule of its own); then **Show as** switches **Cards / Children / Matrix** when the board offers more than one (<kbd>M</kbd> cycles them). On a board whose cards have children the button reads **View · 4 child boards**, or **View · Child boards** when more than one lane draws from child boards and no exact count is known.
 - The count reads **N cards · L lanes · N in progress**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
-- **+ Column** (board admins) appends a column.
 
 <a id="when-the-row-runs-short"></a>
 
@@ -415,11 +421,11 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 2. The View button's child-board hint shortens to a badge: the child-board glyph and the count (just the glyph when there is no exact count).
 3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
-5. The count hides, and **+ Column** shows only its plus icon (point at it for "Add column").
+5. The count hides.
 
 **Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar. The same order is listed under **Board** in the [Keyboard shortcuts](keyboard-shortcuts.md) dialog (<kbd>?</kbd>).
 
-Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step). A quick filter keeps its button and its name, **+ Column** keeps its button and its "Add column" name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
+Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step). A quick filter keeps its button and its name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
 
 <a id="the-tabs-row-tucks-away-while-you-scroll"></a>
 

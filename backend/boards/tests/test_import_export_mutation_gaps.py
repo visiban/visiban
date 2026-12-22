@@ -2348,6 +2348,12 @@ class ExportJsonShapeTests(ExportBase):
                 "number_style",  # #3017, additive
                 "choice_colors",
                 "band_visibility",  # #2439
+                # #2217, additive.
+                "threshold_direction",
+                "threshold_warn",
+                "threshold_alert",
+                "threshold_warn_days",
+                "threshold_alert_days",
             ],
         )
         self.assertEqual(

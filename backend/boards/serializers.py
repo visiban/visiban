@@ -47,6 +47,7 @@ from .broadcast import (
 )
 from .permissions import (
     GROUP_ANCESTOR_SELECT_RELATED,
+    LANE_FIELD_DEFINITION_EVENTS,
     MODERATOR_BEARING_EVENTS,
     SITE_ADMIN,
     get_board_roles,
@@ -55,11 +56,14 @@ from .permissions import (
     site_admin_field_visible,
     site_admin_roster_visible,
     without_actor_scoped_fields,
+    without_admin_only_lane_threshold_config,
+    without_admin_only_lane_thresholds,
 )
 
 from .card_signals import is_waiting, signal_today, waiting_until_range
 from .card_sections import CHILD_CARDS_MIRROR_MSG, board_card_sections, card_sections_error, stored_card_sections
 from .models import (
+    THRESHOLD_DEFAULTS,
     Board, BlockCategory, BoardEvent, BoardExportLog, BoardInviteLink, BoardPreviewLog, BoardMembership, BoardPresetId, BoardTemplate, Column,
     ColumnEntryRequirement, Swimlane, Label, Card,
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardReference, CardBlock, CardChecklist, CardExternalRef,
@@ -319,10 +323,14 @@ class BoardEventSerializer(serializers.ModelSerializer):
         """Ids of the board's swimlane field definitions that are NOT admin-only.
 
         Passed to the serializer as ``context["shareable_swimlane_field_ids"]``
-        so swimlane rows can be re-filtered at read time (#1677). One query per
-        page, and none at all for a page with no swimlane rows.
+        so swimlane rows can be re-filtered at read time (#1677), and so can the
+        thresholds on swimlane field definition rows (#2217). One query per
+        page, and none at all for a page with neither kind of row.
         """
-        if not any(row.event in SWIMLANE_VALUE_BEARING_EVENTS for row in rows):
+        if not any(
+            row.event in SWIMLANE_VALUE_BEARING_EVENTS or row.event in LANE_FIELD_DEFINITION_EVENTS
+            for row in rows
+        ):
             return frozenset()
         return frozenset(
             SwimlaneCustomFieldDefinition.objects.filter(
@@ -419,6 +427,13 @@ class BoardEventSerializer(serializers.ModelSerializer):
             # fails closed — every value is dropped, the key is kept.
             allowed = self.context.get("shareable_swimlane_field_ids") or frozenset()
             data["data"] = _redact_swimlane_event_values(data.get("data"), allowed)
+        # Threshold config of an admin-only swimlane field (#2217), by the
+        # field's CURRENT flag as above. Unlike the values, admins keep it: the
+        # socket sends it to them. An absent role or context set redacts.
+        data["data"] = without_admin_only_lane_threshold_config(
+            instance.event, data.get("data"), self.context.get("role"),
+            shareable_ids=self.context.get("shareable_swimlane_field_ids") or frozenset(),
+        )
         return data
 
 
@@ -1880,13 +1895,6 @@ def validate_number_format(attrs, instance, field_type):
 #: the signed day-offset pair to ``date`` fields; the direction is shared.
 THRESHOLD_NUMBER_KEYS = ("threshold_warn", "threshold_alert")
 THRESHOLD_DATE_KEYS = ("threshold_warn_days", "threshold_alert_days")
-THRESHOLD_DEFAULTS = {
-    "threshold_direction": "",
-    "threshold_warn": None,
-    "threshold_alert": None,
-    "threshold_warn_days": None,
-    "threshold_alert_days": None,
-}
 #: Bounds: far past any real display need, and inside what a JS number and
 #: the client's ``Date`` arithmetic handle exactly. Days span about ten years.
 THRESHOLD_VALUE_MAX = 1e15
@@ -1918,10 +1926,10 @@ def threshold_days_field():
 
 
 def validate_thresholds(attrs, instance, field_type):
-    """The threshold-marking rules for card field definitions (#1122).
+    """The threshold-marking rules for both definition serializers (#1122, #2217).
 
-    Display-only config: the card face marks a value at or beyond a
-    threshold. Card fields only; swimlane (row) fields have no thresholds.
+    Display-only config: a card field marks the value on the card face, a
+    swimlane field marks it on the lane band and in lane details.
     The rules mirror :func:`validate_number_format`:
 
     * **Partial PATCH reads through.** Keys the caller did not submit come
@@ -3169,6 +3177,20 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "materializes every null row on the board."
         ),
     )
+    # #2217: the card-level fields and rules, plus a read rule of the lane's
+    # own (see to_representation).
+    threshold_direction = serializers.ChoiceField(
+        choices=CustomFieldDefinition.ThresholdDirection.choices,
+        allow_blank=True, required=False,
+        help_text=(
+            "On an admin-only field, a caller below board admin reads all five "
+            "threshold fields as off (an empty direction and nulls)."
+        ),
+    )
+    threshold_warn = threshold_value_field()
+    threshold_alert = threshold_value_field()
+    threshold_warn_days = threshold_days_field()
+    threshold_alert_days = threshold_days_field()
 
     class Meta:
         model = SwimlaneCustomFieldDefinition
@@ -3178,13 +3200,30 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "number_prefix", "number_suffix", "number_decimals", "choice_colors",
             # Additive (#3017): the number-format preset.
             "number_style",
-            "band_visibility", "created_at",
+            "band_visibility",
+            # Additive (#2217): threshold marking.
+            "threshold_direction", "threshold_warn", "threshold_alert",
+            "threshold_warn_days", "threshold_alert_days",
+            "created_at",
         ]
         read_only_fields = ["id", "uid", "position", "created_at"]
         # Schema-only (#1077, deprecated #1433): no model help_text migration.
         extra_kwargs = {
             "is_required": {"help_text": field_enforcement.SWIMLANE_CUSTOM_FIELD_IS_REQUIRED},
         }
+
+    def to_representation(self, instance):
+        """Reset an admin-only field's thresholds for a reader below admin (#2217).
+
+        The reader's role arrives as ``context["role"]``; an absent role
+        redacts (#1075). A broadcast writer has no reader to filter for: it
+        opts in to the unfiltered row with ``BROADCAST_PAYLOAD_CONTEXT_KEY``,
+        and the board consumer and the change feed redact it per reader.
+        """
+        data = super().to_representation(instance)
+        if self.context.get(BROADCAST_PAYLOAD_CONTEXT_KEY) is True:
+            return data
+        return without_admin_only_lane_thresholds(data, self.context.get("role"))
 
     def validate_name(self, value):
         name = (value or "").strip()
@@ -3235,6 +3274,7 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
         validate_definition_choices(attrs, instance, field_type)
         validate_number_format(attrs, instance, field_type)
         validate_choice_colors(attrs, instance, field_type)
+        validate_thresholds(attrs, instance, field_type)
 
         board = self.context.get("board") or (instance.board if instance else None)
         if "band_visibility" in attrs and not self.context.get("tiers_checked_by_caller"):
@@ -7245,10 +7285,11 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
     # The board's swimlane (row) field schema (#1140), shipped with the board for
     # the same reason as the card schema above: the client renders and edits row
     # values without a second round trip. Read-only here; definitions are managed
-    # through the admin-gated /boards/{id}/swimlane-custom-fields/. A definition
-    # discloses nothing a board reader does not already have — whether a given
-    # row *value* is readable is decided per definition by is_admin_only on the
-    # swimlane serializers, not here.
+    # through the admin-gated /boards/{id}/swimlane-custom-fields/. The schema is
+    # readable by every role, except the thresholds of an admin-only field,
+    # which the nested serializer resets by ``context["role"]`` (#2217). Whether
+    # a given row *value* is readable is decided per definition by is_admin_only
+    # on the swimlane serializers, not here.
     swimlane_custom_field_definitions = SwimlaneCustomFieldDefinitionSerializer(
         many=True, read_only=True
     )

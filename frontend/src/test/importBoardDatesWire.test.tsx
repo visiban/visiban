@@ -48,7 +48,7 @@ function sentOptions(): unknown {
 
 async function renderAndUpload() {
   const user = userEvent.setup()
-  render(<ImportBoardModal onImport={onImport} onCancel={vi.fn()} />)
+  render(<ImportBoardModal onImportGroup={vi.fn()} onImport={onImport} onCancel={vi.fn()} />)
   await screen.findAllByRole('button', { name: /^Use this sample: / })
   await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, anchored())
   await screen.findByRole('group', { name: 'Dates' })

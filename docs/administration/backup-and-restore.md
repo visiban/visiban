@@ -84,7 +84,7 @@ The `backup` container runs as root, so the sets it writes to `BACKUP_DIR` are o
 
 **Watch out:** a failed scheduled run is logged and marks the container **unhealthy** until a later run succeeds. Check it with `docker compose -f docker-compose.prod.yml --profile backup ps backup` and `logs backup`, or alert on the container's health. Then copy `BACKUP_DIR` off the host with your own job.
 
-**Tip:** add `backup` to `COMPOSE_PROFILES` in `.env` (for example `COMPOSE_PROFILES=letsencrypt,scheduler,backup`) so every `docker compose up -d`, including `init-prod.sh`, starts it too.
+**Tip:** add `backup` to `COMPOSE_PROFILES` in `.env` (for example `COMPOSE_PROFILES=letsencrypt,scheduler,backup`) so every `docker compose -f docker-compose.prod.yml up -d`, including `init-prod.sh`, starts it too.
 
 **Yes, but:** if you prefer host cron, schedule `scripts/backup.sh` there instead and leave the profile off. Don't run both.
 

@@ -81,7 +81,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 
 Pass sensitive values via a gitignored `values.secret.yaml` file — **never via `--set`** (leaks to shell history and process lists) and **never committed to version control**.
 
-An example file is included at `helm/visiban/values.secret.yaml.example`. Copy it to `values.secret.yaml`, fill in values, and pass it with `-f`:
+Write it next to where you run Helm and pass it with `-f`. The [Kubernetes quick start](../getting-started/kubernetes.md#2-create-a-secrets-file) generates one; `helm/visiban/values.secret.yaml.example` in the repository lists the common secret keys.
 
 **Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](helm-operations.md#using-a-pre-existing-secret).
 
@@ -102,8 +102,8 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 | `backend.oauth.oidc.clientSecret` | OIDC client secret |
 | `backend.oauth.oidc.providerName` | Label on the OIDC login button (default: `SSO`) |
 | `backend.outboundTls.extraCA.*` | ConfigMap or Secret holding extra root CAs for outbound TLS; see [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md) |
-| `backend.image.tag` | Image tag to deploy, e.g. `v1.0.0` |
-| `frontend.image.tag` | Image tag to deploy, e.g. `v1.0.0` |
+| `backend.image.tag` | Image tag to deploy. Defaults to the release the chart version ships |
+| `frontend.image.tag` | Image tag to deploy. Defaults to the release the chart version ships |
 
 **Yes, but:**
 
@@ -116,13 +116,19 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 Example using a values file:
 
 ```bash
-helm upgrade --install visiban ./helm/visiban \
-  -f helm/visiban/values.secret.yaml \
-  --set backend.settings.frontendUrl="https://boards.example.com" \
-  --set backend.settings.siteDomain="boards.example.com" \
-  --set backend.image.tag="v1.0.0" \
-  --set frontend.image.tag="v1.0.0"
+helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
+  --namespace visiban --create-namespace \
+  -f values.secret.yaml \
+  --set ingress.host=boards.example.com \
+  --set ingress.tls.enabled=true \
+  --set ingress.tls.secretName=visiban-tls \
+  --set backend.settings.allowedHosts=boards.example.com \
+  --set backend.settings.corsAllowedOrigins=https://boards.example.com \
+  --set backend.settings.frontendUrl=https://boards.example.com \
+  --set backend.settings.siteDomain=boards.example.com
 ```
+
+The chart version sets both image tags, so you don't pass them. The TLS certificate in `visiban-tls` must come from somewhere: see [TLS with cert-manager](../getting-started/kubernetes.md#tls-with-cert-manager). [Pick a chart version](../getting-started/kubernetes.md#1-get-the-chart) explains `<chart-version>`.
 
 ---
 
@@ -156,7 +162,7 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 
 ```nginx
 location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
-    proxy_pass         http://backend-analytics:8000;   # Helm: http://<release>-visiban-backend:8001
+    proxy_pass         http://backend-analytics:8000;   # Helm: http://<fullname>-backend:8001 (visiban-backend for release visiban, my-release-visiban-backend for my-release)
     proxy_set_header   Host              $host;
     proxy_set_header   X-Real-IP         $remote_addr;
     proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -214,7 +220,7 @@ The hosted demo behind a Cloudflare Tunnel uses `2` (Cloudflare appends the visi
 
 ## Optional features (off by default)
 
-Three features are dormant until an operator opts in. Set these in your `.env` file, then run `docker compose up -d` to recreate the backend with them (`docker compose restart` does not re-read `.env`).
+Three features are dormant until an operator opts in. Set these in your `.env` file, then run `docker compose -f docker-compose.prod.yml up -d` to recreate the backend with them (`restart` does not re-read `.env`).
 
 - **Migration:** turning `GIT_LENS_ENABLED` on adds the `git_lens` app and its tables, so a migration must run. In the production stack the `backend-init` service does that on `up -d`.
 - **Helm:** the chart exposes the enable flags `backend.settings.mcpServerEnabled`, `backend.settings.gitLensEnabled` and `backend.settings.webhooksEnabled` (all default `false`), plus `backend.settings.gitLensMaxPages` for `GIT_LENS_MAX_PAGES` (default unset, so the backend default of `3` applies; the chart accepts `1` to `10`), `backend.settings.gitLensGitlabUrl` for `GIT_LENS_GITLAB_URL`, `backend.settings.gitLensGitlabInstanceFetchBudget` for `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` (default unset, so the backend default of `0`, off, applies) and `secret.gitLensGitlabToken` for `GIT_LENS_GITLAB_TOKEN` (both default empty, rendering nothing), `backend.settings.webhookAllowedPrivateTargets`, `backend.settings.webhookHostMaxPerMinute`, `backend.settings.webhookHostMaxConcurrency` and `webhooks.dispatcher.*` for webhooks (see [Kubernetes deployment](../architecture/deployment.md)). The other variables in the table below (`GIT_LENS_OUTBOUND_LOG_LEVEL`, `MCP_ALLOWED_HOSTS`, `MCP_THROTTLE_*_RATE`) and the webhook tuning variables are Compose/env-only; the chart has no values for them.
@@ -394,7 +400,7 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
 | `DJANGO_SUPERUSER_USERNAME` | No | Overrides the bootstrap admin username (default: `admin`). |
 | `DJANGO_SUPERUSER_EMAIL` | No | Overrides the bootstrap admin email (default: `admin@localhost`). |
 | `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default: sends a verification email but allows login without it), `none` (no verification; works without SMTP), or `mandatory` (blocks login until the email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only. |
-| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds. Defaults: `0` in development; `31536000` (1 year) in production when `DEBUG=false`. **In the production Compose stack this value also drives the header `init-prod.sh` renders into nginx**, and nginx is the only thing that sends the header there (see [TLS modes](../getting-started/installation.md#tls-modes)). With `TLS_MODE=letsencrypt` and the value unset, nginx sends `63072000` (2 years), the value existing installs already got. With `TLS_MODE=selfsigned`, nginx sends no header unless you set this. For the Compose stack the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`); `init-prod.sh` fails closed with an error rather than guess at a malformed value. Django's own parsing elsewhere is more lenient. **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works. |
+| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds. Defaults: `0` in development; `31536000` (1 year) in production when `DEBUG=false`. **In the production Compose stack this value also drives the header `init-prod.sh` renders into nginx**, and nginx is the only thing that sends the header there (see [TLS modes](../getting-started/installation.md#tls-modes)). With `TLS_MODE=letsencrypt` and the value unset, nginx sends `63072000` (2 years), the value existing installs already got. With `TLS_MODE=selfsigned`, nginx sends no header unless you set this. For the Compose stack the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`); `init-prod.sh` fails closed with an error rather than guess at a malformed value. Django's own parsing elsewhere is more lenient. On Helm, set `backend.settings.secureHstsSeconds` (1.3+). **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works. |
 | `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated IPs and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to reach `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Setting this **replaces** that default, so include `127.0.0.1,::1` if you still need loopback access. Also covered in [Secret Rotation](secret-rotation.md). |
 | `OIDC_CLIENT_ID` | No | OIDC provider client ID, for generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth and SSO](../getting-started/oauth.md). |
 | `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1; only `OIDC_CLIENT_SECRET` is read. |
@@ -403,7 +409,8 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
 | `OUTBOUND_TLS_EXTRA_CA_FILE` | No | Path to a PEM file of extra root CAs (a TLS-inspecting proxy's, for example) that the server trusts **in addition to** the public roots for webhooks, OIDC and social sign-in, Git Lens and SMTP. Empty (default) changes nothing. A missing or invalid file stops startup. Helm: `backend.outboundTls.extraCA`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md). <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `WEBHOOK_EGRESS_PROXY` | No | `http://host:port` of an explicit HTTP proxy that every webhook delivery and test send goes through, as a `CONNECT` tunnel to the destination address Visiban already checked. Empty (default) delivers directly, as before; `HTTPS_PROXY` is never read for webhooks. A user name and password in the URL are sent to the proxy only. `https://` and SOCKS proxies are refused, and a malformed value stops startup with a message that never repeats the value. Added in 1.3. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy). |
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](../getting-started/installation.md#tls-modes). |
-| `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. `init-prod.sh` sets it automatically with `TLS_MODE=none`. Default: `false`. |
+| `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. `init-prod.sh` sets it automatically with `TLS_MODE=none`, unless `UPSTREAM_TLS_PROXY=true`. Default: `false`. |
+| `UPSTREAM_TLS_PROXY` | No | *(1.3+)* Production Docker stack with `TLS_MODE=none` only. Set `true` when a proxy in front of the host terminates TLS and sets `X-Forwarded-Proto`: nginx then passes `https` on to Django, and cookies stay `Secure`. Only that proxy may be able to reach port 80. Read by `init-prod.sh`; re-run it after a change. See [Behind an external load balancer](../getting-started/installation.md#step-1-clone-and-configure). Default: `false`. |
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum card attachment size in bytes (default: `10485760`, 10 MB). Raise it for large attachments; lower it to limit storage use. A native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES`; see [Import limits](limits.md#import-limits). |
 | `ATTACHMENT_MAX_PER_CARD`, `ATTACHMENT_MAX_BYTES_PER_CARD`, `ATTACHMENT_THROTTLE_UPLOAD_RATE` | No | Per-card attachment quotas and the per-user upload rate (defaults: `100` files, `1073741824` bytes, `120/hour`; `0` turns a quota off). See [Attachment limits](limits.md#attachment-limits). |
 | `ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE` | No | Most attachment bytes one board, and the whole site, may store (default `0`, no limit; since 1.3). Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`. See [Storage budgets](limits.md#storage-budgets). |
@@ -438,7 +445,7 @@ These variables are set in the same `.env` file but are explained where they mat
 
 - **`FRONTEND_URL`:** allauth redirects here after OAuth login and logout. It **must** be set in production.
 - **`SITE_DOMAIN`:** re-synced to the Sites framework on every backend start.
-- **`FORCE_INSECURE_COOKIES`:** it covers session and CSRF cookies. `init-prod.sh` sets it with `TLS_MODE=none`.
+- **`FORCE_INSECURE_COOKIES`:** it covers session and CSRF cookies. `init-prod.sh` sets it with `TLS_MODE=none`, unless `UPSTREAM_TLS_PROXY=true`.
 - **`SECURE_HSTS_SECONDS`:** in the production Compose stack it also drives the nginx header.
 - **`DJANGO_ADMIN_ALLOWED_IPS`:** the production default is loopback only.
 - **Retention windows:** enforced only when the matching prune job is scheduled.

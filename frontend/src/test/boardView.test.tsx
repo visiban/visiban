@@ -3,6 +3,7 @@ import React from 'react'
 import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
+import { getPageActions } from '../utils/pageActions'
 import BoardView from '../components/Board/BoardView'
 import { registerComposerDraftGuard, registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { useEscapeStack } from '../hooks/useEscapeStack'
@@ -120,7 +121,7 @@ vi.mock('../api/boards', () => ({
   getBoardExportFilesEstimate: vi.fn().mockResolvedValue({ file_count: 0, file_bytes: 0, max_bytes: 268435456 }),
   // CommandPalette fetches board list when opened; resolve with empty list so tests
   // that open the palette don't hit an unmocked API call.
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   // A lane drag saves as a manual board-order change (#2701).
   saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
   // Preview as… a member (#3202).
@@ -158,13 +159,14 @@ vi.mock('../components/Board/ColumnHeader', async () => {
     )
   }
   return {
-    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex }: { onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
+    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex, onMoveColumn }: { onMoveColumn?: (id: number, d: -1 | 1) => void; onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
       capturedColumnUpdated = onColumnUpdated
       return (
         <div data-testid={`col-${column.id}`} data-collapsed={String(collapsed)}>
           {column.name}
           {onAddCard && <button onClick={() => onAddCard()}>{`Header add ${column.name}`}</button>}
           {/* As the real header: no index, no items (#3025). */}
+          {onMoveColumn && <button onClick={() => onMoveColumn(column.id, 1)}>{`Move ${column.name} right`}</button>}
           {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex)}>{`Add left of ${column.name}`}</button>}
           {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex + 1)}>{`Add right of ${column.name}`}</button>}
           {renderRealColumnModals && <SettingsToggle column={column} isIntakeColumn={isIntakeColumn} />}
@@ -209,13 +211,15 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null } }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number }) => {
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-refresh={props.refreshSignal} data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
+// Id the stubbed dialog's next "Confirm Add" creates; tests adding two distinct columns change it.
+let stubAddedColumnId = 99
 vi.mock('../components/Board/AddColumnModal', async () => {
   const { default: RealAddColumnModal } = await vi.importActual<typeof import('../components/Board/AddColumnModal')>('../components/Board/AddColumnModal')
   return {
@@ -223,7 +227,7 @@ vi.mock('../components/Board/AddColumnModal', async () => {
       if (renderRealColumnModals) return <RealAddColumnModal {...(props as unknown as React.ComponentProps<typeof RealAddColumnModal>)} />
       return (
         <div data-testid="add-column-modal">
-          <button onClick={() => props.onAdded({ id: 99, name: 'New Column', position: 2, color: '#000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false })}>
+          <button onClick={() => props.onAdded({ id: stubAddedColumnId, name: 'New Column', position: 2, color: '#000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false })}>
             Confirm Add
           </button>
         </div>
@@ -1013,7 +1017,7 @@ describe('BoardView', () => {
   describe('swimlane field order shortcut (#1458)', () => {
     const twoDefs = [1, 2].map((n) => ({
       id: n, uid: `sfuid000000${n}`, name: `F${n}`, field_type: 'text' as const, choices: [], position: n,
-      show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+      show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }))
 
@@ -1957,7 +1961,7 @@ describe('BoardView', () => {
 
   it('offers admin-only swimlane fields to Group lanes by for admins only (#2267)', async () => {
     const def = (id: number, name: string, field_type: string, is_admin_only: boolean) => ({
-      id, uid: `sf${id}`, name, field_type, choices: [], position: id, show_on_row: false, is_admin_only, is_required: false,
+      id, uid: `sf${id}`, name, field_type, choices: [], position: id, show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only, is_required: false,
       help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     })
     const defs = [def(1, 'Team', 'dropdown', false), def(2, 'Budget owner', 'dropdown', true), def(3, 'Notes', 'text', false)] as never
@@ -2621,6 +2625,7 @@ describe('BoardView', () => {
 
   // #3025 — a board with columns had no visible or keyboard way to add another one.
   describe('add-column entry points (#3025)', () => {
+    afterEach(() => { stubAddedColumnId = 99 })
     function setup(over: Record<string, unknown> = {}) {
       const base = makeBoard()
       const ctx = defaultContext({ board: makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 99, name: 'New Column', position: 2 }], ...over }) })
@@ -2632,59 +2637,91 @@ describe('BoardView', () => {
       return vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
     }
 
-    it('the toolbar "+ Column" button is a real button that appends', async () => {
+    // #3336 — the toolbar button is gone; Board actions and ⌘K carry "Add column…".
+    const openBoardActions = async () => {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Board actions' })) })
+    }
+    const published = () => getPageActions().map((a) => a.id)
+    async function expectNoEntries() {
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await openBoardActions()
+      expect(screen.getByRole('menuitem', { name: /Full history/ })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: 'Add column…' })).not.toBeInTheDocument()
+      expect(published()).toEqual([])
+    }
+
+    it('Board actions "Add column…" appends; the toolbar has no Add column', async () => {
       const ctx = setup()
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      const btn = screen.getByRole('button', { name: 'Add column' })
-      expect(btn).toHaveAttribute('type', 'button')
-      expect(btn).not.toHaveAttribute('title') // the shared Tooltip names it (#3041)
-      expect(btn).toHaveTextContent('Column')
-      // #3123: the plus is a stroke SVG, not a text "+".
-      expect(within(btn).getByTestId('add-column-plus')).toBeInTheDocument()
-      // In tier 2 of the board toolbar, after View, never in the column grid.
-      expect(screen.getByTestId('board-controls')).toContainElement(btn)
-      expect(screen.getByTestId('board-header-row')).not.toContainElement(btn)
-      const user = userEvent.setup()
-      await user.click(btn)
-      // Append (insertPosition null) is the no-reorder path: the API already places it last.
-      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
-      await user.click(screen.getByText('Confirm Add'))
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await openBoardActions()
+      await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Add column…' }))
+      await userEvent.setup().click(screen.getByText('Confirm Add'))
       expect(ctx.reorderColumns).not.toHaveBeenCalled()
     })
 
-    it('the toolbar button is hidden in Matrix mode', async () => {
-      setup({ custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }] })
-      mockSearchParams = new URLSearchParams('layout=matrix')
-      render(<BoardView {...defaultProps()} />)
+    it('publishes "Add column…" and "Add swimlane…" for ⌘K, each opening its dialog, and withdraws them on unmount', async () => {
+      setup()
+      const view = render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      expect(published()).toEqual(['add-column', 'add-swimlane'])
+      act(() => { getPageActions()[0].run() })
+      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+      act(() => { getPageActions()[1].run() })
+      expect(screen.getByTestId('add-swimlane-modal')).toBeInTheDocument()
+      view.unmount()
+      expect(published()).toEqual([])
     })
 
-    it('the toolbar button is hidden in Children mode', async () => {
-      setup({ cards_can_have_children: true })
-      mockSearchParams = new URLSearchParams('show=children')
-      render(<BoardView {...defaultProps()} />)
-      await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
-    })
-
-    it('a board with no columns keeps only the empty state\'s "+ Add column"', async () => {
+    it('a board with no columns offers the empty state\'s "+ Add column" and "Add column…"', async () => {
       setup({ columns: [] })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
       expect(screen.getByRole('button', { name: '+ Add column' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await openBoardActions()
+      expect(screen.getByRole('menuitem', { name: 'Add column…' })).toBeInTheDocument()
     })
 
-    it('the toolbar button is hidden while maintenance mode makes the board read-only', async () => {
+    it('Matrix mode offers neither entry', async () => {
+      setup({ custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: ['Passed'], position: 0, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }] })
+      mockSearchParams = new URLSearchParams('layout=matrix')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('Children mode offers neither entry', async () => {
+      setup({ cards_can_have_children: true })
+      mockSearchParams = new URLSearchParams('show=children')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('a tab other than Board offers neither entry', async () => {
+      setup()
+      mockSearchParams = new URLSearchParams('view=summary')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('maintenance mode offers neither entry', async () => {
       setup()
       render(<BoardView currentUser={{ ...fakeUser, is_site_admin: false }} />, { wrapper: flagsWrapper({ maintenance_mode: true }) })
       await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      await expectNoEntries()
     })
 
-    it('on a phone the action row ends with a 44px "+" named Add column (#3126)', async () => {
+    it.each(['member', undefined])('role %s offers neither entry (#1075)', async (role) => {
+      setup({ current_user_role: role })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await expectNoEntries()
+    })
+
+    it('on a phone the action row has no "+", and the Board actions sheet offers "Add column…" (#3336)', async () => {
       setup()
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -2693,9 +2730,51 @@ describe('BoardView', () => {
       })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      expect(screen.getByTestId('toolbar-add-column')).toHaveAccessibleName('Add column')
-      expect(screen.getByTestId('toolbar-add-column')).toHaveClass('w-11', 'h-11')
-      expect(within(screen.getByTestId('board-controls')).getByTestId('toolbar-add-column')).toBeInTheDocument()
+      expect(screen.queryByTestId('toolbar-add-column')).not.toBeInTheDocument()
+      await openBoardActions()
+      expect(screen.getByRole('menuitem', { name: 'Add column…' })).toBeInTheDocument()
+    })
+
+    it('consecutive inserts advance the position, so columns land in the order entered (#3336)', async () => {
+      const ctx = setup()
+      const first = makeBoard().columns[0]
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${first.name}` }))
+      expect((await confirm(ctx)).indexOf(99)).toBe(0)
+      // The dialog stays open ("Add and add another"): the next one goes after the one just added.
+      expect((await confirm(ctx)).indexOf(99)).toBe(1)
+      expect((await confirm(ctx)).filter((id) => id === 99)).toHaveLength(1)
+    })
+
+    // The context's board is static, so column 98 staying last is what a failed order save leaves behind.
+    it('the next insert follows the last one added when its order save failed (#3336)', async () => {
+      const base = makeBoard()
+      const [x, y] = base.columns
+      const a = { ...x, id: 98, name: 'A', position: 2 }
+      const ctx = setup({ columns: [x, y, a, { ...x, id: 99, name: 'B', position: 3 }] })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${x.name}` }))
+      stubAddedColumnId = 98
+      expect((await confirm(ctx))[0]).toBe(98)
+      stubAddedColumnId = 99
+      expect(await confirm(ctx)).toEqual([x.id, y.id, 98, 99])
+    })
+
+    it('the next insert follows the last one added after someone else adds a column (#3336)', async () => {
+      const base = makeBoard()
+      const [x, y] = base.columns
+      let ctx = setup({ columns: [x, y] })
+      const view = render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${y.name}` }))
+      stubAddedColumnId = 98
+      expect(await confirm(ctx)).toEqual([x.id, 98, y.id])
+      ctx = setup({ columns: [{ ...x, id: 50, name: 'Theirs' }, x, { ...x, id: 98, name: 'A' }, y] })
+      view.rerender(<BoardView {...defaultProps()} />)
+      stubAddedColumnId = 99
+      expect(await confirm(ctx)).toEqual([50, x.id, 98, 99, y.id])
     })
 
     it('at 600-639px (app scope phone only) draws the desktop board: no PhoneBoard, no phone header split, ⋮ a popover (#3253)', async () => {
@@ -2756,11 +2835,10 @@ describe('BoardView', () => {
       expect((await confirm(ctx)).indexOf(99)).toBe(2)
     })
 
-    it('non-admins get neither entry point', async () => {
+    it('non-admins get no insert entries on the column headers', async () => {
       setup({ current_user_role: 'member' })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
-      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Add (left|right) of/ })).not.toBeInTheDocument()
     })
   })
@@ -2918,7 +2996,30 @@ describe('BoardView', () => {
 
     it('a real drag within the cell (past the slop) still moves the card to the end of the cell', async () => {
       const moveCard = await dropOwnCell({ x: 0, y: 9 })
-      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 2)
+      // Past the last sibling (position 2): slot 2 itself would push that sibling down and land above it (#3360).
+      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 3)
+    })
+
+    // #3360: archive and delete leave gaps, so the end of a cell is one past its highest position, not its card count.
+    it.each([
+      ['another cell with a gap', 'cell:11:20', 1, 6],
+      ['its own cell with a gap', 'cell:10:20', 1, 10],
+    ])('a drop into %s lands after the last card, not at the card count', async (_n, overId, activeId, position) => {
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const at = (id: number, column: number, pos: number) => ({ ...cellCard(id, pos), column })
+      mockBoardContextValue = defaultContext({
+        board: makeBoard({ cards: [at(1, 10, 0), at(2, 10, 9), at(3, 11, 5), at(4, 11, 1)] }), moveCard,
+      })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {
+        capturedOnDragEnd!({
+          active: { id: activeId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+          over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+          delta: { x: 0, y: 40 },
+          activatorEvent: new MouseEvent('mousedown'),
+        } as unknown as DragEndEvent)
+      })
+      expect(moveCard).toHaveBeenCalledWith(1, Number(overId.split(':')[1]), 20, position)
     })
 
     it('a real drag within the cell of the card that is already last sends no move', async () => {
@@ -3305,6 +3406,25 @@ describe('BoardView', () => {
       expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
       expect(dialog).not.toBeInTheDocument()
       await waitFor(() => expect(screen.getByText("Card 'Card 1' moved to column 'Review', swimlane 'Customer A'")).toBeInTheDocument())
+    })
+
+    // #3360: the end of the cell is read when the mover confirms, not when they drop.
+    it('a card added to the cell while the checklist is open stays above the moved card', async () => {
+      const user = userEvent.setup()
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const before = [card(1, 10, 20), { ...card(2, 11, 20), position: 4 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards: before }), moveCard })
+      const { rerender } = render(<BoardView {...defaultProps()} />)
+      await drop(1, 'cell:11:20')
+      await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
+      // The other lane's higher slot does not count: only the target cell does.
+      const cards = [...before, { ...card(3, 11, 20), position: 5 }, { ...card(4, 11, 21), position: 30 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards }), moveCard })
+      rerender(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByRole('checkbox', { name: 'Tests pass' }))
+      await user.click(screen.getByRole('button', { name: 'Move to Review' }))
+      expect(moveCard).toHaveBeenCalledTimes(1)
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 6)
     })
 
     it('focus returns to the moved card after Keep in and after Move', async () => {
@@ -4124,8 +4244,8 @@ describe('BoardView', () => {
       render(<BoardView currentUser={fakeUser} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
       const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
-      expect(items).toHaveLength(5)
-      ;['Board settings', 'Export board', 'Preview as a member…', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
+      expect(items).toHaveLength(6)
+      ;['Add column…', 'Board settings', 'Export board', 'Preview as a member…', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
       expect(screen.queryByRole('menuitem', { name: /Replay onboarding tour/ })).not.toBeInTheDocument()
       // Layout, archived and drawer actions live in the View menu / Activity drawer, not here.
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
@@ -4137,7 +4257,7 @@ describe('BoardView', () => {
       render(<BoardView currentUser={fakeUser} onRenameBoard={onRenameBoard} />)
       await user.click(screen.getByRole('button', { name: 'Board actions' }))
       const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
-      expect(items).toHaveLength(6)
+      expect(items).toHaveLength(7)
       expect(items[0].startsWith('Rename board')).toBe(true)
       expect(screen.getByTestId('overflow-menu-footer')).toHaveTextContent('Opens with . from anywhere on the board.')
       await user.click(screen.getByRole('menuitem', { name: /^Rename board/ }))
@@ -5495,7 +5615,7 @@ describe('BoardView lane filters (#2205)', () => {
   const laneProps = () => capturedFilterBarProps as unknown as LaneProps
   const aeField = {
     id: 7, uid: 'slf000000007', name: 'AE', field_type: 'dropdown' as const, choices: ['Priya', 'Sam'], position: 0,
-    show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
+    show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
     number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
   }
   const lane = (id: number, name: string, ae?: string) => ({
@@ -5902,7 +6022,7 @@ describe('BoardView lane filters (#2205)', () => {
       })
       const def = {
         id: 1, uid: 'sfuid0000001', name: 'F1', field_type: 'text' as const, choices: [], position: 1,
-        show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+        show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
         number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
       }
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: [def] }) })
@@ -5999,7 +6119,7 @@ describe('BoardView lane filters (#2205)', () => {
     it('the Lanes row closes the panel and opens the filter bar for the Lanes popover', async () => {
       const lanesDef = {
         id: 1, uid: 'sfuid0000001', name: 'F1', field_type: 'text' as const, choices: [], position: 1,
-        show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+        show_on_row: false, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
         number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
       }
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: [lanesDef] }) })
@@ -6993,5 +7113,52 @@ describe('BoardView Advanced open state (#3199)', () => {
     await u.click(screen.getByRole('button', { name: /^Advanced/ }))
     await u.click(document.body)
     expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('BoardView column move (#3379)', () => {
+
+  it('moves a column from its menu and announces the new position (#3379)', async () => {
+    mockSearchParams = new URLSearchParams()
+    const ctx = defaultContext({ board: makeBoard() })
+    mockBoardContextValue = ctx
+    render(<BoardView currentUser={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
+    expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
+    expect(await screen.findByText('Column To Do moved right, now 2 of 2.')).toBeInTheDocument()
+  })
+
+  it('says so when the reorder is refused (#3379)', async () => {
+    mockSearchParams = new URLSearchParams()
+    const ctx = defaultContext({ board: makeBoard() })
+    vi.mocked(ctx.reorderColumns).mockResolvedValue(false)
+    mockBoardContextValue = ctx
+    render(<BoardView currentUser={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
+    expect(await screen.findByText("Couldn't move column To Do. The order is unchanged.")).toBeInTheDocument()
+  })
+})
+
+describe('BoardView open card after a gap in the socket (#3366)', () => {
+  const openCardBoard = () => makeBoard({ cards: [{
+    id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Card One', description: '', priority: 'medium' as const,
+    assignee: null, labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null, attachment_count: 0,
+    checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1, custom_field_values: [],
+    blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+  }] })
+  const tick = () => Number(screen.getByTestId('card-detail').getAttribute('data-refresh'))
+
+  it('re-reads the open card on a socket reconnect and on tab resume', () => {
+    mockSearchParams = new URLSearchParams('card=1')
+    mockBoardContextValue = defaultContext({ board: openCardBoard() })
+    socketOptionsSpy.mockClear()
+    render(<BoardView {...defaultProps()} />)
+    const before = tick()
+    act(() => (socketOptionsSpy.mock.calls.at(-1)![0] as { onReconnected: () => void }).onReconnected())
+    expect(tick()).toBe(before + 1)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(tick()).toBe(before + 2)
   })
 })
