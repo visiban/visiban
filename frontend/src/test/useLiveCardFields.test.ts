@@ -1,0 +1,64 @@
+import { describe, it, expect, vi } from 'vitest'
+import { renderHook, act } from '@testing-library/react'
+import { useLiveCardFields } from '../components/Card/useLiveCardFields'
+import type { Card } from '../types'
+
+const card = (over: Partial<Card> = {}) =>
+  ({ id: 1, version: 1, title: 'T', description: 'd', priority: 'medium', assignee: null, due_date: null, ...over }) as Card
+
+function setup(local = card()) {
+  const localCardRef = { current: local }
+  const setLocalCard = vi.fn((update: unknown) => {
+    localCardRef.current = (update as (c: Card) => Card)(localCardRef.current)
+  })
+  const titleBaselineRef = { current: local.title }
+  const hook = renderHook(({ live }) => useLiveCardFields(live, localCardRef, setLocalCard, titleBaselineRef), {
+    initialProps: { live: card() },
+  })
+  return { hook, localCardRef, setLocalCard, titleBaselineRef }
+}
+
+describe('useLiveCardFields (#3361)', () => {
+  it('follows description, assignee and due date changes made elsewhere', () => {
+    const { hook, localCardRef } = setup()
+    const assignee = { id: 4 } as Card['assignee']
+    hook.rerender({ live: card({ version: 2, description: 'theirs', assignee, due_date: '2026-02-01' }) })
+    expect(localCardRef.current).toMatchObject({ description: 'theirs', assignee, due_date: '2026-02-01' })
+  })
+
+  it('ignores an older copy and a bump that changed none of the fields', () => {
+    const { hook, setLocalCard } = setup()
+    hook.rerender({ live: card({ version: 0, title: 'old' }) })
+    hook.rerender({ live: card({ version: 3 }) })
+    expect(setLocalCard).not.toHaveBeenCalled()
+  })
+
+  it('does not let the echo of an earlier own save undo a newer local value', () => {
+    const { hook, localCardRef } = setup()
+    act(() => hook.result.current.noteSent({ priority: 'high', assignee_id: 4, weight: 2 }))
+    localCardRef.current = card({ priority: 'low' })
+    hook.rerender({ live: card({ version: 2, priority: 'high', assignee: { id: 4 } as Card['assignee'] }) })
+    expect(localCardRef.current.priority).toBe('low')
+    expect(localCardRef.current.assignee).toBeNull()
+  })
+
+  it('flags a typed title, moves the baseline to theirs, and drops the flag once saved', () => {
+    const { hook, localCardRef, titleBaselineRef } = setup()
+    localCardRef.current = card({ title: 'Mine' })
+    hook.rerender({ live: card({ version: 2, title: 'Theirs' }) })
+    expect(localCardRef.current.title).toBe('Mine')
+    expect(titleBaselineRef.current).toBe('Theirs')
+    expect(hook.result.current.titleChangedElsewhere).toBe(true)
+    act(() => hook.result.current.noteSent({ title: 'Mine' }))
+    expect(hook.result.current.titleChangedElsewhere).toBe(false)
+  })
+
+  it('does not flag the echo of the user’s own title save', () => {
+    const { hook, localCardRef } = setup()
+    act(() => hook.result.current.noteSent({ title: 'Mine' }))
+    localCardRef.current = card({ title: 'Mine again' })
+    hook.rerender({ live: card({ version: 2, title: 'Mine' }) })
+    expect(hook.result.current.titleChangedElsewhere).toBe(false)
+    expect(localCardRef.current.title).toBe('Mine again')
+  })
+})

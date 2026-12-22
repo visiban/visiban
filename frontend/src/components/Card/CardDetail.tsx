@@ -74,6 +74,7 @@ import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./Pla
 import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
+import { useLiveCardFields } from "./useLiveCardFields";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
 import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
@@ -1141,6 +1142,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // turn a plain focus+blur into a PATCH that writes the old title back.
   const titleBaselineRef = useRef(card.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const { noteSent, titleChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef);
   // Takes the server's copy after one of this component's own saves and
   // remembers its version as ours, so the reset effect does not read the bump
   // as a remote change (#1773).
@@ -1179,6 +1181,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
     ownSavesInFlightRef.current += 1;
+    noteSent(patch);
     try {
       const updated = await updateCard(board.id, localCard.id, patch);
       adoptSaved(updated);
@@ -2638,6 +2641,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
               onBlur={handleTitleBlur}
               className="max-sm:min-h-11 text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 read-only:focus:bg-transparent bg-transparent transition"
             />
+            <p role="status" className="px-1 text-xs text-warning-on-tint">
+              {titleChangedElsewhere ? `Changed elsewhere to "${card.title}". Saving replaces it; Escape takes theirs.` : ""}
+            </p>
             {/* Breadcrumb row — swimlane and column names close the panel so the user
                 lands back on the board at that location. The move icon sits immediately
                 after the column name so it reads as part of the same affordance. */}

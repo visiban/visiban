@@ -3388,15 +3388,15 @@ describe('CardDetail', () => {
           expect(screen.getByTestId('move-notice')).toBeEmptyDOMElement()
         })
 
-        it('Escape in the title restores the last saved title, not a remote one', async () => {
+        it('Escape in the title restores the last saved title, taking a remote one the user had not touched (#3361)', async () => {
           const props = defaultProps()
           const { rerender } = render(<CardDetail {...props} />)
           rerender(<CardDetail {...props} card={makeCard({ title: 'Renamed remotely', version: 5 })} />)
-          const title = screen.getByDisplayValue('Test Card')
+          const title = screen.getByDisplayValue('Renamed remotely')
           title.focus()
           fireEvent.change(title, { target: { value: 'half typed' } })
           fireEvent.keyDown(title, { key: 'Escape' })
-          expect(screen.getByDisplayValue('Test Card')).toBeInTheDocument()
+          expect(screen.getByDisplayValue('Renamed remotely')).toBeInTheDocument()
           expect(mockUpdateCard).not.toHaveBeenCalled()
         })
 
@@ -3404,10 +3404,10 @@ describe('CardDetail', () => {
           const props = defaultProps()
           const { rerender } = render(<CardDetail {...props} />)
           rerender(<CardDetail {...props} card={makeCard({ title: 'Renamed remotely', version: 5 })} />)
-          const title = screen.getByDisplayValue('Test Card')
+          const title = screen.getByDisplayValue('Renamed remotely')
           fireEvent.change(title, { target: { value: '   ' } })
           fireEvent.blur(title)
-          await waitFor(() => expect(screen.getByDisplayValue('Test Card')).toBeInTheDocument())
+          await waitFor(() => expect(screen.getByDisplayValue('Renamed remotely')).toBeInTheDocument())
           expect(mockUpdateCard).not.toHaveBeenCalled()
         })
       })
@@ -3454,7 +3454,7 @@ describe('CardDetail', () => {
           const props = defaultProps()
           const { rerender } = render(<CardDetail {...props} />)
           rerender(<CardDetail {...props} card={makeCard({ title: 'Renamed remotely', version: 2 })} />)
-          const title = screen.getByDisplayValue('Test Card')
+          const title = screen.getByDisplayValue('Renamed remotely')
           fireEvent.focus(title)
           fireEvent.blur(title)
           await new Promise((r) => setTimeout(r, 20))
@@ -3465,7 +3465,7 @@ describe('CardDetail', () => {
           const props = defaultProps()
           const { rerender } = render(<CardDetail {...props} />)
           rerender(<CardDetail {...props} card={makeCard({ title: 'Renamed remotely', version: 2 })} />)
-          const title = screen.getByDisplayValue('Test Card')
+          const title = screen.getByDisplayValue('Renamed remotely')
           fireEvent.change(title, { target: { value: 'Typed by me' } })
           fireEvent.blur(title)
           await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { title: 'Typed by me' }))
@@ -4953,8 +4953,8 @@ describe('CardDetail — a stale save response does not regress the panel (#1969
     mockUpdateCard.mockResolvedValue(makeCard({ title: 'Saved', attachment_count: 0, version: 2 }))
     const props = defaultProps()
     const { rerender } = render(<CardDetail {...props} />)
-    // The socket echo of our own PATCH lands first, at the same version.
-    rerender(<CardDetail {...props} card={makeCard({ title: 'Saved', version: 2 })} />)
+    // A frame at the response's version lands first.
+    rerender(<CardDetail {...props} card={makeCard({ version: 2 })} />)
     const title = screen.getByDisplayValue('Test Card')
     fireEvent.change(title, { target: { value: 'Saved' } })
     fireEvent.blur(title)
@@ -6066,5 +6066,32 @@ describe('CardDetail — empty sections collapse into the Add row (#3305)', () =
     render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
     await waitFor(() => expect(linksSection()).not.toHaveAttribute('hidden'))
     expect(screen.getByTestId('card-section-toggle-links')).toBeInTheDocument()
+  })
+})
+
+describe('CardDetail — another session edits the open card (#3361)', () => {
+  const titleInput = () => screen.getByLabelText('Card title') as HTMLInputElement
+  const notice = /Changed elsewhere to "Theirs"/
+
+  it('adopts a remote title, description and priority the user has not touched', () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    rerender(<CardDetail {...props} card={makeCard({ version: props.card.version + 1, title: 'Theirs', priority: 'urgent' })} />)
+    expect(titleInput().value).toBe('Theirs')
+    expect(screen.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+
+  it('keeps a typed title, says it changed elsewhere, and Escape takes theirs', () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    titleInput().focus()
+    fireEvent.change(titleInput(), { target: { value: 'Mine' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: props.card.version + 1, title: 'Theirs' })} />)
+    expect(titleInput().value).toBe('Mine')
+    expect(screen.getByText(notice)).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(titleInput().value).toBe('Theirs')
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
   })
 })

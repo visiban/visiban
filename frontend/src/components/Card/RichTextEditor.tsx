@@ -1021,6 +1021,26 @@ export default function RichTextEditor({
   // Never overwrite silently: when the description changed since the draft began, the note says so
   // and the user decides (Save replaces the other change, Cancel drops the draft). #3128, after the
   // column settings' "This column changed elsewhere".
+  // #3361: another session saved the description while this editor was open. An untouched draft
+  // simply follows it; a typed one is kept and says so, so Save never overwrites theirs unannounced.
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
+  const seenValueRef = useRef(value);
+  useEffect(() => {
+    const unchanged = value === seenValueRef.current;
+    seenValueRef.current = value;
+    if (!editor || !isEditing) { setChangedElsewhere(false); return; }
+    if (unchanged) return;
+    originalValueRef.current = value; // Cancel now restores theirs.
+    if (isDirty() || restoredDraft) { setChangedElsewhere(true); return; }
+    imageIdsRef.current = new Set([...value.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])));
+    editor.commands.setContent(value, { emitUpdate: false });
+    baselineRef.current = editor.storage.markdown?.getMarkdown() ?? value;
+    draftBaseRef.current = value;
+    // Only a new server value matters here; isDirty and restoredDraft are read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [value, editor, isEditing]);
+  const elsewhereNote = "Description changed elsewhere. Save replaces it; Cancel keeps theirs.";
+  useConfirmAnnouncement(isEditing && changedElsewhere ? elsewhereNote : null);
   const restoredNote = restoredOverChange
     ? "Unsaved changes restored. This description changed elsewhere since; Save replaces that change."
     : "Unsaved changes restored";
@@ -1281,7 +1301,8 @@ export default function RichTextEditor({
 
       {showActions && !confirmingDiscard && (
         <div className="flex justify-end items-center gap-3 pt-1">
-          {restoredDraft && (
+          {changedElsewhere && <p className="mr-auto text-xs text-warning-on-tint">{elsewhereNote}</p>}
+          {restoredDraft && !changedElsewhere && (
             // #3128: the draft came back from an exit that could not ask (browser Back).
             <p className="mr-auto text-xs text-fg-secondary" data-testid="description-draft-restored">{restoredNote}</p>
           )}
