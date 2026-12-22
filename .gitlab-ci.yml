@@ -615,7 +615,6 @@ lint-selftests-alpine:
         - scripts/check-compose-*.sh
         - scripts/backup.sh
         - scripts/restore.sh
-        - scripts/tests/backup-restore.test.sh
         - nginx/app.conf.template
         - nginx/app-http.conf.template
         - init-prod.sh
