@@ -2586,7 +2586,8 @@ class SavedFilter(models.Model):
 class BoardExportLog(models.Model):
     """Audit entry for a successful board export (#842).
 
-    Written by ``BoardImportExportMixin.export``: after the response body is
+    Written by ``BoardImportExportMixin.export`` (and one row per board by a
+    group export, ``views/group_bundle.py``, #2972): after the response body is
     assembled for JSON, and before the first byte is sent for the streamed
     CSV (#2585), where ``row_count`` is the board's card count until the
     stream completes. A CSV download that is cut off therefore still has its

@@ -25,10 +25,11 @@ Every limit on this page has a default that works out of the box; change one onl
 | Import | Cards | Columns / lists | Swimlanes | Rows written | File size |
 |---|---|---|---|---|---|
 | Native JSON | 5,000 (500 before 1.3) | 50 | 100 | 50,000 | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB; 10 MB before 1.3) |
+| Group export file (1.3+) | 5,000 on each board, 20 boards | 50 on each board | 100 on each board | 50,000 across the file | As native JSON |
 | Native CSV | 5,000 rows | 50 | 100 | 50,000 (1.3+) | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB; 10 MB before 1.3) |
 | Trello | 5,000 | 50 lists | — | — | `IMPORT_MAX_SIZE_BYTES` (25 MB) |
 
-A native CSV import also caps distinct label names at 1,000, distinct `Assignee` names at 1,000 and its header line at 100 columns (1.3+). A native JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/boards.md#post-apiv1boardsimport). The 50,000-row limit bounds the work of one import: on PostgreSQL, a 5,000-card file writing 49,435 rows imported in about 8 seconds (#3164). For a native JSON export with typical history (about 5.5 KB and 17.5 rows per card) the 50,000-row limit is now reached first, at about 2,850 cards; the 25 MB file holds about 4,700 such cards. Before 1.3 the 10 MB file limit stopped it sooner, at about 1,900 cards. 5,000 cards fit when they carry little history.
+A native CSV import also caps distinct label names at 1,000, distinct `Assignee` names at 1,000 and its header line at 100 columns (1.3+). A native JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/boards.md#post-apiv1boardsimport). The 50,000-row limit bounds the work of one import: on PostgreSQL, a 5,000-card file writing 49,435 rows imported in about 8 seconds (#3164), and a 20-board group file writing about 49,700 rows in about 12 seconds on a busy development machine (#2972). For a native JSON export with typical history (about 5.5 KB and 17.5 rows per card) the 50,000-row limit is now reached first, at about 2,850 cards; the 25 MB file holds about 4,700 such cards. Before 1.3 the 10 MB file limit stopped it sooner, at about 1,900 cards. 5,000 cards fit when they carry little history.
 
 !!! warning "Every proxy in front must accept the upload"
     The import runs synchronously inside the request, so every hop in front of Django must accept a body this large and wait long enough for the board to be created.
