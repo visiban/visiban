@@ -617,7 +617,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
                 People
               </legend>
               <div className="bg-sunken border border-line rounded-lg px-3 py-2.5">
-                <label className="flex items-center gap-2 min-h-11 sm:min-h-0 select-none cursor-pointer">
+                <label className={`flex items-center gap-2 min-h-11 sm:min-h-0 select-none ${submitting ? "" : "cursor-pointer"}`}>
                   <input
                     type="checkbox"
                     checked={includeMembers}
@@ -626,10 +626,13 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
                     aria-describedby="import-members-hint"
                     className="w-4 h-4 rounded accent-primary"
                   />
-                  <span className="text-sm text-fg-secondary">Include board members</span>
+                  <span className={`text-sm ${submitting ? "text-fg-muted" : "text-fg-secondary"}`}>Include board members</span>
                 </label>
                 <p id="import-members-hint" className="text-xs text-fg-muted mt-0.5 ml-6">
-                  {`The file lists ${fileMembers} ${fileMembers === 1 ? "member" : "members"}. They are matched by username among people you can already see; anyone who does not match is skipped. Roles apply only to the people who match, and an admin joins as a member. Each person added is notified, unless they turned off board invite notifications. After the import, check who was added: a username can belong to a different person on this instance.`}
+                  {`The file lists ${fileMembers} ${fileMembers === 1 ? "member" : "members"}. They are matched by username among people you can already see; anyone who does not match is skipped.`}
+                </p>
+                <p id="import-members-note" data-testid="import-members-note" className="text-xs text-fg-secondary mt-1 ml-6">
+                  Roles apply only to the people who match. People who are admins on the source board join as members. Each person added is notified, unless they turned off board invite notifications. After the import, check who was added: a username can belong to a different person on this instance.
                 </p>
               </div>
             </fieldset>

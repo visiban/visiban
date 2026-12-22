@@ -4,6 +4,7 @@ import React from 'react'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import BoardView from '../components/Board/BoardView'
+import { LinkedViewAnnouncer } from '../components/Board/YourViewIndicator'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -373,5 +374,27 @@ describe('Your view on the board (#2711)', () => {
     localStorage.setItem('board:1:filters', JSON.stringify({ search: '', assigneeIds: [], labelIds: [5], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] }))
     mount('/boards/1')
     expect(screen.getByRole('group', { name: 'Your view' })).toHaveTextContent('1 filter')
+  })
+})
+
+describe('LinkedViewAnnouncer (#2711)', () => {
+  it('announces a second link-opened view once the text has gone empty in between', () => {
+    vi.useFakeTimers()
+    try {
+      const { rerender } = render(<LinkedViewAnnouncer text="" />)
+      const region = () => screen.getByTestId('linked-view-announcement')
+      rerender(<LinkedViewAnnouncer text="Opened from a link: sorted by A" />)
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(region()).toHaveTextContent('sorted by A')
+      act(() => { vi.advanceTimersByTime(3500) })
+      expect(region()).toHaveTextContent('')
+      rerender(<LinkedViewAnnouncer text="Opened from a link: sorted by A" />)
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(region()).toHaveTextContent('')
+      rerender(<LinkedViewAnnouncer text="" />)
+      rerender(<LinkedViewAnnouncer text="Opened from a link: sorted by B" />)
+      act(() => { vi.advanceTimersByTime(150) })
+      expect(region()).toHaveTextContent('sorted by B')
+    } finally { vi.useRealTimers() }
   })
 })

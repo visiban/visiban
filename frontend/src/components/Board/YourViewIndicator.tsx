@@ -65,7 +65,9 @@ export function LinkedViewAnnouncer({ text }: { text: string }) {
   const [said, setSaid] = useState("");
   const done = useRef(false);
   useEffect(() => {
-    if (!text || done.current) return;
+    // A new link-opened view in the same mounted board is said again once the text has gone empty.
+    if (!text) { done.current = false; return; }
+    if (done.current) return;
     const t = setTimeout(() => { done.current = true; setSaid(text); }, 100);
     return () => clearTimeout(t);
   }, [text]);

@@ -159,7 +159,7 @@ describe("stale wording helper (#3177)", () => {
       expect(staleHeaderPill(14, 3)).toBe("Stale after 14 days · 3 stale cards");
       expect(staleHeaderPill(null)).toBe("Never goes stale");
       render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin staleCount={1} />);
-      expect(screen.getByTestId("column-stale-pill")).toHaveAttribute("aria-label", "Stale after 14 days · 1 stale card, Review");
+      expect(screen.getByTestId("column-stale-pill")).toHaveAttribute("aria-label", "Stale 14d, Stale after 14 days · 1 stale card, Review");
       // jsdom has no container queries: both texts are in the DOM, the CSS picks one (e2e measures that).
       expect(screen.getByTestId("column-stale-pill-text")).toHaveTextContent(staleHeaderPill(14, 1));
       expect(screen.getByTestId("column-stale-pill-short")).toHaveTextContent("Stale 14d");

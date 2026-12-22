@@ -59,6 +59,20 @@ describe('ImportBoardModal member option (#1441)', () => {
     expect(sentOptions()).toBeNull()
   })
 
+  it('splits the helper: the hint is two sentences, the warnings are a visible note', async () => {
+    await upload(withMembers([{ username: 'ann', role: 'member' }]))
+    const box = await screen.findByRole('checkbox', { name: 'Include board members' })
+    const hint = document.getElementById('import-members-hint')!
+    expect(box).toHaveAttribute('aria-describedby', 'import-members-hint')
+    expect(hint.textContent).toMatch(/^The file lists 1 member\. They are matched by username .* skipped\.$/)
+    expect(hint.textContent).not.toMatch(/notified/)
+    const note = screen.getByTestId('import-members-note')
+    expect(note).toHaveClass('text-fg-secondary')
+    expect(note).toHaveTextContent('People who are admins on the source board join as members.')
+    expect(note).toHaveTextContent(/notified/)
+    expect(note).toHaveTextContent(/check who was added/)
+  })
+
   it('sends import_members true only when ticked', async () => {
     const user = await upload(withMembers([{ username: 'ann', role: 'member' }, { username: 'bo', role: 'admin' }]))
     await user.click(await screen.findByRole('checkbox', { name: 'Include board members' }))
