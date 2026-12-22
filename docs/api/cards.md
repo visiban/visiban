@@ -487,7 +487,7 @@ Archived cards do not count toward a column's limits, so a restore is checked li
 Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+, #2234)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/archived/`
-List all archived cards for the board, newest archived first. Available to all board members including viewers.
+List all archived cards for the board, newest archived first; cards with the same `archived_at` are ordered by `id`, highest first. Available to all board members including viewers.
 
 **Query parameters**
 
@@ -2179,7 +2179,7 @@ All checklist endpoints (`GET`, `POST`, `PATCH`, `POST .../reorder/`) return che
 | `id` | integer | Checklist item database PK |
 | `text` | string | Item text |
 | `is_checked` | boolean | Whether the item is checked |
-| `position` | integer | Sort order within the checklist (0-based); update via `reorder/` only — a `PATCH` that changes `position` returns `400 Bad Request` (since 1.2, #1292). Echoing the current value back is accepted. |
+| `position` | integer | Sort order within the checklist (0-based); a new item gets the highest position on the card plus one, so numbers can skip after a delete, and items that share a position are listed by `id`; update via `reorder/` only — a `PATCH` that changes `position` returns `400 Bad Request` (since 1.2, #1292). Echoing the current value back is accepted. |
 | `assignee` | object / null | Since 1.3 (#445). The assigned user, `{ id, username, display_name, avatar_url }`, or `null`. |
 | `assignee_id` | integer / null | Since 1.3 (#445). Write-only. User id to assign, or `null` to unassign; must be an assignable board member (never a viewer), otherwise `400`. |
 | `due_date` | string / null | Since 1.3 (#445). `YYYY-MM-DD`, or `null`. |
@@ -2419,7 +2419,7 @@ Errors: `401` (unauthenticated); `403` (pending password or username change, a t
 
 ### `POST /api/v1/needs-reassignment/assign/`
 
-Reassigns, or unassigns, up to 100 flagged cards in one call. Each change goes through the normal card update, so it records an `assignee_change` activity with you as the actor, notifies the new assignee and broadcasts `card.updated`. The call is **not all-or-nothing**: it answers `200` with a result per card.
+Reassigns, or unassigns, up to 100 flagged cards in one call. Each change goes through the normal card update, so it records an `assignee_change` activity with you as the actor, notifies the new assignee and broadcasts `card.updated`. The call is **not all-or-nothing**: it answers `200` with a result per card, in the order of `card_ids`. Cards are written one board at a time, in board id order, with one transaction per board.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
