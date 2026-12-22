@@ -391,7 +391,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`is_stale`, threshold** (*1.3+*): the effective threshold is `effective_staleness_threshold_days`, the column's own days or the board's `staleness_threshold_days`. A never-stale column never makes a card stale.
 - **`is_stale`, age:** it counts from when the card entered its current column, or from its release for a card released from planned if that is later. A card with no history counts from its creation.
 - **`is_stale`, moves:** swimlane moves, sub-column moves and reorders do not reset the age; leaving and re-entering a column does.
-- **`is_stale`, upgrade:** before 1.3 age counted from the last move of any kind, so `is_stale` and stale counts can rise after the upgrade.
+- **`is_stale`, upgrade:** *changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - **`is_stale`, Done column:** such a card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 - **`is_stale`, waiting:** a card waiting until a date is not stale until that date.
 - **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), or the card is moved.
@@ -907,7 +907,7 @@ Members get `400` with `{"detail": "Request body must be a JSON object."}` for s
 
 **Yes, but:**
 
-- **`swimlane_id`:** omitted or `null` keeps the card in its current swimlane, read under the move's lock, so a column-only move cannot put back a lane another user just changed. Releases before 1.3 required it and answered `404` without it.
+- **`swimlane_id`:** omitted or `null` keeps the card in its current swimlane, read under the move's lock, so a column-only move cannot put back a lane another user just changed. Optional since 1.3.
 - **`position`:**
     - Out-of-range values are clamped: a negative value places the card first, a value past the last card places it last.
     - A value that is not an integer returns `400` with body `{"detail": "position must be an integer."}` (since 1.2).

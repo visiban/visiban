@@ -593,7 +593,7 @@ Rate-limited to 30 requests/minute per user.
 
 - **`search`:**
     - Returns `[]` for shorter queries.
-    - A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3*; it was a `500` on PostgreSQL).
+    - A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3*).
 
 **Response** `[{ "id": 5, "username": "alice", "display_name": "Alice Smith", "avatar_url": "" }, ...]`
 
@@ -647,8 +647,8 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 - **`invite_not_for_registration`:** that means a shareable group or board link, or an emailed group or board invite whose sender is not a site admin. Only site invites and emailed single-use group or board invites sent by a site admin can create an account.
 - **`signup_closed`:** emitted when an OAuth signup attempt, or a visit or form submission at `/accounts/signup/`, is made while registration mode is `CLOSED`. It redirects to the frontend instead of rendering allauth's stock `signup_closed.html` template.
 - **`oauth_failed`:**
-    - The causes were that the provider's email collided with an existing account, or the provider returned no email at all (e.g. GitHub with a private email, since email is a required signup field).
-    - Both cases previously fell through to allauth's own unstyled HTML signup form at `accounts/3rdparty/signup/`, which pre-filled the colliding email in an editable field, allowing a second account to be created under a different one. That view is now overridden to redirect here instead.
+    - The causes are that the provider's email collided with an existing account, or the provider returned no email at all (e.g. GitHub with a private email, since email is a required signup field).
+    - allauth's own HTML signup form at `accounts/3rdparty/signup/` is overridden to redirect here, so a second account can't be created under an edited email.
     - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a missing email and for a collision with a deactivated account (never revealed as such).
 - **`account_exists`:**
     - Emails are compared ignoring case only. The redirect also carries `provider=<id>`, the provider that was tried.
@@ -1008,13 +1008,13 @@ Returns the authenticated user's profile.
 - **`advanced_filters_open`:**
     - Stored on the account, so it follows you across devices. `null` means the user has not chosen (new accounts, and the initial state).
     - The web client seeds it to `true` once, while it is `null`, when a saved filter or Recent filter uses an Advanced field, so seeding happens once per account rather than once per browser.
-    - Writable. Added in 1.3; nullable since 1.3 as an additive change (previously a non-null boolean).
+    - Writable. Added in 1.3; nullable since 1.3 as an additive change.
 - **`dismissed_notices`:**
     - Each is one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`; new values may be added in a minor release, so ignore ones you don't know.
     - Lists the notices you dismissed with [`POST /api/v1/auth/me/notices/{key}/dismiss/`](#post-apiv1authmenoticeskeydismiss), plus `upgrade_line`, `upgrade_line_admin`, `moved_board_actions` and `moved_view` whenever you are not eligible for them.
     - Eligible means your account was created before this server upgraded to 1.3 (the "Moved here" notes describe that release's toolbar). A server installed fresh at 1.3 or later, or one whose upgrade time was not recorded, lists all four for everyone.
     - `tip_compact_marks` (the one-time note that explains the marks on Compact cards) is never implied: it is for new accounts too. Read-only. Added in 1.3.
-- **`notif_stale`:** (1.3+; before, it fired when the card had not moved within the board's staleness window.) Defaults to `false`. Writable. Added in 1.2 (previously gated on `notif_due_soon`).
+- **`notif_stale`:** *Changed in 1.3*: it uses the time in the column. Defaults to `false`. Writable. Added in 1.2.
 - **`email_notif_*` rows:**
     - Each has no effect while its in-app toggle is `false`:
         - `email_notif_card_assigned`: `notif_card_assigned`
@@ -1191,7 +1191,7 @@ Only the address the pending change tracks is removed. Concurrent change request
 
 **Response** `204 No Content` — no body. To show the new state, re-fetch the profile with [`GET /api/v1/auth/me/`](#get-apiv1authme) or `GET /api/v1/auth/user/`, or set both `pending_connect_provider` and `pending_connect_identity` to `null`.
 
-Idempotent. Before 1.2.0 GA this returned `200` with the updated profile.
+Idempotent.
 
 Idempotent: with no change pending it changes nothing and still returns `204`. Other unconfirmed addresses on the account (for example, ones imported by a social login) are not removed by this call.
 
@@ -1211,7 +1211,7 @@ Dismiss the one-time `Connect {Provider}?` prompt: clears `pending_connect_provi
 
 **Response** `204 No Content` — no body. Re-fetch the profile with [`GET /api/v1/auth/me/`](#get-apiv1authme) or `GET /api/v1/auth/user/`, or set both `pending_connect_provider` and `pending_connect_identity` to `null`, to show the new state.
 
-Idempotent. Before 1.2.0 GA this returned `200` with the updated profile; it was changed to `204` to match the other 1.2 revoke endpoints (#2005).
+Idempotent.
 
 ### `POST /api/v1/auth/me/notices/{key}/dismiss/`
 
@@ -1268,7 +1268,7 @@ List the sign-in providers the caller has connected. One row per provider config
 - **`email`:** `null` when not connected. Always present.
 - **`connected_at`:**
     - `null` when not connected. Always present.
-    - *Changed in 1.2: previously omitted on a disconnected row; the schema now documents both `email` and `connected_at` as always present and nullable.*
+    - *Changed in 1.2: both `email` and `connected_at` are always present and nullable.*
 
 Connecting is a browser round trip through the provider. The web app starts it with [`POST /api/v1/auth/me/connected-accounts/{provider}/connect/`](#connected-accounts-connect) (1.3) and then navigates to the provider URL it returns.
 
@@ -1546,7 +1546,6 @@ When `registration_mode` is `"open"`, no invite token is required.
 **Yes, but:**
 
 - **`email`:**
-    - Releases before 1.2 only refused an address another account had verified.
     - A username is auto-derived from the email address. An optional `username` field is also accepted; it can't be another active account's email.
 
 ```json
@@ -1576,7 +1575,7 @@ What a registration for an address that another account already uses gets depend
 - **`mandatory`** — the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent."}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
     - No account is created and the existing account is left unchanged.
     - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password.
-    - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form. Earlier releases answered `400` here.
+    - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
 - **`optional`** or **`none`** (the default is `optional`) — `400 Bad Request` with `{"email": ["User is already registered with this e-mail address."]}`, as before. In these modes a new registration is signed in immediately and receives a token, which a registration that creates no account cannot match, so the existing response is kept.
 
 "In use" means another active account's email, an address another account has verified, or another account's username, compared ignoring case. Registration is rate-limited per IP address (`register` scope, 10 requests per minute) in every mode. To make registration answer every address the same way, set `EMAIL_VERIFICATION=mandatory` (see [Configuration](../administration/configuration.md)).

@@ -643,7 +643,7 @@ Paginated list of all accounts on the instance. Site admin only.
 
 **Yes, but:**
 
-- **`search`:** a value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3*; it was a `500` on PostgreSQL).
+- **`search`:** a value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3*).
 - **`status`:**
     - `all` is also used when the param is absent or empty.
     - `active` means `is_active` is `true`; `deactivated` means `is_active` is `false`; `admins` means `is_site_admin` is `true`, active or not.
@@ -797,8 +797,6 @@ Clearing access flags:
 - Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer. Links where they are still a group admin by membership are kept.
 - Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event.
 
-Previously those board and group links stayed active in the database and in the admin link lists, though they were already refused at preview and join.
-
 > **Added in 1.2**
 
 Clearing `is_site_admin` revokes the user's unused site invite links. Site invite links create accounts only while their creator is an active site admin (see [`GET /api/v1/admin/invite-links/`](#get-apiv1admininvite-links)).
@@ -934,7 +932,7 @@ Invite links allow new users to self-register when the instance is in `invite_on
 List the instance's invite links, newest first: every pending link, plus the 50
 most recent revoked, used or expired ones.
 
-- *(1.3+)* Before 1.3 every link ever created was returned. Older past links are not deleted; they are only left out of this list.
+- *(1.3+)* Older past links are not deleted; they are only left out of this list.
 - The response is still a bare array, not a paginated object.
 - *(1.3+)* The `X-Total-Count` response header gives the number of
 links including the ones left out, and `X-Truncated` is `true` when older past

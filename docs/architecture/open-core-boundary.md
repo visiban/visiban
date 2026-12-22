@@ -39,7 +39,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | MCP server (AI agent tool/resource access) | OSS | Core team-automation surface for a small team's own AI agents | #511 |
 | System-wide compliance audit log | Enterprise | Compliance tooling; card-level history in OSS is sufficient for small teams | #350→enterprise |
 | Hard WIP enforcement | OSS | Core Kanban mechanism; soft-only enforcement does not work | #344 |
-| Outgoing webhooks (per-board, signed, best-effort) | OSS (implemented in #863, 1.3; off by default behind `WEBHOOKS_ENABLED`) | Minimum integration surface for a team tool | #863 |
+| Outgoing webhooks (per-board, signed, best-effort) | OSS (implemented in 1.3; off by default behind `WEBHOOKS_ENABLED`) | Minimum integration surface for a team tool | #863 |
 | Webhook operations layer (guaranteed delivery, delivery log + replay, account-wide subscriptions, delivery audit) | Enterprise | Reliability and support tooling for hosted and large operators; basic webhooks work without it | enterprise #44 |
 | Saved filters per user per board | OSS | Basic productivity feature for boards with many swimlanes | #343 |
 | Movement history search + filter view | OSS | Teams need to query their own audit trail | #342 |
@@ -103,7 +103,7 @@ Enterprise is what is left: features that people will not build and maintain the
 - **Outgoing webhooks:** delivered from the change feed with no task queue. Reversed from Enterprise on 2026-04-15.
 - **Cross-period comparison, scheduled reports and extension panels:** see [Analytics (split)](#analytics-split).
 - **Forecasting across a set of boards:** ruled 2026-11-21. See [Analytics (split)](#analytics-split).
-- **Auto PR-to-card link:** superseded #352 Phase 2 once outgoing webhooks stopped being Enterprise. The auto-transition-on-merge slice still needs an enterprise-check before build.
+- **Auto PR-to-card link:** superseded Phase 2 of the GitHub/GitLab integration once outgoing webhooks stopped being Enterprise. The auto-transition-on-merge slice still needs an enterprise-check before build.
 - **External channel delivery:** reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss).
 - **Automation rules:** reversed from Enterprise on 2026-12-20. See [Automation rules (split)](#automation-rules-split).
 - **Automation operations layer:** OSS automation works without it. See [Automation rules (split)](#automation-rules-split).
@@ -209,7 +209,7 @@ The audit log is split across OSS and enterprise by scope:
 
 Two further OSS tables each record a *fixed, enumerable* set of privileged actions. Each is narrow to one feature, not a general-purpose audit product:
 
-- **`AdminActionLog`** (#1126) records instance-wide admin control-plane actions:
+- **`AdminActionLog`** records instance-wide admin control-plane actions:
     - Maintenance mode enabled or disabled, and the maintenance notice changed.
     - Registration mode changed, uploads enabled or disabled, and email settings changes.
     - Password events: set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands (source `cli`).
@@ -220,7 +220,7 @@ Two further OSS tables each record a *fixed, enumerable* set of privileged actio
     - *(1.3+)* It also records changes to the docs address for the in-app help links (#2604).
     - *(1.3+)* It also records account deactivation and reactivation, and the creation and revocation of site invite links (#1129). Board and group invite links are board and group lifecycle, not instance control plane, and are not recorded.
     - *(1.3+)* It also records a site admin revoking another user's legacy (pre-1.2, unscoped) personal access token from the Legacy tokens tab (#3045, part of the #1571 sunset). The row names the token by id and display prefix and its owner by id and username, never the token value or hash. A user revoking their own token is not recorded.
-- **`BoardExportLog`** (#842) records successful board exports for a single board: actor, role held at export time, export format, row count, and timestamp.
+- **`BoardExportLog`** records successful board exports for a single board: actor, role held at export time, export format, row count, and timestamp.
     - Since 1.3 it also records a CSV download that is interrupted partway, with the board's card count as the row count.
     - It is read-only via `GET /api/v1/boards/{id}/export-history/`, restricted to board admins (and site admins).
     - `AdminActionLog` reuses this table's shape, lifted to instance scope (see its docstring).
@@ -299,7 +299,7 @@ Scheduled, branded delivery reports (CSV/PDF, formatted for client or QBR presen
 
 ### Analytics (split)
 
-**Decision (#1750, 2026-11-02).** All four flow charts planned in #448 are OSS, along with the CFD bottleneck highlight:
+**Decision (#1750, 2026-11-02).** All four flow charts are OSS, along with the CFD bottleneck highlight:
 
 - Cycle time
 - Throughput (including the weekly run chart)
@@ -344,7 +344,7 @@ Enterprise keeps three things: cross-period comparison, scheduled analytics repo
 - If Enterprise later needs to override sampling, add one hook list in `boards/hooks.py` with an OSS call site.
 - Percentile output (p50, p85, p95), seed determinism and reuse of the existing analytics windows are part of the OSS contract, so that Enterprise results stay comparable with OSS ones.
 
-**Supersedes.** #865 calls "predictive lead time" part of the deeper slicing that "is enterprise territory"; this ruling replaces that for single-board and card-scoped forecasting. That line predates the analytics split, and #865's notes hold no separate ruling.
+**Supersedes.** #865 calls "predictive lead time" part of the deeper slicing that "is enterprise territory"; this ruling replaces that for single-board and card-scoped forecasting. That line predates the analytics split, and the issue's notes hold no separate ruling.
 
 Per-assignee throughput and SLA tracking are unaffected. *Note (2026-12-21):* SLA tracking has since been split; see [Build, maintain and pay](#build-maintain-and-pay). The [flow metric definitions](../adr/0014-flow-metric-definitions.md) apply wherever the flow charts and forecasts ship.
 
@@ -472,11 +472,11 @@ The feature doc's ["Upgrade path to enterprise"](../features/mcp-server.md#upgra
 
 | Extension point | Required by | Status |
 |---|---|---|
-| Analytics admission (`boards.services.analytics_admission.analytics_slot`) and the default movement budget on `flow_metrics.load_*` | Any enterprise analytics computed from `flow_metrics.load_*` (cross-period comparison, scheduled reports, set-of-boards forecasting), #2428 | ✅ Implemented in 1.3, **stable** |
-| Card-detail extension sections (`boards.hooks.CARD_DETAIL_EXTENSIONS`) | Typed records an extension attaches to a card (an opportunity, a contract, an initiative's budget), #2212, epic #2206 | ✅ Implemented in 1.3, **experimental** |
-| Parent-item naming (`Board.parent_name_singular`, `Board.parent_name_plural`) | What a parent-tier board calls its cards, #2212 | ✅ Implemented in 1.3, **stable** |
-| Enterprise URL extension point (`enterprise.urls.enterprise_urlpatterns`) | All enterprise URL registrations | ✅ Implemented in `visiban/urls.py` (#715) |
-| Enterprise settings include (`enterprise.settings.*`) | All enterprise settings overrides | ✅ Implemented in `visiban/settings.py` (#716) |
+| Analytics admission (`boards.services.analytics_admission.analytics_slot`) and the default movement budget on `flow_metrics.load_*` | Any enterprise analytics computed from `flow_metrics.load_*` (cross-period comparison, scheduled reports, set-of-boards forecasting) | ✅ Implemented in 1.3, **stable** |
+| Card-detail extension sections (`boards.hooks.CARD_DETAIL_EXTENSIONS`) | Typed records an extension attaches to a card (an opportunity, a contract, an initiative's budget) | ✅ Implemented in 1.3, **experimental** |
+| Parent-item naming (`Board.parent_name_singular`, `Board.parent_name_plural`) | What a parent-tier board calls its cards | ✅ Implemented in 1.3, **stable** |
+| Enterprise URL extension point (`enterprise.urls.enterprise_urlpatterns`) | All enterprise URL registrations | ✅ Implemented in `visiban/urls.py` |
+| Enterprise settings include (`enterprise.settings.*`) | All enterprise settings overrides | ✅ Implemented in `visiban/settings.py` |
 | `extension_urlpatterns` module attribute (`visiban/urls.py`) | Pending-action gate: tells an extension's own routes from OSS routes (`visiban.middleware.oss_gated_view_names`, `accounts.E007`) | ✅ Implemented, **stable (1.0+ compatibility rules)** |
 | `PENDING_ACTION_EXTRA_GATED_PREFIXES` setting (`visiban/settings.py`) | Extension packages that mount their own session-based HTML pages (for example `/sso/`) | ✅ Implemented, **stable** |
 | `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` setting (`visiban/settings.py`) | Extension views a user with a pending forced change must still reach (for example an SSO callback) | ✅ Implemented, **stable** |
@@ -491,21 +491,21 @@ The feature doc's ["Upgrade path to enterprise"](../features/mcp-server.md#upgra
 | `CARD_MUTATION_HOOKS` list (`boards/hooks.py`) | Automation rules (#463, enterprise #69) and any in-process reaction to card create/update/move/delete/archive/restore | ✅ Implemented — `boards/hooks.py`, fired on commit from `boards/services/cards.py` (handler exceptions are logged and swallowed; handlers cannot veto or roll back the write); pinned by `boards/tests/test_card_mutation_hooks.py` |
 | Board change feed (`GET /api/v1/boards/{id}/events/`) | OSS webhooks (#863), Enterprise webhook operations (enterprise #44), any out-of-process consumer | ✅ Implemented — #1114, contract in [`docs/api/events.md`](../api/events.md) |
 | `BOARD_EVENT_HOOKS` list (`boards/hooks.py`) | Enterprise webhook operations (enterprise #44) — wake signal for a queue-backed dispatcher | ✅ Implemented, **stable for 1.x, append-only** |
-| `boards.services.feed.feed_queryset` / `serialize_feed_rows` | Any reader of the change feed outside the REST view: the OSS webhook dispatcher, enterprise #44 | ✅ Implemented (#863) |
+| `boards.services.feed.feed_queryset` / `serialize_feed_rows` | Any reader of the change feed outside the REST view: the OSS webhook dispatcher, the Enterprise webhook operations layer | ✅ Implemented |
 | `webhooks.E001`–`E002` system checks (`webhooks/checks.py`) | Startup guard rails for outbound webhooks | ✅ Implemented, **stable IDs** |
 | `VISIBAN_AUTOMATION_BACKEND` setting (superseded) | — | Superseded, will not be built: automation uses `CARD_MUTATION_HOOKS` and the change feed (#3263) |
-| `MOVEMENT_EXPORT_BACKENDS` list (`boards/hooks.py`) | Enterprise delivery report export (#342 enterprise) | ✅ Implemented in `boards/hooks.py` |
-| `ANALYTICS_EXTENSIONS` list (`boards/hooks.py`) | Enterprise analytics panels (#1750) | ✅ Implemented in `boards/hooks.py` |
+| `MOVEMENT_EXPORT_BACKENDS` list (`boards/hooks.py`) | Enterprise delivery report export | ✅ Implemented in `boards/hooks.py` |
+| `ANALYTICS_EXTENSIONS` list (`boards/hooks.py`) | Enterprise analytics panels | ✅ Implemented in `boards/hooks.py` |
 | `TEMPLATE_PROVIDERS` list (`boards/hooks.py`) | External board-template registration by installed packages (#1115; tracked further in #504) | ✅ Implemented — `boards/hooks.py` + `boards/template_sync.py`, synced via `post_migrate` in `BoardsConfig.ready()` |
 | `CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **card** values (#371) | ✅ Implemented — `boards/hooks.py`, applied at the serializer boundary |
-| `SWIMLANE_CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **swimlane row** values (#1140) | ✅ Implemented in `boards/hooks.py`, applied at the serializer boundary |
-| `custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **card** values (#371) | ✅ Implemented in `boards/signals.py` |
-| `swimlane_custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **swimlane row** values (#1140) | ✅ Implemented in `boards/signals.py` |
+| `SWIMLANE_CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **swimlane row** values | ✅ Implemented in `boards/hooks.py`, applied at the serializer boundary |
+| `custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **card** values | ✅ Implemented in `boards/signals.py` |
+| `swimlane_custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **swimlane row** values | ✅ Implemented in `boards/signals.py` |
 | `post_notification_created` signal (`boards/signals.py`) | Enterprise channel delivery (enterprise #34) | ✅ Implemented in `boards/signals.py` |
-| `GROUP_MOVE_GUARDS` list (`groups/hooks.py`) | Enterprise directory sync (SCIM, enterprise #714): refuse moving a directory-managed group | ✅ Implemented in 1.3 (#3036), **stable (1.0+ rules)** |
-| `GROUP_MANAGED_BY_PROVIDERS` list (`groups/hooks.py`) | Enterprise directory sync: the read-only `managed_by` label on a group | ✅ Implemented in 1.3 (#3036), **stable (1.0+ rules)** |
-| `group_moved` signal (`groups/signals.py`) | Enterprise directory sync and audit | ✅ Implemented in 1.3 (#3036), **stable (1.0+ rules)** |
-| `group_member_role_changed` signal (`groups/signals.py`) | Enterprise directory sync | ✅ Implemented in 1.3 (#3036), **stable (1.0+ rules)** |
+| `GROUP_MOVE_GUARDS` list (`groups/hooks.py`) | Enterprise directory sync (SCIM): refuse moving a directory-managed group | ✅ Implemented in 1.3, **stable (1.0+ rules)** |
+| `GROUP_MANAGED_BY_PROVIDERS` list (`groups/hooks.py`) | Enterprise directory sync: the read-only `managed_by` label on a group | ✅ Implemented in 1.3, **stable (1.0+ rules)** |
+| `group_moved` signal (`groups/signals.py`) | Enterprise directory sync and audit | ✅ Implemented in 1.3, **stable (1.0+ rules)** |
+| `group_member_role_changed` signal (`groups/signals.py`) | Enterprise directory sync | ✅ Implemented in 1.3, **stable (1.0+ rules)** |
 | `BaseSnapshotStorage` / `SNAPSHOT_STORAGE_BACKEND` | Enterprise S3 snapshots (enterprise #37) | Not yet implemented |
 | `post_reminder_due` signal | Enterprise reminder delivery (enterprise #35) | Not yet implemented |
 

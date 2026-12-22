@@ -76,7 +76,7 @@ Use this as a **readiness probe**. Traffic should not be routed to the instance 
 !!! warning "Deprecated *(1.3+)*: the `errors` object"
     The `errors` object is deprecated. It is still returned, with its `db` key, on every `503` for all of 1.x, but it names the backing services to anonymous callers, so it is planned for removal in 2.0.
 
-    After that the not-ready body is `{"status": "error"}` only. The `redis` key no longer appears from 1.3, because a Valkey failure no longer fails readiness (see above).
+    After that the not-ready body is `{"status": "error"}` only. Since 1.3 there is no `redis` key, because a Valkey failure does not fail readiness (see above).
 
     Decide readiness from the HTTP status code (`200` or `503`), or from `status`. The Helm probes, the Helm test hook, and the deploy drills already read only those.
 

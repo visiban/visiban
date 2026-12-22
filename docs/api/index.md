@@ -58,7 +58,7 @@ Token-authenticated clients â€” native, CLI, or a front end on another origin â€
     - Since 1.2, it can also arrive mid-stream on an open connection, when access is lost, when the account has a pending password or username change, or when the connection's credential is revoked.
     - A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
 - **`4503`:** the server could not complete its mid-stream access re-check, for example during a database outage. It is not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked separately). See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
-- **`1011`:** sent when the server fails unexpectedly after the handshake. In 1.2 a failed mid-stream access re-check also arrived as `1011`; since 1.3 it closes with `4503`.
+- **`1011`:** sent when the server fails unexpectedly after the handshake. Since 1.3 a failed mid-stream access re-check closes with `4503` instead.
 
 ### Message envelope
 
@@ -159,13 +159,13 @@ A body that cannot be parsed answers `400 Bad Request` with `{"detail": "..."}` 
 - more than 1000 fields
 - for a `multipart/form-data` body, more than 2.5 MB of non-file form data
 
-These are Django's `DATA_UPLOAD_MAX_NUMBER_FILES`, `DATA_UPLOAD_MAX_NUMBER_FIELDS` and `DATA_UPLOAD_MAX_MEMORY_SIZE` defaults. The `detail` names the limit, for example `"Multipart form parse error - The number of files exceeded settings.DATA_UPLOAD_MAX_NUMBER_FILES."`. Before 1.3 these answered an HTML error page.
+These are Django's `DATA_UPLOAD_MAX_NUMBER_FILES`, `DATA_UPLOAD_MAX_NUMBER_FIELDS` and `DATA_UPLOAD_MAX_MEMORY_SIZE` defaults. The `detail` names the limit, for example `"Multipart form parse error - The number of files exceeded settings.DATA_UPLOAD_MAX_NUMBER_FILES."`.
 
 *(Changed in 1.3)* The same JSON `400` covers a JSON or urlencoded body over 2.5 MB in total and a request whose query string has more than 1000 parameters. Any operation can answer that `400`, so the [OpenAPI schema](openapi.md) documents a `400` on every operation.
 
 *(Changed in 1.3)* A body over the reverse proxy's limit (35 MB in the bundled Compose nginx; the Helm chart derives it from the upload and import size caps) is refused by the proxy, which answers its own `413`, before it reaches the API.
 
-A `multipart/form-data` part whose RFC 2231 `filename*` names a codec Python cannot decode text with (`hex`, `base64`) is a `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}`; it used to be a `500` (Django 5.2.19 and later decode or ignore such a codec themselves).
+A `multipart/form-data` part whose RFC 2231 `filename*` names a codec Python cannot decode text with (`hex`, `base64`) is a `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}` (Django 5.2.19 and later decode or ignore such a codec themselves).
 
 ### Rate limits
 
@@ -322,7 +322,7 @@ Which requests get the `503`:
 - An API token request that also sends the session cookie gets the `503`, because the session is checked before the API token.
 - The browser pages under `/accounts/` and `/admin/` answer the same JSON `503`.
 
-A page of the web app loaded during the outage keeps retrying until the cache answers; it does not fall back to the sign-in page. Before 1.3 such a request answered `401` and deleted the session cookie, which signed the web app user out until they signed in again.
+A page of the web app loaded during the outage keeps retrying until the cache answers; it does not fall back to the sign-in page.
 
 ### Analytics refusals (`analytics_busy`, `analytics_timeout`, `analytics_too_large`)
 

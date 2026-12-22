@@ -127,7 +127,6 @@ Finding the card UID: a deleted card's UID is shown in the Django admin's **Card
     - Its rows hold block reasons and resolutions, earlier titles, custom field values, and checklist item text.
     - With `--include-live-cards` a live card's activity rows are erased as well, so its [timeline](../api/cards.md#timeline) loses them.
     - The action-log entry counts them in `deleted_activity_count`.
-    - In 1.2 the command did not touch activity rows, which were deleted with their card.
 
     Comments are still deleted with their card, so there is nothing of theirs to purge.
 

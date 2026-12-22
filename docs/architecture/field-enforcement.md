@@ -34,23 +34,23 @@ These fields are why this page exists. Each gap and scaffold has a tracking issu
 
 | Field | Class | What it promises | What actually happens | Tracking |
 |---|---|---|---|---|
-| `Column.wip_limit` | Binding (import exempt by design) | At most N active cards in the column | Checked on every API card write path that adds an active card to the column | — (by design, #1428) |
-| `Column.weight_limit` | Binding (import exempt by design) | Column weight stays within budget | Same paths as `wip_limit`, plus raising a card's `weight` | — (by design, #1428) |
-| `Column.policy` | Advisory (by design) | Entry criteria and a definition of done for the column | Stored, validated (shape only) and shown, never enforced | — (by design, #1101) |
-| `Column.entry_enforcement` | Binding (import exempt by design) | How the column's [entry requirements](../features/entry-requirements.md) are enforced | `warn` (default), `block` or `hard` | — (by design, #1923) |
-| `Swimlane.wip_limit` | Binding (import exempt by design) | At most N active cards in the swimlane's counted columns | Checked on every API card write path that adds a card to the counted columns from outside them | — (by design, #1150) |
-| `Swimlane.weight_limit` | Binding (import exempt by design) | The swimlane's counted weight stays within budget | Same paths as `Swimlane.wip_limit`, plus raising a card's `weight` | — (by design, #1150) |
+| `Column.wip_limit` | Binding (import exempt by design) | At most N active cards in the column | Checked on every API card write path that adds an active card to the column | — (by design) |
+| `Column.weight_limit` | Binding (import exempt by design) | Column weight stays within budget | Same paths as `wip_limit`, plus raising a card's `weight` | — (by design) |
+| `Column.policy` | Advisory (by design) | Entry criteria and a definition of done for the column | Stored, validated (shape only) and shown, never enforced | — (by design) |
+| `Column.entry_enforcement` | Binding (import exempt by design) | How the column's [entry requirements](../features/entry-requirements.md) are enforced | `warn` (default), `block` or `hard` | — (by design) |
+| `Swimlane.wip_limit` | Binding (import exempt by design) | At most N active cards in the swimlane's counted columns | Checked on every API card write path that adds a card to the counted columns from outside them | — (by design) |
+| `Swimlane.weight_limit` | Binding (import exempt by design) | The swimlane's counted weight stays within budget | Same paths as `Swimlane.wip_limit`, plus raising a card's `weight` | — (by design) |
 | `Swimlane.limit_enforcement` | Binding | How the swimlane's own limits are enforced | `block` (admin override, or the card's assignee when enabled), `hard` (no override for the WIP limit), or `null` to inherit the board's three flags, as a column does | — (#1150) |
-| `Swimlane.limit_column_ids` | Binding | Which columns count toward the swimlane's limits | Column ids of the board, or `null` | — (#1150) |
+| `Swimlane.limit_column_ids` | Binding | Which columns count toward the swimlane's limits | Column ids of the board, or `null` | — |
 | `Board.enforce_wip_limits` | Binding (import exempt by design) | Over-limit placement returns 409 | Applies to move, create, restore, and the Django admin; board admins (or the card's assignee, when enabled) can override with `?force=true` (no override in the Django admin) | — (by design, #1428) |
-| `Board.enforce_wip_hard` | Binding (import exempt by design) | No role can exceed a WIP limit | No role can move, create, or restore a card past it | — (by design, #1428) |
-| `Board.enforce_weight_limits` | Binding (import exempt by design) | Over-budget placement returns 409 | Applies to move, create, restore, weight increases via PATCH, and the Django admin | — (by design, #1428) |
-| `Board.allow_assignee_override` | Binding | A card's assignee may force past a Block limit | Default off, board-admin-only to change | — (#1923) |
-| `Board.allowed_priorities` | Scaffold, deprecated (#1429) | Cards on this board use only the listed priorities | **Deprecated:** kept only for API compatibility | #1429 |
+| `Board.enforce_wip_hard` | Binding (import exempt by design) | No role can exceed a WIP limit | No role can move, create, or restore a card past it | — (by design) |
+| `Board.enforce_weight_limits` | Binding (import exempt by design) | Over-budget placement returns 409 | Applies to move, create, restore, weight increases via PATCH, and the Django admin | — (by design) |
+| `Board.allow_assignee_override` | Binding | A card's assignee may force past a Block limit | Default off, board-admin-only to change | — |
+| `Board.allowed_priorities` | Scaffold, deprecated | Cards on this board use only the listed priorities | **Deprecated:** kept only for API compatibility | — (deprecated) |
 | `Group.allowed_priorities` | Advisory, deprecated (#1429) | Restricts priorities on the group's boards | Copied onto `Board.allowed_priorities` when a board is created through `POST /groups/{id}/boards/`, where it is itself a scaffold | #1429 |
-| `Group.default_board_member_role` | Scaffold, deprecated (#1430) | Role group members get on new boards | **Deprecated:** kept only for API compatibility | #1430 |
-| `CustomFieldDefinition.is_required` | Scaffold, deprecated (#1433) | A card must have a value | **Deprecated:** kept only for API compatibility | #1433 |
-| `SwimlaneCustomFieldDefinition.is_required` | Scaffold, deprecated (#1433) | A swimlane must have a value | **Deprecated:** kept only for API compatibility | #1433 |
+| `Group.default_board_member_role` | Scaffold, deprecated | Role group members get on new boards | **Deprecated:** kept only for API compatibility | — (deprecated) |
+| `CustomFieldDefinition.is_required` | Scaffold, deprecated | A card must have a value | **Deprecated:** kept only for API compatibility | — (deprecated) |
+| `SwimlaneCustomFieldDefinition.is_required` | Scaffold, deprecated | A swimlane must have a value | **Deprecated:** kept only for API compatibility | — (deprecated) |
 | `Card.version` | Binding (opt-in, move only) | Optimistic concurrency guard | Checked only when a client sends it back as `version` on the move endpoint | — |
 
 **Yes, but:**

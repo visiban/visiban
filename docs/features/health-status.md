@@ -138,7 +138,7 @@ A board admin can also give a single swimlane its own status. On a board with on
 - **Where it shows:** beside the lane's name in its header band. On a collapsed lane only the shape shows, next to the name; the word is still read out by screen readers. A lane with no status shows nothing to anyone who is not a board admin.
 - **It is independent of the board's own status:** a lane's status never comes from the board's, and a status set by hand on the board never changes a lane.
     - A lane with no status means just that, *no status*: unlike a board, whose empty status means "inherit from the group above", a lane never inherits, so its pill is never dashed.
-    - On a board with [automatic health status](#auto-health) on, the board's *calculated* status is the worst of its lanes' statuses (before 1.3 GA a lane never rolled up to the board; that changed for auto boards only).
+    - On a board with [automatic health status](#auto-health) on, the board's *calculated* status is the worst of its lanes' statuses.
 - **Who sees it:** everyone who can see the board, and a change reaches everyone with the board open at once. A public share link does not show lane status.
 - **Export and import:** a board's JSON export carries each lane's status, and importing the file restores it.
 - **Note, confirm and history (1.3):** like a board, a lane's status editor has an optional **Note**, **Confirm status** (keep the same status and restart its review clock) and **History**, which answers "when did Acme go red, and who said so".

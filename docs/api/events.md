@@ -43,7 +43,7 @@ The feed completes the [WebSocket API](websockets.md) rather than replacing it. 
    the WebSocket, fetch `/full/`, and apply the frames you buffered meanwhile.
 2. Keep a feed cursor: the last row `id` your most recent feed read returned (equal to `next_cursor` when the page has one). After an empty page, keep the `after` you sent.
 
-    Do **not** use a frame's `event_id` as the cursor. Frames from two concurrent writes can arrive out of `event_id` order, so the last frame's `event_id` can be past an event that was still committing when the socket dropped (see [Event coverage](#event-coverage); decided in [#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
+    Do **not** use a frame's `event_id` as the cursor. Frames from two concurrent writes can arrive out of `event_id` order, so the last frame's `event_id` can be past an event that was still committing when the socket dropped (see [Event coverage](#event-coverage)).
 
     A client that stays connected must also read the feed periodically to move that cursor forward, and drop the applied frame ids at or below it. Otherwise it keeps every applied id since bootstrap, and past the retention window its next feed read is a needless `410` and full re-sync.
 3. When the socket drops and reconnects, resync with a feed read: `GET /api/v1/boards/{id}/events/?after=<your feed cursor>`. The feed never hands out a cursor past an event whose transaction is still open, so a late-committing lower id is delayed, never skipped.
@@ -305,8 +305,7 @@ Two consequences worth knowing:
     Resume from the feed's own cursor only (the last row `id` your feed read
     returned, equal to `next_cursor` when a page has one; after an empty page
     keep the `after` you sent) and skip ids you have already applied. Frames do
-    not carry a horizon-safe cursor and the frame schema is unchanged by design
-    ([#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
+    not carry a horizon-safe cursor and the frame schema is unchanged by design.
 - **A container delete is one delete event.** Deleting a column, swimlane, or
   board deletes its cards too, and the feed records only the `column.deleted`,
   `swimlane.deleted`, or `board.deleted` row, with no `card.deleted` row per

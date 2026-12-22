@@ -24,7 +24,7 @@ The popover closes on **Escape**, on a click outside it, or when keyboard focus 
 
 If you can no longer open a notification's board, the notification leaves the bell. This also covers a notification email whose link now opens a board you cannot reach.
 
-- Notifications on a board you were removed from are marked read the next time you open the bell (since 1.3), so they stay read even if you are added back to the board; before 1.3 they reappeared.
+- Notifications on a board you were removed from are marked read the next time you open the bell (since 1.3), so they stay read even if you are added back to the board.
 - Notifications on a deleted board are removed with it.
 
 !!! note "Notification limit"
@@ -127,8 +127,8 @@ Pass `--days N` to widen the window. `Card.due_date` is a date, not a timestamp,
 - An assignee who has since lost access to the board is skipped. The assignee field is not cleared when a member is removed, and card titles are board content.
 
 !!! note "Added in 1.2"
-    The due-date notification is new in 1.2. Earlier releases described it
-    and shipped the preference toggle, but nothing ever created the notification.
+    The due-date notification is new in 1.2. On an
+    older release the preference toggle is there but has no effect.
 
 ## Card moved notifications
 
@@ -171,11 +171,11 @@ The notice carries a count only (`action_type` `needs_reassignment`, no card), a
 
 ## Staleness notifications
 
-Cards that have been in their current column longer than that column's stale threshold are **stale** (before 1.3 it was any card with no movement for the board's number of days).
+Cards that have been in their current column longer than that column's stale threshold are **stale** (*changed in 1.3*).
 
 The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
 
-The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+; before 1.3 it read "hasn't moved in N days")*.
+The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+)*.
 
 - N counts from when the card entered its current column (or, for a card released from planned, from its release if that is later).
 - Each column's own stale threshold decides when a card is stale; a never-stale column sends none.
@@ -187,7 +187,7 @@ Each board has a `staleness_threshold_days` setting (default: **7 days**), and a
 
 A card is stale when its time in its current column is longer than that column's threshold (the board's when the column sets none); a [waiting](blocked-cards.md#waiting-until) card is left out until its date unless an active blocking relation blocks it.
 
-That time counts from when the card entered the column (or, for a card released from planned, from its release if that is later), else from its last movement, else from its creation. Before 1.3 it counted from the last movement of any kind, so a swimlane move reset it.
+That time counts from when the card entered the column (or, for a card released from planned, from its release if that is later), else from its last movement, else from its creation.
 
 ### Stale card indicator
 

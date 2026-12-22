@@ -349,7 +349,7 @@ The page asks for at most 300 cards per list, so a board with thousands of cards
 What is drawn:
 
 - **Cumulative flow days.** On a board with many columns over a long range, the chart may draw fewer days than the range holds, always including the first and last, and says so under the chart ("Showing 30 of 366 days"); every figure beside it is computed from all days.
-- **Heatmap swimlanes.** The [dwell time heatmap](#dwell-time-heatmap) shows at most 300 swimlanes, so its size no longer grows with the number of swimlanes. It keeps the swimlanes with the most stalled cards, then the most red and yellow cells, in board order, and says so above the table ("Showing 300 of 1,000 swimlanes, by most stalled cards and hot cells"). Pick a swimlane in the filter bar to see any other one; **Export CSV** still writes every swimlane.
+- **Heatmap swimlanes.** The [dwell time heatmap](#dwell-time-heatmap) shows at most 300 swimlanes, so its size does not grow with the number of swimlanes. It keeps the swimlanes with the most stalled cards, then the most red and yellow cells, in board order, and says so above the table ("Showing 300 of 1,000 swimlanes, by most stalled cards and hot cells"). Pick a swimlane in the filter bar to see any other one; **Export CSV** still writes every swimlane.
 - **Sub-column medians.** When the board has split columns, they are kept for only the 100 swimlanes with the most stalled cards and hot cells, and a note above the table says so; Export CSV refetches the full set, so it includes every median.
 - **Dots.** Cycle time plots a sample of 300 dots and WIP aging a sample of 170 (the per-card work and wait split would otherwise push the Overview past 1 MiB on a board with long card titles), always including the longest cycle times and the oldest work, and say so under the chart ("Showing 300 of 2,430 cards, the longest always included"); their table view lists the same sample.
 - **Drawers.** A week's drawer lists its first 300 cards (fewer on a board with very long text, see below) and names how many more there are; a cumulative-flow day's drawer does the same for each column. Both show 20 cards at a time with **Show N more**; and a column drawer names the aged cards the sample left out.
@@ -587,7 +587,7 @@ The file includes:
 - <span class="vb-version" title="Added in 1.3">1.3+</span> for each column split into sub-columns, two more columns, "(Build, work days)" and "(Build, wait days)", the mean work and wait time from the Table view; they come after every other column, so a script that reads the file by position keeps working
 - after those, one column per sub-column, "(Build, Doing, median days)", the Table view's [per-sub-column medians](flow-metrics.md#work-and-wait), empty where the median is withheld; a board with no sub-columns gets the same file as before
 
-The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview no longer waits for it. Names in the export are quoted where needed, and leading `=`, `+`, `-` and `@` characters are removed, the same as the board CSV export.
+The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview does not wait for it. Names in the export are quoted where needed, and leading `=`, `+`, `-` and `@` characters are removed, the same as the board CSV export.
 
 ### API reference
 

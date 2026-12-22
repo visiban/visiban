@@ -306,7 +306,7 @@ A change is accepted only when, in this order:
 1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is an admin of one of its current ancestor groups, or has access to all content.
 
     - An admin of the group itself cannot change its parent, and *(1.3+)* neither can its owner without one of those.
-    - A top-level group has no ancestors, so *(1.3+)* an admin of the group itself (or a user with access to all content) can move it under another group; before 1.3 only its owner could.
+    - A top-level group has no ancestors, so *(1.3+)* an admin of the group itself (or a user with access to all content) can move it under another group.
 2. **Admin of the new parent** — when moving under another group: the caller is also an admin of the new parent group (directly or through one of its ancestors), the same check `POST /api/v1/groups/` applies to a new subgroup.
 3. **Structure** — the new parent is not the group itself or one of its subgroups, and the resulting tree is at most 6 levels deep, counting the moved group's own subgroups.
 
@@ -777,8 +777,6 @@ After the delete commits:
 - `group.deleted` is sent on the group's channel and on each ancestor's channel (parent and higher).
 - `group.deleted` is also sent on each deleted subgroup's own channel with that subgroup's `id`.
 - Each of those boards receives `board.updated` on its [board channel](websockets.md#board-channel) with `group`, `group_name` and `group_detail` cleared, recorded in its change feed.
-
-Before 1.3 only the group's own and its direct parent's `group.deleted` were sent, so open subgroup pages and board pages kept their old group until reloaded.
 
 ---
 

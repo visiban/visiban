@@ -145,7 +145,7 @@ Get board summary. Response includes:
 - **`group_detail`:** the `GroupBrief` shape is `{ id, name, parent, parent_name, ancestors }`. `parent` is the parent group FK ID (or `null`), and `ancestors` is a root-first `[{ id, name }]` chain.
 - **`member_count`:**
     - Reported as the true total for every viewer, including non-owner members, on list, retrieve and the `board.created` / `board.updated` payloads. `card_count` and `archived_card_count` are likewise true totals for every viewer.
-    - *changed in 1.2.* Before 1.2, a direct member who was not the owner saw `1` on `GET /api/v1/boards/`.
+    - *Changed in 1.2* for a direct member who is not the owner, on `GET /api/v1/boards/`.
 - **`archived_card_count`:**
     - Reported separately because `card_count` excludes archived cards, yet `DELETE /api/v1/boards/{id}/` deletes them too. Clients that confirm a board delete should treat `card_count + archived_card_count` as the number of cards at stake.
     - Also present on `GET /api/v1/boards/`, `GET /api/v1/groups/{id}/boards/`, and `/full/`.
@@ -237,7 +237,7 @@ Get board summary. Response includes:
     - A lane with at least 1 flagged card computes `at_risk`; with at least this many, `off_track`; otherwise `on_track`; with no open cards, `null`. This meaning is fixed from 1.3; a different rule would be a new field.
 - **`computed_health_status`:** the worst of the board's lanes' effective statuses (a lane's pin, else its computed value; lanes with none are ignored). It is readable while the board's own pin (`health_status`) overrides it. `null` when auto health is off, never computed, or no lane has a status.
 - **`health_computed_at`:** `null` means never computed (auto off, or the scheduled job has not run: see [scheduled jobs](../administration/scheduled-jobs.md)).
-- **`health_computed_counts`:** `null` when never computed. Home no longer reads it for its stale and blocked counts; it uses the live [`GET /api/v1/boards/attention-counts/`](#get-apiv1boardsattention-counts) (1.3+), which works with auto health on or off.
+- **`health_computed_counts`:** `null` when never computed. Home does not read it for its stale and blocked counts; it uses the live [`GET /api/v1/boards/attention-counts/`](#get-apiv1boardsattention-counts) (1.3+), which works with auto health on or off.
 - **`health_status_origin`:**
     - `manual` is this board's own pin, `computed` is auto health, `inherited` is a group (`health_status_source` names it), and `null` is no status.
     - Precedence is pin, then computed (auto on), then the nearest group. A computed value has no review cue: `health_review_due_at` is `null` while the origin is `computed`.
@@ -298,7 +298,7 @@ Requires board admin. *(1.3+)* A `group` change that takes the board out of its 
 - **Target group:** since 1.2, setting `group` to a different group requires admin of that group or of one of its ancestor groups (or a site admin with all-content access). Otherwise, or if the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and changes nothing.
 - **When it is checked:** the check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) needs only board admin.
 - **Leaving a group** *(1.3+)*: changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access. Board admin alone is refused with `403`, and nothing changes.
-- **Order of checks:** the target group is checked first. A request that fails both checks answers the `400` above, and the `403` applies only when the target is allowed (or `null`). Before 1.3, `null` needed only board admin.
+- **Order of checks:** the target group is checked first. A request that fails both checks answers the `400` above, and the `403` applies only when the target is allowed (or `null`).
 - **Events:** since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
 #### Card sections (since 1.3)
@@ -532,7 +532,7 @@ Star (favorite) a board. Takes no body. Returns `200 OK` with the updated board 
 ### `DELETE /api/v1/boards/{id}/star/`
 Unstar a board. Returns `200 OK` with the updated board object (`is_starred: false`), the same as `POST`, not `204 No Content`.
 
-The OpenAPI schema documented a bodiless `204` until 1.2; the endpoint has always answered `200` with the board. Sends `board.star_changed` to the requesting user's own WebSocket sessions only.
+Sends `board.star_changed` to the requesting user's own WebSocket sessions only.
 
 **Permissions:** requires authentication and board access (any role).
 
@@ -547,7 +547,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 **Minimum role:** Board owner, board admin, or site admin.
 
 - **Moving into a group:** since 1.2, the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md).
-- **Leaving a group** *(1.3+)*: moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access; otherwise `403` and nothing changes. Before 1.3, moving to personal needed only the board role above.
+- **Leaving a group** *(1.3+)*: moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access; otherwise `403` and nothing changes.
 
 > **Added in 1.2**
 
@@ -733,8 +733,8 @@ Board health summary: per-swimlane card counts, stage distribution, and velocity
 **Yes, but:**
 
 - **`avg_cycle_days`:**
-    - Cards archived since are included, and the value is rounded to one decimal.
-    - *changed in 1.3*: before, it started at a card's first movement of any kind, so it measured lead time, and it left out archived cards.
+    - The value is rounded to one decimal.
+    - *Changed in 1.3*: it measures cycle time, not lead time, and includes cards archived since.
 - **`done_30d`:**
     - It is the same value as `velocity_30d`.
     - *Changed in 1.3*: it counts cards rather than moves, and includes cards archived since.
@@ -898,7 +898,7 @@ With a window over 90 days (`days`, or a `from_date`/`to_date` range) and no `sw
     - Accepts `true`/`false`; any other value is `400` with `code: invalid_query_param`.
 - **`limit`:** see [Capped lists](#flow-metric-limit).
 - **`days`:**
-    - Returns `400` if non-integer, `≤ 0`, or `> 365`. An empty `days=` counts as absent (`30`), as on the [flow metrics](#flow-metrics) endpoints (*changed in 1.3*: it returned `400`).
+    - Returns `400` if non-integer, `≤ 0`, or `> 365`. An empty `days=` counts as absent (`30`), as on the [flow metrics](#flow-metrics) endpoints (*changed in 1.3*).
     - The default stays `30` here while `metrics/*` default to `90`, so existing callers' numbers do not move; send `days` explicitly to compare the two. Cannot be combined with `from_date` or `to_date`.
 - **`parent_id`:**
     - So the Analytics page's **How work flows** Table view and **Export CSV** follow its Parent filter. It combines with the other two.
@@ -1087,10 +1087,10 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - The rows are chosen by the same ranking as the `limit` row cut.
 - **`swimlanes[].age_avg_days_per_column`:**
     - Current dwell, not age, whatever the field name says: it is measured over each card's open [visit](../adr/0014-flow-metric-definitions.md). Cards in done columns are excluded. `null` when the column has no currently-dwelling cards.
-    - *changed in 1.3*: a swimlane-only move no longer resets a card's time, and a card whose column changed without a movement is left out. A restore still starts a new visit.
+    - *changed in 1.3*: a swimlane-only move does not reset a card's time, and a card whose column changed without a movement is left out. A restore still starts a new visit.
 - **`swimlanes[].throughput_avg_days_per_column`:**
     - Cards still dwelling are excluded. `null` when no visit closed during the window.
-    - *changed in 1.3*: a swimlane-only move no longer splits a visit, an archive closes one and a restore opens a new one (so the archived period is not dwell), and a visit keeps its true start however long ago it began.
+    - *changed in 1.3*: a swimlane-only move does not split a visit, an archive closes one and a restore opens a new one (so the archived period is not dwell), and a visit keeps its true start however long ago it began.
 - **`swimlanes[].age_is_warning`:** the warning band is at or above `stale_warning_pct` percent of `staleness_threshold_days`, and below the threshold (a threshold of 0 counts as 1 day). Always `false` when `stale_warning_pct` is `0` (the band is off) or `100` (the band is empty). Absent from older servers.
 - **`swimlanes[].age_heat_level`:**
     - `"high"` when the mean divided by the threshold is at least 1, `"warning"` in the warning band, `"ok"` below it, `null` when the cell has no mean. Absent from older servers.
@@ -1106,7 +1106,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - `median_days` is in days to one decimal, `null` under 5 samples. A sub-column with no sample, and a column with none, has no entry, so `{}` on a board with no split column. The medians need not add up to the column's time.
 - **`swimlanes[].deal_velocity_days`:**
     - The average is over this swimlane's cards whose most recent movement falls in the period (for a past date range, on or before its end too). Cards count whether or not they reached a done column.
-    - A card whose only movement is its creation has not moved and is left out (*changed in 1.3*: it counted as 0.0 days).
+    - A card whose only movement is its creation has not moved and is left out (*changed in 1.3*).
 - **`blocked`:**
     - A block counts for the part of it inside the window. An open block runs to now, or to the card's archive time while the card is archived (after a restore it runs to now again, archived period included).
     - Every end is clipped to now (and to the end of a past date range), so an imported block with future timestamps adds nothing beyond now.
@@ -1749,7 +1749,7 @@ The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](#get-apiv1boardsi
 - Each card not archived and not in a done column appears once, with every reason that applies, in this order:
     - `blocked`: manually or by a relation.
     - `past_p85`: in progress, and its age is greater than `cycle_time_percentiles.p85`; never when that is `null`.
-    - `stalled` (*1.3+*): it entered its current column more than that column's stale threshold ago, so swimlane moves and reorders do not reset it. Before 1.3, its last movement of any kind was more than `stalled_threshold_days` ago.
+    - `stalled` (*1.3+*): it entered its current column more than that column's stale threshold ago, so swimlane moves and reorders do not reset it.
     - A [planned child](../features/child-cards.md#planned-children) is never `stalled`, and a released one counts from the later of its column entry and its release (*new in 1.3*).
 - `waiting_excluded` (*added in 1.3, #1842*) is how many cards were left out because they are [waiting until a date](cards.md#waiting-until-since-13) that has not come. A waiting card that an active relation also blocks is listed, as `blocked`, with a `null` `block_reason`.
 - `block_reason` (*added in 1.3, #2281*) is the text of the card's manual block, trimmed of surrounding whitespace, when `reasons` includes `blocked`. It is `null` when the card is not blocked, when it is blocked only by a relation (which has no text), and when its block has no reason or only whitespace; it is never an empty string. It is free text a board member wrote, so render it as text, never as HTML.
@@ -1912,7 +1912,7 @@ With neither `moved_after` nor `moved_before`, the full history is returned (no 
 - a `moved_after` or `moved_before` that is not a valid date (`YYYY-MM-DD`);
 - a `swimlane_id`, `to_column_id` or `moved_by_id` that is not an integer, or is outside the signed 64-bit range.
 
-For an id the detail reads `<param> must be an integer.` (*changed in 1.3*: it said "a positive integer", which `0` and negative ids never had to be). Earlier releases answered `500` for non-integer ids and unparseable dates; an id outside the signed 64-bit range matched nothing or errored, depending on the database. Values that were accepted before, such as an id of `0` (which matches nothing), are still accepted.
+For an id the detail reads `<param> must be an integer.` (*changed in 1.3*). An id of `0` is accepted and matches nothing.
 
 **Response**
 ```json
@@ -2491,7 +2491,7 @@ Surrounding whitespace is trimmed on import. A `next_action_change` activity tra
 
 Since 1.3 (#2243), each swimlane object also carries its [lane health status](../features/health-status.md#lane-status), `health_status` (`"on_track"`, `"at_risk"`, `"off_track"` or `null` for no status), as the last key. Additive: `schema_version` stays `2`, an older file without the key imports as `null`, and any other value is a `400`.
 
-Since 1.3, these lists and keys have a stated order, so it no longer depends on how the database returns rows.
+Since 1.3, these lists and keys have a stated order, so it does not depend on how the database returns rows.
 
 - The top-level `labels` array and each card's `labels` share one order: by label name, compared by Unicode code point (so uppercase `Z` sorts before lowercase `a`).
 - The keys of each card's `custom_field_values`, `custom_field_values_changed_at` and `dimension_plans` follow the field definitions' display order.
@@ -2829,14 +2829,14 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 
 **Import limits:** per import, JSON or CSV:
 
-- up to 5,000 cards (500 before 1.3; the same as the [Trello importer](#post-apiv1boardsimporttrello));
+- up to 5,000 cards (*raised in 1.3*; the same as the [Trello importer](#post-apiv1boardsimporttrello));
 - 50 columns;
 - 100 swimlanes;
 - for CSV, 5,000 data rows.
 
 Payloads exceeding these limits return `400 Bad Request` with code `limit_exceeded` and a `detail` that names the limit, for example `Import contains 5001 cards, which exceeds the limit of 5000.`
 
-**File size:** the file itself is capped at the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, 25 MB by default (before 1.3, `MAX_UPLOAD_SIZE_BYTES` alone, 10 MB). The current value is `board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](authentication.md#get-apiv1authsite-config).
+**File size:** the file itself is capped at the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, 25 MB by default (*changed in 1.3*). The current value is `board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](authentication.md#get-apiv1authsite-config).
 
 **Long histories:** a board with a long history reaches the row limit below before either of those. A JSON export with typical history (a few movements, activity entries, comments and checklist items per card, about 5.5 KB and 17.5 rows per card) writes 50,000 rows at about 2,850 cards and fills 25 MB at about 4,700. A card with no history exports to about 750 bytes, so 5,000 of them fit easily.
 
@@ -3145,7 +3145,7 @@ curl -X POST https://visiban.example.com/api/v1/boards/import/ \
 
 A JSON file's `custom_fields` and `swimlane_custom_fields` definitions are restored with the board's structure, in list order, whatever the `options`.
 
-Each is validated as the [custom field](#custom-fields-since-12) and [swimlane custom field](#swimlane-custom-fields-since-12) APIs validate a new definition, and the per-board limits apply to the whole list: at most 30 card fields (2 shown on the card) and 30 swimlane fields (15 before 1.3; the band shows 2 and the lane details up to 16), with unique names.
+Each is validated as the [custom field](#custom-fields-since-12) and [swimlane custom field](#swimlane-custom-fields-since-12) APIs validate a new definition, and the per-board limits apply to the whole list: at most 30 card fields (2 shown on the card) and 30 swimlane fields (*raised in 1.3*; the band shows 2 and the lane details up to 16), with unique names.
 
 A failing definition returns `400 Bad Request` and creates nothing, for example
 `'custom_fields' entry at index 1: 'choices': …` or `Duplicate swimlane_custom_fields names: Owner`.
@@ -3327,7 +3327,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 **Yes, but:**
 
 - **`400 Bad Request`, file:** the file is missing, empty, has an unsupported extension, exceeds the import size limit, is not valid JSON/CSV, or references columns/swimlanes that fail validation.
-- **`400 Bad Request`, size:** the code is `file_too_large`. The limit is the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, default 25 MB, reported as `board_import_max_bytes` on [`site-config`](authentication.md#get-apiv1authsite-config). Before 1.3 it was `MAX_UPLOAD_SIZE_BYTES` alone, default 10 MB.
+- **`400 Bad Request`, size:** the code is `file_too_large`. The limit is the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, default 25 MB, reported as `board_import_max_bytes` on [`site-config`](authentication.md#get-apiv1authsite-config). *Changed in 1.3.*
 - **`400 Bad Request`, `options`:** also returned when `options` is not valid JSON, is not an object, has an unknown key, has a non-boolean value, sets `comments`, `checklist`, or `history` to `true` with `cards` set to `false`, or (for a CSV file) has any key other than `labels`, `cards` and `infer_field_types`.
 - **`400 Bad Request`, CSV:** a CSV file also returns `400` for a cell over the [CSV cell limits](#csv-cell-limits), a NUL byte, or an impossible `Due Date`.
 - **`404 Not Found`:** *(1.2+)* also returned, with nothing created, when the group is deleted while the import runs. A group delete that arrives while an import into it is in flight waits for it and then detaches the new board from the group.
@@ -3679,7 +3679,7 @@ When the target is a site admin with no direct membership, the stored role is th
 
 Branch on `code`, not on `detail`, which may be reworded. That covers naming a lower `role` for the owner, and adding an owner who has no membership row without `role` (a new row defaults to `member`).
 
-Setting the owner to `admin` is accepted, and so is a request that names no `role` for an owner who already has a row (it keeps the stored role, so it is not a demotion). Before 1.3 these requests succeeded, but changed nothing the owner could do: the owner holds `admin` through board ownership whatever the row says. The other `400`s from this endpoint carry `detail` only.
+Setting the owner to `admin` is accepted, and so is a request that names no `role` for an owner who already has a row (it keeps the stored role, so it is not a demotion). The owner holds `admin` through board ownership whatever the row says. The other `400`s from this endpoint carry `detail` only.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Since 1.2 a `user_id` that is present but not an integer, or is beyond the 64-bit integer range, is a `400` too: a non-integer value used to answer `404` and an out-of-range one `500`. An omitted `user_id` still answers `404`.
 
@@ -3694,8 +3694,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 **Yes, but:**
 
 - **`role`:**
-    - Before 1.2 an omitted `role` reset an existing member to `"member"`.
-    - When omitted, a new membership gets `"member"` and an existing membership keeps its current role.
+    - When omitted, a new membership gets `"member"` and an existing membership keeps its current role (*changed in 1.2*).
     - A request that only sets `is_moderator: true` on a collaborator or viewer, with no `role`, returns `400 Bad Request`, the same as sending that role explicitly.
     - Valid: `admin`, `member`, `collaborator`, `viewer`. Any other value, or a non-string, returns `400 Bad Request` with `{"detail": "Role must be one of: ..."}`.
 - **`is_moderator`:**
@@ -3713,7 +3712,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 
 **Member row `role` and assignability (since 1.3):** in the `members` array of `GET /api/v1/boards/{id}/full/`, the board owner's row has `role: "admin"`, the role the board grants them, even when they hold an explicit membership with a lower stored role; that row keeps its membership `id`.
 
-- *(1.3+)* The members endpoints refuse to remove or demote the owner's membership (see below), so such a row can only be raised back to `admin`. Before 1.3 such a row showed the stored role.
+- *(1.3+)* The members endpoints refuse to remove or demote the owner's membership (see below), so such a row can only be raised back to `admin`.
 - A row whose stored role is not one of `admin`, `member`, `collaborator` or `viewer` is listed as stored, so an admin can find and remove it; it grants no access, and the server refuses that user as a card assignee.
 - A client building an assignee picker should offer only rows with `role` `admin`, `member`, `collaborator` or `site_admin`, plus any row with `has_all_content_access: true`. The Visiban web app does this in every assignee picker since 1.3. What the server enforces is unchanged.
 
@@ -3736,7 +3735,7 @@ Remove a member. Requires board admin.
 
 Cannot remove a site admin who is a member of the board. Returns `204` when the membership is removed.
 
-*(1.3+)* Removing the board owner's membership returns `400 Bad Request` with the same `{detail, code}` body as `POST` above (`code` `board_owner_protected`) and writes nothing, for every caller including the owner and site admins. Before 1.3 it answered `204` but the owner kept admin access through board ownership and only disappeared from the roster. The owner leaves a board by deleting it.
+*(1.3+)* Removing the board owner's membership returns `400 Bad Request` with the same `{detail, code}` body as `POST` above (`code` `board_owner_protected`) and writes nothing, for every caller including the owner and site admins. The owner leaves a board by deleting it.
 
 If the user has no membership on the board, the response is the same `404 Not Found` (status and body) whether the id is unknown, belongs to an inactive user, or belongs to an active user who is not a member. An inactive user who has a membership can be removed.
 
@@ -6399,7 +6398,7 @@ Public card objects use `uid` as the identifier and carry no database `id`. `ass
 
 - *(1.3+)* The threshold is `effective_staleness_threshold_days`: the column's own days or the board's `staleness_threshold_days`; never for a never-stale column.
 - Age counts from when the card entered its current column, or from its release for a card released from planned if that is later. Swimlane moves, sub-column moves and reorders do not reset it; leaving and re-entering a column does. A card with no history counts from its creation.
-- Before 1.3 it counted from the last move of any kind, so `is_stale` and stale counts can rise after the upgrade.
+- *Changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - A Done-column card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 
 `gates_passed` (since 1.3, #1102) is the card's sub-column index in a gated stage, read-only, matching the `sub_columns` the public column objects carry.

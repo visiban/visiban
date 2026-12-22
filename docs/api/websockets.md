@@ -52,7 +52,7 @@ The exact-host match ignores both the scheme and the port (an `http` origin matc
 
 The table also lists two retryable codes for a check that cannot complete:
 
-- Since 1.3, an open connection whose access re-check cannot complete is closed with `4503` (before 1.3 the server tried `1011`).
+- Since 1.3, an open connection whose access re-check cannot complete is closed with `4503`.
 - Since 1.3, a handshake whose authentication or access check cannot complete is refused with `1011`.
 
 Since 1.3 a handshake `4001` or `4003` reaches the client as that close code, while a handshake `1011` still reaches it as a refused upgrade; see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client).
@@ -72,14 +72,14 @@ Since 1.3 a handshake `4001` or `4003` reaches the client as that close code, wh
     - The same account-state checks as REST and MCP apply. An account with a pending password or username change is also closed with `4003`, at connect and on the access re-check, and once the pending change is completed a later reconnect can succeed.
     - An account deactivated while a connection is open is closed with `4003` at the next access re-check. A reconnect attempt by an inactive account is refused at authentication with `4001`.
     - Since 1.2, `4003` can also arrive **mid-stream** on an open connection, when the user loses access or when the credential it connected with is revoked (logout, password change, revoked session or token). See [Access re-check and eviction](#access-re-check-and-eviction).
-    - With database-backed sessions (the default) and cache-only sessions (since 1.3), `4003` means the server completed the check and found no access. A server-side failure during the check closes with `4503` instead (`1011` before 1.3).
+    - With database-backed sessions (the default) and cache-only sessions (since 1.3), `4003` means the server completed the check and found no access. A server-side failure during the check closes with `4503` instead.
 - **`4503`:**
     - An example cause is a database outage. The frame that triggered the check is not delivered. This is not a loss of access: reconnect.
     - The Visiban web app reconnects after its fixed reconnect delay (3 seconds). Until the server recovers the reconnect handshake can fail too, so keep retrying.
     - The code follows the same pattern as `4001` and `4003` (4000 plus the HTTP status, here `503`, which the REST API answers a backend outage with).
 - **`1011`:**
     - The bundled server (Daphne) sends it when the server fails unexpectedly after the handshake, and a proxy may send it too.
-    - In 1.2 the server also tried to close a failed mid-stream access re-check with `1011`, but Daphne refuses that code in a server close, so the close reached the client as Daphne's own `1011` and the server logged an error for each one. Since 1.3 that case closes with `4503`.
+    - Since 1.3 a failed mid-stream access re-check closes with `4503` instead.
     - Since 1.3, `1011` is also the code for a handshake whose authentication or access check could not complete; see [Handshake during an outage](#handshake-during-an-outage-since-13).
 
 Standard WebSocket close codes (`1000` normal, `1001` going away, `1006` abnormal) may also be observed for transport-level disconnects.
@@ -111,7 +111,7 @@ What a client actually sees:
 - **Refused with `4001` or `4003`:** No message arrives in between.
 - **Refused with `1011` or for `Origin`:** A browser reports close code `1006`. A `1011` is temporary, so retry with a fresh ticket for every attempt; an `Origin` refusal needs a configuration change.
 - **Unexpected server error at the handshake:** This does not include a database, cache or channel-layer outage, which is a `1011` refusal (see [Handshake during an outage](#handshake-during-an-outage-since-13)). A browser reports close code `1006`. Retry.
-- **Unexpected server error on an open connection:** The error handler also logs the error. In 1.2 a failed access re-check reached the client this way too; since 1.3 it closes with `4503` and logs only a `WARNING`.
+- **Unexpected server error on an open connection:** The error handler also logs the error. Since 1.3 a failed access re-check closes with `4503` instead and logs only a `WARNING`.
 
 The Visiban web app handles a `4001` or `4003` the same way at the handshake and on an open connection: it stops retrying and the indicator shows **Offline**. A `4001` signs you out; a `4003` checks your session first and signs you out only if it has ended.
 
@@ -777,9 +777,6 @@ delete, single or bulk, sends:
   each group the user belonged to and of every subgroup below it (a subgroup's
   members panel lists members inherited from its ancestors).
 
-Before 1.3 it sent none of these, so connected clients kept showing the deleted
-user until they reloaded.
-
 **Cards that survive the delete (since 1.2).** A card outside the deleted
 container can be blocked by a card inside it. Its row survives but its
 `blocker_count` drops, so the delete is followed by one `card.updated` frame
@@ -1136,7 +1133,6 @@ The server checks that the user is a member of the group or one of its ancestors
 - **`member.removed`, subgroups:** *(1.3+)* It is also sent on the channel of each subgroup below the group where the removed user lost access, because a subgroup's members list includes members inherited from its ancestors.
 - **`member.removed`, which subgroups:** The subgroups that get it are the ones whose members list no longer shows the user, so a user with a site role that grants access to all content gets it too.
 - **`member.removed`, subgroups that still list the user:** A subgroup that still lists the user (through a membership of their own on it or between it and the group, or a membership on an ancestor of the group) gets no frame, since the frame would close that user's socket. Where that listing's inherited role or source changed, the subgroup gets `member.updated` instead (since 1.3; see the `member.updated` bullets).
-- **`member.removed`, before 1.3:** Only the group itself was told, so an open subgroup page kept listing the removed member until a reload.
 - **`invite_link.created`:** A refetch signal only: every group member receives it, including non-admins, so it carries just the link id. Admins refetch `GET /invite-links/` (admin-only) for the details, and non-admin clients should ignore it.
 - **`invite_link.revoked`, delivery:** Also delivered to non-admin members; a refetch signal, like `invite_link.created`.
 - **`invite_link.revoked`, automatic:** This includes an emailed link revoked automatically because its email could not be sent, or because its sender was deactivated (including via `PATCH /admin/users/{id}/`).
@@ -1147,7 +1143,6 @@ The server checks that the user is a member of the group or one of its ancestors
 
 - A board moved out of a group to personal sends only the `board.deleted`, and a personal board moved into a group sends only the `board.created`.
 - Since 1.2 this is the same whether the move is made with [`POST /api/v1/boards/{id}/move-group/`](boards.md#post-apiv1boardsidmove-group) or by changing `group` with `PATCH`/`PUT /api/v1/boards/{id}/` or in the Django admin.
-- Before 1.2, a `PATCH`/`PUT` or Django admin group change sent `board.updated` to the new group's channel only, so the old group's page kept listing the board until reloaded.
 - The board channel receives `board.updated` for a group move either way.
 
 Personal boards (no group) do not emit events on any group channel.
@@ -1162,7 +1157,7 @@ WebSocket events are registered with `transaction.on_commit()` inside a database
 - Events fire **after** the transaction commits, so the data is visible to any later REST read by the time the event reaches clients.
 - The publish is **best-effort** (since 1.2). If the channel layer (Valkey) is unreachable when the event fires, the frame is dropped and the backend logs a `WARNING` (`board broadcast dropped` or `group broadcast dropped`, with the board or group id, event name, and exception class).
 
-    The write still returns its normal success status, because the change is already committed. Before 1.2 such a write returned `500` even though it had been saved, and a retry created a duplicate.
+    The write still returns its normal success status, because the change is already committed.
 
 **Watch out:** Nothing orders socket frames against REST responses: the response to your own `PATCH` can arrive after a frame for a later change to the same card. To keep the newest copy, compare the card's `version` and discard a copy whose `version` is lower than the one you hold.
 
@@ -1268,7 +1263,7 @@ Only the most recently started boards read is applied, so a slower earlier read 
 
 *(1.3+)* A group-channel frame applied while a boards re-read is in flight is applied again on top of its answer, in the order it arrived, so the re-read cannot undo it: a board deleted meanwhile stays gone even when the answer still lists it, a board created meanwhile stays even when the answer lacks it, and an update or star change is kept.
 
-Before 1.3 the re-read replaced the whole list, so a `board.deleted` brought the row back with no later frame to remove it, a `board.created` was dropped, and a `board.updated` was reverted until the next frame for that board. This is the rule the first-connect item below gives API clients: apply the frames that arrived meanwhile on top of the response, in order, idempotently.
+This is the rule the first-connect item below gives API clients: apply the frames that arrived meanwhile on top of the response, in order, idempotently.
 
 How to resync:
 

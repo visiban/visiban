@@ -413,7 +413,7 @@ Three decisions worth knowing before changing either model:
   the serializer boundary instead, and every value is normalized to a canonical string
   (ISO dates, `"true"` / `"false"`) so equality comparisons need not know the type.
 
-    The `url` type (#1390) is the proof: it added a validation branch, not a column, and so
+    The `url` type is the proof: it added a validation branch, not a column, and so
   did `multi_select` (#1391), which stores a canonical JSON array *string* (deduplicated,
   in choice order — `boards/custom_field_types.py`) in the same column. Typed
   columns are deferred to the enterprise analytics work that would actually need SUM/AVG.
@@ -452,7 +452,7 @@ Both definition models also carry `choice_colors` (`jsonb`, `NOT NULL`, default 
 - Values are palette *keys* (`slate`, `blue`, `green`, `amber`, `red`, `violet`, `pink`, `teal`; `CHOICE_COLOR_KEYS` in `boards/custom_field_types.py`) or, since 1.3 (#2096, superseding #1391's "never hex"), a custom `#RRGGBB` hex stored upper-case. The frontend owns light/dark rendering: a key has a recorded pair, and a hex gets one derived by the contrast helper. Widening the accepted values needed no migration.
 - The serializer prunes keys that are no longer choices on every write (renaming a choice drops its color) and clears the map when a definition is retyped away from a choice type.
 
-The same shape exists for swimlanes: `SwimlaneCustomFieldDefinition` / `SwimlaneCustomFieldValue`, capped at 30 definitions (15 before 1.3) and 3 pinned per board. A swimlane typically represents an account or project, so it carries fewer, richer fields than a card.
+The same shape exists for swimlanes: `SwimlaneCustomFieldDefinition` / `SwimlaneCustomFieldValue`, capped at 30 definitions (*raised in 1.3*) and 3 pinned per board. A swimlane typically represents an account or project, so it carries fewer, richer fields than a card.
 
 It is a separate pair of tables rather than a `target_type` discriminator, so existing 1.0 response shapes (`BoardFullSerializer`, the CSV export header, the per-board cap count) never filter for scope. `is_admin_only` (default `true`) restricts a row field's values to board admins, reusing the `SwimlaneSerializer` / `SwimlaneAdminSerializer` split.
 

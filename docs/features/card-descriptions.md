@@ -91,7 +91,7 @@ The **A** button opens a picker with nine preset colors (Default reset, White, R
 - **Remove:** select the colored text and click the **Default** swatch.
 - **Legibility:** the color you pick is stored as chosen, but the read-only view and the editing view both adjust it per theme to stay readable.
     - A pale color is darkened on the light theme, and a dark color is lightened on the dark theme.
-    - So colors applied in the editor now show in the read-only view (they were previously dropped) and stay legible, for example White on the light theme.
+    - So colors applied in the editor show in the read-only view and stay legible, for example White on the light theme.
     - The adjustment is display only, so switching themes while editing re-adjusts the text immediately and the saved color is unchanged.
 - **Storage:** colors are inline HTML spans inside the markdown. They render in both the editor and the read-only view.
 

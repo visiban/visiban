@@ -63,14 +63,14 @@ For one state transition, a service function owns:
     Every service path that puts a card into a cell (`create_card`, `move_card` and the tools that call them) takes the column rows, so `move_card` retries if any cell member is unlocked.
 5. **Django admin follows the same order (#1588).** `CardAdminForm.clean` locks the card row and re-reads it. It then locks the source and target columns in one pk-ordered statement whenever the card's column or swimlane changes (archived cards included) or a WIP/weight check runs. The check counts under that lock.
 6. **`create_card` against a column reorder (#1566).** Fixed by taking the reorder's board-row lock `FOR NO KEY UPDATE`. The card insert's foreign-key check needs `FOR KEY SHARE` on the board row at commit, which a `FOR UPDATE` board lock blocks while the reorder waits on the column the create holds.
-7. **The swimlane row comes last: card -> column -> swimlane (#1150).** A swimlane limit counts cards across columns, so the column lock cannot serialize two moves into one full swimlane through different columns.
+7. **The swimlane row comes last: card -> column -> swimlane.** A swimlane limit counts cards across columns, so the column lock cannot serialize two moves into one full swimlane through different columns.
 
     - When the target swimlane has a limit the placement is checked against, `enforce_column_limits` locks that swimlane row `FOR NO KEY UPDATE` after the column rows, and counts under it.
     - No path takes a card or column row after a swimlane row.
     - A move then needs `FOR KEY SHARE` on the board row for its `CardMovement` insert. So a writer that holds the board row and waits on a swimlane row must not hold the board row `FOR UPDATE`.
     - The swimlane reorder therefore takes it `FOR NO KEY UPDATE`; `FOR UPDATE` deadlocks with such a move (`test_swimlane_limit_lock.py` pins both).
 
-8. **Stage track fields come after the column: card -> column -> field definitions (#2835).** Whether a field still has a stage track decides two things, and both reads span columns: whether its swimlane "not applicable" exceptions are deleted, and whether its Dimension switch may be turned off.
+8. **Stage track fields come after the column: card -> column -> field definitions.** Whether a field still has a stage track decides two things, and both reads span columns: whether its swimlane "not applicable" exceptions are deleted, and whether its Dimension switch may be turned off.
 
     So these writers lock the definition rows of the old and new track fields `FOR NO KEY UPDATE`, in one pk-ordered statement, before they read tracks (`services.stages.lock_track_fields`):
 
@@ -112,7 +112,7 @@ For one state transition, a service function owns:
 - **Why:** without them, a delete committing mid-write let `update_card`'s `save()` fall back to an `INSERT` that re-created the deleted card, made an archive or restore's `save(update_fields=...)` match no row (a `500`), or failed the child insert's deferred foreign-key check at commit (a `500`).
 - **Order:** it is a card row, so it goes before any column row the transaction locks.
 - **Stale instance (#1598):** `lock_card_for_write()` returns the row it locked, and `update_card` copies it onto the caller's pre-lock instance before `apply()`. `serializer.save()` writes every column of that instance, so without the re-read an archive or move committed between the caller's read and the lock was written back over: `archived_at` cleared and the card returned to its old cell with no `CardMovement` row. The archived guard and the `use_move_endpoint` cell check are re-run on the locked state.
-- **Archive/unarchive (#1605):** both re-check `archived_at` on the locked row.
+- **Archive/unarchive:** both re-check `archived_at` on the locked row.
     - A card archived (or restored) by a concurrent request in that window gets the existing no-op answer (`200` with the card, no second `CardMovement` row, broadcast, or hook).
     - The `ARCHIVED`/`UNARCHIVED` movement row and the restore's column limit check use the card's cell as it is under the lock, not the cell a concurrent move took it out of.
     - Both also read the set of cards the card blocks under that lock, as `delete_card` does. So a `blocks` relation created while they waited still gets its peer a `card.updated` frame (relation create locks both cards, which conflicts with the card lock).

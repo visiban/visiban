@@ -156,7 +156,7 @@ Every sample is also a board on the hosted demo (#2774). The demo board definiti
 | File | Contains |
 |------|----------|
 | `backend/boards/management/commands/_demo_site_gallery.py` | Every sample's board definition |
-| `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner (#2759) |
+| `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner |
 | `backend/boards/management/commands/_sample_export.py` | Seeds each sample's board, exports it, and builds the JSON, CSV, manifest and sample tables |
 
 **Yes, but:**
