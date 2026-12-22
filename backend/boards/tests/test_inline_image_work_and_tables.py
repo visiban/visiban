@@ -187,6 +187,17 @@ class CleaningWorkTests(SimpleTestCase):
         # Comment, frame and trailer; both sub-block chains are short.
         self.assertEqual(_units(_gif_with_comment(3), "image/gif"), 3)
 
+    def test_scan_data_counts_by_length(self):
+        def jpeg(size):
+            return _file(_frame(), _seg(0xDA, b"\x01\x01\x00\x00\x3f\x00") + b"\x12\x34" * (size // 2))
+
+        small = _units(jpeg(256), "image/jpeg")
+        photo = _units(jpeg(5_000_000), "image/jpeg")
+        self.assertEqual(photo - small, (5_000_000 - 256) // 256)
+        # An ordinary 5 MB photo stays far below the per-import total.
+        self.assertLess(photo, 25_000)
+        self.assertLess(photo * 50, inline_images.MAX_IMPORT_CLEANING_UNITS)
+
     def test_long_table_segments_and_sub_block_chains_count_more(self):
         tables = _seg(0xC4, (b"\x00" + bytes(16)) * 64)  # 1,088 bytes
         self.assertEqual(_units(_file(tables, _frame(), _scan(0x00)), "image/jpeg"), 5 + 17)
@@ -280,6 +291,20 @@ class ImportCleaningLimitTests(_Base):
         with mock.patch.object(inline_images, "sanitize_inline_image", side_effect=AssertionError):
             summary, _ = self._import(0)
         self.assertEqual(summary["warnings"], [WARNING.format(3)])
+
+    def test_long_scan_data_uses_up_the_budget(self):
+        scan = _seg(0xDA, b"\x01\x01\x00\x00\x3f\x00") + b"\x12\x34" * 2_000_000
+        long_jpeg = _file(_frame(), scan)
+        card = _card(
+            attachments=[_att(1, "a.jpg", long_jpeg, "description"), _att(2, "b.png", self.first, "comment")],
+            description="![a](attachment:1)",
+        )
+        with mock.patch.object(inline_images, "MAX_IMPORT_CLEANING_UNITS", 1000):
+            resp = self.post_zip(_zip(_board_json([card]), files=[long_jpeg, self.first]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        # The first image started under the limit and used it up; the second is kept as uploaded.
+        self.assertEqual(resp.json()["import_summary"]["warnings"], [WARNING.format(1)])
+        self.assertEqual(CardAttachment.objects.get(filename="b.png").source, "upload")
 
     def test_each_import_starts_a_new_total(self):
         for _ in range(2):

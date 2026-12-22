@@ -229,6 +229,8 @@ _IMPORT_EXPORT_TESTS = (
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
     # through reaches them (#1930).
+    "test_inline_image_work_and_tables.py",
+    "test_inline_image_segments_import.py",
     "test_import_history_attribution.py",
     "test_import_export_schema_mutation_gaps.py",
 )

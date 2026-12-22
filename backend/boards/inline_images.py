@@ -97,8 +97,10 @@ def inline_type_error(filename: str, declared_type: str) -> str | None:
 
 
 # How much parsing one import may spend on its inline images (#3327).
-# Counted in parsing steps; ordinary images take a few dozen each.
+# Counted in parsing steps. A photo takes about one step per 256 bytes of scan
+# data (a 5 MB photo about 20,000); a screenshot takes tens to a few hundred.
 MAX_IMPORT_CLEANING_UNITS = 2_000_000
+_SCAN_BYTES_PER_UNIT = 256
 
 
 class CleaningWork:
@@ -397,6 +399,7 @@ def _strip_jpeg(data: bytes, work: CleaningWork) -> tuple[bytes, int, int]:
             tables.scan(_jpeg_slots_read(frame_marker, frame, body))
             start = i
             i = _jpeg_scan_end(data, i)
+            work.units += (i - start) // _SCAN_BYTES_PER_UNIT  # Long scan runs use up the budget too.
             out += (segment, data[start:i])
             scanned = True
             continue
