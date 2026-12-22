@@ -498,7 +498,10 @@ class GroupBoardsTests(TestCase):
             f"/api/v1/groups/{self.group.id}/boards/",
             {"name": "X"},
         )
-        self.assertIn(r.status_code, [status.HTTP_403_FORBIDDEN, status.HTTP_400_BAD_REQUEST])
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        from boards.models import Board
+
+        self.assertFalse(Board.objects.filter(name="X").exists())
 
     def test_list_boards_visible_to_group_members(self):
         """Group membership grants access to all boards in the group — explicit

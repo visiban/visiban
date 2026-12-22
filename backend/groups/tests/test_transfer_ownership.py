@@ -103,15 +103,13 @@ class TransferOwnershipTests(TestCase):
         self.assertEqual(self.group.owner_id, self.owner.id)
 
     def test_transfer_to_self_is_noop_or_error(self):
-        """Transferring ownership to yourself should either succeed as a
-        no-op (owner unchanged) or return a client error."""
+        """Transferring ownership to yourself succeeds and leaves the owner as is."""
         self.client.force_authenticate(self.owner)
         r = self.client.post(self.url, {
             "new_owner_id": self.owner.id,
             "confirmation": self.group.name,
         })
-        # Either 200 (no-op) or 400 (explicit rejection) is acceptable
-        self.assertIn(r.status_code, [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST])
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.owner.id)
 
