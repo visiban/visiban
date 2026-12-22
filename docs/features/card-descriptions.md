@@ -39,7 +39,6 @@ A kept draft belongs to the account that wrote it: signing out clears it, and an
 
 !!! note "Known limitations"
     - Pressing a control outside the card can move focus to that control for a moment before the question pulls it back.
-    - How the question wraps on a 320px-wide screen has not been checked yet.
 
 !!! tip
     Drag the description area's bottom edge to resize it vertically. This helps with long descriptions that would otherwise scroll inside the editor.

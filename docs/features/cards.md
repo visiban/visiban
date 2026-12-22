@@ -21,7 +21,7 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 | Tier | Best for | What appears on the card face |
 |---|---|---|
-| **Comfortable** *(default for new boards)* | Sam-style occasional users; teams who want a clean glanceable board | One status line under the title, a chip row (priority at High and Urgent, pinned fields and labels, at most 3 chips, then `+N`) and a footer: one paperclip count for links and files, checklist progress, weight (only under an active weight limit), due date and assignee avatar |
+| **Comfortable** *(default for new boards)* | Occasional users; teams who want a clean glanceable board | One status line under the title, a chip row (priority at High and Urgent, pinned fields and labels, at most 3 chips, then `+N`) and a footer: one paperclip count for links and files, checklist progress, weight (only under an active weight limit), due date and assignee avatar |
 | **Standard** | Mid-density boards | The same footer at a tighter budget: title on up to two lines, up to 2 chips + `+N` and 2 counts, no subtitle; due date, weight (only under an active weight limit) and assignee stay |
 | **Dense** *(default for boards upgraded from 1.0)* | Power users who use every field every day | A single row: title, a short status (*Overdue*, *Due soon* or *39d*), the first pinned field with a value (at most 30% of the row) and the assignee avatar |
 
