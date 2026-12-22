@@ -297,18 +297,34 @@ class SlowReceiverTests(DispatcherBase):
 
     def test_slow_subscription_yields_and_nothing_is_lost_or_repeated(self):
         ids = [self.event().pk for _ in range(6)]
-        first = self.run_timed()
-        # 9 s per send: two sends pass the 15 s cap; the fast one gets it all.
-        self.assertEqual(first, [("slow", i) for i in ids[:2]] + [("fast", i) for i in ids])
+        first = self.run_timed(budget=30)
+        # 9 s per send: two pass the 15 s cap, the fast one gets its whole
+        # turn, then the slow one gets the time that is left.
+        self.assertEqual(
+            first,
+            [("slow", i) for i in ids[:2]] + [("fast", i) for i in ids] + [("slow", i) for i in ids[2:4]],
+        )
         sent = first + self.run_timed() + self.run_timed()
         self.assertEqual([i for who, i in sent if who == "slow"], ids)
         self.assertEqual([i for who, i in sent if who == "fast"], ids)
+
+    def test_a_lone_backlog_uses_the_whole_run(self):
+        self.fast.delete()
+        ids = [self.event().pk for _ in range(6)]
+        self.assertEqual([i for _, i in self.run_timed()], ids)
+
+    @override_settings(WEBHOOK_MAX_EVENTS_PER_RUN=3)
+    def test_further_turns_stay_inside_the_per_run_event_cap(self):
+        ids = [self.event().pk for _ in range(6)]
+        sent = self.run_timed()
+        self.assertEqual([i for who, i in sent if who == "slow"], ids[:3])
 
     def test_at_least_one_event_per_turn_even_under_a_tiny_cap(self):
         ids = [self.event().pk for _ in range(2)]
         with override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=0.000001):
             sent = self.run_timed()
-        self.assertEqual(sent, [("slow", ids[0]), ("fast", ids[0])])
+        # One per turn, alternating until both are caught up.
+        self.assertEqual(sent, [("slow", ids[0]), ("fast", ids[0]), ("slow", ids[1]), ("fast", ids[1])])
 
     def test_zero_turns_the_cap_off(self):
         ids = [self.event().pk for _ in range(6)]

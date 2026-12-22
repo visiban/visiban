@@ -27,8 +27,8 @@ Guarantees, and how each one is kept
 * **Bounded turn per subscription.** One dispatcher sends one request at a
   time, so a subscription gives up its turn after
   ``WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`` (#3353). The request in flight is
-  finished, at least one is attempted per turn, and the cursor resumes there
-  next run.
+  finished and at least one is attempted per turn. It goes to the back of the
+  run's queue, so it gets further turns while the run has time left.
 * **Standing re-derived every run (owner decision D4).** ``configured_by``
   must still be an active account with an admin or site-admin role on the
   board. A NULL (deleted) account fails closed.
@@ -61,6 +61,7 @@ import logging
 import secrets
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -426,6 +427,11 @@ class RunResult:
     #: Subscriptions that stopped this run because their destination host was
     #: at its rate or concurrency limit (#2055). Not failures: no backoff.
     host_limited: int = 0
+    #: Events each subscription has got through this run, so that further turns
+    #: stay inside ``WEBHOOK_MAX_EVENTS_PER_RUN`` (#3353).
+    handled: dict = field(default_factory=dict)
+    #: Subscriptions whose turn ended at the turn cap and that want another.
+    yielded: set = field(default_factory=set)
     limiter: host_limits.HostLimiter = field(default_factory=host_limits.HostLimiter)
 
 
@@ -491,10 +497,14 @@ def run_once(*, budget_seconds=None, clock=time.monotonic) -> RunResult:
     budget = float(budget_seconds if budget_seconds is not None else _setting("WEBHOOK_RUN_BUDGET_SECONDS", 50))
     deadline = clock() + budget
     _heartbeat(last_run_started_at=timezone.now())
-    for sub_id in _due_ids(timezone.now()):
-        if clock() >= deadline:
-            break
-        result.subscriptions += 1
+    queue = deque(_due_ids(timezone.now()))
+    seen = set()
+    # Every due subscription gets one turn before any gets a second (#3353).
+    while queue and clock() < deadline:
+        sub_id = queue.popleft()
+        if sub_id not in seen:
+            seen.add(sub_id)
+            result.subscriptions += 1
         # One webhook's bug must not cost the others their turn. The exception
         # class only: its text could carry an address.
         try:
@@ -502,6 +512,9 @@ def run_once(*, budget_seconds=None, clock=time.monotonic) -> RunResult:
         except Exception as exc:  # noqa: BLE001
             result.errored += 1
             logger.error("webhook run error: subscription_id=%s error=%s", sub_id, type(exc).__name__)
+        if sub_id in result.yielded:
+            result.yielded.discard(sub_id)
+            queue.append(sub_id)
     if result.held_back_boards:
         # Once per run, not per subscription. A write in flight is normal and
         # clears by the next run; the same board in every run's line means a
@@ -594,7 +607,9 @@ def _deliver(sub_id: int, token, deadline: float, turn_deadline: float, clock, r
         return
 
     settle_cutoff = now - timedelta(seconds=int(_setting("WEBHOOK_SETTLE_SECONDS", 10)))
-    max_events = int(_setting("WEBHOOK_MAX_EVENTS_PER_RUN", 100))
+    # What is left of this run's allowance after any earlier turn.
+    handled_before = result.handled.get(sub_id, 0)
+    max_events = int(_setting("WEBHOOK_MAX_EVENTS_PER_RUN", 100)) - handled_before
     # The commit-safe horizon (#2053) bounds every read below that can move the
     # cursor: the page and the caught-up tail. Unlike the settle window, which
     # is time-based and best-effort, it holds however long a writer's
@@ -646,7 +661,7 @@ def _deliver(sub_id: int, token, deadline: float, turn_deadline: float, clock, r
     recovered = False
     delivered_here = False
     attempted = False
-    for payload in payloads:
+    for index, payload in enumerate(payloads):
         event_id = int(payload["id"])
         if not sub.wants(payload["event"]):
             pending = event_id
@@ -654,6 +669,9 @@ def _deliver(sub_id: int, token, deadline: float, turn_deadline: float, clock, r
         # The turn cap applies only after one request, so a slow database read
         # or a tiny cap can never leave a subscription without progress.
         if clock() >= (turn_deadline if attempted else deadline):
+            if clock() < deadline:
+                result.handled[sub_id] = handled_before + index
+                result.yielded.add(sub_id)
             break
         state = _configured_state(sub, token)
         if state is None:
