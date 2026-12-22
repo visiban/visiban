@@ -1495,6 +1495,7 @@ def update_card(
     expected_version=None,
     notify_assignee=True,
     deferred_card_updates=None,
+    deferred_notifications=None,
 ):
     """Apply a field update, recording a ``CardActivity`` row per changed field.
 
@@ -1534,8 +1535,15 @@ def update_card(
     render every collected card in one pass and record one ``card.updated``
     each, inside the same transaction (``record_card_updated_frames``). Only
     a bulk writer under a lock sets it (the group move's "Unassign now",
-    #3080), where rendering each card separately cost one prefetch pass per
-    card while the lock was held.
+    #3080, and the needs-reassignment bulk assign, #3354), where rendering
+    each card separately cost one prefetch pass per card while the lock was
+    held.
+
+    ``deferred_notifications`` (a list) goes with it for a bulk writer that
+    does notify: the assignment notice is appended as ``(notifications,
+    context)`` instead of being created. The caller must pass each to
+    ``create_notifications`` after it recorded the frames, in the same
+    transaction, so delivery stays behind the ``card.updated`` broadcasts.
 
     The whole sequence — save, activity rows, notification, deferred broadcast
     registration — is one transaction, so a failure at any step rolls back
@@ -1776,10 +1784,11 @@ def update_card(
         _fire_hooks("card.updated", card.id, board_id, actor.id)
         # Registered last on purpose — see the comment at the assignee branch.
         if assignment_notifications:
-            create_notifications(
-                assignment_notifications,
-                context={"previous_assignee_name": old_assignee_name},
-            )
+            context = {"previous_assignee_name": old_assignee_name}
+            if deferred_notifications is not None:
+                deferred_notifications.append((assignment_notifications, context))
+            else:
+                create_notifications(assignment_notifications, context=context)
         if deferred_card_updates is not None:
             deferred_card_updates.append(card.pk)
     return CardMutationResult(card=card, payload=payload)

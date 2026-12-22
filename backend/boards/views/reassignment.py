@@ -46,6 +46,7 @@ from ..permissions import (
 )
 from ..services import cards as card_services
 from ..services.errors import CardNotFound
+from ..services.notifications import create_notifications
 from ..services.reassignment import (
     ALL_READERS_UNREDACTED,
     AccessSnapshot,
@@ -53,7 +54,7 @@ from ..services.reassignment import (
     flagged_assignees,
     flagged_card_window,
 )
-from ._helpers import _refetched_card_data, board_access_q
+from ._helpers import board_access_q, render_card_payloads
 
 PAGE_SIZE = 50
 MAX_BULK_CARDS = 100
@@ -344,7 +345,8 @@ def bulk_assign(request, card_ids, assignee_id):
 
     Each change goes through ``update_card``: one ``assignee_change`` activity
     per card with the actor, the new assignee's notification, and
-    ``card.updated`` recorded on commit.
+    ``card.updated`` recorded on commit. The writes run one board at a time, in
+    board id order (``_assign_on_board``).
     """
     user = request.user
     cards = {
@@ -357,7 +359,6 @@ def bulk_assign(request, card_ids, assignee_id):
     )
     roles = get_board_roles(user, boards)
     administered = [b for b in boards if roles.get(b.pk) in _ADMIN_ROLES]
-    by_id = {b.pk: b for b in boards}
     flagged = {
         f.card_id: f
         for f in cards_needing_reassignment(
@@ -374,83 +375,102 @@ def bulk_assign(request, card_ids, assignee_id):
     # path must not be a way around that.
     assignee_active = assignee_id is None or User.objects.filter(pk=assignee_id, is_active=True).exists()
 
-    results = []
+    codes, to_write = {}, {}  # card id -> code (None: assigned); board id -> {card id: flagged assignee id}
     for card_id in card_ids:
         card = cards.get(card_id)
         role = roles.get(card.board_id) if card else None
         if card is None or role is None:
-            results.append({"card_id": card_id, "status": "skipped", "code": "not_found"})
-            continue
-        if role not in _ADMIN_ROLES:
-            results.append({"card_id": card_id, "status": "skipped", "code": "forbidden"})
-            continue
-        if not assignee_active or (
+            codes[card_id] = "not_found"
+        elif role not in _ADMIN_ROLES:
+            codes[card_id] = "forbidden"
+        elif not assignee_active or (
             snapshot is not None and snapshot.reason(card.board_id, assignee_id) is not None
         ):
-            results.append({"card_id": card_id, "status": "skipped", "code": "not_assignable"})
-            continue
-        hint = flagged.get(card_id)
-        if hint is None:
-            results.append({"card_id": card_id, "status": "skipped", "code": "not_flagged"})
-            continue
-        code = _assign_one(request, by_id[card.board_id], card_id, hint.assignee_id, assignee_id)
-        results.append(
-            {"card_id": card_id, "status": "assigned" if code is None else "skipped", "code": code}
-        )
-    return results
+            codes[card_id] = "not_assignable"
+        elif card_id not in flagged:
+            codes[card_id] = "not_flagged"
+        else:
+            to_write.setdefault(card.board_id, {})[card_id] = flagged[card_id].assignee_id
+    for board_id in sorted(to_write):
+        codes.update(_assign_on_board(request, board_id, to_write[board_id], assignee_id))
+    return [
+        {"card_id": pk, "status": "assigned" if codes[pk] is None else "skipped", "code": codes[pk]}
+        for pk in card_ids
+    ]
 
 
-def _assign_one(request, board, card_id, flagged_assignee_id, assignee_id):
-    """Compare-and-set one card under its lock; ``None`` on success, else a code."""
+def _assign_on_board(request, board_id, flagged_assignees_by_card, assignee_id):
+    """Compare-and-set one board's cards in one transaction (#3354).
+
+    Returns ``{card_id: code}``, ``None`` for an assigned card. One board lock,
+    role read and access snapshot serve all the cards, and their
+    ``card.updated`` frames are rendered in one pass after the writes; before,
+    each card repeated all of it. One transaction per board, so an error on one
+    board leaves the boards already done in place and no transaction holds two
+    boards.
+    """
+    codes = dict.fromkeys(flagged_assignees_by_card, "not_found")
     with transaction.atomic():
-        # Board FOR SHARE, then the card: the order update_card and the
-        # container deletes take, so this outer lock cannot invert it.
-        if not card_services.lock_board_for_card_write(board.pk):
-            return "not_found"
-        card_services.lock_card_for_write(card_id)
-        card = (
-            Card.objects.select_related("assignee", "board")
-            .filter(pk=card_id, board_id=board.pk, archived_at__isnull=True)
-            .first()
+        # Board FOR SHARE, then the cards in pk order: the order update_card,
+        # the group move and the container deletes take, so this cannot invert it.
+        if not card_services.lock_board_for_card_write(board_id):
+            return codes
+        # The WHERE is re-evaluated on the row a wait ends on, so a card
+        # archived or moved to another board meanwhile stays "not_found".
+        # Labels are read after the locks are held; update_card diffs them.
+        locked = list(
+            Card.objects.filter(pk__in=list(codes), board_id=board_id, archived_at__isnull=True)
+            .select_for_update(no_key=True)
+            .order_by("pk")
+            .prefetch_related("labels")
         )
-        if card is None:
-            return "not_found"
-        if card.assignee_id != flagged_assignee_id:
-            return "not_flagged"
-        # Compare-and-set on the derived flag, not just the assignee id: access
-        # may have come back (or the caller been demoted, or the new assignee
-        # lost access) between the pre-check and this lock. Re-derive all three
-        # for this one card now; a fixed handful of queries, capped by
-        # MAX_BULK_CARDS.
-        locked_board = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).get(pk=board.pk)
-        role = get_board_roles(request.user, [locked_board]).get(board.pk)
-        if role not in _ADMIN_ROLES:
-            return "forbidden"
-        if not cards_needing_reassignment(
-            [locked_board], card_ids=[card_id], reader_roles=ALL_READERS_UNREDACTED
-        ):
-            return "not_flagged"
-        if assignee_id is not None and AccessSnapshot(
-            [locked_board], user_ids={assignee_id}
-        ).reason(board.pk, assignee_id) is not None:
-            return "not_assignable"
+        # Re-derived now that every card is locked, not taken from the
+        # pre-check: access may have come back, the caller been demoted, or the
+        # new assignee lost access in between.
+        board = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).get(pk=board_id)
+        role = get_board_roles(request.user, [board]).get(board_id)
+        people = {c.assignee_id for c in locked} | {assignee_id}
+        people.discard(None)
+        snapshot = AccessSnapshot([board], user_ids=people)
+        users = User.objects.in_bulk(people)
 
-        def apply():
-            card.assignee_id = assignee_id
-            # Setting the attname drops the cached old assignee instance, so
-            # update_card's activity row resolves the new one.
-            card.save(update_fields=["assignee", "updated_at"])
+        updated, notices = [], []
+        for card in locked:
+            if card.assignee_id != flagged_assignees_by_card[card.pk]:
+                codes[card.pk] = "not_flagged"
+            elif role not in _ADMIN_ROLES:
+                codes[card.pk] = "forbidden"
+            elif snapshot.reason(board_id, card.assignee_id) is None:
+                codes[card.pk] = "not_flagged"
+            elif assignee_id is not None and snapshot.reason(board_id, assignee_id) is not None:
+                codes[card.pk] = "not_assignable"
+            else:
+                # The instances already loaded, so update_card reads neither per card.
+                card.board = board
+                card.assignee = users.get(card.assignee_id)
 
-        try:
-            card_services.update_card(
-                actor=request.user,
-                board=locked_board,
-                role=role,  # re-resolved under the board lock above
-                card=card,
-                submitted={"assignee_id": assignee_id},
-                apply=apply,
-                render=lambda c: _refetched_card_data(c, request, locked_board),
-            )
-        except CardNotFound:
-            return "not_found"
-    return None
+                def apply(card=card):
+                    card.assignee = users[assignee_id] if assignee_id is not None else None
+                    card.save(update_fields=["assignee", "updated_at"])
+
+                try:
+                    card_services.update_card(
+                        actor=request.user,
+                        board=board,
+                        role=role,  # re-resolved under the locks above
+                        card=card,
+                        submitted={"assignee_id": assignee_id},
+                        apply=apply,
+                        render=None,
+                        deferred_card_updates=updated,
+                        deferred_notifications=notices,
+                    )
+                except CardNotFound:
+                    continue
+                codes[card.pk] = None
+        card_services.record_card_updated_frames(board, updated, request.user.pk, render_card_payloads)
+        # After the frames on purpose: on_commit callbacks run in registration
+        # order, and other clients should not wait behind notification delivery.
+        for notifications, context in notices:
+            create_notifications(notifications, context=context)
+    return codes
