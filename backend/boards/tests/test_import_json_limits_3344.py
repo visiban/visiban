@@ -59,6 +59,15 @@ class ExceedsJsonLimitsTests(SimpleTestCase):
             exceeds_json_limits(b"[," + b'""' * 100, max_containers=0, max_separators=1)
         )
 
+    def test_mostly_quotes_is_refused_within_the_other_limits(self):
+        # max_tokens is 3 * (1 + 1) + 1 = 7: the bracket and six strings fit.
+        self.assertFalse(exceeds_json_limits(b"[" + b'""' * 6, max_containers=1, max_separators=1))
+        self.assertTrue(exceeds_json_limits(b"[" + b'""' * 8, max_containers=1, max_separators=1))
+
+    def test_escaped_quotes_are_not_counted_as_strings(self):
+        raw = json.dumps(['"' * 1000]).encode()
+        self.assertFalse(exceeds_json_limits(raw, max_containers=1, max_separators=1))
+
     def test_largest_accepted_board_is_well_inside(self):
         """Scaled from every sample board to the 50,000-row and 5,000-card caps."""
         checked = 0
@@ -171,6 +180,18 @@ class NativeImportJsonLimitTests(TestCase):
         for post in (self._post_json, self._post_zip):
             with self.subTest(route=post.__name__):
                 self._assert_refused_unparsed(post, raw)
+
+    def test_mostly_quotes_refused_before_the_text_is_measured(self):
+        raw = b'["\xf0\x9f\x98\x80"' + b'""' * 400 + b"]"
+        with (
+            mock.patch.object(import_export, "_IMPORT_MAX_JSON_CONTAINERS", 50),
+            mock.patch.object(import_export, "_IMPORT_MAX_JSON_SEPARATORS", 50),
+            mock.patch.object(import_export, "exceeds_text_limit") as text_limit,
+        ):
+            for post in (self._post_json, self._post_zip):
+                with self.subTest(route=post.__name__):
+                    self._assert_refused_unparsed(post, raw)
+        text_limit.assert_not_called()
 
     def test_text_over_the_memory_limit_refused_on_both_routes(self):
         plain = b'{"name": "x", "description": "' + b"a" * 20_000 + b'"}'

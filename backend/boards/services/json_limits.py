@@ -37,23 +37,27 @@ def exceeds_json_limits(
     commas between values, so together the two bound every value in the file;
     *max_separators* ``None`` leaves them unchecked.
 
-    The plain byte count over-counts characters inside strings, so it can only
-    clear a file. When it does not, the count is repeated without the strings:
-    a board whose descriptions are full of brackets and commas is not refused
-    for its text. That pass stops as soon as a limit is passed.
-    """
-    containers = raw.count(b"{") + raw.count(b"[")
-    if containers <= max_containers and (
-        max_separators is None or raw.count(b",") <= max_separators
-    ):
-        return False
+    With *max_separators* set, the strings are bounded too. In valid JSON every
+    string is a value or the key of one, so a file within the two limits cannot
+    hold more tokens than ``max_tokens`` below; one that does is malformed and
+    is refused like a file over a limit.
 
-    # In valid JSON every string belongs to a value, or is the key of one, so
-    # the token total has a ceiling too. It keeps a malformed file of nothing
-    # but quotes from being walked to its end.
+    The plain byte counts include characters inside strings, so they can only
+    clear a file: its containers, separators and quotes (two per string) must
+    all be within bounds. Otherwise the count is repeated without the strings:
+    a board whose descriptions are full of brackets, commas and quotes is not
+    refused for its text. That pass stops as soon as a limit is passed.
+    """
     max_tokens = None
     if max_separators is not None:
         max_tokens = 3 * (max_containers + max_separators) + 1
+    containers = raw.count(b"{") + raw.count(b"[")
+    if containers <= max_containers and (
+        max_separators is None
+        or (raw.count(b",") <= max_separators and raw.count(b'"') <= 2 * max_tokens)
+    ):
+        return False
+
     containers = separators = tokens = 0
     # With escape pairs gone, every remaining quote opens or closes a string.
     for match in _TOKEN_RE.finditer(raw.replace(b"\\\\", b"").replace(b'\\"', b"")):
@@ -101,8 +105,8 @@ def exceeds_text_limit(raw: bytes, *, max_bytes: int) -> bool:
     widest character, not the file's: an emoji in one card's description
     does not widen the others.
 
-    Run it after ``exceeds_json_limits``, which bounds how many strings there
-    are to measure.
+    Run it after ``exceeds_json_limits`` with *max_separators* set, which bounds
+    how many strings there are to measure.
     """
     characters = _character_count(raw)
     decoded = characters * _character_bytes(raw, escapes=False)
