@@ -18,10 +18,73 @@ Each term the app uses for organizing work has one plain definition here, with w
 
 | Belongs to | Terms |
 |---|---|
+| The basics | [board](#concept-board), [card](#concept-card), [swimlane](#concept-swimlane), [movement](#concept-movement), [group](#concept-group), [role](#concept-role) |
 | A card | [checklist item](#concept-checklist-item), [child card](#concept-child-card), [planned child](#concept-planned-child) |
 | A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [track](#concept-track), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
 | A board | [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
 | A board or group | [health status](#concept-health-status) |
+
+## The basics
+
+### Board
+
+<a id="concept-board"></a>
+
+A **board** is one process laid out as a grid: columns across, swimlanes down, and cards in the cells.
+
+- **Belongs to:** a group, or a person for a personal board.
+- **Where do I find it?** **All boards** on [Home](navigation.md#home).
+- **Full section:** [Board layout](board.md#board-layout).
+
+### Card
+
+<a id="concept-card"></a>
+
+A **card** is one piece of work. It sits in exactly one column and one swimlane.
+
+- **Belongs to:** the board.
+- **Where do I find it?** A cell of the board grid. Click it to open its details.
+- **Full section:** [Work with cards](cards.md#cards).
+
+### Swimlane
+
+<a id="concept-swimlane"></a>
+
+A **swimlane** is a horizontal row that groups cards, for example by customer or project. It crosses every column.
+
+- **Belongs to:** the board.
+- **Where do I find it?** The band above each row of cards.
+- **Full section:** [Swimlanes](swimlanes.md#swimlanes).
+
+### Movement
+
+<a id="concept-movement"></a>
+
+A **movement** is the record of a card changing column or swimlane: from where, to where, when and by whom.
+
+- **Belongs to:** the card.
+- **Where do I find it?** The card's **Comments and history** tab, and **Full history** in the board's **⋮** menu.
+- **Full section:** [Card History](card-history.md).
+
+### Group
+
+<a id="concept-group"></a>
+
+A **group** is a set of people and the boards they share. A role given on a group also applies to what is inside it.
+
+- **Belongs to:** the instance, or a parent group.
+- **Where do I find it?** **Your groups** on [Home](navigation.md#home), and the Groups page.
+- **Full section:** [Groups](groups.md).
+
+### Role
+
+<a id="concept-role"></a>
+
+A **role** says what a person can do on a board or group: Admin, Member, Collaborator or Viewer.
+
+- **Belongs to:** one person on one board or group.
+- **Where do I find it?** **Board settings → Members**, or the group's member list.
+- **Full section:** [The four board roles](rbac/roles.md#the-four-board-roles).
 
 ## Work inside a column
 
@@ -194,6 +257,12 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Term | Anchor on this page | Anchor on its full section |
 |---|---|---|
 | Concepts (page) | `concepts.md#concepts` | none |
+| Board | `concepts.md#concept-board` | `board.md#board-layout` |
+| Card | `concepts.md#concept-card` | `cards.md#cards` |
+| Swimlane | `concepts.md#concept-swimlane` | `swimlanes.md#swimlanes` |
+| Movement | `concepts.md#concept-movement` | `card-history.md` |
+| Group | `concepts.md#concept-group` | `groups.md` |
+| Role | `concepts.md#concept-role` | `rbac/roles.md#the-four-board-roles` |
 | Stage | `concepts.md#concept-stage` | `board.md#board-columns` |
 | Stage settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
 | Sub-column | `concepts.md#concept-sub-column` | `sub-columns.md#sub-columns-and-tracks` |
