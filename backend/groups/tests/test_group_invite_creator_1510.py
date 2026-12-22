@@ -64,7 +64,8 @@ class PatchDeactivationRevokesLinksTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self._patch(is_active=False)
+            resp = self._patch(is_active=False)
+            self.assertEqual(resp.status_code, 200)
         mock_bc.assert_called_once_with(
             self.group.pk, "invite_link.revoked", {"id": self.group_link.pk},
         )

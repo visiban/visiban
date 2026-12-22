@@ -201,7 +201,8 @@ class BoardHealthHistoryTests(TestCase):
 
     def test_action_broadcasts_board_updated_with_the_new_fields(self):
         with patch(BOARD_BROADCAST) as mock_broadcast, self.captureOnCommitCallbacks(execute=True):
-            self._post({"status": "at_risk", "note": "why"})
+            resp = self._post({"status": "at_risk", "note": "why"})
+            self.assertEqual(resp.status_code, 200)
         events = [c.args[1] for c in mock_broadcast.call_args_list]
         self.assertIn("board.updated", events)
         payload = next(c.args[2] for c in mock_broadcast.call_args_list if c.args[1] == "board.updated")

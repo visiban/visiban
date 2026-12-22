@@ -893,21 +893,24 @@ class CustomFieldBroadcastTests(CustomFieldTestBase):
         self.assertIn("custom_field.created", self._events())
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(
+            resp = self.client.patch(
                 f"{self._fields_url()}{definition_id}/", {"name": "Renamed"},
                 format="json",
             )
+            self.assertEqual(resp.status_code, 200)
         self.assertIn("custom_field.updated", self._events())
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            resp = self.client.post(
                 f"{self._fields_url()}reorder/", {"order": [definition_id]},
                 format="json",
             )
+            self.assertEqual(resp.status_code, 200)
         self.assertIn("custom_field.reordered", self._events())
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.delete(f"{self._fields_url()}{definition_id}/")
+            resp = self.client.delete(f"{self._fields_url()}{definition_id}/")
+            self.assertEqual(resp.status_code, 204)
         self.assertEqual(
             set(self._payload_for("custom_field.deleted")), {"custom_field_uid"}
         )
@@ -934,7 +937,8 @@ class CustomFieldBroadcastTests(CustomFieldTestBase):
         definition = _definition(self.board, name="Array Type")
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True) as callbacks:
-            self._set_values([{"field_definition": definition.id, "value": "raid6"}])
+            resp = self._set_values([{"field_definition": definition.id, "value": "raid6"}])
+            self.assertEqual(resp.status_code, 200)
             self.assertEqual(self.broadcast.call_count, 0)
         self.assertTrue(callbacks)
         self.assertIn("card.updated", self._events())
@@ -1460,10 +1464,14 @@ class CustomFieldMultiSelectTypeTests(CustomFieldTestBase):
 
         custom_field_value_changed.connect(handler)
         try:
-            self._write(["ios", "web"])
-            self._write(["web", "ios", "web"])
-            self._write('["ios","web"]')
-            self._write(["web"])
+            resp = self._write(["ios", "web"])
+            self.assertEqual(resp.status_code, 200)
+            resp = self._write(["web", "ios", "web"])
+            self.assertEqual(resp.status_code, 200)
+            resp = self._write('["ios","web"]')
+            self.assertEqual(resp.status_code, 200)
+            resp = self._write(["web"])
+            self.assertEqual(resp.status_code, 200)
         finally:
             custom_field_value_changed.disconnect(handler)
         self.assertEqual(received, [
@@ -1583,7 +1591,8 @@ class CustomFieldMultiSelectTypeTests(CustomFieldTestBase):
     def test_the_card_updated_broadcast_carries_the_string_value(self):
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True) as callbacks:
-            self._write(["android", "web"])
+            resp = self._write(["android", "web"])
+            self.assertEqual(resp.status_code, 200)
             # Deferred with transaction.on_commit, never sent inline.
             self.assertEqual(self.broadcast.call_count, 0)
         self.assertTrue(callbacks)

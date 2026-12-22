@@ -64,7 +64,8 @@ class GroupInviteCreatorDeactivationTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self._deactivate()
+            resp = self._deactivate()
+            self.assertEqual(resp.status_code, 200)
         mock_bc.assert_called_once_with(
             self.group.pk,
             "invite_link.revoked",
@@ -74,7 +75,8 @@ class GroupInviteCreatorDeactivationTests(TestCase):
     def test_broadcast_is_deferred_not_fired_inline(self):
         with patch("groups.broadcast.broadcast_group_event") as mock_bc:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                self._deactivate()
+                resp = self._deactivate()
+                self.assertEqual(resp.status_code, 200)
             mock_bc.assert_not_called()
             self.assertTrue(callbacks)
 
@@ -84,7 +86,8 @@ class GroupInviteCreatorDeactivationTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self._deactivate()
+            resp = self._deactivate()
+            self.assertEqual(resp.status_code, 200)
         mock_bc.assert_not_called()
 
     def test_already_revoked_link_not_rebroadcast(self):
@@ -93,7 +96,8 @@ class GroupInviteCreatorDeactivationTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self._deactivate()
+            resp = self._deactivate()
+            self.assertEqual(resp.status_code, 200)
         mock_bc.assert_not_called()
 
 

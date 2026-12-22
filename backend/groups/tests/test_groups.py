@@ -700,13 +700,6 @@ class JoinGroupViewTests(TestCase):
             "transfer-ownership",
             "descendant-boards",
         ]
-        documented_statuses = {
-            status.HTTP_200_OK,
-            status.HTTP_401_UNAUTHORIZED,
-            status.HTTP_403_FORBIDDEN,
-            status.HTTP_404_NOT_FOUND,
-            status.HTTP_429_TOO_MANY_REQUESTS,
-        }
         for token in action_names:
             with self.subTest(token=token):
                 r = self.client.get(f"/api/v1/groups/join/{token}/")
@@ -715,7 +708,6 @@ class JoinGroupViewTests(TestCase):
                     status.HTTP_405_METHOD_NOT_ALLOWED,
                     f"token '{token}' was swallowed by the GroupViewSet router",
                 )
-                self.assertIn(r.status_code, documented_statuses)
                 # No real invite link has this token, so JoinGroupView itself
                 # reports it as not found — confirms we reached the view.
                 self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)

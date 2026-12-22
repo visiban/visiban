@@ -186,11 +186,12 @@ class AdminTransferOwnershipTests(TestCase):
     def test_broadcast_fired_after_transfer(self):
         with mock.patch("groups.broadcast.broadcast_group_event") as bc:
             with self.captureOnCommitCallbacks(execute=True):
-                self._action(
+                resp = self._action(
                     step="confirm",
                     expected_owner=self.departed.pk,
                     new_owner=self.heir.pk,
                 )
+                self.assertEqual(resp.status_code, 200)
         bc.assert_called_once()
         self.assertEqual(bc.call_args.args[0], self.group.pk)
         self.assertEqual(bc.call_args.args[2]["owner"]["id"], self.heir.pk)
@@ -202,11 +203,12 @@ class AdminTransferOwnershipTests(TestCase):
         self.group.save(update_fields=["parent"])
         with mock.patch("groups.broadcast.broadcast_group_event") as bc:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                self._action(
+                resp = self._action(
                     step="confirm",
                     expected_owner=self.departed.pk,
                     new_owner=self.heir.pk,
                 )
+                self.assertEqual(resp.status_code, 200)
             bc.assert_not_called()
             for cb in callbacks:
                 cb()

@@ -861,22 +861,25 @@ class ReadSideStrippingTests(BoardEventTestBase):
 
         with patch("boards.serializers.moderator_field_visible", wraps=shared_rule) as spy:
             # BoardEventSerializer.to_representation, via the change feed.
-            self.client_for(self.member).get(self.url)
+            resp = self.client_for(self.member).get(self.url)
+            self.assertEqual(resp.status_code, 200)
             feed_calls = spy.call_count
             self.assertGreater(feed_calls, 0)
 
             # BoardFullSerializer.get_members(), via /full/.
-            self.client_for(self.member).get(f"/api/v1/boards/{self.board.pk}/full/")
+            resp = self.client_for(self.member).get(f"/api/v1/boards/{self.board.pk}/full/")
+            self.assertEqual(resp.status_code, 200)
             self.assertGreater(spy.call_count, feed_calls)
             full_calls = spy.call_count
 
             # BoardMembershipSerializer.to_representation, via the admin-only
             # members POST response.
-            self.client_for(self.owner).post(
+            resp = self.client_for(self.owner).post(
                 f"/api/v1/boards/{self.board.pk}/members/",
                 {"user_id": self.viewer.pk, "role": "member", "is_moderator": True},
                 format="json",
             )
+            self.assertEqual(resp.status_code, 200)
             self.assertGreater(spy.call_count, full_calls)
 
     def test_unknown_role_fails_closed(self):

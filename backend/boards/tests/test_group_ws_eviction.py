@@ -140,7 +140,8 @@ class GroupMemberRemovalWsEvictionTests(TestCase):
         )
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.delete(self._remove_url())
+                resp = self.client.delete(self._remove_url())
+                self.assertEqual(resp.status_code, 204)
                 # on_commit has not run yet — no broadcast should have fired
                 mock_broadcast.assert_not_called()
 

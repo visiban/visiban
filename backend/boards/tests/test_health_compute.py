@@ -519,7 +519,8 @@ class FixRoundTests(_AutoBoardMixin, TestCase):
         self._card(self.beta, title="fine")
         compute_board_health(self.board.pk)
         with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(self._url(), {"health_auto_enabled": False}, format="json")
+            resp = self.client.patch(self._url(), {"health_auto_enabled": False}, format="json")
+            self.assertEqual(resp.status_code, 200)
         row = BoardHealthChange.objects.filter(board=self.board).latest("id")
         self.assertEqual((row.kind, row.from_status, row.to_status), ("computed", "at_risk", None))
         self.assertEqual(row.changed_by, self.admin)

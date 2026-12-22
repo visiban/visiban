@@ -600,7 +600,8 @@ class CardRelationBroadcastTests(_RelationTestBase):
 
     def test_create_broadcasts_card_updated_for_both_ends(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self.card_a, self.card_b)
+            resp = self._link(self.card_a, self.card_b)
+            self.assertEqual(resp.status_code, 201)
         self.assertEqual(self.broadcast.call_count, 2)
         events = {c.args[1] for c in self.broadcast.call_args_list}
         self.assertEqual(events, {"card.updated"})
@@ -611,7 +612,8 @@ class CardRelationBroadcastTests(_RelationTestBase):
         relation_id = self._link(self.card_a, self.card_b).data["id"]
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.delete(self._url(self.card_a, relation_id))
+            resp = self.client.delete(self._url(self.card_a, relation_id))
+            self.assertEqual(resp.status_code, 204)
         self.assertEqual(self.broadcast.call_count, 2)
         card_ids = {c.args[2]["id"] for c in self.broadcast.call_args_list}
         self.assertEqual(card_ids, {self.card_a.id, self.card_b.id})
@@ -634,7 +636,8 @@ class CardRelationBroadcastTests(_RelationTestBase):
 
     def test_rejected_relation_broadcasts_nothing(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self.card_a, self.card_a)
+            resp = self._link(self.card_a, self.card_a)
+            self.assertEqual(resp.status_code, 400)
         self.assertEqual(self.broadcast.call_count, 0)
 
 
@@ -694,9 +697,10 @@ class CardRelationPeerBroadcastTests(_RelationTestBase):
 
     def test_archiving_an_unrelated_card_broadcasts_no_peer_updates(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            resp = self.client.post(
                 f"/api/v1/boards/{self.board.id}/cards/{self.card_c.id}/archive/"
             )
+            self.assertEqual(resp.status_code, 200)
         updates = [c for c in self.broadcast.call_args_list if c.args[1] == "card.updated"]
         self.assertEqual(updates, [])
 

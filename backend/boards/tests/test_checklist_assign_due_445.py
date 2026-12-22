@@ -157,18 +157,24 @@ class ChecklistAssignHistoryTests(_Base):
         )
 
     def test_assign_then_reassign_then_unassign(self, _):
-        self.client.patch(self.item_url, {"assignee_id": self.member.id}, format="json")
-        self.client.patch(self.item_url, {"assignee_id": self.owner.id}, format="json")
-        self.client.patch(self.item_url, {"assignee_id": None}, format="json")
+        resp = self.client.patch(self.item_url, {"assignee_id": self.member.id}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.patch(self.item_url, {"assignee_id": self.owner.id}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.patch(self.item_url, {"assignee_id": None}, format="json")
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(
             self._events(CardActivity.EventType.CHECKLIST_ITEM_ASSIGNED),
             [("", "member"), ("member", "owner"), ("owner", "")],
         )
 
     def test_due_change_records_iso_dates(self, _):
-        self.client.patch(self.item_url, {"due_date": "2026-11-18"}, format="json")
-        self.client.patch(self.item_url, {"due_date": "2026-11-20"}, format="json")
-        self.client.patch(self.item_url, {"due_date": None}, format="json")
+        resp = self.client.patch(self.item_url, {"due_date": "2026-11-18"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.patch(self.item_url, {"due_date": "2026-11-20"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.patch(self.item_url, {"due_date": None}, format="json")
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(
             self._events(CardActivity.EventType.CHECKLIST_ITEM_DUE_CHANGED),
             [("", "2026-11-18"), ("2026-11-18", "2026-11-20"), ("2026-11-20", "")],

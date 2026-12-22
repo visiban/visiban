@@ -494,10 +494,11 @@ class CardAssignmentNotificationTests(TestCase):
         self.addCleanup(post_notification_created.disconnect, dispatch_uid="test_member_scope_move")
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            resp = self.client.post(
                 f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/move/",
                 {"column_id": col_b.pk, "swimlane_id": self.swim.pk, "position": 0},
             )
+            self.assertEqual(resp.status_code, 200)
 
         self.assertFalse(Notification.objects.filter(recipient=outsider).exists())
         self.assertFalse(any(n.recipient_id == outsider.pk for n in received))

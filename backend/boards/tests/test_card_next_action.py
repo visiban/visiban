@@ -125,7 +125,8 @@ class NextActionBroadcastTests(_NextActionBase):
 
     def test_change_broadcasts_card_updated_after_commit(self):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            self._patch({"next_action": "Review the draft"})
+            resp = self._patch({"next_action": "Review the draft"})
+            self.assertEqual(resp.status_code, 200)
             self.broadcast.assert_not_called()
         for cb in callbacks:
             cb()

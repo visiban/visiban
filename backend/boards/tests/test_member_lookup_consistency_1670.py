@@ -309,8 +309,10 @@ class SiteAdminTargetUniformityTests(TestCase):
 
     def test_member_added_event_omits_the_flag_for_a_non_site_admin_caller(self):
         url = f"/api/v1/boards/{self.board.id}/members/"
-        self.client.post(url, {"user_id": self.site_admin.id}, format="json")
-        self.client.post(url, {"user_id": self.plain.id}, format="json")
+        resp = self.client.post(url, {"user_id": self.site_admin.id}, format="json")
+        self.assertEqual(resp.status_code, 201)
+        resp = self.client.post(url, {"user_id": self.plain.id}, format="json")
+        self.assertEqual(resp.status_code, 201)
         events = BoardEvent.objects.filter(board_id=self.board.id, event="member.added")
         self.assertEqual(events.count(), 2)
         for ev in events:
