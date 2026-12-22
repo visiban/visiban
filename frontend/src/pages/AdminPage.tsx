@@ -244,7 +244,7 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
     return false;
   }, 40);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  
+
   // Opening the form moves focus to its first field (the New link button that opened it stays put otherwise).
   useEffect(() => {
     if (showForm) document.getElementById("invite-expires")?.focus();
@@ -1950,15 +1950,18 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
             <FilterPill key={f.id} label={f.label} count={counts?.[f.id]} selected={statusFilter === f.id} onClick={() => handleStatusChange(f.id)} />
           ))}
         </div>
-        <SelectDropdown
-          ariaLabel="User status"
-          value={statusFilter}
-          onChange={(v) => { if (v !== statusFilter) handleStatusChange(v); }}
-          options={statusOptions}
-          phoneSheet
-          sheetLabel="User status"
-          className="sm:hidden w-full [&>button]:w-full [&>button]:min-h-11"
-        />
+        <div className="sm:hidden w-full">
+          <label htmlFor="admin-user-status" className="mb-1 block text-sm font-medium text-fg-secondary">User status</label>
+          <SelectDropdown
+            id="admin-user-status"
+            value={statusFilter}
+            onChange={(v) => { if (v !== statusFilter) handleStatusChange(v); }}
+            options={statusOptions}
+            phoneSheet
+            sheetLabel="User status"
+            className="w-full [&>button]:w-full [&>button]:min-h-11"
+          />
+        </div>
       </div>
       {statusFilter === "inactive" && <p className="text-xs text-fg-secondary">{INACTIVE_DESCRIPTION}</p>}
 
