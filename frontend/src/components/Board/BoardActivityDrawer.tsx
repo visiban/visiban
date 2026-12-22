@@ -122,7 +122,8 @@ export default function BoardActivityDrawer({
   // #3384: below `lg` it covers the board, so there it is modal (trap, scrim,
   // focus back to the opener); from `lg` up it floats and stays non-modal.
   const drawerRef = useRef<HTMLElement>(null);
-  useFocusTrap(drawerRef, !isLarge);
+  // Opened from a menu item, the opener is gone by close time: fall back to the Activity button.
+  useFocusTrap(drawerRef, !isLarge, () => document.querySelector<HTMLElement>('button[aria-label="Activity"]'));
   // Escape sits BELOW every control that opens over
   // or inside the board (dropdowns 25, View menu 26, inline fields 21, bulk
   // confirm 20) and above the movement-history slide-in (18). One registration

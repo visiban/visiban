@@ -189,7 +189,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
 
       {/* Other movements for the same card on this page */}
       {relatedMovements.length > 1 && (
-        <div className="px-4 py-3 flex-1 overflow-y-auto">
+        <div className={isPhone ? "px-4 py-3" : "px-4 py-3 flex-1 overflow-y-auto"}>
           <p className="text-xs text-fg-muted uppercase tracking-wide font-medium mb-2">
             Other movements on this page
           </p>
@@ -248,6 +248,8 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [selectedMovement, setSelectedMovement] = useState<CardMovement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
@@ -269,6 +271,12 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [board.id, filters, page, attempt]);
+
+  useEffect(() => {
+    if (!retrying || loading) return;
+    setRetrying(false);
+    if (!error) viewRef.current?.focus();
+  }, [retrying, loading, error]);
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -317,7 +325,8 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
   // BoardView's history-to-board handler (15), so one keypress closes only the
   // slide-in, and below every open menu or dropdown (25) so a menu that is open
   // at the same time (filter dropdown, user menu) takes Escape first. The panel
-  // has no backdrop or focus trap, which is why it must not outrank them.
+  // is a column with no backdrop from `sm` up, so it must not outrank them; the phone
+  // sheet covers their triggers, so none can be open over it.
   // Returning false when nothing is open lets Escape fall through.
   useEscapeStack(() => {
     if (selectedMovement === null) return false;
@@ -425,7 +434,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
 
 
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden" data-testid="movement-history-view">
+    <div ref={viewRef} tabIndex={-1} className="flex flex-1 min-h-0 overflow-hidden focus:outline-none" data-testid="movement-history-view">
       {/* ── Main panel ── */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
 
@@ -482,7 +491,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
           {hasFilters(filters) && (
             <button
               onClick={() => applyFilters(EMPTY_FILTERS)}
-              className="text-xs text-fg-muted hover:text-fg-secondary underline shrink-0 transition"
+              className="text-xs text-fg-muted hover:text-fg-secondary underline shrink-0 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Clear filters
             </button>
@@ -492,7 +501,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
               type="button"
               onClick={() => void runExport()}
               aria-disabled={exporting}
-              className="ml-auto px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40"
+              className="ml-auto max-sm:min-h-11 px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40"
             >
               {exporting ? "Exporting…" : "Export CSV"}
             </button>
@@ -503,16 +512,23 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
         </div>
 
         {/* Body */}
-        {loading ? (
+        {loading && !retrying ? (
           <div className="flex items-center justify-center flex-1 py-16">
             <span className="w-6 h-6 border-2 border-primary-emphasis border-t-transparent rounded-full animate-spin" aria-label="Loading" />
           </div>
-        ) : error ? (
+        ) : error || retrying ? (
           <div className="flex flex-col items-center justify-center gap-3 flex-1 py-16">
             <p role="alert" className="text-sm text-fg-tertiary">Failed to load movement history.</p>
             <button
               type="button"
-              onClick={() => setAttempt((n) => n + 1)}
+              aria-disabled={retrying}
+              onClick={() => {
+                if (retrying) return;
+                // Set together so the button never unmounts between the click and the fetch.
+                setRetrying(true);
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
               className="px-3 py-1.5 max-sm:min-h-11 text-sm rounded bg-surface border border-line-strong text-fg hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Retry

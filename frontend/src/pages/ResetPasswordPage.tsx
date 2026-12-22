@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { errorFieldProps } from "../utils/fieldError";
 import { useParams, useNavigate } from "react-router-dom";
 import { confirmPasswordReset } from "../api/auth";
 import { Button, CenteredHeader, CenteredLayout, Field, RedirectCountdown, StatusCard, buttonClasses } from "../components/Page";
@@ -99,7 +100,7 @@ export default function ResetPasswordPage() {
               autoFocus
               hint="Must be at least 12 characters"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)} {...errorFieldProps(error, "password-form-error")}
             />
             <Field
               id="rp-confirm"
@@ -108,9 +109,9 @@ export default function ResetPasswordPage() {
               autoComplete="new-password"
               required
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              onChange={(e) => setConfirm(e.target.value)} {...errorFieldProps(error, "password-form-error")}
             />
-            {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+            <p id="password-form-error" className={error ? "text-xs text-danger" : "sr-only"} role="alert">{error}</p>
             <button type="submit" disabled={submitting} className={buttonClasses("primary", { size: "lg", fullWidth: true })}>
               {submitting ? "Resetting…" : "Set new password"}
             </button>
