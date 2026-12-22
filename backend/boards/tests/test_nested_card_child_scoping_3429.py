@@ -27,7 +27,6 @@ from boards.tests.conftest import (
     _make_board,
     _make_card,
     _make_column,
-    _make_membership,
     _make_swimlane,
     _make_user,
 )
@@ -93,7 +92,6 @@ class NestedCardChildScopingTests(TestCase):
         self.user = _make_user("scope_admin")
         self.board_a = _make_board(self.user, name="A")
         self.board_b = _make_board(self.user, name="B")
-        _make_membership(self.board_b, self.user, role="admin")
         self.col_a = _make_column(self.board_a)
         self.col_b = _make_column(self.board_b)
         self.lane_a = _make_swimlane(self.board_a)
