@@ -81,10 +81,20 @@ Entry criteria are advisory text. A rule the server enforces on a move, such as 
 
 <a id="concept-entry-requirements"></a>
 
-**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria. Each column chooses a mode: **Warn** lets the move happen and says what was not met, **Block** refuses it unless an admin overrides with a reason, or the card's assignee when the board allows it, and **Hard** refuses it for every role. Entry criteria stay free text that a person reads; entry requirements are checked by the server whether or not anyone reads them.
+**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria.
+
+Each column chooses a mode:
+
+- **Warn** lets the move happen and says what was not met.
+- **Block** refuses it unless an admin overrides with a reason, or the card's assignee when the board allows it.
+- **Hard** refuses it for every role.
+
+Entry criteria stay free text that a person reads; entry requirements are checked by the server whether or not anyone reads them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** **Board settings → Rules & limits → Entry requirements**. A column's **Column settings… › Entering this column** shows a summary and links there. When a move is refused, the message says which requirements were not met, and **Fill in and move** lets you fix them in place.
+- **Where do I find it?** **Board settings → Rules & limits → Entry requirements**.
+    - A column's **Column settings… › Entering this column** shows a summary and links there.
+    - When a move is refused, the message says which requirements were not met, and **Fill in and move** lets you fix them in place.
 - **Full section:** [Entry requirements](entry-requirements.md#entry-requirements).
 
 ### Column policy
@@ -104,7 +114,9 @@ A **column policy** is a column's entry criteria and its definition of done, plu
 A **WIP limit** is the most active cards a column (or a swimlane) should hold at once. The column header shows `count / limit` with a meter. Whether a move past the limit is refused depends on the board's **Enforce WIP limits** setting and its **Hard mode (no admin override)** option.
 
 - **Belongs to:** the column, or a swimlane.
-- **Where do I find it?** The column header. To change it, the column's **⋮** menu, then **Column settings… › Limits & aging**. Enforcement is in **Board settings → Rules & limits**.
+- **Where do I find it?** The column header.
+    - To change it, the column's **⋮** menu, then **Column settings… › Limits & aging**.
+    - Enforcement is in **Board settings → Rules & limits**.
 - **Full section:** [Columns](board.md#wip-limit) and [Hard WIP enforcement](board.md#hard-wip-enforcement).
 
 ## Work inside a card
@@ -165,7 +177,11 @@ A **field set** is a named block that groups some of a board's card fields in th
 
 <a id="concept-field-visibility"></a>
 
-**Band**, **Details** and **Hidden** are the three places a swimlane field can show. **Band** is for up to 6 fields (2 by default): on a desktop board they are listed first in the lane's **Details** panel, and on a phone they sit beside the lane name (as many as fit, 2 on a narrow phone). **Details** is in the same panel, after the Band fields. **Hidden** keeps the field off the band, though it can still be read, searched and filtered.
+**Band**, **Details** and **Hidden** are the three places a swimlane field can show:
+
+- **Band** is for up to 6 fields (2 by default): on a desktop board they are listed first in the lane's **Details** panel, and on a phone they sit beside the lane name (as many as fit, 2 on a narrow phone).
+- **Details** is in the same panel, after the Band fields.
+- **Hidden** keeps the field off the band, though it can still be read, searched and filtered.
 
 - **Belongs to:** the swimlane field, set per board.
 - **Where do I find it?** **Board settings → Swimlane fields**, the **Show** control on each row.

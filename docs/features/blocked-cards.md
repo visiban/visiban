@@ -28,7 +28,9 @@ While the card is blocked, a red banner at the top of the *Card* tab shows:
 - who blocked it and when
 - **Total blocked time** across every block the card has had, for example *5d 10h across 2 blocks*
 
-To unblock, click **Unblock** in the banner. Optionally note how it was resolved under **Resolution**, then click **Unblock card**. A notice at the bottom of the screen confirms it for a few seconds, for example *Unblocked "Payment flow" after 3d 5h* (see [Notifications](cards.md#notifications)). A card that was blocked before, and is not now, shows its total blocked time in a single line instead of the banner.
+To unblock, click **Unblock** in the banner. Optionally note how it was resolved under **Resolution**, then click **Unblock card**.
+
+A notice at the bottom of the screen confirms it for a few seconds, for example *Unblocked "Payment flow" after 3d 5h* (see [Notifications](cards.md#notifications)). A card that was blocked before, and is not now, shows its total blocked time in a single line instead of the banner.
 
 Both events appear in the card's *Activity* tab ("Blocked: Waiting on customer", "Unblocked: Customer signed off"), and that history cannot be edited.
 
@@ -38,9 +40,13 @@ Both events appear in the card's *Activity* tab ("Blocked: Waiting on customer",
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A block can carry a **Category**: **Internal** (waiting on your team or another team in your organization) or **External** (waiting on someone outside, such as a customer). Pick it in the block form under Reason, or change it later from the **Block category** menu in the blocked banner. Choose **Uncategorized** in either menu to leave it unset or to clear it. Leaving it unset keeps the block **Uncategorized**, which is how every block from before 1.3 reads, and how it behaves.
+A block can carry a **Category**: **Internal** (waiting on your team or another team in your organization) or **External** (waiting on someone outside, such as a customer).
 
-The category does nothing on the board. It matters only in [Analytics](analytics.md#exclude-external-blocks), where **Exclude external blocks** can leave External blocks out of the blocked figures. Who may set or change it follows the block rule below. Each change is recorded in the card's history ("Block category: Uncategorized → External"), and a block opened with a category records that category too. Only the open block's category can change; a closed block keeps the category it had.
+Pick it in the block form under Reason, or change it later from the **Block category** menu in the blocked banner. Choose **Uncategorized** in either menu to leave it unset or to clear it. Leaving it unset keeps the block **Uncategorized**, which is how every block from before 1.3 reads, and how it behaves.
+
+The category does nothing on the board. It matters only in [Analytics](analytics.md#exclude-external-blocks), where **Exclude external blocks** can leave External blocks out of the blocked figures.
+
+Who may set or change it follows the block rule below. Each change is recorded in the card's history ("Block category: Uncategorized → External"), and a block opened with a category records that category too. Only the open block's category can change; a closed block keeps the category it had.
 
 The API takes an optional `category` on `POST .../cards/{id}/block/` and changes it with `PUT .../cards/{id}/block/category/`; each block in `GET .../cards/{id}/blocks/` and in a JSON export carries `category` (`internal`, `external` or `null`). A file without it, from any earlier version, imports as uncategorized.
 
@@ -86,7 +92,9 @@ Hovering the glyph shows the full time and the reason ("Blocked 3d 5h: Waiting o
 
 ### Show blocked only
 
-Click **Filter** and choose the **Blocked** row (or click **Blocked only** in the filter bar) to show just the blocked cards. Its number is how many cards on the board are blocked. It counts manual blocks and relation blocks alike. While it is on, a **Blocked only ✕** chip appears with your other filters; click it to clear the filter. The setting is remembered per board.
+Click **Filter** and choose the **Blocked** row (or click **Blocked only** in the filter bar) to show just the blocked cards. Its number is how many cards on the board are blocked. It counts manual blocks and relation blocks alike.
+
+While it is on, a **Blocked only ✕** chip appears with your other filters; click it to clear the filter. The setting is remembered per board.
 
 ### Summary view
 

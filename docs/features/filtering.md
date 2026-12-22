@@ -6,7 +6,11 @@ Filters, saved filters, overlays, presets, and views change what you see, not th
 
 ## Filter panel
 
-The toolbar's **Filters** button opens a panel. Its header, search box and footer stay in place; only the list scrolls. The header shows **Filters**, the number active (for example "2 active") and a **Filter bar** switch that shows or hides the full filter bar (tooltip "Show the filter bar (F)" or "Hide the filter bar (F)"); using it keeps the panel open. Top to bottom the panel has:
+The toolbar's **Filters** button opens a panel. Its header, search box and footer stay in place; only the list scrolls.
+
+The header shows **Filters**, the number active (for example "2 active") and a **Filter bar** switch that shows or hides the full filter bar (tooltip "Show the filter bar (F)" or "Hide the filter bar (F)"); using it keeps the panel open.
+
+Top to bottom the panel has:
 
 **Search box:** **Search fields and values to filter** (focused on open; **Esc** clears it, then closes the panel), with three scope chips, **All fields**, **Card fields** and **Swimlane fields**.
 
@@ -14,15 +18,28 @@ The toolbar's **Filters** button opens a panel. Its header, search box and foote
 - A swimlane field set to **Hidden** on the band still appears, marked "(hidden on band)"; admin-only swimlane fields appear only for board admins.
 - Result order is fixed: **Values** (up to 3 per field, 8 in all), **Fields**, then **Title contains** (searches card titles and descriptions).
 - **Enter** adds the first value (the box clears, the panel stays open); **Shift+Enter** adds and closes. With no value to add, **Enter** opens the first matching field (**Blocked** is switched instead), or applies **Title contains** when nothing else matches.
-- A line under the results confirms each add ("Deal type: Expansion added. 24 of 61 cards."), announced to screen readers. An added value is kept under **Recent**. When nothing matches, the panel suggests `field:value` and offers **Clear search**; active filters stay.
+- A line under the results confirms each add ("Deal type: Expansion added. 24 of 61 cards."), announced to screen readers. An added value is kept under **Recent**.
+- When nothing matches, the panel suggests `field:value` and offers **Clear search**; active filters stay.
 - Arrow keys move through results. The footer reads "↑↓ move · ↵ add Deal type: Expansion · ⇧↵ add and close" with a value to add, otherwise "↑↓ move · ↵ add · field:value".
 - Selecting a swimlane field row opens the Lane filters popover on that field's rule, adding one if needed. A checkbox lane field shows its rule as Yes or No.
 
-**Saved row** <span class="vb-version" title="Added in 1.3">1.3+</span>, under the search box and always in view: one button per saved filter. A click applies it and closes the panel; the applied one is checked. It scrolls sideways. With nothing saved and a filter active it reads "None yet. Save this view to reuse it in one click."; otherwise, and while you type a search, it is hidden. Rename, share and delete stay in the filter bar's **Saved filters** menu.
+**Saved row** <span class="vb-version" title="Added in 1.3">1.3+</span>, under the search box and always in view: one button per saved filter.
 
-**Active** section (1.3+): one row per field filtering when you opened the panel, its value a removable chip (capped at 210 pixels, full value in a tooltip; several values read "Jane, Laura +1"). Click the **x**, or focus the row and press Delete or Backspace; focus moves to the next Active row, else the previous, else the search box. With six or more, **Collapse** folds it to one line ("7 active: Assignee, Deal type, ..."). A lane filter is one **Lane filters** row.
+- A click applies it and closes the panel; the applied one is checked. The row scrolls sideways.
+- With nothing saved and a filter active it reads "None yet. Save this view to reuse it in one click."; otherwise, and while you type a search, it is hidden.
+- Rename, share and delete stay in the filter bar's **Saved filters** menu.
 
-**Recent** section (boards with 10 or more fields): the last three field-and-value filters you applied on this board, one click each. Active or deleted values are not shown. It is kept in this browser only, per user and board, is cleared on sign-out, and hides until there is history. Only values applied in the panel or in a chip's editor are recorded (not other filter bar controls, saved filters or shared links).
+**Active** section (1.3+): one row per field filtering when you opened the panel, its value a removable chip (capped at 210 pixels, full value in a tooltip; several values read "Jane, Laura +1").
+
+- Click the **x**, or focus the row and press Delete or Backspace; focus moves to the next Active row, else the previous, else the search box.
+- With six or more, **Collapse** folds it to one line ("7 active: Assignee, Deal type, ...").
+- A lane filter is one **Lane filters** row.
+
+**Recent** section (boards with 10 or more fields): the last three field-and-value filters you applied on this board, one click each.
+
+- Active or deleted values are not shown.
+- It is kept in this browser only, per user and board, is cleared on sign-out, and hides until there is history.
+- Only values applied in the panel or in a chip's editor are recorded (not other filter bar controls, saved filters or shared links).
 
 **Field list** (1.3+): one list up front, one row per field: **Search**, **Assignee**, **Label** (with All / Any), **Due date**, **Planned** (when the board has planned cards) and **Blocked**; rarer filters sit under [**Advanced**](#advanced).
 
@@ -33,11 +50,27 @@ The toolbar's **Filters** button opens a panel. Its header, search box and foote
 
 **Footer:** key hints and, while a filter is active, **Clear all** and **Save filter** (asks for a name).
 
-**Which saved filter is on** (1.3+): while the current filters match a saved filter exactly (selection order and empty values don't count), the toolbar names it before the result count ("My open deals · 24 of 61 cards"; on a phone, the [Your view](#your-view) line names it) and its **Saved** button is checked. After a change a dot follows the name (tooltip "Changed since saved"); **Save filter** saves under a new name (a saved filter cannot be updated in place). The name drops once no filter is left. Narrow widths shorten it before the count. A saved filter of only lane rules filters no cards, so it shows without a count.
+**Which saved filter is on** (1.3+): while the current filters match a saved filter exactly (selection order and empty values don't count), the toolbar names it before the result count ("My open deals · 24 of 61 cards"; on a phone, the [Your view](#your-view) line names it) and its **Saved** button is checked.
 
-Fields open **inside their row** (1.3+). Press <kbd>Enter</kbd> or <kbd>→</kbd> on a row, or click it, to open its editor below it with focus on the first control; <kbd>←</kbd> or <kbd>Esc</kbd> closes it and returns focus to the row. Only one editor is open at a time. A checklist field (Assignee, Label, Priority, dropdown and checkbox custom fields) lists its options with how many cards each matches, and each toggle applies at once; with more than eight options a **Search options** box narrows them. Number, date and text fields use their usual inputs. **Blocked** is a switch that applies at once. **Esc** closes the open editor first, then clears the search box, then closes the panel.
+- After a change a dot follows the name (tooltip "Changed since saved"); **Save filter** saves under a new name (a saved filter cannot be updated in place).
+- The name drops once no filter is left. Narrow widths shorten it before the count.
+- A saved filter of only lane rules filters no cards, so it shows without a count.
 
-**On a phone** (narrower than 600px) the panel is a full-screen sheet (1.3+). It fills the visible screen over a dimmed backdrop with a grab handle: tap it or drag it down to close. The header, search box and footer stay in place; only the list scrolls. Typing in the search box hides the Saved row so results stay above the keyboard. The footer holds a full-width **Show filter bar** switch (the same setting as the desktop header's **Filter bar** switch) and **Done**. **Done**, a tap on the backdrop, a swipe down and Escape close the sheet and return focus to **Filters**; focus stays inside while it is open. The phone filter bar is a single line: the saved-filters menu, controls and chips scroll sideways together (no **+N more**), with the hide chevron at the right edge. While a card filter is on, the count ("N of M cards") ends the [Your view](#your-view) line. Every editor row and option is at least 44 pixels tall.
+Fields open **inside their row** (1.3+). Press <kbd>Enter</kbd> or <kbd>→</kbd> on a row, or click it, to open its editor below it with focus on the first control; <kbd>←</kbd> or <kbd>Esc</kbd> closes it and returns focus to the row. Only one editor is open at a time.
+
+- A checklist field (Assignee, Label, Priority, dropdown and checkbox custom fields) lists its options with how many cards each matches, and each toggle applies at once; with more than eight options a **Search options** box narrows them.
+- Number, date and text fields use their usual inputs.
+- **Blocked** is a switch that applies at once.
+- **Esc** closes the open editor first, then clears the search box, then closes the panel.
+
+**On a phone** (narrower than 600px) the panel is a full-screen sheet (1.3+). It fills the visible screen over a dimmed backdrop with a grab handle: tap it or drag it down to close.
+
+- The header, search box and footer stay in place; only the list scrolls. Typing in the search box hides the Saved row so results stay above the keyboard.
+- The footer holds a full-width **Show filter bar** switch (the same setting as the desktop header's **Filter bar** switch) and **Done**.
+- **Done**, a tap on the backdrop, a swipe down and Escape close the sheet and return focus to **Filters**; focus stays inside while it is open.
+- Every editor row and option is at least 44 pixels tall.
+
+**The phone filter bar** is a single line: the saved-filters menu, controls and chips scroll sideways together (no **+N more**), with the hide chevron at the right edge. While a card filter is on, the count ("N of M cards") ends the [Your view](#your-view) line.
 
 The **Lane filters** row closes the panel and opens the lane filter rules.
 
@@ -49,7 +82,10 @@ The **Lane filters** row closes the panel and opens the lane filter rules.
 
 - **It opens by itself** whenever one of those filters is active, including **Matching any** and a filter from a saved preset or a shared link. Collapsed with a filter active, the heading reads "1 active" and a short summary under it names what is filtering ("Priority: High"). An active filter is also listed under **Active** when you open the panel.
 - **It is remembered on your account** (1.3+), so it follows you across browsers and devices. The choice is saved once per time you open the panel, when you close it with Advanced in a different state than it started; filters that open it on their own do not change it. In the public demo the choice is kept for the page only.
-- **Advanced can open by itself the first time you use one of its fields.** While you have not chosen (new accounts and accounts that never opened or closed Advanced), a board load re-checks: Advanced opens once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced. This is not limited to the day you upgrade; it can happen months later if you have never toggled Advanced. A board without one does not decide it for the rest; opening or closing Advanced yourself ends the check. The check happens once for your account, not once per browser: after Advanced opened by itself, or after you opened or closed it yourself, no other browser or device opens it again.
+- **Advanced can open by itself the first time you use one of its fields.** While you have not chosen (new accounts and accounts that never opened or closed Advanced), a board load re-checks: Advanced opens once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced.
+    - This is not limited to the day you upgrade; it can happen months later if you have never toggled Advanced.
+    - A board without one does not decide it for the rest; opening or closing Advanced yourself ends the check.
+    - The check happens once for your account, not once per browser: after Advanced opened by itself, or after you opened or closed it yourself, no other browser or device opens it again.
 - **Typing a field's name** in the panel search opens Advanced; press **Enter** on the matching field and the search clears, Advanced is open and that field's choices are open with focus on them.
 - The toolbar **Filters** badge and the filter bar count and chip Advanced filters like any other. Page-address parameters and saved filters are unchanged.
 
@@ -60,11 +96,16 @@ Click **Filters** to open the [Filter panel](#filter-panel), then turn on its **
 | Filter | Options |
 |---|---|
 | Search | Card title, description, assignee name, label names and (1.3+) the custom-field values shown on the card (see below) |
-| **My cards** | Quick filter — shows only cards assigned to the current user. Click the **My cards** button in the filter bar to toggle. Active state is indicated by a blue highlight on the button. |
-| Assignee | Any board member, or "Unassigned". Board admins also get **Needs reassignment**, for cards whose assignee can no longer be assigned (Cards view only; see [Needs reassignment](needs-reassignment.md#on-the-board)) |
+| **My cards** | Quick filter — shows only cards assigned to the current user |
+| Assignee | Any board member, or "Unassigned" |
 | Labels | One or more labels (card must have all selected) |
 | Priority | One or more of low / medium / high / urgent |
 | Due date | None set · Overdue · Due today · Due this week · **Custom range** (1.3+) |
+
+**My cards and Assignee** (yes, but):
+
+- **My cards:** click the **My cards** button in the filter bar to toggle. Active state is indicated by a blue highlight on the button.
+- **Assignee:** board admins also get **Needs reassignment**, for cards whose assignee can no longer be assigned (Cards view only; see [Needs reassignment](needs-reassignment.md#on-the-board)).
 
 **Search** (yes, but):
 
@@ -81,10 +122,21 @@ Click **Filters** to open the [Filter panel](#filter-panel), then turn on its **
 
 - **+ Filter** picks a filter and reveals its dropdown, which collapses when closed; a badge counts filters with a value. Set values show as removable chips (e.g. `backend ×`); **×** clears just that one. **Clear all** resets everything.
 - The **Filters** button has an active-count badge, with "24 of 61 cards" beside it whether the bar is shown or hidden.
-- **One line, edit in place, undo (1.3+).** Controls and chips each stay on one line; the bar slides open and closed (instantly with reduced motion). On a narrow window the search box shrinks first, then the controls scroll. Saved filter buttons and chips that don't fit collapse into **+N more**, which opens the panel on the saved filters or the Active section. A chip truncates long text; hover or focus for the full text.
-- Click a chip (or press Enter) to change its value in a small editor at the chip, applied at once; **x** (or Delete) removes it. Screen readers announce "Label: Bug. Enter to edit, Delete to remove." Escape returns focus to the chip, or to the nearest chip or **Filters** if it is gone. A **Lane filters** chip opens the lane rules; on a phone a chip opens the Filters sheet on that field.
-- **Undo:** removing a chip, **Clear all** (bar or panel), removing an Active row and **Show all cards** show a toast ("3 filters cleared", "Deal type: Expansion removed") with **Undo**. Several removals share one toast; **Undo** restores the filters from before the first, then reads "Filters restored" ("View restored" when a sort was cleared). Changing, saving or loading a filter dismisses it. Undo adds no browser history: the Back button does not change filters.
-- **Bar hidden and nothing matches:** the board says how many filters are on ("3 filters on") and offers **Show filter bar** (opens the bar, focuses the first chip) next to **Show all cards**. Hiding the bar announces "Filter bar hidden. 3 filters still on." The button tooltip then reads "Filters (F shows the filter bar)".
+- **One line, edit in place, undo (1.3+).** Controls and chips each stay on one line; the bar slides open and closed (instantly with reduced motion).
+    - On a narrow window the search box shrinks first, then the controls scroll.
+    - Saved filter buttons and chips that don't fit collapse into **+N more**, which opens the panel on the saved filters or the Active section.
+    - A chip truncates long text; hover or focus for the full text.
+- Click a chip (or press Enter) to change its value in a small editor at the chip, applied at once; **x** (or Delete) removes it.
+    - Screen readers announce "Label: Bug. Enter to edit, Delete to remove."
+    - Escape returns focus to the chip, or to the nearest chip or **Filters** if it is gone.
+    - A **Lane filters** chip opens the lane rules; on a phone a chip opens the Filters sheet on that field.
+- **Undo:** removing a chip, **Clear all** (bar or panel), removing an Active row and **Show all cards** show a toast ("3 filters cleared", "Deal type: Expansion removed") with **Undo**.
+    - Several removals share one toast; **Undo** restores the filters from before the first, then reads "Filters restored" ("View restored" when a sort was cleared).
+    - Changing, saving or loading a filter dismisses it.
+    - Undo adds no browser history: the Back button does not change filters.
+- **Bar hidden and nothing matches:** the board says how many filters are on ("3 filters on") and offers **Show filter bar** (opens the bar, focuses the first chip) next to **Show all cards**.
+    - Hiding the bar announces "Filter bar hidden. 3 filters still on."
+    - The button tooltip then reads "Filters (F shows the filter bar)".
 - With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board.md#board-states).
 - The filter row is a search landmark named **Board filters**. A status line shows "2 lanes hidden" when lane rules hide lanes; screen readers also hear "5 cards hidden", while the visible count ("5 of 61 cards") sits beside **Filters**.
 
@@ -116,13 +168,27 @@ On a board with many swimlanes (one per account, say), **Lane filters** in the f
 1. Click **Lane filters** to open the rule builder, then **+ Add filter**.
 2. Pick a field, then a value or range. The field list starts with four **built-in** fields, **Lane name**, **Contact email**, **Health** and **Lane**, then the board's swimlane fields in board order; when both kinds are listed they sit under **Built-in** and **Custom fields** headings. If a swimlane field has the same name as a built-in, the built-in reads, for example, **Lane name (built-in)**.
     - **Lane name** and **Contact email**: the same five text operators as a text field, for example *Lane name is Acme Corp* or *Contact email contains @acme.com*. **Contact email** is offered to board admins only (see below). A lane with no contact email never matches **is**, **contains** or **matches wildcard**, and always matches **is not** and **does not contain**.
-    - **Health**: **is** or **is not** one of **On track**, **At risk** and **Off track**, or **is set** / **is empty** (no value to pick). The filter reads the [health status](health-status.md#lane-status) its header shows: the lane's own status if set, else the status computed by [auto health](health-status.md) on a board that uses it. A lane with no status matches **is empty** and **is not**, and fails **is** and **is set**. Every board role can use it.
-    - <span class="vb-version" title="Added in 1.3">1.3+</span> **Lane**: **is** or **is not** one swimlane, picked from the board's swimlanes. Unlike **Lane name is**, it matches that one swimlane even when another has the same name; such swimlanes are listed with a number, for example *Backend (2)*, in board order. A rule on a swimlane that has since been deleted is ignored. Every board role can use it.
+    - **Health**: **is** or **is not** one of **On track**, **At risk** and **Off track**, or **is set** / **is empty** (no value to pick).
+        - The filter reads the [health status](health-status.md#lane-status) its header shows: the lane's own status if set, else the status computed by [auto health](health-status.md) on a board that uses it.
+        - A lane with no status matches **is empty** and **is not**, and fails **is** and **is set**.
+        - Every board role can use it.
+    - <span class="vb-version" title="Added in 1.3">1.3+</span> **Lane**: **is** or **is not** one swimlane, picked from the board's swimlanes.
+        - Unlike **Lane name is**, it matches that one swimlane even when another has the same name; such swimlanes are listed with a number, for example *Backend (2)*, in board order.
+        - A rule on a swimlane that has since been deleted is ignored.
+        - Every board role can use it.
     - **Dropdown** fields: **is** or **is not** a choice.
     - **Checkbox** fields: **is Yes** or **is No**. A lane with no value counts as **No**, as it does for card filters.
-    - **Multi-select** fields: **is** or **is not** one or more choices, picked from a checklist like the card multi-select filter. **is** matches a lane holding any of the chosen values, and **is not** a lane holding none of them. Values are matched against whole entries (*Pricing regions is EMEA* does not match a lane whose only entry is "EMEAx"). A lane with no value fails **is** and passes **is not**. A choice that was removed from the field but is still in a saved rule stays in the checklist, so you can untick it.
+    - **Multi-select** fields: **is** or **is not** one or more choices, picked from a checklist like the card multi-select filter.
+        - **is** matches a lane holding any of the chosen values, and **is not** a lane holding none of them.
+        - Values are matched against whole entries (*Pricing regions is EMEA* does not match a lane whose only entry is "EMEAx").
+        - A lane with no value fails **is** and passes **is not**.
+        - A choice that was removed from the field but is still in a saved rule stays in the checklist, so you can untick it.
     - **Number** and **Date** fields: **between** two values. Leave either end as **Any** for "or more" / "up to" (numbers) or "on or after" / "on or before" (dates). Both ends are inclusive.
-    - **Text** and **URL** fields: **is** or **is not** one of the values your lanes already carry for that field (listed alphabetically), or one of three operators that take text you type (up to 500 characters): **contains**, **does not contain**, and **matches wildcard**, for example *AE is Ethan Ross*, *AE contains ross*, or *AE matches wildcard Ethan\**. Matching ignores case and leading or trailing spaces. See [Text operators and wildcards](#text-operators-and-wildcards). A value no lane carries any more (from a saved filter or a shared link) stays in the list, marked "(no lane has this)", until you change it. An empty text box is an incomplete filter.
+    - **Text** and **URL** fields: **is** or **is not** one of the values your lanes already carry for that field (listed alphabetically), or one of three operators that take text you type (up to 500 characters): **contains**, **does not contain**, and **matches wildcard**.
+        - Examples: *AE is Ethan Ross*, *AE contains ross*, or *AE matches wildcard Ethan\**.
+        - Matching ignores case and leading or trailing spaces. See [Text operators and wildcards](#text-operators-and-wildcards).
+        - A value no lane carries any more (from a saved filter or a shared link) stays in the list, marked "(no lane has this)", until you change it.
+        - An empty text box is an incomplete filter.
 3. Add more filters, or **+ Add group** to bracket several together. Between every two filters or groups, an **And / Or** toggle sets how they combine. **And** binds tighter than **Or**, the way it does in arithmetic, and groups go one level deep.
 4. The **Reads as** line spells out the result in words, for example: *Reads as: (AE is Priya and Deal value 50,000 or more) or Client Director is Jo*.
 
@@ -131,8 +197,16 @@ Rules apply as soon as they are complete; **Done** just closes the builder. A fi
 - **Lanes with no value:** a lane with no value for the field, or a value that isn't a valid number or date, fails **is**, **contains**, **matches wildcard**, and **between**, and passes **is not** and **does not contain**.
 - **Admin-only fields**, and the built-in **Contact email**, are offered only to board admins. Their values are never sent to other roles, so members and viewers can't filter on them. For them, a rule on one (from a saved filter or a shared link) is dropped as if it were not there: the remaining rules still apply, so the result can show more lanes or, when the dropped rule was one side of an **Or**, fewer.
 - **Every swimlane field type** can be filtered on, whatever its [Show setting](custom-fields.md#choosing-where-each-field-shows-band-details-hidden): Band, Details or Hidden. **Lane filters** is shown when you can see a swimlane field it can filter on, when the board has two or more lanes, or when a lane filter is already set (so you can clear it).
-- **Chips:** each complete filter or group shows as a chip tagged **Lane filters**, joined by "and" / "or". A checkbox rule reads *PCI in scope: Yes*, and a multi-select rule *Pricing regions: EMEA, APAC* (with **is not**, *Pricing regions: not EMEA* for one value and *Pricing regions: none of EMEA, APAC* for several, because the rule keeps lanes holding none of them), listing its values like the card chips. Dismissing a chip removes that filter or group. The **Lane filters** button shows how many rules are active; the Filters badge and **Clear all** count all lane rules together as one filter.
-- **Lanes with no matching cards** stay visible by default. To hide them, turn on **Hide lanes with no matching cards** at the bottom of the lane filter rules (1.3+). It takes effect only while a card filter or a Show chip is active (otherwise it is grayed out but keeps its setting), hides every lane with no card that matches, and is not a rule: it does not count toward the **Lane filters** badge, and **Clear lane filters** leaves it on. The focused lane always shows. It travels in the URL as `f_hide_unmatched=1` and in saved filters.
+- **Chips:** each complete filter or group shows as a chip tagged **Lane filters**, joined by "and" / "or".
+    - A checkbox rule reads *PCI in scope: Yes*, and a multi-select rule *Pricing regions: EMEA, APAC*, listing its values like the card chips.
+    - With **is not**, a multi-select rule reads *Pricing regions: not EMEA* for one value and *Pricing regions: none of EMEA, APAC* for several, because the rule keeps lanes holding none of them.
+    - Dismissing a chip removes that filter or group.
+    - The **Lane filters** button shows how many rules are active; the Filters badge and **Clear all** count all lane rules together as one filter.
+- **Lanes with no matching cards** stay visible by default. To hide them, turn on **Hide lanes with no matching cards** at the bottom of the lane filter rules (1.3+).
+    - It takes effect only while a card filter or a Show chip is active (otherwise it is grayed out but keeps its setting), and hides every lane with no card that matches.
+    - It is not a rule: it does not count toward the **Lane filters** badge, and **Clear lane filters** leaves it on.
+    - The focused lane always shows.
+    - It travels in the URL as `f_hide_unmatched=1` and in saved filters.
 - **Rules you can't use:** a shared link or saved filter can carry rules on fields only board admins can use (an admin-only swimlane field or **Contact email**). For members and viewers those rules are ignored, and the lane filter rules say so, for example "2 filters ignored: you cannot use these fields", both above and in the **Reads as** line. The rules stay in the link, so an admin opening it still gets them.
 - **In focus mode** the rules still apply: see [Swimlane focus mode](swimlanes.md#swimlane-focus-mode). The focused lane always shows, even if it doesn't match.
 - **When every lane is hidden,** the board says "No lanes match your lane filters." with a **Clear lane filters** button.
@@ -178,19 +252,28 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | Parameter | Filter |
 |---|---|
 | `?f_search=` | Search term |
-| `?f_assignees=` | Comma-separated user IDs. `-1` is Unassigned; `-2` is Needs reassignment (board admins only, ignored for anyone else) |
+| `?f_assignees=` | Comma-separated user IDs |
 | `?f_labels=` | Comma-separated label IDs |
 | `?f_priorities=` | Comma-separated priority values (e.g. `high,urgent`) |
 | `?f_due=` | Due-date filter value (`overdue`, `today`, `this_week`, `none`) |
-| `?f_due_from=` / `?f_due_to=` | Due date **Custom range** (1.3+): inclusive `YYYY-MM-DD` bounds, either may be omitted. Picking a `f_due` preset clears them |
+| `?f_due_from=` / `?f_due_to=` | Due date **Custom range** (1.3+): inclusive `YYYY-MM-DD` bounds |
 | `?f_lanes=` | [Lane filters](#lane-filters) (1.3+): `1.` followed by compact JSON. A malformed value is ignored |
 | `?f_sub=` | [Sub-column](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated sub-column IDs. Anything that is not a whole number is ignored |
 | `?f_tracks=` | [Track state](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated `done`, `open`, `not_applicable`. Other values are ignored |
-| `?f_parent=` | [Parent card](child-cards.md#children-tab-parent-side) (1.3+): a parent card id, `any` or `none`. A malformed value is ignored |
-| `?f_parent_lane=` | Parent lane (1.3+): a lane id on a parent board. A malformed value is ignored |
-| `?f_join=or` | Match any (1.3+): the card filters join with **Or**. Alongside other `f_*` parameters it applies to the filters in the URL, and without `f_join` those join with **And**. On its own it applies **Or** to the filters kept in your browser and never replaces them |
-| `?f_label_join=or` | [Labels: any](#labels-all-or-any) (1.3+): the checked labels match **Any** instead of **All**. Written only while labels are checked |
+| `?f_parent=` | [Parent card](child-cards.md#children-tab-parent-side) (1.3+): a parent card id, `any` or `none` |
+| `?f_parent_lane=` | Parent lane (1.3+): a lane id on a parent board |
+| `?f_join=or` | Match any (1.3+): the card filters join with **Or** |
+| `?f_label_join=or` | [Labels: any](#labels-all-or-any) (1.3+): the checked labels match **Any** instead of **All** |
 | `?f_hide_unmatched=1` | [Hide lanes with no matching cards](#lane-filters) (1.3+); any other value reads as off |
+
+**Yes, but:**
+
+- **`?f_assignees=`:** `-1` is Unassigned; `-2` is Needs reassignment (board admins only, ignored for anyone else).
+- **`?f_due_from=` / `?f_due_to=`:** either bound may be omitted. Picking a `f_due` preset clears them.
+- **`?f_parent=`:** a malformed value is ignored.
+- **`?f_parent_lane=`:** a malformed value is ignored.
+- **`?f_join=or`:** alongside other `f_*` parameters it applies to the filters in the URL, and without `f_join` those join with **And**. On its own it applies **Or** to the filters kept in your browser and never replaces them.
+- **`?f_label_join=or`:** written only while labels are checked.
 
 Custom field, Planned and Entry requirement filters do not travel in the URL. A link that carries only `f_sub` or `f_tracks` (and possibly `f_join`) matching what your browser already holds, including the And or Or choice, is treated as a reload: your own custom field, Planned and Entry requirement filters can stay applied on it.
 
@@ -234,7 +317,10 @@ By default a card must match **every** active filter. Once two or more are activ
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a board with two or more labels, the Label filter's editor in the Filter panel shows **Match labels: All / Any**, the same switch as **Match filters with**, within one filter; it applies once two or more labels are checked (until then it says "applies with 2+ labels"). **All** (the default) shows cards carrying every checked label; **Any** shows cards carrying at least one. While **Any** applies, the Label row reads **Any of** before the label names, and the filter bar shows an **Any of these labels** chip ahead of the label chips: select it to open the Label editor, or remove it to go back to **All**.
+On a board with two or more labels, the Label filter's editor in the Filter panel shows **Match labels: All / Any**, the same switch as **Match filters with**, within one filter. It applies once two or more labels are checked (until then it says "applies with 2+ labels").
+
+- **All** (the default) shows cards carrying every checked label; **Any** shows cards carrying at least one.
+- While **Any** applies, the Label row reads **Any of** before the label names, and the filter bar shows an **Any of these labels** chip ahead of the label chips: select it to open the Label editor, or remove it to go back to **All**.
 
 - It combines with **Match filters with**: Label (any of Bug, UI) **And** Priority urgent shows urgent cards with Bug or UI.
 - **Clear all**, or removing the Label filter, resets it to **All**. It is kept in your browser and in saved filters, and travels in the page address as `?f_label_join=or` (**All**, the default, adds nothing). A saved filter from before it existed is **All**, so it returns the same cards as before.
@@ -249,7 +335,7 @@ Pick an **Overlay** from the dropdown in the board toolbar's **View** menu, to s
 |---|---|
 | **None** (default) | No overlay — the board renders unchanged |
 | **Card count** | How many visible cards sit in each cell, relative to the busiest cell on the board |
-| **Dwell time** (1.3+) | The median time the visible cards in each cell have been in their column, to show where work is stuck. See [Dwell time](#dwell-time) |
+| **Dwell time** (1.3+) | The median time the visible cards in each cell have been in their column, to show where work is stuck ([Dwell time](#dwell-time)) |
 
 The choice is remembered per board in `localStorage` under `board:{boardId}:grid-overlay`, so it survives a reload but never follows you to another board. A [board preset](#board-presets) also sets it. It is a personal reading preference available to every role, including viewers: turning an overlay on changes nothing for your teammates and writes nothing to the server.
 
@@ -324,8 +410,12 @@ Two presets ship with Visiban:
 
 | Preset | What it sets |
 |---|---|
-| **Classic** | The board's own [card density](cards.md#card-density) and no overlay. There is no separate Classic look: the redesigned board is the board in 1.3, so the only visible difference between the two presets is density (Classic keeps the board's own, Default uses Standard). A board with no preset looks the same as Classic. |
+| **Classic** | The board's own [card density](cards.md#card-density) and no overlay |
 | **Default** | Standard density and no overlay. |
+
+**Yes, but:**
+
+- **Classic:** there is no separate Classic look: the redesigned board is the board in 1.3, so the only visible difference between the two presets is density (Classic keeps the board's own, Default uses Standard). A board with no preset looks the same as Classic.
 
 Presets are built in; you cannot create or edit your own yet.
 
@@ -333,7 +423,9 @@ Presets are built in; you cannot create or edit your own yet.
 
 Pick a preset from the **Preset** dropdown (bookmark icon) at the top of the board toolbar's **View** menu. Each option shows a one-line summary, and the board's default preset is labeled **Board default**. The trigger reads **Preset** when no preset is active and the preset's name when one is.
 
-Choosing a preset saves its density as your [personal density override](cards.md#personal-density-override) and its overlay as your [overlay](#grid-overlays) choice for that board, and records which preset you chose, all in this browser. A notice confirms the change, for example **Applied “Default”**, with an **Undo** button that puts back your previous settings. The notice closes by itself after a few seconds (longer when a link applied the preset), and waits while your pointer or keyboard focus is on it. While it is showing, the **Preset** dropdown also offers **Undo**, so you can reach it from the keyboard.
+Choosing a preset saves its density as your [personal density override](cards.md#personal-density-override) and its overlay as your [overlay](#grid-overlays) choice for that board, and records which preset you chose, all in this browser.
+
+A notice confirms the change, for example **Applied “Default”**, with an **Undo** button that puts back your previous settings. The notice closes by itself after a few seconds (longer when a link applied the preset), and waits while your pointer or keyboard focus is on it. While it is showing, the **Preset** dropdown also offers **Undo**, so you can reach it from the keyboard.
 
 You can also apply a preset from the [command palette](keyboard-shortcuts.md) (⌘K / Ctrl+K): type **Apply preset: Classic** or **Apply preset: Default**, or **Reset to preset: …** when the active preset is modified. These work exactly like the dropdown, including the Undo notice, in every view of the board (Board, Summary, History, Analytics and the Lens).
 
@@ -343,13 +435,24 @@ The trigger names a preset only when one is actually in use: one you chose, or t
 
 ### Modified and Reset
 
-If you change the density or the overlay after choosing a preset, the trigger adds a **Modified** tag. Open the dropdown to see what differs from the preset, for example `Overlay: Card count (preset: No overlay)`, and choose **Reset to “Default”** to go back to it. Choosing the modified preset again does the same. Reset also shows a notice with **Undo**.
+If you change the density or the overlay after choosing a preset, the trigger adds a **Modified** tag. Open the dropdown to see what differs from the preset, for example `Overlay: Card count (preset: No overlay)`, and choose **Reset to “Default”** to go back to it.
 
-**Board Settings → Display** says when a preset set your density: the **Use my own density** toggle reads `Set by preset “Default” for your view only`, and turning it off returns you to the board default preset's density if the board has one that sets a density, otherwise to the board's own density; the toggle says which, and says the preset will show as Modified when that density differs. Turning the toggle on starts from the density you see now, so it never changes your view by itself. When the density comes from the board's default preset instead, the tab reads `Set by preset “Default”: your view shows standard density.`
+Choosing the modified preset again does the same. Reset also shows a notice with **Undo**.
+
+**Board Settings → Display** says when a preset set your density: the **Use my own density** toggle reads `Set by preset “Default” for your view only`.
+
+- Turning it off returns you to the board default preset's density if the board has one that sets a density, otherwise to the board's own density; the toggle says which, and says the preset will show as Modified when that density differs.
+- Turning the toggle on starts from the density you see now, so it never changes your view by itself.
+- When the density comes from the board's default preset instead, the tab reads `Set by preset “Default”: your view shows standard density.`
 
 ### Sharing a preset link
 
-While a preset is applied, the board's URL carries it, for example `?preset=default`, so you can share the link. Opening such a link applies that preset for you, replacing your own density and overlay choices on that board, and shows a notice, **Applied “Default” from the link**, whose **Undo** puts your previous choices back and removes `?preset=` from the URL. Once you modify the preset, `?preset=` is removed from the URL, because the link would no longer show what you see; reloading the page then keeps your changes. Reloading a page whose link names the preset you are already using changes nothing and shows no notice. An unknown preset name in a link is ignored.
+While a preset is applied, the board's URL carries it, for example `?preset=default`, so you can share the link.
+
+- Opening such a link applies that preset for you, replacing your own density and overlay choices on that board, and shows a notice, **Applied “Default” from the link**, whose **Undo** puts your previous choices back and removes `?preset=` from the URL.
+- Once you modify the preset, `?preset=` is removed from the URL, because the link would no longer show what you see; reloading the page then keeps your changes.
+- Reloading a page whose link names the preset you are already using changes nothing and shows no notice.
+- An unknown preset name in a link is ignored.
 
 ### Board default preset
 
@@ -362,7 +465,11 @@ Which preset applies, highest first:
 3. The board's default preset
 4. The board's own density setting, with no overlay
 
-With no board default (the default for existing and new boards) and no link, the board uses its own card density with no overlay, the same as choosing **Classic**. Choosing the board default yourself clears your personal density and overlay choices for that board, so you follow the board default again if an admin changes it later, in an open tab as after a reload. A preset you chose that is not the board default stays yours when the board default changes. Each board keeps its own preset: moving to another board never carries one over.
+With no board default (the default for existing and new boards) and no link, the board uses its own card density with no overlay, the same as choosing **Classic**.
+
+- Choosing the board default yourself clears your personal density and overlay choices for that board, so you follow the board default again if an admin changes it later, in an open tab as after a reload.
+- A preset you chose that is not the board default stays yours when the board default changes.
+- Each board keeps its own preset: moving to another board never carries one over.
 
 ## Views
 
@@ -381,7 +488,11 @@ The active view is kept in the page address (`?view=`), so you can bookmark and 
 
 ### History view
 
-**Full history** shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page. Open it with the **Full history** button at the bottom of the **Activity** drawer, the **Full history** item in the board header's **Board actions ⋮** menu, or <kbd>H</kbd>. Its address is still `/boards/<id>?view=history`, so older bookmarks and links keep working. While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> History is not a tab of its own; before 1.3 it was.
+**Full history** shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page.
+
+Open it with the **Full history** button at the bottom of the **Activity** drawer, the **Full history** item in the board header's **Board actions ⋮** menu, or <kbd>H</kbd>. Its address is still `/boards/<id>?view=history`, so older bookmarks and links keep working.
+
+While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> History is not a tab of its own.
 
 When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
 
@@ -394,9 +505,13 @@ All filters are URL-synced and persist across page reloads.
 | **Swimlane** | Limit results to cards currently in a specific swimlane |
 | **Column** | Limit results to movements whose destination was a specific column |
 | **User** | Limit results to movements performed by a specific member ("moved by") |
-| **Parent** | Limit results to movements of the children of one parent card. Set from a parent card's Children tab (**Work moved**); it is carried in the History URL as `?parent=<card id>` |
+| **Parent** | Limit results to movements of the children of one parent card |
 | **Moved after** | Lower bound date (inclusive) |
 | **Moved before** | Upper bound date (inclusive) |
+
+**Yes, but:**
+
+- **Parent:** set from a parent card's Children tab (**Work moved**); it is carried in the History URL as `?parent=<card id>`.
 
 When no date range is specified, the full movement history is shown. There's no separate assignee filter; filter by swimlane or column to narrow the list instead.
 

@@ -24,23 +24,39 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 1. **Is it about this one card, or every card in the column?** One card: a checklist or a child card. Every card: sub-columns, tracks, entry criteria or entry requirements.
 2. **Does it need its own flow, or just done / not done?**
     - For one card: its own flow (an owner on another team, its own columns, its own history) is a child card. Done / not done is a checklist item.
-    - For every card in the column: steps that must happen in order are sub-columns. Checks that can finish in any order are tracks. A reminder of what "ready" means before a card comes in is entry criteria. A condition the server checks on the card's custom fields before it may enter is an entry requirement.
+    - For every card in the column:
+        - steps that must happen in order are sub-columns
+        - checks that can finish in any order are tracks
+        - a reminder of what "ready" means before a card comes in is entry criteria
+        - a condition the server checks on the card's custom fields before it may enter is an entry requirement
 
 ## One example per tool
 
-**Checklist.** A card "Renew Acme contract" needs "Send the draft", "Get the signed copy" and "File it". Only this card needs them, and each is done or not. Add them to the card's checklist. Each item can have an assignee and a due date, but it has no columns or history of its own.
+**Checklist.** A card "Renew Acme contract" needs "Send the draft", "Get the signed copy" and "File it". Only this card needs them, and each is done or not.
+
+Add them to the card's checklist. Each item can have an assignee and a due date, but it has no columns or history of its own.
 
 **Child card.** The same renewal needs a security review that the security team runs on its own board, with its own columns. Make it a child card: a board admin turns on **Cards on this board can have children** in **Board settings → Rules & limits → Child cards**, then **Add child** on the card's **Children** tab creates it on the child board. The parent card's footer shows the child's progress.
 
 !!! note "Child cards and board export (1.3+)"
-    A single board's JSON export and import do not carry parent/child links, planned children or the default child board. To keep them, [export the group](export-import.md#export-a-group-of-boards) that holds both boards. From a single-board file, an imported parent board keeps the setting and the parent item names but has no children, and an imported child board's cards have no parent. See [Export & import](export-import.md#export-import).
+    A single board's JSON export and import do not carry parent/child links, planned children or the default child board. To keep them, [export the group](export-import.md#export-a-group-of-boards) that holds both boards.
 
-**Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting. Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time: the Analytics page shows each split column's median time cut into work and wait, with the wait part dotted (see [Work and wait](flow-metrics.md#work-and-wait)). The split covers the visits with a sub-column record; visits with none count in the column's time but not in its split.
+    From a single-board file, an imported parent board keeps the setting and the parent item names but has no children, and an imported child board's cards have no parent. See [Export & import](export-import.md#export-import).
 
-**Tracks.** Every card in **Review** needs a Legal sign-off and a Security sign-off, in either order. Add two tracks, "Legal" and "Security", in the **Stage** tab instead of typing them into each card's checklist. Each card shows a chip per track, and its value is set in the card's **Custom fields**. A swimlane where Legal does not apply can mark that track not applicable for all its cards.
+**Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting.
 
-**Entry criteria.** Before a card enters **Review**, the mover should confirm "Tests pass" and "Description is complete". Write those as the column policy's entry criteria and choose **Ask the mover to confirm**. Nothing changes on the card; the criteria show on the column header and when a card is dropped in. They are a prompt in the web app, not a rule the server enforces.
+Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time: the Analytics page shows each split column's median time cut into work and wait, with the wait part dotted (see [Work and wait](flow-metrics.md#work-and-wait)). The split covers the visits with a sub-column record; visits with none count in the column's time but not in its split.
 
-**Entry requirements.** A card may only enter **Review** once its "Estimate" field is filled and its "Legal" dimension is satisfied. Pick this over entry criteria when the check must hold no matter who moves the card or how (the API and MCP included), and over a gated stage when the check is about the card's data, not the order of steps. Set the conditions per column in **Board settings** and choose Warn, Block or Hard. See [Entry requirements](entry-requirements.md).
+**Tracks.** Every card in **Review** needs a Legal sign-off and a Security sign-off, in either order. Add two tracks, "Legal" and "Security", in the **Stage** tab instead of typing them into each card's checklist.
+
+Each card shows a chip per track, and its value is set in the card's **Custom fields**. A swimlane where Legal does not apply can mark that track not applicable for all its cards.
+
+**Entry criteria.** Before a card enters **Review**, the mover should confirm "Tests pass" and "Description is complete". Write those as the column policy's entry criteria and choose **Ask the mover to confirm**.
+
+Nothing changes on the card; the criteria show on the column header and when a card is dropped in. They are a prompt in the web app, not a rule the server enforces.
+
+**Entry requirements.** A card may only enter **Review** once its "Estimate" field is filled and its "Legal" dimension is satisfied.
+
+Pick this over entry criteria when the check must hold no matter who moves the card or how (the API and MCP included), and over a gated stage when the check is about the card's data, not the order of steps. Set the conditions per column in **Board settings** and choose Warn, Block or Hard. See [Entry requirements](entry-requirements.md).
 
 For a one-line definition of each term used here and the rest of 1.3's vocabulary, see [Concepts at a glance](concepts.md).

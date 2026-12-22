@@ -28,7 +28,15 @@ Some entries say more:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Three toggles above the timeline choose what the tab shows: **Comments** (the thread above History), **Moves** (column and sub-column moves) and **Field changes** (field edits plus checklist, attachment and system events), each with the card's count; the **Comments** number is the same one the tab counts. All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back. Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Dimensions**. They are the only timeline filter; a saved **Show full history** choice is ignored.
+Three toggles above the timeline choose what the tab shows, each with the card's count:
+
+- **Comments** (the thread above History); its number is the same one the tab counts
+- **Moves** (column and sub-column moves)
+- **Field changes** (field edits plus checklist, attachment and system events)
+
+All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back.
+
+Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Dimensions**. They are the only timeline filter; a saved **Show full history** choice is ignored.
 
 **Open the board's full history** closes the card and opens the board's [Full history](#board-level-movement-history) view (the same as <kbd>H</kbd>). If only **Comments** is on, the History area says it is hidden: turn on **Moves** or **Field changes**, or choose **Show all types**.
 
@@ -101,11 +109,15 @@ A [JSON import](export-import.md#import) with **Card history** included brings t
 
 ## How dwell time is calculated
 
-**Dwell time** is how long a card stayed in one column, from entering to leaving, or until now. A swimlane change doesn't end a stay. Archiving ends it, and restoring starts a new one. Analytics averages it per stage to flag outliers; see the [flow metric definition](../adr/0014-flow-metric-definitions.md) and [Analytics](analytics.md#flow-metric-definitions).
+**Dwell time** is how long a card stayed in one column, from entering to leaving, or until now. A swimlane change doesn't end a stay. Archiving ends it, and restoring starts a new one.
+
+Analytics averages it per stage to flag outliers; see the [flow metric definition](../adr/0014-flow-metric-definitions.md) and [Analytics](analytics.md#flow-metric-definitions).
 
 ## Stale card detection
 
-A card is stale when it has been in its column longer than that column's stale threshold (default: the board's `staleness_threshold_days`, 7). Time counts from when it entered *(1.3+)* (or its release date, for a card released from planned, if later), else its last move, else creation (such as a Trello or CSV import). Swimlane and sub-column moves don't reset it. [Notifications](notifications.md) covers the daily stale-card digest.
+A card is stale when it has been in its column longer than that column's stale threshold (default: the board's `staleness_threshold_days`, 7).
+
+Time counts from when it entered *(1.3+)* (or its release date, for a card released from planned, if later), else its last move, else creation (such as a Trello or CSV import). Swimlane and sub-column moves don't reset it. [Notifications](notifications.md) covers the daily stale-card digest.
 
 ### Card aging tint
 
@@ -135,7 +147,9 @@ Color is never the only signal:
 - Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows (in Compact there is no tint, and the meter sits at the card's left edge, before the title) one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step. The meter never makes a card taller; a long title is shortened a little sooner.
 - Screen readers hear the status-line wording, or "9 days in Review, approaching stale" on the yellow step.
 
-The **warning point**, `stale_warning_pct`, is the percentage of the threshold used before the yellow tint appears: 75% of 14 days is 10.5 days. `0` turns the yellow step off; `100` puts it at the threshold. Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
+The **warning point**, `stale_warning_pct`, is the percentage of the threshold used before the yellow tint appears: 75% of 14 days is 10.5 days. `0` turns the yellow step off; `100` puts it at the threshold.
+
+Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
 
 ## API access
 
