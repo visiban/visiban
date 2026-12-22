@@ -1,5 +1,6 @@
 import type { GridOverlay, GridOverlayContext } from "./types";
 import { cellKey } from "./types";
+import { sameJson } from "../utils/sameJson";
 import { NONE_OVERLAY_ID } from "./registry";
 import type { OverlayEncoding } from "./scale";
 import {
@@ -89,10 +90,15 @@ export interface GridOverlayState {
  * The scale is computed over the *visible* grid only: values are read through the
  * `columns x swimlanes` cross-product the caller passes in, so a card parked in a
  * hidden column cannot inflate `max` and wash out every tint on screen.
+ *
+ * Every card event rebuilds this, though it changes one or two cells (#3373). Pass the
+ * previous state's `cells` as `prev` and a cell that reads the same keeps its previous
+ * object, so the memoized `BoardCell`s that did not change do not re-render.
  */
 export function buildGridOverlayState(
   overlay: GridOverlay | null | undefined,
   ctx: GridOverlayContext,
+  prev?: ReadonlyMap<string, GridOverlayCellState>,
 ): GridOverlayState | null {
   if (!overlay || overlay.id === NONE_OVERLAY_ID) return null;
 
@@ -124,7 +130,9 @@ export function buildGridOverlayState(
       : isFlat ? OVERLAY_FLAT_LEVEL : overlayLevel(cell.value, max);
     if (!scale && level <= 0) continue;
     const encoding = scale && level === 0 ? OVERLAY_BELOW_SCALE_ENCODING : encodeOverlayLevel(level);
-    cells.set(cell.key, { value: cell.value, label: cell.label, display: formatValue(cell.value), encoding });
+    const next = { value: cell.value, label: cell.label, display: formatValue(cell.value), encoding };
+    const before = prev?.get(cell.key);
+    cells.set(cell.key, before && sameJson(before, next) ? before : next);
   }
 
   const summarize = (level: number, encoding: OverlayEncoding): GridOverlayLevelSummary => {

@@ -121,7 +121,7 @@ vi.mock('../api/boards', () => ({
   getBoardExportFilesEstimate: vi.fn().mockResolvedValue({ file_count: 0, file_bytes: 0, max_bytes: 268435456 }),
   // CommandPalette fetches board list when opened; resolve with empty list so tests
   // that open the palette don't hit an unmocked API call.
-  listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   // A lane drag saves as a manual board-order change (#2701).
   saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
   // Preview as… a member (#3202).
@@ -159,13 +159,14 @@ vi.mock('../components/Board/ColumnHeader', async () => {
     )
   }
   return {
-    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex }: { onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
+    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex, onMoveColumn }: { onMoveColumn?: (id: number, d: -1 | 1) => void; onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
       capturedColumnUpdated = onColumnUpdated
       return (
         <div data-testid={`col-${column.id}`} data-collapsed={String(collapsed)}>
           {column.name}
           {onAddCard && <button onClick={() => onAddCard()}>{`Header add ${column.name}`}</button>}
           {/* As the real header: no index, no items (#3025). */}
+          {onMoveColumn && <button onClick={() => onMoveColumn(column.id, 1)}>{`Move ${column.name} right`}</button>}
           {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex)}>{`Add left of ${column.name}`}</button>}
           {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex + 1)}>{`Add right of ${column.name}`}</button>}
           {renderRealColumnModals && <SettingsToggle column={column} isIntakeColumn={isIntakeColumn} />}
@@ -210,10 +211,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null } }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number }) => {
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-refresh={props.refreshSignal} data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -2992,7 +2993,30 @@ describe('BoardView', () => {
 
     it('a real drag within the cell (past the slop) still moves the card to the end of the cell', async () => {
       const moveCard = await dropOwnCell({ x: 0, y: 9 })
-      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 2)
+      // Past the last sibling (position 2): slot 2 itself would push that sibling down and land above it (#3360).
+      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 3)
+    })
+
+    // #3360: archive and delete leave gaps, so the end of a cell is one past its highest position, not its card count.
+    it.each([
+      ['another cell with a gap', 'cell:11:20', 1, 6],
+      ['its own cell with a gap', 'cell:10:20', 1, 10],
+    ])('a drop into %s lands after the last card, not at the card count', async (_n, overId, activeId, position) => {
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const at = (id: number, column: number, pos: number) => ({ ...cellCard(id, pos), column })
+      mockBoardContextValue = defaultContext({
+        board: makeBoard({ cards: [at(1, 10, 0), at(2, 10, 9), at(3, 11, 5), at(4, 11, 1)] }), moveCard,
+      })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {
+        capturedOnDragEnd!({
+          active: { id: activeId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+          over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+          delta: { x: 0, y: 40 },
+          activatorEvent: new MouseEvent('mousedown'),
+        } as unknown as DragEndEvent)
+      })
+      expect(moveCard).toHaveBeenCalledWith(1, Number(overId.split(':')[1]), 20, position)
     })
 
     it('a real drag within the cell of the card that is already last sends no move', async () => {
@@ -3379,6 +3403,25 @@ describe('BoardView', () => {
       expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
       expect(dialog).not.toBeInTheDocument()
       await waitFor(() => expect(screen.getByText("Card 'Card 1' moved to column 'Review', swimlane 'Customer A'")).toBeInTheDocument())
+    })
+
+    // #3360: the end of the cell is read when the mover confirms, not when they drop.
+    it('a card added to the cell while the checklist is open stays above the moved card', async () => {
+      const user = userEvent.setup()
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const before = [card(1, 10, 20), { ...card(2, 11, 20), position: 4 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards: before }), moveCard })
+      const { rerender } = render(<BoardView {...defaultProps()} />)
+      await drop(1, 'cell:11:20')
+      await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
+      // The other lane's higher slot does not count: only the target cell does.
+      const cards = [...before, { ...card(3, 11, 20), position: 5 }, { ...card(4, 11, 21), position: 30 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards }), moveCard })
+      rerender(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByRole('checkbox', { name: 'Tests pass' }))
+      await user.click(screen.getByRole('button', { name: 'Move to Review' }))
+      expect(moveCard).toHaveBeenCalledTimes(1)
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 6)
     })
 
     it('focus returns to the moved card after Keep in and after Move', async () => {
@@ -7074,5 +7117,52 @@ describe('BoardView Advanced open state (#3199)', () => {
     await u.click(screen.getByRole('button', { name: /^Advanced/ }))
     await u.click(document.body)
     expect(mockUpdateQuietDefaultsPrefs).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('BoardView column move (#3379)', () => {
+
+  it('moves a column from its menu and announces the new position (#3379)', async () => {
+    mockSearchParams = new URLSearchParams()
+    const ctx = defaultContext({ board: makeBoard() })
+    mockBoardContextValue = ctx
+    render(<BoardView currentUser={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
+    expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
+    expect(await screen.findByText('Column To Do moved right, now 2 of 2.')).toBeInTheDocument()
+  })
+
+  it('says so when the reorder is refused (#3379)', async () => {
+    mockSearchParams = new URLSearchParams()
+    const ctx = defaultContext({ board: makeBoard() })
+    vi.mocked(ctx.reorderColumns).mockResolvedValue(false)
+    mockBoardContextValue = ctx
+    render(<BoardView currentUser={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
+    expect(await screen.findByText("Couldn't move column To Do. The order is unchanged.")).toBeInTheDocument()
+  })
+})
+
+describe('BoardView open card after a gap in the socket (#3366)', () => {
+  const openCardBoard = () => makeBoard({ cards: [{
+    id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Card One', description: '', priority: 'medium' as const,
+    assignee: null, labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null, attachment_count: 0,
+    checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1, custom_field_values: [],
+    blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+  }] })
+  const tick = () => Number(screen.getByTestId('card-detail').getAttribute('data-refresh'))
+
+  it('re-reads the open card on a socket reconnect and on tab resume', () => {
+    mockSearchParams = new URLSearchParams('card=1')
+    mockBoardContextValue = defaultContext({ board: openCardBoard() })
+    socketOptionsSpy.mockClear()
+    render(<BoardView {...defaultProps()} />)
+    const before = tick()
+    act(() => (socketOptionsSpy.mock.calls.at(-1)![0] as { onReconnected: () => void }).onReconnected())
+    expect(tick()).toBe(before + 1)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(tick()).toBe(before + 2)
   })
 })

@@ -147,9 +147,9 @@ reports it.
 the `postcss-selector-parser` pin below; the other entries in the `overrides` block
 (`axios`, `follow-redirects`, `markdown-it`) are not recorded here; that is tracked in #1649.
 
-### `postcss-selector-parser` pinned to 7.1.6 (GHSA-rj75-hqrm-r3gf, #1488, !1197)
+### `postcss-selector-parser` pinned to 7.1.8 (GHSA-67xj-gfww-g738, GHSA-rj75-hqrm-r3gf, #1488)
 
-- **What it does:** forces every copy of `postcss-selector-parser` to 7.1.6, including the
+- **What it does:** forces every copy of `postcss-selector-parser` to 7.1.8, including the
   copies that `tailwindcss` (`^6.1.2`), `postcss-nested` 6.x (`^6.1.1`) and
   `@tailwindcss/typography` (exact `6.0.10`) request on the vulnerable 6.x line.
 - **Why it is still needed (checked 2026-10-14):** `tailwindcss` 3.4.19 is the latest 3.x

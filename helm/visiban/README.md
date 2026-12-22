@@ -15,7 +15,7 @@ Full operator documentation: <https://visiban.gitlab.io/visiban/getting-started/
 From the published OCI chart:
 
 ```bash
-helm install visiban oci://ghcr.io/visiban/charts/visiban \
+helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
   --set-string secret.djangoSecretKey="$(python3 -c 'import secrets; print(secrets.token_hex(50))')" \
   --set-string postgresql.auth.password="$(openssl rand -hex 24)" \
@@ -25,6 +25,13 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban \
   --set backend.settings.frontendUrl=https://boards.example.com \
   --set backend.settings.siteDomain=boards.example.com
 ```
+
+`<chart-version>` is the chart's `version:`, not the Visiban release version.
+
+This command leaves `ingress.tls.enabled` at `false`, so the Ingress serves plain HTTP,
+and you can't sign in over plain HTTP with the chart's secure cookies. Terminate TLS in
+front of the Ingress, or set `ingress.tls.enabled=true` with a certificate Secret
+(`ingress.tls.secretName`).
 
 `backend.settings.allowedHosts` must list your real hostnames only: a catch-all
 or loopback entry (`*`, `localhost`, `127.0.0.1`, `[::1]`, ...) fails the render
@@ -67,7 +74,7 @@ Three shipped overlays, all linted and rendered through kubeconform in CI:
 | `values-demo.yaml` | A public demo such as try.visiban.com: a published login behind the demo write fence, a database that resets every hour, egress denied. **Never for real data.** Carries no secrets. See [Public demo mode](#public-demo-mode). |
 
 ```bash
-helm install visiban oci://ghcr.io/visiban/charts/visiban \
+helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   -f values-prod.yaml -f my-secrets.yaml ...
 ```
 

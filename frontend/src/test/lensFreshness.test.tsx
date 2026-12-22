@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LensFreshness from '../components/Board/Lens/LensFreshness'
 
@@ -48,6 +48,9 @@ describe('LensFreshness', () => {
     render(<LensFreshness fetchedAt={fetchedAt} refetching={false} onRefresh={vi.fn()} />)
 
     expect(screen.getByText('Synced 5 m ago')).toBeInTheDocument()
+    // Nothing re-renders the lens on a quiet board, so it follows the shared clock (#3375).
+    act(() => { vi.advanceTimersByTime(3 * 60_000) })
+    expect(screen.getByText('Synced 8 m ago')).toBeInTheDocument()
   })
 
   it('shows the spinner and hides the idle text while refetching, and disables Refresh', () => {

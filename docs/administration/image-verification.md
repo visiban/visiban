@@ -107,7 +107,9 @@ cosign verify ghcr.io/visiban/charts/visiban:<chart-version> \
 ```
 
 `<chart-version>` is the chart's own `version:` (for example `0.7.0`), not the Visiban
-release version. `helm show chart oci://ghcr.io/visiban/charts/visiban` prints both. The chart is only ever signed from a release tag pipeline, so its identity has no `heads/main`
+release version. `helm show chart oci://ghcr.io/visiban/charts/visiban` prints both for the newest
+stable chart. Add `--devel` to include pre-releases, or `--version <chart-version>` to check
+one chart. The chart is only ever signed from a release tag pipeline, so its identity has no `heads/main`
 alternative. A chart release is not published until both of that release's images have been
 signed and attested.
 

@@ -12,7 +12,7 @@ import { activeWipLimit } from "../../utils/wipLimit";
 interface Props {
   boardId: number;
   /** May return the pending save of the column order; "Add and add another" waits for it. */
-  onAdded: (column: Column) => void | Promise<void>;
+  onAdded: (column: Column) => void | Promise<unknown>;
   onClose: () => void;
   /** Colors in use on the board, offered in the custom color popover (#2098). */
   boardColors?: BoardColor[];

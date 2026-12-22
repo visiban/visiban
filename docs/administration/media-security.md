@@ -124,10 +124,10 @@ Some files can still be left with no attachment row pointing at them:
 
 ```bash
 # Report orphaned files without deleting anything
-docker compose exec backend python manage.py purge_orphaned_attachments
+docker compose -f docker-compose.prod.yml exec backend python manage.py purge_orphaned_attachments
 
 # Delete them
-docker compose exec backend python manage.py purge_orphaned_attachments --yes
+docker compose -f docker-compose.prod.yml exec backend python manage.py purge_orphaned_attachments --yes
 ```
 
 - It only looks under `attachments/` in the configured default storage.
