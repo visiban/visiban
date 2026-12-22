@@ -129,7 +129,7 @@ A user with all-content access can be assigned to a card on any board, because t
 
 Adding a user to a group, at any role including `viewer`, gives them access to every board in that group and in all of its sub-groups. This is by design: group membership implies board access. It is more than seeing board names. The user gets their group role on each of those boards, so a `viewer` can read all cards, comments, and movement history, and a `member` can create and move cards.
 
-**Watch out:** a per-board `BoardMembership` row doesn't hide a board from someone who is already in the group. It only changes the role they hold on that one board (for example, a group `admin` set to `viewer` on a sensitive board), and every other board in the group stays visible to them. To keep a user out of some boards in a group:
+**Watch out:** a per-board `BoardMembership` row doesn't hide a board from someone who is already in the group. It only changes the role they hold on that one board (for example, a group `member` set to `viewer` on a sensitive board; a group `admin` cannot be set below `admin` on a board), and every other board in the group stays visible to them. To keep a user out of some boards in a group:
 
 - Don't add them to the group (or to any parent group). Give them `BoardMembership` rows on only the boards they need.
 - Or move the sensitive boards into a separate group the user isn't in.

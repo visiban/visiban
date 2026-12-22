@@ -1,6 +1,6 @@
 # Configure a local development environment
 
-Copy `.env.example` to `.env` in the repository root and fill in the values below.
+Copy `.env.example` and fill in the values below. For Docker Compose, the copy is `.env` in the repository root. To [run from source](run-from-source.md), it is `backend/.env`, the only file the backend settings read; there, change `DATABASE_URL`, because the example's host `db` resolves only inside Compose.
 
 **Why it matters:** A wrong `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` or `VITE_API_URL` is the usual reason a fresh checkout loads but can't reach the API.
 

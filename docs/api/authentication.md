@@ -21,7 +21,7 @@ curl -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b" http://l
 
 Token authentication covers two token types that share the same `Authorization: Token <value>` header scheme:
 
-- **Session tokens** — short-lived tokens issued by `POST /api/v1/auth/login/`. Invalidated on logout or password change.
+- **Session tokens** — tokens issued by `POST /api/v1/auth/login/`. They have no expiry time. Invalidated on logout or password change.
 - **Personal Access Tokens (PATs)** — long-lived named tokens created through the API or profile settings. Format: `vbn_` followed by 40 hex characters (44 chars total). Invalidated individually via `DELETE /api/v1/auth/tokens/{id}/`, or all at once when the user's password is changed.
 
 !!! note "Trailing slashes on `/api/v1/auth/` routes"
