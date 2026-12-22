@@ -958,7 +958,8 @@ Revoke an invite link immediately. The link can no longer be used for registrati
   "created_at": "2026-03-20T10:00:00Z",
   "use_count": 0,
   "status": "revoked",
-  "created_by_username": "admin"
+  "created_by_username": "admin",
+  "delivery": "link"
 }
 ```
 
