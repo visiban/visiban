@@ -130,6 +130,35 @@ def cancel_email_change(user) -> None:
         _set_pending_pointer(user, None)
 
 
+def withdraw_unconfirmed_addresses(user) -> None:
+    """Withdraw every address change *user*'s account has not confirmed (#3345).
+
+    Run by the password follow-ups in ``accounts.credentials``: a new password
+    ends what was started under the old one. The pending email change goes
+    first, then any other address that was added but never confirmed (for
+    example on allauth's /accounts/email/ page), because password reset looks
+    addresses up in ``EmailAddress`` whether or not they are verified. A
+    confirmed address stays, and so does the row for the account email itself,
+    which can be unverified and non-primary on ``optional``/``none`` installs.
+
+    The email is read from the locked row, not from *user*, which the caller
+    may have loaded before a concurrent email change committed.
+    """
+    from allauth.account.models import EmailAddress
+
+    from .credentials import lock_user_row
+
+    with transaction.atomic():
+        email = lock_user_row(user).email
+        cancel_email_change(user)
+        unconfirmed = EmailAddress.objects.filter(
+            user_id=user.pk, verified=False, primary=False
+        )
+        if email:
+            unconfirmed = unconfirmed.exclude(email__iexact=email)
+        unconfirmed.delete()
+
+
 def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     """Drop the address rows a direct write of ``User.email`` left behind (#3343).
 

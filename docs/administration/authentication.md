@@ -75,7 +75,7 @@ Nothing changes for SSO sign-in or the reset email sent from the app.
 docker compose exec backend python manage.py changepassword <username>
 ```
 
-This revokes the account's personal access tokens and API auth token, so credentials issued under the old password stop working. It does not change whether the account must choose a new password.
+This revokes the account's personal access tokens and API auth token, so credentials issued under the old password stop working. It also withdraws an email change that was never confirmed (changed in 1.3). It does not change whether the account must choose a new password.
 
 For API details, see [Authentication API — Forgot password](../api/authentication.md#forgot-password).
 

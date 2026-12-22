@@ -25,6 +25,7 @@ Open your avatar menu at the right of the header and choose **Settings**.
 - **Identity provider only:** you aren't asked for a password. The change works only within five minutes of signing in to Visiban with one of your connected providers. After that, Settings asks you to sign out, sign in again with your provider, and change the address straight away.
 - **Notice to the old address:** once your address changes, Visiban sends a short notice to your previous address, so you know if someone else made the change.
 - **The old address is removed:** *(Changed in 1.3)* once your address changes, the previous one no longer belongs to your account and can't be used to reset your password.
+- **Changing or resetting your password cancels a waiting email change:** *(Changed in 1.3)* if your new address isn't confirmed yet, request the change again. Other addresses you added but never confirmed are removed too.
 
 If your account signs in only with an identity provider, Visiban also sends these notices:
 

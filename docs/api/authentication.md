@@ -654,6 +654,8 @@ Failed password changes count toward the same per-account and per-IP failed-atte
 
 A password change here or via `POST /api/v1/auth/password/change/` below revokes the API token issued by `POST /api/v1/auth/login/` and all Personal Access Tokens; a caller authenticated with that token gets a replacement in the optional `key` field. allauth's change and set pages and the Django admin's own-password form do the same.
 
+Every way of setting a password, including a reset link, an administrator and the `changepassword` command, also withdraws an email change that is still waiting for confirmation and removes any other address on the account that was never confirmed (**changed in 1.3**). Request the change again after setting the password.
+
 - **Signed in with a session (the browser SPA):** the session stays signed in. The response has no `key` field. Log in again to get a new API token.
 - **Authenticated with the login API token:** the response's optional `key` field holds a new token. Use it for later requests in place of the token you sent, which is revoked. A client that loses the response (for example, to a dropped connection) must log in again to get a token. The response is sent with `Cache-Control: no-store`.
 - **Authenticated with a Personal Access Token:** that token is revoked with the rest. The response has no `key` field.
