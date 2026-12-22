@@ -1834,6 +1834,8 @@ A JSON import also caps its child collections (#1507). The caps sit well above a
 | Distinct usernames referenced (card and checklist item `assignee`, dimension plan `owner`, swimlane `default_team` names, movement `moved_by`, activity and gate transition `actor`, block `blocked_by` and `unblocked_by`, including those in `deleted_card_history`, and `members` names when `import_members` is on; capitalization is ignored). Since 1.3 plan owners and `default_team` names count whatever the import options, so a file that names more than 1,000 people across all of these is refused even if it imported before | 1,000 |
 | `dimension_plans` entries per card (one per possible dimension field) | 30 |
 | Rows written by the whole import (see below) | 50,000 |
+| JSON objects and arrays in the whole file, counted before it is parsed (since 1.3) | 500,000 |
+| Commas between JSON values in the whole file, counted before it is parsed (since 1.3) | 2,000,000 |
 
 The whole-import limit caps every row the import inserts. It is counted from the file before anything is written, regardless of the import options, so no import writes more than 50,000 rows. It counts 3 for the board itself (the board, your membership, and its `board.created` event); one per column, swimlane, label, and custom field definition; one per swimlane custom field value; one per `members` entry when `import_members` is on; and, for each card, 1 for the card, 1 for its MR/PR link, one per custom field value, one per comment, movement, activity, and label name, two per checklist item (the item and its "checklist item added" entry), and 2 for the "label added" and "weight changed" entries the importer may add.
 

@@ -55,6 +55,7 @@ from ..models import (
     validate_external_ref_url,
 )
 from ..rich_text import imported_description
+from .json_limits import exceeds_json_limits
 
 # ---------------------------------------------------------------------------
 # Limits. Documented in docs/features/trello-import.md. Size alone is not a
@@ -70,8 +71,9 @@ MAX_MEMBERS = 1000
 MAX_ACTIONS = 50000
 MAX_ATTACHMENTS = 20000
 MAX_REFS_PER_CARD = 500  # idLabels / idMembers entries on one card
-# Upper bound on JSON containers ("{" + "[" bytes, which over-counts braces
-# inside strings). Checked on the raw bytes BEFORE json.loads, because the
+# Upper bound on JSON containers (objects and arrays, counted by
+# ``json_limits.exceeds_json_limits``, which the native import also uses).
+# Checked on the raw bytes BEFORE json.loads, because the
 # per-kind caps below can only run after parsing — and 25 MB of "{}," parses
 # into millions of dicts before any per-kind cap is reached. Even within the
 # caps, peak parse memory is roughly 10x the upload size (decoded text plus the
@@ -325,7 +327,7 @@ def parse_trello_export(raw: bytes) -> TrelloExport:
     Strict on the type of every field the importer consumes; unknown fields
     are ignored because Trello's export format is undocumented and drifts.
     """
-    if raw.count(b"{") + raw.count(b"[") > MAX_JSON_CONTAINERS:
+    if exceeds_json_limits(raw, max_containers=MAX_JSON_CONTAINERS):
         raise TrelloImportError(
             "The export contains too many objects to import. Split the board in Trello and import the parts.",
             code=ImportErrorCode.LIMIT_EXCEEDED,
