@@ -1,6 +1,6 @@
 # Contributing to Visiban
 
-**Where to report bugs and request features:** Open an issue here on GitHub — it will be automatically bridged to our GitLab tracker where development happens. You'll receive a comment with the GitLab link. You can follow progress on either platform.
+**Where to report bugs and request features:** [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues), where development happens. If you open an issue on GitHub instead, it is bridged to GitLab and you'll receive a comment with the tracking link. Merge requests are accepted on GitLab only.
 
 Thank you for taking the time to contribute. This document covers how to report bugs, request features, and submit code changes.
 
@@ -38,7 +38,7 @@ Open an issue at [gitlab.com/visiban/visiban/-/issues](https://gitlab.com/visiba
 
 The more detail you provide, the faster we can reproduce and fix the issue.
 
-> If you believe you have found a security vulnerability, please do **not** open a public issue. Instead, contact the maintainer directly.
+> If you believe you have found a security vulnerability, please do **not** open a public issue. Follow [SECURITY.md](SECURITY.md) instead.
 
 ---
 
@@ -54,16 +54,16 @@ Open an issue and describe:
 
 ## Setting up for development
 
-See [Installation](docs/getting-started/installation.md) for the full guide. The short version:
+See [Try Visiban locally](docs/getting-started/local-install.md) for the full guide to the development stack. The short version:
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git
 cd visiban
-cp .env.example .env
+cp .env.example .env   # set DJANGO_SECRET_KEY
 docker compose up --build
 ```
 
-For local backend development without Docker, see the **Local Development** section of the installation guide.
+To develop without Docker, see [Run Visiban from source](docs/development/run-from-source.md). The [installation guide](docs/getting-started/installation.md) covers production, which you don't need for contributing.
 
 ---
 
@@ -75,16 +75,20 @@ For local backend development without Docker, see the **Local Development** sect
 
 ```bash
 cd backend
-pytest boards accounts groups -q
+pip install -r requirements.txt -r requirements-test.txt
+pytest -q                                      # everything except the two optional apps
+GIT_LENS_ENABLED=true pytest git_lens -q       # skipped without the flag
+MCP_SERVER_ENABLED=true pytest mcp_server -q   # skipped without the flag
 ```
 
 For coverage:
 
 ```bash
-pip install coverage
-coverage run --source=. -m pytest boards accounts groups
+coverage run --source=. -m pytest
 coverage report --skip-covered
 ```
+
+See [Testing](docs/development/testing.md) for more.
 
 **Frontend:**
 

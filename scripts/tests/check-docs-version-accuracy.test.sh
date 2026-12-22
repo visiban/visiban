@@ -37,7 +37,6 @@ new_tree() { # <dir> <version>
   # v-prefixed: APP_VERSION is the image tag operators pin (matches the
   # tags CI actually publishes to GHCR — #1174), not a bare version string.
   printf 'APP_VERSION=v%s\n' "$2" > "$1/docs/getting-started/installation.md"
-  : > "$1/VISIBAN_FEATURES.md"
 }
 
 new_tree "$TMP/a" 1.1.0
@@ -47,10 +46,6 @@ run_gate "$TMP/a"; expect "Coming in 1.2 passes when 1.2 is unreleased" 0
 new_tree "$TMP/b" 1.1.0
 echo "Coming in 1.1" >> "$TMP/b/docs/getting-started/why-visiban.md"
 run_gate "$TMP/b"; expect "Coming in 1.1 fails once 1.1.0 is released" 1 "why-visiban.md:1"
-
-new_tree "$TMP/c" 1.1.0
-echo "This ships in 1.0.5" >> "$TMP/c/VISIBAN_FEATURES.md"
-run_gate "$TMP/c"; expect "VISIBAN_FEATURES.md is scanned" 1 "VISIBAN_FEATURES.md:1"
 
 new_tree "$TMP/d" 1.1.0
 echo "Planned for 1.1" >> "$TMP/d/README.md"

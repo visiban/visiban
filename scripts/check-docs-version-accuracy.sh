@@ -14,7 +14,7 @@
 # version (1.2.0-rc.1) means 1.2.0 is NOT yet released; only a plain X.Y.Z
 # counts as shipped.
 #
-# Checks (scan set = README.md, VISIBAN_FEATURES.md, docs/**/*.md; never the archived
+# Checks (scan set = README.md, docs/**/*.md; never the archived
 # docs versions under docs-site/src/content/docs/vX.Y/, which state what was true
 # at that release and would fail this gate forever, #2019):
 #   1. Future-tense claims — "Coming in X", "Ships in X", "Lands in X",
@@ -93,7 +93,7 @@ check_tree() {
 
   # --- 1. future-tense claims about released versions -----------------------
   local files f hit line ver key stale
-  files=$( (cd "$root" && { [ -f README.md ] && echo README.md; [ -f VISIBAN_FEATURES.md ] && echo VISIBAN_FEATURES.md; [ -d docs ] && find docs -name '*.md' | sort; true; }) )
+  files=$( (cd "$root" && { [ -f README.md ] && echo README.md; [ -d docs ] && find docs -name '*.md' | sort; true; }) )
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     while IFS= read -r hit; do
