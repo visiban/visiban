@@ -1284,6 +1284,20 @@ describe('AdminPage — Escape key', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/')
   })
 
+  it('Escape on the closed Expires after picker keeps the New link form; an open menu closes first (#3456)', async () => {
+    await renderAdminPageSettled(adminUser, 'users')
+    fireEvent.click(screen.getByRole('button', { name: /^Invite links\b/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New link' }))
+    const picker = screen.getByRole('combobox', { name: 'Expires after' })
+    picker.focus()
+    fireEvent.click(picker)
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('combobox', { name: 'Expires after' })).toBeInTheDocument()
+  })
+
   it('says older used/expired links are hidden when the server truncated the list (#2254)', async () => {
     mockGetAdminInviteLinks.mockResolvedValue({
       links: [{ id: 7, prefix: 'vbnl_zz', status: 'pending', single_use: false, expires_at: null, use_count: 0, created_by_username: 'admin' }],

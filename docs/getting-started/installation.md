@@ -87,7 +87,7 @@ Set `TLS_MODE` to pick one:
 !!! warning "The non-default modes trade away security"
     **`selfsigned`:** Browsers show a certificate warning on every visit. HSTS is off by default so browsers don't permanently reject the self-signed cert. If you want it anyway (for example, a staging host with a long-lived trusted cert), set `SECURE_HSTS_SECONDS` explicitly in `.env`. Use this mode for internal or staging hosts only.
 
-    **`none`:** All traffic, including session cookies and API calls, is unencrypted. The init script sets `FORCE_INSECURE_COOKIES=true` automatically so Django doesn't require HTTPS for cookies. **Don't use this for a deployment reachable from the public internet.**
+    **`none`:** All traffic, including session cookies and API calls, is unencrypted. The init script sets `FORCE_INSECURE_COOKIES=true` automatically so Django doesn't require HTTPS for cookies. The exception is `UPSTREAM_TLS_PROXY=true` (since 1.3), for a proxy in front that terminates TLS: cookies then stay `Secure` (see [Step 1](#step-1-clone-and-configure)). Without such a proxy, **don't use this for a deployment reachable from the public internet.**
 
 **nginx sends the HSTS header, exactly once.** `init-prod.sh` writes the `Strict-Transport-Security` header from `SECURE_HSTS_SECONDS` directly into the active nginx config (`nginx/app.conf.template`). Every location that proxies to the backend hides Django's own copy of that header (`proxy_hide_header`). So exactly one `Strict-Transport-Security` header reaches the browser on every path, the SPA document included.
 
@@ -186,9 +186,14 @@ APP_VERSION=v1.3.0-alpha.3
     CORS_ALLOWED_ORIGINS=http://localhost:5173
     ```
 
-**Behind an external load balancer with `TLS_MODE=none`.** If an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) terminates TLS and sets `X-Forwarded-Proto: https`, you do **not** need `FORCE_INSECURE_COOKIES=true`. Django reads the header and treats the request as secure. Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual.
+**Behind an external load balancer with `TLS_MODE=none`.** If an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) terminates TLS and sets `X-Forwarded-Proto: https`, also set `UPSTREAM_TLS_PROXY=true` in `.env` (since 1.3). `init-prod.sh` then:
 
-Set `FORCE_INSECURE_COOKIES=true` only when there is genuinely no TLS anywhere in the request path. `init-prod.sh` sets it for you with `TLS_MODE=none`.
+- has nginx pass that header on, so Django treats the request as secure, builds `https://` links and OAuth callbacks, and sends HSTS
+- leaves `FORCE_INSECURE_COOKIES` unset, so cookies keep their `Secure` flag
+
+Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual, and make sure only that proxy can reach port 80 of this host, because nginx then believes the header from anyone.
+
+Without `UPSTREAM_TLS_PROXY=true`, nginx reports plain HTTP to Django whatever the proxy sends, and `init-prod.sh` sets `FORCE_INSECURE_COOKIES=true` for you with `TLS_MODE=none`. That is right only when there is genuinely no TLS anywhere in the request path: cookies lose their `Secure` flag, and the backend refuses to start if `CORS_ALLOWED_ORIGINS` lists an `https://` origin.
 
 **Optional:** Social login (Google, GitHub, GitLab) and OIDC are covered in [OAuth and SSO](oauth.md).
 
@@ -205,7 +210,7 @@ chmod +x init-prod.sh
 |---|---|
 | `letsencrypt` | Runs certbot standalone to obtain the certificate, then starts the full stack including the certbot renewal service |
 | `selfsigned` | Generates a self-signed certificate with `openssl` (valid 365 days), then starts the stack without certbot |
-| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env`, selects the HTTP-only nginx config, and starts the stack without certbot |
+| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env` (unless `UPSTREAM_TLS_PROXY=true`), selects the HTTP-only nginx config, and starts the stack without certbot |
 
 When it finishes you'll see this (`http://` for `TLS_MODE=none`):
 

@@ -8,6 +8,7 @@ import { useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { useSearchParams } from "react-router-dom";
 import { filterSettingsSections, type SettingsSection } from "./model";
 import { CheckIcon } from "../Common/StatusIcons";
+import SelectDropdown from "../Common/SelectDropdown";
 
 // ---------------------------------------------------------------------------
 // Workspace
@@ -77,7 +78,7 @@ export function OverviewLayout({ heading, aside, children, bare = false }: { hea
 
 /**
  * Max 1240px: a 240px section nav with "Find a setting" and one section per view. On phones the
- * nav becomes a select. The active section lives in the URL (`?<param>=<id>`, default `tab`),
+ * nav becomes a dropdown (a bottom sheet on phones). The active section lives in the URL (`?<param>=<id>`, default `tab`),
  * so existing deep links such as `/admin?tab=users` keep working; an unknown id falls back to
  * the first section.
  */
@@ -107,6 +108,14 @@ export function SettingsLayout({ title, sections, bare = false, param = "tab", n
   const active = sections.find((s) => s.id === requested) ?? sections.find((s) => s.id === defaultId) ?? sections[0];
   const visible = useMemo(() => filterSettingsSections(sections, query), [sections, query]);
 
+  // Keyed on the text, not on `sections`: callers build that array on every render, and a new `options`
+  // identity would reset the highlight of an open menu.
+  const optionsKey = JSON.stringify(sections.map((s) => [s.id, s.count !== undefined ? `${s.label} (${s.count})` : s.label]));
+  const sectionOptions = useMemo(
+    () => (JSON.parse(optionsKey) as [string, string][]).map(([value, label]) => ({ value, label })),
+    [optionsKey],
+  );
+
   const select = (id: string) => {
     if (id !== active?.id && onBeforeSelect && onBeforeSelect(id) === false) return;
     const next = new URLSearchParams(searchParams);
@@ -118,14 +127,16 @@ export function SettingsLayout({ title, sections, bare = false, param = "tab", n
         <div data-layout={bare ? "settings" : undefined} className="flex flex-col gap-6 md:flex-row">
           <div className="md:hidden">
             <label htmlFor={selectId} className="mb-1 block text-sm font-medium text-fg-secondary">Section</label>
-            <select
+            {/* The app's dropdown, not a native select: the OS draws a native option list at a size we can't set (#3456). */}
+            <SelectDropdown
               id={selectId}
-              value={active?.id}
-              onChange={(e) => select(e.target.value)}
-              className="w-full h-11 bg-surface border border-line-strong text-fg rounded px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-            >
-              {sections.map((s) => <option key={s.id} value={s.id}>{s.count !== undefined ? `${s.label} (${s.count})` : s.label}</option>)}
-            </select>
+              value={active?.id ?? ""}
+              onChange={(id) => { if (id !== active?.id) select(id); }}
+              options={sectionOptions}
+              phoneSheet
+              sheetLabel="Section"
+              className="w-full [&>button]:w-full [&>button]:min-h-11"
+            />
           </div>
           <nav aria-label={navLabel} className="hidden md:block w-[240px] shrink-0">
             <label htmlFor={findId} className="sr-only">Find a setting</label>

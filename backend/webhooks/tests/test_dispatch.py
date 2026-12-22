@@ -452,7 +452,9 @@ class FailureTests(DispatcherBase):
         self.assertIn("Reason:  Repeated delivery failures (failures)", msg.body)
         self.assertIn(f"/boards/{self.board.pk}?settings=webhooks", msg.body)
         self.assertIn("sent even if you turned email notifications off", msg.body)
-        text = msg.subject + msg.body
+        # The board and webhook ids are expected in the body and can contain the digits of
+        # the receiver's status (board 1500), so drop them before looking for it (#2866).
+        text = (msg.subject + msg.body).replace(f"/boards/{self.board.pk}?", "/boards/?").replace(f"#{self.sub.pk}", "#")
         for leak in ("hooks.example.com", "s3cr3tpath", "token=abc", "whsec_", "500"):
             self.assertNotIn(leak, text)
         # The HTML alternative (#2066): the same three facts, one button, the footer.

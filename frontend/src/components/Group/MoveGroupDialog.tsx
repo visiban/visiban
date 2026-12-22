@@ -102,8 +102,9 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   const oldParentName = group.parent === null ? "the top level" : byId.get(group.parent)?.name ?? "its old parent";
   const nowPath = pathWithSelf(group, byId).map((g) => g.name);
   const afterPath = [...(preview?.new_path.map((g) => g.name) ?? (target !== null && byId.get(target) ? pathWithSelf(byId.get(target)!, byId).map((g) => g.name) : [])), group.name];
-  const overCap = !!preview && cards === "unassign" && preview.cards_assigned_to_losers > preview.unassign_max;
-  const canMove = !!preview && !preview.guard_refusal && !saving && !overCap;
+  // The count shown follows what you can see; the server decides the limit and its refusal is shown here. (#3324)
+  const nearCap = !!preview && cards === "unassign" && preview.cards_assigned_to_losers > preview.unassign_max;
+  const canMove = !!preview && !preview.guard_refusal && !saving;
 
   const submit = async () => {
     if (!canMove) return;
@@ -228,9 +229,9 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                         </label>
                       ))}
                     </div>
-                    {overCap && (
-                      <p role="alert" className="text-xs text-danger-on-tint">
-                        One move can unassign at most {preview.unassign_max} cards. Keep the assignments and flag them instead.
+                    {nearCap && (
+                      <p className="text-xs text-fg-secondary">
+                        One move can unassign at most {preview.unassign_max} cards. If this move is over that, it is refused and nothing changes; you can keep the assignments and flag them instead.
                       </p>
                     )}
                   </section>
@@ -247,9 +248,9 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
             )}
             {moveError && <p role="alert" className="text-sm text-danger-on-tint">{moveError}</p>}
             {/* Why Move group is unavailable (#1692); a guard refusal is already the alert above, which carries this id. */}
-            {!canMove && !saving && !preview?.guard_refusal && (
+            {!canMove && !saving && !preview?.guard_refusal && !preview && (
               <p id={`${labelId}-why`} className="text-xs text-fg-secondary">
-                {!preview ? "Move group is available once the access impact has loaded." : "Too many cards to unassign: choose Keep assignments and flag them."}
+                Move group is available once the access impact has loaded.
               </p>
             )}
           </div>
