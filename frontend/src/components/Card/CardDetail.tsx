@@ -2609,6 +2609,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // Opened from a parent's Children tab (#2209 Back link): "‹ <parent>" in place of "‹ Board". Full-screen it leads the
   // first row and may shrink (`min-w-0`, its title wraps) so Block… and Close never leave that row; on the sheet it
   // is its own line above the title, as wide as the title column, so a long parent title wraps there (#3213).
+  // #3219: two lines at rest, all of it while the link has keyboard focus (the #2646 focus reveal). The clip is never
+  // title-only: the Parent row on the Card tab shows the same title in full, on touch too.
   const backLink = backParent && (
     <BackLink
       inRouter={inRouter}
@@ -2617,9 +2619,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       data-testid="back-to-parent"
       // #3128: a changed description holds the link; Discard follows it.
       onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
-      className={`${fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 self-start max-w-full"} px-2 flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+      className={`${fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 self-start max-w-full"} px-2 flex items-center gap-1 group/back rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
     >
-      <span aria-hidden="true">‹</span><span className="min-w-[8ch] break-words">{backParent.title}</span>
+      <span aria-hidden="true">‹</span><span className="min-w-[8ch] break-words line-clamp-2 group-focus-visible/back:line-clamp-none">{backParent.title}</span>
     </BackLink>
   );
   const titleBlock = (
@@ -3713,7 +3715,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
               <CardStaleStatus key={card.id} card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} canConfigureColumns={board.current_user_role === "admin" || board.current_user_role === "site_admin"} />
-              <CardTimePerStage boardId={board.id} card={card} columns={board.columns} onErrorChange={setTimePerStageFailed} />
+              <CardTimePerStage boardId={board.id} card={card} columns={board.columns} userPrefs={currentUser} onErrorChange={setTimePerStageFailed} />
               {/* Extension sections with group "progress" (#2905): last in Progress. */}
               <CardExtensionSectionList sections={extensionSections} group="progress" userDateFormat={userDateFormat} />
               </div>

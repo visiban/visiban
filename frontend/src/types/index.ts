@@ -1904,6 +1904,36 @@ export interface WebhookTestResult {
   latency_ms: number | null;
 }
 
+/** One stay of a card in one column and one swimlane (#1388), from `stage-history/`. */
+export interface CardStageSegment {
+  /** null once the column is deleted; `column_name` keeps its last name. */
+  column_uid: string | null;
+  column_name: string;
+  /** null with a name: that swimlane was deleted. null with "": the history does not say. */
+  swimlane_id: number | null;
+  swimlane_name: string;
+  /** null only on a current stay the history has no record of entering. */
+  entered_at: string | null;
+  /** null on the last segment while the card is there, and on an earlier unmeasured one whose end was never recorded. */
+  left_at: string | null;
+  /** false when the history does not say how long the stay was. */
+  measured: boolean;
+  /** true where a recorded restore from the archive started this stay. */
+  restored: boolean;
+}
+
+/** When a card was manually blocked (#1388); `ended_at` is null while it still is. */
+export interface CardBlockedSpan {
+  started_at: string;
+  ended_at: string | null;
+}
+
+/** `GET /boards/{id}/cards/{id}/stage-history/` (#1388), oldest first. */
+export interface CardStageHistory {
+  segments: CardStageSegment[];
+  blocked_spans: CardBlockedSpan[];
+}
+
 export interface CardMovement {
   id: number;
   /** Identifies the card this movement belongs to — useful in board-level history lists. */

@@ -7868,6 +7868,37 @@ class CardTimelineEntrySerializer(serializers.Serializer):
     imported_from_username = serializers.CharField(allow_null=True, required=False)
 
 
+class CardStageSegmentSerializer(serializers.Serializer):
+    """One stay of a card in one stage and one swimlane (#1388); see ``services.stage_history``."""
+
+    # Null once the column is deleted; ``column_name`` then keeps its last name.
+    column_uid = serializers.CharField(allow_null=True)
+    column_name = serializers.CharField(allow_blank=True)
+    # Null with a name: the swimlane was deleted. Null with "": not known.
+    swimlane_id = serializers.IntegerField(allow_null=True)
+    swimlane_name = serializers.CharField(allow_blank=True)
+    # Null only on a current stay the history has no record of entering.
+    entered_at = serializers.DateTimeField(allow_null=True)
+    left_at = serializers.DateTimeField(allow_null=True)
+    measured = serializers.BooleanField()
+    # True where the history records a restore from the archive starting this stay.
+    restored = serializers.BooleanField()
+
+
+class CardBlockedSpanSerializer(serializers.Serializer):
+    """When the card was manually blocked (#1388). No reason: ``blocks/`` carries that."""
+
+    started_at = serializers.DateTimeField()
+    ended_at = serializers.DateTimeField(allow_null=True)
+
+
+class CardStageHistorySerializer(serializers.Serializer):
+    """``GET /boards/{id}/cards/{id}/stage-history/`` (#1388)."""
+
+    segments = CardStageSegmentSerializer(many=True)
+    blocked_spans = CardBlockedSpanSerializer(many=True)
+
+
 class SavedFilterSerializer(serializers.ModelSerializer):
     """Serializer for user-scoped saved filter presets on a board.
 
