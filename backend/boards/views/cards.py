@@ -9,7 +9,7 @@ import django_filters
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, F, Max, Prefetch, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from rest_framework.generics import get_object_or_404
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -1566,19 +1566,29 @@ class CardViewSet(viewsets.ModelViewSet):
         (write operations) are restricted to member+.
         """
         board = self._board()
-        qs = _card_queryset(Card.objects.filter(board=board, archived_at__isnull=False)).order_by("-archived_at")
+        archived = Card.objects.filter(board=board, archived_at__isnull=False)
         offset = parse_offset(request)
+        # Page over bare ids, then hydrate only those (#3356): _card_queryset's
+        # per-card subqueries would otherwise run for every row OFFSET skips.
+        # The order is card_board_archived_idx's, with id breaking ties between
+        # cards archived at the same instant so pages never repeat or drop one.
+        #
         # No window count on the page query (#2239, as #1961 did for the
         # movements history): it read the board's whole archived history to
         # serve 50 rows. A short page carries the total; a full one runs a
-        # bare COUNT(*) on the archived_at index.
-        page_qs, total = fetch_page_and_total(qs, offset, self._ARCHIVED_PAGE_SIZE)
+        # bare COUNT(*).
+        page_ids, total = fetch_page_and_total(
+            archived.order_by("-archived_at", "-id").values_list("pk", flat=True), offset, self._ARCHIVED_PAGE_SIZE,
+        )
         # Pre-compute shared context values so CardSerializer does not call
         # _get_effective_member_ids() once per card instance (O(n) queries).
         member_ids = _get_effective_member_ids(board)
         assignable_ids = _get_assignable_member_ids(board)
         board_labels_qs = Label.objects.filter(board=board)
-        page = list(page_qs)
+        # Still filtered to archived cards of this board: one restored between
+        # the two reads is left out rather than listed as archived.
+        by_id = {c.pk: c for c in _card_queryset(archived.filter(pk__in=page_ids))} if page_ids else {}
+        page = [by_id[pk] for pk in page_ids if pk in by_id]
         serializer = CardSerializer(page, many=True, context=_with_parents({
             "request": request,
             "board": board,

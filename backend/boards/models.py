@@ -1299,6 +1299,13 @@ class Card(models.Model):
                 fields=["board", "assignee"], name="card_board_open_assignee_idx",
                 condition=models.Q(archived_at__isnull=True, assignee__isnull=False),
             ),
+            # #3356: the archived-cards list, newest first. Without it the page
+            # walks archived_at over every board's cards and discards the rest.
+            # Partial: active cards are never read by it. Built concurrently.
+            models.Index(
+                fields=["board", "-archived_at", "-id"], name="card_board_archived_idx",
+                condition=models.Q(archived_at__isnull=False),
+            ),
             # Trigram indexes for server-side card search. They serve ILIKE on
             # the bare columns, not Django's icontains (which PostgreSQL gets as
             # UPPER(col) LIKE). Card search therefore filters with the
