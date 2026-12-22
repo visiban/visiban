@@ -21,6 +21,11 @@ interface MaintenanceScheduleProps {
 type FieldName = "startDate" | "startTime" | "endDate" | "endTime";
 type Problem = { group: "start" | "end"; field: FieldName; message: string };
 
+/** Mirrors the server's MAINTENANCE_MAX_DAYS_AHEAD: the dates are public before the window starts. */
+const MAX_DAYS_AHEAD = 366;
+const TOO_FAR_MESSAGE = "Pick a date within 366 days from now.";
+const tooFar = (iso: string) => Date.parse(iso) > Date.now() + MAX_DAYS_AHEAD * 86_400_000;
+
 const inputCls = (bad: boolean) =>
   `max-sm:min-h-11 bg-surface border rounded px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 transition ${
     bad ? "border-danger focus:ring-danger-emphasis" : "border-line-strong focus:ring-primary-emphasis"
@@ -73,11 +78,13 @@ export default function MaintenanceSchedule({ startAt, endAt, user, busy, cancel
     if (start !== startAt && Date.parse(start) <= Date.now()) {
       return { group: "start", field: "startDate", message: "Start must be in the future." };
     }
+    if (tooFar(start)) return { group: "start", field: "startDate", message: TOO_FAR_MESSAGE };
     if (!text.endDate && !text.endTime) return { maintenance_scheduled_start_at: start, maintenance_expected_end_at: null };
     const end = toIso(text.endDate, text.endTime, endAt);
     if (end === null) {
       return { group: "end", field: text.endDate ? "endTime" : "endDate", message: "Enter an end date and time, or leave both blank." };
     }
+    if (tooFar(end)) return { group: "end", field: "endDate", message: TOO_FAR_MESSAGE };
     if (Date.parse(end) <= Date.parse(start)) {
       return { group: "end", field: "endDate", message: "End must be after the start." };
     }

@@ -1418,8 +1418,10 @@ describe('AdminPage — scheduled maintenance window (#1128)', () => {
     mockGetAdminEmailSettings.mockResolvedValue(fakeEmailSettings)
   })
 
+  // A month out: the server and the form both refuse a start more than 366 days away.
+  const startDay = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
   const typeStart = () => {
-    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2099-01-02' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: startDay } })
     fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
   }
@@ -1430,7 +1432,7 @@ describe('AdminPage — scheduled maintenance window (#1128)', () => {
     typeStart()
     expect(await screen.findByText('Settings saved.')).toBeInTheDocument()
     expect(mockPatchAdminSettings).toHaveBeenCalledWith({
-      maintenance_scheduled_start_at: expect.stringMatching(/^2099-01-0\dT/), maintenance_expected_end_at: null,
+      maintenance_scheduled_start_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), maintenance_expected_end_at: null,
     })
     expect(screen.getByTestId('maintenance-schedule-state')).toHaveTextContent(/^Scheduled: /)
     expect(screen.getByLabelText('Maintenance mode')).toHaveAttribute('aria-checked', 'false')
@@ -1441,7 +1443,17 @@ describe('AdminPage — scheduled maintenance window (#1128)', () => {
     await renderAdminPageSettled(adminUser, 'general')
     typeStart()
     expect(await screen.findByText('Could not save the schedule. Try again.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Start date')).toHaveValue('2099-01-02')
+    expect(screen.getByLabelText('Start date')).toHaveValue(startDay)
+  })
+
+  it("shows the server's reason when the save is refused with a 400", async () => {
+    mockPatchAdminSettings.mockRejectedValue({
+      response: { status: 400, data: { maintenance_scheduled_start_at: 'Date must be within 366 days from now.' } },
+    })
+    await renderAdminPageSettled(adminUser, 'general')
+    typeStart()
+    expect(await screen.findByText('Date must be within 366 days from now.')).toBeInTheDocument()
+    expect(screen.queryByText('Could not save the schedule. Try again.')).not.toBeInTheDocument()
   })
 
   it('cancels an upcoming window without a confirm', async () => {

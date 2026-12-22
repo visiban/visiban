@@ -162,6 +162,8 @@ describe('MaintenanceSchedule (#1128)', () => {
     ['nothing typed', {}, 'Enter a start date and time.', 'Start date'],
     ['no time', { 'Start date': '2031-11-03' }, 'Enter a start date and time.', 'Start time'],
     ['a past start', { 'Start date': '2031-10-01', 'Start time': '14:00' }, 'Start must be in the future.', 'Start date'],
+    ['a start over 366 days out', { 'Start date': '2033-01-01', 'Start time': '14:00' }, 'Pick a date within 366 days from now.', 'Start date'],
+    ['an end over 366 days out', { 'Start date': '2031-11-03', 'Start time': '14:00', 'Expected end date': '2033-01-01', 'Expected end time': '14:00' }, 'Pick a date within 366 days from now.', 'Expected end date'],
     ['half an end', { 'Start date': '2031-11-03', 'Start time': '14:00', 'Expected end date': '2031-11-03' }, 'Enter an end date and time, or leave both blank.', 'Expected end time'],
     ['an end before the start', { 'Start date': '2031-11-03', 'Start time': '14:00', 'Expected end date': '2031-11-03', 'Expected end time': '13:00' }, 'End must be after the start.', 'Expected end date'],
   ])('refuses %s inline and focuses the field', (_name, values, message, field) => {

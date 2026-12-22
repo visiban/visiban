@@ -859,8 +859,14 @@ function GeneralSection({ currentUser }: { currentUser: User }) {
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => setSaved(false), 3000);
       return true;
-    } catch {
-      setError("Could not save the schedule. Try again.");
+    } catch (err: unknown) {
+      // A 400 carries the server's reason (a past start, a date too far out); show it, not a generic retry.
+      const data = (err as { response?: { status?: number; data?: unknown } }).response?.data;
+      const status = (err as { response?: { status?: number } }).response?.status;
+      const detail = status === 400 && data && typeof data === "object"
+        ? Object.values(data as Record<string, unknown>).flat().filter((m): m is string => typeof m === "string").join(" ")
+        : "";
+      setError(detail || "Could not save the schedule. Try again.");
       return false;
     } finally {
       setSaving(false);
