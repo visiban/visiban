@@ -225,6 +225,9 @@ _IMPORT_EXPORT_TESTS = (
     "test_swimlane_health_history.py",
     # #3277 round 2: exact messages, boundaries and counts of the #2897 helpers; no database.
     "test_import_export_mutation_gaps_3277_files.py",
+    # #2972: the group export and import, which drive the plan, write and finish steps
+    # with a tally and a shared user map.
+    "test_group_bundle_2972.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let

@@ -416,7 +416,7 @@ describe('BoardView card peek (#2273)', () => {
   it('shows the lane notice when a teammate edit hides the peeked card lane', async () => {
     const aeField = {
       id: 7, uid: 'slf000000007', name: 'AE', field_type: 'dropdown' as const, choices: ['Priya', 'Sam'], position: 0,
-      show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
+      show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
       number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }
     const laneWith = (ae: string) => ({

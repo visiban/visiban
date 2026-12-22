@@ -6192,6 +6192,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onClose={() => setChildrenEditLaneId(null)}
               swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               userDateFormat={userDateFormat}
+              userTimezone={userTimezone}
             />
           )}
         </SectionErrorBoundary>

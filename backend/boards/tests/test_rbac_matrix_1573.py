@@ -201,6 +201,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{id}/star/"): "any_member",
     ("POST", "/api/v1/boards/{id}/star/"): "any_member",
     ("POST", "/api/v1/groups/"): "authenticated",
+    ("POST", "/api/v1/groups/import/"): "authenticated",
     ("POST", "/api/v1/groups/join/{token}/"): "authenticated",
     ("PATCH", "/api/v1/groups/{id}/"): "admin",
     ("PUT", "/api/v1/groups/{id}/"): "admin",

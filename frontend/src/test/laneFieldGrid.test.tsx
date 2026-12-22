@@ -155,3 +155,25 @@ describe("LaneTierDetails footer (#2662)", () => {
     expect(el.textContent).toBe("Manage swimlane fields");
   });
 });
+
+describe("LaneTierDetails threshold legend (#2217)", () => {
+  const mk = (id: number, value: string, over = {}) =>
+    ({ def: { id, name: `F${id}`, field_type: "number", choices: [], threshold_direction: "above", threshold_warn: "10", threshold_alert: "20", ...over }, value }) as unknown as LaneBandField;
+  const show = (details: LaneBandField[], hidden: LaneBandField[] = []) =>
+    render(<LaneTierDetails id="x" laneColor="" tiers={{ band: [], details, hidden }} userDateFormat="MM/DD/YYYY" userTimezone="UTC" />);
+
+  it("shows one legend line when a Details value is marked", () => {
+    show([mk(1, "25"), mk(2, "30")]);
+    expect(screen.getAllByText("Marked values are past a warn or alert threshold.")).toHaveLength(1);
+  });
+
+  it("shows it when only a Hidden value is marked", () => {
+    show([mk(1, "1")], [mk(2, "25")]);
+    expect(screen.getByTestId("swimlane-threshold-legend")).toBeInTheDocument();
+  });
+
+  it("shows no legend when nothing is marked", () => {
+    show([mk(1, "1")], [mk(2, "")]);
+    expect(screen.queryByTestId("swimlane-threshold-legend")).toBeNull();
+  });
+});

@@ -21,6 +21,10 @@ boards/serializers.py:BoardMembershipSerializer             BoardMembershipSeria
   when the reader role is unresolved; boards/invites.py
   redeem and boards/admin.py BoardMembershipAdmin._payload
   opt in via BROADCAST_PAYLOAD_CONTEXT_KEY)
+boards/serializers.py:SwimlaneCustomFieldDefinition-        test_swimlane_field_thresholds_2217.py
+  Serializer.to_representation and boards/permissions.py    AbsentInputTests (added with the guard, #2217)
+  without_admin_only_lane_thresholds (thresholds of an
+  admin-only field reset with no role or no flag)
 boards/serializers.py:CardSerializer.label_ids              CardSerializerAbsentBoardTests
   (.none() default queryset)
 boards/serializers.py:SwimlaneSerializer                    SwimlaneLimitColumnIdsAbsentBoardTests

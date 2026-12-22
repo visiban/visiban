@@ -293,6 +293,13 @@ class RedactionParityTests(DispatcherBase):
                 {"field_definition": secret_field.pk, "value": "1M"}, {"field_definition": open_field.pk, "value": "Ann"},
             ]},
         )
+        # #2217: a definition row stored while the field was shared; it is
+        # admin-only now, so its thresholds must not be delivered.
+        self.event(
+            "swimlane_custom_field.updated",
+            data={"id": secret_field.pk, "name": "Budget", "is_admin_only": False,
+                  "threshold_direction": "above", "threshold_warn": 7319.58},
+        )
         self.event("board.star_changed", data={"user_id": self.admin.pk}, actor_id=self.admin.pk)
         self.event("share_link.updated", data={"board_uid": "u", "active": True})
 
@@ -301,7 +308,7 @@ class RedactionParityTests(DispatcherBase):
         c.force_login(viewer)
         feed = {row["id"]: row for row in c.get(f"/api/v1/boards/{self.board.pk}/events/").data["results"]}
 
-        self.assertEqual(rec.events, ["member.added", "member.updated", "board.updated", "swimlane.updated"])
+        self.assertEqual(rec.events, ["member.added", "member.updated", "board.updated", "swimlane.updated", "swimlane_custom_field.updated"])
 
         def keys(obj, prefix=""):
             out = set()
@@ -327,6 +334,7 @@ class RedactionParityTests(DispatcherBase):
         self.assertNotIn("is_starred", sent)
         self.assertNotIn("1M", sent)
         self.assertIn("Ann", sent)
+        self.assertNotIn("7319.58", sent)
 
 
 class SubscribableTypesTests(TestCase):
