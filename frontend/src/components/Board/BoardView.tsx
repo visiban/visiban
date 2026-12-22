@@ -168,6 +168,7 @@ import { useBoardPan } from "../../hooks/useBoardPan";
 import { usePersistedFilters } from "../../hooks/usePersistedFilters";
 import { useSavedFilters } from "../../hooks/useSavedFilters";
 import { useBoardResync } from "../../hooks/useBoardResync";
+import { useVisibilityResync } from "../../hooks/useVisibilityResync";
 import { computedValueEventUpdater, useComputedValueDefinitions } from "../../hooks/useComputedValueDefinitions";
 import { useComputedValueResults } from "../../hooks/useComputedValueResults";
 import { BAND_DEFAULT_COUNT } from "../../utils/laneBand";
@@ -1742,6 +1743,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // After the re-read starts, so its response keeps the frames a dropped replay was holding.
     giveUpReplay();
     setSocketReconnectSeq((n) => n + 1);
+    // #3366: the open card's comments, checklist and attachments missed the frames too.
+    setCardDetailRefreshTick((t) => t + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     // A counts window already open sends this viewer nothing more (#2849).
@@ -1783,6 +1786,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // open card, so CardDetail can refetch its comments/checklist/attachments
   // without the whole panel remounting (#1310).
   const [cardDetailRefreshTick, setCardDetailRefreshTick] = useState(0);
+  // #3366: a resumed tab re-reads the open card as it does the board (same throttle).
+  useVisibilityResync(useCallback(() => setCardDetailRefreshTick((t) => t + 1), []));
   // Bumped by a `card.children_changed` or `card.children_bulk_changed` (#2500) ping for the open card, so only its Children tab re-reads (#2209).
   const [childrenRefreshTick, setChildrenRefreshTick] = useState(0);
   // Mirrors selectedCard's id into a ref so handleSocketEvent (defined above,

@@ -210,10 +210,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null } }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number }) => {
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-refresh={props.refreshSignal} data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -7011,5 +7011,29 @@ describe('BoardView column move (#3379)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
     expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
     expect(await screen.findByText('Column To Do moved right, now 2 of 2.')).toBeInTheDocument()
+  })
+})
+
+describe('BoardView open card after a gap in the socket (#3366)', () => {
+  const openCardBoard = () => makeBoard({ cards: [{
+    id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Card One', description: '', priority: 'medium' as const,
+    assignee: null, labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null, attachment_count: 0,
+    checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1, custom_field_values: [],
+    blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+  }] })
+  const tick = () => Number(screen.getByTestId('card-detail').getAttribute('data-refresh'))
+
+  it('re-reads the open card on a socket reconnect and on tab resume', () => {
+    mockSearchParams = new URLSearchParams('card=1')
+    mockBoardContextValue = defaultContext({ board: openCardBoard() })
+    socketOptionsSpy.mockClear()
+    render(<BoardView {...defaultProps()} />)
+    const before = tick()
+    act(() => (socketOptionsSpy.mock.calls.at(-1)![0] as { onReconnected: () => void }).onReconnected())
+    expect(tick()).toBe(before + 1)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(tick()).toBe(before + 2)
   })
 })
