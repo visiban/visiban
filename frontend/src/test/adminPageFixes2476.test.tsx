@@ -113,6 +113,7 @@ describe('Site admin ux-review fixes (#2476)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'New link' }))
     const picker = screen.getByRole('combobox', { name: 'Expires after' })
     fireEvent.click(picker)
+    expect(screen.getByRole('listbox', { name: 'Expires after' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('option', { name: label }))
     expect(picker).toHaveTextContent(label)
     expect(picker).toHaveFocus()

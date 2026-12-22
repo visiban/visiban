@@ -86,4 +86,18 @@ test.describe('Settings section picker (#3456)', () => {
       await expect(status).toBeFocused()
     })
   }
+
+  test.describe('on a touch screen wider than a phone', () => {
+    test.use({ hasTouch: true, isMobile: true })
+
+    test('at 700px every option is at least 44px', async ({ page }) => {
+      await openAdmin(page, 700, 'users')
+      await page.getByRole('combobox', { name: 'Section', exact: true }).tap()
+      const options = page.getByRole('listbox', { name: 'Section' }).getByRole('option')
+      await expect(options.first()).toBeVisible()
+      const heights = await options.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+      expect(heights.length).toBeGreaterThan(1)
+      for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
+    })
+  })
 })

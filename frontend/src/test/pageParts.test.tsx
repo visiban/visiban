@@ -391,6 +391,8 @@ describe("layouts", () => {
     expect(within(nav).getByText("People")).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /^Users\s*12$/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("combobox", { name: "Section" }));
+    // The list is named from 640px up too, as the native select was (#3456).
+    expect(screen.getByRole("listbox", { name: "Section" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Users (12)" })).toBeInTheDocument();
   });
 
