@@ -309,7 +309,8 @@ class AdminDemotionRevokesLinksTests(TestCase):
             patch("groups.broadcast.broadcast_group_event") as mock_bc,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            self.client.patch(self._member_url(), {"role": "member"}, format="json")
+            res = self.client.patch(self._member_url(), {"role": "member"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertFalse(
             [c for c in mock_bc.call_args_list if c.args[1] == "invite_link.revoked"]
         )

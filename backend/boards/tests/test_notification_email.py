@@ -468,7 +468,7 @@ class EmailOptOutTests(TestCase):
     def test_unverified_address_is_skipped_when_verification_is_mandatory(self):
         """Mailing board content to an unproven address is a disclosure."""
         user = self._member(notif_card_assigned=True, email_notif_card_assigned=True)
-        self._assign(user)
+        self.assertEqual(self._assign(user).status_code, 200)
         self.assertEqual(mail.outbox, [])
 
     @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")

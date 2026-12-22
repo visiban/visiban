@@ -181,7 +181,8 @@ class ChecklistAssignHistoryTests(_Base):
         )
 
     def test_unchanged_values_record_nothing(self, _):
-        self.client.patch(self.item_url, {"assignee_id": None, "due_date": None, "text": "Same"}, format="json")
+        res = self.client.patch(self.item_url, {"assignee_id": None, "due_date": None, "text": "Same"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
         self.assertFalse(CardActivity.objects.filter(
             card=self.card,
             event_type__in=[

@@ -404,7 +404,7 @@ class CallerBehaviorTests(_Fixture):
 class QueryBudgetTests(_Fixture):
     def _count_move(self, card):
         with CaptureQueriesContext(connection) as ctx:
-            self.assertIn(self._move(self.member, card=card).status_code, (200, 409))
+            self.assertEqual(self._move(self.member, card=card).status_code, 200)
         return len(ctx.captured_queries)
 
     def _fresh_card(self, title):

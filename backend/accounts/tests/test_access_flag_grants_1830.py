@@ -252,7 +252,8 @@ class PatchActionLogTests(AccessFlagTestCase):
                 self.assertEqual(_access_rows(), [])
 
     def test_unrelated_patch_writes_nothing(self):
-        self._patch(self.admin, self.other, {"must_change_password": True})
+        res = self._patch(self.admin, self.other, {"must_change_password": True})
+        self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(_access_rows(), [])
 
     def test_concurrent_change_to_an_unsubmitted_flag_is_not_recorded_as_a_change(self):

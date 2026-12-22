@@ -707,9 +707,10 @@ class CardRelationPeerBroadcastTests(_RelationTestBase):
     def test_archiving_the_blocked_card_does_not_broadcast_for_its_blocker(self):
         """Direction matters: card_b blocks nothing, so nothing follows it."""
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            res = self.client.post(
                 f"/api/v1/boards/{self.board.id}/cards/{self.card_b.id}/archive/"
             )
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertIsNone(self._payload_for(self.card_a.id))
 
 
