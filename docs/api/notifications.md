@@ -20,7 +20,10 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/notifications
 - A card they own has been in its column longer than that column's stale threshold (`notif_stale`; a card waiting until a date is left out until then unless an active blocking relation blocks it) — *added in 1.2; previously gated on `notif_due_soon`*
 - They are invited to a board (`notif_board_invite`)
 - Someone else comments on a card they created or are assigned to (`notif_comment_added`) — *added in 1.2*; suppressed when the same comment @mentions them
-- A [webhook](webhooks.md) on a board they administer was turned off automatically (`webhook_disabled`) — *added in 1.3*. Sent to each active account that administers the board (its owner, an admin member, or an admin through a group), and to the webhook's owner (the account that last set it up) while that account still administers the board. Other site admins who only have instance-wide access are not notified. There is no preference to turn it off. The `verb` is `A webhook on "<board>" was turned off (webhook #<id>, <reason>)`, where the reason code is `failures`, `cursor_expired`, `creator_lost_access` or `secret_unavailable`; it never contains the webhook's URL. `card_id` is `null`.
+- A [webhook](webhooks.md) on a board they administer was turned off automatically (`webhook_disabled`) — *added in 1.3*.
+    - Sent to each active account that administers the board (its owner, an admin member, or an admin through a group), and to the webhook's owner (the account that last set it up) while that account still administers the board.
+    - Other site admins who only have instance-wide access are not notified. There is no preference to turn it off.
+    - The `verb` is `A webhook on "<board>" was turned off (webhook #<id>, <reason>)`, where the reason code is `failures`, `cursor_expired`, `creator_lost_access` or `secret_unavailable`; it never contains the webhook's URL. `card_id` is `null`.
 
 Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](authentication.md).
 
@@ -46,7 +49,13 @@ List the 50 most recent **unread** notifications for the current user. Requires 
 
 Notifications referencing a board the requesting user no longer has access to are filtered from this list (and from `unread-count` below) — see #987.
 
-**Watch out:** since 1.3 (#2081), this request also marks those notifications **read**, so each one leaves your inbox for good instead of staying unread behind the filter. It only ever changes your own notifications. A notification stays read if your access to the board comes back later. A notification on a deleted board is deleted with the board, so the response is the same whether a board was deleted or your access was removed. `unread-count` does not mark anything; it already leaves those rows out. A [personal access token](authentication.md) with only the `read` scope gets the same filtered list but marks nothing, because marking is a write.
+**Watch out:** since 1.3, this request also marks those notifications **read**, so each one leaves your inbox for good instead of staying unread behind the filter.
+
+- It only ever changes your own notifications.
+- A notification stays read if your access to the board comes back later.
+- A notification on a deleted board is deleted with the board, so the response is the same whether a board was deleted or your access was removed.
+- `unread-count` does not mark anything; it already leaves those rows out.
+- A [personal access token](authentication.md) with only the `read` scope gets the same filtered list but marks nothing, because marking is a write.
 
 **Response**
 ```json
@@ -77,17 +86,35 @@ Notifications referencing a board the requesting user no longer has access to ar
 |---|---|---|
 | `id` | integer | Notification ID — used with `mark-read` |
 | `verb` | string | Human-readable description of the event |
-| `actor` | object / null | User who triggered the notification (slim shape: `id`, `username`, `display_name`, `avatar_url`). `null` for system-generated notifications (e.g. stale-card alerts). Added in 1.1 (#1007). |
+| `actor` | object / null | User who triggered the notification (slim shape: `id`, `username`, `display_name`, `avatar_url`). |
 | `card_id` | integer / null | ID of the related card (null if the card has been deleted) |
 | `card_title` | string / null | Card title at notification time (null if card deleted) |
 | `board_id` | integer / null | ID of the related board |
 | `board_name` | string / null | Board name (null if board deleted) |
-| `action_type` | string | Machine-readable event type. One of: `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`, `due_soon`, `comment_added`, `webhook_disabled`, `needs_reassignment` (`due_soon` and `comment_added` added in 1.2, `webhook_disabled` and `needs_reassignment` in 1.3). Use this for programmatic filtering or i18n instead of parsing `verb`. The set may grow in future releases — clients must treat an unrecognized value as a generic notification (render `verb` as-is) rather than erroring. |
-| `needs_reassignment` rows | | Since 1.3 (#3033). One notification per board admin per board while that board has cards whose assignee can no longer be assigned (see [Needs reassignment queue](cards.md#needs-reassignment-queue-since-13-3033)). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board. The `verb` carries a count only, never card titles (for example `3 cards need reassignment`, or `1 card needs reassignment`). The row is updated in place as the count changes (and marked unread again when it does) and removed when the queue empties or you stop being a board admin. |
-| `mention_source` | string / null | Since 1.3 (#2203). Where a `mentioned` notification's @mention lives: `comment` or `description`. `null` for every other `action_type`, and for mentions recorded before 1.3. The web app and the notification email open a `comment` mention on the card's Comments and history tab (`?card=<id>&tab=comments`); a `description` mention or a `null` source opens the card on its default tab. The set may grow, so treat an unrecognized value like `null`. |
+| `action_type` | string | Machine-readable event type. |
+| `needs_reassignment` rows | | One notification per board admin per board while that board has cards whose assignee can no longer be assigned. |
+| `mention_source` | string / null | Since 1.3. Where a `mentioned` notification's @mention lives: `comment` or `description`. |
 | `read` | boolean | Always `false` — this endpoint only returns unread notifications |
 | `created_at` | string | ISO 8601 timestamp |
-| `target_available` | boolean | Since 1.3 (#2081). Whether you can still open the notification's link: `true` for a notification with no board, and for one on a board you can access. Because this endpoint marks unavailable notifications read before it lists, it normally returns `true` only; treat a row with `false` as gone and do not show it. It never says why a target is unavailable: a deleted board and a board you lost access to look the same. |
+| `target_available` | boolean | Since 1.3. Whether you can still open the notification's link. |
+
+**Yes, but:**
+
+- **`actor`:** `null` for system-generated notifications (e.g. stale-card alerts). Added in 1.1.
+- **`action_type`:**
+    - One of `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`, `due_soon`, `comment_added`, `webhook_disabled`, `needs_reassignment` (`due_soon` and `comment_added` added in 1.2, `webhook_disabled` and `needs_reassignment` in 1.3).
+    - Use this for programmatic filtering or i18n instead of parsing `verb`. The set may grow in future releases — clients must treat an unrecognized value as a generic notification (render `verb` as-is) rather than erroring.
+- **`needs_reassignment` rows:**
+    - Since 1.3. See [Needs reassignment queue](cards.md#needs-reassignment-queue-since-13-3033). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board.
+    - The `verb` carries a count only, never card titles (for example `3 cards need reassignment`, or `1 card needs reassignment`).
+    - The row is updated in place as the count changes (and marked unread again when it does) and removed when the queue empties or you stop being a board admin.
+- **`mention_source`:**
+    - `null` for every other `action_type`, and for mentions recorded before 1.3. The set may grow, so treat an unrecognized value like `null`.
+    - The web app and the notification email open a `comment` mention on the card's Comments and history tab (`?card=<id>&tab=comments`); a `description` mention or a `null` source opens the card on its default tab.
+- **`target_available`:**
+    - `true` for a notification with no board, and for one on a board you can access.
+    - Because this endpoint marks unavailable notifications read before it lists, it normally returns `true` only; treat a row with `false` as gone and do not show it.
+    - It never says why a target is unavailable: a deleted board and a board you lost access to look the same.
 
 ---
 

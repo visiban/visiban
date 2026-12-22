@@ -39,16 +39,26 @@ Visiban provides a WebSocket endpoint for real-time board updates. Clients conne
 
 **URL pattern:** `ws://<host>/ws/boards/{board_id}/` (or `wss://` for TLS)
 
-**Authentication:** session cookie, or a short-lived ticket (since 1.2). The browser SPA relies on the existing session cookie and needs no `Authorization` header. Token-authenticated clients — native, CLI, or a front end on another origin — obtain a ticket from `POST /api/v1/auth/ws-ticket/` and pass it as `?ticket=`. See [WebSockets](websockets.md#ticket-authentication-since-12).
+**Authentication:** session cookie, or a short-lived ticket (since 1.2). The browser SPA relies on the existing session cookie and needs no `Authorization` header.
+
+Token-authenticated clients — native, CLI, or a front end on another origin — obtain a ticket from `POST /api/v1/auth/ws-ticket/` and pass it as `?ticket=`. See [WebSockets](websockets.md#ticket-authentication-since-12).
 
 **Close codes:** since 1.3 a `4001` or `4003` sent at the handshake reaches the client as that code, right after the connection opens; a handshake `1011` reaches it as a refused upgrade (HTTP `403`). See [How a refused handshake reaches the client](websockets.md#how-a-refused-handshake-reaches-the-client).
 
 | Code | Meaning |
 |------|---------|
 | `4001` | Not authenticated — no valid session, and no valid ticket |
-| `4003` | Not a board member — the authenticated user does not have access to this board. Since 1.2, it can also arrive mid-stream on an open connection, when access is lost, when the account has a pending password or username change, or when the connection's credential is revoked. A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websockets.md#access-re-check-and-eviction) |
-| `4503` | Server error, retry (since 1.3, #2142) — the server could not complete its mid-stream access re-check, for example during a database outage. Not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked in #606). See [Access re-check and eviction](websockets.md#access-re-check-and-eviction) |
-| `1011` | Internal error — retryable, handle it like `4503`. Sent when the server fails unexpectedly after the handshake. In 1.2 a failed mid-stream access re-check also arrived as `1011`; since 1.3 it closes with `4503` |
+| `4003` | Not a board member — the authenticated user does not have access to this board. |
+| `4503` | Server error, retry (since 1.3) |
+| `1011` | Internal error — retryable, handle it like `4503`. |
+
+**Yes, but:**
+
+- **`4003`:**
+    - Since 1.2, it can also arrive mid-stream on an open connection, when access is lost, when the account has a pending password or username change, or when the connection's credential is revoked.
+    - A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
+- **`4503`:** the server could not complete its mid-stream access re-check, for example during a database outage. It is not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked separately). See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
+- **`1011`:** sent when the server fails unexpectedly after the handshake. In 1.2 a failed mid-stream access re-check also arrived as `1011`; since 1.3 it closes with `4503`.
 
 ### Message envelope
 
@@ -68,7 +78,11 @@ Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope 
 
 ## Versioning policy
 
-All REST endpoints are served under the `/api/v1/` prefix, a literal path segment (not a header or query parameter). An unsupported version prefix (e.g. `/api/v2/`) returns `406 Not Acceptable` with `{"detail": "Unsupported API version. Use /api/v1/."}`, but only to an authenticated caller: an anonymous request gets `401`, and a personal access token needs the scope its HTTP method requires (see [Authentication](authentication.md)). Any other unmatched `/api/v1/...` path returns `404` with `{"detail": "Not found."}` as JSON, with no authentication required. `GET /api/v1/` is the API root: it requires authentication (`401` when anonymous) and returns an empty JSON object `{}`, not an endpoint listing.
+All REST endpoints are served under the `/api/v1/` prefix, a literal path segment (not a header or query parameter).
+
+- An unsupported version prefix (e.g. `/api/v2/`) returns `406 Not Acceptable` with `{"detail": "Unsupported API version. Use /api/v1/."}`, but only to an authenticated caller: an anonymous request gets `401`, and a personal access token needs the scope its HTTP method requires (see [Authentication](authentication.md)).
+- Any other unmatched `/api/v1/...` path returns `404` with `{"detail": "Not found."}` as JSON, with no authentication required.
+- `GET /api/v1/` is the API root: it requires authentication (`401` when anonymous) and returns an empty JSON object `{}`, not an endpoint listing.
 
 The `/api/v1/` surface is the stable 1.x contract. Breaking changes (field removals, type changes, endpoint removals) will be introduced under `/api/v2/` with at least one minor-release deprecation notice. Additive changes (new optional response fields, new optional request parameters, new endpoints) are non-breaking and may appear in any 1.x patch or minor release.
 
@@ -83,7 +97,9 @@ Operators and integrators may treat the `/api/v1/` surface as stable for the lif
 - Dates are ISO 8601 strings: `"2026-04-01"`
 - Requests with no valid credentials (no session, or a missing, invalid, or expired token) return `401 Unauthorized` with a `WWW-Authenticate: Token` header. A credential that is valid but not allowed to perform the action returns `403 Forbidden`. Re-authenticating fixes a `401`; it never fixes a `403`
 - Permission errors return `403 Forbidden`; missing resources return `404 Not Found`
-- An account with a forced password or username change pending gets `403 Forbidden` with a body of only `{"detail": "You must change your password before continuing."}` or `{"detail": "You must choose a new username before continuing."}` (no `code`) on most authenticated endpoints, until it completes the change. The endpoints needed to clear or read the flag stay reachable: `GET /auth/me/`, `GET`/`PUT`/`PATCH /auth/user/`, `POST /auth/change-password/`, `POST /auth/password/change/` and `POST /auth/choose-username/`, along with logout, the public sign-in, registration and password-reset routes, `site-config`, `providers`, invite previews, share links, health checks and the schema. See [Common errors](authentication.md#common-errors)
+- An account with a forced password or username change pending gets `403 Forbidden` with a body of only `{"detail": "You must change your password before continuing."}` or `{"detail": "You must choose a new username before continuing."}` (no `code`) on most authenticated endpoints, until it completes the change. See [Common errors](authentication.md#common-errors). These stay reachable:
+    - the endpoints needed to clear or read the flag: `GET /auth/me/`, `GET`/`PUT`/`PATCH /auth/user/`, `POST /auth/change-password/`, `POST /auth/password/change/` and `POST /auth/choose-username/`
+    - logout, the public sign-in, registration and password-reset routes, `site-config`, `providers`, invite previews, share links, health checks and the schema
 - *(1.2+)* Board-scoped routes answer `404 Not Found` to a caller with no access to the board, the same as for a board that does not exist. `403 Forbidden` means the caller can see the board but their role is too low for the action
 
 ### Error responses
@@ -94,7 +110,9 @@ Many errors carry a machine-readable `code` next to the human-readable `detail`:
 { "detail": "Query param 'days' must not exceed 365.", "code": "invalid_query_param" }
 ```
 
-`code` is a stable string (for example `export_restricted`, `feature_disabled`, `invite_email_cap_reached`, `group_owner_protected`). When a response has a `code`, compare it rather than `detail`: the `detail` text is for people and may be reworded in any release. Not every error has a `code`; each endpoint's page documents its error bodies. Validation errors on a request body are usually field-keyed (`{"<field>": [...]}`), but some hand-validated bodies answer `{"detail": "..."}` with no `code` instead, for example an invalid `role` on `PATCH /groups/{id}/members/{user_id}/` (`{"detail": "Must be one of: admin, member, collaborator, viewer"}`).
+`code` is a stable string (for example `export_restricted`, `feature_disabled`, `invite_email_cap_reached`, `group_owner_protected`). When a response has a `code`, compare it rather than `detail`: the `detail` text is for people and may be reworded in any release.
+
+Not every error has a `code`; each endpoint's page documents its error bodies. Validation errors on a request body are usually field-keyed (`{"<field>": [...]}`), but some hand-validated bodies answer `{"detail": "..."}` with no `code` instead, for example an invalid `role` on `PATCH /groups/{id}/members/{user_id}/` (`{"detail": "Must be one of: admin, member, collaborator, viewer"}`).
 
 > **Added in 1.2**
 
@@ -107,7 +125,11 @@ Many errors carry a machine-readable `code` next to the human-readable `detail`:
 This covers:
 
 - `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter)
-- `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`: `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter) (*added in 1.3*, #2754); `period` on `throughput` and `overview`; `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*, #2779); `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
+- `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`:
+    - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter) (*added in 1.3*)
+    - `period` on `throughput` and `overview`
+    - `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*)
+    - `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
 - `GET /boards/{id}/cards/`: `limit`
 - `GET /boards/{id}/movements/`: `moved_after`, `moved_before`, `swimlane_id`, `to_column_id`, `moved_by_id` and `parent_id`
 - `GET /boards/{id}/events/`: `after` and `limit`
@@ -127,7 +149,23 @@ Branch on `code`, not on which parameter key is present.
 
 Some parameters are clamped or ignored rather than refused; each endpoint's page says which.
 
-**Request bodies.** Write endpoints accept `application/json`, `application/x-www-form-urlencoded` and `multipart/form-data` unless their page says otherwise (the board imports take `multipart/form-data` only). A body that cannot be parsed answers `400 Bad Request` with `{"detail": "..."}` and no `code`. The exception is a `multipart/form-data` body too malformed for the ASGI server to read, which it refuses with a bare `400` (no body, no `Content-Type`) before the API runs ([OpenAPI schema](openapi.md)). *(Changed in 1.3, #2072)* The JSON `400` includes a form body over one of the server's upload limits: more than 100 file parts or more than 1000 fields, or, for a `multipart/form-data` body, more than 2.5 MB of non-file form data (Django's `DATA_UPLOAD_MAX_NUMBER_FILES`, `DATA_UPLOAD_MAX_NUMBER_FIELDS` and `DATA_UPLOAD_MAX_MEMORY_SIZE` defaults). The `detail` names the limit, for example `"Multipart form parse error - The number of files exceeded settings.DATA_UPLOAD_MAX_NUMBER_FILES."`. Before 1.3 these answered an HTML error page. *(Changed in 1.3, #2073)* The same JSON `400` covers a JSON or urlencoded body over 2.5 MB in total and a request whose query string has more than 1000 parameters. Any operation can answer that `400`, so the [OpenAPI schema](openapi.md) documents a `400` on every operation. *(Changed in 1.3, #2140)* A body over the reverse proxy's limit (35 MB in the bundled Compose nginx; the Helm chart derives it from the upload and import size caps) is refused by the proxy, which answers its own `413`, before it reaches the API. A `multipart/form-data` part whose RFC 2231 `filename*` names a codec Python cannot decode text with (`hex`, `base64`) is a `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}` ([#2151](https://gitlab.com/visiban/visiban/-/issues/2151)); it used to be a `500` (Django 5.2.19 and later decode or ignore such a codec themselves).
+**Request bodies.** Write endpoints accept `application/json`, `application/x-www-form-urlencoded` and `multipart/form-data` unless their page says otherwise (the board imports take `multipart/form-data` only).
+
+A body that cannot be parsed answers `400 Bad Request` with `{"detail": "..."}` and no `code`. The exception is a `multipart/form-data` body too malformed for the ASGI server to read, which it refuses with a bare `400` (no body, no `Content-Type`) before the API runs ([OpenAPI schema](openapi.md)).
+
+*(Changed in 1.3)* The JSON `400` includes a form body over one of the server's upload limits:
+
+- more than 100 file parts
+- more than 1000 fields
+- for a `multipart/form-data` body, more than 2.5 MB of non-file form data
+
+These are Django's `DATA_UPLOAD_MAX_NUMBER_FILES`, `DATA_UPLOAD_MAX_NUMBER_FIELDS` and `DATA_UPLOAD_MAX_MEMORY_SIZE` defaults. The `detail` names the limit, for example `"Multipart form parse error - The number of files exceeded settings.DATA_UPLOAD_MAX_NUMBER_FILES."`. Before 1.3 these answered an HTML error page.
+
+*(Changed in 1.3)* The same JSON `400` covers a JSON or urlencoded body over 2.5 MB in total and a request whose query string has more than 1000 parameters. Any operation can answer that `400`, so the [OpenAPI schema](openapi.md) documents a `400` on every operation.
+
+*(Changed in 1.3)* A body over the reverse proxy's limit (35 MB in the bundled Compose nginx; the Helm chart derives it from the upload and import size caps) is refused by the proxy, which answers its own `413`, before it reaches the API.
+
+A `multipart/form-data` part whose RFC 2231 `filename*` names a codec Python cannot decode text with (`hex`, `base64`) is a `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}`; it used to be a `500` (Django 5.2.19 and later decode or ignore such a codec themselves).
 
 ### Rate limits
 
@@ -186,24 +224,50 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 | Endpoint | Shape |
 |---|---|
 | `GET /cards/` | Cursor pagination: `{results, next_cursor}`. See [Cards API](cards.md) |
-| `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows, `count` is the full total *(since 1.3)*. See [Cards API](cards.md#get-apiv1cardsmine) |
-| `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step. A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`. An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`, as on every endpoint that takes `offset`. See [Cards API](cards.md) |
+| `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](cards.md#get-apiv1cardsmine) |
+| `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. See [Cards API](cards.md) |
 | `GET /boards/{id}/movements/` and `GET /boards/{id}/cards/archived/` | The standard envelope, but the page size is fixed at `50` and `page_size` is ignored; only `offset` pages |
 | `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](cards.md) |
-| `GET /boards/{id}/events/` | `{results, next_cursor}` cursor feed; `next_cursor` is an integer event id (pass it as `after`), and the deprecated `next` is also returned with the same value. See [Change Feed](events.md) |
-| `GET /groups/{id}/descendant-boards/` | Bare JSON array, not paginated and **not bounded**: it returns every board in the group's subtree that the caller can access, which for a top-level group can be the whole organization. Use `GET /groups/{id}/descendant-boards/paged/` for bounded pages |
-| `GET /groups/{id}/members/`, `GET /groups/{id}/subgroups/`, `GET /groups/{id}/boards/` | Bare JSON array, not paginated and **not bounded**: `members` includes every inherited ancestor member, so a subgroup under a large root returns the root's whole membership, and `boards` can be every board in a flat organization. Use the `/paged/` sibling of each (since 1.3: `members/paged/`, `subgroups/paged/`, `boards/paged/`) for `{count, offset, page_size, results}` pages. See [Groups API](groups.md) |
-| `GET /boards/{id}/cards/{card_id}/movements/`, `activities/`, `comments/`, `attachments/` | Bare JSON array of every row by default. Since 1.3, optional `limit` (max 200) and `offset`, and `X-Total-Count` / `X-Truncated` headers on every response. See [Cards API](cards.md#paging-a-cards-history-lists) |
-| `GET /boards/{id}/cards/{card_id}/references/` | Bare JSON array, unpaginated; the card is capped at `REFERENCE_MAX_PER_CARD` links (default 100). Since 1.3 |
-| `GET /boards/{id}/invite-links/`, `GET /admin/invite-links/` | Bare JSON array: every pending invite plus at most the 50 most recent past ones. Since 1.3, `X-Total-Count` counts every invite and `X-Truncated` is `true` when older past ones were left out |
-| `GET /groups/{id}/invite-links/` and `GET /groups/{id}/labels/` | Bare JSON array, not paginated and not capped. Invite links hold at most 5 active shareable links and 50 pending emailed invites per group, but also every consumed or expired link, so the list grows with use; labels grow only as admins add them. Since 1.3, `GET /groups/{id}/invite-links/paged/` and `GET /groups/{id}/labels/paged/` return the same rows in the standard envelope |
+| `GET /boards/{id}/events/` | `{results, next_cursor}` cursor feed. See [Change Feed](events.md) |
+| `GET /groups/{id}/descendant-boards/` | Bare JSON array, not paginated and **not bounded** |
+| `GET /groups/{id}/members/`, `GET /groups/{id}/subgroups/`, `GET /groups/{id}/boards/` | Bare JSON array, not paginated and **not bounded**. See [Groups API](groups.md) |
+| `GET /boards/{id}/cards/{card_id}/movements/`, `activities/`, `comments/`, `attachments/` | Bare JSON array of every row by default. See [Cards API](cards.md#paging-a-cards-history-lists) |
+| `GET /boards/{id}/cards/{card_id}/references/` | Bare JSON array, unpaginated. Since 1.3 |
+| `GET /boards/{id}/invite-links/`, `GET /admin/invite-links/` | Bare JSON array: every pending invite plus at most the 50 most recent past ones |
+| `GET /groups/{id}/invite-links/` and `GET /groups/{id}/labels/` | Bare JSON array, not paginated and not capped |
 | Small, bounded lists (board saved filters; `GET /users/` (search, capped at 10 rows); sample boards and templates; notifications; personal access tokens; connected accounts; a card's checklist and relations) | Bare JSON array, not paginated |
+
+**Yes, but:**
+
+- **`GET /cards/mine/`:** `count` is the full total.
+- **`GET /boards/{id}/cards/`:**
+    - A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step.
+    - A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`.
+    - An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`, as on every endpoint that takes `offset`.
+- **`GET /boards/{id}/events/`:** `next_cursor` is an integer event id (pass it as `after`), and the deprecated `next` is also returned with the same value.
+- **`GET /groups/{id}/descendant-boards/`:** it returns every board in the group's subtree that the caller can access, which for a top-level group can be the whole organization. Use `GET /groups/{id}/descendant-boards/paged/` for bounded pages.
+- **Group `members`, `subgroups`, `boards`:**
+    - `members` includes every inherited ancestor member, so a subgroup under a large root returns the root's whole membership, and `boards` can be every board in a flat organization.
+    - Use the `/paged/` sibling of each (since 1.3: `members/paged/`, `subgroups/paged/`, `boards/paged/`) for `{count, offset, page_size, results}` pages.
+- **Card history lists:** since 1.3, they take optional `limit` (max 200) and `offset`, and send `X-Total-Count` / `X-Truncated` headers on every response.
+- **Card `references/`:** the card is capped at `REFERENCE_MAX_PER_CARD` links (default 100).
+- **Board and site invite links:** since 1.3, `X-Total-Count` counts every invite and `X-Truncated` is `true` when older past ones were left out.
+- **Group invite links:** they hold at most 5 active shareable links and 50 pending emailed invites per group, but also every consumed or expired link, so the list grows with use. Labels grow only as admins add them.
+- **Group invite links and labels:** since 1.3, `GET /groups/{id}/invite-links/paged/` and `GET /groups/{id}/labels/paged/` return the same rows in the standard envelope.
 
 ### Ordering
 
-The standard list endpoints accept `?ordering=<field>`, with a leading `-` for descending: `GET /api/v1/boards/` and `/groups/`, and the lists under `/api/v1/boards/{id}/` for `columns`, `swimlanes`, `labels`, `custom-fields`, `field-sets` and `swimlane-custom-fields`. Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [Cards](cards.md). A value that is not listed (or not a field) is ignored, not an error, and the endpoint's default order applies. Several fields can be comma-separated (`?ordering=color,-name`).
+The standard list endpoints accept `?ordering=<field>`, with a leading `-` for descending: `GET /api/v1/boards/` and `/groups/`, and the lists under `/api/v1/boards/{id}/` for `columns`, `swimlanes`, `labels`, `custom-fields`, `field-sets` and `swimlane-custom-fields`.
 
-The set is fixed per endpoint: a field added to a response later is not sortable unless this documentation lists it. Fields that work today stay accepted for all of 1.x. That includes a few fields backed by a to-many relation (a column's `sub_columns`, `stage_tracks` and `entry_requirements`, a swimlane's `custom_field_values`, a field set's `swimlanes`, a group's `labels`): sorting by one of these repeats a row once per related item, so a parent with two related rows is listed twice. They are kept only for backward compatibility; do not sort by them. Lists that always return a fixed order (for example computed values) ignore the parameter.
+- Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [Cards](cards.md).
+- A value that is not listed (or not a field) is ignored, not an error, and the endpoint's default order applies.
+- Several fields can be comma-separated (`?ordering=color,-name`).
+
+The set is fixed per endpoint: a field added to a response later is not sortable unless this documentation lists it. Fields that work today stay accepted for all of 1.x.
+
+That includes a few fields backed by a to-many relation (a column's `sub_columns`, `stage_tracks` and `entry_requirements`, a swimlane's `custom_field_values`, a field set's `swimlanes`, a group's `labels`). Sorting by one of these repeats a row once per related item, so a parent with two related rows is listed twice. They are kept only for backward compatibility; do not sort by them.
+
+Lists that always return a fixed order (for example computed values) ignore the parameter.
 
 ### Maintenance mode (503)
 
@@ -245,20 +309,20 @@ as the [health probes](health.md) and the public share-link board, which answer 
 { "code": "session_unavailable", "detail": "Your session can't be checked right now. Try again in a moment." }
 ```
 
-The response carries `Retry-After: 10`. The session is not ended: the response does not
-delete the session cookie, and the same cookie works again once the cache recovers. The
-web app keeps the user signed in and retries. Match on the `session_unavailable` code,
-not on the `503` status alone, since a proxy or an overloaded backend also answers `503`.
+The response carries `Retry-After: 10`. The session is not ended: the response does not delete the session cookie, and the same cookie works again once the cache recovers. The web app keeps the user signed in and retries.
 
-A session that is absent or expired (the cache is healthy but doesn't have it) still
-answers `401` and deletes the cookie, as before. Requests authenticated with a personal
-access token are not affected, nor are requests with an API token (`Authorization: Token`
-from `POST /auth/login/`) that send no session cookie, nor the `cached_db` and `db` session
-engines. An API token request that also sends the session cookie gets the `503`, because
-the session is checked before the API token. A page of the web app loaded during the outage
-keeps retrying until the cache answers; it does not fall back to the sign-in page. Before 1.3 such a request answered `401` and deleted the session cookie,
-which signed the web app user out until they signed in again (#2143). The browser pages under
-`/accounts/` and `/admin/` answer the same JSON `503`.
+Match on the `session_unavailable` code, not on the `503` status alone, since a proxy or an overloaded backend also answers `503`.
+
+A session that is absent or expired (the cache is healthy but doesn't have it) still answers `401` and deletes the cookie, as before.
+
+Which requests get the `503`:
+
+- Requests authenticated with a personal access token are not affected.
+- Nor are requests with an API token (`Authorization: Token` from `POST /auth/login/`) that send no session cookie, nor the `cached_db` and `db` session engines.
+- An API token request that also sends the session cookie gets the `503`, because the session is checked before the API token.
+- The browser pages under `/accounts/` and `/admin/` answer the same JSON `503`.
+
+A page of the web app loaded during the outage keeps retrying until the cache answers; it does not fall back to the sign-in page. Before 1.3 such a request answered `401` and deleted the session cookie, which signed the web app user out until they signed in again.
 
 ### Analytics refusals (`analytics_busy`, `analytics_timeout`, `analytics_too_large`)
 
@@ -288,22 +352,13 @@ seconds. When the request needs more of the board's movement history than one re
 { "code": "analytics_too_large", "detail": "This board has more history than this server is set up to analyze in one request. Ask your administrator to raise the server's analytics limit." }
 ```
 
-with `422 Unprocessable Entity`. Retrying the same request does not help; an
-administrator raises `ANALYTICS_MAX_MOVEMENTS`. A shorter `days` range helps only
-where the request's held history follows the range (most `metrics/*` charts); it
-does not help the `date` drill-down, which reads every card of the board whatever
-the range (only the few rows that decide where each card rests that day, counted
-against the same fixed ceiling as the settled pass). The main
-movement-history load is refused up front, from a bounded count of its rows, before
-that history is read. Some later steps of a request are still counted as their rows
-are read, so they can be refused part-way through, after reading up to the limit.
-A range longer than 90 days gets an earlier check still, except for a range longer than 90 days with no `swimlane_id`, `label_id` or
-`parent_id`, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`,
-`swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`,
-`attention` and `overview`; since 1.3, #2782, also the MCP `board_flow_metrics` and
-`needs_attention` tools): there the movements dated inside the range are counted
-first, and when they alone are over the limit the request is refused before its
-history is read.
+with `422 Unprocessable Entity`. Retrying the same request does not help; an administrator raises `ANALYTICS_MAX_MOVEMENTS`.
+
+A shorter `days` range helps only where the request's held history follows the range (most `metrics/*` charts). It does not help the `date` drill-down, which reads every card of the board whatever the range (only the few rows that decide where each card rests that day, counted against the same fixed ceiling as the settled pass).
+
+The main movement-history load is refused up front, from a bounded count of its rows, before that history is read. Some later steps of a request are still counted as their rows are read, so they can be refused part-way through, after reading up to the limit.
+
+A range longer than 90 days gets an earlier check still, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`, `swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`, `attention` and `overview`; since 1.3 also the MCP `board_flow_metrics` and `needs_attention` tools). The movements dated inside the range are counted first, and when they alone are over the limit the request is refused before its history is read. The exception is a range longer than 90 days with no `swimlane_id`, `label_id` or `parent_id`.
 
 When an admitted request runs longer than the server allows (`ANALYTICS_MAX_SECONDS`,
 45 seconds by default, counted from when it got its slot):
@@ -330,9 +385,18 @@ deliberate, and none will be removed or renamed in 1.x:
 
 | Shape | Where | Why |
 |---|---|---|
-| Nested `BoardUser` — `{ id, username, display_name, avatar_url }`, or `null` | `CardTimelineEntry.actor`, `CardActivity.actor`, `CardMovement.moved_by`, `BoardExportLog.actor`, `LensConnection.created_by`, and `BoardEvent.actor` on the [change feed](events.md) | The default for every board-scoped resource except invite links (see the username row below). `null` means there was no authenticated actor, the event is not attributed to a user, or the account has since been deleted. |
-| Integer id — `actor_id` / `created_by_id` | The [change feed](events.md) (`BoardEvent.actor_id`), the admin action log (alongside `actor_username`), and the `invite.created_by_id` of a [`member.added`](websockets.md#member-events) WebSocket payload, sent to `admin` and `site_admin` recipients only (the change feed returns it inside `data` to the same roles) | The row is append-only and stores a plain column, not a foreign key, so it can outlive the user. On the change feed it sits next to the nested `actor`; the id is kept for consumers that already join against the member list. A broadcast payload carries ids only because it is built once for every subscriber; resolve `invite.created_by_id` against the member list. |
-| Username string — `created_by_username` | Every invite-link row: site (`/admin/invite-links/`), group, board, and the site-admin board-invite list | One consistent convention across the whole invite family since 1.1 (#1008). The rows are only ever rendered as a "created by …" label, and `null` means the creator's account was deleted or anonymized. |
+| Nested `BoardUser` — `{ id, username, display_name, avatar_url }`, or `null` | `CardTimelineEntry.actor`, `CardActivity.actor`, `CardMovement.moved_by`, `BoardExportLog.actor`, `LensConnection.created_by`, and `BoardEvent.actor` on the [change feed](events.md) | The default for every board-scoped resource except invite links. |
+| Integer id — `actor_id` / `created_by_id` | The [change feed](events.md) (`BoardEvent.actor_id`), the admin action log (alongside `actor_username`), and the `invite.created_by_id` of a [`member.added`](websockets.md#member-events) WebSocket payload, sent to `admin` and `site_admin` recipients only | The row is append-only and stores a plain column, not a foreign key. |
+| Username string — `created_by_username` | Every invite-link row: site (`/admin/invite-links/`), group, board, and the site-admin board-invite list | One consistent convention across the whole invite family since 1.1. |
+
+**Yes, but:**
+
+- **Nested `BoardUser`:** for invite links, see the username row. `null` means there was no authenticated actor, the event is not attributed to a user, or the account has since been deleted.
+- **Integer id:**
+    - The change feed returns `created_by_id` inside `data` to the same roles (`admin` and `site_admin`).
+    - Because the column is not a foreign key, the row can outlive the user. On the change feed it sits next to the nested `actor`; the id is kept for consumers that already join against the member list.
+    - A broadcast payload carries ids only because it is built once for every subscriber; resolve `invite.created_by_id` against the member list.
+- **Username string:** the rows are only ever rendered as a "created by …" label, and `null` means the creator's account was deleted or anonymized.
 
 New endpoints follow the same rules: a new board-scoped actor field is a nested
 `BoardUser`; a new invite-link serializer uses `created_by_username` so the invite

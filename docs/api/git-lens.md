@@ -65,15 +65,30 @@ Returned by the board data endpoint. Contains the full issue grid for a board at
 | Field | Type | Description |
 |---|---|---|
 | `columns` | array | Column dimension keys — `[{ key, label }]` |
-| `swimlanes` | array | Swimlane dimension keys — `[{ key, label, is_current? }]`. Synthetic keys `"__none__"` and `"__nostatus__"` appear with user-friendly labels when issues lack the relevant field. `is_current` is `true` on at most one lane, only when `swimlane_dim=milestone`, marking the milestone currently being worked on (see [Current milestone](#current-milestone)). The field is additive — treat its absence as `false`. |
+| `swimlanes` | array | Swimlane dimension keys — `[{ key, label, is_current? }]` |
 | `issues` | array | Issue objects (see below) |
-| `fetched_at` | string | ISO 8601 timestamp of when the data was fetched from the provider. Results are cached server-side for ~60 seconds per user + repository + pivot combination. |
+| `fetched_at` | string | ISO 8601 timestamp of when the data was fetched from the provider |
 | `source` | object | `{ provider, repo, url }` — identifies the upstream source |
-| `truncated` | boolean | `true` when the provider returned more issues than the server fetched. When `true`, `total_count` (if available) indicates the full result size. |
+| `truncated` | boolean | `true` when the provider returned more issues than the server fetched |
 | `total_count` | integer / null | Total issue count reported by the provider, or `null` when the provider does not expose this value |
-| `closed_limit` | integer / null | The closed-issue limit applied to this response (see the `closed_limit` query parameter), or `null` when none was (a `state` filter is set, or `closed_limit` is `all` or not sent). When it is set, `truncated` refers to **open** issues only. Additive field *(new in 1.3)*. |
-| `closed_truncated` | boolean | `true` when more closed issues exist beyond `closed_limit`. The provider does not report how many without extra requests, so no count is given; `total_count` is `null` when this is `true`. Additive field *(new in 1.3)*. |
-| `available_milestones` | array of strings | Milestone titles found in the fetched issues, in alphabetical order. Intended for the filter's autocomplete. This list is derived from the fetched issues, not an exhaustive repo milestone list (the milestones-list endpoints require auth even for public repos, so they are not called). The `milestone` query parameter accepts any title, including ones not in this list. |
+| `closed_limit` | integer / null | The closed-issue limit applied to this response. Additive field *(new in 1.3)* |
+| `closed_truncated` | boolean | `true` when more closed issues exist beyond `closed_limit`. Additive field *(new in 1.3)* |
+| `available_milestones` | array of strings | Milestone titles found in the fetched issues, in alphabetical order |
+
+**Yes, but:**
+
+- **`swimlanes`:**
+    - Synthetic keys `"__none__"` and `"__nostatus__"` appear with user-friendly labels when issues lack the relevant field.
+    - `is_current` is `true` on at most one lane, only when `swimlane_dim=milestone`, marking the milestone currently being worked on (see [Current milestone](#current-milestone)). The field is additive, so treat its absence as `false`.
+- **`fetched_at`:** results are cached server-side for ~60 seconds per user + repository + pivot combination.
+- **`truncated`:** when `true`, `total_count` (if available) indicates the full result size.
+- **`closed_limit`:**
+    - See the `closed_limit` query parameter. It is `null` when no limit was applied (a `state` filter is set, or `closed_limit` is `all` or not sent).
+    - When it is set, `truncated` refers to **open** issues only.
+- **`closed_truncated`:** the provider does not report how many without extra requests, so no count is given; `total_count` is `null` when this is `true`.
+- **`available_milestones`:**
+    - Intended for the filter's autocomplete. The list is derived from the fetched issues, not an exhaustive repo milestone list (the milestones-list endpoints require auth even for public repos, so they are not called).
+    - The `milestone` query parameter accepts any title, including ones not in this list.
 
 **Issue object** (each element of `issues`):
 
@@ -86,13 +101,20 @@ Returned by the board data endpoint. Contains the full issue grid for a board at
 | `labels` | array | `[{ name, color }]` — `color` is a 6-character hex string without a leading `#` (e.g. `"d73a4a"`) |
 | `assignees` | array | `[{ username, avatar_url }]` |
 | `milestone` | string / null | Milestone title, or `null` if none |
-| `milestone_due` | string / null | Due date of that milestone as an ISO date (`YYYY-MM-DD`), or `null`. Carried through from the provider so current-milestone detection needs no second API call. Additive field. |
+| `milestone_due` | string / null | Due date of that milestone as an ISO date (`YYYY-MM-DD`), or `null` |
 | `milestone_state` | string / null | State of that milestone — `"active"`/`"open"` vs `"closed"` — or `null`. Additive field. |
 | `column_keys` | array | List of column dimension key strings this issue maps to |
-| `swimlane_keys` | array | List of swimlane dimension key strings this issue maps to. An issue may appear in **multiple** swimlane keys (e.g. when it carries more than one label and `swimlane_dim` is `"label"`); the UI renders it in each matching lane. |
-| `has_branch` | boolean | `true` when a feature branch for this issue exists in the repo. Always `false` when `column_dim` is not `"pipeline"`. |
-| `has_open_pr` | boolean | `true` when an open MR/PR references or closes this issue. Always `false` when `column_dim` is not `"pipeline"`. |
-| `pipeline_evidence` | object / null | Why the issue landed in its pipeline column (see [PipelineEvidence](#pipelineevidence) below). `null` when `column_dim` is not `"pipeline"`, or when the issue has no linked branch or open MR. |
+| `swimlane_keys` | array | List of swimlane dimension key strings this issue maps to |
+| `has_branch` | boolean | `true` when a feature branch for this issue exists in the repo |
+| `has_open_pr` | boolean | `true` when an open MR/PR references or closes this issue |
+| `pipeline_evidence` | object / null | Why the issue landed in its pipeline column (see [PipelineEvidence](#pipelineevidence) below) |
+
+**Yes, but:**
+
+- **`milestone_due`:** carried through from the provider so current-milestone detection needs no second API call. Additive field.
+- **`swimlane_keys`:** an issue may appear in **multiple** swimlane keys (e.g. when it carries more than one label and `swimlane_dim` is `"label"`); the UI renders it in each matching lane.
+- **`has_branch`, `has_open_pr`:** always `false` when `column_dim` is not `"pipeline"`.
+- **`pipeline_evidence`:** `null` when `column_dim` is not `"pipeline"`, or when the issue has no linked branch or open MR.
 
 ### PipelineEvidence
 
@@ -248,14 +270,36 @@ Fetch live issue data from the remote provider for a board, pivoted into columns
 
 | Parameter | Type | Description |
 |---|---|---|
-| `column_dim` | string | Override the column pivot dimension for this request only. One of `"status"`, `"state"`, `"pipeline"`. Does not modify the saved connection. |
-| `swimlane_dim` | string | Override the swimlane pivot dimension for this request only. One of `"milestone"`, `"assignee"`, `"label"`. Does not modify the saved connection. |
-| `state` | string | Filter by issue state. `"open"` or `"closed"`. Any other value (including omitting the parameter) returns all states. Applied **server-side** before the issue set is returned. |
-| `milestone` | string | Filter to a single milestone by title. Use the synthetic value `"__none__"` to return only issues with no milestone. Max 255 characters. Applied **server-side** on both providers (see [Filtering](#filtering)). Omitting returns all milestones. |
-| `labels` | string | Comma-separated label names. Applied **server-side** on both providers and **AND-ed** — an issue must carry *every* listed label to match. At most 5 labels; extras are dropped rather than rejected. Values are trimmed, deduplicated and sorted server-side, so `?labels=b,a` and `?labels=a,b` are the same request. Label names are matched **case-sensitively** (both providers preserve label case). Each value is capped at 255 characters. |
-| `assignee` | string | Filter to issues assigned to a single username. Applied **server-side** on both providers. Deliberately single-valued: neither the GitLab nor the GitHub API can express "assigned to any of N" in one call. Max 255 characters. |
-| `closed_limit` | string | How many closed issues to include when no `state` filter is set. `"0"`, `"20"`, `"50"` or `"100"`: open issues are read first with the whole fetch budget, then that many of the **most recently updated** closed issues are read in one extra request, so closed issues never take budget from open ones (`"0"` hides closed issues). `"all"` is the single all-states read of earlier releases, where closed issues share the budget. Default `"all"`, so a request without this parameter returns the same result as before 1.3; any other value is treated as `"all"`. The web app sends `"50"` unless the user picks another value. Ignored when `state` is set. *(new in 1.3)* |
-| `refresh` | string | `"1"` or `"true"` forces a re-fetch from the provider past the ~60s server cache, so the response carries a fresh `fetched_at`. Rate-limited per user, per repository (see [Refresh and rate limits](#refresh-and-rate-limits)); a request inside the cooldown is served the cached copy instead — it does not error. |
+| `column_dim` | string | Override the column pivot dimension for this request only |
+| `swimlane_dim` | string | Override the swimlane pivot dimension for this request only |
+| `state` | string | Filter by issue state: `"open"` or `"closed"` |
+| `milestone` | string | Filter to a single milestone by title |
+| `labels` | string | Comma-separated label names |
+| `assignee` | string | Filter to issues assigned to a single username |
+| `closed_limit` | string | How many closed issues to include when no `state` filter is set *(new in 1.3)* |
+| `refresh` | string | `"1"` or `"true"` forces a re-fetch from the provider |
+
+**Yes, but:**
+
+- **`column_dim`:** one of `"status"`, `"state"`, `"pipeline"`. Does not modify the saved connection.
+- **`swimlane_dim`:** one of `"milestone"`, `"assignee"`, `"label"`. Does not modify the saved connection.
+- **`state`:** any other value (including omitting the parameter) returns all states. Applied **server-side** before the issue set is returned.
+- **`milestone`:**
+    - Use the synthetic value `"__none__"` to return only issues with no milestone. Max 255 characters. Omitting returns all milestones.
+    - Applied **server-side** on both providers (see [Filtering](#filtering)).
+- **`labels`:**
+    - Applied **server-side** on both providers and **AND-ed**: an issue must carry *every* listed label to match.
+    - At most 5 labels; extras are dropped rather than rejected. Values are trimmed, deduplicated and sorted server-side, so `?labels=b,a` and `?labels=a,b` are the same request.
+    - Names are matched **case-sensitively** (both providers preserve label case). Each value is capped at 255 characters.
+- **`assignee`:**
+    - Applied **server-side** on both providers. Max 255 characters.
+    - Deliberately single-valued, because neither the GitLab nor the GitHub API can express "assigned to any of N" in one call.
+- **`closed_limit`:** values are `"0"`, `"20"`, `"50"`, `"100"` or `"all"`. With a number, open issues are read first with the whole fetch budget, then that many of the **most recently updated** closed issues are read in one extra request, so closed issues never take budget from open ones (`"0"` hides closed issues).
+- **`closed_limit`, `"all"`:** the single all-states read of earlier releases, where closed issues share the budget. It is the default, so a request without this parameter returns the same result as before 1.3; any other value is treated as `"all"`.
+- **`closed_limit`:** the web app sends `"50"` unless the user picks another value. Ignored when `state` is set.
+- **`refresh`:**
+    - It gets past the ~60s server cache, so the response carries a fresh `fetched_at`.
+    - Rate-limited per user, per repository (see [Refresh and rate limits](#refresh-and-rate-limits)). A request inside the cooldown is served the cached copy instead; it does not error.
 
 All parameters are **optional**. The pivot parameters default to the saved connection, `closed_limit` defaults to `"all"`, `refresh` defaults to off, and the filter parameters (`state`, `milestone`, `labels`, `assignee`) default to "no filter". Unrecognized or
 empty values are ignored rather than rejected: a lens URL is a shareable snapshot
@@ -281,8 +325,13 @@ For example, `GET /api/v1/git-lens/board/42/?labels=bug,priority-1&assignee=alic
 
 | Roster | Behavior |
 |---|---|
-| Complete (fewer than 100 milestones) | The milestone genuinely does not exist. An **empty board** is returned, and no issue request is made. |
-| Capped (a full page of 100 returned) | The title may exist on a page that was not read, so resolution is *unknown*, not negative. The server falls back to filtering the fetched set client-side and sets `truncated: true`. |
+| Complete (fewer than 100 milestones) | The milestone genuinely does not exist |
+| Capped (a full page of 100 returned) | Resolution is *unknown*, not negative |
+
+**Yes, but:**
+
+- **Complete:** an **empty board** is returned, and no issue request is made.
+- **Capped:** the title may exist on a page that was not read. The server falls back to filtering the fetched set client-side and sets `truncated: true`.
 
 The synthetic `"__none__"` value needs no resolution on either provider — GitLab receives its `None` literal and GitHub its `none` literal.
 
@@ -444,11 +493,21 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
 | Status | Body | Condition |
 |---|---|---|
 | `404 Not Found` | `{ "detail": "..." }` | Board does not exist or the caller has no access to it, no connection is configured, or `GIT_LENS_ENABLED` is not set |
-| `409 Conflict` | `{ "detail": "...", "code": "auth_required" }` | Provider is GitHub and the requesting user has not linked their GitHub account. The user must connect their GitHub account via profile settings before fetching data. |
-| `429 Too Many Requests` | `{ "detail": "...", "code": "rate_limited", "retry_after": 47 }` | The provider's API rate limit has been reached. `retry_after` is the number of seconds to wait before retrying. |
-| `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | An upstream-fetch budget is spent: the caller's own, or *(1.3+, #3147)* the instance-wide GitLab ceiling in token mode (see [Refresh and rate limits](#refresh-and-rate-limits)), and no cached copy exists to serve instead. `detail` says which: the instance-wide case reads that the instance-wide GitLab request limit is used up; `code` is the same for both, and the `budget_exhausted_429` usage counter counts both. No `retry_after`; retry after the budget window (5 minutes) elapses. |
-| `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out. Redirects are not followed, so a moved or renamed repository (the provider answers `301`) also returns this error; update the connection's repo slug. |
-| `503 Service Unavailable` | `{ "detail": "...", "code": "lens_unavailable" }` | The cache (Valkey) is unreachable *(1.3+)*. The fetch budgets, refresh cooldown and fetch lock live there, so no upstream request is made and no cached copy can be read. Retry once Valkey is back. |
+| `409 Conflict` | `{ "detail": "...", "code": "auth_required" }` | Provider is GitHub and the requesting user has not linked their GitHub account |
+| `429 Too Many Requests` | `{ "detail": "...", "code": "rate_limited", "retry_after": 47 }` | The provider's API rate limit has been reached |
+| `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | An upstream-fetch budget is spent and no cached copy exists to serve instead |
+| `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out |
+| `503 Service Unavailable` | `{ "detail": "...", "code": "lens_unavailable" }` | The cache (Valkey) is unreachable *(1.3+)* |
+
+**Yes, but:**
+
+- **`auth_required`:** the user must connect their GitHub account via profile settings before fetching data.
+- **`rate_limited`:** `retry_after` is the number of seconds to wait before retrying.
+- **`fetch_budget_exhausted`, which budget:** the caller's own, or *(1.3+)* the instance-wide GitLab ceiling in token mode (see [Refresh and rate limits](#refresh-and-rate-limits)).
+- **`fetch_budget_exhausted`, messages:** `detail` says which: the instance-wide case reads that the instance-wide GitLab request limit is used up. `code` is the same for both, and the `budget_exhausted_429` usage counter counts both.
+- **`fetch_budget_exhausted`, retry:** there is no `retry_after`; retry after the budget window (5 minutes) elapses.
+- **`lens_error`:** redirects are not followed, so a moved or renamed repository (the provider answers `301`) also returns this error; update the connection's repo slug.
+- **`lens_unavailable`:** the fetch budgets, refresh cooldown and fetch lock live in the cache, so no upstream request is made and no cached copy can be read. Retry once Valkey is back.
 
 Every `200` carries an `ETag`. Send it back as `If-None-Match` and an unchanged board answers `304 Not Modified` with no body.
 
@@ -499,17 +558,26 @@ limit, which every board pointing at the same repository shares:
 |---|---|---|---|
 | One forced refresh (`?refresh=1`) | user + repository | 30 s | The request is served the cached copy. No error; `fetched_at` simply does not advance. |
 | 12 upstream fetches from any path | user + repository | 5 min | A cached copy is served if one exists, otherwise `429 Too Many Requests` with `code: "fetch_budget_exhausted"`. |
-| 48 upstream fetches from any path | user, all repositories | 5 min | Same behavior. Backstops the per-repository limit, which is scoped on a repository slug the caller can change at will. |
-| *(1.3+, #3147)* `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` GitLab fetches (off by default) | the whole instance, GitLab in token mode only | 5 min | Same behavior. Bounds what every user together can charge to the operator's `GIT_LENS_GITLAB_TOKEN`. Checked last, so a caller already over a personal limit does not spend it. Unset or `0`: no instance ceiling. |
+| 48 upstream fetches from any path | user, all repositories | 5 min | Same behavior |
+| *(1.3+)* `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` GitLab fetches (off by default) | the whole instance, GitLab in token mode only | 5 min | Same behavior |
+
+**Yes, but:**
+
+- **48 upstream fetches:** backstops the per-repository limit, which is scoped on a repository slug the caller can change at will.
+- **Instance budget:**
+    - Bounds what every user together can charge to the operator's `GIT_LENS_GITLAB_TOKEN`.
+    - Checked last, so a caller already over a personal limit does not spend it. Unset or `0`: no instance ceiling.
 
 The second limit covers cold cache keys as well as forced refreshes. `milestone`, `labels` and
 `assignee` all accept free text, so the space of reachable cache keys is unbounded and every new
-value is a cache miss that would otherwise reach the provider. The fetch budget bounds that
-fan-out structurally rather than by restricting values: minting a distinct cache key *requires* a
-cold fetch, and the budget is spent before the provider is contacted — so the number of keys one
-account can create can never exceed the number of fetches it is allowed, regardless of how many
-filter dimensions exist. This is why filter values are never restricted to a known list; scoping
-to a milestone or label outside the fetched window is the point of filtering server-side.
+value is a cache miss that would otherwise reach the provider.
+
+The fetch budget bounds that fan-out structurally rather than by restricting values:
+
+- Minting a distinct cache key *requires* a cold fetch, and the budget is spent before the provider is contacted.
+- So the number of keys one account can create can never exceed the number of fetches it is allowed, regardless of how many filter dimensions exist.
+
+This is why filter values are never restricted to a known list; scoping to a milestone or label outside the fetched window is the point of filtering server-side.
 
 Filtered responses are retained for a shorter period than the unfiltered board (3 minutes versus
 10). The unfiltered board is the hot, genuinely shared entry; filtered combinations are a long
@@ -637,9 +705,16 @@ for brevity. The real response repeats `outbound_by_kind` for every kind
 | `window_hours` | integer | Retention window in hours (`24`) |
 | `bucket_seconds` | integer | Size of each counter bucket in seconds (`3600`) |
 | `current_hour` | object | Same shape as `last_24h`, scoped to the current hour's bucket only |
-| `last_24h` | object | Keyed by provider (`github`, `gitlab`). Each value has `outbound_calls` (integer total), `outbound_by_kind` (object keyed by kind, each an object of outcome → count), and `board_requests` (object of board-read outcome → count) |
+| `last_24h` | object | Keyed by provider (`github`, `gitlab`) |
 | `hourly` | array | One entry per hour in the window, oldest first — `{ hour, outbound_calls: { github, gitlab } }` |
-| `bounds` | object | The static limits that make the lens's outbound rate provably bounded — mirrors the constants enforced by `GET /api/v1/git-lens/board/{board_id}/` (see [Refresh and rate limits](#refresh-and-rate-limits)) so an admin can compare "what happened" against "the most that can happen" without reading source. *(1.3+, #3147)* `bounds.gitlab_instance_fetch_budget` (integer or `null`) is the instance-wide GitLab fetch ceiling per window in token mode, `null` when none applies (unset, or no `GIT_LENS_GITLAB_TOKEN`) |
+| `bounds` | object | The static limits that make the lens's outbound rate provably bounded |
+
+**Yes, but:**
+
+- **`last_24h`:** each value has `outbound_calls` (integer total), `outbound_by_kind` (object keyed by kind, each an object of outcome → count), and `board_requests` (object of board-read outcome → count).
+- **`bounds`:**
+    - Mirrors the constants enforced by `GET /api/v1/git-lens/board/{board_id}/` (see [Refresh and rate limits](#refresh-and-rate-limits)) so an admin can compare "what happened" against "the most that can happen" without reading source.
+    - `bounds.gitlab_instance_fetch_budget` *(1.3+)* (integer or `null`) is the instance-wide GitLab fetch ceiling per window in token mode, `null` when none applies (unset, or no `GIT_LENS_GITLAB_TOKEN`).
 
 **Errors**
 
