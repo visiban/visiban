@@ -2482,9 +2482,8 @@ class BoardViewSet(
         ):
             return _group_admin_floor_refusal()
         # None means "not provided". Multipart forms send "false"/"true" as
-        # strings, and an empty form value has always meant false. Anything
-        # else unparseable is a 400, never a grant (#3421).
-        is_moderator = False if body.get("is_moderator") == "" else optional_bool(body, "is_moderator")
+        # strings. Anything unparseable is a 400, never a grant (#3421).
+        is_moderator = optional_bool(body, "is_moderator")
         if is_moderator and member_role in (
             BoardMembership.Role.COLLABORATOR,
             BoardMembership.Role.VIEWER,

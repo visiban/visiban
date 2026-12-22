@@ -71,11 +71,14 @@ def optional_bool(body, field):
 
     Parses as DRF's BooleanField does, so ``true``, ``"true"`` and ``1`` are
     true and ``false``, ``"false"`` and ``0`` are false. Plain truthiness would
-    read ``"false"`` as true (#3421).
+    read ``"false"`` as true (#3421). An empty string is false, as multipart
+    forms send it and clients have always meant it that way.
     """
     value = body.get(field)
     if value is None:
         return None
+    if value == "":
+        return False
     try:
         return serializers.BooleanField().to_internal_value(value)
     except ValidationError as exc:

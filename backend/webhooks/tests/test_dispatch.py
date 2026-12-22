@@ -330,7 +330,8 @@ class SlowReceiverTests(DispatcherBase):
         ids = [self.event().pk for _ in range(6)]
         with override_settings(WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS=0):
             sent = self.run_timed()
-        self.assertEqual([i for who, i in sent if who == "slow"], ids)
+        # The whole backlog in one turn, before the fast one gets any.
+        self.assertEqual(sent[:6], [("slow", i) for i in ids])
 
 
 class RedactionParityTests(DispatcherBase):
@@ -461,6 +462,18 @@ class FailureTests(DispatcherBase):
         self.assertEqual(self.sub.consecutive_failures, 0)
         self.assertIsNone(self.sub.failing_since)
         self.assertEqual(self.sub.last_error_code, "")
+
+    def test_a_failing_disable_notice_keeps_the_count_and_backoff(self):
+        self.event()
+        WebhookSubscription.objects.filter(pk=self.sub.pk).update(consecutive_failures=19)
+        with patch("webhooks.notices.notify_disabled", side_effect=RuntimeError("boom")):
+            rec, result = self.run_with(500)
+            self.assertEqual((len(rec.calls), result.errored, result.disabled), (1, 1, 0))
+            self.assertTrue(self.sub.enabled)
+            self.assertEqual(self.sub.consecutive_failures, 20)
+            self.assertGreater(self.sub.next_attempt_at, self.sub.last_attempt_at)
+            rec, _ = self.run_with(500)
+        self.assertEqual(rec.calls, [])
 
     def test_failure_of_a_post_in_flight_across_a_reconfiguration_is_dropped(self):
         # #3351: the POST went to the old URL, so neither the count nor the

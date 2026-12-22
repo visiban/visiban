@@ -848,8 +848,15 @@ def _record_failure(sub_id, token, code, status, attempt_at, result: RunResult, 
             failures,
         )
         if failures >= limit or attempt_at - failing_since >= timedelta(hours=hours):
-            if disable(sub_id, Reason.FAILURES, lease_token=token):
-                result.disabled += 1
+            # disable() has its own atomic(), so a raise here (the notice)
+            # rolls back only its savepoint: the count and the backoff above
+            # still commit, and the webhook is not retried on every run.
+            try:
+                if disable(sub_id, Reason.FAILURES, lease_token=token):
+                    result.disabled += 1
+            except Exception as exc:
+                result.errored += 1
+                logger.error("webhook disable failed: subscription_id=%s error=%s", sub_id, type(exc).__name__)
         elif failures == 1:
             # Active → failing: once, not on every retry (#2057). A tab open
             # during later retries refetches on focus.

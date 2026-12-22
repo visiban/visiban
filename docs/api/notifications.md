@@ -104,7 +104,7 @@ Mark notifications as read. Requires authentication.
 { "all": true }
 ```
 
-`all` is read as a boolean: `true`, `"true"` and `1` mark everything; `false`, `"false"`, `0`, `null` or no `all` use `ids`. *(1.3+)* Any other value returns `400 Bad Request` (before 1.3 any non-empty value, `"false"` included, marked everything).
+`all` is read as a boolean: `true`, `"true"` and `1` mark everything; `false`, `"false"`, `0`, `""`, `null` or no `all` use `ids`. *(1.3+)* Any other value returns `400 Bad Request` (before 1.3 any truthy value, `"false"` included, marked everything).
 
 **Response** `{ "ok": true }`
 

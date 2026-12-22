@@ -34,12 +34,12 @@ class MarkReadAllTests(TestCase):
                 self.assertEqual(self.post(value), (200, {self.named.pk, self.other.pk}))
 
     def test_false_spellings_and_null_use_ids(self):
-        for value in (False, "false", 0, "0", None):
+        for value in (False, "false", 0, "0", "", None):
             with self.subTest(value=value):
                 self.assertEqual(self.post(value), (200, {self.named.pk}))
 
     def test_unparseable_is_400_and_marks_nothing(self):
-        for value in ("banana", "", 2, [], {}, [True]):
+        for value in ("banana", 2, [], {}, [True]):
             with self.subTest(value=value):
                 self.assertEqual(self.post(value), (400, set()))
 

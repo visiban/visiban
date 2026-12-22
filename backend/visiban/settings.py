@@ -833,7 +833,7 @@ WEBHOOK_MAX_PER_USER = env.int("WEBHOOK_MAX_PER_USER", default=25)
 WEBHOOK_MAX_TOTAL = env.int("WEBHOOK_MAX_TOTAL", default=1000)
 WEBHOOK_MAX_EVENTS_PER_RUN = env.int("WEBHOOK_MAX_EVENTS_PER_RUN", default=100)
 WEBHOOK_RUN_BUDGET_SECONDS = env.float("WEBHOOK_RUN_BUDGET_SECONDS", default=50.0)
-# Longest one webhook keeps the dispatcher in one run, plus the request already
+# Longest one webhook keeps the dispatcher in one turn, plus the request already
 # in flight, so a slow receiver yields its turn (#3353) and gets another once
 # the others have had theirs. At least one event is attempted per turn. 0 turns
 # the cap off.

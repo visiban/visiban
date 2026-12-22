@@ -280,7 +280,7 @@ A write over the limit gets `429` with a `Retry-After` header and changes nothin
 | `WEBHOOK_MAX_TOTAL` | `1000` | Webhooks on the server |
 | `WEBHOOK_MAX_EVENTS_PER_RUN` | `100` | Events read for one webhook in one dispatcher run |
 | `WEBHOOK_RUN_BUDGET_SECONDS` | `50` | Wall-clock budget of one dispatcher run |
-| `WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS` | `15` | Longest one webhook keeps the dispatcher in one run |
+| `WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS` | `15` | Longest one webhook keeps the dispatcher in one turn |
 | `WEBHOOK_BACKOFF_BASE_SECONDS` | `30` | First retry delay after a failure |
 | `WEBHOOK_BACKOFF_MAX_SECONDS` | `3600` | Longest retry delay |
 | `WEBHOOK_DISABLE_AFTER_FAILURES` | `20` | Consecutive failures that turn a webhook off |
