@@ -1239,15 +1239,15 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
 
   // #3123: one row, DOM order = drawn order = tab order, at every width (no breakpoint moves anything any more): the
   // tabs, the quick filters, Filters, the Lanes menu (#3124: Go to lane, sort and Collapse all live in it), View (#3125: Cards / Children / Matrix moved into View › Show as, so no mode switch follows it), the count's
-  // Clear, then the admin's "+ Column". With no page header (BoardView alone) Live, Activity and Board actions end the row.
+  // Clear. With no page header (BoardView alone) Live, Activity and Board actions end the row.
   it.each([[true], [false]])('tab order inside the toolbar row follows the drawn order (wide=%s)', (wide) => {
     wideMatches(wide)
     const base = makeBoard()
     renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
     const names = tabStops().map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim())
     // A view tab's textContent is its bare label: the bold width is reserved by a CSS pseudo-element (#3257).
-    const key = names.map((n) => (/^(Board|Summary|Analytics)$/.test(n) ? 'tab' : /^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)\d/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : /^Filters/.test(n) ? 'filters' : /^View/.test(n) ? 'view' : n === 'Add column' ? 'add-column' : /^Activity/.test(n) ? 'activity' : n === 'Board actions' ? 'actions' : /^Live/.test(n) ? 'live' : n))
-    expect(key).toEqual(['tab', 'tab', 'tab', 'chip', 'chip', 'chip', 'filters', 'lanes', 'view', 'clear', 'add-column', 'live', 'activity', 'actions'])
+    const key = names.map((n) => (/^(Board|Summary|Analytics)$/.test(n) ? 'tab' : /^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)\d/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : /^Filters/.test(n) ? 'filters' : /^View/.test(n) ? 'view' : /^Activity/.test(n) ? 'activity' : n === 'Board actions' ? 'actions' : /^Live/.test(n) ? 'live' : n))
+    expect(key).toEqual(['tab', 'tab', 'tab', 'chip', 'chip', 'chip', 'filters', 'lanes', 'view', 'clear', 'live', 'activity', 'actions'])
   })
 })
 
