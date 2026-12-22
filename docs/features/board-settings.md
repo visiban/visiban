@@ -11,7 +11,7 @@ Open **Board settings** from **Board actions ⋮** in the board header (or press
 | Group | Sections |
 |---|---|
 | Board | Display, Cards, Rules & limits |
-| Fields | Card fields, Field sets, Swimlane fields, [Swimlane values](computed-values.md) |
+| Fields | Card fields, Field sets, Swimlane fields, [Swimlane values](computed-values.md), Summary widgets |
 | Access | Members, Sharing (admins) |
 | Integrations | Webhooks (admins), Issue lens (admins, when enabled) |
 | Data | Export, Danger zone (admins) |
@@ -60,7 +60,7 @@ You can also set one column from its header menu: **Column settings…**, then *
 
 ## Board member management
 
-Admins manage board members from the board toolbar's **Members** button. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership. Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.
+Admins manage board members in **Board settings → Members**. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership. Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.
 
 ## Board sharing
 
