@@ -92,7 +92,8 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
     patch(source, { columnId: column.id, settledAt: null });
     settleCard(child.id);
     try {
-      await moveCard(boardId, child.id, { column_id: column.id, position: column.card_count, ...(reason ? { override_reason: reason } : {}) }, force);
+      // 9999 lands it last: `card_count` is a count, not a slot, so a gap left by an archived card puts it higher (#3360).
+      await moveCard(boardId, child.id, { column_id: column.id, position: 9999, ...(reason ? { override_reason: reason } : {}) }, force);
       setPending((m) => (m.has(child.id) ? new Map(m).set(child.id, { columnId: column.id, settledAt: reads.current }) : m));
       setBlocked(null);
       cb.current.onMoved(child, column, rowId);

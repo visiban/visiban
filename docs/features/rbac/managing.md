@@ -83,7 +83,7 @@ python manage.py set_site_admin <username>
 python manage.py set_site_admin <username> --revoke   # refused for a superuser; remove superuser status first
 
 # Docker
-docker compose run --rm backend python manage.py set_site_admin <username>
+docker compose -f docker-compose.prod.yml run --rm backend python manage.py set_site_admin <username>
 ```
 
 **Django admin panel**

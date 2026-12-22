@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import type { Card } from "../../types";
+import type { CardPatch } from "../../api/cards";
+import { pickPlannedFields } from "../../utils/plannedFields";
+
+/** The fields a user edits in the open card that another session can also change (#3361). */
+const FIELDS = ["title", "description", "priority", "assignee", "due_date", "next_action", "external_ref"] as const;
+type Field = (typeof FIELDS)[number];
+
+/** A value as something `===` can compare: the external reference by its parts. */
+const comparable = (field: keyof Card, raw: unknown) => {
+  if (field !== "external_ref" || !raw) return raw;
+  const { provider, ref, url } = raw as NonNullable<Card["external_ref"]>;
+  return JSON.stringify([provider, ref, url]);
+};
+/** A card's field, comparable: an assignee by id. */
+const valueOf = (card: Card, field: Field) =>
+  field === "assignee" ? card.assignee?.id ?? null : comparable(field, card[field]);
+
+/** The per-reader fields only board and card reads send: a write response or socket frame lacks them (#2371). */
+const pickReadOnlyParts = (card: Card): Partial<Card> => ({
+  ...(card.parent !== undefined ? { parent: card.parent } : {}),
+  ...(card.children_rollup !== undefined ? { children_rollup: card.children_rollup } : {}),
+  ...pickPlannedFields(card),
+});
+
+/** A write response as the panel's new copy, keeping what that response never carries. */
+export const carryReadOnlyParts = (updated: Card, local: Card): Card => ({ ...pickReadOnlyParts(local), ...updated });
+
+/**
+ * What a refused `patch` puts back in `local`: only the fields it sent, and only where `local` still
+ * shows the refused value. A field that moved on since (a teammate's value, or a newer edit of ours)
+ * is left alone. The title is never put back: the text stays in its input to correct or retry.
+ */
+export function undoRefusedPatch(local: Card, source: Card, patch: CardPatch): Partial<Card> {
+  const undo: Partial<Card> = {};
+  for (const [key, sent] of Object.entries(patch)) {
+    if (key === "title") continue;
+    if (key === "label_ids") {
+      if (JSON.stringify(local.labels.map((l) => l.id)) === JSON.stringify(sent)) undo.labels = source.labels;
+      continue;
+    }
+    const field = (key === "assignee_id" ? "assignee" : key) as keyof Card;
+    const shown = field === "assignee" ? local.assignee?.id ?? null : comparable(field, local[field]);
+    if (shown === comparable(field, sent)) Object.assign(undo, { [field]: source[field] });
+  }
+  return undo;
+}
+
+/**
+ * Keeps the open card's own copy (`localCard`) following another session's edits to the fields it
+ * can save. Without this, the panel shows stale text and the next save silently overwrites theirs.
+ *
+ * Only a field the live card actually changed is touched, and our own saves are recognized by the
+ * value they sent (`noteSent`), so an early socket echo never undoes a newer local change. A title
+ * the user has typed into is kept and flagged instead. The description needs no flag here:
+ * `RichTextEditor` holds its open draft apart from `value` and says so itself.
+ */
+export function useLiveCardFields(
+  card: Card,
+  localCardRef: MutableRefObject<Card>,
+  setLocalCard: Dispatch<SetStateAction<Card>>,
+  titleBaselineRef: MutableRefObject<string>,
+) {
+  const lastLiveRef = useRef(card);
+  const sentRef = useRef<{ field: Field; value: unknown }[]>([]);
+  const [titleConflict, setTitleConflict] = useState(false);
+
+  useEffect(() => {
+    const prev = lastLiveRef.current;
+    // Version-gated like the panel's other syncs: an older copy is not a remote change.
+    if (card.version <= prev.version) return;
+    lastLiveRef.current = card;
+    const local = localCardRef.current;
+    const adopt: Partial<Card> = {};
+    for (const field of FIELDS) {
+      const value = valueOf(card, field);
+      if (value === undefined || value === valueOf(prev, field)) continue;
+      const ownIndex = sentRef.current.findIndex((s) => s.field === field && s.value === value);
+      if (ownIndex !== -1) sentRef.current.splice(ownIndex, 1);
+      // Someone else's change: whatever is still pending here will no longer echo as sent (a no-op
+      // or coalesced save), and left behind it would swallow a later change to the same value.
+      else sentRef.current = sentRef.current.filter((s) => s.field !== field);
+      if (field === "title") {
+        const typed = local.title !== titleBaselineRef.current && local.title !== card.title;
+        if (ownIndex !== -1) continue;
+        // Escape reverts to the baseline, so it takes their title either way.
+        titleBaselineRef.current = card.title;
+        if (typed) {
+          setTitleConflict(true);
+          continue;
+        }
+        setTitleConflict(false);
+      }
+      if (ownIndex !== -1 || value === valueOf(local, field)) continue;
+      Object.assign(adopt, { [field]: card[field] });
+    }
+    if (Object.keys(adopt).length > 0) setLocalCard((c) => ({ ...c, ...adopt }));
+  }, [card, localCardRef, setLocalCard, titleBaselineRef]);
+
+  // Needed and planned state (#2371) change with the parent, not with this card's version, so they
+  // are followed on their own whenever a read brings new ones.
+  const plannedKey = JSON.stringify(pickReadOnlyParts(card));
+  const seenPlannedKeyRef = useRef(plannedKey);
+  useEffect(() => {
+    if (seenPlannedKeyRef.current === plannedKey) return;
+    seenPlannedKeyRef.current = plannedKey;
+    setLocalCard((c) => ({ ...c, ...(JSON.parse(plannedKey) as Partial<Card>) }));
+  }, [plannedKey, setLocalCard]);
+
+  // The conflict ends once the field holds their title ("Use theirs", Escape, a save that landed).
+  // Left set, the next edit would be flagged for a change the user has already taken.
+  if (titleConflict && localCardRef.current.title === card.title) setTitleConflict(false);
+
+  /** Call with every PATCH before it is sent; call the returned function if it fails. */
+  const noteSent = (patch: object) => {
+    const added: { field: Field; value: unknown }[] = [];
+    const hadConflict = titleConflict && "title" in patch;
+    for (const [key, value] of Object.entries(patch)) {
+      const field = key === "assignee_id" ? "assignee" : (key as Field);
+      if (!FIELDS.includes(field)) continue;
+      if (field === "title") setTitleConflict(false);
+      const entry = { field, value: comparable(field, value) };
+      // Saving what the card already holds changes nothing, so no echo will come to clear it.
+      const pending = sentRef.current.some((s) => s.field === field);
+      if (!pending && entry.value === valueOf(lastLiveRef.current, field)) continue;
+      added.push(entry);
+      sentRef.current.push(entry);
+    }
+    // A refused save will never echo: a teammate setting the same value must still be followed.
+    return () => {
+      sentRef.current = sentRef.current.filter((s) => !added.includes(s));
+      // Refused, so their title is still the saved one and the typed one would still replace it.
+      if (hadConflict) setTitleConflict(true);
+    };
+  };
+
+  return {
+    noteSent,
+    /** True while the user's typed title differs from one saved elsewhere since they started. */
+    titleChangedElsewhere: titleConflict && localCardRef.current.title !== card.title,
+  };
+}

@@ -173,6 +173,7 @@ class TakeOverReauthTests(MatrixBase):
 
     def test_password_is_never_echoed(self):
         r = self.reenable({"current_password": "wrong"})
+        self.assertEqual(r.status_code, 400)
         self.assertNotIn("wrong", r.content.decode())
 
 

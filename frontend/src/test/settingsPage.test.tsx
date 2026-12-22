@@ -332,6 +332,14 @@ describe('ProfileTab', () => {
     expect(mockNavigate).toHaveBeenCalledWith(fromLocation, { replace: true })
   })
 
+  it('Escape on the closed Section picker does not leave the page (#3456)', () => {
+    renderSettings()
+    const picker = screen.getByRole('combobox', { name: 'Section' })
+    picker.focus()
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
   it('Escape navigates back when browser history has previous entries (#1374)', () => {
     const historySpy = vi.spyOn(window.history, 'length', 'get').mockReturnValue(2)
     try {

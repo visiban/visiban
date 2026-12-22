@@ -201,7 +201,8 @@ class BoardHealthHistoryTests(TestCase):
 
     def test_action_broadcasts_board_updated_with_the_new_fields(self):
         with patch(BOARD_BROADCAST) as mock_broadcast, self.captureOnCommitCallbacks(execute=True):
-            self._post({"status": "at_risk", "note": "why"})
+            resp = self._post({"status": "at_risk", "note": "why"})
+            self.assertEqual(resp.status_code, 200)
         events = [c.args[1] for c in mock_broadcast.call_args_list]
         self.assertIn("board.updated", events)
         payload = next(c.args[2] for c in mock_broadcast.call_args_list if c.args[1] == "board.updated")
@@ -597,8 +598,10 @@ class HealthReviewCueTests(TestCase):
         self.assertIsNone(Group.objects.get(pk=self.child.pk).health_review_days)
 
     def test_navigation_only_group_withholds_review_fields(self):
-        self._patch(f"/api/v1/groups/{self.root.pk}/", {"health_review_days": 3})
-        self._post(f"/api/v1/groups/{self.root.pk}/", "at_risk")
+        res = self._patch(f"/api/v1/groups/{self.root.pk}/", {"health_review_days": 3})
+        self.assertEqual(res.status_code, 200)
+        res = self._post(f"/api/v1/groups/{self.root.pk}/", "at_risk")
+        self.assertEqual(res.status_code, 200)
         rows = {g["id"]: g for g in _client(self.sub_member).get("/api/v1/groups/").json()["results"]}
         self.assertTrue(rows[self.root.pk]["navigation_only"])
         self.assertIsNone(rows[self.root.pk]["health_review_days"])

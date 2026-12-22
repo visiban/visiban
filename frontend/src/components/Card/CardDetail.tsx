@@ -70,10 +70,13 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, todayInTimezone } from "../../utils/date";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
+import { carryReadOnlyParts, undoRefusedPatch, useLiveCardFields } from "./useLiveCardFields";
+import { buttonClasses } from "../Page/buttonClasses";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
 import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
@@ -300,6 +303,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
 }
 
 export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+  useSharedMinuteClock(); // comment, history, blocked and dimension times in the sheet and its panels keep ticking (#3375)
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -1124,7 +1128,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // still closes the panel when no title edit is in progress (#2036, #2082).
   useEscapeStack(() => {
     const input = titleInputRef.current;
-    if (!input || document.activeElement !== input) return false;
+    const active = document.activeElement;
+    // "Use theirs" is part of the title edit (#3361): Escape there must not close the card either.
+    if (!input || (active !== input && !(active instanceof HTMLElement && active.dataset.titleTheirs !== undefined))) return false;
     // flushSync: the blur handler must see the reverted title, or it saves the half-typed one.
     flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current })));
     focusEnclosingDialog(input);
@@ -1141,18 +1147,34 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // turn a plain focus+blur into a PATCH that writes the old title back.
   const titleBaselineRef = useRef(card.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const { noteSent, titleChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef);
   // Takes the server's copy after one of this component's own saves and
   // remembers its version as ours, so the reset effect does not read the bump
   // as a remote change (#1773).
-  // Roll a failed save back to its snapshot, but keep the version and location
-  // the reset effect may have synced from a remote change while it was in
-  // flight, so later onUpdated payloads never write a stale version back.
   // A save's continuation runs in the render it started in, so read the board's
   // labels through a ref to see a label.deleted that landed meanwhile (#1888).
   const boardLabelsRef = useRef(board.labels);
   boardLabelsRef.current = board.labels;
-  const rollbackTo = (prev: Card) =>
-    setLocalCard((c) => ({ ...dropUnknownLabels(prev, boardLabelsRef.current), version: c.version, column: c.column, swimlane: c.swimlane }));
+  // Undo a refused save: only what it sent, never the whole pre-save card, which would put back
+  // values a teammate has replaced since (#3361). The live card is the source unless localCard
+  // already holds a newer copy.
+  const rollback = (prev: Card, patch: CardPatch) => {
+    const othersPending = ownSavesInFlightRef.current > 1;
+    setLocalCard((c) => {
+      const live = liveCardRef.current;
+      const liveIsCurrent = !isStaleCard(live, c);
+      const next = { ...c, ...undoRefusedPatch(c, liveIsCurrent ? live : prev, patch) };
+      // The reset effect syncs none of these while a save of ours is pending and is not offered that
+      // version again, so the last save to settle catches up.
+      if (liveIsCurrent && !othersPending) {
+        Object.assign(next, {
+          labels: live.labels, custom_field_values: live.custom_field_values, blocked_at: live.blocked_at, blocked_reason: live.blocked_reason,
+          ...(weightSaveTimer.current ? {} : { weight: live.weight }),
+        });
+      }
+      return dropUnknownLabels(next, boardLabelsRef.current);
+    });
+  };
   // A newer version can reach localCard while the save is in flight (#1969): a
   // remote edit's frame, which the reset effect syncs as a version-only bump
   // while a save is pending, or a later save of ours that returned first. The
@@ -1161,30 +1183,39 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // this save and so includes it, keeping localCard's location (the live card
   // can hold useBoard's optimistic one for a move still in flight); otherwise
   // localCard already holds the newer copy and is kept.
-  const adoptSaved = (updated: Card) => {
+  // A title typed since (it differs from the baseline, and is not the one this
+  // save sent) stays in its field: another field's save must not erase it (#3361).
+  const adoptSaved = (updated: Card, sentTitle?: string) => {
+    const baseline = titleBaselineRef.current;
+    const keepTypedTitle = (c: Card, next: Card): Card => {
+      const typed = c.title.trim();
+      return c.title !== baseline && typed !== next.title && typed !== sentTitle ? { ...next, title: c.title } : next;
+    };
     if (isStaleCard(updated, localCardRef.current)) {
       const live = liveCardRef.current;
       if (isStaleCard(live, localCardRef.current)) return;
       titleBaselineRef.current = live.title;
-      setLocalCard((c) => ({ ...dropUnknownLabels(live, boardLabelsRef.current), column: c.column, swimlane: c.swimlane }));
+      setLocalCard((c) => keepTypedTitle(c, { ...dropUnknownLabels(live, boardLabelsRef.current), column: c.column, swimlane: c.swimlane }));
       return;
     }
     titleBaselineRef.current = updated.title;
     ownVersionsRef.current.add(updated.version);
     // A response can carry a label deleted while the save was in flight (#1888).
-    setLocalCard(dropUnknownLabels(updated, boardLabelsRef.current));
+    setLocalCard((c) => keepTypedTitle(c, carryReadOnlyParts(dropUnknownLabels(updated, boardLabelsRef.current), c)));
   };
 
   const save = async (patch: CardPatch) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
     ownSavesInFlightRef.current += 1;
+    const forgetSent = noteSent(patch);
     try {
       const updated = await updateCard(board.id, localCard.id, patch);
-      adoptSaved(updated);
+      adoptSaved(updated, patch.title);
       onUpdated(updated);
     } catch (err) {
-      rollbackTo(prev);
+      forgetSent();
+      rollback(prev, patch);
       throw err;
     } finally {
       ownSavesInFlightRef.current -= 1;
@@ -1368,7 +1399,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     // Escape is handled by the useEscapeStack registration (priority 43), not here (#2036).
   };
 
-  const handleTitleBlur = async () => {
+  const handleTitleBlur = async (e?: React.FocusEvent) => {
+    // #3361: moving to "Use theirs" (or back into the title) must not save the typed title first.
+    const next = e?.relatedTarget as HTMLElement | null | undefined;
+    if (next && (next === titleInputRef.current || next.dataset.titleTheirs !== undefined)) return;
     const trimmed = localCard.title.trim();
     if (!trimmed) {
       // Restore if user cleared the title entirely
@@ -1385,13 +1419,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       : [...localCard.labels, label];
     const prev = localCard;
     setLocalCard((c) => ({ ...c, labels: newLabels }));
+    const patch = { label_ids: newLabels.map((l) => l.id) };
     ownSavesInFlightRef.current += 1;
     try {
-      const updated = await updateCard(board.id, localCard.id, { label_ids: newLabels.map((l) => l.id) });
+      const updated = await updateCard(board.id, localCard.id, patch);
       adoptSaved(updated);
       onUpdated(updated);
     } catch {
-      rollbackTo(prev);
+      rollback(prev, patch);
     } finally {
       ownSavesInFlightRef.current -= 1;
     }
@@ -2638,6 +2673,21 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
               onBlur={handleTitleBlur}
               className="max-sm:min-h-11 text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 read-only:focus:bg-transparent bg-transparent transition"
             />
+            <p role="status" className="px-1 text-xs text-warning-on-tint break-words">
+              {titleChangedElsewhere ? `Changed elsewhere to "${card.title}". Saving replaces it.` : ""}
+            </p>
+            {titleChangedElsewhere && (
+              <button
+                type="button"
+                data-title-theirs=""
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }))); titleInputRef.current?.focus(); }}
+                onBlur={handleTitleBlur}
+                className={buttonClasses("quiet")}
+              >
+                Use theirs
+              </button>
+            )}
             {/* Breadcrumb row — swimlane and column names close the panel so the user
                 lands back on the board at that location. The move icon sits immediately
                 after the column name so it reads as part of the same affordance. */}

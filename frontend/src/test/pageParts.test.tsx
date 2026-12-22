@@ -390,6 +390,9 @@ describe("layouts", () => {
     expect(within(nav).getAllByText("Instance")).toHaveLength(1);
     expect(within(nav).getByText("People")).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /^Users\s*12$/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "Section" }));
+    // The list is named from 640px up too, as the native select was (#3456).
+    expect(screen.getByRole("listbox", { name: "Section" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Users (12)" })).toBeInTheDocument();
   });
 
@@ -398,7 +401,7 @@ describe("layouts", () => {
     expect(screen.getByText("General body")).toBeInTheDocument();
   });
 
-  it("Find a setting narrows the nav by label and keyword; the phone select switches sections", () => {
+  it("Find a setting narrows the nav by label and keyword; the phone dropdown switches sections", () => {
     render(<MemoryRouter initialEntries={["/admin"]}><SettingsLayout sections={sections} param="section" navLabel="Admin sections" /><Loc /></MemoryRouter>);
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
     fireEvent.change(screen.getByLabelText("Find a setting"), { target: { value: "smtp" } });
@@ -406,9 +409,34 @@ describe("layouts", () => {
     expect(nav).not.toHaveTextContent("Users");
     fireEvent.change(screen.getByLabelText("Find a setting"), { target: { value: "zzz" } });
     expect(nav).toHaveTextContent("No settings match.");
-    fireEvent.change(screen.getByLabelText("Section"), { target: { value: "users" } });
+    const picker = screen.getByRole("combobox", { name: "Section" });
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: /^Users/ }));
+    expect(picker).toHaveTextContent("Users");
+    expect(picker).toHaveFocus();
     expect(screen.getByText("Users body")).toBeInTheDocument();
     expect(screen.getByTestId("loc")).toHaveTextContent("?section=users");
+  });
+
+  it("the phone section dropdown shows counts, marks the current section and types to jump (#3456)", () => {
+    const counted = [
+      { id: "a", label: "Alpha", count: 0, render: () => <p>alpha body</p> },
+      { id: "b", label: "Users", count: 8, render: () => <p>users body</p> },
+    ];
+    render(<MemoryRouter initialEntries={["/x"]}><SettingsLayout sections={counted} /></MemoryRouter>);
+    const picker = screen.getByRole("combobox", { name: "Section" });
+    expect(screen.getByText("Section", { selector: "label" })).toHaveAttribute("for", picker.id);
+    expect(picker).toHaveTextContent("Alpha (0)");
+    fireEvent.keyDown(picker, { key: "u" });
+    fireEvent.keyDown(picker, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByText("alpha body")).toBeInTheDocument();
+    fireEvent.keyDown(picker, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: "Alpha (0)" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(picker, { key: "ArrowDown" });
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(screen.getByText("users body")).toBeInTheDocument();
+    expect(picker).toHaveTextContent("Users (8)");
   });
 
   it("filterSettingsSections returns everything for a blank query", () => {
@@ -514,6 +542,12 @@ describe("no hard-coded colors in the shared parts (#2475 AC4)", () => {
     ]
     render(<MemoryRouter initialEntries={["/x"]}><SettingsLayout sections={sections} onBeforeSelect={() => false} /></MemoryRouter>)
     fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Beta" }))
+    expect(screen.getByText("alpha body")).toBeInTheDocument()
+    // The phone dropdown stays on the current section too (#3456).
+    const picker = screen.getByRole("combobox", { name: "Section" })
+    fireEvent.click(picker)
+    fireEvent.click(screen.getByRole("option", { name: "Beta" }))
+    expect(picker).toHaveTextContent("Alpha")
     expect(screen.getByText("alpha body")).toBeInTheDocument()
   })
 });

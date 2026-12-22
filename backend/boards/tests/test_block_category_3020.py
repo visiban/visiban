@@ -92,8 +92,10 @@ class BlockCategoryWriteTests(_CategoryBase):
         self.assertIn("block_category_changed", str(resp.data))
 
     def test_repeating_the_current_category_writes_nothing(self):
-        self._block()
-        self._set("external")
+        resp = self._block()
+        self.assertEqual(resp.status_code, 200)
+        resp = self._set("external")
+        self.assertEqual(resp.status_code, 200)
         version = Card.objects.get(pk=self.card.pk).version
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
@@ -104,10 +106,12 @@ class BlockCategoryWriteTests(_CategoryBase):
         self.broadcast.assert_not_called()
 
     def test_change_broadcasts_card_updated_only_after_commit(self):
-        self._block()
+        resp = self._block()
+        self.assertEqual(resp.status_code, 200)
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            self._set("external")
+            resp = self._set("external")
+            self.assertEqual(resp.status_code, 200)
             self.broadcast.assert_not_called()
         for cb in callbacks:
             cb()

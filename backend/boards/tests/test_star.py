@@ -39,7 +39,8 @@ class BoardStarTests(TestCase):
 
     def test_star_is_per_user(self):
         BoardMembership.objects.create(board=self.board, user=self.other, role=BoardMembership.Role.MEMBER)
-        self.client.post(f"/api/v1/boards/{self.board.id}/star/")
+        res = self.client.post(f"/api/v1/boards/{self.board.id}/star/")
+        self.assertEqual(res.status_code, 200)
         self.assertFalse(BoardFavorite.objects.filter(user=self.other, board=self.board).exists())
 
     # --- unstar ---

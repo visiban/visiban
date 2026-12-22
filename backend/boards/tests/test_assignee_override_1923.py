@@ -420,7 +420,8 @@ class BoardSettingChangeTests(_Fixture, TestCase):
         })
 
     def test_unchanged_or_unrelated_save_records_nothing(self):
-        self._patch_board(self.admin, {"allow_assignee_override": True, "name": "Renamed"})
+        res = self._patch_board(self.admin, {"allow_assignee_override": True, "name": "Renamed"})
+        self.assertEqual(res.status_code, 200, res.content)
         self.assertFalse(BoardSettingChange.objects.exists())
 
     def test_member_cannot_flip_the_switch(self):

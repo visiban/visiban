@@ -256,16 +256,19 @@ class RoleBeforeValidationCardCreateTests(TestCase):
         member = self._client(self.users[BoardMembership.Role.MEMBER])
         from boards.tests.query_budget import warm_maintenance_state
         warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
-        member.post(self.url, body, format="json")  # warm caches
+        res = member.post(self.url, body, format="json")  # warm caches
+        self.assertEqual(res.status_code, 201)
         with CaptureQueriesContext(connection) as with_check:
-            member.post(self.url, body, format="json")
+            res = member.post(self.url, body, format="json")
+            self.assertEqual(res.status_code, 201)
         from boards.services import cards as card_services
         from unittest import mock
 
         # Same request with the early check stubbed out: the counts must match.
         with mock.patch.object(card_services, "require_mutation_role", return_value=None):
             with CaptureQueriesContext(connection) as without_check:
-                member.post(self.url, body, format="json")
+                res = member.post(self.url, body, format="json")
+                self.assertEqual(res.status_code, 201)
         self.assertEqual(len(with_check), len(without_check))
 
 
@@ -346,10 +349,13 @@ class RoleBeforeValidationCardMoveTests(TestCase):
         member = self._client(self.users[BoardMembership.Role.MEMBER])
         from boards.tests.query_budget import warm_maintenance_state
         warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
-        member.post(self.url, self._valid(self.done), format="json")  # warm caches
+        res = member.post(self.url, self._valid(self.done), format="json")  # warm caches
+        self.assertEqual(res.status_code, 200)
         with CaptureQueriesContext(connection) as with_check:
-            member.post(self.url, self._valid(self.column), format="json")
+            res = member.post(self.url, self._valid(self.column), format="json")
+            self.assertEqual(res.status_code, 200)
         with mock.patch.object(card_services, "require_mutation_role", return_value=None):
             with CaptureQueriesContext(connection) as without_check:
-                member.post(self.url, self._valid(self.done), format="json")
+                res = member.post(self.url, self._valid(self.done), format="json")
+                self.assertEqual(res.status_code, 200)
         self.assertEqual(len(with_check), len(without_check))

@@ -353,6 +353,8 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
   },
   "truncated": false,
   "total_count": 2,
+  "closed_limit": null,
+  "closed_truncated": false,
   "available_milestones": ["v2.0", "v2.1"]
 }
 ```
@@ -435,6 +437,8 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
   },
   "truncated": false,
   "total_count": 3,
+  "closed_limit": null,
+  "closed_truncated": false,
   "available_milestones": ["v2.0"]
 }
 ```
@@ -467,7 +471,9 @@ Detection is automatic; there is no configuration and no per-release maintenance
 
 1. Among milestones that are **not closed** and have **at least one open issue**, the one whose
    due date is nearest — the next upcoming due date, or, if every candidate is already past, the
-   most recent past one (an overdue milestone is still the one in progress).
+   most recent past one (an overdue milestone is still the one in progress). "Past" is judged against
+   today in [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone) (UTC by
+   default; *since 1.3*, #3419).
 2. Only when **no** candidate carries a due date *and* `column_dim=pipeline`: the milestone with
    the most issues sitting in Doing/Review.
 3. Otherwise no lane is marked.

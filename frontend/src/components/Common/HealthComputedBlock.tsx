@@ -4,6 +4,7 @@ import {
   healthComputedLabel, healthCountsLine, healthRecomputeErrorMessage, type HealthAutoInfo,
 } from "../../utils/healthStatus";
 import { formatDateTimeUser, formatRelativeTime, type UserDatePrefs } from "../../utils/date";
+import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import HealthStatusShape from "./HealthStatusShape";
 
 /**
@@ -15,6 +16,7 @@ export function HealthComputedTime({ computedAt, prefs, prefix = "Computed" }: {
   prefs?: UserDatePrefs | null;
   prefix?: string;
 }) {
+  useSharedMinuteClock(); // the board no longer re-renders on a ping, so the age ticks here (#3375)
   const rel = computedAt ? formatRelativeTime(computedAt) : "";
   if (!computedAt || !rel) return <>Never computed</>;
   return (

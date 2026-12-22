@@ -239,7 +239,8 @@ class TrelloImportConfirmTests(TrelloImportBase):
         # membership notice for a matched member (#2122) is pinned in
         # TrelloImportMemberMatchingTests.
         User.objects.create_user(username="ada", password="x")
-        self.confirm({"add_matched_members": True})
+        res = self.confirm({"add_matched_members": True})
+        self.assertEqual(res.status_code, 201)
         self.assertEqual(Notification.objects.count(), 0)
         self.assertEqual(CardMovement.objects.count(), 0)
 
@@ -409,7 +410,8 @@ class TrelloImportAddedMemberNoticeTests2122(TrelloImportBase):
 
     def test_no_notice_without_the_opt_in(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.confirm()
+            res = self.confirm()
+            self.assertEqual(res.status_code, 201)
         self.assertFalse(Notification.objects.exists())
 
     def test_importer_matching_themself_is_not_notified(self):

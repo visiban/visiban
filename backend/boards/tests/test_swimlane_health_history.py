@@ -164,7 +164,8 @@ class LaneHealthHistoryTests(_Base):
 
     def test_confirm_broadcasts_swimlane_updated_with_the_new_fields(self):
         with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
-            self._post({"status": "at_risk", "note": "n"})
+            resp = self._post({"status": "at_risk", "note": "n"})
+            self.assertEqual(resp.status_code, 200)
         lane_frames = [f for f in frames if f["event"] == "swimlane.updated"]
         self.assertEqual(len(lane_frames), 1)
         data = lane_frames[0]["data"]

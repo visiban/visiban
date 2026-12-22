@@ -43,7 +43,7 @@ To close the drawer, press `Escape`, press `[` again, click the X, or click outs
 
 ### Downstream boards
 
-*(New in 1.3, #2643.)* When cards on one board have [child cards](card-links.md) on another, the parent's board is **upstream** and the child's board is **downstream**. Visiban works this out from the card links each time; there is nothing to set up and no folder to maintain.
+*(New in 1.3, #2643.)* When cards on one board have [child cards](child-cards.md) on another, the parent's board is **upstream** and the child's board is **downstream**. Visiban works this out from the card links each time; there is nothing to set up and no folder to maintain.
 
 - A board that feeds other boards gets a small toggle after its name with an arrow icon and the number of boards it feeds. Select it to list them under the board, with the caption "Feeds N boards, from card links". The list starts closed, and this browser remembers which lists you opened.
 - Each downstream board shows its home group (or **Personal**) when that differs from the upstream board's group. Only direct downstream boards are listed: in a chain A, B, C, B is under A and C is under B.

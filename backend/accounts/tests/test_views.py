@@ -23,9 +23,11 @@ class CurrentUserViewTests(TestCase):
         self.assertEqual(r.json()["first_name"], "Alice")
 
     def test_patch_invalid_returns_400(self):
-        # Sending a read-only field with an empty username triggers validation error
         r = self.client.patch("/api/v1/auth/me/", {"username": ""})
-        self.assertIn(r.status_code, [status.HTTP_400_BAD_REQUEST, status.HTTP_200_OK])
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", r.json())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "alice")
 
     def test_unauthenticated_returns_401(self):
         self.client.force_authenticate(user=None)

@@ -464,12 +464,15 @@ class ComputedValueBroadcastTests(ComputedValueTestBase):
         self.assertEqual(self.events(), ["computed_value.created"])
         self.assertEqual(self.broadcast.call_args.args[2]["id"], created["id"])
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"{self.base}{created['id']}/", {"label": "Seats"}, format="json")
+            resp = self.client.patch(f"{self.base}{created['id']}/", {"label": "Seats"}, format="json")
+            self.assertEqual(resp.status_code, 200)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(self.base + "reorder/", {"order": [created["id"]]}, format="json")
+            resp = self.client.post(self.base + "reorder/", {"order": [created["id"]]}, format="json")
+            self.assertEqual(resp.status_code, 200)
         self.assertEqual(self.broadcast.call_args.args[2]["computed_values"][0]["id"], created["id"])
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.delete(f"{self.base}{created['id']}/")
+            resp = self.client.delete(f"{self.base}{created['id']}/")
+            self.assertEqual(resp.status_code, 204)
         self.assertEqual(self.events(), [
             "computed_value.created", "computed_value.updated",
             "computed_value.reordered", "computed_value.deleted",
@@ -478,14 +481,16 @@ class ComputedValueBroadcastTests(ComputedValueTestBase):
 
     def test_nothing_is_sent_before_commit(self):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            self.client.post(self.base, {"aggregate": "count"}, format="json")
+            resp = self.client.post(self.base, {"aggregate": "count"}, format="json")
+            self.assertEqual(resp.status_code, 201)
         self.assertEqual(self.broadcast.call_count, 0)
         self.assertTrue(callbacks)
 
     def test_rejected_write_sends_nothing(self):
         self.client.force_authenticate(self.member)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(self.base, {"aggregate": "count"}, format="json")
+            resp = self.client.post(self.base, {"aggregate": "count"}, format="json")
+            self.assertEqual(resp.status_code, 403)
         self.assertEqual(self.broadcast.call_count, 0)
 
 

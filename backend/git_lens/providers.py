@@ -28,6 +28,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
+from boards.card_signals import signal_today
 from visiban import tls_trust
 from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
 
@@ -418,7 +419,8 @@ def _current_milestone(issues: list[NormalizedIssue], column_dim: str) -> str | 
 
     dated = [(meta[m][1], m) for m in candidates if meta[m][1]]
     if dated:
-        today = timezone.now().date().isoformat()
+        # Milestone due dates are plain dates: compare on the instance's day (#2312).
+        today = signal_today().isoformat()
         upcoming = sorted((d, m) for d, m in dated if d >= today)
         if upcoming:
             return upcoming[0][1]

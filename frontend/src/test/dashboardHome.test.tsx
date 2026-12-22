@@ -22,7 +22,7 @@ vi.mock('../api/boards', () => ({
   getDefaultChildBoardOptions: vi.fn().mockResolvedValue({ boards: [] }),
   getBoardDeleteImpact: vi.fn().mockResolvedValue({ child_cards: 0, parent_boards: [], hidden_parent_boards: false, parent_cards: 0 }),
   listSampleBoards: vi.fn().mockResolvedValue([]),
-  listBoards: vi.fn(),
+  listAllBoards: vi.fn(),
   createBoard: vi.fn(),
   deleteBoard: vi.fn(),
   importBoard: vi.fn(),
@@ -43,10 +43,10 @@ vi.mock('../api/notifications', () => ({
 // getSiteConfig: ImportBoardModal reads the server's import limit (#3166).
 vi.mock('../api/auth', () => ({ getVersion: vi.fn().mockResolvedValue('0.3.0'), getSiteConfig: vi.fn().mockResolvedValue({}) }))
 
-import { getBoardAttentionCounts, listBoards, starBoard, unstarBoard } from '../api/boards'
+import { getBoardAttentionCounts, listAllBoards, starBoard, unstarBoard } from '../api/boards'
 import { listAllGroups } from '../api/groups'
 
-const mockListBoards = listBoards as ReturnType<typeof vi.fn>
+const mockListBoards = listAllBoards as ReturnType<typeof vi.fn>
 const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockStar = starBoard as ReturnType<typeof vi.fn>
 const mockUnstar = unstarBoard as ReturnType<typeof vi.fn>
@@ -145,6 +145,14 @@ describe('Home status page (#2474)', () => {
     expect(manualRow).not.toHaveTextContent('9 stale')
     expect(screen.queryByText(/no data/)).not.toBeInTheDocument()
     expect(mockCounts).toHaveBeenCalledWith([1, 2])
+  })
+
+  it('asks for counts in batches of 200 so every listed board is covered (#3362)', async () => {
+    mockListBoards.mockResolvedValue(Array.from({ length: 201 }, (_, i) => mk(i + 1)))
+    renderHome()
+    await waitFor(() => expect(mockCounts).toHaveBeenCalledTimes(2))
+    expect(mockCounts.mock.calls[0][0]).toHaveLength(200)
+    expect(mockCounts.mock.calls[1][0]).toEqual([201])
   })
 
   it('shows a placeholder in each signal slot until the counts arrive, then one freshness line', async () => {

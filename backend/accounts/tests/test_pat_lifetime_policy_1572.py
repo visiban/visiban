@@ -242,7 +242,8 @@ class AdminPolicySettingsTests(TestCase):
 
     def test_resubmitting_the_same_value_records_nothing(self):
         set_policy(max_days=90)
-        self.patch({"pat_max_lifetime_days": 90})
+        res = self.patch({"pat_max_lifetime_days": 90})
+        self.assertEqual(res.status_code, 200)
         self.assertFalse(AdminActionLog.objects.exists())
 
 

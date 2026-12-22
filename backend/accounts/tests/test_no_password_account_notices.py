@@ -324,12 +324,14 @@ class AccountWithPasswordGetsNoNewNoticeTests(TestCase):
                 client.force_login(self.user)
                 reauthenticate(client, PASSWORD)
                 with self.captureOnCommitCallbacks(execute=True):
-                    client.post("/accounts/email/", {"email": NEW, "action_add": ""})
+                    resp = client.post("/accounts/email/", {"email": NEW, "action_add": ""})
+                    self.assertEqual(resp.status_code, 302)
                 row = EmailAddress.objects.get(user=self.user, email=NEW)
                 with self.captureOnCommitCallbacks(execute=True):
-                    APIClient().post(
+                    resp = APIClient().post(
                         VERIFY_EMAIL_URL, {"key": EmailConfirmationHMAC(row).key}, format="json"
                     )
+                    self.assertEqual(resp.status_code, 200)
                 self.assertEqual(_added_notices(), [])
 
     def test_receivers_add_no_query_for_an_account_with_a_password(self):

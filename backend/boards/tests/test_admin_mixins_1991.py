@@ -59,7 +59,8 @@ class ContainerChangedAdminMixinTests(TestCase):
         # delete_view runs in transaction.atomic(), so the log entry written
         # before the failed delete rolls back with it.
         with self._fail("delete_model"):
-            self.client.post(self.delete_url, {"post": "yes"})
+            res = self.client.post(self.delete_url, {"post": "yes"})
+            self.assertEqual(res.status_code, 302)
         self.assertFalse(LogEntry.objects.filter(action_flag=DELETION).exists())
 
     # -- response_action (bulk) ---------------------------------------------
