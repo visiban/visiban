@@ -758,9 +758,9 @@ export default function InviteLinkPanel({
               {pending && revokeControls(link)}
             </div>
           )}
-          {revokeError?.id === link.id && revokeError.message === ALREADY_USED_REVOKE_ERROR && (
-            <p className="text-xs text-danger mt-1">{revokeError.message}</p>
-          )}
+          <p role="alert" className={revokeError?.id === link.id && revokeError.message === ALREADY_USED_REVOKE_ERROR ? "text-xs text-danger mt-1" : "sr-only"}>
+            {revokeError?.id === link.id && revokeError.message === ALREADY_USED_REVOKE_ERROR ? revokeError.message : ""}
+          </p>
           {meta && <p className="text-xs text-fg-muted">{meta}</p>}
         </li>
       );

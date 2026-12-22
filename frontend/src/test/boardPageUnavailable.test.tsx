@@ -123,6 +123,11 @@ describe('BoardPage unavailable state (#2041)', () => {
     vi.clearAllMocks()
   })
 
+  it('names the tab after the loaded board (#3382)', () => {
+    renderBoardPage({ board: fakeBoard })
+    expect(document.title).toBe('Sprint Board – Visiban')
+  })
+
   it('shows the unavailable page instead of redirecting when the board is gone', () => {
     renderBoardPage({ unavailable: true })
     const heading = screen.getByRole('heading', { level: 2, name: "This board isn't available" })

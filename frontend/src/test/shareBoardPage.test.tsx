@@ -68,6 +68,12 @@ describe('ShareBoardPage — valid token', () => {
     mockGetPublicBoard.mockResolvedValue(fakeBoard)
   })
 
+  it('names the tab after the loaded board (#3382)', async () => {
+    renderSharePage()
+    await screen.findByTestId('share-board-page')
+    expect(document.title).toBe('My Shared Board – Visiban')
+  })
+
   it('renders the share board page with the board name', async () => {
     renderSharePage()
     await waitFor(() => expect(screen.getByTestId('share-board-page')).toBeInTheDocument())
@@ -195,6 +201,7 @@ describe('ShareBoardPage — expired/invalid token', () => {
   it('renders the expired page on 404', async () => {
     renderSharePage('revoked-token')
     await waitFor(() => expect(screen.getByTestId('share-expired-page')).toBeInTheDocument())
+    expect(document.title).toBe('Shared board – Visiban')
   })
 
   it('shows the correct heading on the expired page', async () => {

@@ -2811,6 +2811,12 @@ describe('GroupDetail — navigation (#1374)', () => {
     }
   })
 
+  it('names the tab after the loaded group (#3382)', async () => {
+    renderGroupDetail()
+    await screen.findByText('New board')
+    expect(document.title).toBe('Engineering – Visiban')
+  })
+
   it.each([404, 403])('shows the unavailable page instead of redirecting when the group fails to load with %i (#2041)', async (status) => {
     mockGetGroup.mockRejectedValue({ response: { status } })
     mockGetGroupMembers.mockRejectedValue({ response: { status } })
