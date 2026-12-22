@@ -73,6 +73,18 @@ describe('Import dialog, group mode (#2972)', () => {
     expect(onImport).not.toHaveBeenCalled()
   })
 
+  it('holds still from the click on, while the file is still being read', async () => {
+    const { onCancel } = open()
+    choose(json(BUNDLE))
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    const button = screen.getByRole('button', { name: 'Importing...' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).not.toBeDisabled() // focus stays in the dialog
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onCancel).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument())
+  })
+
   it('drops the submit when another file is chosen while the first is being read', async () => {
     const { onImport, onImportGroup } = open()
     choose(json(BUNDLE))
@@ -164,6 +176,7 @@ describe('Import dialog, group mode (#2972)', () => {
     ['a 502', refusal(502), "Couldn't confirm the import. The group may have been created, so check your groups before trying again.", false],
     ['no answer', {}, "Couldn't confirm the import. The group may have been created, so check your groups before trying again.", false],
     ['a rate limit', refusal(429, 'throttled', 'x', { 'retry-after': '60' }), "You've reached the hourly import limit. Try again in 1 minute.", false],
+    ['a rate limit with an HTTP-date header', refusal(429, 'throttled', 'x', { 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' }), "You've reached the hourly import limit. Try again in a little while.", false],
     ['a rate limit without a header', refusal(429, 'throttled', 'x'), "You've reached the hourly import limit. Try again in a little while.", false],
   ])('explains %s', async (_case, failure, copy, nothingImported) => {
     const { onImportGroup } = await openWithBundle()

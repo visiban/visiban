@@ -15,6 +15,17 @@ function band(value: string, props: { definition?: FieldDefinitionShape; hideNam
 
 afterEach(() => cleanup())
 
+describe('a marked band value (#2217)', () => {
+  it('is always a focus/tap reveal, even when not clipped and not single-line', () => {
+    const marked = def({ field_type: 'number', threshold_direction: 'above', threshold_warn: 10, threshold_alert: null } as Partial<FieldDefinitionShape>)
+    band('50', { definition: marked, singleLine: false, full: false })
+    expect(screen.getByTestId('band-field')).toHaveAttribute('tabindex', '0')
+    cleanup()
+    band('5', { definition: marked, singleLine: false, full: false })
+    expect(screen.queryByTestId('band-field')).not.toBeInTheDocument()
+  })
+})
+
 describe('Band field reveal (#2943)', () => {
   it('a value that is not clipped adds no tab stop and keeps its title', () => {
     band('Jo')

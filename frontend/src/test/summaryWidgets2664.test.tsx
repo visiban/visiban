@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SummaryView from "../components/Board/SummaryView";
@@ -225,6 +225,14 @@ describe("Threshold marks in a Summary widget (#2221)", () => {
     expect(cells[0].querySelector("[data-threshold-level]")).toHaveClass("font-semibold", "text-fg");
     expect(cells[0].querySelector("[title]")).toHaveAttribute("title", "120 (Alert: at or above 100)");
     expect(cells[0].innerHTML).not.toMatch(/(text|bg|border)-(danger|warning)/);
+  });
+
+  it("says what a marked cell means in the meta line, only for a lowest or a highest", () => {
+    table({ board: markBoard, definition: def(1, { aggregate: "max" }), result });
+    expect(screen.getByText(/Marked cells are past a warn or alert threshold\./)).toBeInTheDocument();
+    cleanup();
+    table({ board: markBoard, definition: def(1, { aggregate: "sum" }), result });
+    expect(screen.queryByText(/Marked cells are past/)).not.toBeInTheDocument();
   });
 
   it("marks a lowest too, and leaves an uncrossed one alone", () => {

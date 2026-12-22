@@ -139,7 +139,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     const hiddenName = !!hideName && definition.field_type !== "checkbox";
     // #2954: the phone band (`full`: wraps, never clips) has nothing to reveal but a hidden field name, which
     // only a title named, and a title does not reach touch. #2217: a mark is the same case, its words are nowhere on screen.
-    const revealPath = band && ((!!singleLine && !wrapFull) || (wrapFull && (hiddenName || marked)));
+    const revealPath = band && (marked || (!!singleLine && !wrapFull) || (wrapFull && hiddenName));
     const pair = (
       <>
         {adminOnly && <AdminOnlyFieldGlyph />}

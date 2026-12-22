@@ -36,7 +36,10 @@ export function errorStatus(err: unknown): number | undefined {
 /** Null when the header is missing, which it is cross-origin: it is not exposed by CORS. */
 function retryAfter(err: AxiosLikeError): number | null {
   const header = err.response?.headers?.["retry-after"];
-  return header === undefined || header === null || header === "" ? null : Number(header);
+  if (header === undefined || header === null || header === "") return null;
+  // An HTTP-date Retry-After is NaN here: fall back to "a little while".
+  const seconds = Number(header);
+  return Number.isFinite(seconds) ? seconds : null;
 }
 
 interface ErrorBody {

@@ -38,7 +38,9 @@ function saveBlob(blob: Blob, filename: string) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  // Revoked late: Safari and Firefox can drop the download if the URL goes at once.
+  // eslint-disable-next-line no-restricted-syntax -- must outlive the modal, which closes right after the download starts; it touches no React state
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Why this group cannot be exported at all, so the dialog offers only Close; null when it can. */

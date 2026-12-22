@@ -126,7 +126,7 @@ export default function BandFieldReveal({ content, staticClip, always, className
     <>
       <span
         ref={ref}
-        className={`${className} ${reveal ? "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+        className={`${className} ${reveal ? "rounded max-sm:min-h-11 max-sm:items-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
         title={reveal ? undefined : content}
         data-testid="band-field"
         tabIndex={reveal ? 0 : undefined}

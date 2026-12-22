@@ -29,6 +29,14 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Pr
   const id = useId();
   const error = thresholdDraftError(isDate, draft);
   const off = draft.direction === "";
+  // Mark only the input that is wrong: a side that does not parse, else (an order
+  // or an empty pair) the alert side, or the warn side when neither is set.
+  const warnUnparsed = draft.warn.trim() !== "" && thresholdDraftError(isDate, { ...draft, alert: "" }) !== null;
+  const alertUnparsed = draft.alert.trim() !== "" && thresholdDraftError(isDate, { ...draft, warn: "" }) !== null;
+  const bothSet = draft.warn.trim() !== "" && draft.alert.trim() !== "";
+  const neither = draft.warn.trim() === "" && draft.alert.trim() === "";
+  const warnBad = !!error && (warnUnparsed || (!alertUnparsed && neither));
+  const alertBad = !!error && (alertUnparsed || (!warnUnparsed && bothSet));
   const inputClasses =
     "bg-surface border rounded px-3 py-1.5 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 w-full disabled:opacity-50";
   const okInput = "border-line focus:ring-primary-emphasis focus:border-transparent";
@@ -41,7 +49,7 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Pr
       <legend className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Thresholds</legend>
       <div role="radiogroup" aria-label="Mark values" className="flex flex-wrap gap-3 mb-2">
         {directions(isDate).map((d) => (
-          <label key={d.value || "off"} className="inline-flex items-center gap-1.5 text-sm text-fg-secondary">
+          <label key={d.value || "off"} className="inline-flex items-center gap-1.5 text-sm text-fg-secondary max-sm:min-h-11">
             <input
               type="radio"
               className="accent-primary"
@@ -54,7 +62,7 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Pr
           </label>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-fg-secondary">Warn at{unitSuffix}</span>
           <input
@@ -65,9 +73,9 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Pr
             disabled={off}
             onChange={(e) => onChange({ ...draft, warn: e.target.value })}
             placeholder={unit}
-            aria-invalid={error ? true : undefined}
+            aria-invalid={warnBad ? true : undefined}
             aria-describedby={`${id}-help`}
-            className={`${inputClasses} ${error ? badInput : okInput}`}
+            className={`${inputClasses} ${warnBad ? badInput : okInput}`}
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -80,14 +88,14 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Pr
             disabled={off}
             onChange={(e) => onChange({ ...draft, alert: e.target.value })}
             placeholder={unit}
-            aria-invalid={error ? true : undefined}
+            aria-invalid={alertBad ? true : undefined}
             aria-describedby={`${id}-help`}
-            className={`${inputClasses} ${error ? badInput : okInput}`}
+            className={`${inputClasses} ${alertBad ? badInput : okInput}`}
           />
         </label>
       </div>
       {/* Reserved slot (§ Inline status messages): the legend by default, the error when invalid. */}
-      <p id={`${id}-help`} className="text-xs min-h-4 mt-1">
+      <p id={`${id}-help`} className="text-xs min-h-8 mt-1">
         {error ? (
           <span role="alert" className="text-danger">{error}</span>
         ) : (

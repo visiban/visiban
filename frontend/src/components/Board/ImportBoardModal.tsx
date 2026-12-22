@@ -190,6 +190,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   const [maxBytes, setMaxBytes] = useState(DEFAULT_IMPORT_MAX_BYTES);
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // True while a JSON file is read to learn whether it is a group export (#2972).
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<BundleMessage | null>(null);
   // Group mode (#2972): set once the chosen file turns out to be a group export.
   const [bundle, setBundle] = useState<BundleInfo | null>(null);
@@ -354,7 +356,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   };
 
   const selectSample = async (sample: SampleBoardSummary) => {
-    if (importingGroup) return; // it would replace the file being imported
+    if (holding) return; // it would replace the file being imported
     abortSampleLoad();
     const ctrl = new AbortController();
     sampleAbort.current = ctrl;
@@ -443,7 +445,12 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     try {
       if (format === "JSON" && !source) {
         const readId = readSeq.current;
-        group = (await (fileRead.current ?? startRead(file))).bundle;
+        setReading(true);
+        try {
+          group = (await (fileRead.current ?? startRead(file))).bundle;
+        } finally {
+          if (mounted.current) setReading(false);
+        }
         // Closed, or another file chosen, while the file was being read.
         if (!mounted.current || readSeq.current !== readId) return;
       }
@@ -499,6 +506,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   const format = file ? detectFormat(file) : null;
   // A group import cannot be called back once it is sent, so the dialog holds still until it answers.
   const importingGroup = submitting && bundle !== null;
+  // Between Import and the file read answering, it may still turn out to be a group, so hold still too.
+  const holding = importingGroup || reading;
   // A .zip carries a JSON export, so it takes the JSON options (#2897).
   // A group export is always imported whole (#2972).
   const showInclude = bundle === null && (format === "JSON" || format === "CSV" || format === "ZIP");
@@ -562,7 +571,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     <ModalWrapper
       open={true}
       onClose={onCancel}
-      dismissable={!importingGroup}
+      dismissable={!holding}
       title={bundle ? "Import Group" : "Import Board"}
       subtitle={bundle
         ? "Creates a new group with every board in the file."
@@ -585,6 +594,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               onSelect={(sample) => void selectSample(sample)}
               onRetryList={loadList}
               focusRequest={focusRequest}
+              disabled={holding}
             />
           )}
 
@@ -622,7 +632,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               id={fileButtonId}
               aria-labelledby={`${fileLabelId} ${fileButtonId}`}
               className="block w-full border border-dashed border-line-strong rounded-lg p-4 text-center cursor-pointer hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed"
-              disabled={importingGroup}
+              disabled={holding}
               onClick={() => fileRef.current?.click()}
             >
               {file ? (
@@ -644,7 +654,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               type="file"
               accept=".json,.csv,.zip"
               onChange={handleFileChange}
-              disabled={importingGroup}
+              disabled={holding}
               className="hidden"
             />
           </div>}
@@ -689,8 +699,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               value={name}
               // Not native `disabled`: Enter in this field starts the import, and a
               // disabled field would drop focus out of the dialog.
-              readOnly={importingGroup}
-              aria-disabled={importingGroup || undefined}
+              readOnly={holding}
+              aria-disabled={holding || undefined}
               aria-invalid={nameError !== null || undefined}
               aria-describedby={nameErrorId}
               onChange={(e) => { setName(e.target.value); setNameError(null); }}
@@ -871,8 +881,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
         {/* Footer */}
         <div className="px-6 py-4 border-t border-line flex flex-wrap items-center justify-end gap-3">
           <button
-            onClick={() => { if (!importingGroup) onCancel(); }}
-            aria-disabled={importingGroup || undefined}
+            onClick={() => { if (!holding) onCancel(); }}
+            aria-disabled={holding || undefined}
             className="text-fg-secondary text-sm hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
           >
             Cancel
@@ -880,8 +890,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
           <button
             onClick={handleSubmit}
             // A group import keeps the button focusable while it works; handleSubmit ignores a second press.
-            disabled={!file || (submitting && !bundle)}
-            aria-disabled={importingGroup || undefined}
+            disabled={!file || (submitting && !bundle && !reading)}
+            aria-disabled={holding || undefined}
             aria-describedby={
               showInclude && !submitting ? (showDates ? "import-summary import-dates-hint" : "import-summary") : undefined
             }

@@ -146,7 +146,9 @@ describe('GroupExportModal export (#2972)', () => {
     resolve({ data: new Blob(['{}']), headers: { 'content-disposition': 'attachment; filename="delivery-group-20261221-1930.json"' } })
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(clicked).toEqual([{ href: 'blob:group', download: 'delivery-group-20261221-1930.json' }])
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:group')
+    // Revoked late, so Safari and Firefox do not drop the download.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:group'), { timeout: 3000 })
     expect(screen.getByText('Group exported')).toBeInTheDocument()
     // The visible toast and its announcement.
     expect(screen.getAllByText(/Check your downloads for delivery-group-20261221-1930\.json\./).length).toBeGreaterThan(0)

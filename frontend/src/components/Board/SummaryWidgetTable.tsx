@@ -113,7 +113,10 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
       <h3 id={titleId} className="text-sm font-semibold text-fg break-words">
         {def.label}{suffix && <span className="ml-1.5 font-normal text-fg-tertiary">{suffix}</span>}
       </h3>
-      <p className="text-xs text-fg-muted mt-1 break-words">{summaryWidgetMeta(def, fields)}</p>
+      <p className="text-xs text-fg-muted mt-1 break-words">
+        {summaryWidgetMeta(def, fields)}
+        {marks && field && field.threshold_direction && " Marked cells are past a warn or alert threshold."}
+      </p>
       {notShown ? (
         <p className="mt-3 text-sm text-fg-muted">Not shown while the board filter is on: this board has too many cards to count only the shown ones.</p>
       ) : groupingGone ? (
