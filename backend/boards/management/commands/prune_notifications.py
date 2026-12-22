@@ -11,7 +11,8 @@ Usage::
 
     python manage.py prune_notifications
     python manage.py prune_notifications --days 180 --dry-run
-    # Add to cron: 30 3 * * * docker compose run --rm backend python manage.py prune_notifications
+    # Production Compose, add to cron (one line):
+    # 30 3 * * * cd /path/to/visiban && docker compose -f docker-compose.prod.yml run --rm backend python manage.py prune_notifications
 
 Why there is a minimum window: notification rows double as the de-duplication
 record for the scheduled scans. ``notify_due_soon`` looks back up to

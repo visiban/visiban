@@ -364,10 +364,13 @@ docs_patch_slug() {
   if grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]*$' <<<"$1"; then printf 'v%s' "${1%.*}"; fi
 }
 
-# pin_docs_snapshot <snapshot-dir> <tag> — the same install pins the docs/ seds
-# above write, applied to an archived docs version's snapshot (#2019). A patch
-# release does not cut a version, but `/` and `/vX.Y/` are built from the
-# vX.Y snapshot, so its installation and Kubernetes pages must name the patch.
+# pin_docs_snapshot <snapshot-dir> <tag> — re-pins the release tag in an archived
+# docs version's snapshot (#2019). A patch release does not cut a version, but
+# `/` and `/vX.Y/` are built from the vX.Y snapshot, so its install pins must
+# name the patch: APP_VERSION on the installation page (also re-pinned in docs/
+# on every release), and the `--set ...image.tag=` pins that Kubernetes pages up
+# to v1.2 carry. docs/getting-started/kubernetes.md no longer has those (#3387),
+# so on a snapshot of the newer page the image.tag seds change nothing.
 # Prints each file it rewrote, for `git add`.
 pin_docs_snapshot() {
   local dir="$1/getting-started" f

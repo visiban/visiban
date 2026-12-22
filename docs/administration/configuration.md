@@ -162,7 +162,7 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 
 ```nginx
 location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
-    proxy_pass         http://backend-analytics:8000;   # Helm: http://<release>-visiban-backend:8001
+    proxy_pass         http://backend-analytics:8000;   # Helm: http://<fullname>-backend:8001 (visiban-backend for release visiban, my-release-visiban-backend for my-release)
     proxy_set_header   Host              $host;
     proxy_set_header   X-Real-IP         $remote_addr;
     proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;

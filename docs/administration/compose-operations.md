@@ -36,16 +36,21 @@ db-1 | DETAIL: The data directory was initialized by PostgreSQL version 16, whic
       sleep 1
     done
     docker exec visiban-pg-dump pg_dump -U visiban visiban > backup.sql
-    docker stop visiban-pg-dump
-    docker rm visiban-pg-dump
     ```
 
-    Replace `16` with your old major and the volume name with yours. If the container exits or the `until` loop never finishes (stop it with Ctrl+C), check `docker logs visiban-pg-dump`, then remove the container with `docker rm -f visiban-pg-dump` before you retry.
+    Replace `16` with your old major and the volume name with yours. If the container exits, the `until` loop never finishes (stop it with Ctrl+C), or the dump fails, check `docker logs visiban-pg-dump`, then remove the container with `docker rm -f visiban-pg-dump` before you retry.
 
 3. Verify the dump before you delete anything:
 
     ```bash
     tail -n 5 backup.sql            # must include "PostgreSQL database dump complete"
+    ```
+
+    Only if it does, stop and remove the temporary container. Step 4 can't delete the volume while the container exists:
+
+    ```bash
+    docker stop visiban-pg-dump
+    docker rm visiban-pg-dump
     ```
 
 !!! danger "Destructive: `down -v` deletes all local database data"
@@ -83,7 +88,7 @@ ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP
 Then recreate the backend so it reads the new `.env` (a `restart` does not):
 
 ```bash
-docker compose up -d backend
+docker compose up -d
 ```
 
 <a id="compose-project-names"></a>

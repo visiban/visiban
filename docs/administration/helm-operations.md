@@ -292,7 +292,7 @@ The backend entry covers migrations too, because they run as an init container o
 
 ## Media persistence
 
-User-uploaded attachments are stored on a PersistentVolumeClaim (`<release>-visiban-media`, 5 Gi by default). The backend pod mounts it read-write; the frontend nginx pod mounts it read-only, for X-Accel-Redirect.
+User-uploaded attachments are stored on a PersistentVolumeClaim (`<fullname>-media`, 5 Gi by default; `visiban-media` for a release named `visiban`, `my-release-visiban-media` for `my-release`). The backend pod mounts it read-write; the frontend nginx pod mounts it read-only, for X-Accel-Redirect.
 
 ```yaml
 backend:
@@ -522,12 +522,16 @@ Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; 
 
 The bundled PostgreSQL does not upgrade major versions in place. To move from PostgreSQL 16 to a chart that bundles 17, migrate your data with a dump and restore. The user and database names below are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
 
-1. **Set the names once, and stop the writers:** scale the backend to zero, and suspend the scheduled-job CronJobs if you enabled them:
+1. **Set the names once, and stop the writers:** remove the backend HorizontalPodAutoscaler if you enabled it (it would scale the backend back up), scale the backend and the webhook dispatcher to zero, and suspend the scheduled-job CronJobs if you enabled them:
    ```bash
    NS=visiban
    RELEASE=visiban
    BACKEND=visiban-backend   # the backend Deployment (kubectl -n "$NS" get deploy)
+   DISPATCHER=visiban-webhook-dispatcher   # the webhook dispatcher Deployment, if enabled
+   kubectl -n "$NS" delete hpa "$BACKEND" --ignore-not-found
    kubectl -n "$NS" scale deployment/"$BACKEND" --replicas=0
+   # NotFound is fine if you don't run the dispatcher
+   kubectl -n "$NS" scale deployment/"$DISPATCHER" --replicas=0
    for cj in $(kubectl -n "$NS" get cronjob -o name); do
      kubectl -n "$NS" patch "$cj" -p '{"spec":{"suspend":true}}'
    done
@@ -555,15 +559,17 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
    kubectl -n "$NS" delete pvc "data-$RELEASE-postgresql-0"
    ```
 
-5. **Upgrade the Helm release with the backend still at zero.** This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
+5. **Upgrade the Helm release with the backend still at zero** and the autoscaler and webhook dispatcher off, whatever your values file says. Both keys were added in 1.3, and a 1.2 chart rejects them, so leave those two `--set` lines out there. This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
    ```bash
    helm upgrade "$RELEASE" oci://ghcr.io/visiban/charts/visiban --version <chart-version> --namespace "$NS" -f my-values.yaml \
      --set-string postgresql.auth.password="$PG_PASSWORD" \
-     --set backendReplicaCount=0
+     --set backendReplicaCount=0 \
+     --set backendAutoscaling.enabled=false \
+     --set webhooks.dispatcher.enabled=false
    kubectl -n "$NS" rollout status statefulset/"$RELEASE-postgresql" --timeout=180s
    ```
 
-6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without `backendReplicaCount=0`) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
+6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without the three overrides from step 5, so your values file applies again) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
    ```bash
    kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- dropdb -U visiban --force --if-exists visiban
    kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- createdb -U visiban visiban

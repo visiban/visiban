@@ -8,8 +8,9 @@
 # gitignored values.secret.yaml; see values.secret.yaml.example.
 #
 # Usage:
-#   helm upgrade --install visiban ./helm/visiban \
-#     -f helm/visiban/values-prod.yaml \
+#   curl -fsSLO https://gitlab.com/visiban/visiban/-/raw/<release-tag>/helm/visiban/values-prod.yaml
+#   helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
+#     -f values-prod.yaml \
 #     -f values.secret.yaml \
 #     --set backend.settings.allowedHosts=boards.example.com \
 #     --set backend.settings.corsAllowedOrigins=https://boards.example.com \
@@ -18,6 +19,11 @@
 #     --set ingress.host=boards.example.com \
 #     --set backend.email.fromAddress=noreply@example.com \
 #     --set backend.email.host=smtp.example.com
+#
+# <chart-version> is the chart's `version:`; <release-tag> is the Git tag of that
+# chart's `appVersion:` (v1.2.0 for 1.2.0). `helm show chart` prints both.
+# From a repository checkout, skip the curl and use ./helm/visiban (no --version)
+# and -f helm/visiban/values-prod.yaml.
 #
 # Then verify the install actually booted:
 #   helm test visiban
@@ -34,7 +40,7 @@ backend:
     forceInsecureCookies: false
     emailVerification: "mandatory"
     # /admin/ is loopback-only. Reach it with:
-    #   kubectl port-forward svc/<release>-visiban-backend 8000:8000
+    #   kubectl port-forward svc/<fullname>-backend 8000:8000
     # The backend answers 400 to Host: localhost; send `curl -H "Host: <your host>"`.
     # (A `localhost` allowedHosts entry fails the render unless
     # backend.settings.allowUnsafeHosts=true, #1360.)
