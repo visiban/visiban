@@ -365,11 +365,9 @@ describe('App', () => {
   })
 
   describe('signing in from a URL that matches no route (#1740)', () => {
-    let lastLocation: { url: string; key: string }
     function LocationProbe() {
       const loc = useLocation()
-      lastLocation = { url: loc.pathname + loc.search, key: loc.key }
-      return null
+      return <span data-testid="location" data-key={loc.key}>{loc.pathname + loc.search}</span>
     }
     function loginFrom(path: string) {
       const authState: { user: User | null } = { user: null }
@@ -413,7 +411,8 @@ describe('App', () => {
       })
       loginFrom('/boards/1?lsort=name')
       expect(await screen.findByTestId('board-view')).toBeInTheDocument()
-      expect(lastLocation).toEqual({ url: '/boards/1?lsort=name', key: 'default' })
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/boards\/1\?lsort=name$/)
+      expect(screen.getByTestId('location')).toHaveAttribute('data-key', 'default')
     })
 
     it('an already-signed-in visitor to /login goes to the dashboard', () => {

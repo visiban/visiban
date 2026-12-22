@@ -76,7 +76,7 @@ describe('linkedView (#2711)', () => {
   })
 
   it('is not a link after an edit, on a move inside the app, or for params that are not a view', () => {
-    expect(at('lsort=f:1', { key: 'k3', state: null })).toEqual(none)
+    expect(at('lsort=f:1', { key: 'k3' })).toEqual(none)
     expect(at('lsort=f:1', {})).toEqual(none)
     expect(at('f_join=or&f_label_join=or&show=children&card=3&focus=2')).toEqual(none)
   })
