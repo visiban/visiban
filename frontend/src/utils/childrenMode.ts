@@ -1,4 +1,5 @@
-import { movementLine } from "../components/Card/childrenRollup";
+import { movementLine, waitingSuffix } from "../components/Card/childrenRollup";
+import { isWaiting, waitingDay, waitingToday } from "./cardWaiting";
 import { activeWipLimit } from "./wipLimit";
 import type { ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from "../types";
 
@@ -181,10 +182,10 @@ export function laneTotalLabel(lane: Pick<ChildrenViewLane, "in_progress" | "pla
 }
 
 /** Collapsed band status in the rollup wording: "All blocked", "none blocked" or "3 blocked". */
-export function laneBlockedLabel(lane: Pick<ChildrenViewLane, "blocked" | "in_progress" | "planned">): string {
+export function laneBlockedLabel(lane: Pick<ChildrenViewLane, "blocked" | "in_progress" | "planned" | "waiting">): string {
   if (lane.blocked === 0) return "none blocked";
-  if (lane.blocked >= shownInProgress(lane) && shownInProgress(lane) > 0) return "All blocked";
-  return `${lane.blocked} blocked`;
+  if (lane.blocked >= shownInProgress(lane) && shownInProgress(lane) > 0) return `All blocked${waitingSuffix(lane.waiting)}`;
+  return `${lane.blocked} blocked${waitingSuffix(lane.waiting)}`;
 }
 
 export const parentsLabel = (n: number) => `${n} ${n === 1 ? "parent" : "parents"}`;
@@ -204,12 +205,12 @@ export function laneTotalParts(lane: Pick<ChildrenViewLane, "in_progress" | "pla
  * server counts, so planned children never make a lane idle. Null when not idle.
  */
 export function laneIdleLabel(
-  lane: Pick<ChildrenViewLane, "total" | "done" | "doing" | "todo" | "blocked" | "planned" | "last_moved_at">,
+  lane: Pick<ChildrenViewLane, "total" | "done" | "doing" | "todo" | "blocked" | "planned" | "last_moved_at" | "waiting">,
   stalenessDays: number, now: number = Date.now(),
 ): string | null {
   const total = lane.total - lane.planned;
   if (total <= 0) return null;
-  const m = movementLine({ visible: true, total, done: lane.done, doing: lane.doing, todo: lane.todo, blocked: lane.blocked, last_moved_at: lane.last_moved_at }, stalenessDays, now);
+  const m = movementLine({ visible: true, total, done: lane.done, doing: lane.doing, todo: lane.todo, blocked: lane.blocked, waiting: lane.waiting, last_moved_at: lane.last_moved_at }, stalenessDays, now);
   return m.idle ? m.text : null;
 }
 
@@ -218,7 +219,7 @@ export const phoneHiddenLabel = (n: number) => `+${n} you can't open`;
 
 /** The band group's accessible name (canvas 6a). */
 export function laneBandName(lane: ChildrenViewLane): string {
-  const states = `${lane.total} you can open, ${lane.done} done, ${lane.doing} doing, ${lane.blocked} blocked, ${lane.todo} to do`;
+  const states = `${lane.total} you can open, ${lane.done} done, ${lane.doing} doing, ${lane.blocked} blocked${waitingSuffix(lane.waiting)}, ${lane.todo} to do`;
   const planned = lane.planned > 0 ? `, ${lane.planned} planned` : "";
   const hidden = lane.hidden > 0 ? `; ${lane.hidden} more on a board you can't open` : "";
   return `${lane.name} children: ${states}${planned}${hidden}`;
@@ -235,7 +236,7 @@ export function rowDoneLabel(row: ChildrenViewRow): string {
 /** A one-line (large lane) row's summary: "3 blocked", else "3/5 done". */
 export function compactRowLabel(row: ChildrenViewRow): string {
   const r = row.rollup;
-  if (r.visible && r.blocked > 0) return `${r.blocked} blocked`;
+  if (r.visible && r.blocked > 0) return `${r.blocked} blocked${waitingSuffix(r.waiting)}`;
   return rowDoneLabel(row);
 }
 
@@ -288,6 +289,8 @@ export function childCardName(child: ChildrenViewChild, columnName: string, now:
     const days = blockedDays(child, now);
     const reason = child.blocked_reason?.trim();
     parts.push(`${days != null ? `${days}d, ` : ""}blocked${reason ? `: ${reason}` : ""}`);
+    const today = waitingToday(now);
+    if (child.blocked_until && isWaiting(child, today)) parts.push(`waiting until ${waitingDay(child.blocked_until, today)}`);
   }
   if (child.planned) parts.push("planned");
   return parts.join(", ");

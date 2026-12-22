@@ -1,5 +1,6 @@
 import type { Card, Column } from "../../types";
 import { agingReference } from "../../utils/agingTint";
+import { isWaiting, waitingToday, type WaitingFields } from "../../utils/cardWaiting";
 
 /** Names shown before "+N" in a collapsed section's summary (#3210), as in `columnRulesLine`. */
 const NAMED_MAX = 2;
@@ -25,7 +26,7 @@ export function namesSummary(names: readonly string[]): string | null {
  * has none) or its column is unknown.
  */
 export function progressSummary(
-  card: Pick<Card, "column" | "is_stale" | "column_entered_at" | "last_moved_at" | "created_at" | "planned" | "planned_released_at">,
+  card: Pick<Card, "column" | "is_stale" | "column_entered_at" | "last_moved_at" | "created_at" | "planned" | "planned_released_at"> & WaitingFields,
   columns: readonly Pick<Column, "id" | "name" | "is_done">[],
   now: number,
 ): string | null {
@@ -36,5 +37,5 @@ export function progressSummary(
   if (Number.isNaN(at)) return null;
   const days = Math.max(0, Math.floor((now - at) / DAY_MS));
   const dwell = days === 0 ? `Entered ${column.name} today` : `${days} ${days === 1 ? "day" : "days"} in ${column.name}`;
-  return card.is_stale ? `Stale · ${dwell}` : dwell;
+  return card.is_stale && !isWaiting(card, waitingToday(now)) ? `Stale · ${dwell}` : dwell;
 }

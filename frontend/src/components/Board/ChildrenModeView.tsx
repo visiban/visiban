@@ -18,6 +18,8 @@ import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type Ch
 import MoveBlockedToast from "./MoveBlockedToast";
 import { useChildrenDrag } from "./useChildrenDrag";
 import ChildStateBar from "../Card/ChildStateBar";
+import { waitingSuffix } from "../Card/childrenRollup";
+import { isWaiting, waitingShort } from "../../utils/cardWaiting";
 import Avatar from "../Common/Avatar";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { LimitMark, LockIcon } from "../Common/StatusIcons";
@@ -589,6 +591,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
             {child.planned && <span>Planned</span>}
             {child.blocked && <span className="text-danger font-semibold"><span aria-hidden="true">⊘</span>{days != null ? ` ${days}d` : " Blocked"}</span>}
+            {child.blocked_until && isWaiting(child) && <span>{waitingShort(child.blocked_until)}</span>}
           </span>
         )}
       </>
@@ -851,7 +854,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 <span className="rounded-full bg-surface-hover px-2 py-0.5 font-semibold text-fg-secondary">{row.column_name}</span>
                 {row.assignee && <Avatar user={row.assignee} size="sm" />}
                 {/* Blocked is text too, never the left accent alone. */}
-                {blocked && <span className="text-danger font-semibold">{rollup.blocked} blocked</span>}
+                {blocked && <span className="text-danger font-semibold">{rollup.blocked} blocked{waitingSuffix(rollup.waiting)}</span>}
               </span>
             );
             const bar = rollup && <ChildStateBar perChild counts={{ done: rollup.done, doing: rollup.doing, blocked: rollup.blocked, todo: rollup.todo, planned: row.planned ?? 0 }} className={compact ? "w-32 shrink-0" : "flex-1 min-w-10"} />;

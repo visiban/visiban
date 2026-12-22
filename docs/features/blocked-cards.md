@@ -62,10 +62,10 @@ When you know when the wait ends (a customer's maintenance window, a vendor's de
 What does not change: the card is still blocked, so the **Blocked** filter, the **Summary** view and blocked time still count it. It still shows as overdue or due soon. If another card also blocks it, it still counts as blocked everywhere.
 
 - **Pick a date** from tomorrow to 90 days ahead. To wait longer, set a new date when it comes.
-- **Change it** with **Change date** in the blocked banner, and say why. Clear the date there to end the wait and keep the block.
+- **Change it** with **Change date** in the blocked banner, and say why. A block without a date offers **Add date** instead. Clear the date there to end the wait and keep the block.
 - **When the date passes**, the banner says **Wait ended Nov 3** and offers **Set new date**. Nothing is unblocked for you, and no notification is sent for the date itself.
 - **Moving the card** keeps the block and the date. **Unblock** clears both.
-- **History** records each date with who set it and why, for example "Waiting until: Nov 3 → Nov 10: Customer moved the window".
+- **History** records each date with who set it and why, for example "Waiting until: 11/03/2026 → 11/10/2026: Customer moved the window".
 
 "Today" follows the instance's time zone (`INSTANCE_TIMEZONE`), like due dates. Automatic health is refreshed nightly, so it can lag a new or passed date by a day. Three figures ignore the date on purpose, because they measure time rather than ask someone to act: the Analytics heatmap colors, time in column, and the MCP `aging_cards` tool.
 

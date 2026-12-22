@@ -36,6 +36,8 @@ interface CardPeekPopoverProps {
   stalenessDays?: number;
   /** Every attention signal in words, lead first (#2906): the face shows one lead and glyphs only for the rest. */
   signals?: string[];
+  /** #1842: the block's reason while the card waits until a date; its own "Waiting on" row. */
+  waitingOn?: string | null;
   /** #2920: switches to the editable summary. Unset (read-only boards, the share page): no Edit button. */
   onEdit?: () => void;
 }
@@ -43,7 +45,7 @@ interface CardPeekPopoverProps {
 const POPOVER_WIDTH = 288; // w-72 = 288px
 const POPOVER_GAP = 8;
 
-export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [], onEdit }: CardPeekPopoverProps) {
+export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [], waitingOn = null, onEdit }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
@@ -141,6 +143,11 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         <ul className="mt-2 space-y-0.5 text-xs font-medium text-fg-secondary break-words" aria-label="Needs attention" data-testid="card-peek-signals">
           {signals.map((s) => <li key={s}>{s}</li>)}
         </ul>
+      )}
+      {waitingOn && (
+        <p className="mt-1 text-xs text-fg-secondary break-words" data-testid="card-peek-waiting-on">
+          <span className="font-medium">Waiting on</span> {waitingOn}
+        </p>
       )}
 
       {/* Description — truncated to ~3 lines */}

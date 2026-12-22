@@ -4,6 +4,7 @@
 // server has not seen yet.
 import type { BoardSettingChange, Card, Column } from "../types";
 import { agingReference, agingTint } from "./agingTint";
+import { isWaiting, waitingToday } from "./cardWaiting";
 import { boardStaleDays } from "./staleness";
 
 export const MAX_STALE_DAYS = 36500;
@@ -71,8 +72,10 @@ export function staleTag(days: number | string | null | undefined, never: boolea
 export function countStaleNow(cards: readonly Card[], columnId: number, days: number | null, now: number): number {
   if (days === null) return 0;
   let count = 0;
+  const today = waitingToday(now);
   for (const card of cards) {
-    if (card.column !== columnId) continue;
+    // A waiting card is not stale at any threshold (#1842).
+    if (card.column !== columnId || isWaiting(card, today)) continue;
     const since = agingReference({ ...card, last_moved_at: card.column_entered_at ?? card.last_moved_at });
     if (since && agingTint(since, days, 0, now).ratio >= 1) count += 1;
   }

@@ -102,6 +102,7 @@ import CardRelationsSection from "./CardRelationsSection";
 import CardParentSection from "./CardParentSection";
 import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
+import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
@@ -242,22 +243,6 @@ interface Props {
   /** #3203: opened from a card with the Needs reassignment cue; focus lands on Assignee instead of Close. */
   focusAssignee?: boolean;
   blockFormRequest?: { mode: "block" | "unblock"; seq: number } | null;
-}
-
-/**
- * Opens the browser's native date picker for the transparent overlay input.
- * Safari ignores clicks on opacity-0 inputs, so showPicker() / focus() is the
- * fallback; the handler lives on the input itself (not a wrapper div) so the
- * focusable element owns both pointer and keyboard activation (#1376).
- */
-function openNativeDatePicker(el: HTMLInputElement | null) {
-  if (!el) return;
-  // showPicker() is supported in Chrome 99+, Firefox 101+, Safari 16+
-  if (typeof (el as HTMLInputElement & { showPicker?: () => void }).showPicker === "function") {
-    try { (el as HTMLInputElement & { showPicker: () => void }).showPicker(); return; } catch { /* ignore */ }
-  }
-  // Focus opens the picker on older Safari and acts as a no-op elsewhere
-  el.focus();
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, used by tests and co-located with the component for cohesion
@@ -1056,7 +1041,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       setLocalCard((c) => (
         c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
           ? c
-          : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
+          : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason, blocked_until: card.blocked_until }
       ));
       return;
     }
@@ -1082,7 +1067,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     setLocalCard((c) => (
       c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
         ? c
-        : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
+        : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason, blocked_until: card.blocked_until }
     ));
     // An open popover closes with the user's selection or error in it. Say so
     // in the panel, unless the card landed exactly where the popover was
@@ -2997,6 +2982,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 formMode={blockFormMode}
                 onFormModeChange={setBlockFormMode}
                 unblockTriggerRef={blockTriggerRef("unblock")}
+                changeDateTriggerRef={blockTriggerRef("change-date")}
                 onCardUpdated={(updated) => {
                   if (updated.blocked_at == null) focusBlockButtonNext.current = true;
                   adoptSaved(updated);

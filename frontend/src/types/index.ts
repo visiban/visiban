@@ -76,6 +76,8 @@ export interface MyCardRow {
   due_date: string | null;
   is_stale: boolean;
   is_blocked: boolean;
+  /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
+  blocked_until?: string | null;
   board: { id: number; uid: string; name: string };
   column: { id: number; name: string };
 }
@@ -1342,6 +1344,12 @@ export interface Card {
   blocked_at: string | null;
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
+  /**
+   * Since 1.3 (#1842): the manual block's "Waiting until" date (YYYY-MM-DD), or null. It stays set once the date
+   * has come; decide with `isWaiting()` (`utils/cardWaiting.ts`), never by checking for null. Optional so pre-1.3
+   * fixtures type-check; never on the share payload.
+   */
+  blocked_until?: string | null;
   /** #2893: the typed "Next action" (max 200), `""` when none was typed. The opened card falls back to the
    *  first open checklist item, then the first open child card (`nextAction.ts`). Optional so pre-1.3 fixtures
    *  type-check; never on the share payload. */
@@ -1398,6 +1406,8 @@ export interface CardChildrenRollupVisible {
   doing: number;
   todo: number;
   blocked: number;
+  /** Since 1.3 (#1842): how many of `blocked` wait until a date, with no active relation blocking them. Their moves are out of `last_moved_at`. */
+  waiting?: number;
   last_moved_at: string | null;
   /**
    * Since 1.3 (#2551): children planned for a later parent column, their own bucket (out of `todo`, and their moves
@@ -1532,6 +1542,8 @@ export interface CardChildRow {
   assigned_by?: number | null;
   blocked: boolean;
   blocked_at: string | null;
+  /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
+  blocked_until?: string | null;
   /** Since 1.3 (#2209): the child board's own card face (priority, due date, labels). */
   priority: Priority;
   due_date: string | null;
@@ -1606,6 +1618,8 @@ export interface ChildrenViewLane extends ChildrenViewTotals {
   done: number;
   doing: number;
   todo: number;
+  /** Since 1.3 (#1842): how many of `blocked` wait until a date. */
+  waiting?: number;
   /** Parents you can open with nothing in progress. */
   folded: number;
   /** Of `folded`, parents you can open with nothing in progress and at least one planned child (#2550). */
@@ -1627,6 +1641,8 @@ export interface ChildrenViewChild {
   blocked_at: string | null;
   /** Since 1.3 (#2370): the manual block's reason; null without a manual block or reason. */
   blocked_reason: string | null;
+  /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
+  blocked_until?: string | null;
   /** Planned for a later parent stage (#2371); never true for a done or blocked child. */
   planned: boolean;
 }
@@ -1964,6 +1980,8 @@ export type CardActivityEventType =
   | "unblocked"
   // #3020: from/to are "internal", "external" or "" (uncategorized).
   | "block_category_changed"
+  // #1842: from/to are ISO dates or "" (no date); item_text is the reason.
+  | "block_until_changed"
   | "custom_field_changed"
   // Cross-board parent/child link (#1104): from/to are blank; the row never
   // names the other card, which may be on a board the reader cannot open.
@@ -3980,6 +3998,8 @@ export interface FlowAttentionItem {
 export interface FlowAttention {
   definition: string;
   stalled_threshold_days: number;
+  /** Since 1.3 (#1842): cards left out of `items` because they wait until a date. */
+  waiting_excluded?: number;
   cycle_time_percentiles: FlowPercentiles;
   items: FlowAttentionItem[];
   cards: FlowCard[];

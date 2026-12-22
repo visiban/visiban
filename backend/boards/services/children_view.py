@@ -116,6 +116,8 @@ def _empty_lane(lane_id, name, position):
         "id": lane_id, "name": name, "position": position,
         "parents": 0, "child_boards": 0,
         "total": 0, "in_progress": 0, "done": 0, "doing": 0, "todo": 0, "blocked": 0,
+        # Since 1.3 (#1842): how many of "blocked" wait until a date.
+        "waiting": 0,
         "hidden": 0, "folded": 0, "last_moved_at": None,
         "planned": 0, "planned_only": 0,
     }
@@ -221,6 +223,7 @@ def children_view_for_viewer(board, user, *, lane_id=None, cursor=None, include_
         lane_boards[lane["id"]].add(e["child_board_id"])
         for k in ("total", *_STATES):
             lane[k] += e[k]
+        lane["waiting"] += e["waiting"]
         lane["in_progress"] += e["in_progress"]
         lane["folded"] += 1 if e["folded"] else 0
         lane["planned"] += e["planned"]

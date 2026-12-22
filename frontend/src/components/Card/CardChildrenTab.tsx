@@ -17,7 +17,8 @@ import { previewAnnouncement, useChildBoardPreviews } from "./childBoardPreviewS
 import { formatBlockedDuration } from "../../utils/blockedState";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
-import { shortAge } from "./childrenRollup";
+import { shortAge, waitingSuffix } from "./childrenRollup";
+import { isWaiting, waitingShort } from "../../utils/cardWaiting";
 import { buildPlannedStatusLine } from "../../utils/cardStatusLine";
 import PlannedMoveWarning, { plannedMoveWarningText } from "./PlannedMoveWarning";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
@@ -649,7 +650,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           const moved = r ? r.last_moved_at : lastMovedAt;
           const summary = [
             `${groupDone} of ${groupTotal} done`,
-            ...(groupBlocked > 0 ? [`${groupBlocked} blocked`] : []),
+            ...(groupBlocked > 0 ? [`${groupBlocked} blocked${waitingSuffix(r?.waiting)}`] : []),
             ...(moved && !Number.isNaN(new Date(moved).getTime()) ? [`moved ${shortAge(moved, clock)}`] : []),
           ].join(" · ");
           const expanded = previews.isExpanded(childBoard.id);
@@ -1077,6 +1078,7 @@ function ChildCardFace({ child, userTimezone, userDateFormat }: { child: CardChi
           {child.blocked_at ? ` ${formatBlockedDuration(Date.now() - Date.parse(child.blocked_at), 1)}` : ""}
         </span>
       )}
+      {child.blocked_until && isWaiting(child) && <span className="text-fg-secondary">{waitingShort(child.blocked_until)}</span>}
       {labels.slice(0, 2).map((l) => (
         <span key={l.id} className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none" style={colorChipStyle(l.color)} title={l.name}>
           {l.name.length > 12 ? `${l.name.slice(0, 11)}…` : l.name}

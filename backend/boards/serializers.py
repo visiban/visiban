@@ -5161,6 +5161,7 @@ class ChildrenViewLaneSerializer(_ChildrenViewTotalsSerializer):
     done = serializers.IntegerField()
     doing = serializers.IntegerField()
     todo = serializers.IntegerField()
+    waiting = serializers.IntegerField(help_text="Since 1.3 (#1842): how many of `blocked` wait until a date.")
     folded = serializers.IntegerField(help_text="Parents you can open with nothing in progress.")
     planned_only = serializers.IntegerField(
         help_text="Of `folded`, parents you can open with nothing in progress and at least one planned child (#2550).",
