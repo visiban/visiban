@@ -7,7 +7,7 @@
 [![security](https://sonarcloud.io/api/project_badges/measure?project=visiban_visiban&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=visiban_visiban)
 [![coverage (SonarCloud)](https://sonarcloud.io/api/project_badges/measure?project=visiban_visiban&metric=coverage)](https://sonarcloud.io/summary/new_code?id=visiban_visiban)
 [![release](https://img.shields.io/github/v/release/visiban/visiban?include_prereleases&label=release)](https://github.com/visiban/visiban/releases)
-[![docs](https://img.shields.io/badge/docs-docs.visiban.com-blue)](https://docs.visiban.com/next/)
+[![docs](https://img.shields.io/badge/docs-docs.visiban.com-blue)](https://docs.visiban.com/)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 **See how work flows. Know what needs attention.**
@@ -18,7 +18,7 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 - **Rows carry data.** Swimlane rows have typed fields of their own, so the data teams usually keep in a side-spreadsheet lives on the board instead.
 - **Open source and self-hosted.** Apache 2.0, with OIDC/OAuth SSO in the core, not a paid tier. An API and an MCP server let you connect your own tools and AI agents through a scoped token you issue. Visiban ships the *interface*, not a model, so no data leaves your install.
 
-Comparing options? [Why Visiban](https://docs.visiban.com/next/getting-started/why-visiban/) is an honest look at what it does differently — and when one of the alternatives is the better pick.
+Comparing options? [Why Visiban](https://docs.visiban.com/getting-started/why-visiban/) is an honest look at what it does differently — and when one of the alternatives is the better pick.
 
 ---
 
@@ -29,14 +29,16 @@ Comparing options? [Why Visiban](https://docs.visiban.com/next/getting-started/w
 | **Source of truth** | [gitlab.com/visiban/visiban](https://gitlab.com/visiban/visiban) — development, CI/CD, and merge requests |
 | **Releases & containers** | [github.com/visiban/visiban](https://github.com/visiban/visiban) — release tags, GitHub Releases, and Docker images on GHCR |
 | **Bug reports & feature requests** | [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues) — opening an issue on GitHub automatically bridges it there |
-| **Documentation** | [docs.visiban.com](https://docs.visiban.com/next/) |
-| **Sample boards** | [`backend/boards/sample_boards/`](backend/boards/sample_boards/) — ready-to-import boards, including an enterprise sales overlay board ([guide](https://docs.visiban.com/next/getting-started/sample-boards/)) |
+| **Documentation** | [docs.visiban.com](https://docs.visiban.com/) |
+| **Sample boards** | [`backend/boards/sample_boards/`](backend/boards/sample_boards/) — ready-to-import boards, including an enterprise sales overlay board ([guide](https://docs.visiban.com/getting-started/sample-boards/)) |
 
 GitHub is a read-only mirror of the GitLab repository. All development happens on GitLab; GitHub is the public distribution point.
 
 ---
 
 ## Quick start
+
+New to Visiban? [Move your first card in 10 minutes](docs/getting-started/quickstart.md) goes from install to a moved card and its history.
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git
@@ -45,11 +47,11 @@ cp .env.example .env   # set DJANGO_SECRET_KEY at minimum
 docker compose up --build
 ```
 
-Open **http://localhost:5173**. Retrieve the first-boot admin password with `docker compose exec backend cat /tmp/visiban_admin_password` — see [First boot](https://docs.visiban.com/next/getting-started/first-boot/) for details.
+Open **http://localhost:5173**. Retrieve the first-boot admin password with `docker compose exec backend cat /tmp/visiban_admin_password` — see [First boot](https://docs.visiban.com/getting-started/first-boot/) for details.
 
 Want a populated board to explore? Import any file from [`backend/boards/sample_boards/`](backend/boards/sample_boards/) via **Dashboard → Import**.
 
-> **Running in production?** See the [installation guide](https://docs.visiban.com/next/getting-started/installation/) for HTTPS setup, environment variables, and database configuration.
+> **Running in production?** See the [installation guide](https://docs.visiban.com/getting-started/installation/) for HTTPS setup, environment variables, and database configuration.
 
 ---
 
@@ -67,41 +69,42 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 
 | Feature | Description |
 |---|---|
-| **Swimlane board** | Grid of columns × swimlane rows. Collapse, resize, and reorder with drag-and-drop. [→ Board guide](https://docs.visiban.com/next/features/board/) |
-| **Movement audit trail** | Every card move is timestamped and attributed. View per-card history or search the board's Full history. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
-| **Analytics** | Cycle time, throughput, cumulative flow and WIP age charts *(new in 1.3)*, dwell-time heatmap per stage, stalled-card detection, 7/30-day throughput velocity, CSV export. [→ Analytics](https://docs.visiban.com/next/features/analytics/) |
-| **Real-time sync** | WebSocket-powered — card moves, edits, and structural changes appear instantly for all connected users. [→ Real-time](https://docs.visiban.com/next/features/realtime/) |
-| **Groups & RBAC** | Boards live inside nested groups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Four roles — admin, member, collaborator, viewer — plus a moderator entitlement, with automatic group inheritance. [→ Groups](https://docs.visiban.com/next/features/groups/) |
-| **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Cards](https://docs.visiban.com/next/features/cards/#cards) |
-| **Board sharing** | Generate a read-only public link. Anyone with the URL can view the board — no account needed. Revoke it any time. [→ Sharing](https://docs.visiban.com/next/features/board-settings/#board-sharing) |
-| **Import & export** | JSON round-trip with full movement history, or CSV for spreadsheets. Import from the dashboard; export from the board's **Board actions** menu. [→ Export & import](https://docs.visiban.com/next/features/export-import/#export-import) |
+| **Swimlane board** | Grid of columns × swimlane rows. Collapse, resize, and reorder with drag-and-drop. [→ Board guide](https://docs.visiban.com/features/board/) |
+| **Movement audit trail** | Every card move is timestamped and attributed. View per-card history or search the board's Full history. [→ Card history](https://docs.visiban.com/features/card-history/) |
+| **Analytics** | Cycle time, throughput, cumulative flow and WIP age charts *(new in 1.3)*, dwell-time heatmap per stage, stalled-card detection, 7/30-day throughput velocity, CSV export. [→ Analytics](https://docs.visiban.com/features/analytics/) |
+| **Real-time sync** | WebSocket-powered — card moves, edits, and structural changes appear instantly for all connected users. [→ Real-time](https://docs.visiban.com/features/realtime/) |
+| **Groups & RBAC** | Boards live inside nested groups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Four roles — admin, member, collaborator, viewer — plus a moderator entitlement, with automatic group inheritance. [→ Groups](https://docs.visiban.com/features/groups/) |
+| **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Cards](https://docs.visiban.com/features/board/#cards) |
+| **Board sharing** | Generate a read-only public link. Anyone with the URL can view the board — no account needed. Revoke it any time. [→ Sharing](https://docs.visiban.com/features/board/#board-sharing) |
+| **Import & export** | JSON round-trip with full movement history, or CSV for spreadsheets. Import from the dashboard; export from the board's **Board actions** menu. [→ Export & import](https://docs.visiban.com/features/board/#export-import) |
 | **Bulk operations** | Select multiple cards and move, reassign, reprioritize, archive, or delete them all at once. |
-| **OAuth & OIDC login** | Google, GitHub, and GitLab OAuth out of the box. Connect any OIDC provider via environment variables. [→ OAuth setup](https://docs.visiban.com/next/getting-started/oauth/) |
-| **Notifications** | In-app alerts for @mentions, card assignments, and stale cards. [→ Notifications](https://docs.visiban.com/next/features/notifications/) |
-| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Saved filters](https://docs.visiban.com/next/features/filtering/#saved-filters) |
-| **Board history** | Board-level Full history with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
-| **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Swimlanes](https://docs.visiban.com/next/features/swimlanes/#swimlane-focus-mode) |
-| **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/next/features/board/#hard-wip-enforcement) |
-| **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Group invite links](https://docs.visiban.com/next/features/group-invites/) |
-| **Personal access tokens** | Token-based API access for scripts and integrations. [→ PATs](https://docs.visiban.com/next/features/personal-access-tokens/) |
+| **OAuth & OIDC login** | Google, GitHub, and GitLab OAuth out of the box. Connect any OIDC provider via environment variables. [→ OAuth setup](https://docs.visiban.com/getting-started/oauth/) |
+| **Notifications** | In-app alerts for @mentions, card assignments, and stale cards. [→ Notifications](https://docs.visiban.com/features/notifications/) |
+| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Saved filters](https://docs.visiban.com/features/board/#saved-filters) |
+| **Board history** | Board-level Full history with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/features/card-history/) |
+| **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Swimlanes](https://docs.visiban.com/features/board/#swimlane-focus-mode) |
+| **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/features/board/#hard-wip-enforcement) |
+| **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Group invite links](https://docs.visiban.com/features/groups/#invite-links) |
+| **Personal access tokens** | Token-based API access for scripts and integrations. [→ PATs](https://docs.visiban.com/features/personal-access-tokens/) |
 
 ---
 
 ## Documentation
 
-Full documentation is at **[docs.visiban.com](https://docs.visiban.com/next/)**.
+Full documentation is at **[docs.visiban.com](https://docs.visiban.com/)**, which covers the latest release. Running `main` or a 1.3 pre-release? Read the [unreleased docs](https://docs.visiban.com/next/).
 
 | Topic | Link |
 |---|---|
-| Installation & configuration | [Getting started](https://docs.visiban.com/next/getting-started/installation/) |
-| First boot | [First boot](https://docs.visiban.com/next/getting-started/first-boot/) |
-| Board layout | [Lay out the board](https://docs.visiban.com/next/features/board/) |
-| Cards | [Work with cards](https://docs.visiban.com/next/features/cards/) |
-| Analytics & summary | [Analytics](https://docs.visiban.com/next/features/analytics/) |
-| Groups | [Groups](https://docs.visiban.com/next/features/groups/) |
-| Roles & permissions | [RBAC](https://docs.visiban.com/next/features/rbac/roles/) |
-| API reference | [API](https://docs.visiban.com/next/api/boards/) |
-| Site administration | [Administration](https://docs.visiban.com/next/administration/site-admins/) |
+| 10-minute quickstart | [Quickstart](docs/getting-started/quickstart.md) |
+| Installation & configuration | [Getting started](https://docs.visiban.com/getting-started/installation/) |
+| First boot | [First boot](https://docs.visiban.com/getting-started/first-boot/) |
+| Board layout | [Lay out the board](https://docs.visiban.com/features/board/) |
+| Cards | [Work with cards](https://docs.visiban.com/features/board/#cards) |
+| Analytics & summary | [Analytics](https://docs.visiban.com/features/analytics/) |
+| Groups | [Groups](https://docs.visiban.com/features/groups/) |
+| Roles & permissions | [RBAC](https://docs.visiban.com/features/rbac/roles/) |
+| API reference | [API](https://docs.visiban.com/api/boards/) |
+| Site administration | [Administration](https://docs.visiban.com/administration/site-admins/) |
 
 To serve the docs locally:
 

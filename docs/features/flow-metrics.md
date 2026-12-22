@@ -4,7 +4,7 @@ Mark your done columns first, then read every flow number against the definition
 
 **Why it matters:** The same card gives the same number on every chart, in every API response and in every agent answer, and each number leaves something out.
 
-**Done columns:** a card finishes the first time it enters a column marked done. Set it with **Column header overflow menu → Edit → "Mark as done column"**.
+**Done columns:** a card finishes the first time it enters a column marked done. To set it, open the column header's **`⋮`** menu → **Column settings…** → **Completion** → check **Count as completed** → **Save**.
 
 <a id="done-columns"></a>
 

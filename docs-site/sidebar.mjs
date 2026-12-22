@@ -60,6 +60,7 @@ export const sidebar = [
     label: 'Get started',
     items: pages('getting-started', [
       ['', 'Overview'],
+      ['quickstart', 'Quickstart'],
       ['local-install', 'Try It Locally'],
       ['installation', 'Install in Production'],
       ['kubernetes', 'Kubernetes (Helm)'],

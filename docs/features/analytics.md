@@ -9,7 +9,7 @@ Switch the toolbar toggle (**Board**, **Summary**, **Analytics**) to see where c
 !!! warning "Done columns must be marked before analytics data is accurate"
     The dwell-time heatmap excludes columns that are marked as done. If your "Done" or "Released" column is not marked, closed work continues to accumulate dwell cycles and distorts the heatmap.
 
-    To mark a column as done: **Board → Column header overflow menu → Edit → "Mark as done column" checkbox**.
+    To mark a column as done, open the column header's **`⋮`** menu → **Column settings…** → **Completion** → check **Count as completed** → **Save**.
 
     The [Summary view](analytics-summary.md)'s **Finished (7d)** and **Finished (30d)** counts and the flow charts rely on this flag too: a card counts as finished the first time it enters a marked-done column. See [Board Setup](../getting-started/board-setup.md) for a step-by-step walkthrough.
 

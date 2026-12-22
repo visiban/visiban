@@ -6,7 +6,7 @@ Create a board from a template, adjust its columns, then mark every column where
 
 ## Create your first board
 
-Click **+ New board**. The Create Board modal offers 11 templates:
+Click **New board** (**Create a board** if you have none yet). The Create Board modal offers 11 templates:
 
 - **10 pre-built pipelines** (Sales Pipeline, Customer Support, Product Roadmap, and more), each with columns and a first swimlane tailored to that workflow
 - **Blank Board**, which starts with no columns or swimlanes at all, so you add your own
@@ -51,10 +51,13 @@ Archived cards use their archive timestamp as the exit time, so they don't accum
 
 **To mark it:**
 
-1. Open the header overflow menu on your Done column (the **⋯** icon that appears on hover).
-2. Choose **Edit**.
-3. Check **Mark as done column**.
-4. Save.
+1. Open the header's **`⋮`** menu on your Done column (with a mouse, it appears when you point at the column name).
+2. Choose **Column settings…**.
+3. Open the **Completion** section.
+4. Check **Count as completed**.
+5. Click **Save**.
+
+The built-in pipeline templates already mark their finishing columns, so check before you change anything.
 
 **Yes, but:** the column label doesn't change on the board. The "done" designation shows up only in analytics views. You can mark more than one column as done, for example both "Closed Won" and "Closed Lost".
 
@@ -67,4 +70,4 @@ Archived cards use their archive timestamp as the exit time, so they don't accum
 
 <a id="next-steps"></a>
 
-**Next:** [Invite your team](first-boot.md#inviting-your-team) with invite links or a registration mode. **Go deeper:** [Analytics](../features/analytics.md) covers the dwell-time heatmap, stalled cards, and CSV export.
+**Next:** Import a [sample board](sample-boards.md) to see a full one. To add people, see [Inviting your team](first-boot.md#inviting-your-team). **Go deeper:** [Analytics](../features/analytics.md) covers the dwell-time heatmap, stalled cards, and CSV export.

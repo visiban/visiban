@@ -24,6 +24,8 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 - **Open source and self-hosted.** Apache 2.0, running on your own infrastructure.
 - **Bring your own AI with the MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>.** Any AI agent you already run can query and update the board through a token you issue. Visiban ships the [interface](features/mcp-server.md), not a model, so nothing leaves your install.
 
+**New here?** [Move your first card in 10 minutes](getting-started/quickstart.md).
+
 **Comparing options?** [Why Visiban](getting-started/why-visiban.md) covers what makes it different and, honestly, when to pick something else.
 
 <a id="quick-links"></a>
@@ -32,6 +34,7 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 
 | | |
 |---|---|
+| [10-minute quickstart](getting-started/quickstart.md) | Install, move a card, and see its history |
 | [Feature overview](features/index.md) | Everything the board does, with a link for each feature |
 | [Concepts at a Glance](features/concepts.md) | One definition per term |
 | [Installation](getting-started/installation.md) | Get up and running with Docker or locally |
