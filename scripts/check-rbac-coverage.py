@@ -273,7 +273,7 @@ NOT_A_GATE_SUBSTRINGS = (
 NOT_A_GATE_NAMES = frozenset({
     "getattr", "hasattr", "setattr", "isinstance", "len", "list", "set", "dict", "str", "int", "bool", "sorted", "any", "all", "print", "super",
     "Response", "Q", "ErrorDetail", "get_object_or_404", "get_list_or_404", "on_commit",
-    "require_json_object", "require_present_or_404", "optional_text", "query_text",
+    "require_json_object", "require_present_or_404", "optional_text", "optional_bool", "query_text",
     "generate",  # invite-link token minting; the role it takes is the link's
     "user_has_group_access",  # membership only: a group viewer passes it
     # The ownership exception (#2116): reached only once the target row is
