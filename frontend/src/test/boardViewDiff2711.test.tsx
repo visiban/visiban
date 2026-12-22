@@ -67,7 +67,7 @@ describe('describeBoardView (#2711)', () => {
 })
 
 describe('linkedView (#2711)', () => {
-  const at = (query: string, location = { key: 'default' } as { key?: string; state?: unknown }) => linkedView(new URLSearchParams(query), location)
+  const at = (query: string, location = { key: 'default' } as { key?: string }) => linkedView(new URLSearchParams(query), location)
   const none = { sort: false, filters: false, quick: false }
 
   it('reads a fresh link', () => {

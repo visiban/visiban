@@ -109,7 +109,7 @@ describe('member import result notes (#1441)', () => {
       }),
     )
     expect(notes).toEqual([
-      'Members: 2 of 6 added and notified: ann (member), bo (viewer).',
+      'Members: 2 of 6 added: ann (member), bo (viewer).',
       '2 could not be matched to someone you can see and were skipped.',
       '1 named as admin joined as a member.',
       '2 skipped: repeated, already on the board, or not valid.',

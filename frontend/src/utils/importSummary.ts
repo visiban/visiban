@@ -148,7 +148,7 @@ export function memberNotices(summary: ImportSummary | null | undefined): string
   const more = names.length > MEMBER_NAMES_SHOWN ? `, and ${names.length - MEMBER_NAMES_SHOWN} more` : "";
   notes.push(
     m.added > 0
-      ? `Members: ${m.added} of ${m.in_file} added and notified: ${shown}${more}.`
+      ? `Members: ${m.added} of ${m.in_file} added: ${shown}${more}.`
       : `Members: none of the ${m.in_file} listed were added.`,
   );
   if (m.unmatched > 0) notes.push(`${m.unmatched} could not be matched to someone you can see and were skipped.`);

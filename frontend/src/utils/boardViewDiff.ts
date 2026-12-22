@@ -30,7 +30,7 @@ export function hasFilterParams(params: URLSearchParams): boolean {
  * What an opened link brought with it. Only the first entry of a visit counts (`key === "default"`: a
  * pasted or clicked link, not a move inside the app). A reload after the viewer changed something keeps that change's key, so it is not a link.
  */
-export function linkedView(params: URLSearchParams, location: { key?: string; state?: unknown }): LinkedView {
+export function linkedView(params: URLSearchParams, location: { key?: string }): LinkedView {
   if (location.key !== "default") return NOT_LINKED;
   return { sort: params.has(LANE_SORT_PARAMS.key), filters: hasFilterParams(params), quick: parseShowChips(params.get("show")).length > 0 };
 }
