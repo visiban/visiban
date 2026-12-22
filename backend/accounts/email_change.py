@@ -130,6 +130,49 @@ def cancel_email_change(user) -> None:
         _set_pending_pointer(user, None)
 
 
+def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
+    """Drop the address rows a direct write of ``User.email`` left behind (#3343).
+
+    Called from ``accounts.signals`` after a save moved ``User.email`` off
+    *previous_email*, so the profile API, the Django admin and any other
+    ``save()`` of the column are covered. Password reset, sign-in matching and
+    account notices all read ``EmailAddress``, so an address the account no
+    longer uses must not keep a row there.
+
+    allauth's own flows (``EmailAddress.set_as_primary``, signup) write the
+    primary row first and then copy it to ``User.email``. When the primary row
+    already holds the new address there is nothing to reconcile, and the other
+    rows are addresses the user manages. Otherwise the column was written on
+    its own: the old primary row and any row for the previous address are
+    deleted, a row the account already has for the new address becomes the
+    primary one, and a change still awaiting confirmation is withdrawn, so it
+    cannot later replace the address just written. No row is created for a new
+    address: allauth adds one, unverified, when it first needs it.
+    """
+    from allauth.account.models import EmailAddress
+    from django.db.models import Q
+
+    new_email = (user.email or "").strip()
+    rows = EmailAddress.objects.filter(user_id=user.pk)
+    with transaction.atomic():
+        if new_email and rows.filter(primary=True, email__iexact=new_email).exists():
+            return
+        stale = Q(primary=True)
+        if previous_email:
+            stale |= Q(email__iexact=previous_email.strip())
+        rows.filter(stale).exclude(email__iexact=new_email).delete()
+        current = (
+            rows.filter(email__iexact=new_email).order_by("-verified", "pk").first()
+            if new_email
+            else None
+        )
+        if current is not None:
+            rows.filter(pk=current.pk).update(primary=True)
+        # Last, so that a tracked row just made primary is kept and only the
+        # pointer to it is cleared.
+        cancel_email_change(user)
+
+
 def _tracked_row(user):
     """The still-unconfirmed ``EmailAddress`` row ``user``'s pending change tracks, or None.
 
@@ -214,7 +257,15 @@ def request_email_change(request, user, new_email: str) -> bool:
             if email_collides_with_identifier(existing.email, exclude_pk=user.pk):
                 raise ValidationError(EMAIL_TAKEN_MESSAGE)
             # Switching to an address this account has already verified.
+            previous_ids = list(
+                EmailAddress.objects.filter(user=user, primary=True)
+                .exclude(pk=existing.pk)
+                .values_list("pk", flat=True)
+            )
             existing.set_as_primary()
+            # The replaced address leaves the account, as it does when a
+            # pending change is confirmed (``apply_confirmed_email_change``).
+            EmailAddress.objects.filter(pk__in=previous_ids).delete()
             _drop_tracked_row(user, keep_pk=existing.pk)
             _set_pending_pointer(user, None)
             return True
