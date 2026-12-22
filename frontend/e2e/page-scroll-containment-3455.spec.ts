@@ -179,11 +179,17 @@ test.describe('page scroll containment (#3455)', () => {
         weight: null, position: 0, last_moved_at: null, checklist_total: 0, checklist_done: 0, is_stale: false, blocker_count: 0,
       }],
     })))
-    await atEveryWidth(page, `/share/${token}`, () => expect(page.getByText(CARD.title).first()).toBeVisible())
+    // The phone board replaces the grid after a resize; wait for that swap before probing.
+    const layoutSettled = (width: number) => expect(page.getByTestId('share-phone-board')).toHaveCount(width < 640 ? 1 : 0)
+    await atEveryWidth(page, `/share/${token}`, async () => {
+      await expect(page.getByText(CARD.title).first()).toBeVisible()
+      await layoutSettled(page.viewportSize()!.width)
+    })
 
     // The document no longer scrolls, so each pane scrolls from the keyboard.
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: HEIGHT })
+      await layoutSettled(width)
       const pane = page.getByRole('region', { name: 'Board', exact: true })
       await expect(pane).toHaveAttribute('tabindex', '0')
       await expectContained(page, `share keyboard at ${width}`)

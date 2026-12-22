@@ -424,7 +424,7 @@ function PhoneBoard({ board, summary }: { board: BoardPublic; summary: ReactNode
   const swimlanes = [...board.swimlanes].sort((a, b) => a.position - b.position);
   const [columnId, setColumnId] = useState<number | undefined>(columns[0]?.id);
   const column = columns.find((c) => c.id === columnId) ?? columns[0];
-  if (!column) return null;
+  if (!column) return <>{summary}</>;
   const inColumn = board.cards.filter((c) => c.column === column.id);
   return (
     <div role="region" aria-label="Board" tabIndex={0} className={`flex-1 min-h-0 relative overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-4 ${SCROLL_FOCUS}`} data-testid="share-phone-board">

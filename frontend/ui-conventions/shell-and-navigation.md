@@ -297,7 +297,7 @@ There is **no persistent sidebar and no collapsed rail** (owner decision 2026-11
 - **A control that replaces a click-to-edit title keeps an edit path at every width** and returns focus to its trigger after save or cancel (Rename board in Board actions returns focus to the board name).
 - **Shell icons come from `shellIcons.tsx`**: 16px stroke icons in `currentColor`. No emoji anywhere in the header, drawer, switcher or account menu.
 
-### Vertical scrollers are positioned (#3455)
+## Vertical scrollers are positioned (#3455)
 
 Every element with a vertical scroll class (`overflow-y-auto`, `overflow-auto`, `overflow-y-scroll`) also carries `relative`, or is already `absolute`, `fixed` or `sticky`, at the widths where it scrolls. `sr-only` is `position: absolute`: with no positioned ancestor inside the scrolled content it is laid out against the document, which then scrolls past the app into blank space and takes the header with it. Put the class on the same line as the overflow class and add no `z-index` with it. To keep a page's header on screen outside the app shell, size the page `h-dvh print:h-auto`, make the content area `flex-1 min-h-0` and let that pane scroll, as the shared board does; because the document then no longer scrolls from the keyboard, that pane takes `tabIndex={0}`, a region label and an inset focus ring. `src/test/scrollerPositioning3455.test.ts` fails on a new unpositioned scroller; an exception goes in its `ALLOWED` list with a reason. `e2e/page-scroll-containment-3455.spec.ts` measures the pages.
 

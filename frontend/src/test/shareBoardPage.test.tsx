@@ -358,6 +358,22 @@ describe('ShareBoardPage on the shared look (#2480)', () => {
       window.matchMedia = original
     }
   })
+  it('on phones keeps the summary and read-only notice on a board with no columns (#3455)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: true, media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockGetPublicBoard.mockResolvedValue({ ...fakeBoard, columns: [], cards: [] })
+      renderSharePage()
+      expect(await screen.findByTestId('share-board-summary')).toHaveTextContent('read-only snapshot')
+      expect(screen.queryByLabelText('Column')).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('a transient failure is retryable, not the revoked message', async () => {
     mockGetPublicBoard.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500 } })).mockResolvedValueOnce(fakeBoard)
     renderSharePage()
