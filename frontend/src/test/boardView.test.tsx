@@ -3327,6 +3327,25 @@ describe('BoardView', () => {
       await waitFor(() => expect(screen.getByText("Card 'Card 1' moved to column 'Review', swimlane 'Customer A'")).toBeInTheDocument())
     })
 
+    // #3360: the end of the cell is read when the mover confirms, not when they drop.
+    it('a card added to the cell while the checklist is open stays above the moved card', async () => {
+      const user = userEvent.setup()
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      const before = [card(1, 10, 20), { ...card(2, 11, 20), position: 4 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards: before }), moveCard })
+      const { rerender } = render(<BoardView {...defaultProps()} />)
+      await drop(1, 'cell:11:20')
+      await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
+      // The other lane's higher slot does not count: only the target cell does.
+      const cards = [...before, { ...card(3, 11, 20), position: 5 }, { ...card(4, 11, 21), position: 30 }]
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm', { cards }), moveCard })
+      rerender(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByRole('checkbox', { name: 'Tests pass' }))
+      await user.click(screen.getByRole('button', { name: 'Move to Review' }))
+      expect(moveCard).toHaveBeenCalledTimes(1)
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 6)
+    })
+
     it('focus returns to the moved card after Keep in and after Move', async () => {
       // SwimlaneRow is mocked here, so stand in for the card's root element
       // (CardItem renders `[data-card-id]` with a tabIndex).

@@ -2342,7 +2342,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [confirmDeleteColumn, setConfirmDeleteColumn] = useState<Column | null>(null);
   // A drop into a confirm-on-entry column waiting on its checklist (#1101).
   const [pendingPolicyMove, setPendingPolicyMove] = useState<{
-    cardId: number; columnId: number; swimlaneId: number; position: number; gatesPassed?: number;
+    cardId: number; columnId: number; swimlaneId: number; gatesPassed?: number;
   } | null>(null);
   // Name-typed confirmation input for column delete (#965). Only required when the
   // column has cards — empty columns keep the simple Cancel/Delete flow. Reset on
@@ -4868,7 +4868,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       targetCol && targetSwim && needsEntryConfirm(card, targetCol)
       && getDropVerdict(cardId, targetCol, targetSwim).length === 0
     ) {
-      setPendingPolicyMove({ cardId, columnId: targetColumnId, swimlaneId: targetSwimlaneId, position: endPosition, gatesPassed });
+      setPendingPolicyMove({ cardId, columnId: targetColumnId, swimlaneId: targetSwimlaneId, gatesPassed });
       return;
     }
 
@@ -6897,7 +6897,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {pendingPolicyMove && (() => {
-        const { cardId, columnId, swimlaneId, position } = pendingPolicyMove;
+        const { cardId, columnId, swimlaneId } = pendingPolicyMove;
         const card = board.cards.find((c) => c.id === cardId);
         const target = board.columns.find((c) => c.id === columnId);
         const source = card ? board.columns.find((c) => c.id === card.column) : undefined;
@@ -6916,6 +6916,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             criteria={entryCriteriaFor(card, target)}
             onConfirm={() => {
               setPendingPolicyMove(null);
+              // The end of the cell as it is now, not at the drop: a card added while the checklist was open
+              // would otherwise end up below this one (#3360).
+              const position = appendPosition(
+                board.cards.filter((c) => c.column === columnId && c.swimlane === swimlaneId && c.id !== cardId),
+              );
               commitCardMove(card, columnId, swimlaneId, position, pendingPolicyMove.gatesPassed);
               settleCard(card.id);
               focusCardSoon(cardId);
