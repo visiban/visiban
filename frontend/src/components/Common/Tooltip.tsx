@@ -169,6 +169,7 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     <>
       {child}
       {visible && !disabled && coords && createPortal(
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the handlers only stop portal bubbling; the box is not a control
         <div
           id={id}
           ref={tooltipRef}

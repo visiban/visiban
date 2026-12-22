@@ -57,6 +57,7 @@ export default function RoleInfoTooltip({ children, label = "Role information" }
       </button>
       {anchor && <HoverEscape onDismiss={hide} />}
       {anchor && createPortal(
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the handlers only stop portal bubbling; the box is not a control
         <div
           id={id}
           role="tooltip"
