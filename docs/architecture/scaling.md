@@ -16,7 +16,7 @@ Scale in this order. Each step resolves the typical bottleneck before it bites.
 |---|---|---|
 | **1. Tune workers** | p95 REST > 300 ms | Increase daphne/uvicorn worker count |
 | **2. Vertical scale** | CPU > 70% sustained | Larger instance (vCPU + RAM) |
-| **3. Migrate to S3** | Before step 4 | Move attachments off local disk |
+| **3. Share attachment storage** | Before step 4 | Give every backend replica the same attachment files |
 | **4. Add pgBouncer** | DB connections > 80% of `max_connections` | Connection pooling in front of PostgreSQL |
 | **5. Add backend replicas** | After steps 3–4 | `backendReplicaCount: 2+` in Helm |
 | **6. PostgreSQL read replica** | Analytics queries affecting write latency | Route analytics ViewSet to replica |
@@ -82,7 +82,7 @@ A good starting point: `(2 × vCPU) + 1` workers.
 
 **How to scale out (horizontal):** run multiple backend replicas behind a load balancer. Before you do:
 
-1. **Attachment storage must be on S3/GCS** — local disk is not shared between replicas; see [Attachment storage](#attachment-storage) below.
+1. **Attachment storage must be shared** — local disk is not shared between replicas; see [Attachment storage](#attachment-storage) below.
 2. **Valkey is already required** — the channel layer (WebSocket pub/sub) uses Valkey; this is already in the default stack.
 3. **Sticky sessions are not required** — WebSocket subscriptions use Django Channels group names keyed by board ID; any replica can handle any connection.
 4. **Database connections** — by default each request opens its own connection; with `DATABASE_POOL=true` each backend process keeps its own pool (see [Connection count](#postgresql) below). Add pgBouncer if the total connection count approaches PostgreSQL's `max_connections` (default 100).
@@ -91,7 +91,7 @@ A good starting point: `(2 × vCPU) + 1` workers.
 
 The chart's defaults are single-replica, and these block a second replica until you change them:
 
-- **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class, or object storage (see [Attachment storage](#attachment-storage)).
+- **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class (see [Attachment storage](#attachment-storage)).
 - **Graceful rollout.** Each backend container is one daphne process (two per pod with the analytics process), so a rollout can cut in-flight requests and WebSockets, and clients reconnect. `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish. `backend.startupProbe.enabled` guards a slow start.
 - **Disruption budget.** A PodDisruptionBudget (`minAvailable: 1`) renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1, so node drains don't take every replica offline. The chart also adds preferred pod anti-affinity to spread replicas across nodes.
 - **Frontend replicas.** Set `frontendReplicaCount` to raise the nginx tier alongside the backend.
@@ -176,7 +176,10 @@ Visiban does not configure Valkey Sentinel or Valkey Cluster. Since 1.3 the data
 
 By default uploads live on the container's local filesystem (`MEDIA_ROOT`). With two backend replicas, each has its own disk, so files uploaded via replica A are invisible to replica B.
 
-**Before adding a second backend replica, migrate attachments to S3 (or any S3-compatible store: MinIO, Cloudflare R2, Backblaze B2):**
+**Before adding a second backend replica, put `MEDIA_ROOT` on storage that every replica shares,** such as a `ReadWriteMany` volume on Kubernetes. That needs no code change.
+
+!!! warning "Not supported"
+    Object storage is not built in, tested or supported, and that includes the settings below. [ADR 0035](../adr/0035-object-storage-media-backend.md) (Proposed) records the options (#1466).
 
 ```python
 # settings.py — add django-storages (Django 5 uses STORAGES, not DEFAULT_FILE_STORAGE)
@@ -190,8 +193,6 @@ AWS_DEFAULT_ACL = None  # Private by default
 ```bash
 pip install django-storages boto3
 ```
-
-Migrate existing local-disk attachments to S3 before switching, with `aws s3 sync` or equivalent.
 
 **MinIO for self-hosters who want S3 compatibility without AWS:**
 
@@ -207,7 +208,7 @@ minio:
     - minio_data:/data
 ```
 
-**When to act:** before adding a second backend replica. There is no workaround; a shared filesystem (NFS) is an alternative but much slower and more complex to operate than S3.
+**When to act:** before adding a second backend replica. Use shared storage (a `ReadWriteMany` volume or NFS).
 
 ---
 
