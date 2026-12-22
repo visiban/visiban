@@ -59,6 +59,8 @@ SITE_CONFIG_KEYS = {
     "git_lens_enabled",
     "maintenance_mode",
     "maintenance_message",
+    # #1128: an announced maintenance window, dates only.
+    "maintenance_window",
     # #2313: the zone the overdue rule counts "today" in. A deployment locale,
     # not caller-dependent and not a secret.
     "instance_timezone",

@@ -112,6 +112,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/references/{reference_pk}/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/block/"): "mutate",
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/block/category/"): "mutate",
+    ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/block/until/"): "mutate",
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/checklist/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/checklist/reorder/"): "annotate",

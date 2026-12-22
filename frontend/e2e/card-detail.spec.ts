@@ -817,12 +817,14 @@ test.describe('card detail sheet — section chips (#2905)', () => {
   test('section chips stay at the top of the body and jump to Time per stage', async ({ page }) => {
     const here = CARD.column === COLUMN_TODO.id ? COLUMN_TODO : COLUMN_DONE
     const other = here === COLUMN_TODO ? COLUMN_DONE : COLUMN_TODO
-    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/movements/`, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{
-        id: 1, movement_type: 'move', from_column: other.id, from_column_name: other.name, to_column: here.id, to_column_name: here.name,
-        from_swimlane: SWIMLANE.id, to_swimlane: SWIMLANE.id, to_swimlane_name: SWIMLANE.name, moved_by: null,
-        moved_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
-      }]) }),
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/stage-history/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        segments: [
+          { column_uid: other.uid, column_name: other.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name, entered_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), left_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), measured: true, restored: false },
+          { column_uid: here.uid, column_name: here.name, swimlane_id: SWIMLANE.id, swimlane_name: SWIMLANE.name, entered_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), left_at: null, measured: true, restored: false },
+        ],
+        blocked_spans: [{ started_at: new Date(Date.now() - 86_400_000).toISOString(), ended_at: null }],
+      }) }),
     )
     // Instant scrolling, so the boxes read below are final.
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -836,7 +838,7 @@ test.describe('card detail sheet — section chips (#2905)', () => {
       if (await toggle.count()) await toggle.click()
     }
     await expect(chips).toBeVisible({ timeout: 5_000 })
-    await expect(dialog.getByTestId('card-time-per-stage').getByRole('img', { name: /^Time per stage: / })).toBeVisible()
+    await expect(dialog.getByTestId('card-time-per-stage').getByRole('img', { name: 'Time per stage, 2 visits. Details in the list below.' })).toBeVisible()
     const progress = chips.getByRole('button', { name: /^Progress/ })
     await progress.click()
     await expect(progress).toHaveAttribute('aria-current', 'true')

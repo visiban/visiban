@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import type { Card, Column } from "../../types";
 import { staleWhyText } from "../../utils/staleClock";
+import { isWaiting } from "../../utils/cardWaiting";
 import { effectiveStaleDays } from "../../utils/staleness";
 
 interface Props {
@@ -34,7 +35,8 @@ export default function StaleWhyDialog({ card, column, boardStalenessDays, userD
       <div data-testid="stale-why-dialog" className="flex flex-col gap-3">
         <p className="text-sm text-fg">{text}</p>
         {/* The admin text already ends with the source ("set on this column"), so only the link is added here. */}
-        {canConfigureColumns && limit !== null && onChange && (
+        {/* #1842: no Change while the card waits; the threshold is not what holds the alert back. */}
+        {canConfigureColumns && limit !== null && onChange && !isWaiting(card) && (
           <p className="text-xs text-fg-secondary">
             {(
               <button

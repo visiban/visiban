@@ -67,6 +67,25 @@ describe('MyCardsSection (#3138)', () => {
     expect(link.querySelector('[data-status-icon="blocked-filled"]')).not.toBeNull()
   })
 
+  it('shows a waiting card as a neutral "Waiting · date", not the red Blocked (#1842)', async () => {
+    vi.mocked(listMyCards).mockResolvedValue(page([row({ is_blocked: true, is_waiting: true, blocked_until: `${new Date().getUTCFullYear()}-11-03` })]))
+    renderSection()
+    const link = await screen.findByRole('link', { name: /Export icons/ })
+    const chip = within(link).getByTestId('mycards-waiting')
+    expect(chip).toHaveTextContent('Waiting · Nov 3')
+    expect(chip.className).toContain('text-fg-secondary')
+    expect(chip.className).not.toContain('text-danger')
+    expect(within(link).queryByText('Blocked')).not.toBeInTheDocument()
+  })
+
+  it('keeps the red Blocked when a relation also blocks a waiting card', async () => {
+    vi.mocked(listMyCards).mockResolvedValue(page([row({ is_blocked: true, is_waiting: false, blocked_until: '2099-11-03' })]))
+    renderSection()
+    const link = await screen.findByRole('link', { name: /Export icons/ })
+    expect(within(link).getByText('Blocked')).toBeInTheDocument()
+    expect(within(link).queryByTestId('mycards-waiting')).not.toBeInTheDocument()
+  })
+
   it('shows Overdue with the overdue tone on the due label, and it wins over stale', async () => {
     vi.mocked(listMyCards).mockResolvedValue(page([row({ due_date: isoDay(-3), is_stale: true })]))
     renderSection()

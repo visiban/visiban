@@ -11,7 +11,7 @@ vi.mock('../api/boards', () => ({
   getBoardSummary: vi.fn(),
   getBoardAnalytics: vi.fn(),
 }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../api/cards', () => ({ getCardStageHistory: vi.fn(() => Promise.resolve({ segments: [], blocked_spans: [] })) }))
 vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).flowMetricsStub())
 
 import AnalyticsView from '../components/Board/AnalyticsView'

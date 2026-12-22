@@ -115,7 +115,7 @@ describe('CardBlockSection (#1149)', () => {
     render(<Harness card={makeCard()} initialMode="block" onUpdated={onUpdated} />)
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: '  Waiting on customer ' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Waiting on customer', null)
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Waiting on customer', null, null)
     expect(onUpdated).toHaveBeenCalledWith(blockedCard)
     expect(screen.queryByTestId('card-block-form')).not.toBeInTheDocument()
     const banner = await screen.findByTestId('card-blocked-banner')

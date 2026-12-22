@@ -2,7 +2,7 @@
  * The card face's attention ladder (#2887 slice 1, #2892): one lead signal and,
  * below it, secondary signals that mark their home slot by glyph only.
  *
- * Rank order (first that applies leads): 1 Blocked, 2 Overdue, 3 Due soon,
+ * Rank order (first that applies leads): 1 Blocked (or Waiting until, #1842), 2 Overdue, 3 Due soon,
  * 4 Date passed while planned, 5 Needed now, 6 Stale, 7 Planned, 8 Unmet entry
  * requirement. Pure, so the copy is testable on its own; the face decides where
  * each glyph is drawn. Only overdue ever changes the card border (the caller's
@@ -11,11 +11,12 @@
 import {
   BLOCKED_LABEL_REASON_MAX, blockedElapsedMs, formatBlockedDuration, isManuallyBlocked,
 } from "./blockedState";
+import { waitingLine, waitingShort, waitingToday } from "./cardWaiting";
 import { staleCardFace } from "./staleness";
 import type { CardStatusLine, PlannedStatusLine } from "./cardStatusLine";
 
 export type AttentionKind =
-  | "blocked" | "overdue" | "due-soon" | "planned-passed" | "needed-now" | "stale" | "planned" | "entry";
+  | "blocked" | "waiting" | "overdue" | "due-soon" | "planned-passed" | "needed-now" | "stale" | "planned" | "entry";
 
 export type AttentionGlyph = "blocked" | "overdue" | "due-soon-flag" | "stale" | "lock" | null;
 export type AttentionTone = "danger" | "warning" | "secondary" | "tertiary";
@@ -45,6 +46,12 @@ export interface AttentionInput {
   entryUnmet: number;
   entryText: string;
   entryShortText: string;
+  /** #1842: the date the card waits until, only while it is waiting (`isWaiting`); null or absent otherwise. */
+  waitingUntil?: string | null;
+  /** An active relation blocks the card too: Blocked keeps the lead and Waiting is secondary. */
+  relationBlocked?: boolean;
+  /** Whole idle days, for the waiting line. */
+  idleDays?: number;
   now?: number;
 }
 
@@ -67,10 +74,20 @@ export function blockedFaceText(
 
 export function buildAttentionSignals(input: AttentionInput): AttentionSignal[] {
   const out: AttentionSignal[] = [];
-  if (input.blocked) {
+  if (input.blocked && input.waitingUntil) {
+    // #1842: neutral, never danger or warning. It takes the Blocked rung because it is what the block says now.
+    const today = waitingToday(input.now);
+    out.push({
+      kind: "waiting", rank: input.relationBlocked ? 1.5 : 1, glyph: "blocked", tone: "secondary",
+      text: waitingLine(input.waitingUntil, input.idleDays ?? 0, today),
+      shortText: waitingShort(input.waitingUntil, today), srPrefix: "Waiting until",
+    });
+  }
+  if (input.blocked && (!input.waitingUntil || input.relationBlocked)) {
     out.push({
       kind: "blocked", rank: 1, glyph: "blocked", tone: "danger",
-      text: blockedFaceText(input), shortText: "Blocked", srPrefix: "",
+      // While it waits, the manual reason belongs to the waiting signal; the lead is the relation's plain "Blocked".
+      text: input.waitingUntil ? "Blocked" : blockedFaceText(input), shortText: "Blocked", srPrefix: "",
     });
   }
   const s = input.status;
@@ -102,6 +119,7 @@ export function buildAttentionSignals(input: AttentionInput): AttentionSignal[] 
 export function secondaryLabel(signal: AttentionSignal): string {
   switch (signal.kind) {
     case "blocked": return "Also blocked";
+    case "waiting": return "Also waiting";
     case "overdue": return "Also overdue";
     case "due-soon": return "Also due soon";
     case "stale": return "Also stale";

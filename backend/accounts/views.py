@@ -54,7 +54,7 @@ from .models import (
     get_registration_mode,
     validate_docs_base_url,
 )
-from .instance_flags import instance_flags
+from .instance_flags import instance_flags, maintenance_window
 from .invite_utils import InviteTokenError
 # Defined in accounts.credentials (#1551) so the allauth signal receivers, the
 # REST reset serializer and the Django admin can share it without importing
@@ -1366,6 +1366,19 @@ class SiteConfigView(APIView):
                 "git_lens_enabled": drf_serializers.BooleanField(),
                 "maintenance_mode": drf_serializers.BooleanField(),
                 "maintenance_message": drf_serializers.CharField(),
+                "maintenance_window": inline_serializer(
+                    name="SiteConfigMaintenanceWindow",
+                    fields={
+                        "starts_at": drf_serializers.DateTimeField(),
+                        "expected_end_at": drf_serializers.DateTimeField(allow_null=True),
+                    },
+                    allow_null=True,
+                    help_text=(
+                        "The scheduled maintenance window, upcoming or in progress, or null. "
+                        "expected_end_at is an estimate that never ends maintenance. "
+                        "Added in 1.3 (#1128)."
+                    ),
+                ),
                 "instance_timezone": drf_serializers.CharField(
                     help_text=(
                         "INSTANCE_TIMEZONE, the IANA zone whose date decides when a card turns "
@@ -1419,6 +1432,9 @@ class SiteConfigView(APIView):
             "git_lens_enabled": flags["git_lens_enabled"],
             "maintenance_mode": flags["maintenance_mode"],
             "maintenance_message": flags["maintenance_message"],
+            # #1128: announced on purpose to anyone who can reach the instance, like
+            # the notice. From the row this view already loaded: no extra query.
+            "maintenance_window": maintenance_window(setting),
             # #2313: the zone the overdue rule reads "today" in, so the card face
             # turns a card overdue at the same midnight as the server's filter and
             # auto health. A deployment locale, not a secret: it is not caller

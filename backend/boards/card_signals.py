@@ -1,4 +1,4 @@
-"""Shared card-signal predicates (#2245): open, overdue, blocked.
+"""Shared card-signal predicates (#2245): open, overdue, blocked, waiting.
 
 One definition per signal so the card filters (``?overdue=``, ``?blocked=``)
 and the auto health status (``boards.services.health_compute``) never
@@ -33,6 +33,20 @@ from django.db.models import Exists, F, OuterRef, Q, Subquery
 from django.utils import timezone
 
 
+# Longest a block's "Waiting until" date may be set ahead (#1842). Renewable, so
+# a longer wait stays possible but has to be looked at again.
+MAX_WAITING_DAYS = 90
+
+
+def signal_date(moment: datetime.datetime) -> datetime.date:
+    """The date of ``moment`` in ``settings.INSTANCE_TIMEZONE``.
+
+    For a caller that already fixed its own ``now`` (a ``StaleRule``), so its
+    date-based and time-based judgments use one instant.
+    """
+    return moment.astimezone(_instance_zone()).date()
+
+
 def signal_today() -> datetime.date:
     """Today's date in ``settings.INSTANCE_TIMEZONE`` (#2312).
 
@@ -41,7 +55,7 @@ def signal_today() -> datetime.date:
     default) reproduces the pre-#2312 behavior exactly. Read at call time so a
     settings override takes effect, and independent of Django's ``TIME_ZONE``.
     """
-    return timezone.now().astimezone(_instance_zone()).date()
+    return signal_date(timezone.now())
 
 
 def _instance_zone() -> zoneinfo.ZoneInfo:
@@ -129,21 +143,65 @@ def overdue_signal_q(today):
     return overdue_q(today) & open_cards_q()
 
 
+def waiting_until_range(today):
+    """``(first, last)`` date a "Waiting until" may be set to on ``today`` (#1842)."""
+    return today + datetime.timedelta(days=1), today + datetime.timedelta(days=MAX_WAITING_DAYS)
+
+
+def is_waiting(blocked_at, blocked_until, today):
+    """Whether a card is waiting: manually blocked until a date not reached yet (#1842).
+
+    THE waiting rule. ``today`` is :func:`signal_today`: the wait is over at
+    the start of ``blocked_until`` itself, in the instance zone. A waiting card
+    is still blocked, but it is not stale and does not ask anyone to act.
+    :func:`waiting_q` is the SQL twin and ``utils/cardWaiting.ts`` the browser's;
+    all three run ``boards/tests/fixtures/waiting_rule_cases.json``.
+
+    Raises ``ValueError`` without ``today`` (#1075): "no date to compare" must
+    not quietly read as "not waiting".
+    """
+    if today is None:
+        raise ValueError("today is required to decide whether a card is waiting.")
+    return blocked_at is not None and blocked_until is not None and today < blocked_until
+
+
+def waiting_q(today):
+    """SQL twin of :func:`is_waiting`."""
+    if today is None:
+        raise ValueError("today is required to decide whether a card is waiting.")
+    return Q(blocked_at__isnull=False, blocked_until__gt=today)
+
+
 def blocked_q():
     """Cards blocked manually or by an active ``blocks`` relation (#1149).
 
     The same union ``CardSerializer.is_blocked`` reports: a manual block, or a
     ``blocks`` relation whose blocking card is still on the board (the
     ``_active_blockers_prefetch`` rule, #449). EXISTS rather than a join so a
-    card with several blockers counts once.
+    card with several blockers counts once. A waiting card (#1842) is blocked
+    here: this is what the Blocked filter finds. A surface that asks someone to
+    act uses :func:`actionable_blocked_q`.
     """
+    return Q(blocked_at__isnull=False) | Q(_relation_blocked())
+
+
+def actionable_blocked_q(today):
+    """Blocked cards that need someone to act: :func:`blocked_q` less waiting ones (#1842).
+
+    For auto health and the Home counts. A card that is waiting but also has an
+    active ``blocks`` relation still counts: the date says nothing about the
+    blocking card.
+    """
+    return (Q(blocked_at__isnull=False) & ~waiting_q(today)) | Q(_relation_blocked())
+
+
+def _relation_blocked():
     from .models import CardRelation
 
-    relation_blocked = Exists(CardRelation.objects.filter(
+    return Exists(CardRelation.objects.filter(
         to_card=OuterRef("pk"),
         relation_type=CardRelation.Type.BLOCKS,
         from_card__archived_at__isnull=True,
         # Only same-board relation rows count (#2229).
         from_card__board_id=F("to_card__board_id"),
     ))
-    return Q(blocked_at__isnull=False) | Q(relation_blocked)

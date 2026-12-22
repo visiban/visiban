@@ -10,8 +10,8 @@ import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull, User } from '../types'
 
 vi.mock('../api/cards', () => ({
-  // Time per stage (#2905): the Progress section reads the card's movements on mount.
-  getCardMovements: vi.fn().mockResolvedValue([]),
+  // Time per stage (#2905): the Progress section reads the card's stage history on mount.
+  getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   getCardActivities: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
@@ -5034,7 +5034,7 @@ describe('CardDetail extension sections (#2212)', () => {
       sections: [{ id: 'deal', title: 'Deal', fields: [{ key: 'stage', label: 'Stage', type: 'text', value: 'Open' }] }],
     })
     render(<CardDetail {...defaultProps()} />)
-    fireEvent.click(within(await screen.findByTestId('card-add-row')).getByRole('button', { name: 'Related card' }))
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Related card' }))
     const region = await screen.findByRole('region', { name: 'Deal' })
     const weight = screen.getByText('Weight')
     expect(weight.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

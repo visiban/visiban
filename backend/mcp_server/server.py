@@ -545,7 +545,8 @@ def build_mcp_server():
             "one label_id. items carry card_uid, column_uid, age_days, blocked_days (null when age_days is), unmoved_days, "
             "column_age_days, stale_threshold_days (null for a never-stale column), reasons and block_reason, "
             "in progress first by age; cards names each listed card (id, title, swimlane, assignee username). "
-            "At most limit items (1-100, default 100); items_total and sampled say if more. Equals the REST "
+            "At most limit items (1-100, default 100); items_total and sampled say if more. Cards waiting until "
+            "a future date are left out unless another card blocks them; waiting_excluded counts them. Equals the REST "
             "metrics/attention response for the same days and filters. Any board role; requires mcp:read."
         ),
     )
@@ -723,17 +724,19 @@ def build_mcp_server():
         description=(
             "Mark a card blocked with a required reason (1-500 characters), e.g. "
             "'Waiting on customer'. Fails with card_already_blocked if it is already "
-            "blocked. Blocked time is recorded and shown on the card. Requires admin or "
+            "blocked. Optional until (YYYY-MM-DD, tomorrow to 90 days ahead) marks it waiting "
+            "until that date: it stays blocked but is not stale before then. "
+            "Blocked time is recorded and shown on the card. Requires admin or "
             "member board role (members: own cards only) and the mcp:write scope."
         ),
     )
     @_throttled()
-    async def block_card(card_id: int, reason: str) -> _TOOL_RESULT:
+    async def block_card(card_id: int, reason: str, until: str | None = None) -> _TOOL_RESULT:
         denial = await _deny_write()
         if denial is not None:
             return denial
         return await request_sync_to_async(tools.block_card)(
-            card_id=card_id, reason=reason,
+            card_id=card_id, reason=reason, until=until,
         )
 
     @mcp.tool(

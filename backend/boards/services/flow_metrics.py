@@ -33,6 +33,7 @@ from django.db.models.functions import Concat, RowNumber
 from django.utils import timezone
 
 from . import analytics_admission
+from ..card_signals import is_waiting, signal_date
 from ..models import (
     BlockCategory, Card, CardBlock, CardGateTransition, CardMovement, CardRelation, Column, SubColumn,
     SwimlaneCustomFieldValue,
@@ -101,7 +102,8 @@ DEFINITIONS = {
     "needs_attention": (
         "the cards, not archived and not in a done column, that are blocked, have been in progress "
         "longer than the 85th percentile of cycle time, or have been in their current column longer "
-        "than that column's stale threshold."
+        "than that column's stale threshold. "
+        "A card waiting until a date (#1842) is left out until that date, unless an active blocking relation blocks it."
     ),
 }
 
@@ -527,6 +529,10 @@ class CardFlow:
     # and when the planned link was released.
     planned_active: bool = False
     planned_released_at: datetime.datetime | None = None
+    # The manual block's "Waiting until" date (#1842) and whether the card is
+    # waiting at the load's ``now`` (``card_signals.is_waiting``).
+    blocked_until: datetime.date | None = None
+    waiting: bool = False
     # ``Card.gates_passed`` (#1102): which sub-column of a gated stage the card
     # is in now, for the per-sub-column current count (#2752).
     gates_passed: int = 0
@@ -937,7 +943,7 @@ def load_board_flow(
     selected = _base_cards(board, swimlane_id, label_id, parent_id)
     if cards_matching is not None:
         selected = selected.filter(cards_matching)
-    cards = _card_flows(selected)
+    cards = _card_flows(selected, now)
 
     rows_by_card: dict[int, list] = {}
     for card_id, movement in _movement_rows(selected, column_ids=on_card_rows is not None):
@@ -972,12 +978,13 @@ def load_board_flow(
     )
 
 
-def _card_flows(selected):
+def _card_flows(selected, now):
     """One bare ``CardFlow`` per card of ``selected``, by id: the card row, nothing analyzed yet."""
     # Local import: serializers import this module's siblings. The planned annotations ride the
     # existing card query as subqueries, so the analytics query count does not move (#2554).
     from ..serializers import _annotate_planned_clock
 
+    today = signal_date(now)
     return [
         CardFlow(
             id=row["id"], uid=row["uid"], title=row["title"], swimlane_id=row["swimlane_id"],
@@ -986,12 +993,13 @@ def _card_flows(selected):
             column_uid=row["column__uid"], blocked_reason=row["blocked_reason"],
             swimlane_name=row["swimlane__name"], column_id=row["column_id"], position=row["position"],
             planned_active=bool(row["_planned_active"]), planned_released_at=row["_planned_released_at"],
-            gates_passed=row["gates_passed"] or 0,
+            gates_passed=row["gates_passed"] or 0, blocked_until=row["blocked_until"],
+            waiting=is_waiting(row["blocked_at"], row["blocked_until"], today),
         )
         for row in _annotate_planned_clock(selected).order_by("id").values(
             "id", "uid", "title", "swimlane_id", "assignee_id", "created_at",
             "archived_at", "blocked_at", "column__uid", "blocked_reason", "swimlane__name",
-            "column_id", "position", "_planned_active", "_planned_released_at", "gates_passed",
+            "column_id", "position", "_planned_active", "_planned_released_at", "gates_passed", "blocked_until",
         )
     ]
 
@@ -2553,6 +2561,21 @@ def _card_split(stage, acc, value_days):
     }
 
 
+def _relation_blocked_ids(card_ids):
+    """Of ``card_ids``, the ones an active ``blocks`` relation blocks (#449). No query for none."""
+    if not card_ids:
+        return set()
+    return set(
+        CardRelation.objects.filter(
+            to_card_id__in=list(card_ids),
+            relation_type=CardRelation.Type.BLOCKS,
+            from_card__archived_at__isnull=True,
+            # Only same-board relation rows count (#2229).
+            from_card__board_id=F("to_card__board_id"),
+        ).values_list("to_card_id", flat=True)
+    )
+
+
 @_section
 def blocked_card_ids(flow, cards):
     """Which of ``cards`` are blocked now: manually or by an active relation (#1149, #449).
@@ -2567,15 +2590,7 @@ def blocked_card_ids(flow, cards):
     asked, blocked = flow.memo.get("blocked", (set(), set()))
     if not wanted <= asked:
         unread = {card.id: card for card in (*_live_wip(flow), *cards) if card.id not in asked}
-        by_relation = set(
-            CardRelation.objects.filter(
-                to_card_id__in=list(unread),
-                relation_type=CardRelation.Type.BLOCKS,
-                from_card__archived_at__isnull=True,
-                # Only same-board relation rows count (#2229).
-                from_card__board_id=F("to_card__board_id"),
-            ).values_list("to_card_id", flat=True)
-        )
+        by_relation = _relation_blocked_ids(unread)
         asked = asked | unread.keys()
         blocked = blocked | by_relation | {card_id for card_id, card in unread.items() if card.blocked_at is not None}
         flow.memo["blocked"] = (asked, blocked)
@@ -2746,15 +2761,7 @@ def _external_only_blocked(flow, card_ids):
     )
     if not external:
         return set()
-    by_relation = set(
-        CardRelation.objects.filter(
-            to_card_id__in=list(external),
-            relation_type=CardRelation.Type.BLOCKS,
-            from_card__archived_at__isnull=True,
-            from_card__board_id=F("to_card__board_id"),
-        ).values_list("to_card_id", flat=True)
-    )
-    return external - by_relation
+    return external - _relation_blocked_ids(external)
 
 
 def _block_spans(flow, flow_range):
@@ -3075,7 +3082,8 @@ def _attention_block_reason(card, reasons):
     reason left on the row is not a block). An empty or whitespace-only reason
     is None, never "", so a client has one "no reason" case to handle.
     """
-    if "blocked" not in reasons or card.blocked_at is None:
+    if "blocked" not in reasons or card.blocked_at is None or card.waiting:
+        # Waiting (#1842): it is listed for its relation, not for this reason.
         return None
     return card.blocked_reason.strip() or None
 
@@ -3086,10 +3094,11 @@ def stall_clock_start(card, unmoved_since):
     The one planned-child rule for every stalled judgment (Needs attention and the
     heatmap's ``stalled_cards``), so they cannot drift apart: a planned child is
     never stalled, and a released one counts from the later of its last move and
-    ``planned_released_at``, the rule ``_annotate_is_stale`` applies (Rule 10).
+    ``planned_released_at``, the rule ``_annotate_is_stale`` applies (Rule 10). A card
+    waiting until a date not reached yet (#1842) is never stalled either.
     ``unmoved_since`` is the card's last move, or ``created_at`` with none.
     """
-    if card.planned_active:
+    if card.planned_active or card.waiting:
         return None
     released = card.planned_released_at
     if released is not None and (unmoved_since is None or released > unmoved_since):
@@ -3149,6 +3158,9 @@ def needs_attention(flow, flow_range, *, stalled_days, thresholds=None):
     column's ``stale_threshold_days`` from ``thresholds`` (column uid -> days
     or None for never). ``stalled_days`` is echoed as ``stalled_threshold_days``
     (the board value), and ``unmoved_days`` still counts from the last move.
+    A waiting card (#1842) is left out whatever its reasons, unless an active
+    ``blocks`` relation blocks it; ``waiting_excluded`` counts the ones left out,
+    so the list never hides work silently.
     Without ``thresholds`` every column uses ``stalled_days``: a caller serving
     a board passes :func:`column_thresholds`, as ``_attention_payload`` does.
     """
@@ -3161,8 +3173,12 @@ def needs_attention(flow, flow_range, *, stalled_days, thresholds=None):
     # #3020: an External block alone no longer lists a card as "blocked";
     # "past_p85" and "stalled" still apply to it.
     blocked = blocked - _external_only_blocked(flow, blocked)
+    waiting = {card.id for card in candidates if card.waiting}
+    excluded = waiting - _relation_blocked_ids(waiting)
     entries = []
     for card in candidates:
+        if card.id in excluded:
+            continue
         # A planned child has no age, so it is never past p85 (#2755); see ``aging_start``.
         start = aging_start(card) if card.is_in_progress(flow.done_uids) else None
         age_days = _days_between(start, flow.now) if start is not None else None
@@ -3200,6 +3216,8 @@ def needs_attention(flow, flow_range, *, stalled_days, thresholds=None):
     return {
         "definition": DEFINITIONS["needs_attention"],
         "stalled_threshold_days": stalled_days,
+        # Additive (#1842): waiting cards left out of ``items``.
+        "waiting_excluded": len(excluded),
         "cycle_time_percentiles": ct_percentiles,
         "items": [
             {

@@ -130,6 +130,7 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     # suites exercise set_block_category and _broadcast_blocked_peers but were
     # never listed, plus the gap file for what they leave.
     "test_block_category_3020.py",
+    "test_waiting_until_1842.py",
     "test_blocked_peer_fanout_2234.py",
     "test_mutation_gaps_3276.py",
 )
@@ -220,6 +221,7 @@ _IMPORT_EXPORT_TESTS = (
     "test_import_description_refs_3268.py",
     # Each kills survivors no file above does (block category and health history on import).
     "test_block_category_3020.py",
+    "test_waiting_until_1842.py",
     "test_swimlane_health_history.py",
     # #3277 round 2: exact messages, boundaries and counts of the #2897 helpers; no database.
     "test_import_export_mutation_gaps_3277_files.py",
