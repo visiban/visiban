@@ -195,6 +195,7 @@ import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/act
 import type { BoardPresetId, NoticeKey } from "../../types";
 import { usePresetNoticeToast } from "./usePresetNoticeToast";
 import { useOverlayClock } from "../../hooks/useOverlayClock";
+import { useStableMap, useStableSet } from "../../hooks/useStableContents";
 import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
@@ -2638,11 +2639,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     staleWarningPct: board.stale_warning_pct ?? 50,
   };
   // #3174: cards this Member may not drag (assigned to someone else, not theirs), by the menu's rule.
-  const moveRefusedIds = useMemo(
+  const moveRefusedIds = useStableSet(useMemo(
     () => moveRefusedCardIds(board.cards, cardActionContext),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cardActionContext is rebuilt each render; these are the fields cardRefusal reads
     [board.cards, board.current_user_role, currentUser?.id, isBoardModerator, demoMode],
-  );
+  ));
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
@@ -3546,8 +3547,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Each lane's cards, grouped once per card list (#2955): a per-render `board.cards.filter(...)`
   // hands every SwimlaneRow a new array, so its per-column grouping and every BoardCell's memo
   // would miss on each BoardView render, including each drag target change.
-  const cardsByLane = useMemo(() => groupCardsByLane(board.cards), [board.cards]);
-  const entryUnmetByCard = useMemo(() => {
+  // The previous arrays are kept for the lanes a card event did not touch (#3373).
+  const prevByLane = useRef<ReturnType<typeof groupCardsByLane>>(undefined);
+  const cardsByLane = useMemo(() => (prevByLane.current = groupCardsByLane(board.cards, prevByLane.current)), [board.cards]);
+  const entryUnmetByCard = useStableMap(useMemo(() => {
     // perf-check: one shared empty map, so a board with no requirements hands
     // the cells and filters the same reference on every card change.
     if (!boardHasEntryRequirements(board.columns)) return NO_ENTRY_UNMET;
@@ -3559,7 +3562,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (n > 0) m.set(c.id, n);
     }
     return m;
-  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
+  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]));
   // The header's "N unmet" per column, counted once from the per-card map
   // (perf-check): the header's own fallback re-evaluates every card of its
   // column whenever its `cards` array changes, which is every board render.
@@ -3602,10 +3605,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (staleColumnId !== null && activeStaleColumnId === null) setStaleColumnId(null);
   }, [staleColumnId, activeStaleColumnId]);
   // The column's stale quick filter shows every stale card in it, the ones other filters hid included.
-  const filteredCardIds: Set<number> | null = useMemo(() => {
+  const filteredCardIds: Set<number> | null = useStableSet(useMemo(() => {
     if (activeStaleColumnId === null) return chipFilteredCardIds;
     return new Set(board.cards.filter((c) => c.column === activeStaleColumnId && c.is_stale && !c.archived_at).map((c) => c.id));
-  }, [chipFilteredCardIds, activeStaleColumnId, board.cards]);
+  }, [chipFilteredCardIds, activeStaleColumnId, board.cards]));
   // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
   // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
   const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
@@ -4528,13 +4531,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   // Entry criteria a dragged card would meet in *column* (#1101): none when it
-  // is already there. Stable per board so the memoized cells don't re-render.
+  // is already there. The memoized cells take it as a prop, so it changes only with the card in hand
+  // (its live copy), not with every other card on the board (#3373).
+  const cardInHand = activeCard ? board.cards.find((c) => c.id === activeCard.id) : undefined;
   const getEntryCriteria = useCallback(
-    (cardId: number, column: Column) => {
-      const card = board.cards.find((c) => c.id === cardId);
-      return card ? entryCriteriaFor(card, column) : [];
-    },
-    [board.cards],
+    (cardId: number, column: Column) => (cardInHand?.id === cardId ? entryCriteriaFor(cardInHand, column) : []),
+    [cardInHand],
   );
 
   // Send a drag-and-drop move and announce its outcome once known. Shared by

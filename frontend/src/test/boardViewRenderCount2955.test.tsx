@@ -296,4 +296,44 @@ describe('BoardView re-renders only the card faces that changed (#3371, real Boa
     expect(Object.keys(faceRenders)).toEqual(['2'])
     expect(screen.getByRole('checkbox', { name: 'Select card Renamed' })).toBeInTheDocument()
   })
+
+  // #3373: a card event replaces `board.cards`; only the cells whose cards changed may notice.
+  const event = (rerender: (ui: ReactNode) => void, change: (cards: Card[]) => Card[]) => {
+    clearCells()
+    const board = mockBoardContextValue.board!
+    mockBoardContextValue = { ...mockBoardContextValue, board: { ...board, cards: change(board.cards) } }
+    rerender(app())
+  }
+  const edit = (id: number, patch: Partial<Card>) => (cards: Card[]) => cards.map((c) => (c.id === id ? { ...c, ...patch } : c))
+
+  // Every card misses a Warn column's required field, and a member may not drag card 5 (someone else's, assigned to
+  // someone else): both derived collections the cells take are non-empty and rebuilt on each event.
+  const other = { ...fakeUser, id: 9 }
+  const field = { id: 1, uid: 'cf1', name: 'Budget', field_type: 'number', choices: [], position: 0, show_on_card: false } as unknown as BoardFull['custom_field_definitions'][number]
+  const strictBoard = (): BoardFull => {
+    const b = makeBoard()
+    return {
+      ...b, current_user_role: 'member', custom_field_definitions: [field],
+      columns: b.columns.map((c) => ({ ...c, entry_enforcement: 'warn', entry_requirements: [{ uid: 'r1', field_uid: 'cf1', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 }] }) as unknown as Column),
+      cards: b.cards.map((c) => (c.id === 5 ? { ...c, created_by: other, assignee: other } : c)),
+    }
+  }
+  it.each([['a plain board', makeBoard], ['a member board with entry requirements', strictBoard]])('one changed card re-renders its own cell alone, on %s', (_name, make) => {
+    mockBoardContextValue = context(make())
+    const { rerender } = render(app())
+    event(rerender, edit(2, { title: 'Renamed' }))
+    expect(cellRenders).toEqual({ '105:200': 1 })
+    expect(Object.keys(faceRenders)).toEqual(['2'])
+    // A move touches the cell it left and the one it entered.
+    event(rerender, edit(2, { column: 107 }))
+    expect(cellRenders).toEqual({ '105:200': 1, '107:200': 1 })
+    if (make === strictBoard) expect(document.querySelector('[data-card-id="1"]')).toHaveTextContent(/unmet/)
+  })
+
+  it('removing a card re-renders its cell alone', () => {
+    const { rerender } = renderBoard()
+    event(rerender, (cards) => cards.filter((c) => c.id !== 2))
+    expect(cellRenders).toEqual({ '105:200': 1 })
+    expect(faceRenders).toEqual({})
+  })
 })
