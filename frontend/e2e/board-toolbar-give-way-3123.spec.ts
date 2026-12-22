@@ -277,7 +277,9 @@ test.describe('View button name matches its visible label (#3252)', () => {
         await openBoard(page, { childBoards: true, perLane: [...perLane] })
         const trigger = page.getByTestId('view-menu-trigger')
         await expect(trigger).toBeVisible()
-        await expect(trigger).toHaveAccessibleName(name)
+        // 1024 is the give-way boundary: with Add column out of the toolbar (#3336) the hint is the full form or the badge
+        // depending on font metrics (CI's Linux fonts keep the full form), so there either name is right; axe below proves the label match.
+        await expect(trigger).toHaveAccessibleName(width === 1024 ? new RegExp(`^(${full}|${badge})$`) : name)
         const results = await new AxeBuilder({ page }).include('[data-testid="view-menu-trigger"]').withRules(['label-content-name-mismatch']).analyze()
         expect(results.violations).toEqual([])
       })
