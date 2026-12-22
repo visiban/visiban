@@ -188,7 +188,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
           )}
         </div>
         {/* On the phone sheet the body scrolls, so Done sticks to its bottom edge (over the body's pb-6). */}
-        <div className="flex items-center justify-end gap-3 mt-5 max-sm:sticky max-sm:-bottom-6 max-sm:-mb-6 max-sm:pb-6 max-sm:pt-3 max-sm:mt-2 max-sm:bg-surface">
+        <div className="flex items-center justify-end gap-3 mt-5 max-sm:sticky max-sm:-bottom-6 max-sm:-mb-6 max-sm:pb-6 max-sm:pt-3 max-sm:mt-2 max-sm:bg-surface max-sm:-mx-4 max-sm:px-4 max-sm:border-t max-sm:border-line">
           <button
             onClick={onClose}
             className="text-sm font-medium bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
