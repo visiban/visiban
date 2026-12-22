@@ -1615,9 +1615,10 @@ describe('BoardView socket events that had no coverage (#3434)', () => {
   const dispatch = (event: string, data: object) =>
     act(() => { getOnEvent.dispatch({ event, data: data as Record<string, unknown> }) })
 
+  const provide = (value: object) => { mockBoardContextValue = value as BoardContextType }
   function LiveBoard() {
     const live = useBoard()
-    mockBoardContextValue = { ...makeContext(), ...live, board: live.board ?? makeBoard() } as BoardContextType
+    provide({ ...makeContext(), ...live, board: live.board ?? makeBoard() })
     return <BoardView />
   }
 
@@ -1651,7 +1652,7 @@ describe('BoardView socket events that had no coverage (#3434)', () => {
     dispatch('swimlane_custom_field.deleted', { swimlane_custom_field_uid: 'sf1' })
     const apply = vi.mocked(mockBoardContextValue.applySwimlaneFieldDefinitions)
     expect(apply).toHaveBeenCalledOnce()
-    const update = apply.mock.calls[0][0] as (prev: { uid: string }[]) => { uid: string }[]
+    const update = apply.mock.calls[0][0] as unknown as (prev: { uid: string }[]) => { uid: string }[]
     expect(update([{ uid: 'sf1' }, { uid: 'sf2' }])).toEqual([{ uid: 'sf2' }])
   })
 
