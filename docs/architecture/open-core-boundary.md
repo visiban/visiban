@@ -48,7 +48,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |
 | Analytics: heatmap, stalled cards, per-swimlane velocity, heatmap CSV export | OSS | Shipped. Seeing where work piles up passes the small-team test. See [Analytics (split)](#analytics-split) | #1750, #341 |
 | Flow charts (cycle time, throughput and weekly run chart, cumulative flow diagram, WIP age, CFD bottleneck highlight) | OSS | Same reasoning; ruled 2026-11-02. Shipped in 1.3 (#448). See [Analytics (split)](#analytics-split) | #1750, #448 |
-| Throughput forecasting, one board or one card | OSS | Same reasoning as the flow charts; ruled 2026-11-21. See [Analytics (split)](#analytics-split) | #1100 |
+| Throughput forecasting, one board or one card | OSS (not built yet) | Same reasoning as the flow charts; ruled 2026-11-21. See [Analytics (split)](#analytics-split) | #1100 |
 | Cross-period comparison, scheduled analytics reports, `ANALYTICS_EXTENSIONS` panels | Enterprise | Reporting and extension layer beyond what a team needs to see its own flow. See [Analytics (split)](#analytics-split) | #1750 |
 | Forecasting across a set of boards | Enterprise | Subject is a group, workspace or board set, not a card or a board; ruled 2026-11-21. See [Analytics (split)](#analytics-split) | #1100 |
 | Single-swimlane focus mode | OSS | Core navigation for boards with many swimlanes | #340 |
@@ -57,7 +57,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | User offboarding flow (deactivate + transfer) | OSS | Basic team membership management | #347 |
 | Invite link controls (expiry, single-use, revoke) | OSS | Basic security hygiene for any team onboarding members | #346 |
 | External ref field on Card (PR/issue link) | OSS | Basic workflow data field; Phase 1 of GitHub/GitLab integration | #352 Phase 1 |
-| Auto PR-to-card link from commits/PRs | OSS | Superseded #352 Phase 2 once outgoing webhooks stopped being Enterprise; rescoped as a per-board *inbound* webhook from the git provider. The auto-transition-on-merge slice still needs an enterprise-check before build (see #857) | #857 |
+| Auto PR-to-card link from commits/PRs | OSS (not built yet) | Superseded #352 Phase 2 once outgoing webhooks stopped being Enterprise; rescoped as a per-board *inbound* webhook from the git provider. The auto-transition-on-merge slice still needs an enterprise-check before build (see #857) | #857 |
 | URL filter state persistence (bookmarkable views) | OSS | Basic navigation feature for all users | #353 OSS portion |
 | Filtered share link for external clients | Enterprise | Combines base share token with filter state; guest-link layer | #353 enterprise portion |
 | Dark/light mode theme toggle | OSS | Basic accessibility; per-user preference | #355 |
@@ -66,7 +66,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | External channel delivery (Slack, Teams) | OSS (not built yet) | A small team expects its board to reach its chat tool. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #34, #770 |
 | Inbound card creation via email | OSS (not built yet) | Everyday convenience. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #1, #773 |
 | PATs (user-tied, full-access) | OSS | Machine credentials for CI/CD | — |
-| Restricting a user-tied PAT to selected boards | OSS | Least privilege for a credential handed to CI or an agent | #1575 |
+| Restricting a user-tied PAT to selected boards | OSS (not built yet) | Least privilege for a credential handed to CI or an agent | #1575 |
 | Service account tokens (not tied to a user) and org-level token policy | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17, enterprise #73 |
 | SAML 2.0 / ADFS | Enterprise | Separate library; enterprise identity buyers | enterprise #4 |
 | SCIM directory sync | Enterprise | Tedious to build and keep working across identity providers; invite links cover OSS onboarding | #714 |
@@ -82,7 +82,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Computed values and Summary widgets for one board (aggregates of a number field per swimlane, column or dropdown choice; #1851, #2664) | OSS | One team's totals over its own board; no cross-board rollup | #2664 |
 | Custom dashboards (multi-board widgets) | Enterprise | Advanced cross-board visibility | enterprise #14 |
 | Slack/Teams notifications | OSS (not built yet) | Same ruling as external channel delivery. Reversed from Enterprise on 2026-12-20. See [Everyday conveniences](#everyday-conveniences-oss) | enterprise #16, #770 |
-| Board template visual editor | Enterprise | Basic template creation via API/admin, or installed-package registration (see `TEMPLATE_PROVIDERS`, #1115), is sufficient for OSS | enterprise #3 |
+| Board template visual editor | Enterprise | Installed-package registration (see `TEMPLATE_PROVIDERS`, #1115) is sufficient for OSS; the API only lists templates | enterprise #3 |
 | Automatic archive or delete of old cards | OSS (not built yet) | Easy to duplicate. Reversed from Enterprise on 2026-12-21 | #222, enterprise #19 |
 | Legal holds and proof of deletion | Enterprise | Compliance guarantees an organization will pay for rather than maintain | enterprise #19 |
 | Multi-tenancy / organization management | Enterprise | Multiple groups under one billing entity | enterprise #21 |
