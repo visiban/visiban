@@ -930,9 +930,9 @@ Invite links allow new users to self-register when the instance is in `invite_on
 ### `GET /api/v1/admin/invite-links/`
 
 List the instance's invite links, newest first: every pending link, plus the 50
-most recent revoked, used or expired ones.
+most recent revoked, used or expired ones. *(Changed in 1.3)*
 
-- *(1.3+)* Older past links are not deleted; they are only left out of this list.
+- Older past links are not deleted; they are only left out of this list.
 - The response is still a bare array, not a paginated object.
 - *(1.3+)* The `X-Total-Count` response header gives the number of
 links including the ones left out, and `X-Truncated` is `true` when older past

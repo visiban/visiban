@@ -83,7 +83,7 @@ Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error
 
 **Yes, but:**
 
-- **`unknown_template`:** this is deliberately distinct from a per-field validation error.
+- **`unknown_template`:** *(Changed in 1.2)* a stale or mistyped `template` answers this `400` and creates no board. This is deliberately distinct from a per-field validation error.
 - **Unknown `group`:** a group that does not exist and one the caller does not administer return the same body.
 
 ### `GET /api/v1/boards/{id}/`

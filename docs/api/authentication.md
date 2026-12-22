@@ -1572,7 +1572,7 @@ With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the re
 
 What a registration for an address that another account already uses gets depends on `EMAIL_VERIFICATION`:
 
-- **`mandatory`** — the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent."}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
+- **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent."}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
     - No account is created and the existing account is left unchanged.
     - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password.
     - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
