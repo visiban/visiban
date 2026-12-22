@@ -232,6 +232,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
   const [seenMovers, setSeenMovers] = useState<Map<number, NonNullable<CardMovement["moved_by"]>>>(() => new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [selectedMovement, setSelectedMovement] = useState<CardMovement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
@@ -252,7 +253,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
       .catch(() => { if (!cancelled) setError(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [board.id, filters, page]);
+  }, [board.id, filters, page, attempt]);
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -492,8 +493,15 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
             <span className="w-6 h-6 border-2 border-primary-emphasis border-t-transparent rounded-full animate-spin" aria-label="Loading" />
           </div>
         ) : error ? (
-          <div className="flex items-center justify-center flex-1 py-16">
-            <p className="text-sm text-fg-tertiary">Failed to load movement history.</p>
+          <div className="flex flex-col items-center justify-center gap-3 flex-1 py-16">
+            <p role="alert" className="text-sm text-fg-tertiary">Failed to load movement history.</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="px-3 py-1.5 max-sm:min-h-11 text-sm rounded bg-surface border border-line-strong text-fg hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              Retry
+            </button>
           </div>
         ) : !data || data.count === 0 ? (
           <div className="flex items-center justify-center flex-1 py-16">

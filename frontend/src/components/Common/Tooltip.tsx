@@ -4,6 +4,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 
 /** Gap between trigger and box, and the least space kept to the viewport edge. */
 const GAP = 6;
+const HOVER_GRACE_MS = 100;
 const EDGE = 8;
 /** Above every dialog, menu and toast: a visible tooltip is what the first Escape dismisses (WCAG 1.4.13). */
 const TOOLTIP_ESCAPE_PRIORITY = 62;
@@ -89,6 +90,17 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     setVisible(false);
   };
 
+  // WCAG 1.4.13 "hoverable": the pointer has to cross the gap to reach the box, so leaving hides late.
+  // `timerRef` is shared with the show delay, so entering the box (or the trigger again) cancels it.
+  const stay = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+  };
+  const hideSoon = () => {
+    stay();
+    if (visible) timerRef.current = setTimeout(hide, HOVER_GRACE_MS);
+  };
+
   // #3119: flip before paint when the box (any number of lines) would leave the viewport on the preferred side.
   useLayoutEffect(() => {
     const el = tooltipRef.current;
@@ -137,7 +149,7 @@ export default function Tooltip({ content, children, position = "bottom", delay 
       children.props.onMouseEnter?.(e);
     },
     onMouseLeave: (e: React.MouseEvent) => {
-      hide();
+      hideSoon();
       children.props.onMouseLeave?.(e);
     },
     onFocus: (e: React.FocusEvent) => {
@@ -161,7 +173,12 @@ export default function Tooltip({ content, children, position = "bottom", delay 
           id={id}
           ref={tooltipRef}
           role="tooltip"
-          className={`bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg pointer-events-none z-50 ${
+          onMouseEnter={stay}
+          onMouseLeave={hideSoon}
+          // Portal events still bubble through React ancestors; a click here must not activate them.
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg z-50 ${
             wrap ? "w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-normal break-words" : "whitespace-nowrap"
           }`}
           style={{

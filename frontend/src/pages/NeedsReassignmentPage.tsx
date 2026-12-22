@@ -292,7 +292,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
             </div>
           ) : loading && !data ? (
             <div role="status" aria-busy="true" aria-label="Loading cards" className="flex flex-col gap-1 rounded-[10px] border border-line bg-canvas p-1">
-              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse" />)}
+              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
             </div>
           ) : rows.length === 0 ? (
             <EmptyState

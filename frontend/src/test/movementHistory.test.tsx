@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import MovementHistoryView from '../components/Board/MovementHistoryView'
@@ -228,5 +228,16 @@ describe('MovementHistoryView', () => {
     )
     await screen.findByText(/No movements match the current filters/)
     expect(screen.getByText('Clear filters')).toBeInTheDocument()
+  })
+})
+
+describe('history load failure (#3385)', () => {
+  it('announces it and retries', async () => {
+    mockGetBoardMovements.mockReset()
+    mockGetBoardMovements.mockRejectedValueOnce(new Error('x')).mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
+    renderHistory()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load movement history.')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText(/No card movements recorded yet/)).toBeInTheDocument()
   })
 })

@@ -32,7 +32,7 @@ describe('Tooltip', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Hello')
   })
 
-  it('hides the tooltip immediately on mouseleave', () => {
+  it('hides the tooltip shortly after mouseleave, so the pointer can reach it (#3385)', () => {
     render(
       <Tooltip content="Hello">
         <button>Trigger</button>
@@ -44,6 +44,7 @@ describe('Tooltip', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
 
     fireEvent.mouseLeave(trigger)
+    act(() => { vi.advanceTimersByTime(100) })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
