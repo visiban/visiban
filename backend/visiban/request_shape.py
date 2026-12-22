@@ -7,6 +7,7 @@ body, ``"abc"`` where an id belongs) into an unhandled 500 (#1136, #1669).
 These helpers keep the rejection in one place and always a 400.
 """
 from drf_spectacular.utils import OpenApiParameter
+from rest_framework import serializers
 from rest_framework.exceptions import ParseError, ValidationError
 
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
@@ -63,6 +64,22 @@ def optional_text(body, field):
     if not isinstance(value, str):
         raise ValidationError({field: "Must be a string."})
     return value.strip()
+
+
+def optional_bool(body, field):
+    """Return ``body[field]`` as a bool, ``None`` when absent or null, else raise a 400.
+
+    Parses as DRF's BooleanField does, so ``true``, ``"true"`` and ``1`` are
+    true and ``false``, ``"false"`` and ``0`` are false. Plain truthiness would
+    read ``"false"`` as true (#3421).
+    """
+    value = body.get(field)
+    if value is None:
+        return None
+    try:
+        return serializers.BooleanField().to_internal_value(value)
+    except ValidationError as exc:
+        raise ValidationError({field: exc.detail}) from exc
 
 
 def coerce_int_id(value, field="id"):

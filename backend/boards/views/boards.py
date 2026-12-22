@@ -39,6 +39,7 @@ from visiban.request_shape import (
     optional_text,
     parse_offset,
     query_text,
+    optional_bool,
     require_json_object,
 )
 
@@ -2480,15 +2481,10 @@ class BoardViewSet(
             and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
         ):
             return _group_admin_floor_refusal()
-        raw_mod = body.get("is_moderator")
-        # Normalize: None means "not provided", else coerce to bool.
-        # Multipart forms send "false"/"true" as strings.
-        if raw_mod is None:
-            is_moderator = None
-        elif isinstance(raw_mod, str):
-            is_moderator = raw_mod.lower() not in ("false", "0", "")
-        else:
-            is_moderator = bool(raw_mod)
+        # None means "not provided". Multipart forms send "false"/"true" as
+        # strings, and an empty form value has always meant false. Anything
+        # else unparseable is a 400, never a grant (#3421).
+        is_moderator = False if body.get("is_moderator") == "" else optional_bool(body, "is_moderator")
         if is_moderator and member_role in (
             BoardMembership.Role.COLLABORATOR,
             BoardMembership.Role.VIEWER,
