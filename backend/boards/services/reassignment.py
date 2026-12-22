@@ -65,6 +65,16 @@ class FlaggedCard:
     reason: str
 
 
+@dataclass(frozen=True)
+class FlaggedAssignee:
+    """One unassignable assignee on one board, with how many open cards they hold there."""
+
+    board_id: int
+    assignee_id: int
+    reason: str
+    cards: int
+
+
 class AccessSnapshot:
     """Every role fact the reassignment rule needs for *boards*, in four queries.
 
@@ -240,6 +250,84 @@ class AccessSnapshot:
         return ids
 
 
+def _open_assigned_cards(boards):
+    from boards.models import Card
+
+    return Card.objects.filter(
+        board_id__in=[b.pk for b in boards],
+        archived_at__isnull=True,
+        assignee_id__isnull=False,
+    )
+
+
+def _reason_for(snapshot, reader_roles, board_id, assignee_id):
+    if reader_roles is ALL_READERS_UNREDACTED:
+        return snapshot.reason(board_id, assignee_id)
+    return snapshot.reason_for_reader(board_id, assignee_id, (reader_roles or {}).get(board_id))
+
+
+def flagged_assignees(boards, *, reader_roles):
+    """Return ``[FlaggedAssignee]``: who is not assignable where, and on how many open cards.
+
+    The flag depends only on the board and the assignee, never on the card, so
+    the queue judges each distinct pair once and lets SQL count the cards
+    (#3358): what is read grows with boards times assignees, not with cards.
+    *reader_roles* is as for ``cards_needing_reassignment``. Ordered by board
+    id, then assignee id. Five queries whatever the number of boards.
+    """
+    from django.db.models import Count
+
+    boards = list(boards)
+    if not boards:
+        return []
+    pairs = list(
+        _open_assigned_cards(boards)
+        .order_by("board_id", "assignee_id")
+        .values_list("board_id", "assignee_id")
+        .annotate(n=Count("pk"))
+    )
+    if not pairs:
+        return []
+    snapshot = AccessSnapshot(boards, user_ids={a for _, a, _ in pairs})
+    judged = ((b, a, _reason_for(snapshot, reader_roles, b, a), n) for b, a, n in pairs)
+    return [FlaggedAssignee(b, a, reason, n) for b, a, reason, n in judged if reason is not None]
+
+
+def flagged_card_window(flagged, start, size):
+    """Cards ``start`` to ``start + size`` of the queue *flagged* describes.
+
+    *flagged* comes from ``flagged_assignees``. Returns ``[(FlaggedCard,
+    title)]`` ordered by board, then card id, the order
+    ``cards_needing_reassignment`` uses. One query, over only the boards the
+    window falls on: the per-board counts already say where each board's cards
+    begin, so at most *size* boards are named however many are flagged.
+    """
+    from django.db.models import Q
+
+    from boards.models import Card
+
+    by_board = {}
+    for f in flagged:
+        by_board.setdefault(f.board_id, []).append(f)
+    match, skip, passed = Q(), None, 0
+    for board_id in sorted(by_board):
+        held = sum(f.cards for f in by_board[board_id])
+        if passed + held > start and passed < start + size:
+            if skip is None:
+                skip = start - passed
+            match |= Q(board_id=board_id, assignee_id__in=[f.assignee_id for f in by_board[board_id]])
+        passed += held
+    if skip is None:
+        return []
+    reasons = {(f.board_id, f.assignee_id): f.reason for f in flagged}
+    rows = (
+        Card.objects.filter(match, archived_at__isnull=True)
+        .order_by("board_id", "pk")
+        .values_list("pk", "board_id", "assignee_id", "title")[skip:skip + size]
+    )
+    return [(FlaggedCard(pk, b, a, reasons[b, a]), title) for pk, b, a, title in rows]
+
+
 def cards_needing_reassignment(boards, *, reader_roles, card_ids=None):
     """Return ``[FlaggedCard]`` for open cards on *boards* whose assignee is not assignable.
 
@@ -252,19 +340,14 @@ def cards_needing_reassignment(boards, *, reader_roles, card_ids=None):
     Fixed query count over the whole board set: one card scan plus the four
     ``AccessSnapshot`` reads, however many boards, cards or distinct assignees.
     *card_ids* narrows the scan (the bulk action re-derives the flag for just
-    the cards it was asked to change). Ordered by board, then card id, so a
-    paginated queue is stable.
+    the cards it was asked to change). Ordered by board, then card id. Loads one
+    row per open assigned card: a paginated or counting caller uses
+    ``flagged_assignees`` and ``flagged_card_window`` instead (#3358).
     """
-    from boards.models import Card
-
     boards = list(boards)
     if not boards:
         return []
-    qs = Card.objects.filter(
-        board_id__in=[b.pk for b in boards],
-        archived_at__isnull=True,
-        assignee_id__isnull=False,
-    )
+    qs = _open_assigned_cards(boards)
     if card_ids is not None:
         qs = qs.filter(pk__in=list(card_ids))
     rows = list(qs.order_by("board_id", "pk").values_list("pk", "board_id", "assignee_id"))
@@ -273,10 +356,7 @@ def cards_needing_reassignment(boards, *, reader_roles, card_ids=None):
     snapshot = AccessSnapshot(boards, user_ids={a for _, _, a in rows})
     flagged = []
     for card_id, board_id, assignee_id in rows:
-        if reader_roles is ALL_READERS_UNREDACTED:
-            reason = snapshot.reason(board_id, assignee_id)
-        else:
-            reason = snapshot.reason_for_reader(board_id, assignee_id, (reader_roles or {}).get(board_id))
+        reason = _reason_for(snapshot, reader_roles, board_id, assignee_id)
         if reason is not None:
             flagged.append(FlaggedCard(card_id, board_id, assignee_id, reason))
     return flagged

@@ -1076,7 +1076,7 @@ class BoardViewSet(
 
         from .. import broadcast as _broadcast
         from ..serializers import ColumnSerializer, entry_requirements_prefetch
-        from .swimlanes import _refetch_swimlane
+        from .swimlanes import _refetch_swimlanes
 
         if columns:
             prefetch_related_objects(columns, "board", "sub_columns", "stage_tracks__field_definition", entry_requirements_prefetch())
@@ -1084,9 +1084,10 @@ class BoardViewSet(
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_COLUMN_UPDATED, ColumnSerializer(column).data, actor_id=self.request.user.id,
             )
-        for lane in lanes:
+        # One pass for every lane (#3359): this runs under the board row lock.
+        for lane in _refetch_swimlanes(lanes):
             _broadcast.record_board_event(
-                board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(_refetch_swimlane(lane)).data,
+                board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(lane).data,
                 actor_id=self.request.user.id,
             )
 

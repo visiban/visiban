@@ -1560,7 +1560,7 @@ from boards.models import Notification  # noqa: E402  -- below the fixtures inte
 class ArchivedCardsQueryCountTests(TestCase):
     """GET /api/boards/{id}/cards/archived/ must not issue per-card queries."""
 
-    BUDGET = 14  # -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); Mirrors CardListQueryCountTests.BUDGET plus headroom for the archived flag.
+    BUDGET = 15  # +1 #3356: the page ids are read first, then hydrated (constant); -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); Mirrors CardListQueryCountTests.BUDGET plus headroom for the archived flag.
 
     def setUp(self):
         self.user = User.objects.create_user(username="u_arch", password="x")
