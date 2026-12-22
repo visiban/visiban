@@ -1,7 +1,7 @@
 # Run the test layer that matches your change
 <a id="testing"></a>
 
-Visiban ships three layers of automated tests. Run the one that matches what you're changing.
+Visiban ships several layers of automated tests. Run the one that matches what you're changing.
 
 **Why it matters:** Add coverage in the same merge request as the behavior change, not in a follow-up.
 
@@ -10,6 +10,7 @@ Visiban ships three layers of automated tests. Run the one that matches what you
 | Backend unit / integration | `backend/<app>/tests/` | `pytest` (Django test runner) | Every model change, serializer change, view change |
 | Frontend unit / component | `frontend/src/test/` | Vitest + React Testing Library | Every component, hook, or utility change |
 | End-to-end | `frontend/e2e/` | Playwright (Chromium) | User-visible flows that span multiple components |
+| End-to-end, real backend | `frontend/e2e-real/` | Playwright (Chromium), own config | The few journeys that must prove browser to database |
 | Marketing screenshots (opt-in) | `frontend/e2e/marketing/` | Playwright (Chromium), own config | Only when a product surface changes; never part of the regression run |
 
 ## Backend tests
@@ -83,9 +84,48 @@ Prefer `@testing-library/react` queries in the order:
 
 Mock API calls at the module boundary with Vitest (`vi.mock('../api/boards')`). Never mock `axios` directly — mock the function that uses it.
 
+## Real-backend journeys
+`frontend/e2e-real/` holds five Playwright journeys that run against a real backend (#1422). The specs in `frontend/e2e/` mock the API, so they cannot see a serializer and frontend drifting apart. These can.
+
+| Journey | What it proves |
+|---|---|
+| Persist | Sign in, create a card, move it, reload: it is in the destination cell |
+| Collaboration | A second user's comment shows with their name after a reload |
+| Roles | A viewer cannot add or comment; a collaborator comments but cannot move; a member moves |
+| Realtime | A move in one browser appears in another over the WebSocket |
+| Archive | An archived card is gone after a reload |
+
+No spec in that directory calls `page.route()`.
+
+### Run it locally
+
+You need a throwaway PostgreSQL database and a Valkey. Do not point the suite at your development database: it creates users and boards on every run. These containers are disposable:
+
+```bash
+docker run -d --name visiban-e2e-pg -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=e2e -p 127.0.0.1:25490:5432 postgres:17-alpine
+docker run -d --name visiban-e2e-valkey -p 127.0.0.1:26490:6379 valkey/valkey:8-alpine
+
+cd frontend
+E2E_DATABASE_URL=postgres://postgres:e2e@localhost:25490/e2e \
+E2E_REDIS_URL=redis://localhost:26490/0 \
+E2E_REDIS_CACHE_URL=redis://localhost:26490/1 \
+E2E_PYTHON="$PWD/../backend/.venv/bin/python" \
+npx playwright test -c playwright.real.config.ts
+
+docker rm -f visiban-e2e-pg visiban-e2e-valkey
+```
+
+The config starts `daphne` on port 8111 (after `migrate`) and a production build served by `vite preview` on port 5273. Override them with `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` if they are taken. `E2E_DATABASE_URL` is required, so a missing variable cannot fall back to `backend/.env`.
+
+### Choices
+
+- **Backend:** `daphne` started by Playwright's `webServer`, with Postgres and Valkey as services. It serves HTTP and WebSocket like production, and needs no image build or Compose stack in CI. It does not cover nginx; `compose-prod-drill` does that side (#1364).
+- **Data:** each journey calls `seed.py`, which creates its own users and board under a random suffix. Nothing is reset between journeys, so none depends on another's rows.
+- **CI:** the `playwright-e2e-real` job is not required for merging. It runs when the suite itself changes and on the nightly load-test schedule, and can be started by hand on any other merge request pipeline.
+
 ## End-to-end tests (Playwright)
 
-E2E tests verify complete user flows against a real Vite server: the dev server locally, and a `vite preview` production build in CI. All API calls are intercepted with `page.route()` so no Django backend or database is required — tests run anywhere Node and Chromium can.
+These specs mock the API; see [Real-backend journeys](#real-backend-journeys) for the suite that does not. E2E tests verify complete user flows against a real Vite server: the dev server locally, and a `vite preview` production build in CI. All API calls are intercepted with `page.route()` so no Django backend or database is required — tests run anywhere Node and Chromium can.
 
 ### Running locally
 
@@ -559,7 +599,7 @@ Excluded from the diff denominator on both sides:
 
 Generated files, if any are ever introduced, should be added to the same exclude list.
 
-#### Diff coverage escape hatch
+### Diff coverage escape hatch
 
 An MR can legitimately fail this gate without meaning "add more tests": a pure refactor that only moves lines, or a vendored file with no realistic local test. When that happens:
 
