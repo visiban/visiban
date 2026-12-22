@@ -1,7 +1,11 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useEffect, useRef, useState } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { isImeComposing } from "../../utils/imeComposition";
 import { PencilIcon } from "../Layout/shellIcons";
+
+// The one message about the typed name, so the one that marks the field (#3381).
+const EMPTY_NAME = "Board name cannot be empty.";
 
 interface Props {
   name: string;
@@ -62,7 +66,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
   const save = async (restoreFocus = false) => {
     const trimmed = value.trim();
     if (!trimmed) {
-      setError("Board name cannot be empty.");
+      setError(EMPTY_NAME);
       return;
     }
     // Set only once the editor is certain to close; an empty-name Enter keeps it open, and a stale flag
@@ -101,6 +105,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
+          {...errorFieldProps(error === EMPTY_NAME ? error : null, "board-name-error")}
           onKeyDown={onKeyDown}
           onBlur={() => void save()}
           aria-label="Board name"
@@ -130,7 +135,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
           </button>
         </>
       )}
-      <span className="absolute left-0 top-full mt-0.5 text-xs h-4 pointer-events-none whitespace-nowrap">
+      <span id="board-name-error" role="alert" className="absolute left-0 top-full mt-0.5 text-xs h-4 pointer-events-none whitespace-nowrap">
         {error && <span className="text-danger">{error}</span>}
       </span>
     </span>

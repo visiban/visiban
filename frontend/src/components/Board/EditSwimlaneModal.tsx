@@ -437,9 +437,8 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
                   ))}
                 </div>
                 <p id={`${limitsId}-counted-help`} className="text-xs min-h-4 mt-1">
-                  {countedError ? (
-                    <span className="text-danger">{countedError}</span>
-                  ) : (
+                  <span role="alert">{countedError && <span className="text-danger">{countedError}</span>}</span>
+                  {!countedError && (
                     <span className="text-fg-muted">
                       {countedIds === null ? "Default: every column not marked done." : "Only cards in the checked columns count."}
                     </span>

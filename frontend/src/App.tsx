@@ -52,6 +52,7 @@ import AdminPage from "./pages/AdminPage";
 import NeedsReassignmentPage from "./pages/NeedsReassignmentPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import UnavailablePage from "./pages/UnavailablePage";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
 import type { HealthStatus, ImportSummary, User } from "./types";
 import { getBoardHealthHistory, recomputeBoardHealth, setBoardHealthStatus, starBoard, unstarBoard } from "./api/boards";
 import { applyHealthRecompute, boardHealthAuto, pickBoardHealth } from "./utils/healthStatus";
@@ -218,11 +219,11 @@ export default function App() {
     )}
     <Routes>
       {/* Public — accessible regardless of auth */}
-      <Route path="/join/:token" element={<JoinPage user={user} onLogin={handleLogin} />} />
+      <Route path="/join/:token" element={<Titled title="Join"><JoinPage user={user} onLogin={handleLogin} /></Titled>} />
       <Route path="/share/:token" element={<ShareBoardPage />} />
-      <Route path="/confirm-email/:key" element={<ConfirmEmailPage isAuthenticated={!!user} />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
+      <Route path="/confirm-email/:key" element={<Titled title="Confirm email"><ConfirmEmailPage isAuthenticated={!!user} /></Titled>} />
+      <Route path="/forgot-password" element={<Titled title="Forgot password"><ForgotPasswordPage /></Titled>} />
+      <Route path="/reset-password/:uid/:token" element={<Titled title="Reset password"><ResetPasswordPage /></Titled>} />
 
       {/* Auth-gated routes */}
       {user && forcedChangePending ? (
@@ -279,12 +280,18 @@ export default function App() {
           } />
         </>
       ) : (
-        <Route path="*" element={<LoginPage onLogin={handleLogin} />} />
+        <Route path="*" element={<Titled title="Sign in"><LoginPage onLogin={handleLogin} /></Titled>} />
       )}
     </Routes>
     </ToastProvider>
     </InstanceFlagsContext.Provider>
   );
+}
+
+/** Titles a route whose page has no loaded name to show (#3382). */
+function Titled({ title, children }: { title: string; children: React.ReactNode }) {
+  useDocumentTitle(title);
+  return <>{children}</>;
 }
 
 /**
@@ -329,12 +336,12 @@ function AuthenticatedRoutes({ user, onLogout, onUserUpdated, onStarToggled }: {
     <>
       {showShellPalette && <GlobalCommandPalette userId={user.id} />}
       <Routes>
-        <Route path="/" element={<Dashboard user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} />} />
-        <Route path="/groups" element={<GroupsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
+        <Route path="/" element={<Titled title="Home"><Dashboard user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></Titled>} />
+        <Route path="/groups" element={<Titled title="Groups"><GroupsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} /></Titled>} />
         <Route path="/groups/:id" element={<GroupDetail user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} />} />
         <Route path="/boards/:id" element={<BoardProvider><BoardPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></BoardProvider>} />
-        <Route path="/settings" element={<SettingsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
-        <Route path="/admin" element={<AdminPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
+        <Route path="/settings" element={<Titled title="Settings"><SettingsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} /></Titled>} />
+        <Route path="/admin" element={<Titled title="Admin"><AdminPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} /></Titled>} />
         <Route path="/needs-reassignment" element={<NeedsReassignmentPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
         {/* /login is a real URL (bookmarks, the demo's Cloudflare challenge);
             an already-signed-in visitor goes to the dashboard, not a 404. */}
@@ -359,6 +366,9 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const [entryResolve, setEntryResolve] = useState<{ mode: "move" | "warn"; cardId: number; columnName: string; unmet: EntryUnmetItem[]; target?: EntryFillTarget } | null>(null);
   // The refusal toast that follows a save whose retry another limit refused.
   const [valuesSaved, setValuesSaved] = useState(false);
+  // The board's name only once the viewer's own request for this board has loaded it; the
+  // unavailable page titles itself and must not be overwritten (#3382).
+  useDocumentTitle(unavailable ? null : board && !error && String(board.id) === routeBoardId ? board.name : "Board");
   useEffect(() => { if (!moveError) setValuesSaved(false); }, [moveError]);
   // #3202: BoardView owns the Preview as… state and reports it here, because this page draws write
   // controls of its own outside BoardView (the header's star, health status and rename, and the move

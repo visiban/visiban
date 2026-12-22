@@ -76,16 +76,22 @@ function TableBody({ analytics, mode, onModeChange, days, canExport, timeZone, f
       </div>
     );
   }
-  if (analytics === undefined) {
+  if (analytics === undefined || analytics.error !== undefined) {
+    const failed = analytics?.error !== undefined;
     return (
-      // Hidden from screen readers: the Overview's always-mounted status region announces this load (#2778).
-      <div aria-hidden="true" className="flex items-center justify-center py-12 gap-2">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin motion-reduce:animate-none" />
-        <span className="text-sm text-fg-tertiary">Loading analytics…</span>
-      </div>
+      <>
+        {/* Mounted while loading so the failure is read when it arrives (#2232). */}
+        <p role="alert" className={failed ? "text-sm text-danger py-8 text-center" : "sr-only"}>{failed ? "Failed to load analytics." : null}</p>
+        {analytics === undefined && (
+          // Hidden from screen readers: the Overview's always-mounted status region announces this load (#2778).
+          <div aria-hidden="true" className="flex items-center justify-center py-12 gap-2">
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin motion-reduce:animate-none" />
+            <span className="text-sm text-fg-tertiary">Loading analytics…</span>
+          </div>
+        )}
+      </>
     );
   }
-  if (analytics.error !== undefined) return <p className="text-sm text-danger py-8 text-center">Failed to load analytics.</p>;
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-8">
       <p className="text-fg-tertiary text-sm font-medium">No analytics data</p>

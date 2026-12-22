@@ -72,7 +72,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function SkeletonRows() {
   return (
     <div data-testid="nav-drawer-skeleton" aria-hidden="true" className="flex flex-col gap-2 px-3 py-3">
-      {[0, 1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-surface animate-pulse" />)}
+      {[0, 1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-surface animate-pulse motion-reduce:animate-none" />)}
     </div>
   );
 }

@@ -2148,10 +2148,13 @@ describe('CardDetail', () => {
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
     })
 
+    // Error slots stay mounted and empty (#3381), so only alerts with a message count.
+    const shownAlerts = () => screen.queryAllByRole('alert').map((el) => el.textContent).filter(Boolean)
+
     it('does not show a load error when all three initial fetches succeed', async () => {
       render(<CardDetail {...defaultProps()} />)
       await waitFor(() => expect(getCardComments as ReturnType<typeof vi.fn>).toHaveBeenCalled())
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(shownAlerts()).toEqual([])
     })
 
     it('shows a load error when the refreshSignal-triggered refetch fails', async () => {
@@ -2161,16 +2164,16 @@ describe('CardDetail', () => {
       // effect specifically, not leak over from the mount effect (#1375).
       const { rerender } = render(<CardDetail {...props} refreshSignal={0} />)
       await waitFor(() => expect(mockGetComments).toHaveBeenCalledTimes(1))
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(shownAlerts()).toEqual([])
 
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       rerender(<CardDetail {...props} refreshSignal={1} />)
 
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
+      await waitFor(() => expect(shownAlerts()).toEqual([expect.stringMatching(/failed to load/i)]))
 
       // The next refresh succeeds, so the message goes.
       rerender(<CardDetail {...props} refreshSignal={2} />)
-      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+      await waitFor(() => expect(shownAlerts()).toEqual([]))
     })
 
     it('shows an inline error and keeps the typed text when adding a checklist item fails', async () => {

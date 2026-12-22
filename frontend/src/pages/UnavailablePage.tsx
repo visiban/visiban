@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Layout/Navbar";
 import type { User } from "../types";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { buttonClasses } from "../components/Page";
 
 interface Props {
@@ -20,15 +21,11 @@ interface Props {
  */
 export default function UnavailablePage({ user, onLogout, onUserUpdated, kind }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  useDocumentTitle("Not available");
   useEffect(() => {
-    const previous = document.title;
-    document.title = "Not available – Visiban";
     // The page swaps in for content that may have held focus (or follows a
     // client-side navigation); announce the change.
     headingRef.current?.focus();
-    return () => {
-      document.title = previous;
-    };
   }, []);
 
   return (

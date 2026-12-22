@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Navbar from "../components/Layout/Navbar";
@@ -97,11 +98,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   // the heading if its opener is already gone at close).
   const savedRef = useRef(false);
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Needs reassignment – Visiban";
-    return () => { document.title = previous; };
-  }, []);
+  useDocumentTitle("Needs reassignment");
 
   useEffect(() => {
     let live = true;
@@ -295,7 +292,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
             </div>
           ) : loading && !data ? (
             <div role="status" aria-busy="true" aria-label="Loading cards" className="flex flex-col gap-1 rounded-[10px] border border-line bg-canvas p-1">
-              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse" />)}
+              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
             </div>
           ) : rows.length === 0 ? (
             <EmptyState
