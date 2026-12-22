@@ -69,3 +69,43 @@ describe('useLiveCardFields (#3361)', () => {
     expect(localCardRef.current.title).toBe('Mine again')
   })
 })
+
+describe('useLiveCardFields pending saves and further fields (#3361)', () => {
+  const v = (version: number, over: Partial<Card> = {}) => ({ live: card({ version, ...over }) })
+
+  it('does not record a save that changes nothing, so a later teammate value is followed', () => {
+    const { hook, localCardRef } = setup(card({ priority: 'high' }))
+    hook.rerender(v(2, { priority: 'high' }))
+    act(() => hook.result.current.noteSent({ priority: 'high' }))
+    hook.rerender(v(3, { priority: 'low' }))
+    hook.rerender(v(4, { priority: 'high' }))
+    expect(localCardRef.current.priority).toBe('high')
+  })
+
+  it('drops coalesced entries once someone else changes the field', () => {
+    const { hook, localCardRef } = setup()
+    act(() => {
+      hook.result.current.noteSent({ priority: 'high' })
+      hook.result.current.noteSent({ priority: 'medium' })
+    })
+    hook.rerender(v(2, { priority: 'low' }))
+    hook.rerender(v(3, { priority: 'high' }))
+    expect(localCardRef.current.priority).toBe('high')
+  })
+
+  const ref = { provider: 'github' as const, ref: 'a/b#1', url: 'https://github.com/a/b/pull/1' }
+
+  it('follows next action and external reference changes made elsewhere', () => {
+    const { hook, localCardRef } = setup()
+    hook.rerender(v(2, { next_action: 'Call them', external_ref: ref }))
+    expect(localCardRef.current).toMatchObject({ next_action: 'Call them', external_ref: ref })
+  })
+
+  it('recognizes the echo of its own external reference by its parts', () => {
+    const { hook, localCardRef } = setup()
+    act(() => hook.result.current.noteSent({ external_ref: { ...ref } }))
+    localCardRef.current = card({ external_ref: null })
+    hook.rerender(v(2, { external_ref: { ...ref } }))
+    expect(localCardRef.current.external_ref).toBeNull()
+  })
+})

@@ -2167,6 +2167,10 @@ describe('CardDetail', () => {
       rerender(<CardDetail {...props} refreshSignal={1} />)
 
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
+
+      // The next refresh succeeds, so the message goes.
+      rerender(<CardDetail {...props} refreshSignal={2} />)
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     })
 
     it('shows an inline error and keeps the typed text when adding a checklist item fails', async () => {
@@ -6094,6 +6098,20 @@ describe('CardDetail — another session edits the open card (#3361)', () => {
     await user.keyboard('{Enter}')
     expect(titleInput().value).toBe('Theirs')
     expect(titleInput()).toHaveFocus()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('takes theirs on a pointer press of "Use theirs" without blurring the title', () => {
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    titleInput().focus()
+    fireEvent.change(titleInput(), { target: { value: 'Mine' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: props.card.version + 1, title: 'Theirs' })} />)
+    const theirs = screen.getByRole('button', { name: 'Use theirs' })
+    // A prevented mousedown keeps focus in the field, so no blur save runs.
+    expect(fireEvent.mouseDown(theirs)).toBe(false)
+    fireEvent.click(theirs)
+    expect(titleInput().value).toBe('Theirs')
     expect(mockUpdateCard).not.toHaveBeenCalled()
   })
 

@@ -2,11 +2,18 @@ import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type
 import type { Card } from "../../types";
 
 /** The fields a user edits in the open card that another session can also change (#3361). */
-const FIELDS = ["title", "description", "priority", "assignee", "due_date"] as const;
+const FIELDS = ["title", "description", "priority", "assignee", "due_date", "next_action", "external_ref"] as const;
 type Field = (typeof FIELDS)[number];
 
-/** A field's value as something `===` can compare: an assignee by id. */
-const valueOf = (card: Card, field: Field) => (field === "assignee" ? card.assignee?.id ?? null : card[field]);
+/** A value as something `===` can compare: the external reference by its parts. */
+const comparable = (field: Field, raw: unknown) => {
+  if (field !== "external_ref" || !raw) return raw;
+  const { provider, ref, url } = raw as NonNullable<Card["external_ref"]>;
+  return JSON.stringify([provider, ref, url]);
+};
+/** A card's field, comparable: an assignee by id. */
+const valueOf = (card: Card, field: Field) =>
+  field === "assignee" ? card.assignee?.id ?? null : comparable(field, card[field]);
 
 /**
  * Keeps the open card's own copy (`localCard`) following another session's edits to the fields it
@@ -39,6 +46,9 @@ export function useLiveCardFields(
       if (value === undefined || value === valueOf(prev, field)) continue;
       const ownIndex = sentRef.current.findIndex((s) => s.field === field && s.value === value);
       if (ownIndex !== -1) sentRef.current.splice(ownIndex, 1);
+      // Someone else's change: whatever is still pending here will no longer echo as sent (a no-op
+      // or coalesced save), and left behind it would swallow a later change to the same value.
+      else sentRef.current = sentRef.current.filter((s) => s.field !== field);
       if (field === "title") {
         const typed = local.title !== titleBaselineRef.current && local.title !== card.title;
         if (ownIndex !== -1) continue;
@@ -62,10 +72,13 @@ export function useLiveCardFields(
     for (const [key, value] of Object.entries(patch)) {
       const field = key === "assignee_id" ? "assignee" : (key as Field);
       if (!FIELDS.includes(field)) continue;
-      const entry = { field, value };
+      if (field === "title") setTitleConflict(false);
+      const entry = { field, value: comparable(field, value) };
+      // Saving what the card already holds changes nothing, so no echo will come to clear it.
+      const pending = sentRef.current.some((s) => s.field === field);
+      if (!pending && entry.value === valueOf(lastLiveRef.current, field)) continue;
       added.push(entry);
       sentRef.current.push(entry);
-      if (field === "title") setTitleConflict(false);
     }
     // A refused save will never echo: a teammate setting the same value must still be followed.
     return () => { sentRef.current = sentRef.current.filter((s) => !added.includes(s)); };
