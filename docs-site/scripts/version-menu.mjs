@@ -32,20 +32,65 @@ export function currentEntry(pathname, target, versions) {
   return versions.some(({ slug }) => slug === first) ? first : 'latest'
 }
 
+// Where a page lives in a version that does not have it under its own path
+// (#3424): pages split out of a larger one since that release, and the renames
+// public/_redirects records. Tried in order; only a page the target has is used.
+export const elsewhere = {
+  'features/cards/': ['features/board/'],
+  'features/swimlanes/': ['features/board/'],
+  'features/filtering/': ['features/board/'],
+  'features/export-import/': ['features/board/'],
+  'features/board-settings/': ['features/board/'],
+  'features/group-invites/': ['features/groups/'],
+  'features/analytics-summary/': ['features/analytics/'],
+  'features/flow-metrics/': ['features/analytics/'],
+  'features/swimlane-fields/': ['features/custom-fields/'],
+  'features/permissions/': ['features/rbac/roles/'],
+  'getting-started/quickstart/': ['getting-started/installation/'],
+  'getting-started/local-install/': ['getting-started/installation/'],
+  'administration/upgrade/1.0/': ['administration/upgrade/'],
+  'administration/upgrade/1.1/': ['administration/upgrade/'],
+  'administration/upgrade/1.2/': ['administration/upgrade/'],
+  'administration/upgrade/1.3/': ['administration/upgrade/'],
+  'administration/email/': ['administration/configuration/'],
+  'administration/limits/': ['administration/configuration/'],
+  'administration/application-limits/': ['administration/configuration/'],
+  'administration/demo-mode/': ['administration/configuration/'],
+  'administration/sizing/': ['getting-started/installation/'],
+  'administration/compose-operations/': ['getting-started/installation/'],
+  'administration/issue-board-lens-usage/': ['features/issue-board-lens/'],
+}
+
+/**
+ * The page to open for `page` in one version: itself, else where it lived
+ * there, else its closest section index, else '' (the version's home page).
+ */
+export function counterpart(page, has) {
+  if (has(page)) return page
+  const moved = (elsewhere[page] ?? []).find((p) => has(p))
+  if (moved) return moved
+  const parts = page.split('/').filter(Boolean)
+  while (parts.pop() && parts.length) {
+    const section = `${parts.join('/')}/`
+    if (has(section)) return section
+  }
+  return ''
+}
+
 /**
  * The dropdown entries, top to bottom: the development docs, the newest GA
  * release at the root, then every archived version in docs-versions.mjs order.
  * `latest` is the newest GA entry ({slug, label}), as newestGA() returns it.
  *
- * Each entry links the same page in that version, or that version's home page
- * when it has no such page (a page added after the release, or the 404 page).
+ * Each entry links the same page in that version, or its counterpart() when it
+ * has no such page (a page added or split since the release, or the 404 page).
  * `has(source, page)` answers that, where source is 'next' or a version slug;
  * omitted, every page is assumed to exist.
  */
 export function versionMenu(pathname, target, versions, latest, has = () => true) {
   const page = pagePath(pathname, versions)
   const selected = currentEntry(pathname, target, versions)
-  const link = (prefix, source) => (has(source, page) ? `${prefix}${page}` : prefix)
+  const link = (prefix, source) => `${prefix}${counterpart(page, (p) => has(source, p))}`
   return [
     { id: 'next', label: NEXT_LABEL, href: link('/next/', 'next') },
     { id: 'latest', label: `${latest.label} (latest)`, href: link('/', latest.slug) },

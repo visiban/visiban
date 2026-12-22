@@ -18,3 +18,13 @@
   --sl-color-accent: #2563eb; /* blue-600, --primary */
   --sl-color-accent-high: #1e3a8a; /* blue-900 */
 }
+
+/* A long setting name or URL in inline code wraps instead of widening the page
+ * on a phone (#3427). Table cells keep their words whole: a table scrolls. */
+.starlight-aside__title,
+.sl-markdown-content :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content :is(td, th) code {
+  overflow-wrap: normal;
+}

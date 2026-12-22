@@ -11,8 +11,9 @@ docs.visiban.com is built with [Astro](https://astro.build) and [Starlight](http
 | `/next/` | Unreleased docs from `main` | `docs/` |
 | `/latest/*` | Permanent redirect to `/*` | `docs-site/public/_redirects` |
 
-Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version, or the version's home page when it has no such page.
+Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version. When it has no such page, it opens where the page lived then (`elsewhere` in `version-menu.mjs`), else the section index, else the version's home page.
 
+- Add to `elsewhere` when you split or rename a page.
 - `/next/` is a separate build, so `starlight-versions`' own dropdown cannot list it. `docs-site/src/components/VersionSelect.astro` replaces it, from `docs-site/scripts/version-menu.mjs`.
 - Every `/next/` page also carries a banner saying it documents unreleased changes, with a link to the latest release.
 - The build logs a `starlight-versions` warning that a `<ThemeSelect>` override is already defined; that is this dropdown, and is expected.
@@ -139,7 +140,6 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 
     It applies the same marker rule to `docs/`, for the release after the one being written.
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
-- **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
 
     - It checks only the versions the build contains (`.stage/built-versions.json`) that mike published.

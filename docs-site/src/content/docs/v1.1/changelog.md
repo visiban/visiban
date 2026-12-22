@@ -1,5 +1,5 @@
 ---
-title: "changelog"
+title: "Changelog"
 lastUpdated: false
 ---
 

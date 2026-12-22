@@ -16,7 +16,10 @@ import { shownDate } from './check-last-updated.mjs'
 import { bannerProblems } from './check-banners.mjs'
 import { checkedVersions } from './check-version-anchors.mjs'
 import { publishDecision, newestTag } from './publish-decision.mjs'
-import { NEXT_LABEL, builtVersions, currentEntry, hasSource, pageSources, pagePath, versionMenu } from './version-menu.mjs'
+import { NEXT_LABEL, builtVersions, currentEntry, hasSource, pageSources, pagePath, versionMenu, counterpart, elsewhere } from './version-menu.mjs'
+import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import { expected, unexpectedWarnings } from './build-warnings.mjs'
 import { appVersion, lookupReleases, readLookup, unpublished } from './release-lookup.mjs'
 
 let passed = 0
@@ -415,6 +418,26 @@ t('version menu: a version without the page links its home page', () => {
   // The page was added after v1.1 shipped: only v1.1 falls back.
   const has = (source) => source !== 'v1.1'
   assert.deepEqual(hrefs(versionMenu('/next/new/', 'next', menuVersions, menuLatest, has)), ['/next/new/', '/new/', '/v1.2/new/', '/v1.1/', '/v1.0/new/'])
+})
+
+t('version menu: a split or renamed page links where it lived, else its section (#3424)', () => {
+  const has = (p) => ['features/board/', 'features/', 'features/rbac/roles/'].includes(p)
+  assert.equal(counterpart('features/cards/', has), 'features/board/')
+  assert.equal(counterpart('features/permissions/', has), 'features/rbac/roles/')
+  assert.equal(counterpart('features/brand-new/', has), 'features/')
+  assert.equal(counterpart('adr/0001-x/', has), '') // no section index: home
+  assert.equal(counterpart('features/board/', has), 'features/board/')
+})
+
+t('version menu: every `elsewhere` target exists in an archived version', () => {
+  const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
+  const has = pageSources(site, existsSync)
+  for (const target of Object.values(elsewhere).flat()) assert.ok(versions.some(({ slug }) => has(slug, target)), target)
+})
+
+t('a build warning fails unless it is expected (#3428)', () => {
+  assert.deepEqual(unexpectedWarnings(`12:00:00 [WARN] [content] ${expected[0]}\n12:00:00 [build] ok\n`), [])
+  assert.equal(unexpectedWarnings('12:00:00 \x1b[33m[WARN]\x1b[39m [astro-expressive-code] language "pycon" could not be found').length, 1)
 })
 
 t('version menu: page sources map a path to .md, .mdx or index files', () => {

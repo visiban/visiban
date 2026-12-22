@@ -166,6 +166,21 @@ function stripComments(lines) {
 
 const shimLine = /^\s*<a id="[^"]*"><\/a>\s*$/
 
+// An included file's relative links are written from its own directory
+// (CHANGELOG.md says `docs/x.md`), so restate them from the including page's,
+// or `docs/x.md` resolves to docs/docs/x.md (#3427). Code is left alone.
+export function rebaseLinks(text, from, to) {
+  const rebase = (t) => {
+    if (/^[a-z][a-z0-9+.-]*:|^\/|^#/i.test(t)) return t
+    const [path, ...anchor] = t.split('#')
+    const rel = posix.relative(posix.dirname(to), posix.join(posix.dirname(from), path))
+    return [rel, ...anchor].join('#')
+  }
+  return mapProse(text.split('\n'), (s) =>
+    s.replace(/\]\(([^)\s]+)\)/g, (_, t) => `](${rebase(t)})`).replace(/^(\s*\[[^\]]+\]:\s+)(\S+)/, (_, lead, t) => lead + rebase(t)),
+  ).join('\n')
+}
+
 /**
  * Convert one docs tree.
  *
@@ -196,7 +211,7 @@ export function convertTree({ files, read, prefix, ref = 'main', edit = false, l
       text.replace(/\{%\s*include-markdown\s+"([^"]+)"\s*%\}|^\[\/\/\]: # "include-markdown ([^"]+)"$/gm, (_, a, b) => {
         const inc = a ?? b
         const target = posix.normalize(posix.join(posix.dirname(p), inc))
-        return String(read(target)).replace(/\r\n/g, '\n').replace(/^#\s+.*\n/, '')
+        return rebaseLinks(String(read(target)).replace(/\r\n/g, '\n').replace(/^#\s+.*\n/, ''), target, p)
       }),
     )
   }
@@ -242,7 +257,7 @@ export function convertTree({ files, read, prefix, ref = 'main', edit = false, l
   for (const [src, text] of raw) {
     let lines = text.split('\n')
     const h1 = lines.findIndex((l) => /^#\s+/.test(l))
-    const title = h1 >= 0 ? lines[h1].replace(/^#\s+/, '').trim() : posix.basename(src, '.md')
+    const title = h1 >= 0 ? lines[h1].replace(/^#\s+/, '').trim() : posix.basename(src, '.md').replace(/^./, (c) => c.toUpperCase())
     if (h1 >= 0) lines.splice(h1, 1)
 
     const state = { tabs: false }
