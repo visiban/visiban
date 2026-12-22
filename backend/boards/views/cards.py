@@ -9,7 +9,7 @@ import django_filters
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, F, Prefetch, Q, Sum
+from django.db.models import Count, F, Max, Prefetch, Q, Sum
 from rest_framework.generics import get_object_or_404
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -3132,21 +3132,11 @@ class CardViewSet(viewsets.ModelViewSet):
     def checklist(self, request, board_pk=None, pk=None):
         """List checklist items on a card or add a new one."""
         board, role = self._board_and_role()
-        # select_related("created_by") inside the prefetch avoids an N+1: the
-        # GET path serializes each item with CardChecklistSerializer, whose
-        # ``created_by`` is a nested user serializer (#995 follow-up).
-        card = get_object_or_404(
-            Card.objects.prefetch_related(
-                Prefetch(
-                    "checklist_items",
-                    queryset=CardChecklist.objects.select_related("created_by", "assignee"),
-                )
-            ),
-            pk=pk,
-            board=board,
-        )
+        card = get_object_or_404(Card, pk=pk, board=board)
         if request.method == "GET":
-            items = card.checklist_items.all()
+            # select_related avoids an N+1: CardChecklistSerializer nests a
+            # user serializer for ``created_by`` (#995 follow-up).
+            items = card.checklist_items.select_related("created_by", "assignee")
             return Response(CardChecklistSerializer(items, many=True).data)
         # Allow-list: collaborator, member, admin, and site_admin may add
         # checklist items; only viewers are blocked. Using an allow-list rather
@@ -3159,16 +3149,11 @@ class CardViewSet(viewsets.ModelViewSet):
         # (#445, IDOR); without it the serializer rejects every assignee id.
         serializer = CardChecklistSerializer(data=request.data, context={"board": board})
         serializer.is_valid(raise_exception=True)
-        # Read from the prefetch cache populated by the get_object_or_404
-        # call above (#995).  ``.count()`` always issues a fresh COUNT(*)
-        # and would defeat the prefetch that was the entire point of the fetch.
-        position = len(card.checklist_items.all())
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
             # An archived card takes no new checklist item (#1957).
             card_services.lock_card_for_annotation_write(card.pk)
-            # Counted under the card lock, before the insert (#2376); not the
-            # prefetched ``position`` above, which was read before the lock.
+            # Counted under the card lock, before the insert (#2376).
             refused = _per_card_cap_error(
                 CardChecklist.objects.filter(card_id=card.pk), "CHECKLIST_MAX_ITEMS_PER_CARD",
                 CHECKLIST_QUOTA_EXCEEDED,
@@ -3176,6 +3161,11 @@ class CardViewSet(viewsets.ModelViewSet):
             )
             if refused is not None:
                 return refused
+            # Highest position + 1, read under the card lock (#3418). A count
+            # repeats a position once an earlier item was deleted, and a read
+            # before the lock gives two concurrent adds the same one.
+            highest = CardChecklist.objects.filter(card_id=card.pk).aggregate(m=Max("position"))["m"]
+            position = 0 if highest is None else highest + 1
             item = serializer.save(card=card, position=position, created_by=request.user)
             CardActivity.objects.create(
                 card=card, event_type=CardActivity.EventType.CHECKLIST_ITEM_ADDED,
@@ -3345,7 +3335,7 @@ class CardViewSet(viewsets.ModelViewSet):
             # nests a user serializer per item (#995 follow-up), same as the GET
             # path above in the `checklist` action.
             items_data = CardChecklistSerializer(
-                card.checklist_items.select_related("created_by", "assignee").order_by("position"), many=True
+                card.checklist_items.select_related("created_by", "assignee").order_by("position", "id"), many=True
             ).data
             card_data = self._refetch_card_data(card)
             board_id = board.id

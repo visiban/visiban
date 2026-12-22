@@ -2119,7 +2119,7 @@ All checklist endpoints (`GET`, `POST`, `PATCH`, `POST .../reorder/`) return che
 | `id` | integer | Checklist item database PK |
 | `text` | string | Item text |
 | `is_checked` | boolean | Whether the item is checked |
-| `position` | integer | Sort order within the checklist (0-based); update via `reorder/` only — a `PATCH` that changes `position` returns `400 Bad Request` (since 1.2, #1292). Echoing the current value back is accepted. |
+| `position` | integer | Sort order within the checklist (0-based); a new item gets the highest position on the card plus one, so numbers can skip after a delete, and items that share a position are listed by `id`; update via `reorder/` only — a `PATCH` that changes `position` returns `400 Bad Request` (since 1.2, #1292). Echoing the current value back is accepted. |
 | `assignee` | object / null | Since 1.3 (#445). The assigned user, `{ id, username, display_name, avatar_url }`, or `null`. |
 | `assignee_id` | integer / null | Since 1.3 (#445). Write-only. User id to assign, or `null` to unassign; must be an assignable board member (never a viewer), otherwise `400`. |
 | `due_date` | string / null | Since 1.3 (#445). `YYYY-MM-DD`, or `null`. |
