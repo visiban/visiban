@@ -42,6 +42,13 @@ describe('useLiveCardFields (#3361)', () => {
     expect(localCardRef.current.assignee).toBeNull()
   })
 
+  it('forgets a refused save, so the same value set by someone else is followed', () => {
+    const { hook, localCardRef } = setup()
+    act(() => hook.result.current.noteSent({ priority: 'high' })())
+    hook.rerender({ live: card({ version: 2, priority: 'high' }) })
+    expect(localCardRef.current.priority).toBe('high')
+  })
+
   it('flags a typed title, moves the baseline to theirs, and drops the flag once saved', () => {
     const { hook, localCardRef, titleBaselineRef } = setup()
     localCardRef.current = card({ title: 'Mine' })

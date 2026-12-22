@@ -56,14 +56,19 @@ export function useLiveCardFields(
     if (Object.keys(adopt).length > 0) setLocalCard((c) => ({ ...c, ...adopt }));
   }, [card, localCardRef, setLocalCard, titleBaselineRef]);
 
-  /** Call with every PATCH before it is sent. */
+  /** Call with every PATCH before it is sent; call the returned function if it fails. */
   const noteSent = (patch: object) => {
+    const added: { field: Field; value: unknown }[] = [];
     for (const [key, value] of Object.entries(patch)) {
       const field = key === "assignee_id" ? "assignee" : (key as Field);
       if (!FIELDS.includes(field)) continue;
-      sentRef.current.push({ field, value });
+      const entry = { field, value };
+      added.push(entry);
+      sentRef.current.push(entry);
       if (field === "title") setTitleConflict(false);
     }
+    // A refused save will never echo: a teammate setting the same value must still be followed.
+    return () => { sentRef.current = sentRef.current.filter((s) => !added.includes(s)); };
   };
 
   return {

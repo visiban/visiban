@@ -4159,8 +4159,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const from = board.columns.findIndex((c) => c.id === columnId);
     if (!neighbor || from === -1) return;
     const to = board.columns.findIndex((c) => c.id === neighbor.id);
-    void onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id));
-    announceBulk(`Column ${board.columns[from].name} moved ${direction < 0 ? "left" : "right"}, now ${to + 1} of ${board.columns.length}.`);
+    const { name } = board.columns[from];
+    const total = board.columns.length;
+    // Announced once the outcome is known: a refused reorder rolls back.
+    void Promise.resolve(onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id))).then((ok) => {
+      announceBulk(ok === false
+        ? `Couldn't move column ${name}. The order is unchanged.`
+        : `Column ${name} moved ${direction < 0 ? "left" : "right"}, now ${to + 1} of ${total}.`);
+    });
   }, [board.columns, hiddenColumnIds, onColumnsReordered, announceBulk]);
 
   const handleSwimlaneAdded = useCallback((swimlane: Swimlane) => {

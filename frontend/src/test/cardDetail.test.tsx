@@ -6082,6 +6082,21 @@ describe('CardDetail — another session edits the open card (#3361)', () => {
     expect(screen.queryByText(notice)).not.toBeInTheDocument()
   })
 
+  it('offers "Use theirs", and focusing it does not save the typed title first', async () => {
+    const user = userEvent.setup()
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} />)
+    titleInput().focus()
+    fireEvent.change(titleInput(), { target: { value: 'Mine' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: props.card.version + 1, title: 'Theirs' })} />)
+    const theirs = screen.getByRole('button', { name: 'Use theirs' })
+    act(() => theirs.focus())
+    await user.keyboard('{Enter}')
+    expect(titleInput().value).toBe('Theirs')
+    expect(titleInput()).toHaveFocus()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
   it('keeps a typed title, says it changed elsewhere, and Escape takes theirs', () => {
     const props = defaultProps()
     const { rerender } = render(<CardDetail {...props} />)

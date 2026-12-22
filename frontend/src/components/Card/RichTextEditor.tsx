@@ -1036,6 +1036,7 @@ export default function RichTextEditor({
     editor.commands.setContent(value, { emitUpdate: false });
     baselineRef.current = editor.storage.markdown?.getMarkdown() ?? value;
     draftBaseRef.current = value;
+    latestDraftRef.current = null; // or an unmount keeps the superseded text as "unsaved changes"
     // Only a new server value matters here; isDirty and restoredDraft are read at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   }, [value, editor, isEditing]);

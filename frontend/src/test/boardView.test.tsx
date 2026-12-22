@@ -7012,6 +7012,16 @@ describe('BoardView column move (#3379)', () => {
     expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
     expect(await screen.findByText('Column To Do moved right, now 2 of 2.')).toBeInTheDocument()
   })
+
+  it('says so when the reorder is refused (#3379)', async () => {
+    mockSearchParams = new URLSearchParams()
+    const ctx = defaultContext({ board: makeBoard() })
+    vi.mocked(ctx.reorderColumns).mockResolvedValue(false)
+    mockBoardContextValue = ctx
+    render(<BoardView currentUser={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move To Do right' }))
+    expect(await screen.findByText("Couldn't move column To Do. The order is unchanged.")).toBeInTheDocument()
+  })
 })
 
 describe('BoardView open card after a gap in the socket (#3366)', () => {

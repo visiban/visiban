@@ -75,6 +75,7 @@ import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import { useLiveCardFields } from "./useLiveCardFields";
+import { buttonClasses } from "../Page/buttonClasses";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
 import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
@@ -1181,12 +1182,13 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
     ownSavesInFlightRef.current += 1;
-    noteSent(patch);
+    const forgetSent = noteSent(patch);
     try {
       const updated = await updateCard(board.id, localCard.id, patch);
       adoptSaved(updated);
       onUpdated(updated);
     } catch (err) {
+      forgetSent();
       rollbackTo(prev);
       throw err;
     } finally {
@@ -1371,7 +1373,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     // Escape is handled by the useEscapeStack registration (priority 43), not here (#2036).
   };
 
-  const handleTitleBlur = async () => {
+  const handleTitleBlur = async (e?: React.FocusEvent) => {
+    // #3361: moving to "Use theirs" (or back into the title) must not save the typed title first.
+    const next = e?.relatedTarget as HTMLElement | null | undefined;
+    if (next && (next === titleInputRef.current || next.dataset.titleTheirs !== undefined)) return;
     const trimmed = localCard.title.trim();
     if (!trimmed) {
       // Restore if user cleared the title entirely
@@ -2641,9 +2646,21 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
               onBlur={handleTitleBlur}
               className="max-sm:min-h-11 text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 read-only:focus:bg-transparent bg-transparent transition"
             />
-            <p role="status" className="px-1 text-xs text-warning-on-tint">
-              {titleChangedElsewhere ? `Changed elsewhere to "${card.title}". Saving replaces it; Escape takes theirs.` : ""}
+            <p role="status" className="px-1 text-xs text-warning-on-tint break-words">
+              {titleChangedElsewhere ? `Changed elsewhere to "${card.title}". Saving replaces it.` : ""}
             </p>
+            {titleChangedElsewhere && (
+              <button
+                type="button"
+                data-title-theirs=""
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }))); titleInputRef.current?.focus(); }}
+                onBlur={handleTitleBlur}
+                className={buttonClasses("quiet")}
+              >
+                Use theirs
+              </button>
+            )}
             {/* Breadcrumb row — swimlane and column names close the panel so the user
                 lands back on the board at that location. The move icon sits immediately
                 after the column name so it reads as part of the same affordance. */}
