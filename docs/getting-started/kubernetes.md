@@ -25,7 +25,9 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 | CNI with NetworkPolicy support (optional) | Calico, Cilium, etc., for network isolation |
 
 !!! warning "Ubuntu 26.04: the bundled PostgreSQL can fail to start"
-    On an Ubuntu 26.04 node, AppArmor can block signals between PostgreSQL's processes, and the install never becomes ready. Read [PostgreSQL restart loop on Ubuntu 26.04](../administration/helm-operations.md#apparmor-ubuntu-2604) before you install there. Only Ubuntu 26.04 has been checked. Other platforms are untested.
+    On an Ubuntu 26.04 node, AppArmor can block signals between PostgreSQL's processes, and the install never becomes ready. Read [PostgreSQL restart loop on Ubuntu 26.04](../administration/helm-operations.md#apparmor-ubuntu-2604) before you install there.
+
+    Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
 ## Quick start
 
@@ -99,7 +101,9 @@ The chart's render-time check for a placeholder `fromAddress` (for example `nore
 
 **Watch out: setting `backend.email.backend` locks the UI.** Set it only if you want env-only email configuration. Doing so pins the backend and **disables** the Site admin → Email UI. Filling in `host`, `user`, and `password` alone doesn't pin it.
 
-- **SMTP:** fill in `host`, `port`, `user`, `password`, and `fromAddress`. With `backend.email.backend` left empty, the password still reaches the backend and **Site admin → Email** stays available. Set `backend.email.backend: "smtp"` to pin env-only configuration instead. For implicit TLS (port 465), use `backend.email.useSsl` instead of `useTls`.
+- **SMTP:** fill in `host`, `port`, `user`, `password`, and `fromAddress`. For implicit TLS (port 465), use `backend.email.useSsl` instead of `useTls`.
+
+    With `backend.email.backend` left empty, the password still reaches the backend and **Site admin → Email** stays available. Set `backend.email.backend: "smtp"` to pin env-only configuration instead.
 - **Console (no SMTP):** set `backend.email.backend: "console"` and leave the other fields blank. Emails go to stdout.
 
 !!! warning "Never commit `values.secret.yaml`"
@@ -124,7 +128,9 @@ That single command is all a fresh install needs, including the bundled PostgreS
 
 **How it works:** three init containers run in order inside each backend pod, before the application containers start. The pod then runs the `backend` container and, by default since 1.3, a second `analytics` container on port 8001 that serves the board analytics routes (set `backend.analyticsProcess.enabled: false` for a single-container pod; see [Analytics process](../administration/configuration.md#analytics-process)):
 
-1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas migrate one at a time. A replica that loses the race waits for the winner instead of starting against a half-migrated schema. Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
+1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
+
+    It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas migrate one at a time. A replica that loses the race waits for the winner instead of starting against a half-migrated schema.
 2. **collectstatic** bundles Django static assets (`python manage.py collectstatic --noinput`, for WhiteNoise).
 3. **bootstrap** creates the initial admin account on first install (`python manage.py ensure_site_admin`) and writes the one-time password to `/run/visiban/admin_password`. See [First Boot](first-boot.md#kubernetes-helm) for password reset instructions.
 
@@ -154,9 +160,13 @@ helm test visiban --namespace visiban --logs
 | Step fails | What it means |
 |---|---|
 | liveness | The backend container isn't running; check the init containers |
-| readiness | It runs but can't reach PostgreSQL or Valkey. The step requires `{"status": "ok"}`: since 1.3 a Valkey outage answers HTTP 200 with `{"status": "degraded"}`, which keeps pods in the Service but fails this step |
+| readiness | It runs but can't reach PostgreSQL or Valkey |
 | through nginx | The frontend can't resolve its backend upstream |
 | SPA | nginx proxies correctly but serves no bundle |
+
+**Yes, but:**
+
+- **readiness:** the step requires `{"status": "ok"}`. Since 1.3 a Valkey outage answers HTTP 200 with `{"status": "degraded"}`, which keeps pods in the Service but fails this step.
 
 Lower-level checks, if you need them:
 
@@ -169,7 +179,9 @@ kubectl exec -n visiban deploy/visiban-backend -- \
   python -c "import urllib.request as u; print(u.urlopen(u.Request('http://localhost:8000/api/health/readiness/', headers={'Host': '<your host>'})).read().decode())"
 ```
 
-**Watch out:** `<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart no longer adds `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400. Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`. See [Upgrade notes](../administration/upgrade/1.2.md).
+**Watch out:** `<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart does not add `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400.
+
+Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`. See [Upgrade notes](../administration/upgrade/1.2.md).
 
 ## Key Helm values
 
@@ -178,35 +190,35 @@ kubectl exec -n visiban deploy/visiban-backend -- \
 | `ingress.host` | `visiban.example.com` | Public hostname — **must be set** |
 | `ingress.tls.enabled` | `false` | Enable TLS (requires cert-manager or a pre-existing secret) |
 | `ingress.tls.secretName` | `visiban-tls` | Secret name for the TLS certificate |
-| `backend.settings.allowedHosts` | `visiban.example.com` | Django `ALLOWED_HOSTS` — **must match `ingress.host`**. Comma-separated; rendered verbatim (the chart no longer appends `localhost`/`127.0.0.1`). A catch-all or loopback entry (`*`, `localhost`, `localhost.localdomain`, `ip6-localhost`, `127.0.0.1`, `0.0.0.0`, `[::ffff:127.0.0.1]`, the IPv6 loopback or unspecified address in any spelling (`[::1]`, `::1`, `[::]`, `[0:0:0:0:0:0:0:1]`), or a leading-dot form of any of these (`.localhost`)) fails the render unless `backend.settings.allowUnsafeHosts` is `true` |
-| `backend.settings.allowUnsafeHosts` | `false` | Opt-in for the catch-all/loopback `allowedHosts` entries above, e.g. to browse through `kubectl port-forward`. Prefer sending the real `Host` header. Refused when `demo.enabled` is true |
+| `backend.settings.allowedHosts` | `visiban.example.com` | Django `ALLOWED_HOSTS` — **must match `ingress.host`** |
+| `backend.settings.allowUnsafeHosts` | `false` | Opt-in for the catch-all/loopback `allowedHosts` entries, e.g. to browse through `kubectl port-forward` |
 | `backend.settings.corsAllowedOrigins` | `https://visiban.example.com` | CORS allowed origins — **must match the public URL** |
 | `backend.settings.frontendUrl` | `https://visiban.example.com` | Full URL of the SPA — allauth redirects here after OAuth login/logout |
 | `backend.settings.siteDomain` | `visiban.example.com` | Public hostname for OAuth callback URLs |
 | `backend.settings.forceInsecureCookies` | `false` | Disable secure cookie flags for plain-HTTP deployments |
-| `backend.settings.secureHstsSeconds` | unset (the backend default of `31536000`, 1 year) | `SECURE_HSTS_SECONDS`: max-age of the `Strict-Transport-Security` header the backend sends on HTTPS requests, with `includeSubDomains`. `0` sends no header (added in 1.3) |
+| `backend.settings.secureHstsSeconds` | unset (the backend default of `31536000`, 1 year) | `SECURE_HSTS_SECONDS`: max-age of the backend's `Strict-Transport-Security` header (added in 1.3) |
 | `backend.settings.mcpServerEnabled` | `false` | Renders `MCP_SERVER_ENABLED=true` so the [MCP server](../api/mcp.md) is mounted at `/mcp` (added in 1.3) |
 | `backend.settings.gitLensEnabled` | `false` | Renders `GIT_LENS_ENABLED=true`, enabling the [Issue Board Lens](../features/issue-board-lens.md) (adds the `git_lens` tables; added in 1.3) |
-| `backend.settings.gitLensMaxPages` | unset | `GIT_LENS_MAX_PAGES`: pages of 100 issues one lens refresh may load, `1` to `10`. Unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration.md) (added in 1.3) |
-| `backend.settings.gitLensGitlabInstanceFetchBudget` | unset | `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET`: with a GitLab token, the most GitLab lens fetches per 5 minutes across the whole instance, `0` or more. Unset keeps the backend default of `0` (off) (added in 1.3) |
-| `backend.settings.gitLensGitlabUrl` | `""` | `GIT_LENS_GITLAB_URL`: the GitLab the lens reads, `https` only. Empty keeps `https://gitlab.com`; see [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token) (added in 1.3) |
-| `secret.gitLensGitlabToken` | `""` | `GIT_LENS_GITLAB_TOKEN`: optional `read_api` token for the lens, stored in the chart Secret. With `secret.existingSecret`, add an optional `git-lens-gitlab-token` key instead. Rendered only when `gitLensEnabled` is on (added in 1.3) |
-| `backend.settings.patRefuseLegacyTokens` | `null` | `PAT_REFUSE_LEGACY_TOKENS`: `true` refuses pre-1.2 (unscoped) personal access tokens with `401` on REST, MCP and open WebSockets; `false` keeps them working. `null` renders nothing, so the backend default applies (off in 1.3, planned to turn on in 1.4.0); see [upgrading to 1.3](../administration/upgrade/1.3.md) (added in 1.3) |
-| `backend.settings.webhooksEnabled` | `false` | Renders `WEBHOOKS_ENABLED=true`, enabling [outbound webhooks](../features/webhooks.md). Also enable `webhooks.dispatcher.enabled`, or nothing is delivered. Refused together with `demo.enabled` (added in 1.3) |
+| `backend.settings.gitLensMaxPages` | unset | `GIT_LENS_MAX_PAGES`: pages of 100 issues one lens refresh may load, `1` to `10` (added in 1.3) |
+| `backend.settings.gitLensGitlabInstanceFetchBudget` | unset | `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET`: the most GitLab lens fetches per 5 minutes across the whole instance (added in 1.3) |
+| `backend.settings.gitLensGitlabUrl` | `""` | `GIT_LENS_GITLAB_URL`: the GitLab the lens reads, `https` only (added in 1.3) |
+| `secret.gitLensGitlabToken` | `""` | `GIT_LENS_GITLAB_TOKEN`: optional `read_api` token for the lens, stored in the chart Secret (added in 1.3) |
+| `backend.settings.patRefuseLegacyTokens` | `null` | `PAT_REFUSE_LEGACY_TOKENS`: whether pre-1.2 (unscoped) personal access tokens are refused (added in 1.3) |
+| `backend.settings.webhooksEnabled` | `false` | Renders `WEBHOOKS_ENABLED=true`, enabling [outbound webhooks](../features/webhooks.md) (added in 1.3) |
 | `backend.settings.webhookAllowedPrivateTargets` | `""` | `WEBHOOK_ALLOWED_PRIVATE_TARGETS`: comma-separated private hostnames, IPs or CIDRs webhooks may target (added in 1.3) |
-| `backend.settings.webhookEgressProxy` | `""` | `WEBHOOK_EGRESS_PROXY`: `http://host:port` of an explicit proxy every webhook delivery tunnels through. Empty delivers directly. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy) (added in 1.3) |
-| `backend.settings.webhookHostMaxPerMinute` | `120` | `WEBHOOK_HOST_MAX_PER_MINUTE`: webhook deliveries per minute to one destination host, shared by every board on the instance; raise it for a hosted receiver many boards use. `0` turns the limit off (added in 1.3; see [Limits and tuning](../features/webhooks.md#limits-and-tuning)) |
-| `backend.settings.webhookHostMaxConcurrency` | `2` | `WEBHOOK_HOST_MAX_CONCURRENCY`: webhook deliveries in flight at once to one destination host, across dispatchers. `0` turns the limit off (added in 1.3) |
+| `backend.settings.webhookEgressProxy` | `""` | `WEBHOOK_EGRESS_PROXY`: `http://host:port` of an explicit proxy every webhook delivery tunnels through (added in 1.3) |
+| `backend.settings.webhookHostMaxPerMinute` | `120` | `WEBHOOK_HOST_MAX_PER_MINUTE`: webhook deliveries per minute to one destination host (added in 1.3) |
+| `backend.settings.webhookHostMaxConcurrency` | `2` | `WEBHOOK_HOST_MAX_CONCURRENCY`: webhook deliveries in flight at once to one destination host (added in 1.3) |
 | `webhooks.dispatcher.enabled` | `false` | Runs the single-replica dispatcher Deployment, `manage.py dispatch_webhooks --loop` (added in 1.3) |
 | `webhooks.dispatcher.interval` | `15` | Seconds between dispatcher runs |
 | `webhooks.dispatcher.resources` | see `values.yaml` | CPU and memory requests and limits for the dispatcher pod |
-| `webhooks.dispatcher.networkPolicy.enabled` | `false` | Renders an egress NetworkPolicy for the dispatcher pod: DNS, the bundled datastores and public addresses only. Needs a CNI that enforces NetworkPolicy (added in 1.3; see [Dispatcher egress policy](../features/webhooks.md#dispatcher-egress-policy-kubernetes)) |
+| `webhooks.dispatcher.networkPolicy.enabled` | `false` | Renders an egress NetworkPolicy for the dispatcher pod (added in 1.3) |
 | `webhooks.dispatcher.networkPolicy.denyCIDRs` / `denyCIDRsIPv6` | RFC 1918, `100.64.0.0/10`, link-local, loopback; IPv6 ULA, link-local, loopback | Ranges the public-egress rule excludes |
 | `webhooks.dispatcher.networkPolicy.allowedCIDRs` | `[]` | CIDRs allowed even inside a denied range: private webhook targets and external datastores |
-| `backend.settings.numProxies` | unset (renders `2` with the ingress enabled and a `ClusterIP` frontend Service, otherwise the backend default of `1`) | `NUM_PROXIES`: trusted proxy hops that append to `X-Forwarded-For`, so per-client rate limits and the `/admin/` allowlist see the real client address. An explicit value always wins |
-| `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached. `0` or a negative value turns the cache off (added in 1.3) |
-| `backend.settings.dimensionMatrixCacheTtlSeconds` | unset (the backend default of `120`) | `DIMENSION_MATRIX_CACHE_TTL_SECONDS`: seconds the dimension matrix keeps a first page's ordered result for its cursor pages. `0` or a negative value turns the cache off (added in 1.3) |
-| `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) and omits `replicas` from the Deployment. Tune with `minReplicas` (`2`), `maxReplicas` (`5`) and `targetCPUUtilizationPercentage` (`70`). Needs a metrics server and the media and datastore prerequisites in [Scaling](../architecture/scaling.md) (added in 1.3) |
+| `backend.settings.numProxies` | unset (renders `2` with the ingress enabled and a `ClusterIP` frontend Service, otherwise the backend default of `1`) | `NUM_PROXIES`: trusted proxy hops that append to `X-Forwarded-For` |
+| `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached (added in 1.3) |
+| `backend.settings.dimensionMatrixCacheTtlSeconds` | unset (the backend default of `120`) | `DIMENSION_MATRIX_CACHE_TTL_SECONDS`: cache lifetime, in seconds, for dimension matrix cursor pages (added in 1.3) |
+| `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) (added in 1.3) |
 | `backend.analyticsProcess.enabled` | `true` | Runs the second `analytics` container (port 8001) that serves the board analytics routes; `false` restores the single-container pod (added in 1.3; see [Analytics process](../administration/configuration.md#analytics-process)) |
 | `backend.analyticsProcess.resources` | requests `50m` / `192Mi`, limits `500m` / `1Gi` | CPU and memory for the `analytics` container; the pod's totals are the sum of both containers (added in 1.3; see [Sizing](../administration/sizing.md#the-analytics-process)) |
 | `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend pod; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
@@ -220,24 +232,58 @@ kubectl exec -n visiban deploy/visiban-backend -- \
 | `backend.mediaPersistence.size` | `5Gi` | Size of the media PVC |
 | `secret.existingSecret` | `""` | Name of a pre-existing K8s Secret — when set, the chart does not create its own |
 | `secret.djangoSecretKey` | `change-me-in-production` | Django `SECRET_KEY` (ignored when `existingSecret` is set) |
-| `postgresql.auth.existingSecret` | `""` | Name of a pre-existing K8s Secret for the PG password (key: `password`). The bundled PostgreSQL and the backend (via `DATABASE_URL_PASSWORD`) both read the password from it (#1910) |
-| `postgresql.auth.password` | `visiban` | Database password. The default is a placeholder: the render fails until you set your own password, unless `postgresql.auth.existingSecret` supplies it |
+| `postgresql.auth.existingSecret` | `""` | Name of a pre-existing K8s Secret for the PG password (key: `password`) |
+| `postgresql.auth.password` | `visiban` | Database password; you must set your own |
 | `backend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Backend image tag — bumped by `scripts/release.sh` on every release |
 | `frontend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Frontend image tag — bumped by `scripts/release.sh` on every release |
 | `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` (any [supported major](../administration/upgrade.md#supported-postgresql-versions)) |
 | `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0 (#1911). Must stay `false`; `true` fails the render |
 | `valkey.enabled` | `true` | Use bundled Valkey 8; set `false` to use `externalRedis.url` |
 | `valkey.image.tag` | `8-alpine` | Official `valkey/valkey` image tag. Never `latest` or empty — the chart refuses both |
-| `valkey.primary.persistence.enabled` | `false` | Keep Valkey's AOF in a PVC across restarts. Not needed: Valkey holds only rebuildable data |
+| `valkey.primary.persistence.enabled` | `false` | Keep Valkey's AOF in a PVC across restarts |
 | `valkey.primary.maxmemory` | `128mb` | Valkey memory ceiling (#1130). Empty means no ceiling |
 | `valkey.primary.maxmemoryPolicy` | `volatile-lru` | Eviction policy applied when `maxmemory` is reached |
-| `valkey.auth.enabled` | `false` | Require a password on the bundled Valkey (#1211). Needs exactly one of the two keys below. With this and `networkPolicy.enabled` both off, any pod that can reach Valkey puts the whole backend at risk: turn on at least one ([why](../administration/helm-operations.md#valkey-password)) |
+| `valkey.auth.enabled` | `false` | Require a password on the bundled Valkey |
 | `valkey.auth.password` | `""` | Chart-managed Valkey password, stored in the `<fullname>-valkey-auth` Secret |
 | `valkey.auth.existingSecret` / `valkey.auth.existingSecretPasswordKey` | `""` / `valkey-password` | A Secret you manage instead, and the key holding the password |
 | `externalRedis.url` | `""` | External Valkey (or Redis-compatible) DSN (used when `valkey.enabled: false`) — **must be set** when using an external instance |
-| `externalRedis.existingSecret` / `externalRedis.existingSecretPasswordKey` | `""` / `redis-password` | Secret holding the external instance's password, instead of in the URL (#1361). Leave the password out of `url`/`cacheUrl` |
-| `redis.enabled` | unset | **Deprecated** 1.1 alias for `valkey.enabled`; `false` wins over `valkey.enabled`. Any other `redis.*` key fails the render. Not in `values.yaml`; removed no earlier than 1.3 |
+| `externalRedis.existingSecret` / `externalRedis.existingSecretPasswordKey` | `""` / `redis-password` | Secret holding the external instance's password, instead of in the URL |
+| `redis.enabled` | unset | **Deprecated** 1.1 alias for `valkey.enabled` |
 | `networkPolicy.enabled` | `false` | Create NetworkPolicy resources restricting pod-to-pod traffic |
+
+**Yes, but:**
+
+- **`backend.settings.allowedHosts`:**
+    - Comma-separated and rendered verbatim (the chart does not append `localhost`/`127.0.0.1`).
+    - A catch-all or loopback entry fails the render unless `backend.settings.allowUnsafeHosts` is `true`. Those are `*`, `localhost`, `localhost.localdomain`, `ip6-localhost`, `127.0.0.1`, `0.0.0.0`, `[::ffff:127.0.0.1]`, the IPv6 loopback or unspecified address in any spelling (`[::1]`, `::1`, `[::]`, `[0:0:0:0:0:0:0:1]`), or a leading-dot form of any of these (`.localhost`).
+- **`backend.settings.allowUnsafeHosts`:** prefer sending the real `Host` header. Refused when `demo.enabled` is true.
+- **`backend.settings.secureHstsSeconds`:** the header is sent on HTTPS requests, with `includeSubDomains`. `0` sends no header.
+- **`backend.settings.gitLensMaxPages`:** unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration.md).
+- **`backend.settings.gitLensGitlabInstanceFetchBudget`:** applies with a GitLab token and takes `0` or more. Unset keeps the backend default of `0` (off).
+- **`backend.settings.gitLensGitlabUrl`:** empty keeps `https://gitlab.com`; see [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token).
+- **`secret.gitLensGitlabToken`:** with `secret.existingSecret`, add an optional `git-lens-gitlab-token` key instead. Rendered only when `gitLensEnabled` is on.
+- **`backend.settings.patRefuseLegacyTokens`:**
+    - `true` refuses those tokens with `401` on REST, MCP and open WebSockets; `false` keeps them working.
+    - `null` renders nothing, so the backend default applies (off in 1.3, planned to turn on in 1.4.0); see [upgrading to 1.3](../administration/upgrade/1.3.md).
+- **`backend.settings.webhooksEnabled`:** also enable `webhooks.dispatcher.enabled`, or nothing is delivered. Refused together with `demo.enabled`.
+- **`backend.settings.webhookEgressProxy`:** empty delivers directly. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
+- **`backend.settings.webhookHostMaxPerMinute`:** the limit is shared by every board on the instance; raise it for a hosted receiver many boards use. `0` turns the limit off (see [Limits and tuning](../features/webhooks.md#limits-and-tuning)).
+- **`backend.settings.webhookHostMaxConcurrency`:** counted across dispatchers. `0` turns the limit off.
+- **`webhooks.dispatcher.networkPolicy.enabled`:** the policy allows DNS, the bundled datastores and public addresses only. Needs a CNI that enforces NetworkPolicy (see [Dispatcher egress policy](../features/webhooks.md#dispatcher-egress-policy-kubernetes)).
+- **`backend.settings.numProxies`:** it lets per-client rate limits and the `/admin/` allowlist see the real client address. An explicit value always wins.
+- **`backend.settings.shareBoardCacheTtlSeconds`:** `0` or a negative value turns the cache off.
+- **`backend.settings.dimensionMatrixCacheTtlSeconds`:** the cache keeps a first page's ordered result for its cursor pages. `0` or a negative value turns it off.
+- **`backendAutoscaling.enabled`:**
+    - The Deployment then omits `replicas`. Tune with `minReplicas` (`2`), `maxReplicas` (`5`) and `targetCPUUtilizationPercentage` (`70`).
+    - Needs a metrics server and the media and datastore prerequisites in [Scaling](../architecture/scaling.md).
+- **`postgresql.auth.existingSecret`:** the bundled PostgreSQL and the backend (via `DATABASE_URL_PASSWORD`) both read the password from it.
+- **`postgresql.auth.password`:** the default is a placeholder, so the render fails until you set your own, unless `postgresql.auth.existingSecret` supplies it.
+- **`valkey.primary.persistence.enabled`:** not needed, because Valkey holds only rebuildable data.
+- **`valkey.auth.enabled`:**
+    - Needs exactly one of the two keys `valkey.auth.password` or `valkey.auth.existingSecret`.
+    - With this and `networkPolicy.enabled` both off, any pod that can reach Valkey puts the whole backend at risk: turn on at least one ([why](../administration/helm-operations.md#valkey-password)).
+- **`externalRedis.existingSecret`:** leave the password out of `url`/`cacheUrl`.
+- **`redis.enabled`:** `false` wins over `valkey.enabled`. Any other `redis.*` key fails the render. Not in `values.yaml`; removed no earlier than 1.3.
 
 ## TLS with cert-manager
 
@@ -315,12 +361,22 @@ backend:
     siteDomain: boards.internal
 ```
 
-**Watch out: WebSockets and the Content-Security-Policy.** On Helm installs, the frontend's CSP names `ingress.host` for WebSocket connections: `wss://`, plus `ws://` when `ingress.tls.enabled` is `false`. Nothing is added when the ingress is disabled or no host is set. Then WebSocket connections rely on `'self'`, as does reaching the app through a different host name or `kubectl port-forward`. Set `ingress.host` if your browser doesn't map `'self'` to `ws`/`wss`. The frame policy is `X-Frame-Options: DENY` and the referrer policy is `Referrer-Policy: same-origin`, matching the Compose templates.
+**Watch out: WebSockets and the Content-Security-Policy.** Set `ingress.host` if your browser doesn't map `'self'` to `ws`/`wss`.
+
+- On Helm installs, the frontend's CSP names `ingress.host` for WebSocket connections: `wss://`, plus `ws://` when `ingress.tls.enabled` is `false`.
+- Nothing is added when the ingress is disabled or no host is set. Then WebSocket connections rely on `'self'`, as does reaching the app through a different host name or `kubectl port-forward`.
+- The frame policy is `X-Frame-Options: DENY` and the referrer policy is `Referrer-Policy: same-origin`, matching the Compose templates.
 
 !!! danger "Insecure cookies"
     `forceInsecureCookies: true` removes the `Secure` flag from session and CSRF cookies (`SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE`). Use it only when browsers reach Visiban over plain HTTP and the whole path is inside a trusted network.
 
-**TLS terminated upstream?** If your load balancer or ingress controller terminates TLS and sets `X-Forwarded-Proto: https`, you do **not** need `forceInsecureCookies: true`. Since 1.3 the chart's nginx passes that `https` on, and Django treats the request as secure (before 1.3 nginx replaced it with `http`). Keep `forceInsecureCookies: false` (the default) and set `corsAllowedOrigins` to `https://...` as usual. Also make sure `backend.settings.numProxies` matches your proxy chain: the chart renders `2` (this chart's frontend nginx plus the ingress controller) when the ingress is enabled and the frontend Service is `ClusterIP`; set it explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration.md#reverse-proxies-and-the-client-ip).
+**TLS terminated upstream?** If your load balancer or ingress controller terminates TLS and sets `X-Forwarded-Proto: https`, you do **not** need `forceInsecureCookies: true`.
+
+- Keep `forceInsecureCookies: false` (the default) and set `corsAllowedOrigins` to `https://...` as usual.
+- Make sure `backend.settings.numProxies` matches your proxy chain. The chart renders `2` (this chart's frontend nginx plus the ingress controller) when the ingress is enabled and the frontend Service is `ClusterIP`.
+- Set `numProxies` explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration.md#reverse-proxies-and-the-client-ip).
+
+Since 1.3 the chart's nginx passes the `X-Forwarded-Proto: https` header on, and Django treats the request as secure.
 
 ## Ingress annotations
 
@@ -328,9 +384,14 @@ The chart ships with default annotations for nginx-ingress that match the Docker
 
 | Annotation | Default | Why |
 |---|---|---|
-| `nginx.ingress.kubernetes.io/proxy-body-size` | `35m` (derived) | Derived from the larger of `backend.settings.maxUploadSizeBytes` and `backend.settings.importMaxSizeBytes` plus 10 MB, matching the `client_max_body_size` in the Docker Compose Nginx config (`35M`). Without this, the ingress controller's default (1m) rejects file uploads and Trello imports before they reach the backend. |
-| `nginx.ingress.kubernetes.io/proxy-read-timeout` | `86400` | WebSocket connections idle for up to 24 hours. The default (60s) kills idle WebSocket connections. |
+| `nginx.ingress.kubernetes.io/proxy-body-size` | `35m` (derived) | Accepts file uploads and Trello imports |
+| `nginx.ingress.kubernetes.io/proxy-read-timeout` | `86400` | Keeps idle WebSocket connections open for up to 24 hours |
 | `nginx.ingress.kubernetes.io/proxy-send-timeout` | `86400` | Matches the read timeout for symmetry on WebSocket connections. |
+
+**Yes, but:**
+
+- **`proxy-body-size`:** derived from the larger of `backend.settings.maxUploadSizeBytes` and `backend.settings.importMaxSizeBytes` plus 10 MB, matching the `client_max_body_size` in the Docker Compose Nginx config (`35M`). Without this, the ingress controller's default (1m) rejects file uploads and Trello imports before they reach the backend.
+- **`proxy-read-timeout`:** the default (60s) kills idle WebSocket connections.
 
 To add additional annotations (e.g. cert-manager):
 
@@ -351,7 +412,13 @@ ingress:
 
 ## Security headers
 
-**How the security headers stay in step.** Visiban ships four nginx configs: the two Compose templates (`nginx/app.conf.template` for HTTPS, `nginx/app-http.conf.template` for plain HTTP), the Helm chart's frontend ConfigMap, and the frontend image's own default config (`frontend/nginx.default.conf`). Each sends its security headers once, at server level, and no `location` declares an `add_header` of its own: nginx inherits `add_header` into a location only when that location declares none, so one header added inside a location drops every security header for the paths it serves. CI checks this; the checks are contributor content in [CI pipeline](../development/ci-pipeline.md#security-headers).
+**How the security headers stay in step.** Visiban ships four nginx configs:
+
+- the two Compose templates (`nginx/app.conf.template` for HTTPS, `nginx/app-http.conf.template` for plain HTTP)
+- the Helm chart's frontend ConfigMap
+- the frontend image's own default config (`frontend/nginx.default.conf`)
+
+Each sends its security headers once, at server level, and no `location` declares an `add_header` of its own. nginx inherits `add_header` into a location only when that location declares none, so one header added inside a location drops every security header for the paths it serves. CI checks this; the checks are contributor content in [CI pipeline](../development/ci-pipeline.md#security-headers).
 
 If you maintain your own nginx config, keep the same rule: put a per-path header in a `map` and one server-level `add_header`, or re-declare the whole security-header set in that location.
 
@@ -367,12 +434,18 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERS
 
 **Pass both values files on each upgrade.** Leave one out and its settings fall back to the chart defaults. `--reuse-values` starts from the previous release's stored values, which lack keys a newer chart added, so it cannot move you off the 1.1 chart. Read [Upgrading to 1.2](../administration/upgrade/1.2.md#details) before you leave the 1.1 chart: the placeholder PostgreSQL password fails the render, and the `redis:` values block must be translated to `valkey:`.
 
-**How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated. The [Upgrade guide](../administration/upgrade.md) has each release's notes and the rollback procedures. For more than one backend replica, follow the [Zero-Downtime Upgrade Playbook](../administration/zero-downtime-upgrade.md).
+**How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated.
+
+The [Upgrade guide](../administration/upgrade.md) has each release's notes and the rollback procedures. For more than one backend replica, follow the [Zero-Downtime Upgrade Playbook](../administration/zero-downtime-upgrade.md).
 
 !!! warning "Keep the image tags pinned"
-    Each chart version ships with matching release tags in `backend.image.tag` and `frontend.image.tag`, so `--version` pins both. If you override them, **never deploy with `tag: "latest"` or an empty tag.** Pod restarts may silently pull a different image than the one you validated, and a rollback can't recover a known-good state. Use a release tag or an image digest (`sha256:...`). The chart prints a warning in `helm install`/`helm upgrade` output when it detects an unpinned tag.
+    Each chart version ships with matching release tags in `backend.image.tag` and `frontend.image.tag`, so `--version` pins both. If you override them, **never deploy with `tag: "latest"` or an empty tag.** Use a release tag or an image digest (`sha256:...`).
 
-**Rotating `secret.djangoSecretKey` in flight.** A new `secret.djangoSecretKey` passed to `helm upgrade` takes effect in that same upgrade. The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods. That's what puts the new key in front of both the application and the `migrate` init container. Steps for each secret are in [Rotating secrets](../administration/secret-rotation.md). Chart versions before 1.2 used a hook-managed bootstrap Secret to do the same for a separate migrate Job; that Job and that Secret are gone.
+    Pod restarts may silently pull a different image than the one you validated, and a rollback can't recover a known-good state. The chart prints a warning in `helm install`/`helm upgrade` output when it detects an unpinned tag.
+
+**Rotating `secret.djangoSecretKey` in flight.** A new `secret.djangoSecretKey` passed to `helm upgrade` takes effect in that same upgrade. Steps for each secret are in [Rotating secrets](../administration/secret-rotation.md).
+
+The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods. That's what puts the new key in front of both the application and the `migrate` init container.
 
 ## Bundled Valkey
 

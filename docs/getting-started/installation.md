@@ -8,7 +8,9 @@ Run `init-prod.sh` with `docker-compose.prod.yml` to run Visiban for real. To tr
 
 - **Try it locally:** four containers, a dev server, and `localhost` defaults. See [Try Visiban locally](local-install.md).
 - **Run it in production:** released images pinned by `APP_VERSION`, nginx, and Let's Encrypt or your own TLS. Three steps.
-- <a id="kubernetes-helm"></a>**On Kubernetes?** Skip this page and use [Kubernetes (Helm)](kubernetes.md). The chart has been deployed and verified on a live cluster. Install values and upgrade steps are in [Key Helm values](kubernetes.md#key-helm-values) and [Upgrading](../getting-started/kubernetes.md#upgrading).
+- <a id="kubernetes-helm"></a>**On Kubernetes?** Skip this page and use [Kubernetes (Helm)](kubernetes.md).
+
+    The chart has been deployed and verified on a live cluster. Install values and upgrade steps are in [Key Helm values](kubernetes.md#key-helm-values) and [Upgrading](../getting-started/kubernetes.md#upgrading).
 
 <a id="hardware-requirements"></a>
 
@@ -24,7 +26,9 @@ Run `init-prod.sh` with `docker-compose.prod.yml` to run Visiban for real. To tr
 
 **Why 4 GB is the floor:** At idle, the production stack uses about 350 MB for PostgreSQL, 350 MB for the daphne workers, and 160 MB combined for Valkey, nginx, and Docker overhead. That leaves no safe margin on a 1 GB host. 4 GB gives headroom for startup, migrations, and WebSocket bursts without risking OOM kills.
 
-**Disk:** Image pulls and build cache take about 3–4 GB on their own. The main open-ended cost is file attachments: each card attachment can be up to 10 MB. The figures above assume light-to-moderate attachment use. If your team attaches a lot, plan for more storage. Object storage is not built in, tested or supported; see [Attachment storage](../architecture/scaling.md#attachment-storage).
+**Disk:** Image pulls and build cache take about 3–4 GB on their own. The main open-ended cost is file attachments: each card attachment can be up to 10 MB.
+
+The figures above assume light-to-moderate attachment use. If your team attaches a lot, plan for more storage. Object storage is not built in, tested or supported; see [Attachment storage](../architecture/scaling.md#attachment-storage).
 
 <a id="prerequisites"></a>
 
@@ -56,9 +60,15 @@ Run `init-prod.sh` once and it obtains a certificate, starts the stack, and tell
 | Component | Role |
 |---|---|
 | **Nginx** | Serves the compiled React app; proxies `/api/`, `/accounts/`, `/ws/`, `/admin/`, `/static/`, `/media/` to the backend |
-| **Backend analytics** <span class="vb-version" title="Added in 1.3">1.3+</span> | `backend-analytics`: a second backend process on the same image and settings that serves the board analytics routes nginx sends it, so a CPU-heavy Analytics request cannot slow everything else. `ANALYTICS_PROCESS_ENABLED=false` sends analytics to the backend and leaves it idle; see [Analytics process](../administration/configuration.md#analytics-process) |
+| **Backend analytics** <span class="vb-version" title="Added in 1.3">1.3+</span> | `backend-analytics`: a second backend process that serves the board analytics routes nginx sends it |
 | **Frontend build** | Copies the release image's pre-built SPA (compiled at image-build time) into a shared volume at startup |
 | **Certbot** | (`TLS_MODE=letsencrypt` only) Obtains the Let's Encrypt certificate on first boot and renews it automatically every 12 hours |
+
+**Yes, but:**
+
+- **Backend analytics:**
+    - It runs on the same image and settings as the backend, so a CPU-heavy Analytics request cannot slow everything else.
+    - `ANALYTICS_PROCESS_ENABLED=false` sends analytics to the backend and leaves it idle; see [Analytics process](../administration/configuration.md#analytics-process).
 
 **Verify the images <span class="vb-version" title="Added in 1.2">1.2+</span>:** The `backend` and `frontend` images this stack pulls are cosign-signed, and each carries a per-architecture CycloneDX SBOM. Verify them before deploying: see [Verifying release images](../administration/image-verification.md). The stack's other images (`postgres`, `valkey`, `nginx`, `certbot`) are upstream images that Visiban does not sign.
 
@@ -85,9 +95,13 @@ Set `TLS_MODE` to pick one:
 | `none` | Serves plain HTTP, with no TLS | Air-gapped networks, or behind an external load balancer that terminates TLS |
 
 !!! warning "The non-default modes trade away security"
-    **`selfsigned`:** Browsers show a certificate warning on every visit. HSTS is off by default so browsers don't permanently reject the self-signed cert. If you want it anyway (for example, a staging host with a long-lived trusted cert), set `SECURE_HSTS_SECONDS` explicitly in `.env`. Use this mode for internal or staging hosts only.
+    **`selfsigned`:** Browsers show a certificate warning on every visit. Use this mode for internal or staging hosts only.
 
-    **`none`:** All traffic, including session cookies and API calls, is unencrypted. The init script sets `FORCE_INSECURE_COOKIES=true` automatically so Django doesn't require HTTPS for cookies. The exception is `UPSTREAM_TLS_PROXY=true` (since 1.3), for a proxy in front that terminates TLS: cookies then stay `Secure` (see [Step 1](#step-1-clone-and-configure)). Without such a proxy, **don't use this for a deployment reachable from the public internet.**
+    HSTS is off by default so browsers don't permanently reject the self-signed cert. If you want it anyway (for example, a staging host with a long-lived trusted cert), set `SECURE_HSTS_SECONDS` explicitly in `.env`.
+
+    **`none`:** All traffic, including session cookies and API calls, is unencrypted. The init script sets `FORCE_INSECURE_COOKIES=true` automatically so Django doesn't require HTTPS for cookies.
+
+    The exception is `UPSTREAM_TLS_PROXY=true` (since 1.3), for a proxy in front that terminates TLS: cookies then stay `Secure` (see [Step 1](#step-1-clone-and-configure)). Without such a proxy, **don't use this for a deployment reachable from the public internet.**
 
 **nginx sends the HSTS header, exactly once.** `init-prod.sh` writes the `Strict-Transport-Security` header from `SECURE_HSTS_SECONDS` directly into the active nginx config (`nginx/app.conf.template`). Every location that proxies to the backend hides Django's own copy of that header (`proxy_hide_header`). So exactly one `Strict-Transport-Security` header reaches the browser on every path, the SPA document included.
 
@@ -117,7 +131,9 @@ set_env REDIS_PASSWORD "$(openssl rand -hex 32)"
 ```
 
 !!! warning "Use hex, not base64, for `DB_PASSWORD` and `REDIS_PASSWORD`"
-    `docker-compose.prod.yml` puts both passwords inside connection URLs (`postgres://visiban:<DB_PASSWORD>@db…`), and Compose can't escape them. A `/`, `?`, `#`, `%`, `[`, `]`, or space in either one breaks the URL and the backend refuses to start. `openssl rand -base64` puts a `/` in about half its outputs. `openssl rand -hex 32` is just as strong and URL-safe. `init-prod.sh` rejects an unsafe value before it starts anything.
+    `docker-compose.prod.yml` puts both passwords inside connection URLs (`postgres://visiban:<DB_PASSWORD>@db…`), and Compose can't escape them. A `/`, `?`, `#`, `%`, `[`, `]`, or space in either one breaks the URL and the backend refuses to start.
+
+    `openssl rand -base64` puts a `/` in about half its outputs. `openssl rand -hex 32` is just as strong and URL-safe. `init-prod.sh` rejects an unsafe value before it starts anything.
 
 ```bash
 # Django
@@ -157,12 +173,20 @@ APP_VERSION=v1.3.0-alpha.3
 
 | Variable | Requirement |
 |---|---|
-| `DB_PASSWORD` | Set to a strong, unique password. Docker Compose **won't start** without it. There is no insecure default. |
-| `REDIS_PASSWORD` | Set to a strong, unique password. The production Valkey starts with `--requirepass`, and the backend URLs are built from this value. Docker Compose **won't start** without it. Generate with `openssl rand -hex 32` (not base64; see the warning above). |
-| `DJANGO_SECRET_KEY` | A long random string. Left as `change-me-in-production` or empty, Django raises `ImproperlyConfigured` at startup. Generate one with `python -c "import secrets; print(secrets.token_hex(50))"`. |
-| `CORS_ALLOWED_ORIGINS` | Your production frontend origin (for example `https://yourdomain.com`). The default `http://localhost:5173` is only for local development. |
-| `DEBUG` | `false` in production. `DEBUG=true` leaks stack traces into HTTP responses and disables the `DJANGO_SECRET_KEY` guard. |
+| `DB_PASSWORD` | Set to a strong, unique password |
+| `REDIS_PASSWORD` | Set to a strong, unique password |
+| `DJANGO_SECRET_KEY` | A long random string |
+| `CORS_ALLOWED_ORIGINS` | Your production frontend origin (for example `https://yourdomain.com`) |
+| `DEBUG` | `false` in production |
 | `ALLOWED_HOSTS` | Must include your domain name (for example `yourdomain.com`). |
+
+**Yes, but:**
+
+- **`DB_PASSWORD`:** Docker Compose **won't start** without it. There is no insecure default.
+- **`REDIS_PASSWORD`:** the production Valkey starts with `--requirepass`, and the backend URLs are built from this value. Docker Compose **won't start** without it. Generate with `openssl rand -hex 32` (not base64; see the warning above).
+- **`DJANGO_SECRET_KEY`:** left as `change-me-in-production` or empty, Django raises `ImproperlyConfigured` at startup. Generate one with `python -c "import secrets; print(secrets.token_hex(50))"`.
+- **`CORS_ALLOWED_ORIGINS`:** the default `http://localhost:5173` is only for local development.
+- **`DEBUG`:** `DEBUG=true` leaks stack traces into HTTP responses and disables the `DJANGO_SECRET_KEY` guard.
 
 !!! warning "Set `ALLOWED_HOSTS` before going live, or the site is unreachable"
     The codebase default is `localhost,127.0.0.1`. Deploy without setting it to your real domain and Django rejects every inbound request with `400 Bad Request`. Set it to your public hostname before starting the production stack:
