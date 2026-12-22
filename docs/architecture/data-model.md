@@ -2,13 +2,14 @@
 
 # Data model: who owns which tables
 
-Three Django apps own the schema:
+Four Django apps own the schema:
 
 - `accounts`: users, tokens, site settings, admin audit
 - `boards`: boards, cards, and everything on them
 - `groups`: the folder hierarchy boards sit in
+- `webhooks`: outbound webhook subscriptions and dispatcher state
 
-A fourth, `git_lens`, adds one model but is off by default (see [Issue Board Lens](#git_lens-app-off-by-default) at the bottom of this page).
+A fifth, `git_lens`, adds one model but is off by default (see [Issue Board Lens](#git_lens-app-off-by-default) at the bottom of this page).
 
 **Why it matters:** `CardMovement` is the audit trail, and it is append-only. See [Key design decisions](#key-design-decisions).
 
@@ -469,9 +470,30 @@ Board-scoped invites (`vbnb_` tokens, #1444) live in the boards app beside `Boar
 
 A group-level label library (name, color) copied onto every new board created under that group, so related boards start with a consistent label set. Distinct from a board's own `Label` rows, which a board can add to independently afterward.
 
+### Other tables
+
+Tables not drawn in [Core entities](#core-entities):
+
+| Model | App | What a row holds |
+|---|---|---|
+| `CustomFieldSet` | `boards` | A named, ordered group of a board's card custom fields, for display only; each field definition is in at most one set |
+| `CardDimensionPlan` | `boards` | A card's owner, next action and target date for one dimension field |
+| `ComputedValueDefinition` | `boards` | A per-board aggregate (sum, average, minimum, maximum or count) over a card number field |
+| `CardReference` | `boards` | A link on a card: a URL with a title and optional description |
+| `SwimlaneTeamMember` | `boards` | One person on a swimlane's default team |
+| `BoardHealthChange`, `SwimlaneHealthChange` | `boards` | One health status change of a board or swimlane |
+| `BoardPreviewLog` | `boards` | A board admin's "Preview as…" of a member (ids only) |
+| `ImportByteCharge` | `boards` | Bytes of files one archive import stored, for the per-user daily allowance |
+| `BoardEventPruneMark`, `BoardEventPruneTypeMark` | `boards` | What `BoardEvent` pruning removed, so an expired feed cursor can be detected |
+| `GroupHistoryEntry` | `groups` | One History row: a move of the group or a member's role change |
+| `GroupHealthChange` | `groups` | One health status change of a group |
+| `GroupMoveUnassignment` | `groups` | A card a group move unassigned, so undo can restore it |
+| `WebhookSubscription` | `webhooks` | A board's outbound webhook: target, encrypted secret, event types and delivery cursor |
+| `WebhookDispatcherState` | `webhooks` | Singleton heartbeat of the dispatcher process |
+
 ## `git_lens` app (off by default)
 
-A fourth Django app, `git_lens`, is registered only when `GIT_LENS_ENABLED=true` (default `false`). Otherwise its tables, routes, and one model, `LensConnection`, stay dormant. `LensConnection` is a one-to-one link from a `Board` to an external GitHub or GitLab repository (`provider`, `repo_slug`, plus `column_dim` / `swimlane_dim` for how issues map onto the board's grid). It backs the [Issue Board Lens](../features/issue-board-lens.md): a shareable, read-only board derived from a repo's issues and merge/pull request state. It reuses the host board's RBAC.
+A fifth Django app, `git_lens`, is registered only when `GIT_LENS_ENABLED=true` (default `false`). Otherwise its tables, routes, and one model, `LensConnection`, stay dormant. `LensConnection` is a one-to-one link from a `Board` to an external GitHub or GitLab repository (`provider`, `repo_slug`, plus `column_dim` / `swimlane_dim` for how issues map onto the board's grid). It backs the [Issue Board Lens](../features/issue-board-lens.md): a shareable, read-only board derived from a repo's issues and merge/pull request state. It reuses the host board's RBAC.
 
 ## Key design decisions
 
@@ -498,7 +520,7 @@ See [Card History Retention](../administration/card-history-retention.md).
 
 **UIDs are stable external identifiers.** Boards, columns, swimlanes, labels, and cards each carry a `uid`: a 16-character random hex string assigned at creation and never changed or reused. UIDs survive renames and are preserved in `CardMovement` records after the referenced column or swimlane is deleted. They are the canonical key for integrations and webhooks that reference Visiban objects durably. See [Stable UIDs](../features/stable-uids.md).
 
-**Soft-delete via `archived_at`.** Cards are never hard-deleted from the board view. Archiving sets `archived_at` and hides the card; restoring clears it. Both create a `CardMovement` record with the matching `movement_type`, so the event appears in the card's history.
+**Archiving is a soft delete via `archived_at`; deleting is permanent.** Archiving sets `archived_at` and hides the card; restoring clears it. Both create a `CardMovement` record with the matching `movement_type`, so the event appears in the card's history. Deleting a live card removes its row for good, along with its comments, checklist and attachments; its movements and activities stay (see above). An archived card cannot be deleted this way.
 
 **Denormalized names and UIDs on CardMovement.** The `from_column_name`, `to_column_name`, `from_swimlane_name`, `to_swimlane_name` fields (and their `*_uid` counterparts) are written at move time, preserving readable history after the referenced column or swimlane is deleted (`on_delete=SET_NULL` on the FK). `card_uid` and `card_title` do the same for the card (#1469); the API serves them only once the card itself is gone.
 

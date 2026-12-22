@@ -53,6 +53,8 @@ A Django/DRF backend and a React SPA talk over REST and WebSocket, backed by Pos
 | `operator_commands` | Management commands that replace Django's built-ins (`changepassword`, `createsuperuser`); no models, templates or URLs; listed first in `INSTALLED_APPS` |
 | `boards` | Boards, columns, swimlanes, labels, cards, movements, comments, attachments, checklists |
 | `groups` | Group hierarchy, group memberships, invite links |
+| `webhooks` | Outbound webhook subscriptions and the `dispatch_webhooks` delivery command; always installed, gated at runtime by `WEBHOOKS_ENABLED` |
+| `mcp_server` | [MCP server](../api/mcp.md) — off by default (`MCP_SERVER_ENABLED`); only registered when the flag is on; no models |
 | `git_lens` | [Issue Board Lens](../features/issue-board-lens.md) — off by default (`GIT_LENS_ENABLED`); only registered, with its routes and one model, when the flag is on |
 
 ## Request lifecycle (REST)
