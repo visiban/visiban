@@ -57,7 +57,7 @@ interface Props<T extends string> {
    * instead of an anchored menu (#2552, the planned-children Needed field). Same listbox, keys and focus.
    */
   phoneSheet?: boolean;
-  /** The phone sheet's accessible name (the field's label, e.g. "Needed"); falls back to `ariaLabel`. Does not rename the trigger. */
+  /** Names the listbox at every width, and the phone sheet's dialog (the field's label, e.g. "Needed"); falls back to `ariaLabel`. Does not rename the trigger. */
   sheetLabel?: string;
 }
 

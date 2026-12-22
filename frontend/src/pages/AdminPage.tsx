@@ -2304,8 +2304,10 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
   }, [searchParams, setSearchParams]);
 
   useEscapeStack(() => {
-    const tag = (document.activeElement as HTMLElement)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    const el = document.activeElement as HTMLElement | null;
+    const tag = el?.tagName;
+    // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.getAttribute("role") === "combobox") return false;
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
     if (window.history.length > 1) { void navigate(-1); return; }
