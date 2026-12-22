@@ -2623,7 +2623,7 @@ class BoardExportLog(models.Model):
     )
     export_format = models.CharField(
         max_length=20,
-        help_text="Export format string as requested (e.g. ``json`` / ``csv``).",
+        help_text="Export format string as requested (e.g. ``json`` / ``csv``).",  # "group": in a group export (#2972)
     )
     row_count = models.PositiveIntegerField(
         help_text=(
@@ -3749,8 +3749,9 @@ class CardParentLink(models.Model):
     stale copy would be read as an authorization input. Every path that moves
     a card to another board removes its links instead (``unlink_all``).
 
-    Links are not exported or imported in v1 (threat model, Rule 5), and
-    deleting either card removes the link with it (``CASCADE``).
+    A single-board export never carries a link. A group export (#2972) does,
+    between boards of that one file, and its import recreates them (ADR 0020).
+    Deleting either card removes the link with it (``CASCADE``).
     """
 
     parent = models.ForeignKey(

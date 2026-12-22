@@ -266,16 +266,8 @@ def _imported_board_name(source_name, user, group):
     empty or non-string value falls back to ``"Board"``. The base is
     truncated so the prefix and any suffix fit ``Board.name``'s max_length.
     """
-    # A lone UTF-16 surrogate (valid JSON) cannot be bound to the duplicate
-    # lookup below; PostgreSQL answered a 500 (#2085). Replaced, not refused,
-    # like the NUL and control characters beside it.
-    stem = (
-        _CONTROL_CHARS_RE.sub(" ", _LONE_SURROGATE_RE.sub("\ufffd", source_name.replace("\x00", ""))).strip()
-        if isinstance(source_name, str) else ""
-    )
-    stem = stem or _IMPORTED_NAME_FALLBACK
     max_length = Board._meta.get_field("name").max_length
-    base = (_IMPORTED_NAME_PREFIX + stem)[:max_length]
+    base = (_IMPORTED_NAME_PREFIX + _import_name_stem(source_name))[:max_length]
 
     if group is not None:
         scope = Board.objects.filter(group=group)
@@ -285,7 +277,24 @@ def _imported_board_name(source_name, user, group):
     # names that could collide; the exact comparison happens in Python
     # (SQLite's LIKE is case-insensitive, so the query may over-fetch).
     head = base[: max_length - _IMPORTED_NAME_MAX_SUFFIX]
-    taken = set(scope.filter(name__startswith=head).values_list("name", flat=True))
+    return _numbered_name(base, set(scope.filter(name__startswith=head).values_list("name", flat=True)))
+
+
+def _import_name_stem(source_name, fallback=_IMPORTED_NAME_FALLBACK):
+    """A name from an import file, cleaned as ``_imported_board_name`` describes."""
+    # A lone UTF-16 surrogate (valid JSON) cannot be bound to a database
+    # lookup; PostgreSQL answered a 500 (#2085). Replaced, not refused,
+    # like the NUL and control characters beside it.
+    stem = (
+        _CONTROL_CHARS_RE.sub(" ", _LONE_SURROGATE_RE.sub("\ufffd", source_name.replace("\x00", ""))).strip()
+        if isinstance(source_name, str) else ""
+    )
+    return stem or fallback
+
+
+def _numbered_name(base, taken):
+    """``base``, or ``base`` with the lowest unused ``" - N"`` suffix when it is in ``taken``."""
+    max_length = Board._meta.get_field("name").max_length
     if base not in taken:
         return base
     n = 1
@@ -2339,13 +2348,23 @@ def _sub_columns_error(value):
     return None
 
 
-def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, import_members=True):
+@dataclasses.dataclass
+class ImportTally:
+    """Rows and distinct usernames counted so far, for caps that span several boards (#2972)."""
+
+    rows: int = 0
+    usernames: set = dataclasses.field(default_factory=set)
+
+
+def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, import_members=True, tally=None):
     """Value-level checks for a JSON import, run before the transaction (#1507).
 
     Assumes the shape checks in ``_import_json`` already passed (every list is
     a list of objects, names are strings). Returns an error detail or None.
     ``import_members`` defaults to True so a caller that omits it keeps the
-    ``members`` length cap (#3110).
+    ``members`` length cap (#3110). With a ``tally`` (a group bundle, #2972)
+    the row and username caps count on from it, and it is advanced when the
+    board passes; without one they are this board's own.
     """
     if "description" in data:
         _coerce_text(data, "description")
@@ -2518,9 +2537,11 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         for sw in data.get("swimlanes", [])
         for name in (sw.get("default_team") or ())
     }
+    if tally is not None:
+        usernames |= tally.usernames
     if len(usernames) > _IMPORT_MAX_USERNAMES:
         return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
-    total_rows = _board_rows(data)
+    total_rows = _board_rows(data) + (tally.rows if tally is not None else 0)
     for ci, card in enumerate(data.get("cards", [])):
         where = f"Card at index {ci}"
         if error := _check_keys(card, card_specs, where):
@@ -2675,6 +2696,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     total_rows += len(relations) + member_rows
     if total_rows > _IMPORT_MAX_ROWS:
         return _limit_error(f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.")
+    if tally is not None:
+        tally.rows, tally.usernames = total_rows, usernames | member_names
     return None
 
 
@@ -3628,14 +3651,41 @@ class JsonImportResult:
     references_skipped: int
 
 
-def _plan_json_import(data, options, importer):
+def _load_json_upload(file):
+    """``(data, None)`` for an uploaded JSON file, or ``(None, refusing Response)``."""
+    try:
+        return json.loads(file.read().decode("utf-8")), None
+    # JSONDecodeError is a ValueError, and so is the "too many digits"
+    # refusal of a huge integer literal; deep nesting raises
+    # RecursionError (#1507). Only the type is logged: the message can
+    # quote the file.
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        logger.warning("Board JSON import rejected — malformed payload: %s", type(exc).__name__)
+        return None, Response(
+            {"detail": "The uploaded file is not valid JSON.", "code": ImportErrorCode.INVALID_FILE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+def _plan_json_import(data, options, importer, tally=None):
     """Validate one board document; a :class:`JsonImportPlan`, or the refusing ``Response``.
 
     Writes nothing. ``data`` is edited in place (the date shift, text
     coercion), so a caller that still needs the original passes a copy.
+    ``tally`` makes the row and username caps span several boards (#2972).
     """
     if not isinstance(data, dict):
         return Response({"detail": "Invalid JSON: expected an object at the top level.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
+
+    # A group bundle (#2972) is refused by its marker keys, whatever their
+    # value, so importing one here never quietly keeps a single board. In this
+    # shared planner, so an archive's board.json and a bundle's own board
+    # entries are covered too.
+    if "bundle" in data or "bundle_version" in data:
+        return Response(
+            {"detail": "This file is a group export, not a board export. Import it as a group.", "code": ImportErrorCode.GROUP_BUNDLE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     # Reject malformed payloads where collection keys are present but not lists.
     # Without this guard a string or integer value triggers TypeError/AttributeError
@@ -3907,7 +3957,7 @@ def _plan_json_import(data, options, importer):
     )
     _member_names = {name for name, _role in _member_entries}
     _err = _validate_json_import_values(
-        data, _member_names, len(_member_entries), bool(options.get("import_members")),
+        data, _member_names, len(_member_entries), bool(options.get("import_members")), tally,
     )
     if _err:
         return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
@@ -5788,17 +5838,9 @@ class BoardImportExportMixin:
         board is created inside a single atomic transaction so a validation
         failure mid-way leaves no partial state.
         """
-        try:
-            raw = file.read().decode("utf-8")
-            data = json.loads(raw)
-        # JSONDecodeError is a ValueError, and so is the "too many digits"
-        # refusal of a huge integer literal; deep nesting raises
-        # RecursionError (#1507). Only the type is logged: the message can
-        # quote the file.
-        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
-            logger.warning("Board JSON import rejected — malformed payload: %s", type(exc).__name__)
-            return Response({"detail": "The uploaded file is not valid JSON.", "code": ImportErrorCode.INVALID_FILE}, status=status.HTTP_400_BAD_REQUEST)
-
+        data, error = _load_json_upload(file)
+        if error is not None:
+            return error
         plan = _plan_json_import(data, options, request.user)
         if isinstance(plan, Response):
             return plan

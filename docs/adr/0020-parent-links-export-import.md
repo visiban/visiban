@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted 2026-12-16 (owner sign-off, #2762). Dated 2026-12-12. Nothing is built: the recommendation (option B for #2972) is accepted, and its eight constraints are binding on #2972. The owner's ruling is recorded as a dated note under this record. |
+| **Status** | Accepted 2026-12-16 (owner sign-off, #2762). Dated 2026-12-12. The recommendation (option B) is accepted. Built by #2972 in 1.3 as the group export and import, under its eight constraints. The owner's ruling is recorded as a dated note under this record. |
 | **Date** | 2026-12-16 |
 | **Issues** | #2762, #2972 |
 
@@ -61,5 +61,6 @@ R also fails in the common case: a copy's children land on a new board while the
 
 **Notes:**
 - 2026-12-16: owner accepted the recommended option (B for #2972, A stays the rule for a single-board export); #2762 closed. The eight constraints above are now binding on #2972.
+- 2026-12-21: built (#2972): `boards/views/group_bundle.py`. What was left to the architect: at most 20 boards; a bundle counts once against the board import and export limits; the exporter names a group, and every exportable board directly in it is included. "What the code does today" above describes the code before that.
 
 To reopen R, first show that a same-instance file can be established without trusting the file, and get the owner to lift #1104's first constraint.
