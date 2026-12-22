@@ -58,6 +58,38 @@ expect_rc "real passwords pass" 0
 hasnt "real passwords are not called placeholders" "placeholder" "$D/out"
 has ".env.example still ships the value init-prod.sh refuses" "REDIS_PASSWORD=change-me-in-production" "$ROOT/.env.example"
 
+echo "TLS_MODE=none and an upstream TLS proxy (#3347)"
+ENTRY='"~*^https *(,|$)"    https;'
+fixture plain
+run
+expect_rc "plain HTTP runs" 0
+hasnt "plain HTTP ignores the client's X-Forwarded-Proto" "$ENTRY" "$D/nginx/active.conf.template"
+has "plain HTTP turns Secure cookies off" "FORCE_INSECURE_COOKIES=true" "$D/.env"
+
+fixture upstream UPSTREAM_TLS_PROXY=true
+run
+expect_rc "upstream TLS runs" 0
+has "upstream TLS passes https on" "$ENTRY" "$D/nginx/active.conf.template"
+hasnt "upstream TLS leaves no placeholder" "__UPSTREAM_TLS_PROXY__" "$D/nginx/active.conf.template"
+hasnt "upstream TLS keeps Secure cookies" "FORCE_INSECURE_COOKIES" "$D/.env"
+
+fixture switched UPSTREAM_TLS_PROXY=true "# Auto-set by init-prod.sh for TLS_MODE=none" FORCE_INSECURE_COOKIES=true
+run
+expect_rc "switching an existing install runs" 0
+hasnt "switching removes the automatic cookie setting" "FORCE_INSECURE_COOKIES" "$D/.env"
+
+fixture invalid UPSTREAM_TLS_PROXY=yes
+run
+expect_rc "an unknown UPSTREAM_TLS_PROXY value is refused" 1
+has "the refusal names the setting" "Invalid UPSTREAM_TLS_PROXY='yes'" "$D/out"
+
+t="$ROOT/nginx/app-http.conf.template"
+if [ "$(grep -cE '^[[:space:]]*proxy_pass[[:space:]]' "$t")" -eq "$(grep -cE 'X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' "$t")" ]; then
+  ok "every proxied location in app-http.conf.template uses the map"
+else
+  bad "a proxied location in app-http.conf.template does not use the map"
+fi
+
 echo
 echo "init-prod: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

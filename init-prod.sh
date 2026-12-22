@@ -6,7 +6,8 @@
 # TLS_MODE (set in .env):
 #   letsencrypt  — (default) obtain a Let's Encrypt certificate via ACME
 #   selfsigned   — generate a self-signed certificate for staging / internal use
-#   none         — serve over plain HTTP (no TLS)
+#   none         — serve over plain HTTP (no TLS); set UPSTREAM_TLS_PROXY=true
+#                  when a proxy in front of this host terminates TLS
 #
 # Usage:
 #   cp .env.example .env   # fill in DOMAIN, TLS_MODE, DJANGO_SECRET_KEY, etc.
@@ -82,10 +83,27 @@ case "${TLS_MODE}" in
     ;;
 esac
 
+# UPSTREAM_TLS_PROXY=true: TLS_MODE=none behind a proxy that terminates TLS and
+# sets X-Forwarded-Proto. It has no effect with the other modes, where nginx
+# terminates TLS itself.
+UPSTREAM_TLS_PROXY="${UPSTREAM_TLS_PROXY:-false}"
+case "${UPSTREAM_TLS_PROXY}" in
+  true|false) ;;
+  *)
+    echo "ERROR: Invalid UPSTREAM_TLS_PROXY='${UPSTREAM_TLS_PROXY}'. Must be true or false."
+    exit 1
+    ;;
+esac
+
 # ---------------------------------------------------------------------------
 # Select the nginx config template
 # ---------------------------------------------------------------------------
-if [[ "${TLS_MODE}" == "none" ]]; then
+if [[ "${TLS_MODE}" == "none" && "${UPSTREAM_TLS_PROXY}" == "true" ]]; then
+  echo "==> TLS_MODE=none behind an upstream TLS proxy: trusting its X-Forwarded-Proto."
+  echo "    Only that proxy may be able to reach port 80 of this host."
+  sed 's/^    # __UPSTREAM_TLS_PROXY__$/    "~*^https *(,|$)"    https;/' \
+    nginx/app-http.conf.template > nginx/active.conf.template
+elif [[ "${TLS_MODE}" == "none" ]]; then
   echo ""
   echo "  ============================================================"
   echo "  WARNING: TLS_MODE=none — Visiban will serve over plain HTTP."
@@ -173,7 +191,7 @@ esac
 # ---------------------------------------------------------------------------
 # Manage FORCE_INSECURE_COOKIES based on TLS mode
 # ---------------------------------------------------------------------------
-if [[ "${TLS_MODE}" == "none" ]]; then
+if [[ "${TLS_MODE}" == "none" && "${UPSTREAM_TLS_PROXY}" != "true" ]]; then
   # Append FORCE_INSECURE_COOKIES to .env if not already present, so Django
   # disables secure cookie flags for this deployment.
   if ! grep -q '^FORCE_INSECURE_COOKIES=' .env; then
@@ -183,6 +201,7 @@ if [[ "${TLS_MODE}" == "none" ]]; then
     echo "==> Set FORCE_INSECURE_COOKIES=true in .env (required for plain-HTTP mode)."
   fi
 else
+  # Browsers use HTTPS here: nginx or an upstream proxy terminates TLS.
   # Clean up FORCE_INSECURE_COOKIES if it was previously auto-set for TLS_MODE=none.
   # Leaving it enabled when TLS is active weakens security — Django will refuse to
   # start if it detects FORCE_INSECURE_COOKIES=true with HTTPS CORS origins.
@@ -191,7 +210,7 @@ else
     sed -i.bak '/^# Auto-set by init-prod.sh for TLS_MODE=none$/d' .env
     sed -i.bak '/^FORCE_INSECURE_COOKIES=true$/d' .env
     rm -f .env.bak
-    echo "==> Removed FORCE_INSECURE_COOKIES=true from .env (not needed for TLS_MODE=${TLS_MODE})."
+    echo "==> Removed FORCE_INSECURE_COOKIES=true from .env (not needed for TLS_MODE=${TLS_MODE}, UPSTREAM_TLS_PROXY=${UPSTREAM_TLS_PROXY})."
   fi
 fi
 
@@ -226,7 +245,11 @@ case "${TLS_MODE}" in
     echo "  (browser will show a certificate warning — this is expected with self-signed certs)"
     ;;
   none)
-    echo "  Visiban is live at http://${DOMAIN}"
+    if [[ "${UPSTREAM_TLS_PROXY}" == "true" ]]; then
+      echo "  Visiban is live on port 80 of this host, for your proxy to serve as https://${DOMAIN}"
+    else
+      echo "  Visiban is live at http://${DOMAIN}"
+    fi
     ;;
 esac
 echo ""

@@ -186,9 +186,14 @@ APP_VERSION=v1.3.0-alpha.3
     CORS_ALLOWED_ORIGINS=http://localhost:5173
     ```
 
-**Behind an external load balancer with `TLS_MODE=none`.** If an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) terminates TLS and sets `X-Forwarded-Proto: https`, you do **not** need `FORCE_INSECURE_COOKIES=true`. Django reads the header and treats the request as secure. Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual.
+**Behind an external load balancer with `TLS_MODE=none`.** If an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) terminates TLS and sets `X-Forwarded-Proto: https`, also set `UPSTREAM_TLS_PROXY=true` in `.env` (since 1.3). `init-prod.sh` then:
 
-Set `FORCE_INSECURE_COOKIES=true` only when there is genuinely no TLS anywhere in the request path. `init-prod.sh` sets it for you with `TLS_MODE=none`.
+- has nginx pass that header on, so Django treats the request as secure, builds `https://` links and OAuth callbacks, and sends HSTS
+- leaves `FORCE_INSECURE_COOKIES` unset, so cookies keep their `Secure` flag
+
+Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual, and make sure only that proxy can reach port 80 of this host, because nginx then believes the header from anyone.
+
+Without `UPSTREAM_TLS_PROXY=true`, nginx reports plain HTTP to Django whatever the proxy sends, and `init-prod.sh` sets `FORCE_INSECURE_COOKIES=true` for you with `TLS_MODE=none`. That is right only when there is genuinely no TLS anywhere in the request path: cookies lose their `Secure` flag, and the backend refuses to start if `CORS_ALLOWED_ORIGINS` lists an `https://` origin.
 
 **Optional:** Social login (Google, GitHub, GitLab) and OIDC are covered in [OAuth and SSO](oauth.md).
 
@@ -205,7 +210,7 @@ chmod +x init-prod.sh
 |---|---|
 | `letsencrypt` | Runs certbot standalone to obtain the certificate, then starts the full stack including the certbot renewal service |
 | `selfsigned` | Generates a self-signed certificate with `openssl` (valid 365 days), then starts the stack without certbot |
-| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env`, selects the HTTP-only nginx config, and starts the stack without certbot |
+| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env` (unless `UPSTREAM_TLS_PROXY=true`), selects the HTTP-only nginx config, and starts the stack without certbot |
 
 When it finishes you'll see this (`http://` for `TLS_MODE=none`):
 

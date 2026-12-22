@@ -107,7 +107,7 @@ Whoever holds the proxy's CA private key can read everything Visiban sends throu
 
 When your users reach Visiban through Zscaler Private Access, an App Connector or another inspecting proxy, check these too:
 
-- **Keep the proxy-to-Visiban hop on HTTPS.** The production nginx passes `X-Forwarded-Proto $scheme` to the backend. If the proxy connects over plain HTTP, the backend sees `http` and builds `http://` links and OAuth callbacks.
+- **Keep the proxy-to-Visiban hop on HTTPS.** With `TLS_MODE=letsencrypt` or `selfsigned`, the Compose nginx reports the scheme of its own connection to the backend and ignores the proxy's `X-Forwarded-Proto`. If the proxy must connect over plain HTTP, use `TLS_MODE=none` with [`UPSTREAM_TLS_PROXY=true`](configuration.md) (1.3+); otherwise the backend sees `http` and builds `http://` links and OAuth callbacks. The Helm chart's nginx accepts `X-Forwarded-Proto: https` from the ingress (1.3+).
 - **Client IPs and rate limits.** Set `NUM_PROXIES` to the number of proxies that append to `X-Forwarded-For` in front of the backend, counting the connector, or every user shares the connector's IP and its rate limit. See [Reverse proxies and the client IP](configuration.md#reverse-proxies-and-the-client-ip).
 - **WebSockets.** Real-time updates use `/ws/`. Some inspecting proxies break long-lived WebSocket connections; add an inspection bypass for that path if boards stop updating live.
 - **Hostnames.** The name users type must be in `ALLOWED_HOSTS`, and its origin in `CSRF_TRUSTED_ORIGINS` (or `CORS_ALLOWED_ORIGINS`).

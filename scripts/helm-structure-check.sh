@@ -34,7 +34,7 @@
 # against the damaged chart (#2493); the undamaged-chart control runs them all.
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
-# is worse than none: the fixtures cover sections 1, 2, 3, 4, 6, 8, 9, 10, 11 (incl. 11d, 11e),
+# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4b, 6, 8, 9, 10, 11 (incl. 11d, 11e),
 # 11b3, 12, 13, 15, 16, 17, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
@@ -416,6 +416,29 @@ check_env_contract() {
     fi
   done
   [ "$missing" -eq 0 ] && pass "all ${#REQUIRED_ENV[@]} required env vars are wired"
+}
+
+# ---------------------------------------------------------------------------
+# 4b. nginx passes an upstream https on to Django (#3347).
+# ---------------------------------------------------------------------------
+# nginx listens on plain HTTP, so `X-Forwarded-Proto $scheme` turned the TLS
+# ingress's https into http, and Django built http:// links and sent no HSTS.
+check_forwarded_proto() {
+  section "4b. nginx passes the ingress's X-Forwarded-Proto on (#3347)"
+
+  local conf map total mapped bad=0
+  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
+  map="$(awk '/^map \$http_x_forwarded_proto \$visiban_forwarded_proto/,/^}/' <<< "$conf")"
+  grep -qE '^[[:space:]]+default[[:space:]]+\$scheme;' <<< "$map" \
+    || { fail "the X-Forwarded-Proto map must fall back to \$scheme"; bad=1; }
+  grep -qE '^[[:space:]]+"~\*\^https \*\(,\|\$\)"[[:space:]]+https;' <<< "$map" \
+    || { fail "the X-Forwarded-Proto map must pass https through"; bad=1; }
+  total="$(grep -cE '^[[:space:]]*proxy_pass[[:space:]]' <<< "$conf" || true)"
+  mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
+  if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
+    fail "$mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "all $total proxied locations pass an upstream https on and fall back to nginx's own scheme"
 }
 
 # ---------------------------------------------------------------------------
@@ -2641,6 +2664,7 @@ run_all_checks() {
   check_secret_rotation_reaches_migrate
   check_env_contract
   check_nginx_upstream
+  check_forwarded_proto
   check_spa_cache_policy
   check_frontend_security_headers
   check_frontend_image_headers
@@ -3022,6 +3046,8 @@ selftest_define_fixtures() {
     "env_contract demo_mode email_password_wiring|3 required env removed (#1038 blocker 3)|templates/_backend-env.tpl|/- name: EMAIL_BACKEND/,+1d"
     "nginx_upstream|4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
+    "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
     "nginx_upstream|4 nginx upstream block server|templates/frontend-configmap.yaml|s|server {{ include \"visiban.fullname\" . }}-backend:|server backend:|g"
     # 4b (#1633): a missing hashed asset falls back to index.html again.
     "spa_cache_policy|SPA assets fall back to index.html|templates/frontend-configmap.yaml|s/try_files \$uri =404;/try_files \$uri \$uri\/ \/index.html;/"
