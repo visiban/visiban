@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
 import CommitmentBar from "./CommitmentBar";
-import { columnResizePreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { columnResizePreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort } from "./boardGrid";
 
 interface Props {
   isAdmin: boolean;
@@ -29,6 +29,7 @@ interface Props {
 export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setWidth, sepIndex, hoveredSepIndex, onSepHoverChange, commitment = false }: Props) {
   const highlighted = hoveredSepIndex === sepIndex;
   const ref = useRef<HTMLDivElement>(null);
+  const gestureAbort = useGestureAbort();
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -36,16 +37,17 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
     // Measured once at the press: the track's layout before the drag.
     const measure = setWidth ? measureTrackLeftOf(ref.current, sepIndex) : null;
     // Painted onto the grid's own templates during the drag; the prefs state is written once, on release (#3378).
-    const paint = setWidth ? columnResizePreview(ref.current, sepIndex, startWidth) : null;
-    startInsertGesture(
+    const preview = setWidth ? columnResizePreview(ref.current, sepIndex, startWidth) : null;
+    gestureAbort.current = startInsertGesture(
       e,
       () => {
         if (isAdmin) onOpenAdd();
       },
       setWidth
         ? {
-            preview: (delta) => paint?.(resizedColumnWidth(startWidth, measure, delta)),
+            preview: (delta) => preview?.paint(resizedColumnWidth(startWidth, measure, delta)),
             commit: (delta) => setWidth(resizedColumnWidth(startWidth, measure, delta)),
+            end: () => preview?.end(),
           }
         : undefined,
     );

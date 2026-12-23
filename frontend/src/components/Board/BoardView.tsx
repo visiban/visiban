@@ -73,7 +73,7 @@ import ColumnHeader from "./ColumnHeader";
 import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, trackFr, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -4519,6 +4519,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
   const gridTrackFloors = useMemo(() => gridTracks.map((gridTrack) => trackFloor(gridTrack)).join(" "), [gridTracks]);
+  // Unrounded fr weights for the column-resize preview, so it computes the min width the commit will (#3378).
+  const gridTrackWeights = useMemo(() => gridTracks.map((gridTrack) => trackFr(gridTrack)).join(" "), [gridTracks]);
   const bandSlots = useBoardViewWidthVar(scrollEl);
   // #2663 / #1851 — lane fields yield first: K comes from the width the visible values leave (one slot each).
   const laneBandSlots = Math.max(BAND_DEFAULT_COUNT, bandSlots - Math.min(bandValueDefinitions.length, COMPUTED_VALUE_BAND_VISIBLE));
@@ -6361,7 +6363,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               hideRowChipFieldNames={board.show_row_chip_field_names === false}
             />
           ) : (
-          <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors}>
+          <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors} data-track-weights={gridTrackWeights}>
           {/* Header row — sticky to the top of the scroll container */}
           <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}

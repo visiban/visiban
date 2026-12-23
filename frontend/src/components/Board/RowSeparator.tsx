@@ -1,8 +1,28 @@
 import { useState, useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
-import { columnTrackLine, frameCoalesced, previewLaneHeight, separatorTrackLine } from "./boardGrid";
+import { EXPANDED_LANE_GRID, columnTrackLine, commitPreview, frameCoalesced, laneHeightPreview, separatorTrackLine, useGestureAbort } from "./boardGrid";
 
 const DRAG_THRESHOLD = 4; // px — movement beyond this is a resize, not a click
+
+/**
+ * The lane above a row separator: the nearest earlier sibling that holds a lane
+ * grid row. Siblings without one are skipped, such as the lane sort's no-value
+ * divider (#2714) that BoardView draws between a lane and the next separator
+ * (#3378). Returns the lane and its grid row when that row is expanded; a
+ * collapsed strip is never painted (React renders no min height on it).
+ */
+export function laneAbove(separator: HTMLElement | null): { lane: HTMLElement | null; grid: HTMLElement | null } {
+  let sib = separator?.previousElementSibling as HTMLElement | null;
+  while (sib) {
+    const grid = sib.matches("[data-swimlane-grid]") ? sib : sib.querySelector<HTMLElement>("[data-swimlane-grid]");
+    if (grid) return { lane: sib, grid: grid.matches(EXPANDED_LANE_GRID) ? grid : null };
+    // A lane with no grid row (every card filtered out) still ends the walk: it is the lane above.
+    if (sib.hasAttribute("data-lane-row")) return { lane: sib, grid: null };
+    sib = sib.previousElementSibling as HTMLElement | null;
+  }
+  // No marked lane (a bare row): fall back to the immediate sibling for measuring.
+  return { lane: separator?.previousElementSibling as HTMLElement | null, grid: null };
+}
 
 interface Props {
   isAdmin: boolean;
@@ -29,20 +49,21 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
   const [hovered, setHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ startY: number; startHeight: number; dragging: boolean } | null>(null);
+  const gestureAbort = useGestureAbort();
 
   const canResize = setHeight !== undefined;
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     if (canResize) {
-      // Use stored height if available, otherwise measure the preceding row from the DOM.
-      const prevRow = containerRef.current?.previousElementSibling as HTMLElement | null;
+      // Use stored height if available, otherwise measure the lane above from the DOM.
+      const { lane: prevRow, grid: laneRow } = laneAbove(containerRef.current);
       const startHeight = currentHeight ?? (prevRow ? prevRow.getBoundingClientRect().height : 80);
       dragState.current = { startY: e.clientY, startHeight, dragging: false };
 
       // The lane's own grid row, painted once per frame; the prefs state is written once, on release (#3378).
-      const laneRow = prevRow?.querySelector<HTMLElement>("[data-swimlane-grid]") ?? null;
-      const paint = frameCoalesced<number>((h) => previewLaneHeight(laneRow, h));
+      const preview = laneHeightPreview(laneRow);
+      const paint = frameCoalesced<number>(preview.paint);
       let last: number | null = null;
 
       const onMove = (ev: MouseEvent) => {
@@ -57,18 +78,23 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
         }
       };
 
-      const onUp = () => {
+      const detach = () => {
         paint.cancel();
-        if (last !== null) {
-          previewLaneHeight(laneRow, last);
-          setHeight!(last);
-        }
-        if (dragState.current && !dragState.current.dragging && isAdmin) {
-          onInsert();
-        }
         dragState.current = null;
+        gestureAbort.current = null;
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
+      };
+      const onUp = () => {
+        const clicked = dragState.current !== null && !dragState.current.dragging;
+        detach();
+        const height = last;
+        if (height !== null) commitPreview(preview.end, () => setHeight!(height));
+        if (clicked && isAdmin) onInsert();
+      };
+      gestureAbort.current = () => {
+        detach();
+        preview.end();
       };
 
       window.addEventListener("mousemove", onMove);

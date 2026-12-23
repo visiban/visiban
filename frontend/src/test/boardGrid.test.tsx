@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
-  startInsertGesture, columnResizePreview, previewLaneHeight, frameCoalesced, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
+  startInsertGesture, columnResizePreview, laneHeightPreview, stylePreview, frameCoalesced, trackFloor, trackFr, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
 
 // #2300: one grid template shared by the header row, every lane and every row separator.
@@ -251,7 +251,7 @@ describe('measureTrackLeftOf', () => {
 
 describe('startInsertGesture', () => {
   const press = { clientX: 100, preventDefault: () => {} }
-  const drag = () => ({ preview: vi.fn(), commit: vi.fn() })
+  const drag = () => ({ preview: vi.fn(), commit: vi.fn(), end: vi.fn() })
 
   it('inserts on a release within 4px and never reports a drag', () => {
     const onInsert = vi.fn()
@@ -273,8 +273,8 @@ describe('startInsertGesture', () => {
     expect(d.commit).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
     expect(d.commit.mock.calls).toEqual([[-10]])
-    // The final position is painted at release even when its frame never ran.
-    expect(d.preview).toHaveBeenLastCalledWith(-10)
+    // The preview is undone before the commit renders, so React's own values are what it diffs against.
+    expect(d.end.mock.invocationCallOrder[0]).toBeLessThan(d.commit.mock.invocationCallOrder[0])
     expect(onInsert).not.toHaveBeenCalled()
     fireEvent.mouseMove(window, { clientX: 300 })
     expect(d.commit).toHaveBeenCalledTimes(1)
@@ -299,44 +299,131 @@ describe('startInsertGesture', () => {
   })
 })
 
-describe('columnResizePreview / previewLaneHeight (#3378)', () => {
-  const T = 'minmax(0, 1fr)'
-  const build = () => {
-    const tpl = `16px ${T} 8px ${T} 16px`
-    const { container } = render(
-      <div data-testid="grid" data-track-floors="600 600" style={{ minWidth: 1240 }}>
-        <div data-testid="header" style={{ gridTemplateColumns: tpl }}><i data-testid="sep" /></div>
-        <div data-testid="lane" style={{ gridTemplateColumns: tpl }} />
-      </div>,
-    )
-    return { container, sep: container.querySelector('[data-testid=sep]') as HTMLElement, header: container.querySelector('[data-testid=header]') as HTMLElement, lane: container.querySelector('[data-testid=lane]') as HTMLElement, wrapper: container.firstElementChild as HTMLElement }
-  }
+describe('startInsertGesture abort (#3378)', () => {
+  it('removes its listeners and undoes the preview without committing', () => {
+    const d = { preview: vi.fn(), commit: vi.fn(), end: vi.fn() }
+    const onInsert = vi.fn()
+    const abort = startInsertGesture({ clientX: 100, preventDefault: () => {} }, onInsert, d)
+    fireEvent.mouseMove(window, { clientX: 150 })
+    abort()
+    expect(d.end).toHaveBeenCalledTimes(1)
+    fireEvent.mouseUp(window)
+    expect(d.commit).not.toHaveBeenCalled()
+    expect(onInsert).not.toHaveBeenCalled()
+  })
+})
 
-  it('rewrites the dragged track in every row and the min width, without React', () => {
-    const { sep, header, lane, wrapper } = build()
-    const paint = columnResizePreview(sep, 1, 220)!
-    paint(440)
-    const expected = '16px minmax(0, 2fr) 8px minmax(0, 1fr) 16px'
-    expect(header.style.gridTemplateColumns).toBe(expected)
-    expect(lane.style.gridTemplateColumns).toBe(expected)
-    // fixed 40 + 3fr * max(600/2, 600/1) = 40 + 1800
-    expect(wrapper.style.minWidth).toBe('1840px')
+// The board grid as BoardView renders it: floors and unrounded weights on the wrapper,
+// one template on the header and on a lane.
+function Grid({ tracks }: { tracks: BoardTrack[] }) {
+  const tpl = boardGridTemplate(tracks)
+  return (
+    <div data-testid="grid" data-track-floors={tracks.map(trackFloor).join(' ')} data-track-weights={tracks.map(trackFr).join(' ')} style={{ minWidth: boardGridMinWidth(tracks) }}>
+      <div data-testid="header" style={{ gridTemplateColumns: tpl }}><i data-testid="sep" /></div>
+      <div data-testid="lane" style={{ gridTemplateColumns: tpl }} />
+    </div>
+  )
+}
+const q = (c: HTMLElement, id: string) => c.querySelector(`[data-testid=${id}]`) as HTMLElement
+
+describe('columnResizePreview (#3378)', () => {
+  // A narrow stub, a split stage, a column already resized to a weight that does not
+  // print exactly (230 / 220), a plain column and a three-way split resized to 300.
+  const mixed: BoardTrack[] = ['narrow', 'split', { kind: 'column', width: 230 }, 'column', { kind: 'split', width: 300, subs: 3 }]
+
+  it.each([
+    ['the resized column', 2, 230, (w: number) => columnTrack(w)],
+    ['the three-way split', 4, 300, (w: number) => columnTrack(w, 3)],
+    ['the two-way split', 1, 220, (w: number) => columnTrack(w, 2)],
+  ])('paints exactly what the commit renders, for %s', (_n, idx, start, track) => {
+    const { container } = render(<Grid tracks={mixed} />)
+    const preview = columnResizePreview(q(container, 'sep'), idx + 1, start)!
+    for (const w of [160, 199.5, 230, 455, 600, 900]) {
+      preview.paint(w)
+      const next = mixed.slice()
+      next[idx] = track(w)
+      expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate(next))
+      expect(q(container, 'lane').style.gridTemplateColumns).toBe(boardGridTemplate(next))
+      expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth(next)}px`)
+    }
+  })
+
+  it('hands every value back on end, so a release at the start width leaves React\'s template', () => {
+    const { container } = render(<Grid tracks={mixed} />)
+    const before = q(container, 'header').style.gridTemplateColumns
+    const minBefore = q(container, 'grid').style.minWidth
+    const preview = columnResizePreview(q(container, 'sep'), 3, 230)!
+    preview.paint(500)
+    expect(q(container, 'header').style.gridTemplateColumns).not.toBe(before)
+    preview.end()
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(before)
+    expect(q(container, 'lane').style.gridTemplateColumns).toBe(before)
+    expect(q(container, 'grid').style.minWidth).toBe(minBefore)
+  })
+
+  it('paints from the current template when React re-renders mid-drag, and leaves React\'s on end', () => {
+    const start: BoardTrack[] = ['column', 'column', 'column']
+    const { container, rerender } = render(<Grid tracks={start} />)
+    const preview = columnResizePreview(q(container, 'sep'), 1, 220)!
+    preview.paint(440)
+    // Over the socket: the third column collapses to a stub (same track count).
+    const collapsed: BoardTrack[] = ['column', 'column', 'narrow']
+    rerender(<Grid tracks={collapsed} />)
+    preview.paint(440)
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate([columnTrack(440), 'column', 'narrow']))
+    expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth([columnTrack(440), 'column', 'narrow'])}px`)
+    preview.end()
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate(collapsed))
+    expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth(collapsed)}px`)
+  })
+
+  it('does not paint a row whose track count changed mid-drag (a column added)', () => {
+    const { container, rerender } = render(<Grid tracks={['column', 'column']} />)
+    const preview = columnResizePreview(q(container, 'sep'), 1, 220)!
+    preview.paint(440)
+    const added: BoardTrack[] = ['column', 'column', 'column']
+    rerender(<Grid tracks={added} />)
+    preview.paint(500)
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate(added))
+    expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth(added)}px`)
+    preview.end()
+    expect(q(container, 'lane').style.gridTemplateColumns).toBe(boardGridTemplate(added))
   })
 
   it('is null without a board grid or on the first separator', () => {
-    const { sep } = build()
-    expect(columnResizePreview(sep, 0, 220)).toBeNull()
+    const { container } = render(<Grid tracks={['column', 'column']} />)
+    expect(columnResizePreview(q(container, 'sep'), 0, 220)).toBeNull()
     const lone = document.createElement('div')
     expect(columnResizePreview(lone, 1, 220)).toBeNull()
   })
+})
 
-  it('clamps the lane height preview like the prefs setter', () => {
+describe('stylePreview / laneHeightPreview (#3378)', () => {
+  it('restores the value React wrote last, including one written mid-drag', () => {
+    const node = document.createElement('div')
+    node.style.minHeight = '100px'
+    const p = stylePreview(node, 'minHeight')
+    p.paint('300px')
+    node.style.minHeight = '120px' // a render mid-drag
+    p.paint('310px')
+    p.restore()
+    expect(node.style.minHeight).toBe('120px')
+    p.restore() // nothing painted since: a no-op
+    expect(node.style.minHeight).toBe('120px')
+  })
+
+  it('clamps the lane height like the prefs setter and clears it on end', () => {
     const row = document.createElement('div')
-    previewLaneHeight(row, 10)
+    const p = laneHeightPreview(row)
+    p.paint(10)
     expect(row.style.minHeight).toBe('48px')
-    previewLaneHeight(row, 5000)
+    p.paint(5000)
     expect(row.style.minHeight).toBe('800px')
-    previewLaneHeight(null, 100)
+    p.end()
+    expect(row.style.minHeight).toBe('')
+    const none = laneHeightPreview(null)
+    none.paint(100)
+    none.end()
   })
 })
 

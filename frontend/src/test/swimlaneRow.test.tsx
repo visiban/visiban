@@ -1,4 +1,5 @@
 import type React from 'react'
+import { useState } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -1379,6 +1380,36 @@ describe('SwimlaneRow — rename commit outcomes (#1900)', () => {
 
 describe('SwimlaneRow — height resize handle (#1900)', () => {
   const handle = (c: HTMLElement) => c.querySelector('.cursor-row-resize') as HTMLElement | null
+
+  // #3378 — the handle also renders on a collapsed lane, whose strip React gives no min height.
+  it('does not leave a collapsed lane\'s strip tall after a height drag', () => {
+    function Harness() {
+      const [h, setH] = useState<number | undefined>(undefined)
+      return <SwimlaneRow {...defaultProps()} collapsed setSwimlaneHeight={setH} minHeight={h} />
+    }
+    const { container } = render(<Harness />)
+    fireEvent.mouseDown(handle(container)!, { clientY: 100 })
+    fireEvent.mouseMove(window, { clientY: 400 })
+    fireEvent.mouseUp(window)
+    expect((screen.getByTestId('swimlane-collapsed-strip')).style.minHeight).toBe('')
+  })
+
+  it('hands the row back to React on release and when it unmounts mid-drag', () => {
+    const frames: FrameRequestCallback[] = []
+    const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    const setH = vi.fn()
+    const { container, unmount } = render(<SwimlaneRow {...defaultProps()} setSwimlaneHeight={setH} />)
+    const row = container.querySelector('[data-swimlane-grid="expanded"]') as HTMLElement
+    fireEvent.mouseDown(handle(container)!, { clientY: 100 })
+    fireEvent.mouseMove(window, { clientY: 300 })
+    frames.shift()!(0)
+    expect(row.style.minHeight).toBe('200px')
+    unmount()
+    expect(row.style.minHeight).toBe('')
+    fireEvent.mouseUp(window)
+    expect(setH).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
 
   it('is absent without setSwimlaneHeight (absent-input branch) and for a no-match lane', () => {
     const a = render(<SwimlaneRow {...defaultProps()} />)
