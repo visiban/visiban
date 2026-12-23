@@ -83,9 +83,11 @@ If the logged origin doesn't match your browser's address bar, update `.env`:
 ```bash
 CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must be the exact origin the browser uses
 ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP too
+VITE_API_URL=http://192.168.1.100:8000            # where the browser calls the API
+FRONTEND_URL=http://192.168.1.100:5173            # where sign-in redirects back to
 ```
 
-Then recreate the backend so it reads the new `.env` (a `restart` does not):
+Then recreate the containers so they read the new `.env` (a `restart` does not):
 
 ```bash
 docker compose up -d
@@ -162,7 +164,7 @@ An interpolated value would reach the Django container as the literal string `${
 
 <a id="subsequent-deploys"></a>
 
-**Subsequent deploys:** The production stack runs the released images named by `APP_VERSION` in `.env`. It builds nothing locally, and `git pull` doesn't change `.env`. To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
+**Subsequent deploys:** The production stack runs the released images named by `APP_VERSION` in `.env`. It builds nothing locally, and checking out a new release doesn't change `.env`. To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
 
 ### Updating to a new version
 
@@ -170,13 +172,18 @@ Take a database backup first (see [Backing up and restoring](#backing-up-and-res
 
 ```bash
 cd visiban
-git pull origin main                     # updated compose file, nginx templates, scripts
-# Edit .env: set APP_VERSION to the new release tag (vX.Y.Z)
+git fetch --tags origin
+git checkout vX.Y.Z                      # the release tag: compose file, nginx templates, scripts
+# Edit .env: set APP_VERSION to the same tag (vX.Y.Z)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-**Watch out:** Changing `APP_VERSION` is the step that actually upgrades. Without it, `pull` fetches the version you already run.
+**Watch out:**
+
+- Check out the release tag, not `main`: `main` can hold compose and nginx changes that the released images don't support yet.
+- Changing `APP_VERSION` is the step that actually upgrades. Without it, `pull` fetches the version you already run.
+- `up -d` doesn't update the nginx config. When a release you crossed changed it, [re-render it and recreate nginx](upgrade.md#5-re-render-the-nginx-config).
 
 **How it works:** The `backend-init` service applies the new migrations before the new backend starts, and `frontend-build` copies the new SPA into place. See the [Upgrade guide](upgrade.md) for version-specific notes and rollback. Then check the backend logs:
 
@@ -250,7 +257,15 @@ sudo systemctl stop nginx apache2   # or whichever service holds port 80
 
 **`Challenge failed: DNS problem: NXDOMAIN`:** Your DNS A record hasn't propagated yet. Check with `dig yourdomain.com`; it must return your server's IP before certbot can issue a certificate. Wait a few minutes and retry.
 
-**You hit the Let's Encrypt rate limit** (5 certificates per domain per week during testing): Add `--staging` to the certbot command in `init-prod.sh` to use the Let's Encrypt staging environment. Remove it once you're ready for a real certificate.
+**You hit the Let's Encrypt rate limit** (5 certificates per domain per week during testing): Add `--staging` to the certbot command in `init-prod.sh` to use the Let's Encrypt staging environment.
+
+Once you're ready for a real certificate, remove `--staging`, delete the staging certificate, and run the script again. `init-prod.sh` keeps any certificate it finds, so without the delete the staging one stays:
+
+```bash
+docker run -it --rm -v "$(pwd)/certbot/conf:/etc/letsencrypt" \
+  certbot/certbot:v5.8.0 delete --cert-name yourdomain.com
+./init-prod.sh
+```
 
 **nginx returns `502 Bad Gateway`:** The backend may still be starting. Check `docker compose -f docker-compose.prod.yml logs backend`, and wait for the `daphne` line before reloading the page.
 

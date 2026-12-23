@@ -103,7 +103,7 @@ Set `TLS_MODE` to pick one:
 
     The exception is `UPSTREAM_TLS_PROXY=true` (since 1.3), for a proxy in front that terminates TLS: cookies then stay `Secure` (see [Step 1](#step-1-clone-and-configure)). Without such a proxy, **don't use this for a deployment reachable from the public internet.**
 
-**nginx sends the HSTS header, exactly once.** `init-prod.sh` writes the `Strict-Transport-Security` header from `SECURE_HSTS_SECONDS` directly into the active nginx config (`nginx/app.conf.template`). Every location that proxies to the backend hides Django's own copy of that header (`proxy_hide_header`). So exactly one `Strict-Transport-Security` header reaches the browser on every path, the SPA document included.
+**nginx sends the HSTS header, exactly once.** `init-prod.sh` writes the `Strict-Transport-Security` header from `SECURE_HSTS_SECONDS` directly into the active nginx config (`nginx/active.conf.template`, rendered from `nginx/app.conf.template`). Every location that proxies to the backend hides Django's own copy of that header (`proxy_hide_header`). So exactly one `Strict-Transport-Security` header reaches the browser on every path, the SPA document included.
 
 After you change `SECURE_HSTS_SECONDS` in `.env`, re-run `./init-prod.sh` to re-render the template. Then run `docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`. A plain `up -d` doesn't notice that the bind-mounted config file changed.
 

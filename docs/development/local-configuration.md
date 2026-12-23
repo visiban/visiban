@@ -41,4 +41,4 @@ VITE_API_URL=http://localhost:8000
 This file is gitignored and excluded from Docker builds via `frontend/.dockerignore`.
 
 !!! warning "Never bake a localhost API address into an image"
-    Never set `VITE_API_URL` to a `localhost` value in a Docker image. It is baked into the JS bundle and breaks WebSocket connections for any client accessing from a non-localhost address. The correct value for all Docker builds (dev compose, prod compose, Helm) is an empty string, which makes the frontend resolve the API relative to `window.location.origin`.
+    Never set `VITE_API_URL` to a `localhost` value in a Docker image. It is baked into the JS bundle and breaks WebSocket connections for any client accessing from a non-localhost address. The correct value for production image builds (prod compose, Helm) is an empty string, which makes the frontend resolve the API relative to `window.location.origin`.
