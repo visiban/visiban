@@ -561,9 +561,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     <div data-testid="home-skeleton" role="status" aria-busy="true" className="flex flex-col gap-3">
       <span className="sr-only">Loading boards</span>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-[10px] bg-surface-hover animate-pulse" />)}
+        {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-[10px] bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
       </div>
-      {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-surface-hover animate-pulse" />)}
+      {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
     </div>
   );
 
@@ -668,7 +668,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           {!stackedRail && !loadingGroups && (listedGroups.length > 0 || loadFailed) && newGroupButton}
         </div>
         {loadingGroups ? (
-          <div className="m-[18px] h-16 rounded-lg bg-surface-hover animate-pulse" aria-hidden="true" />
+          <div className="m-[18px] h-16 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" aria-hidden="true" />
         ) : listedGroups.length === 0 ? (
           <div className="px-[18px] pb-[18px]">
             {loadFailed ? <p className="mt-3 text-sm text-fg-secondary">Couldn't load groups.</p> : (
@@ -922,6 +922,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           value={joinToken}
           onChange={(e) => setJoinToken(e.target.value)}
           placeholder="https://…/join/abc123 or abc123"
+          aria-label="Invite link or token"
           className="w-full bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted mb-4"
           autoFocus
           onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) handleJoinSubmit(); }}
@@ -975,6 +976,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
                   placeholder={`Type "${board?.name}" to confirm`}
+                  aria-label={`Type "${board?.name}" to confirm deletion`}
                   className="w-full bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
                   autoFocus
                 />

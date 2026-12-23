@@ -1116,7 +1116,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
             <button type="button" onClick={() => void copyLink(lane)} aria-label={copiedHere ? undefined : `Copy link to ${lane.name}`} className={`${FOCUS} ${tgt} px-2 text-xs text-fg-secondary rounded border border-line-strong hover:bg-surface-hover hover:text-fg ${phone || copiedHere ? "" : REVEAL}`}>
               {copiedHere && copiedLane.ok ? "Link copied" : "Copy link"}
             </button>
-            {copiedHere && !copiedLane.ok && <span className="text-xs text-danger">Couldn&apos;t copy the link</span>}
+            <span role="alert" className={copiedHere && !copiedLane.ok ? "text-xs text-danger" : "sr-only"}>{copiedHere && !copiedLane.ok ? "Couldn't copy the link" : null}</span>
             <OverflowMenu
               ariaLabel={`Actions for swimlane "${lane.name}"`}
               triggerClassName={`${FOCUS} inline-flex items-center justify-center min-w-11 sm:[@media(pointer:fine)]:min-w-8 ${tgt} rounded text-fg-secondary hover:text-fg hover:bg-surface-hover`}

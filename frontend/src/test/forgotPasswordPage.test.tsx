@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { filledAlert } from './findAlert'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import ForgotPasswordPage from '../pages/ForgotPasswordPage'
@@ -73,7 +74,7 @@ describe('ForgotPasswordPage', () => {
     await user.click(screen.getByRole('button', { name: 'Send reset link' }))
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+      expect(filledAlert()).toHaveTextContent('Something went wrong')
     })
     // Form is still interactive after an error
     expect(screen.getByRole('button', { name: 'Send reset link' })).toBeInTheDocument()

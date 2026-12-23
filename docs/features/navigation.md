@@ -128,3 +128,7 @@ Click your avatar at the right of the header (or press `g` then `u`). The menu s
 ## Unknown pages
 
 An address that matches no page shows **Page not found**, with the same header, so the drawer and search still work.
+
+## Browser tab titles
+
+<span class="vb-version" title="Changed in 1.3">1.3+</span> Each page names its browser tab, for example "Product roadmap – Visiban" for a board, or "Settings – Visiban". A board or group you cannot open shows "Not available – Visiban", without its name.

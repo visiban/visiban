@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { filledAlert } from './findAlert'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import CreateBoardModal from '../components/Board/CreateBoardModal'
@@ -367,7 +368,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Team Group'))
     await user.click(screen.getByText('Move'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board to that group'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Could not move this board to that group'))
     expect(onMoved).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByText('Move')).not.toBeDisabled()
@@ -381,7 +382,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Personal (no group)'))
     await user.click(screen.getByText('Move'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Only an admin of that group can move it.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group can move it.'))
   })
 
   it('shows a generic message when a move to personal fails', async () => {
@@ -391,7 +392,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Personal (no group)'))
     await user.click(screen.getByText('Move'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board. Try again.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Could not move this board. Try again.'))
   })
 
   it('shows a generic message for a server error on a group move', async () => {
@@ -401,7 +402,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Team Group'))
     await user.click(screen.getByText('Move'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board. Try again.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Could not move this board. Try again.'))
   })
 })
 
