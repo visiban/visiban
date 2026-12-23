@@ -57,7 +57,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   // #3448: the status region mounts with the panel, and a live region announces only text that changes after it is
   // mounted. So the region opens empty and the loading line is set one effect later.
   const [loadingShown, setLoadingShown] = useState(false);
-  useEffect(() => { setLoadingShown(showBell); }, [showBell]);
+  useLayoutEffect(() => { setLoadingShown(showBell); }, [showBell]); // before paint: no empty-panel flash
   const bellLoadGen = useRef(0);
   const bellButtonRef = useRef<HTMLButtonElement>(null);
   const bellPanelRef = useRef<HTMLDivElement>(null);

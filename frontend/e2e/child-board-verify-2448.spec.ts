@@ -21,7 +21,10 @@ async function openSettings(page: Page, theme: 'light' | 'dark', board: typeof B
   await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
   await openToolbarAction(page, 'Settings')
   const dialog = page.getByRole('dialog', { name: 'Board settings' })
-  if (page.viewportSize()!.width < 640) await dialog.getByLabel('Section').selectOption({ label: sectionLabel })
+  if (page.viewportSize()!.width < 640) {
+    await dialog.getByRole('combobox', { name: /Section/ }).click()
+    await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: sectionLabel, exact: true }).click()
+  }
   else await dialog.getByRole('tab', { name: section }).click()
   return dialog
 }
@@ -56,7 +59,7 @@ for (const theme of THEMES) for (const size of SIZES) {
       // Settle the pane's scroll first: the list closes on any outside scroll, including the one a click's scroll-into-view causes.
       await select.scrollIntoViewIfNeeded()
       await select.click()
-      // Scoped to the listbox: the phone's native Section select also exposes options.
+      // Scoped to the listbox: the phone's Section picker also exposes options.
       const list = page.getByRole('listbox')
       await expect(list.getByRole('option')).toHaveText(['None (ask each time)', 'Pipeline', 'Ops'])
       await list.getByRole('option', { name: 'Pipeline' }).click()
