@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type { BoardUser, CardChecklistItem } from "../../types";
@@ -25,7 +25,8 @@ interface Props {
   canEdit: boolean;
   /** `YYYY-MM-DD` in the viewer's timezone. */
   today: string;
-  onSave: (patch: { assignee_id?: number | null; due_date?: string | null }) => void;
+  /** A promise of `false` says the save was refused. */
+  onSave: (patch: { assignee_id?: number | null; due_date?: string | null }) => void | Promise<boolean>;
 }
 
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -121,7 +122,25 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
   // #3466: the date being edited, and the saved date when the edit began. A value changed elsewhere under
   // an edit is announced; leaving the field still saves, the unmount and page-hide flush does not.
   const saved = item.due_date ?? "";
-  const changedElsewhere = dateOpen && dateDraft !== null && saved !== dateBase && dateDraft !== saved;
+  // Dates sent and not yet seen back, oldest first: the reply to one is not a change elsewhere.
+  const sentDatesRef = useRef<string[]>([]);
+  const changedElsewhere =
+    dateOpen && dateDraft !== null && saved !== dateBase && dateDraft !== saved && !sentDatesRef.current.includes(saved);
+  // Our own save has landed: an edit begun before it now starts from it.
+  useLayoutEffect(() => {
+    const at = sentDatesRef.current.indexOf(saved);
+    if (at < 0) return;
+    sentDatesRef.current.splice(0, at + 1);
+    setDateBase(saved);
+  }, [saved]);
+  const saveDate = (value: string) => {
+    sentDatesRef.current.push(value);
+    void Promise.resolve(onSave({ due_date: value || null })).then((ok) => {
+      // Refused: it will never come back, so someone else setting the same date is still announced.
+      const at = sentDatesRef.current.indexOf(value);
+      if (ok === false && at >= 0) sentDatesRef.current.splice(at, 1);
+    });
+  };
   const closeDate = () => {
     setDateOpen(false);
     setDateDraft(null);
@@ -133,7 +152,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     // A half-entered date reads as "" with badInput set: not a request to clear the date.
     const partial = dateInputRef.current?.validity?.badInput;
     closeDate();
-    if (!cancelled && !partial && dateDraft !== null && dateDraft !== saved) onSave({ due_date: dateDraft || null });
+    if (!cancelled && !partial && dateDraft !== null && dateDraft !== saved) saveDate(dateDraft);
   };
   // Leaving without a blur (the card closing; the page hidden or unloaded, where unmount effects do not
   // run) saves the picked date, as the card's due date does (#3363). Only a whole date.
@@ -146,7 +165,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     // Removing a focused input can blur it: that blur must not send the same date again.
     dateCancelledRef.current = true;
     closeDate();
-    onSave({ due_date: dateDraft });
+    saveDate(dateDraft);
   };
   useEffect(() => {
     const stop = onPageHide(() => dateFlushRef.current());

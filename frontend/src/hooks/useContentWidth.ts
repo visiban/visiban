@@ -2,6 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { resetTextWidthCache } from "../utils/textWidth";
 import { subscribeResize } from "./useSharedResizeObserver";
 
+/** The element's content-box width in whole pixels; 0 = not laid out. */
+export function contentWidth(el: HTMLElement): number {
+  const cs = getComputedStyle(el);
+  const w = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  return w > 0 ? Math.floor(w) : 0;
+}
+
 /**
  * The content-box width (px, floored) of `ref`'s element, or of its descendant matching `selector`,
  * followed with the shared ResizeObserver (#2910: a pinned-field chip reserves its value's width against
@@ -36,11 +43,7 @@ export function useContentWidth(ref: RefObject<HTMLElement | null>, enabled: boo
       return;
     }
     const target = (selector ? root.querySelector<HTMLElement>(selector) : root) ?? root;
-    const read = () => {
-      const cs = getComputedStyle(target);
-      const w = target.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-      setWidth(w > 0 ? Math.floor(w) : 0);
-    };
+    const read = () => setWidth(contentWidth(target));
     read();
     return subscribeResize(target, read);
   }, [ref, enabled, selector, setWidth]);

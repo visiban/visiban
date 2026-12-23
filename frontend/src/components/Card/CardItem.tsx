@@ -48,7 +48,7 @@ import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../../utils/cardAttention";
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
-import { useContentWidth } from "../../hooks/useContentWidth";
+import { contentWidth, useContentWidth } from "../../hooks/useContentWidth";
 import { useRowDropPlan } from "../../hooks/useRowDropPlan";
 import { DENSE_ORDER, type RowDropId } from "./rowDrop";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
@@ -613,12 +613,12 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const [denseOthersPx, setDenseOthersPx] = useState(0);
   const denseOthersRef = useRef(0);
   const denseRowRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list on purpose: it only sets state when the measured number changed (see the end of the effect)
-  useLayoutEffect(() => {
-    if (!denseRow || !hasPinnedValue) return;
+  /** Reads that width from the DOM, keeps the state in step and returns it; null when there is no row to read. */
+  const syncDenseOthers = (): number | null => {
+    if (!denseRow || !hasPinnedValue) return null;
     const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
     const wrap = row?.parentElement;
-    if (!row || !wrap) return;
+    if (!row || !wrap) return null;
     const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.dropId !== "v1" && el.dataset.dropId !== "more" && !el.classList.contains("sr-only"));
     const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
     const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
@@ -629,10 +629,12 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       denseOthersRef.current = next;
       setDenseOthersPx(next);
     }
-    // No dependency list on purpose: what the row draws also depends on the card sections, the weight limit, the
-    // done column and the clock-driven lead, none of which are props of this effect. It only sets state when the
-    // measured number changed, so a stable row settles after one extra pass and never loops.
-  });
+    return next;
+  };
+  // No dependency list on purpose: what the row draws also depends on the card sections, the weight limit, the
+  // done column and the clock-driven lead, none of which are props of this effect. It only sets state when the
+  // measured number changed, so a stable row settles after one extra pass and never loops.
+  useLayoutEffect(() => { syncDenseOthers(); });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right, shown on hover or focus at fine pointers. At coarse pointers, where both are always shown, the title always clears them.
@@ -992,8 +994,8 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // #2910: the value-width reservation. A chip whose value cannot render whole (in the row; at Dense,
   // in the 30% field slot) is dropped into +N (Dense: into the row's spoken words), never clipped to
   // a fragment. The name gives way first, by layout: the value span never shrinks.
-  const pinnedValueFits = (def: CustomFieldDefinition): boolean => {
-    if (fitWidth <= 0) return true;
+  const pinnedValueFits = (def: CustomFieldDefinition, width = fitWidth, othersPx = denseOthersPx): boolean => {
+    if (width <= 0) return true;
     const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
     if (!entry || entry.value === "") return true; // a ghost's value is "—"
     const value = entry.value;
@@ -1003,7 +1005,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     if (valid && def.field_type === "url") {
       const normalized = normalizeUrl(value);
       const hostText = normalized.ok && isHttpUrl(normalized.url) ? urlDisplayHostname(normalized.url) : value;
-      return chipValueFits(measureTextPx(hostText, 400), 0, denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth);
+      return chipValueFits(measureTextPx(hostText, 400), 0, denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width);
     }
     if (valid && def.field_type === "multi_select") {
       const entries = parseMultiSelect(value);
@@ -1011,7 +1013,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       const hidden = entries.length - shown.length;
       // Each entry is a chip (px-1.5 = 12) with gap-1 (4) between items; the cap is the chip's own 14rem.
       const entriesPx = shown.reduce((n, e) => n + measureTextPx(e, 400) + 12, 0) + (shown.length - 1) * 4 + (hidden > 0 ? measureTextPx(`+${hidden}`, 400) + 4 : 0);
-      const cap = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+      const cap = denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width;
       return chipValueFits(entriesPx, 0, Math.min(cap, 224));
     }
     const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
@@ -1021,7 +1023,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     // A dropdown adds a dot or its badge padding (12 px either way); a threshold adds the mark and a gap.
     const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdLevel(def, value, new Date(), userTimezone) !== "none" ? 16 : 0);
     // Dense: the smaller of the 30% share and what the right-hand wrapper (60% of the row) has left.
-    const available = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+    const available = denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width;
     return chipValueFits(measureTextPx(faceText), extra, available);
   };
 const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
@@ -1200,8 +1202,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     order: DENSE_ORDER,
     titleFloorPx: 0,
     gapPx: 4,
-    alwaysHidden: denseFieldFits ? 0 : 1,
+    alwaysHidden: 0,
     itemsSelector: '[data-testid="card-metadata-row"]',
+    // Asked at the row's width now: a resize that flips the fit is planned in the same commit (#3329).
+    v1Fits: () => {
+      const row = denseRowRef.current;
+      if (!row || !denseField) return true;
+      return pinnedValueFits(denseField, contentWidth(row), syncDenseOthers() ?? denseOthersPx);
+    },
   });
   const denseDroppedClasses = DENSE_DROPPED.filter(([id]) => densePlan && !densePlan.shown.includes(id)).map(([, c]) => ` ${c}`).join("");
   // The row's height follows the drawn slot: one chip line (22 px at 16 px root, in rem so it scales with the root size)
@@ -1761,11 +1769,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     the row's drop plan can measure both (#3329). */}
                 {denseRow && denseField && (
                   <>
-                    {denseFieldFits && (
-                      <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}>
-                        {renderPinnedChip(denseField)}
-                      </span>
-                    )}
+                    <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}>
+                      {renderPinnedChip(denseField)}
+                    </span>
                     {denseSlotDrawn ? (
                       <span data-drop-id="more" data-drop-alt="" aria-hidden="true" className={`text-xs shrink-0 whitespace-nowrap before:content-['+1']${DENSE_ALT_CLASS}`} />
                     ) : (

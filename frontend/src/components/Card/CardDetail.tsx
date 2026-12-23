@@ -1809,12 +1809,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         ...("assignee_id" in patch ? { assignee: updated.assignee } : {}),
         ...("due_date" in patch ? { due_date: updated.due_date } : {}),
       } : i)));
+      return true;
     } catch {
       setChecklistError(
         "assignee_id" in patch
           ? "Failed to assign checklist item. Please try again."
           : "Failed to set checklist item due date. Please try again.",
       );
+      return false;
     }
   };
 
@@ -3767,7 +3769,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                             members={assignableChecklistMembers}
                             canEdit={canComment && canModifyChecklistItem(item)}
                             today={checklistToday(userTimezone)}
-                            onSave={(patch) => void handleChecklistItemFields(item, patch)}
+                            onSave={(patch) => handleChecklistItemFields(item, patch)}
                           />
                           {canComment && canModifyChecklistItem(item) && (
                             <button type="button"

@@ -28,14 +28,21 @@ interface RowDropPlanOptions {
   signalCount?: number;
   signature?: string;
   itemsSelector?: string;
+  /**
+   * #3329: whether the `v1` value fits, asked on every read so it is answered at the width being planned, not the
+   * last render's. False: `v1` is left out of the plan and counts as hidden.
+   */
+  v1Fits?: () => boolean;
 }
 
 export function useRowDropPlan(
   rowRef: React.RefObject<HTMLElement | null>,
-  { enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, signature, itemsSelector }: RowDropPlanOptions,
+  { enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, signature, itemsSelector, v1Fits }: RowDropPlanOptions,
 ): RowDropPlan | null {
   const [plan, setPlan] = useState<RowDropPlan | null>(null);
   const planRef = useRef<RowDropPlan | null>(null);
+  const v1FitsRef = useRef(v1Fits);
+  v1FitsRef.current = v1Fits;
   const measure = useCallback(() => {
     const row = rowRef.current;
     const line = itemsSelector ? row?.querySelector<HTMLElement>(itemsSelector) : row;
@@ -63,6 +70,8 @@ export function useRowDropPlan(
       else if (el.dataset.dropFixed !== undefined) fixed.push(px(el));
     }
     for (const el of alts) el.style.position = "";
+    const v1Out = v1FitsRef.current?.() === false;
+    if (v1Out) widths.delete("v1");
     const items: RowDropItem[] = [];
     for (const [id, width] of widths) {
       if (id === "reassign-short") continue;
@@ -72,7 +81,7 @@ export function useRowDropPlan(
     // half a pixel absorbs float error.
     const available = rowPx - padding + (exact ? gapPx + 0.5 : 0);
     if (!exact && available <= 0) return;
-    const next = planRowDrop({ items, fixed, available, gap: gapPx, titleFloor: titleFloorPx, order, alwaysHidden, signalCount, cardWidth: rowPx + CARD_ROW_INSET });
+    const next = planRowDrop({ items, fixed, available, gap: gapPx, titleFloor: titleFloorPx, order, alwaysHidden: alwaysHidden + (v1Out ? 1 : 0), signalCount, cardWidth: rowPx + CARD_ROW_INSET });
     if (!samePlan(planRef.current, next)) {
       planRef.current = next;
       setPlan(next);

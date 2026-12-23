@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import { Profiler } from 'react'
 import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObserver'
+import * as textWidth from '../utils/textWidth'
 import { publishActivePreset } from '../boardPresets/activePresetStore'
 import type { Card } from '../types'
 
@@ -438,6 +439,29 @@ describe('CardItem — card_density (#961)', () => {
         render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
         expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
+      })
+
+      it('one commit per card when a resize flips whether the value fits (#3329)', () => {
+        vi.spyOn(textWidth, 'measureTextPx').mockReturnValue(80)
+        layout(400)
+        const observers = stubObserver()
+        const onRender = vi.fn()
+        render(<Profiler id="c" onRender={onRender}><CardItem card={busy()} customFieldDefinitions={[def]} density="dense" /></Profiler>)
+        expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+        const resize = (px: number) => {
+          width.px = px
+          onRender.mockClear()
+          act(() => observers[0].fire())
+          return onRender.mock.calls.map((call) => call[1])
+        }
+        resize(400)
+        for (const narrow of [75, 65]) {
+          expect(resize(narrow)).toEqual(['update']) // the row is 4 × narrow: the 30% slot no longer holds the value
+          expect(screen.queryByTestId('card-dense-field')).toBeNull()
+          expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+          expect(resize(400)).toEqual(['update'])
+          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+        }
       })
 
       it('one shared observer for all cards, and one commit per card per resize (#3329)', () => {
