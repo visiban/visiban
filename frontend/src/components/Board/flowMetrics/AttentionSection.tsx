@@ -105,6 +105,7 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
   const total = sorted.length;
   // A capped response (#2429) lists the oldest items and states how many there are in all.
   const overall = data.items_total ?? total;
+  const waitingExcluded = data.waiting_excluded ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
   const rows = expanded ? sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : sorted.slice(0, PREVIEW_ROWS);
@@ -256,6 +257,12 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             </button>
           </div>
         </div>
+      )}
+      {/* #3436: cards waiting until a date (#1842) are left out on purpose; say how many, in neutral text. */}
+      {waitingExcluded > 0 && (
+        <p className="text-xs text-fg-tertiary" data-testid="attention-waiting-excluded">
+          {waitingExcluded === 1 ? "1 waiting card not shown" : `${formatNumber(waitingExcluded)} waiting cards not shown`}. Waiting cards return to this list on their date.
+        </p>
       )}
       <p className="text-xs text-fg-tertiary">One list for blocked, stalled and long-running cards, {sort === "newest" ? "newest first" : sort === "oldest" ? "oldest first" : "in progress first, oldest first"}{group === "none" ? "" : `, grouped by ${group}`}.</p>
     </section>

@@ -318,7 +318,9 @@ describe('BoardView — first-meet tips wiring (#3201)', () => {
   it('a move between a stage\'s steps through onMoveCard retires the tip; a same-column reorder without a step does not', async () => {
     mockSearchParams = new URLSearchParams('card=500')
     renderBoard('member', { cards: [{ ...CARD, gates_passed: 1 } as Card] })
-    await act(async () => { fireEvent.click(await screen.findByText('Reorder No Step')) })
+    // Find the lazy card sheet outside act: inside it React holds the chunk's resolution until act exits (#3374).
+    const reorder = await screen.findByText('Reorder No Step')
+    await act(async () => { fireEvent.click(reorder) })
     expect(mockDismiss).not.toHaveBeenCalled()
     await act(async () => { fireEvent.click(screen.getByText('Step Move')) })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_sub_columns'))

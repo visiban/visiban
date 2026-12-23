@@ -364,3 +364,27 @@ describe('Needs attention sort and group (#3109)', () => {
     expect(titles()[0]).toBe('Card 30')
   })
 })
+
+describe('waiting cards left out (#3436)', () => {
+  const withWaiting = (n: number | undefined) =>
+    render(<AttentionSection attention={ok({ ...payload(many(2)), waiting_excluded: n })} swimlanes={swimlanes} columns={columns} />)
+
+  it('says how many waiting cards the list leaves out, in neutral text', () => {
+    withWaiting(3)
+    const note = screen.getByTestId('attention-waiting-excluded')
+    expect(note).toHaveTextContent('3 waiting cards not shown')
+    expect(note.className).not.toMatch(/danger|warning/)
+  })
+  it('uses the singular for one card', () => {
+    withWaiting(1)
+    expect(screen.getByTestId('attention-waiting-excluded')).toHaveTextContent(/^1 waiting card not shown\./)
+  })
+  it.each([0, undefined])('shows nothing for %s', (n) => {
+    withWaiting(n)
+    expect(screen.queryByTestId('attention-waiting-excluded')).not.toBeInTheDocument()
+  })
+  it('still shows the note when the list itself is empty', () => {
+    render(<AttentionSection attention={ok({ ...payload([]), waiting_excluded: 2 })} swimlanes={swimlanes} columns={columns} />)
+    expect(screen.getByTestId('attention-waiting-excluded')).toHaveTextContent('2 waiting cards not shown')
+  })
+})

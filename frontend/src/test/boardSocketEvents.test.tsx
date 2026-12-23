@@ -929,6 +929,7 @@ describe('BoardView socket event routing — new event types', () => {
     render(<BoardView onBoardDeleted={onBoardDeleted} />)
     await act(async () => {})
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })
     expect(onBoardDeleted).toHaveBeenCalledTimes(1)
@@ -942,6 +943,7 @@ describe('BoardView socket event routing — new event types', () => {
     render(<BoardView onBoardDeleted={onBoardDeleted} />)
     await act(async () => {})
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     act(() => { settingsDeleteHooks.failed?.() })
     act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })
@@ -956,6 +958,7 @@ describe('BoardView socket event routing — new event types', () => {
     await act(async () => {})
     // Arm this session's own delete (as in the #2041 tests) so the `onBoardDeleted?.()` branch runs with no callback.
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     expect(() => act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })).not.toThrow()
     expect(ctx.silentReload).not.toHaveBeenCalled()
@@ -992,7 +995,7 @@ describe('BoardView — CardDetail live refresh on card.updated (#1310)', () => 
     await act(async () => {})
 
     act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } })) })
-    expect(screen.getByTestId('card-detail')).toHaveAttribute('data-refresh-signal', '0')
+    expect((await screen.findByTestId('card-detail'))).toHaveAttribute('data-refresh-signal', '0')
 
     // Another session added a comment/checklist item/attachment to this card.
     act(() => { getOnEvent.dispatch({ event: 'card.updated', data: { ...card, checklist_total: 1 } as unknown as Record<string, unknown> }) })

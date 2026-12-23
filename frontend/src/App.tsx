@@ -22,7 +22,8 @@ import BoardSwitcher from "./components/Layout/BoardSwitcher";
 import ShortcutsHelpHost from "./components/Layout/ShortcutsHelpHost";
 import { MenuIcon } from "./components/Layout/shellIcons";
 import InlineBoardName from "./components/Board/InlineBoardName";
-import BoardView from "./components/Board/BoardView";
+import SectionErrorBoundary from "./components/SectionErrorBoundary";
+import { lazyChunk } from "./components/Common/lazyChunk";
 import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
 import type { EntryFillTarget } from "./components/Board/entryResolve";
 import EntryWarnToast from "./components/Board/EntryWarnToast";
@@ -40,16 +41,13 @@ import MaintenanceNotice from "./components/Common/MaintenanceNotice";
 import DemoModeBar from "./components/Common/DemoModeBar";
 import DemoWriteBlockedToast from "./components/Board/DemoWriteBlockedToast";
 import Dashboard from "./pages/Dashboard";
-import GroupDetail from "./pages/GroupDetail";
-import GroupsPage from "./pages/GroupsPage";
+import { rememberSignedOutPath, safeReturnPath } from "./utils/signInReturn";
 import { isValidJoinToken } from "./api/joinToken";
 import JoinPage from "./pages/JoinPage";
 import ShareBoardPage from "./pages/ShareBoardPage";
 import ConfirmEmailPage from "./pages/ConfirmEmailPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
-import SettingsPage from "./pages/SettingsPage";
-import AdminPage from "./pages/AdminPage";
 import NeedsReassignmentPage from "./pages/NeedsReassignmentPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import UnavailablePage from "./pages/UnavailablePage";
@@ -61,6 +59,14 @@ import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
 import { PREVIEW_READ_ONLY_REASON } from "./utils/boardPreview";
 import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
+
+// #3374: routes and the board are fetched on first use, so the sign-in and share pages do not
+// download the board, settings, admin, editor and markdown code. Dashboard stays eager: it is the landing page.
+const BoardView = lazyChunk(() => import("./components/Board/BoardView"), { label: "the board" });
+const GroupDetail = lazyChunk(() => import("./pages/GroupDetail"), { label: "the group page" });
+const GroupsPage = lazyChunk(() => import("./pages/GroupsPage"), { label: "Groups" });
+const SettingsPage = lazyChunk(() => import("./pages/SettingsPage"), { label: "Settings" });
+const AdminPage = lazyChunk(() => import("./pages/AdminPage"), { label: "Admin" });
 
 const MAIN_CONTENT_ID = "main-content";
 
@@ -105,6 +111,8 @@ export default function App() {
   );
   // Prevent double-firing in React StrictMode when consuming pendingJoinToken.
   const oauthJoinFired = useRef(false);
+  // Read inside the OAuth-return effect without making it re-run on every navigation.
+  const pathnameRef = useRef("/");
 
   // OAuth return path: after an OAuth provider redirects back to the frontend root,
   // handleLogin is never called. If the user arrived via a group or board invite link and
@@ -117,7 +125,16 @@ export default function App() {
     // Clean up site invite token on any successful OAuth login/signup.
     sessionStorage.removeItem("invite_token");
     const pendingToken = sessionStorage.getItem("pendingJoinToken");
-    if (!pendingToken) return;
+    if (!pendingToken) {
+      // #3341: an OAuth/OIDC sign-in lands on the root; go back to the link opened signed out.
+      const stored = safeReturnPath(sessionStorage.getItem("returnTo"));
+      sessionStorage.removeItem("returnTo");
+      if (stored && !stored.startsWith("/join/") && pathnameRef.current === "/") {
+        oauthJoinFired.current = true;
+        void navigate(stored, { replace: true });
+      }
+      return;
+    }
     oauthJoinFired.current = true;
     sessionStorage.removeItem("pendingJoinToken");
     sessionStorage.removeItem("returnTo");
@@ -133,6 +150,20 @@ export default function App() {
       .catch(() => navigate(`/join/${pendingToken}`));
   }, [user, navigate]);
 
+  // #3341: remember a link opened while signed out, so sign-in (password, OAuth return)
+  // comes back to it with its query params instead of the default board.
+  // Only a link opened before anyone signed in on this page load: a sign-out or an expired session
+  // leaves the previous user's page in the URL for a moment, and remembering it would send the next
+  // sign-in (maybe a different account on a shared browser) there. logout() and the expiry handler
+  // clear returnTo, so this must not write it back.
+  const location = useLocation();
+  pathnameRef.current = location.pathname;
+  const hasBeenSignedInRef = useRef(false);
+  useEffect(() => {
+    if (user) hasBeenSignedInRef.current = true;
+    else if (!authLoading && !hasBeenSignedInRef.current) rememberSignedOutPath(location);
+  }, [authLoading, user, location]);
+
   const handleLogin = (loggedInUser: User) => {
     updateUser(loggedInUser);
     const returnTo = sessionStorage.getItem("returnTo");
@@ -146,14 +177,14 @@ export default function App() {
       // Guard: only navigate to in-app paths to prevent open-redirect via
       // sessionStorage manipulation (defense-in-depth; React Router v6 does not
       // follow external URLs but this makes the intent explicit).
-      const safePath = returnTo.startsWith("/") && !returnTo.startsWith("//")
-        ? returnTo
-        : "/";
+      const safePath = safeReturnPath(returnTo) ?? "/";
       // navigate() is typed as void | Promise<void> for data-router mode; this
       // app uses the declarative <Routes> router, where it resolves
       // synchronously and any navigation failure is handled by React Router's
       // own error boundary, not by the caller.
-      void navigate(safePath);
+      // Already on the link: stay put, so the board keeps its first-entry history key and its
+      // "Opened from a link" line (#2711, #3341).
+      if (safePath !== `${location.pathname}${location.search}${location.hash}`) void navigate(safePath);
       return;
     }
     // If the user has a default board set, navigate there directly instead of
@@ -274,7 +305,11 @@ export default function App() {
                     </div>
                   )}
                   <main role="main" id={MAIN_CONTENT_ID} className="flex-1 flex flex-col min-h-0 overflow-hidden focus:outline-none">
-                    <AuthenticatedRoutes user={user} onLogout={logout} onUserUpdated={updateUser} onStarToggled={handleStarToggled} />
+                    {/* #3370: a render error in a page keeps the shell, drawer and menu button usable (the fallback
+                        bar above returns once the page's header unmounts), offers Retry, and clears on a route change. */}
+                    <SectionErrorBoundary section="This page" resetKey={location.pathname}>
+                      <AuthenticatedRoutes user={user} onLogout={logout} onUserUpdated={updateUser} onStarToggled={handleStarToggled} />
+                    </SectionErrorBoundary>
                   </main>
                 </div>
               </SignedInShell>
