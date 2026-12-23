@@ -19,7 +19,9 @@ describe('LensColumnHeader (#1065 resize)', () => {
     const handle = screen.getByRole('separator', { name: 'Resize In review column' })
     fireEvent.mouseDown(handle, { clientX: 100 })
     fireEvent.mouseMove(window, { clientX: 150 })
-    expect(onResize).toHaveBeenCalledWith(330)
+    // #3378: one write, on release.
+    expect(onResize).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
+    expect(onResize.mock.calls).toEqual([[330]])
   })
 })

@@ -1123,6 +1123,11 @@ describe('BoardView', () => {
     const grid = screen.getByTestId('board-grid')
     const n = screen.getByTestId('board-header-row').style.gridTemplateColumns.match(/fr\)/g)!.length
     expect(grid.getAttribute('data-track-floors')).toBe(Array(n).fill('160').join(' '))
+    // #3378: and each unrounded weight, from which a resize drag's preview computes the min width.
+    const weights = grid.getAttribute('data-track-weights')!.split(' ').map(Number)
+    expect(weights).toHaveLength(n)
+    expect(weights[0]).toBe(2)
+    expect(weights.slice(1)).toEqual(Array(n - 1).fill(1))
   })
 
   // A saved width is a track weight, not px: the column drag overlay takes its

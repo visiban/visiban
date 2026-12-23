@@ -3,7 +3,7 @@ import type { LensData, NormalizedIssue } from "../../../types";
 import LensColumnHeader from "./LensColumnHeader";
 import LensSwimlaneRow from "./LensSwimlaneRow";
 import LensResizeHandle from "./LensResizeHandle";
-import { DEFAULT_LENS_COL_WIDTH } from "./lensDims";
+import { DEFAULT_LENS_COL_WIDTH, clampLensSidebarWidth } from "./lensDims";
 
 interface Props {
   data: LensData;
@@ -111,7 +111,7 @@ export default function LensGrid({
 
   return (
     <div className="flex-1 relative overflow-auto bg-sunken">
-      <div className="min-w-max">
+      <div className="min-w-max" data-lens-grid="">
         {/* Header row — sticky to the top of the scroll container */}
         <div className="flex sticky top-0 z-20 border-b border-line bg-surface">
           {/* Corner — sticky to the left; shows axis counts at a glance. Also
@@ -120,6 +120,7 @@ export default function LensGrid({
           <div
             className="relative shrink-0 bg-surface flex flex-col items-center justify-center gap-0.5 sticky left-0 z-30 px-2"
             style={{ width: sidebarWidth }}
+            data-lens-sidebar=""
           >
             <span className="text-xs text-fg-muted font-medium tabular-nums">
               {data.columns.length} col{data.columns.length !== 1 ? "s" : ""}
@@ -134,6 +135,8 @@ export default function LensGrid({
               currentWidth={sidebarWidth}
               setWidth={onResizeSidebar}
               ariaLabel="Resize swimlane label width"
+              previewCells={(grid) => Array.from(grid.querySelectorAll<HTMLElement>("[data-lens-sidebar]"))}
+              clamp={clampLensSidebarWidth}
             />
           </div>
           {data.columns.map((col) => (

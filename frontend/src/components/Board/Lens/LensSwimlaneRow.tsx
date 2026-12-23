@@ -56,6 +56,7 @@ function LensSwimlaneRow({
           collapsed ? "py-1" : "py-2"
         }`}
         style={{ width: sidebarWidth }}
+        data-lens-sidebar=""
       >
         {/* #2883: "Current" wraps under the label instead of squeezing it. The panel can be 120px wide, where the
             label takes the whole line, so its floor never exceeds the space there is. */}
@@ -123,6 +124,7 @@ function LensSwimlaneRow({
               key={col.key}
               className="shrink-0 bg-canvas border-r border-line-subtle p-2"
               style={{ width }}
+              data-lens-col={col.key}
             >
               {/* Cards grid is a CONTENT-HEIGHT child of the (lane-height-stretched)
                   cell — same structure as the board's BoardCell — so compact cards

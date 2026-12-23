@@ -492,6 +492,46 @@ describe('BoardSettingsModal — Members tab', () => {
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   })
 
+  it('toasts when a rules toggle save is refused instead of reverting silently (#3365)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(new Error('refused'))
+    render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>,
+    )
+    await user.click(screen.getByRole('switch', { name: 'Enforce WIP limits' }))
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title: 'Setting not saved' })))
+  })
+
+  it('toasts when the swimlane-fields tab row-chip toggle is refused (#3365)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(new Error('refused'))
+    render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>,
+    )
+    await user.click(screen.getByRole('switch', { name: 'Show field names on row chips' }))
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title: 'Setting not saved' })))
+  })
+
+  it('raises no toast when a rules toggle save succeeds (#3365)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(null)
+    render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>,
+    )
+    await user.click(screen.getByRole('switch', { name: 'Enforce WIP limits' }))
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled())
+    expect(notify).not.toHaveBeenCalled()
+  })
+
   it('switching hard mode off sends enforce_wip_hard: false without a prompt (#2503)', async () => {
     const user = userEvent.setup()
     const onUpdate = vi.fn()
