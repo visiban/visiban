@@ -601,6 +601,20 @@ describe('ColumnHeader — move column left/right (#3379)', () => {
     expect(kebab).toHaveFocus()
   })
 
+  // #3448: the armed refocus only restores dropped focus; focus the user moved elsewhere is not stolen.
+  it('does not steal focus the user moved elsewhere before a reorder lands', async () => {
+    const user = userEvent.setup()
+    const onMoveColumn = vi.fn()
+    const base = { column, cards: [], boardId: 1, isAdmin: true, onColumnUpdated: vi.fn(), onRequestDelete: vi.fn(), collapsed: false, onToggleCollapse: vi.fn(), onMoveColumn, canMoveLeft: true }
+    const { rerender } = render(<><button type="button">Elsewhere</button><ColumnHeader {...base} columnIndex={1} /></>)
+    await open(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Move column left' }))
+    const other = screen.getByRole('button', { name: 'Elsewhere' })
+    other.focus()
+    rerender(<><button type="button">Elsewhere</button><ColumnHeader {...base} columnIndex={0} /></>)
+    expect(other).toHaveFocus()
+  })
+
   it('the drag dot is not in the accessibility tree as a button', () => {
     renderHeader()
     expect(screen.queryByTitle('Drag to reorder')).toHaveAttribute('aria-hidden', 'true')

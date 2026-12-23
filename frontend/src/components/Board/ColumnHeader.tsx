@@ -339,6 +339,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const refocusUntilRef = useRef(0);
   useEffect(() => {
     if (Date.now() > refocusUntilRef.current) return;
+    // Only restore focus that was dropped; never steal it from where the user (or a remote reorder) left it.
+    const a = document.activeElement;
+    if (a && a !== document.body) return;
     document.querySelector<HTMLElement>(`[data-motion-column="${column.id}"] [data-testid="column-actions"]`)?.focus();
   }, [columnIndex, column.id]);
   const moveColumn = (direction: -1 | 1) => {

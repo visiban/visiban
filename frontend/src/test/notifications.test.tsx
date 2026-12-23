@@ -467,16 +467,22 @@ describe('Notification dropdown', () => {
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument()
   })
 
-  // #3448: the live region is in the DOM before its loading text, and the text is not part of the panel's first render.
-  // The first-render half is a code invariant (`loadingShown` starts false); jsdom batches effects inside act, so only the end state is observable.
-  it('keeps the loading text out of the first render and shows it after mount (#3448)', async () => {
-    const user = userEvent.setup({ delay: null })
-    mockedListNotifications.mockReturnValueOnce(new Promise(() => {}))
-    renderNavbar()
-    await user.click(screen.getByTitle(/Notifications/))
-    const region = screen.getByText('Loading notifications…').closest('[role="status"]')
-    expect(region).not.toBeNull()
-    expect(region!.children).toHaveLength(1)
+  // #3448: the live region exists, empty, before the loading text is written into it (a region that mounts with its
+  // text is not announced). Fails on a Navbar without the always-mounted status region.
+  it('keeps a mounted, empty status region and writes the loading text into it after open (#3448)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime })
+      mockedListNotifications.mockReturnValueOnce(new Promise(() => {}))
+      renderNavbar()
+      const region = screen.getByTestId('notifications-loading-status')
+      expect(region).toHaveAttribute('role', 'status')
+      expect(region).toBeEmptyDOMElement()
+      await user.click(screen.getByTitle(/Notifications/))
+      expect(region).toBeEmptyDOMElement()
+      await act(async () => { vi.advanceTimersByTime(100) })
+      expect(region).toHaveTextContent('Loading notifications…')
+    } finally { vi.useRealTimers() }
   })
 
   it('says it is loading, then reports a failure with a Retry instead of "No notifications" (#3380)', async () => {
