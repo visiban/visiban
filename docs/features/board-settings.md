@@ -16,7 +16,7 @@ Open **Board settings** from **Board actions ⋮** in the board header (or press
 | Integrations | Webhooks (admins), Issue lens (admins, when enabled) |
 | Data | Export, Danger zone (admins) |
 
-Use the Up and Down arrow keys to move through the sidebar and Enter to open a section; Tab then moves into the section's panel. On a phone the sidebar is a **Section** menu above the panel.
+Use the Up and Down arrow keys to move through the sidebar and Enter to open a section; Tab then moves into the section's panel. On a phone the sidebar is a **Section** menu above the panel, with the sections listed under the same group headings.
 
 **Find a setting.** Type in the box at the top (for example `export`, `WIP` or `stale`). Matching settings are listed under it; press Enter or click one to open its section and highlight the control.
 
