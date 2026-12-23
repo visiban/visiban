@@ -1387,7 +1387,7 @@ export function useBoard() {
     }
     // Do not rely on the socket echo to correct the archived count (#1637).
     refreshArchivedCount();
-  }, [boardId, load, refreshArchivedCount, writeBoard]);
+  }, [failed, boardId, load, refreshArchivedCount, writeBoard]);
 
   const addSwimlane = useCallback((swimlane: Swimlane) => {
     // Shaped to the role of the board it is applied to, live or replayed over
@@ -1680,7 +1680,7 @@ export function useBoard() {
       setBoard((b) => b ? { ...b, columns: orderByIds(b.columns, prevOrder) } : b);
       return false;
     }
-  }, [boardId, writeBoard, writeColumnList]);
+  }, [failed, boardId, writeBoard, writeColumnList]);
 
 
   const reorderSwimlanes = useCallback(async (orderedIds: number[]) => {
@@ -1700,7 +1700,7 @@ export function useBoard() {
       // swimlane added in the same batch, even though it was persisted.
       load();
     }
-  }, [boardId, load, writeBoard, writeSwimlaneList]);
+  }, [failed, boardId, load, writeBoard, writeSwimlaneList]);
 
   /**
    * Replace one swimlane wholesale. Callers handling a `swimlane.updated`
@@ -1736,7 +1736,7 @@ export function useBoard() {
       return;
     }
     refreshArchivedCount();
-  }, [boardId, load, refreshArchivedCount, writeBoard]);
+  }, [failed, boardId, load, refreshArchivedCount, writeBoard]);
 
   // Pure state-only helpers for WebSocket receive path — these update local
   // state without firing API calls, preventing redundant round-trips when
