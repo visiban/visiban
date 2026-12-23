@@ -17,7 +17,7 @@
  */
 
 import type {
-  Board, BoardFull, BoardUser, Card, ChildBoardOptions, Column, Label, SiteConfig, Swimlane, SwimlaneDefaultTeamAccess,
+  Board, BoardFull, BoardUser, Card, CardChildrenRollupVisible, ChildBoardOptions, Column, Label, SiteConfig, Swimlane, SwimlaneDefaultTeamAccess,
   User,
 } from '../../src/types'
 
@@ -161,7 +161,7 @@ export const LABEL_BUG: Required<Label> = {
 }
 
 // `children_rollup` is left out of the payload on a board whose cards cannot
-// have children, which is every board built from these cards.
+// have children, so these cards omit it; BOARD_TEAM's cards can, and use CARD_TEAM.
 type CardFixture = Required<Omit<Card, 'children_rollup'>>
 
 export const CARD: CardFixture = {
@@ -326,6 +326,7 @@ export const BOARD_FULL: Required<BoardFull> = {
       role: 'admin',
       is_moderator: false,
       is_site_admin: false,
+      has_all_content_access: false,
       joined_at: '2026-01-01T00:00:00Z',
     },
   ],
@@ -458,6 +459,15 @@ export const SWIMLANE_TEAM: Required<Swimlane> = {
   ],
 }
 
+// A parent-tier board sends a rollup on every card, zero-valued with no children.
+export const CARD_TEAM: CardFixture & { children_rollup: Required<CardChildrenRollupVisible> } = {
+  ...CARD,
+  children_rollup: {
+    visible: true, total: 0, done: 0, doing: 0, todo: 0, blocked: 0, waiting: 0,
+    last_moved_at: null, planned: 0, planned_due_dates: [], needed_not_started: [],
+  },
+}
+
 export const BOARD_TEAM: Required<BoardFull> = {
   ...BOARD_FULL,
   name: 'Pipeline',
@@ -467,10 +477,11 @@ export const BOARD_TEAM: Required<BoardFull> = {
   members: [
     ...BOARD_FULL.members,
     ...[TEAM_MIA, TEAM_DAN, TEAM_KIM].map((user) => ({
-      id: user.id, user, role: 'member' as const, is_moderator: false, is_site_admin: false, joined_at: '2026-01-01T00:00:00Z',
+      id: user.id, user, role: 'member' as const, is_moderator: false, is_site_admin: false, has_all_content_access: false, joined_at: '2026-01-01T00:00:00Z',
     })),
   ],
   swimlanes: [SWIMLANE_TEAM],
+  cards: [CARD_TEAM],
 }
 
 export const TEAM_ACCESS: Required<SwimlaneDefaultTeamAccess> = {

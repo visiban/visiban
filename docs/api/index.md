@@ -201,19 +201,19 @@ Some endpoints have their own scope. This table lists every one; paths are under
 | `board_import` | `POST boards/import/`, `POST boards/import/trello/?confirm=true`, `POST groups/import/` | 10/hour | User, shared by the three |
 | `board_import_preview` | `POST boards/import/trello/` without `confirm` | 60/hour | User |
 | `board_export` | `GET boards/{id}/export/`, `GET groups/{id}/export/` | 20/hour | User, shared by the two |
-| `board_export_files` | `GET boards/{id}/export/` with attached files (alongside `board_export`) | 5/hour | User |
+| `board_export_files` | `GET boards/{id}/export/` with attached files (counts against `board_export` too) | 5/hour | User |
 | `attachment_upload` | `POST boards/{board_id}/cards/{id}/attachments/` (alongside) *(since 1.3)*; `ATTACHMENT_THROTTLE_UPLOAD_RATE` changes it | 120/hour | User |
 | `card_link_write` | `POST`/`DELETE .../cards/{id}/parent/`, `POST .../cards/{id}/children/`, `DELETE .../cards/{id}/children/{child_id}/` (alongside) *(since 1.3)*; `CARD_LINK_THROTTLE_WRITE_RATE` changes it | 300/hour | User, shared by the four |
 | `dimension_matrix` | `GET boards/{id}/dimension-matrix/` | 60/minute | User |
 | `board_health_recompute` | `POST boards/{id}/health-recompute/` | 30/hour | User |
 | `board_attention_counts` | `GET boards/attention-counts/` | 20/minute | User |
 | `group_move_preview` | `GET groups/{id}/move-preview/` and `move-preview/people/` | 60/minute | User |
-| `webhook_config` | Creating or re-pointing a board webhook | 30/hour | User |
-| `webhook_test` | A webhook test send | 10/hour | User |
+| `webhook_config` | Creating or re-pointing a board webhook (alongside) | 30/hour | User |
+| `webhook_test` | A webhook test send (alongside) | 10/hour | User |
 | `email_test` | `POST admin/email-settings/test/` | 5/hour | User |
-| `invite_email_user` | Emailed invite links | 10/hour | Sending user |
-| `invite_email_group`, `invite_email_board` | Emailed invite links for one group or board | 30/day | Group or board |
-| `invite_email_global`, `invite_email_global_site` | Emailed invite links, instance-wide (group and board sends; site-admin sends) | 200/day | Instance |
+| `invite_email_user` | Emailed invite links (alongside) | 10/hour | Sending user |
+| `invite_email_group`, `invite_email_board` | Emailed invite links for one group or board (alongside) | 30/day | Group or board |
+| `invite_email_global`, `invite_email_global_site` | Emailed invite links, instance-wide (group and board sends; site-admin sends) (alongside) | 200/day | Instance |
 
 Each endpoint's page lists its own scope and rate. These are the production defaults; development (`DEBUG`) mode raises most of them to 9999/hour. Nothing here applies to [`/mcp`](mcp.md#rate-limiting), which has its own limiter.
 
