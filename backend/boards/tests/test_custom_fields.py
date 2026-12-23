@@ -845,10 +845,9 @@ class CustomFieldExportTests(CustomFieldTestBase):
             defaults={"value": "=cmd|'/c calc'!A1"},
         )
         r = self.client.get(f"/api/v1/boards/{self.board.id}/export/")
-        body = r.getvalue().decode()
-        # _sanitize_csv_field strips the leading formula characters.
-        self.assertNotIn("=cmd", body)
-        self.assertIn("cmd|", body)
+        rows = list(csv.reader(io.StringIO(r.getvalue().decode())))
+        # The value is quoted, so no cell starts with the formula character.
+        self.assertIn("'=cmd|'/c calc'!A1", [c for row in rows for c in row])
 
     def test_json_export_carries_the_schema_and_the_values(self):
         import json
@@ -1621,7 +1620,7 @@ class CustomFieldMultiSelectTypeTests(CustomFieldTestBase):
         self.assertEqual(payload["field_type"], "multi_select")
         self.assertEqual(payload["choices"], ["a", "b"])
 
-    def test_csv_export_joins_entries_and_sanitizes_each(self):
+    def test_csv_export_joins_entries_and_quotes_the_cell(self):
         self.field.choices_json = ["web", "=cmd|'/c calc'!A1", "-1"]
         self.field.save()
         CustomFieldValue.objects.create(
@@ -1632,7 +1631,7 @@ class CustomFieldMultiSelectTypeTests(CustomFieldTestBase):
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         rows = list(csv.reader(io.StringIO(r.getvalue().decode())))
         col = rows[0].index("Custom: Platforms")
-        self.assertEqual(rows[1][col], "cmd|'/c calc'!A1; web; 1")
+        self.assertEqual(rows[1][col], "'=cmd|'/c calc'!A1; web; -1")
 
     def test_csv_export_of_an_unparseable_value_is_empty_not_a_500(self):
         CustomFieldValue.objects.create(
