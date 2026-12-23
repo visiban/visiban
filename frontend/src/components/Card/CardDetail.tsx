@@ -433,7 +433,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const [commentError, setCommentError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dueDateRef = useRef<HTMLInputElement>(null);
-  const dueDateEmptyRef = useRef<HTMLInputElement>(null);
+  // #3363: what the due-date input holds until blur or Enter saves it; null when it shows the card's date.
+  const [dueDraft, setDueDraft] = useState<string | null>(null);
   const [checklist, setChecklist] = useState<CardChecklistItem[]>([]);
   // The newest list for saves that resolve before a re-render (#3367): two overlapping toggles must
   // each build on the other's result, never on the list their own click saw.
@@ -1227,6 +1228,29 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       ownSavesInFlightRef.current -= 1;
     }
   };
+
+  /** Saves the due-date input's draft (#3363): on blur or Enter, never per keystroke. */
+  const commitDueDate = (input: HTMLInputElement) => {
+    setDueDraft(null);
+    // A half-entered date reads as "" with badInput set: that is not a request to clear the date.
+    if (input.validity?.badInput) return;
+    const next = input.value || null;
+    if (next === (localCard.due_date ?? null)) return;
+    setLocalCard((c) => ({ ...c, due_date: next }));
+    save({ due_date: next }).catch(() => {});
+  };
+  // Closing the sheet with Escape unmounts the input without a blur: save what it holds then.
+  const dueDraftFlushRef = useRef<() => void>(() => {});
+  dueDraftFlushRef.current = () => {
+    if (dueDraft === null || dueDraft === (localCard.due_date ?? "") || !dueDraft) return;
+    setLocalCard((c) => ({ ...c, due_date: dueDraft }));
+    save({ due_date: dueDraft }).catch(() => {});
+  };
+  useEffect(() => () => dueDraftFlushRef.current(), []);
+  // #3368: the earliest date offered for a card with none is today where the user is, not in UTC
+  // (in the evening west of UTC the UTC date is already tomorrow). A card that has a date keeps no
+  // minimum, so an overdue date is not shown as invalid.
+  const dueDateMin = localCard.due_date ? undefined : todayInTimezone(userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   const saveWeight = async (weight: number) => {
     setWeightLimitRefused(false);
@@ -3124,7 +3148,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                       format (e.g. mm/dd/yyyy on en-US) regardless of user settings.
                       When a date is already set, overlay an invisible native input over a
                       styled display so the user always sees their chosen format. */}
-                  {localCard.due_date ? (() => {
+                  {(() => {
+                    // #3363: one input for both states, saved on blur or Enter. Saving on every change
+                    // sent each partial year (0002, 0020, ...) and swapped the empty input for the filled
+                    // one mid-typing, which took focus away.
+                    const shownDue = dueDraft ?? localCard.due_date ?? "";
+                    const overdue = !!localCard.due_date && isOverdue(activeDueDate(localCard), !!board.columns.find((c) => c.id === localCard.column)?.is_done || !!localCard.archived_at);
                     return (
                       <div className="flex items-center gap-1.5">
                         {/* The transparent input sits over the styled display and receives clicks
@@ -3132,28 +3161,32 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                             opacity:0 inputs don't trigger the native calendar, so the container
                             onClick explicitly calls showPicker() / focus() as a fallback. */}
                         <div className={`max-sm:min-h-11 relative flex-1 rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis ${canEditContent ? "cursor-pointer" : "opacity-60"}`}>
-                          <div className={`max-sm:min-h-11 text-sm border rounded-lg px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${isOverdue(activeDueDate(localCard), !!board.columns.find((c) => c.id === localCard.column)?.is_done || !!localCard.archived_at) ? "bg-danger/10 border-danger/40 text-danger-on-tint" : "bg-surface-hover border-line-strong text-fg"}`}>
-                            <span>{formatDateStr(localCard.due_date, userDateFormat)}</span>
-                            <svg className="w-4 h-4 opacity-70 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
+                          <div className={`max-sm:min-h-11 text-sm border rounded-lg px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${overdue ? "bg-danger/10 border-danger/40 text-danger-on-tint" : `bg-surface-hover border-line-strong ${shownDue ? "text-fg" : "text-fg-secondary"}`}`}>
+                            <span>{shownDue ? formatDateStr(shownDue, userDateFormat) : canEditContent ? userDateFormat.toLowerCase() : "No due date"}</span>
+                            <svg className={`w-4 h-4 ${shownDue ? "opacity-70" : "opacity-50"} shrink-0`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
                           </div>
                           <input
                             ref={dueDateRef}
                             type="date"
                             aria-label="Due date"
                             aria-describedby={localCard.planned ? duePlannedHelpId : undefined}
-                            value={localCard.due_date}
+                            value={shownDue}
                             disabled={!canEditContent}
-                            onChange={(e) => {
-                              const v = e.target.value || null;
-                              setLocalCard((c) => ({ ...c, due_date: v }));
-                              save({ due_date: v }).catch(() => {});
+                            min={dueDateMin}
+                            onChange={(e) => setDueDraft(e.target.value)}
+                            onBlur={(e) => commitDueDate(e.currentTarget)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                e.currentTarget.blur(); // blur saves
+                              }
                             }}
                             onClick={() => openNativeDatePicker(dueDateRef.current)}
                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
                           />
                         </div>
-                        {canEditContent && <button type="button"
-                          onClick={() => { setLocalCard((c) => ({ ...c, due_date: null })); save({ due_date: null }).catch(() => {}); }}
+                        {canEditContent && localCard.due_date && <button type="button"
+                          onClick={() => { setDueDraft(null); setLocalCard((c) => ({ ...c, due_date: null })); save({ due_date: null }).catch(() => {}); }}
                           className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                           title="Clear due date"
                           aria-label="Clear due date"
@@ -3162,30 +3195,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                         </button>}
                       </div>
                     );
-                  })() : (
-                    <div className={`max-sm:min-h-11 relative rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis ${canEditContent ? "cursor-pointer" : "opacity-60"}`}>
-                      <div className="max-sm:min-h-11 text-sm bg-surface-hover border border-line-strong rounded-lg px-2.5 py-1.5 text-fg-secondary select-none flex items-center justify-between pointer-events-none">
-                        <span>{canEditContent ? userDateFormat.toLowerCase() : "No due date"}</span>
-                        <svg className="w-4 h-4 opacity-50 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
-                      </div>
-                      <input
-                        ref={dueDateEmptyRef}
-                        type="date"
-                        aria-label="Due date"
-                        aria-describedby={localCard.planned ? duePlannedHelpId : undefined}
-                        value=""
-                        disabled={!canEditContent}
-                        min={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => {
-                          const v = e.target.value || null;
-                          setLocalCard((c) => ({ ...c, due_date: v }));
-                          save({ due_date: v }).catch(() => {});
-                        }}
-                        onClick={() => openNativeDatePicker(dueDateEmptyRef.current)}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
-                      />
-                    </div>
-                  )}
+                  })()}
                   {localCard.planned && (
                     // #2549: a planned child's date is stored but inactive; say why it is not in Due soon.
                     <p id={duePlannedHelpId} data-testid="due-planned-help" className="mt-1 text-xs text-fg-tertiary">

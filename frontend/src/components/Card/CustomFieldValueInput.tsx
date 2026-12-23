@@ -17,8 +17,9 @@ interface Props {
   value: string | undefined;
   /**
    * "" clears. The component owns its own commit timing per type — text and
-   * number debounce 600ms (mirrors `CardDetail`'s Weight field), date /
-   * dropdown / checkbox commit immediately (mirrors the priority / label
+   * number debounce 600ms (mirrors `CardDetail`'s Weight field), date
+   * commits on blur / Enter (#3363, like the card's due date), dropdown /
+   * checkbox commit immediately (mirrors the priority / label
    * pattern), url commits only on blur / Enter and only a valid address
    * (#1390) — so every call site gets consistent behavior without
    * reimplementing a timer. The caller is responsible for turning this into
@@ -386,14 +387,27 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
               aria-describedby={ariaDescribedBy}
               value={local}
               disabled={disabled}
-              onChange={(e) => onCommit(e.target.value)}
+              // #3363: saved on blur or Enter, as the card's due date is. Saving on change sent
+              // each partial year while the user typed one (0002, 0020, ...).
+              onChange={(e) => setLocal(e.target.value)}
+              onBlur={(e) => {
+                // A half-entered date reads as "" with badInput set: not a request to clear it.
+                if (e.currentTarget.validity?.badInput) { setLocal(value ?? ""); return; }
+                if (e.currentTarget.value !== (value ?? "")) void onCommit(e.currentTarget.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
               onClick={openPicker}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
           </div>
           {local && !disabled && (
             <button type="button"
-              onClick={() => onCommit("")}
+              onClick={() => { setLocal(""); void onCommit(""); }}
               className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
               title="Clear date"
               aria-label="Clear date"

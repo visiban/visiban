@@ -138,19 +138,42 @@ describe('CustomFieldValueInput', () => {
     })
   })
 
-  describe('date — commits immediately, no debounce', () => {
-    it('calls onCommit synchronously on change, with no timer involved', () => {
+  describe('date — commits on blur or Enter, no debounce (#3363)', () => {
+    it('does not commit while a year is being typed, and commits the whole date on blur', () => {
       vi.useFakeTimers()
       const onCommit = vi.fn()
       const { container } = render(<CustomFieldValueInput definition={dateDef()} value="" onCommit={onCommit} />)
       const input = container.querySelector('input[type="date"]')!
-      act(() => {
-        fireEvent.change(input, { target: { value: '2026-10-01' } })
-      })
-      // No advanceTimersByTime call at all — if this were debounced, it would
-      // still be pending here.
+      // What a browser reports after each typed year digit: real dates, but partial years.
+      for (const v of ['0002-12-31', '0020-12-31', '0202-12-31', '2026-12-31']) {
+        act(() => { fireEvent.change(input, { target: { value: v } }) })
+      }
+      expect(onCommit).not.toHaveBeenCalled()
+      // One input throughout: focus stays on the element the user is typing into.
+      expect(container.querySelector('input[type="date"]')).toBe(input)
+      act(() => { fireEvent.blur(input) })
       expect(onCommit).toHaveBeenCalledTimes(1)
+      expect(onCommit).toHaveBeenCalledWith('2026-12-31')
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('Enter commits; an unchanged blur and a half-entered date do not', () => {
+      const onCommit = vi.fn()
+      const { container } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = container.querySelector('input[type="date"]') as HTMLInputElement
+      fireEvent.blur(input)
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.change(input, { target: { value: '2026-10-01' } })
+      input.focus()
+      fireEvent.keyDown(input, { key: 'Enter' })
       expect(onCommit).toHaveBeenCalledWith('2026-10-01')
+      // A browser reports "" with badInput while a segment is incomplete: that never clears the field.
+      onCommit.mockClear()
+      Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
+      fireEvent.change(input, { target: { value: '' } })
+      fireEvent.blur(input)
+      expect(onCommit).not.toHaveBeenCalled()
+      expect(input).toHaveValue('2026-01-01')
     })
 
     // #1993 — the visible text follows the user's date_format; the native

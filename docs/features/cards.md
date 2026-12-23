@@ -253,7 +253,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 | Priority | `low` / `medium` / `high` / `urgent`; only High and Urgent draw a chip, at Comfortable and Standard |
 | Assignee | Any board member |
 | Labels | Board-scoped, multi-select; displayed on the card as a neutral chip with the label's color as a dot and the full name |
-| Due date | Optional; past dates are disabled in the picker; shown in the footer at Comfortable and Standard (words, with a flag icon when overdue) and in the status line when it applies |
+| Due date | Optional; saved when you leave the field or press Enter, so a date typed digit by digit is saved once, whole; on a card with no date, days before today (in your time zone) are disabled in the picker; shown in the footer at Comfortable and Standard (words, with a flag icon when overdue) and in the status line when it applies |
 | Weight | Numeric effort estimate (default 1); on the card face only while the board has an active weight limit |
 | Checklist | Sub-tasks with checked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |

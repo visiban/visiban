@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
+import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull, Label, User } from '../types'
 
@@ -1501,6 +1502,83 @@ describe('CardDetail', () => {
     await waitFor(() => {
       expect(screen.getByText('Hello world')).toBeInTheDocument()
       expect(screen.getByText('JD')).toBeInTheDocument()
+    })
+  })
+
+  describe('due date saves on blur or Enter (#3363)', () => {
+    const dueInput = () => screen.getByLabelText('Due date', { selector: 'input' }) as HTMLInputElement
+
+    it('typing a year into an empty field saves nothing until blur, keeps one input, and saves once', async () => {
+      mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2026-12-31' }))
+      render(<CardDetail {...defaultProps()} />)
+      const input = dueInput()
+      input.focus()
+      for (const v of ['0002-12-31', '0020-12-31', '0202-12-31', '2026-12-31']) fireEvent.change(input, { target: { value: v } })
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      // The same element: the empty state is not swapped for the filled one mid-typing.
+      expect(dueInput()).toBe(input)
+      expect(input).toHaveFocus()
+      expect(input).toHaveValue('2026-12-31')
+      fireEvent.blur(input)
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1))
+      expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2026-12-31' })
+      expect(dueInput()).toBe(input)
+    })
+
+    it('editing the year of a set date sends one PATCH on Enter, none on an unchanged blur', async () => {
+      mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2031-06-15' }))
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      render(<CardDetail {...props} />)
+      fireEvent.blur(dueInput())
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      for (const v of ['0003-06-15', '0031-06-15', '2031-06-15']) fireEvent.change(dueInput(), { target: { value: v } })
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      dueInput().focus()
+      fireEvent.keyDown(dueInput(), { key: 'Enter' })
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1))
+      expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2031-06-15' })
+    })
+
+    it('a half-entered date on blur does not clear the saved one', () => {
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      render(<CardDetail {...props} />)
+      const input = dueInput()
+      Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
+      fireEvent.change(input, { target: { value: '' } })
+      fireEvent.blur(input)
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      expect(input).toHaveValue('2030-06-15')
+    })
+
+    it('closing the sheet with a picked date still in the input saves it', async () => {
+      mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2030-01-02' }))
+      const { unmount } = render(<CardDetail {...defaultProps()} />)
+      fireEvent.change(dueInput(), { target: { value: '2030-01-02' } })
+      unmount()
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' }))
+    })
+  })
+
+  describe('due date minimum is today where the user is (#3368)', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('at 8pm in New York an empty field still offers today, and a set date has no minimum', () => {
+      // 01:00 UTC is 8pm the previous evening in New York: the UTC date is already tomorrow there.
+      const now = new Date('2026-06-16T01:00:00Z')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(now)
+      const tz = 'America/New_York'
+      const local = todayInTimezone(tz, now)
+      expect(local).not.toBe(now.toISOString().slice(0, 10))
+      const { unmount } = render(<CardDetail {...defaultProps()} userTimezone={tz} />)
+      expect(screen.getByLabelText('Due date', { selector: 'input' })).toHaveAttribute('min', local)
+      unmount()
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2020-01-02' })
+      render(<CardDetail {...props} userTimezone={tz} />)
+      expect(screen.getByLabelText('Due date', { selector: 'input' })).not.toHaveAttribute('min')
     })
   })
 
