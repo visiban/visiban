@@ -3,6 +3,8 @@ import { CardSectionsContext, ALL_SECTIONS_ON } from '../components/Board/cardSe
 import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
+import { Profiler } from 'react'
+import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObserver'
 import { publishActivePreset } from '../boardPresets/activePresetStore'
 import type { Card } from '../types'
 
@@ -348,87 +350,122 @@ describe('CardItem — card_density (#961)', () => {
         choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null,
         threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z' }
       const card = () => makeCard({ due_date: FIVE_DAYS_AGO, custom_field_values: [{ field_definition: 2, value: 'Acme' }] })
-      // jsdom has no layout: give every visible item a 16 px box on line 1 (top 0) except the ids listed, at top 30.
-      const layout = (wrappedIds: string[]) => {
-        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sr-only') ? 0 : 40 })
-        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(16)
-        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return wrappedIds.includes(this.dataset.testid ?? '') ? 30 : 0 })
+      // jsdom has no layout: the metadata cluster is `width.px` wide (the planner's read), the row around it four
+      // times that (so the field's value reservation, #2910, still fits), and each item is as wide as its kind here. The gap is 4 px: lead 60 · callout 40 · glyph 12 · field 50 · `+1` 16.
+      const width = { px: 400 }
+      const layout = (px = 400) => {
+        width.px = px
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+          return this.dataset.testid === 'card-metadata-row' ? width.px : width.px * 4
+        })
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+          const id = this.dataset.dropId
+          if (this.dataset.dropFixed !== undefined) return 60
+          if (id === 'v1') return 50
+          if (id === 'more') return 16
+          if (id === 'callout') return 40
+          return id ? 12 : 0
+        })
       }
-      afterEach(() => { vi.restoreAllMocks() })
+      // Blocked leads, so the face also has the stale callout and the overdue glyph behind it.
+      const busy = () => makeCard({ due_date: FIVE_DAYS_AGO, is_stale: true, last_moved_at: '2026-01-01T00:00:00Z', is_blocked: true,
+        blocked_at: '2026-01-01T00:00:00Z', custom_field_values: [{ field_definition: 2, value: 'Acme' }] })
+      const metaOf = (container: HTMLElement) => container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
+      const stubObserver = () => {
+        const observers: { fire: () => void; observed: Element[] }[] = []
+        vi.stubGlobal('ResizeObserver', class {
+          observed: Element[] = []
+          constructor(cb: ResizeObserverCallback) {
+            observers.push({ observed: this.observed, fire: () => cb(this.observed.map((target) => ({ target, contentRect: { width: width.px * 4 } }) as unknown as ResizeObserverEntry), this as unknown as ResizeObserver) })
+          }
+          observe(el: Element) { this.observed.push(el) }
+          unobserve(el: Element) { this.observed.splice(this.observed.indexOf(el), 1) }
+          disconnect() { this.observed.length = 0 }
+        })
+        return observers
+      }
+      beforeEach(() => { resetSharedResizeObserverForTests() })
+      afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); resetSharedResizeObserverForTests() })
 
       it('a drawn slot keeps the chip-height row (rem) and the 44 px touch row', () => {
         const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
-        const meta = container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
+        const meta = metaOf(container)
         expect(meta.className).toContain('h-[1.375rem]')
         expect(meta.className).toContain('[@media(pointer:coarse)]:h-11')
         expect(meta.className).not.toContain('max-h-4')
       })
 
-      it('a slot measured below the lead (wrapped away) becomes the visible +1, and the row drops the chip height', () => {
-        layout(['card-dense-field'])
+      it('a slot with no room beside the lead becomes the visible +1, and the row drops the chip height', () => {
+        layout(90) // lead 60 + field 50 does not fit; lead + +1 does
         const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.queryByTestId('card-dense-field')).toBeNull()
         expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
-        const meta = container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
+        // The undrawn field stays for the next read, out of flow and unseen (so never focusable).
+        expect(metaOf(container).querySelector('[data-drop-id="v1"]')).toHaveClass('invisible', 'absolute')
+        const meta = metaOf(container)
         expect(meta.className).toContain('max-h-4')
         expect(meta.className).not.toContain('pointer:coarse)]:h-11')
-        expect(meta.className).not.toContain(':order-1')
+        expect(screen.getByTestId('card-dense-field-more').className).not.toContain('order-')
       })
 
-      it('a +1 that is itself wrapped away moves ahead of the age and the glyphs (they drop first)', () => {
-        layout(['card-dense-field', 'card-dense-field-more'])
-        const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+      it('the +1 outranks the age and the glyphs: they go to the clipped line first', () => {
+        layout(90)
+        const { container } = render(<CardItem card={busy()} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
-        const meta = container.querySelector('[data-testid="card-dense-row"] [data-testid="card-metadata-row"]') as HTMLElement
-        expect(meta.className).toContain('[&>[data-testid=card-stale-callout]]:order-1')
-        expect(meta.className).toContain('[&>[data-testid^=card-secondary-]]:order-1')
+        const meta = metaOf(container)
+        expect(meta.className).toContain('[&>[data-drop-id=callout]]:order-[10]')
+        expect(meta.className).toContain('[&>[data-drop-id=sec-overdue]]:order-[10]')
+        expect(screen.getByTestId('card-dense-field-more').className).not.toContain('order-')
       })
 
-      it('an unset pinned field (the "—" slot) is measured too: wrapped away, it is a +1', () => {
-        layout(['card-dense-field'])
+      it('the glyphs drop before the age (last first), and the age stays when there is room for it', () => {
+        layout(132) // lead 60 + callout 40 + +1 16 with two gaps = 124; the glyph would make 140
+        const { container } = render(<CardItem card={busy()} customFieldDefinitions={[def]} density="dense" />)
+        expect(metaOf(container).className).toContain('[&>[data-drop-id=sec-overdue]]:order-[10]')
+        expect(metaOf(container).className).not.toContain('[&>[data-drop-id=callout]]')
+      })
+
+      it('an unset pinned field (the "—" slot) is measured too: no room, it is a +1', () => {
+        layout(90)
         render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.queryByTestId('card-dense-field')).toBeNull()
         expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
       })
 
-      it('on a line with the lead, the slot stays drawn (no false +1)', () => {
-        layout([])
+      it('with room beside the lead, the slot stays drawn (no false +1)', () => {
+        layout()
         render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
         expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
       })
 
-      it('re-measures when the row width changes, ignores a no-op resize, and disconnects on unmount', () => {
-        const Original = globalThis.ResizeObserver
-        let fire: () => void = () => {}
-        const disconnect = vi.fn()
-        globalThis.ResizeObserver = class {
-          constructor(cb: ResizeObserverCallback) { fire = () => cb([], this as unknown as ResizeObserver) }
-          observe() {} unobserve() {} disconnect() { disconnect() }
-        } as unknown as typeof ResizeObserver
-        // The row is 200 px wide, then narrows so the slot wraps away: the observer must trigger the re-measure.
-        let width = 200
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
-        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sr-only') ? 0 : 40 })
-        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(16)
-        let slotTop = 0
-        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.testid === 'card-dense-field' ? slotTop : 0 })
-        try {
-          const { unmount } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
-          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
-          act(() => fire()) // same width: no epoch bump, nothing changes
-          expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
-          width = 90
-          slotTop = 30
-          act(() => fire())
-          expect(screen.queryByTestId('card-dense-field')).toBeNull()
-          expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
-          unmount()
-          expect(disconnect).toHaveBeenCalled()
-        } finally {
-          globalThis.ResizeObserver = Original
+      it('one shared observer for all cards, and one commit per card per resize (#3329)', () => {
+        layout(400)
+        const observers = stubObserver()
+        const commits = [vi.fn(), vi.fn(), vi.fn()]
+        const { unmount } = render(<>{commits.map((onRender, i) => (
+          <Profiler key={i} id={String(i)} onRender={onRender}>
+            <CardItem card={{ ...busy(), id: i + 1 }} customFieldDefinitions={[def]} density="dense" />
+          </Profiler>
+        ))}</>)
+        // No observer per card: one for the board, watching each card's row once.
+        expect(observers).toHaveLength(1)
+        expect(observers[0].observed).toHaveLength(3)
+        const resize = (px: number) => {
+          width.px = px
+          commits.forEach((c) => c.mockClear())
+          act(() => observers[0].fire())
+          return commits.map((c) => c.mock.calls.length)
         }
+        expect(resize(400)).toEqual([0, 0, 0]) // the first delivery, at the mounted width
+        expect(resize(90)).toEqual([1, 1, 1]) // field -> +1, age and glyph dropped, all in one commit
+        expect(screen.getAllByTestId('card-dense-field-more')).toHaveLength(3)
+        expect(resize(90)).toEqual([0, 0, 0])
+        expect(resize(400)).toEqual([1, 1, 1])
+        expect(screen.getAllByTestId('card-dense-field')).toHaveLength(3)
+        unmount()
+        expect(observers[0].observed).toHaveLength(0)
       })
     })
 

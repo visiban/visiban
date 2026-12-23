@@ -3,55 +3,84 @@ import { planRowDrop, samePlan, type RowDropId, type RowDropItem, type RowDropPl
 import { useSharedResizeObserver } from "./useSharedResizeObserver";
 
 /**
- * #3317: measures a Compact card's one-line row and plans what it shows (`planRowDrop`). Every item in the row is
- * `shrink-0 whitespace-nowrap`; a dropped item stays in the DOM after a line break (so its sr-only words are still
- * read and its width can still be measured), on the row's clipped second line. One read pass per measure, one plan,
- * and state is set only when the plan changed: never drop-and-remeasure.
+ * #3317: measures a one-line card row and plans what it shows (`planRowDrop`). Every item is
+ * `shrink-0 whitespace-nowrap`; a dropped item stays in the DOM (so its sr-only words are still read and its width
+ * can still be measured), ordered onto the row's clipped second line. One read pass per measure, one plan, and state
+ * is set only when the plan changed: never drop-and-remeasure.
  *
  * Items are found by `data-drop-id` (droppable; Reassign's short form is `data-drop-id="reassign-short"`) and
- * `data-drop-fixed` (never drops). `signature` is anything that changes what the row holds (each item's drawn text, not only its key; density;
- * pointer): a re-render that changes it re-measures, one that does not measures nothing.
+ * `data-drop-fixed` (never drops), among the children of the row, or of `itemsSelector` inside it (#3329, Dense).
+ * A `data-drop-alt` child is one of two alternatives that is not drawn: it is out of flow, and is put back in flow
+ * for the read, so the width found never depends on the current plan. `signature` is anything that changes what the
+ * row holds (each item's drawn text, not only its key; density; pointer): a re-render that changes it re-measures,
+ * one that does not measures nothing. Without a `signature`, every render measures.
  */
-/** The card's own padding around the row (9 px a side): the card is the row plus this. */
+/** The card's own padding around the Compact row (9 px a side): the card is the row plus this. */
 const CARD_ROW_INSET = 18;
+
+interface RowDropPlanOptions {
+  enabled: boolean;
+  order: readonly RowDropId[];
+  /** 0: the row has no title, and its items are compared at their exact (fractional) widths. */
+  titleFloorPx: number;
+  gapPx: number;
+  alwaysHidden: number;
+  signalCount?: number;
+  signature?: string;
+  itemsSelector?: string;
+}
 
 export function useRowDropPlan(
   rowRef: React.RefObject<HTMLElement | null>,
-  { enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, signature }: { enabled: boolean; order: readonly RowDropId[]; titleFloorPx: number; gapPx: number; alwaysHidden: number; signalCount: number; signature: string },
+  { enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, signature, itemsSelector }: RowDropPlanOptions,
 ): RowDropPlan | null {
   const [plan, setPlan] = useState<RowDropPlan | null>(null);
   const planRef = useRef<RowDropPlan | null>(null);
   const measure = useCallback(() => {
     const row = rowRef.current;
-    if (!enabled || !row) return;
-    const style = getComputedStyle(row);
-    // Fractional widths, rounded against the row: offsetWidth rounds each item to the nearest pixel, and half a pixel
-    // short on each of five items is enough to push the owner (last on the line) onto the clipped second line.
-    const rowPx = Math.floor(row.getBoundingClientRect().width) || row.clientWidth;
-    const available = rowPx - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-    const px = (el: HTMLElement) => Math.max(el.offsetWidth, Math.ceil(el.getBoundingClientRect().width));
+    const line = itemsSelector ? row?.querySelector<HTMLElement>(itemsSelector) : row;
+    if (!enabled || !row || !line) return;
     // 0 = not laid out (jsdom, a hidden column): plan nothing, draw everything.
-    if (available <= 0) return;
+    if ((Math.floor(row.getBoundingClientRect().width) || row.clientWidth) <= 0) return;
+    const alts = Array.from(line.querySelectorAll<HTMLElement>(":scope > [data-drop-alt]"));
+    for (const el of alts) el.style.position = "static";
+    const style = getComputedStyle(line);
+    // A title row: fractional widths, rounded against the row, since offsetWidth rounds each item to the nearest
+    // pixel, and half a pixel short on each of five items is enough to push the owner (last on the line) onto the
+    // clipped second line. A row with no title is often exactly as wide as its items, so nothing is rounded there.
+    const exact = titleFloorPx === 0;
+    const rect = line.getBoundingClientRect().width;
+    const rowPx = (exact ? rect : Math.floor(rect)) || line.clientWidth;
+    const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const px = (el: HTMLElement) => exact
+      ? el.getBoundingClientRect().width || el.offsetWidth
+      : Math.max(el.offsetWidth, Math.ceil(el.getBoundingClientRect().width));
     const widths = new Map<string, number>();
     const fixed: number[] = [];
-    for (const el of Array.from(row.children) as HTMLElement[]) {
+    for (const el of Array.from(line.children) as HTMLElement[]) {
       const id = el.dataset.dropId;
       if (id) widths.set(id, px(el));
       else if (el.dataset.dropFixed !== undefined) fixed.push(px(el));
     }
+    for (const el of alts) el.style.position = "";
     const items: RowDropItem[] = [];
-    for (const id of ["signalWord", "reassign", "v1", "v2", "more"] as const) {
-      if (!widths.has(id)) continue;
-      items.push(id === "reassign" ? { id, width: widths.get(id)!, shortWidth: widths.get("reassign-short") } : { id, width: widths.get(id)! });
+    for (const [id, width] of widths) {
+      if (id === "reassign-short") continue;
+      items.push(id === "reassign" ? { id, width, shortWidth: widths.get("reassign-short") } : { id: id as RowDropId, width });
     }
+    // The planner counts a gap per item (the title takes one up); without a title the first item has none, and
+    // half a pixel absorbs float error.
+    const available = rowPx - padding + (exact ? gapPx + 0.5 : 0);
+    if (!exact && available <= 0) return;
     const next = planRowDrop({ items, fixed, available, gap: gapPx, titleFloor: titleFloorPx, order, alwaysHidden, signalCount, cardWidth: rowPx + CARD_ROW_INSET });
     if (!samePlan(planRef.current, next)) {
       planRef.current = next;
       setPlan(next);
     }
-  }, [rowRef, enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount]);
+  }, [rowRef, enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, itemsSelector]);
   // `signature` stands for the row's content, which `measure` reads from the DOM: a change re-measures.
-  useLayoutEffect(measure, [measure, signature]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list without a signature, on purpose: every render reads the row, and state is set only when the plan changed
+  useLayoutEffect(measure, signature === undefined ? undefined : [measure, signature]);
   useSharedResizeObserver(rowRef, measure, enabled);
-  return plan;
+  return enabled ? plan : null;
 }
