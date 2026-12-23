@@ -258,6 +258,107 @@ describe('CustomFieldValueInput', () => {
     })
   })
 
+  describe('a change elsewhere never replaces or is overwritten by a draft (#3445)', () => {
+    const notice = () => screen.queryByText(/elsewhere/)
+
+    it('text: keeps the typed draft, says so, and its pending save does not fire over theirs', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="original" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="theirs" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('mine')
+      expect(notice()).toHaveTextContent('Changed elsewhere to "theirs". Saving replaces it.')
+      expect(notice()).toHaveAttribute('role', 'status')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+      // Typing on does not start a timer either; leaving the field saves the draft, on purpose.
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine!' } })
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.blur(screen.getByRole('textbox'))
+      expect(onCommit).toHaveBeenCalledTimes(1)
+      expect(onCommit).toHaveBeenCalledWith('mine!')
+      expect(notice()).toBeNull()
+    })
+
+    it('text: the echo of our own save is not a change elsewhere, and newer typing survives it', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'abc' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('abc')
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'abcd' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="abc" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('abcd')
+      expect(notice()).toBeNull()
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('abcd')
+      // The server stored our value in its own form: shown, with no notice.
+      rerender(<CustomFieldValueInput definition={textDef()} value="ABCD" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('ABCD')
+      expect(notice()).toBeNull()
+    })
+
+    it('Use theirs drops the draft without saving and returns focus to the field', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="theirs" onCommit={onCommit} />)
+      const theirs = screen.getByRole('button', { name: 'Use theirs' })
+      // Moving focus to the button does not save the draft first.
+      fireEvent.blur(screen.getByRole('textbox'), { relatedTarget: theirs })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.click(theirs)
+      expect(screen.getByRole('textbox')).toHaveValue('theirs')
+      expect(screen.getByRole('textbox')).toHaveFocus()
+      expect(notice()).toBeNull()
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+
+    it('url: a typed address is kept with a notice, and Cleared elsewhere reads as such', () => {
+      const onCommit = vi.fn()
+      const def = { name: 'Link', field_type: 'url' as const, choices: [], help_text: '' }
+      const { rerender } = render(<CustomFieldValueInput definition={def} value="https://a.example" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://mine.example' } })
+      rerender(<CustomFieldValueInput definition={def} value="" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('https://mine.example')
+      expect(notice()).toHaveTextContent('Cleared elsewhere. Saving replaces it.')
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      expect(onCommit).toHaveBeenCalledWith('https://mine.example')
+    })
+
+    it('number: the draft waits for Enter instead of the timer', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={numberDef()} value="1" onCommit={onCommit} />)
+      const input = screen.getByRole('textbox', { name: 'Score' })
+      fireEvent.change(input, { target: { value: '5' } })
+      rerender(<CustomFieldValueInput definition={numberDef()} value="9" onCommit={onCommit} />)
+      expect(input).toHaveValue('5')
+      expect(notice()).toHaveTextContent('Changed elsewhere to "9".')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(onCommit).toHaveBeenCalledWith('5')
+    })
+
+    it('date: a picked, unsaved date is kept and the notice uses the user\'s format', () => {
+      const onCommit = vi.fn()
+      const { container, rerender } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = container.querySelector('input[type="date"]')!
+      fireEvent.change(input, { target: { value: '2026-02-02' } })
+      rerender(<CustomFieldValueInput definition={dateDef()} value="2026-03-03" onCommit={onCommit} />)
+      expect(input).toHaveValue('2026-02-02')
+      expect(notice()).toHaveTextContent('Changed elsewhere to "03/03/2026".')
+      fireEvent.blur(input)
+      expect(onCommit).toHaveBeenCalledWith('2026-02-02')
+    })
+  })
+
   describe('re-sync on external value change', () => {
     it('updates the displayed value when `value` changes from outside mid-edit', () => {
       const onCommit = vi.fn()

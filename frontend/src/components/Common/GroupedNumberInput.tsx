@@ -12,7 +12,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
  * The one number text box (#3018); see `useGroupedNumberInput`. A refused paste
  * marks the box itself, so a compact host with no error line still shows it.
  */
-export default function GroupedNumberInput({ value, onValueChange, grouped, onPasteError, onBlur, ...rest }: Props) {
+export default function GroupedNumberInput({ value, onValueChange, grouped, onPasteError, onBlur, onKeyDown, ...rest }: Props) {
   const [refused, setRefused] = useState<{ message: string; value: string } | null>(null);
   const input = useGroupedNumberInput({
     value,
@@ -33,6 +33,8 @@ export default function GroupedNumberInput({ value, onValueChange, grouped, onPa
       spellCheck={false}
       {...rest}
       {...input}
+      // A caller's key handler (#3445: Enter saves a draft kept through a change elsewhere) runs after the stepping keys.
+      onKeyDown={(e) => { input.onKeyDown(e); onKeyDown?.(e); }}
       aria-invalid={invalid ? true : rest["aria-invalid"]}
       className={invalid ? `${rest.className ?? ""} !border-danger` : rest.className}
       title={invalid ? refused.message : rest.title}
