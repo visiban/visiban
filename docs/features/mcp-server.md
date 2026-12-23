@@ -62,7 +62,7 @@ The `must_change_password` and `must_change_username` account flags apply to MCP
 
 ## Connecting Claude Desktop
 
-Claude Desktop's `claude_desktop_config.json` starts **local** servers as subprocesses; it does not connect to a server by URL. To reach `/mcp` from that file, run the [`mcp-remote`](https://github.com/geelen/mcp-remote) bridge, a third-party npm package that needs Node.js 18 or newer:
+Claude Desktop's `claude_desktop_config.json` is documented for **local** servers that the app starts as subprocesses. To reach `/mcp` from that file, run the [`mcp-remote`](https://github.com/geelen/mcp-remote) bridge, a third-party npm package that needs Node.js 18 or newer:
 
 ```json
 {
