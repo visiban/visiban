@@ -2,7 +2,7 @@
 // Tests for scripts/version-slugs.mjs and public/_redirects, with negative controls (#1271, #2019).
 // Usage (from docs-site/): node scripts/test-version-slugs.mjs   (npm run test:versions)
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
@@ -429,10 +429,31 @@ t('version menu: a split or renamed page links where it lived, else its section 
   assert.equal(counterpart('features/board/', has), 'features/board/')
 })
 
-t('version menu: every `elsewhere` target exists in an archived version', () => {
+t('version menu: every `elsewhere` entry and target names a real page (#3424)', () => {
   const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
   const has = pageSources(site, existsSync)
-  for (const target of Object.values(elsewhere).flat()) assert.ok(versions.some(({ slug }) => has(slug, target)), target)
+  const sources = ['next', ...versions.map(({ slug }) => slug)]
+  for (const [from, targets] of Object.entries(elsewhere)) {
+    // A key is a page in /next/, or one only an old release still has.
+    assert.ok(sources.some((source) => has(source, from)) || redirects.includes(`/${from} `), from)
+    for (const target of targets) assert.ok(versions.some(({ slug }) => has(slug, target)), `${from} -> ${target}`)
+  }
+})
+
+t('version menu: a page split from a larger one opens that page in the newest release (#3424)', () => {
+  const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
+  const has = pageSources(site, existsSync)
+  const [{ slug }] = versions
+  const split = readdirSync(`${site}/../docs/api`)
+    .map((f) => /^((auth|board|card|group|admin|mcp)-[a-z-]+)\.md$/.exec(f))
+    .filter(Boolean)
+  assert.ok(split.length > 30, `${split.length} split API pages`)
+  for (const [, name, prefix] of split) {
+    const page = `api/${name}/`
+    if (has(slug, page)) continue
+    const parent = { auth: 'authentication', mcp: 'mcp', admin: 'admin', board: 'boards', card: 'cards', group: 'groups' }[prefix]
+    assert.equal(counterpart(page, (p) => has(slug, p)), `api/${parent}/`, page)
+  }
 })
 
 t('a build warning fails unless it is expected (#3428)', () => {

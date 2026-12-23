@@ -35,7 +35,22 @@ export function currentEntry(pathname, target, versions) {
 // Where a page lives in a version that does not have it under its own path
 // (#3424): pages split out of a larger one since that release, and the renames
 // public/_redirects records. Tried in order; only a page the target has is used.
+const splitFrom = (parent, pages) => Object.fromEntries(pages.map((p) => [`${p}/`, [`${parent}/`]]))
+
 export const elsewhere = {
+  ...splitFrom('api/authentication', ['api/auth-tokens', 'api/auth-login', 'api/auth-registration', 'api/auth-profile', 'api/auth-connected-accounts']),
+  ...splitFrom('api/boards', [
+    'api/board-crud', 'api/board-settings', 'api/board-health-events', 'api/board-templates', 'api/board-analytics',
+    'api/board-flow-metrics', 'api/board-saved-filters', 'api/board-export', 'api/board-export-json', 'api/board-import',
+    'api/board-import-trello', 'api/board-members', 'api/board-columns', 'api/board-swimlanes', 'api/board-custom-fields',
+    'api/board-dimension-matrix', 'api/board-computed-values', 'api/board-parents',
+  ]),
+  ...splitFrom('api/cards', ['api/card-crud', 'api/card-moves', 'api/card-query', 'api/card-history', 'api/card-content', 'api/card-relations', 'api/card-stages']),
+  ...splitFrom('api/groups', ['api/group-crud', 'api/group-move-history', 'api/group-export-import', 'api/group-members', 'api/group-boards', 'api/group-invites']),
+  ...splitFrom('api/admin', ['api/admin-settings', 'api/admin-action-log', 'api/admin-users', 'api/admin-invites']),
+  ...splitFrom('api/mcp', ['api/mcp-card-tools', 'api/mcp-flow-tools', 'api/mcp-errors', 'api/mcp-resources']),
+  ...splitFrom('features/board', ['features/board-presets', 'features/filter-reference', 'features/filter-sharing', 'features/grid-overlays', 'features/lane-filters', 'features/swimlane-limits', 'features/swimlane-order', 'features/swimlane-sorting']),
+  ...splitFrom('features/issue-board-lens', ['features/issue-board-lens-views', 'features/issue-board-lens-operators', 'features/issue-board-lens-monitoring']),
   'features/cards/': ['features/board/'],
   'features/swimlanes/': ['features/board/'],
   'features/filtering/': ['features/board/'],
