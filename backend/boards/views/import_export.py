@@ -4527,10 +4527,10 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
 
     # Files (#2897), before comments: their bodies name the new ids.
     if file_plan:
-        from ..services.storage_budget import storage_budget_refusal
-        refusal = storage_budget_refusal(board.pk, stored_bytes)
-        if refusal is not None:
-            raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
+        # The storage budget is checked at the end of this function, not
+        # here (#3355): its instance-wide lock is held until COMMIT, so
+        # taking it before the file writes and the rest of the import made
+        # every upload on the site wait for them.
         _archive.charge_daily_allowance(importer, stored_bytes)
         attachment_rows = []
         for card_obj, card_data in zip(cards_to_create, cards_raw):
@@ -5027,6 +5027,17 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             CardActivity.objects.bulk_update(
                 [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
             )
+
+    if file_plan:
+        # Last, so the budget locks are held only from here to COMMIT and
+        # every file write and row insert above runs without them (#3355).
+        # The board was created in this transaction, so its stored rows are
+        # the incoming bytes and are not read back. A refusal rolls the
+        # import back and ``_import_archive`` removes the written files.
+        from ..services.storage_budget import storage_budget_refusal
+        refusal = storage_budget_refusal(board.pk, stored_bytes, board_is_new=True)
+        if refusal is not None:
+            raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
 
     return JsonImportResult(
         board=board, cards=cards_to_create, columns=column_map, warnings=import_warnings,

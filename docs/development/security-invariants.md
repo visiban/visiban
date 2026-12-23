@@ -2628,6 +2628,11 @@ incoming_bytes)` inside the `transaction.atomic()` block that stores them, after
 the card row lock and any per-card quota and before the insert, and stores
 nothing when it returns a refusal.
 
+One writer checks after its insert instead: the import with files creates its
+board in the same transaction and checks last, just before COMMIT, with
+`board_is_new=True` (#3355), so its file writes do not run under the instance
+lock. A refusal rolls back the rows and its written files are removed.
+
 - The refusal's `code` (`board_storage_quota_exceeded`, `instance_storage_quota_exceeded`) is the stable error code on every transport.
 - The usage is read under transaction-scoped advisory locks (board, then instance; lock order card row -> board -> instance), so two writes to different cards cannot both take the last bytes.
 - The helper fails closed: no board, a size that is not a non-negative int, or a call outside a transaction raises, with the budgets on or off.
@@ -2640,7 +2645,7 @@ each add a new surface.
 | Surface | Entry point | Enforcement |
 |---|---|---|
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `storage_budget.storage_budget_refusal(board.id, file.size)` after `lock_card_for_write` and `_attachment_quota_error`; a refusal is `400` with `StorageBudgetRefusal.as_body()` |
-| Board import with files (archive) | `boards/views/import_export.py` `BoardImportExportMixin._import_archive` / `_import_json`, `boards/services/board_archive.py` | Since #2897: `storage_budget_refusal(board.pk, stored_bytes)` once for the whole archive |
+| Board import with files (archive) | `boards/views/import_export.py` `BoardImportExportMixin._import_archive` / `_import_json`, `boards/services/board_archive.py` | Since #2897: after the per-card quotas, `board_archive.charge_daily_allowance` (per-user rolling 24 h, its own advisory lock), then, since #3355, `storage_budget_refusal(board.pk, stored_bytes, board_is_new=True)` once for the whole archive as the last step of `_write_json_board`, inside the import's `transaction.atomic()` and after the files are written and inserted, so the instance lock is held only until COMMIT; a refusal rolls the import back and the files already written are removed in `finally` |
 | Board import (JSON, CSV, Trello) | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Store no files: a JSON file's attachment entries without an archive are skipped, CSV and Trello create no `CardAttachment` rows |
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Exempt: site admins only (staff-only, loopback-by-default surface), like the per-card caps (#2007, #2376) |
@@ -2650,8 +2655,8 @@ each add a new surface.
 
 **Board import with files (archive):**
 
-- The call comes after the per-card quotas, inside the import's `transaction.atomic()`, then `board_archive.charge_daily_allowance` (per-user rolling 24 h, its own advisory lock).
-- A refusal stores nothing and the files already written are removed in `finally`.
+- The call comes after the per-card quotas and `board_archive.charge_daily_allowance` (per-user rolling 24 h, its own advisory lock), as the last step of `_write_json_board` inside the import's `transaction.atomic()` and after the files are written and inserted, so the instance lock is held only until COMMIT (#3355).
+- A refusal rolls the import back and the files already written are removed in `finally`.
 
 **Card move, copy and duplicate:** a card never changes board, and copies do not copy files. A writer that moves or copies files to another board must charge the destination board through the helper.
 
@@ -2659,6 +2664,8 @@ Tests: `boards/tests/test_storage_budget_2418.py`:
 
 - `CardAttachmentWriterEntryPointTests` scans backend source for every `CardAttachment` writer and fails, naming the file and this rule, when one outside the exempt list does not call `storage_budget_refusal` in the same function.
 - Also: refusal codes, per-board and instance scope, order after the per-card quota, `0` off, lowered budgets keep files, absent-input and outside-transaction guards, and the PostgreSQL races for a board's and the site's last bytes.
+
+`boards/tests/test_import_archive_concurrency_2897.py` (`ImportStorageBudgetConcurrencyTests`, #3355): an upload completes while an import writes its files, and two imports racing for the site's last bytes leave one board and only its files.
 
 ## Rule 22: Outbound TLS trust anchors are operator-only
 
