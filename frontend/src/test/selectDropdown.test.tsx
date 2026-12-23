@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createRef } from 'react'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axe from 'axe-core'
 import SelectDropdown from '../components/Common/SelectDropdown'
 import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
 import CheckboxDropdown from '../components/Common/CheckboxDropdown'
@@ -16,6 +17,16 @@ const options = [
 describe('SelectDropdown', () => {
   beforeEach(() => {
     // no mocks needed — component is self-contained
+  })
+
+  // #3458 — a listbox allows only options as children; the divider is aria-hidden, not role="separator".
+  it('an open listbox has no axe aria-required-children violation and no separator role', async () => {
+    const { baseElement } = render(<SelectDropdown value="a" onChange={() => undefined} options={options} ariaLabel="Sort" />)
+    await userEvent.click(screen.getByRole('combobox'))
+    const listbox = screen.getByRole('listbox')
+    expect(listbox.querySelector('[role="separator"]')).toBeNull()
+    const r = await axe.run(baseElement, { runOnly: ['aria-required-children'] })
+    expect(r.violations).toEqual([])
   })
 
   it('renders without crashing', () => {

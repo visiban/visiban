@@ -362,7 +362,7 @@ export default function SelectDropdown<T extends string>({
             {options.map((opt, i) => (
               <div key={opt.value}>
                 {i > 0 && (
-                  <div role="separator" className="mx-4">
+                  <div aria-hidden="true" className="mx-4">
                     <div className="h-px bg-sunken" />
                     <div className="h-px bg-surface-active/50" />
                   </div>
