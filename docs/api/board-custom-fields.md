@@ -1,0 +1,614 @@
+# Board labels and custom fields
+
+Manage labels, card custom fields and field sets.
+
+**Why it matters:** these definitions decide what every card on the board can record.
+
+## Labels
+
+Label objects include a `uid` field — stable across renames, read-only.
+
+### `GET /api/v1/boards/{id}/labels/`
+List board labels. Available to all board members.
+
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `color`. Any other value is ignored and the default order applies.
+
+Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "page_size", "results" }`, with `?offset` and `?page_size` (default `50`, max `200`).
+
+### `GET /api/v1/boards/{id}/labels/{label_id}/`
+Get a single label. Available to all board members.
+
+### `POST /api/v1/boards/{id}/labels/`
+Create a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+
+**Request** `{ "name": "Bug", "color": "#EF4444" }`
+
+### `PUT /api/v1/boards/{id}/labels/{label_id}/` / `PATCH /api/v1/boards/{id}/labels/{label_id}/`
+Update a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+
+**Writable fields:** `name`, `color` (hex, see [Color values](board-settings.md#color-values))
+
+`PUT` and `PATCH` are both accepted. `PATCH` changes only the fields you send. `PUT` requires `name`; a `color` you leave out keeps its current value.
+
+### `DELETE /api/v1/boards/{id}/labels/{label_id}/`
+Delete a label. Requires board admin.
+
+---
+
+## Custom fields (since 1.2)
+
+Typed, per-board metadata fields that cards can carry: a label is an untyped tag, a custom field is a named key with a type. A board's definitions also come back on `GET /api/v1/boards/{id}/full/` as `custom_field_definitions`, so a client has the schema on board load. Card **values** are read and written through the [card endpoints](cards.md), not here.
+
+Definition objects include a `uid` field — stable across renames, read-only.
+
+**Limits:** at most **30** definitions per board. Pins come from two separate pools
+*(changed in 1.3, #1922)*: at most **2** non-dimension fields with `show_on_card: true`,
+and at most **3** [dimension](../features/dimension-fields.md#dimension-fields-13) fields (`is_dimension: true`) with
+`show_on_card: true`. A pinned dimension never takes one of the 2 generic slots.
+
+A write past either cap is a `400` on `show_on_card`: `"At most 2 custom fields can be shown on the
+card face."` for the generic pool, `"Up to 3 dimensions show on the card. Unpin one to pin
+another."` for the dimension pool. Turning `is_dimension` on for a pinned field moves it
+into the dimension pool and is refused the same way when that pool is full. A JSON board
+import counts the two pools the same way.
+
+| Field | Type | Read-only | Description |
+|---|---|---|---|
+| `id` | integer | yes | Database primary key |
+| `uid` | string | yes | Stable 16-character hex UID |
+| `name` | string | no | Field name; unique within the board |
+| `field_type` | string | no\* | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"` (see [URL fields](#url-fields)), `"multi_select"` (see [Multi-select fields](#multi-select-fields)) |
+| `choices` | string[] | no | Permitted values; required and non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
+| `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
+| `show_on_card` | boolean | no | Pin the field to the card face |
+| `is_required` | boolean | no | **Deprecated.** Has no effect and is kept only for API compatibility |
+| `help_text` | string | no | Hint shown next to the input |
+| `number_prefix` | string | no | Display-only text before a number value; `""` (default) for none (*Since 1.2*) |
+| `number_suffix` | string | no | Display-only text after a number value; `""` (default) for none (*Since 1.2*) |
+| `number_decimals` | integer \| null | no | Fixed decimal places (0–10) for display; `null` (default) shows the number as typed (*Since 1.2*) |
+| `number_style` | string | no | Format preset: `"plain"` (default), `"percent"` or `"currency"` (*Since 1.3*) |
+| `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none (*Since 1.2*) |
+| `threshold_direction` | string | no | `""` (default, off), `"above"` or `"below"` (*Since 1.3*) |
+| `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_alert` | number \| null | no | *Since 1.3.* Alert threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_warn_days` | integer \| null | no | Warning threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
+| `threshold_alert_days` | integer \| null | no | Alert threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
+| `created_at` | string | yes | ISO 8601 creation timestamp |
+| `has_values` | boolean | yes | `true` when at least one card, archived cards included, holds a value for this field (*Since 1.3*) |
+| `is_dimension` | boolean | no | Marks a `"dropdown"` field as a [dimension](../features/dimension-fields.md#dimension-fields-13); `false` by default (*Since 1.3*) |
+| `choice_resolutions` | object | no | `{choice: resolution}` map, each `"open"`, `"satisfied"` or `"not_applicable"` (*Since 1.3*) |
+
+**Yes, but:**
+
+- **`is_required`:**
+    - Marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but never enforced in 1.x: a card write that leaves the field empty is accepted.
+    - To require a value before a card enters a column, use [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923). Removed only in a future major release.
+- **`show_on_card`:** max 2 non-dimension fields per board, plus a separate max of 3 dimensions (*1.3+*); see **Limits** above.
+- **`number_prefix`:** `"number"` fields only; see [Number formatting](#number-formatting).
+- **`number_suffix`, `number_decimals`:** `"number"` fields only.
+- **`number_style`:**
+    - Display-only; non-plain on `"number"` fields only, and it must agree with the prefix, suffix and decimals; see [Number format presets](#number-format-presets-since-13).
+    - Returned on every response; a create without it is `"plain"`.
+- **`choice_colors`:**
+    - Each color is a palette key or a `#RRGGBB` hex (*hex since 1.3*).
+    - `"dropdown"` and `"multi_select"` fields only; see [Choice colors](#choice-colors).
+- **`threshold_direction`:** `"number"` and `"date"` fields only; see [Threshold marking](#threshold-marking).
+- **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
+- **`has_values`:** while it is `true`, `field_type` cannot be changed.
+- **`is_dimension`:** refused on any other type, and cannot be turned off while the field is a stage track or a swimlane marks it not applicable.
+- **`choice_resolutions`:**
+    - A choice with no entry is open.
+    - Dimensions only: a non-empty map on another field is a `400`, and entries for removed choices are dropped.
+
+\* `field_type` is writable only while the definition has zero values (`has_values` is `false`) — see the `PATCH`
+errors below.
+
+#### URL fields
+
+A `"url"` field stores a web address, on card and swimlane custom fields alike. Like every type it is text-backed: the value is the stored string.
+
+- **Validated on write**, through the same rule as a card's
+  [external ref](cards.md#external-ref-since-12) URL: the value must be an absolute
+  `http://` or `https://` URL with a host. Any other scheme (`javascript:`, `data:`,
+  `ftp:`, `mailto:` — matched case-insensitively), a missing scheme (`example.com`),
+  embedded whitespace or control characters, a backslash, a percent-encoded host,
+  credentials (`user:pass@`), or an invalid port is rejected with `400 Bad Request`.
+- **At most 500 characters**, the cap that applies to every custom field value. A longer
+  URL is rejected, never truncated.
+- **Stored as sent** (after trimming surrounding whitespace) — the scheme's case and the
+  rest of the URL are not rewritten. The API does not add a missing `https://`; the web
+  UI does that before it sends the value.
+- `choices` is rejected for a `"url"` field, as for every type that cannot carry choices
+  (anything but `"dropdown"` and `"multi_select"`).
+- **Clients that do not recognize `"url"`** should render the value as plain text (it is always a string). A client that renders a link must still check the scheme at render time and use `rel="noopener noreferrer"`.
+- Enterprise `CUSTOM_FIELD_VALIDATORS` hooks receive `"url"` as the `field_type` and run
+  after this validation.
+
+#### Multi-select fields
+
+> **Added in 1.2**
+
+A `"multi_select"` field holds any number of the definition's `choices`, on card and swimlane custom fields alike. It is text-backed like every type: **the `value` on the wire is still a string**, a JSON array encoded as a string, never a JSON array.
+
+```json
+{ "field_definition": 14, "value": "[\"web\",\"ios\"]" }
+```
+
+- **Canonical form.** The stored (and returned) string is compact JSON (`["web","ios"]`, no
+  spaces, non-ASCII characters unescaped), **deduplicated**, with entries that are current
+  choices **in `choices` order**, followed by any orphaned entries (see below). Resubmitting
+  the same set in a different order is therefore not a change: the stored row is not
+  rewritten and no `custom_field_value_changed` /
+  `swimlane_custom_field_value_changed` signal fires.
+- **Accepted on write** — any of: an array of strings (`"value": ["ios", "web"]`); the JSON
+  array string a read returned (so echoing a payload back is a no-op); a plain string, read
+  as a single entry (`"value": "web"`). `""`, `null` and `[]` (or an array of blank
+  strings) clear the field. Surrounding whitespace on each entry is trimmed.
+- **Every entry must be a current choice — or already stored on that card or swimlane.**
+  Anything else is a `400`: `'<entry>' is not a choice for '<name>'.` A non-string entry
+  (or a nested array) is a `400`: `Each value of '<name>' must be a string.` An object, a
+  boolean, or an entry containing NUL (`\u0000`) is also a `400`.
+- **At most 500 characters, measured on the canonical string.** Over the cap is a `400`,
+  never a truncation: `'<name>' value is longer than 500 characters.` The same message is
+  returned, without parsing, for an array of more than 500 entries or a JSON array string
+  longer than 2,000 characters.
+- **Permissions** are those of the owner's other writes: a card value needs board member
+  or above and is subject to the same ownership gate as any card edit; a swimlane value
+  can be written by board admins only.
+- **Orphans are kept.** Renaming or removing a choice never rewrites stored values: an
+  entry that is no longer a choice stays in the value, is returned as stored, and may be
+  kept (or dropped) on later writes to that same card or swimlane. It cannot be added
+  anywhere it is not already stored. Clients should render an orphaned entry like any
+  other value.
+- `field_type` follows the same freeze rule as every type — it cannot change once any value
+  exists — so there is no conversion path to or from `"dropdown"`.
+- **Clients that do not recognize `"multi_select"`** should render the value as plain text;
+  it is always a string.
+- **Export.** The JSON export carries the stored string unchanged. The CSV export writes the
+  entries joined with `"; "` (`web; ios`), each entry formula-sanitized like every other CSV
+  cell.
+- **Extension points.** Enterprise `CUSTOM_FIELD_VALIDATORS` /
+  `SWIMLANE_CUSTOM_FIELD_VALIDATORS` hooks receive `field_type == "multi_select"` and the
+  canonical string (for example `'["web","ios"]'`), never a list; a hook that rewrites the
+  value must return a string of the same shape. A rewritten value is re-canonicalized and
+  re-checked against the 500-character cap; one that is not a JSON array of strings is
+  refused with a `400`. The `custom_field_value_changed` and
+  `swimlane_custom_field_value_changed` signals send `old_value`/`new_value` as the
+  canonical strings — the whole set, not a per-entry diff.
+
+#### Number formatting
+
+> **Added in 1.2**
+
+Three optional, **display-only** settings on a `"number"` definition, on card and swimlane custom fields alike. They change how a client renders a value, never the value: on the wire, in exports, and in filters it stays the plain number string the user entered.
+
+```json
+{ "name": "Budget", "field_type": "number", "number_prefix": "$", "number_suffix": " USD", "number_decimals": 2 }
+```
+
+| Field | Type | Default | Rule |
+|---|---|---|---|
+| `number_prefix` | string | `""` | At most 10 characters, stored exactly as sent (spaces are **not** trimmed, so `"$ "` is a valid prefix) |
+| `number_suffix` | string | `""` | At most 10 characters, stored exactly as sent (`" h"`). |
+| `number_decimals` | integer or `null` | `null` | `0`–`10` inclusive. `null` means "render the number as typed". |
+
+- **All three are optional** on create and `PATCH`; omitted, they keep their defaults (or
+  current values), which reproduce the pre-1.2 rendering exactly. Existing clients that
+  ignore them are unaffected.
+- **Only on a number field.** On any other `field_type`, a non-default value is a
+  `400 Bad Request` keyed by the offending field:
+  `{"number_prefix": ["Number format options can only be set on a number field."]}`.
+  Sending the defaults (`""`, `""`, `null`) is always accepted, so a client may send all
+  three keys for every type. A `PATCH` is checked against the definition's stored type
+  when `field_type` is not in the body.
+- **Changing the type clears them.** When a definition with no values is retyped away from
+  `"number"`, all three are reset to their defaults in the same write. Sending a
+  non-default format in the same request as the retype is a `400`.
+- **Other `400`s:** `number_decimals` below 0 (`Ensure this value is greater than or equal
+  to 0.`), above 10 (`Ensure this value is less than or equal to 10.`), or not an integer
+  (`A valid integer is required.`); a prefix or suffix over 10 characters (`Ensure this
+  field has no more than 10 characters.`), containing NUL (`Null characters are not
+  allowed.`), or `null` (`This field may not be null.`).
+- **Rendering (the web UI's rule, recommended for other clients):** a value that does not
+  parse as a finite number is shown raw.
+    - With `number_decimals` `null`, the number is shown with its digits **as typed**, plus
+      thousands grouping for a plain decimal (`"33000"` → `$33,000`; *changed in 1.3*); a
+      `+`-signed or exponent form stays as typed (`"+5"` → `$+5`, `"1e3"` → `$1e3`).
+    - With it set, round to that many places, half away from zero, with thousands grouping
+      (`1e3` → `1,000`, `"1.005"` at 2 → `1.01`).
+    - Round the decimal string itself, not a binary float: the web UI keeps every digit,
+      including beyond 2^53 (*changed in 1.3*). Computed values are a different case: the API
+      returns them as a JSON number, so a total beyond 2^53 reaches a JavaScript client
+      already rounded.
+    - Then add the prefix and suffix verbatim, with a minus sign **before** the prefix (`-$5.00`).
+- **Export.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry
+  the three keys (additive — `schema_version` is unchanged); card and swimlane values stay
+  the raw number string in both JSON and CSV.
+- **Events.** `custom_field.created` / `custom_field.updated` and
+  `swimlane_custom_field.created` / `swimlane_custom_field.updated` carry the full
+  definition, so the three fields arrive with them.
+
+#### Number format presets (since 1.3)
+
+> **Added in 1.3** (#3017)
+
+An optional `number_style` on a `"number"` definition, on card and swimlane custom fields alike, records which preset filled the prefix, suffix and decimals. It is **display-only**: renderers read `number_prefix`, `number_suffix` and `number_decimals`, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
+
+```json
+{ "name": "Win rate", "field_type": "number", "number_style": "percent", "number_prefix": "", "number_suffix": "%", "number_decimals": 1 }
+```
+
+| `number_style` | Requires |
+|---|---|
+| `"plain"` (default) | Nothing: free prefix, suffix and decimals (every pre-1.3 field, including legacy `%`-suffix fields, stays `plain`) |
+| `"percent"` | `number_prefix` `""` and `number_suffix` `"%"`. |
+| `"currency"` | `number_prefix` `"$"`, `number_suffix` `""`, and `number_decimals` `0` or `2`. |
+
+- **Optional.** Omitted on create it is `"plain"`; omitted on `PATCH`/`PUT` it keeps its stored value. It is returned in every definition response, in the board `/full/` definitions, and in the `custom_field.created` / `custom_field.updated` and `swimlane_custom_field.created` / `swimlane_custom_field.updated` events.
+- **Checked against the resulting values.** On `PATCH` each rule uses the submitted value, else the stored one, so changing only `number_suffix` on a percent field to `"x"` is a `400`. Each failure is keyed on the offending option, for example `{"number_suffix": ["A percent field's suffix must be '%'."]}`, `{"number_prefix": ["A currency field's prefix must be '$'."]}`, `{"number_suffix": ["A currency field has no suffix."]}`, `{"number_decimals": ["A currency field shows 0 or 2 decimal places."]}` and `{"number_prefix": ["A percent field has no prefix."]}`.
+- **Only on a number field.** A non-plain value on any other `field_type` is a `400` keyed `number_style`: `Number format options can only be set on a number field.` An invalid choice is the standard `"..." is not a valid choice.` `400`. Sending `"plain"` is always accepted.
+- **Changing the type clears it.** Retyping a definition away from `"number"` resets `number_style` to `"plain"` along with the other format options.
+- **Export / import.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry `number_style` (additive; `schema_version` stays `2`). A file without the key imports as `"plain"`.
+
+#### Threshold marking
+
+> **Added in 1.3**
+
+Optional, **display-only** thresholds on a card custom field, or a [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12), of type `"number"` or `"date"`. A client marks a value once it reaches a threshold; the value itself never changes.
+
+The rules are the same for both, except that an admin-only swimlane field's thresholds are [shown to board admins only](board-swimlanes.md#thresholds-on-admin-only-fields-since-13). These are new fields on an existing endpoint: they are **stable and additive**, and a client that ignores them is unaffected.
+
+```json
+{ "name": "Spend", "field_type": "number", "threshold_direction": "above", "threshold_warn": 5000, "threshold_alert": 6000 }
+{ "name": "Renewal", "field_type": "date", "threshold_direction": "below", "threshold_warn_days": 14, "threshold_alert_days": 0 }
+```
+
+| Field | Type | Default | Rule |
+|---|---|---|---|
+| `threshold_direction` | string | `""` | `""` (off), `"above"` or `"below"`. |
+| `threshold_warn`, `threshold_alert` | number or `null` | `null` | `"number"` fields only. Finite, between `-1e15` and `1e15`. |
+| `threshold_warn_days`, `threshold_alert_days` | integer or `null` | `null` | A signed day offset from today on `"date"` fields only, between `-3650` and `3650` (`-3` is three days ago) |
+
+- **All five are optional** on create and `PATCH`. Omitted keys keep their current values
+  (or the defaults on create). A `PATCH` is checked against the stored values for any key
+  it does not send, and against the stored type when `field_type` is not in the body.
+- **Direction and values go together.** With `threshold_direction` `""`, every threshold
+  must be `null` (`400` keyed `threshold_direction`). With a direction set, at least one
+  threshold of the field's type is required (`400` keyed `threshold_warn` or
+  `threshold_warn_days`). Turning thresholds off therefore means sending `""` and the
+  `null`s together.
+- **Ordering.** When both are set, the alert threshold must be strictly beyond the warning
+  in the direction: above, `alert > warn`; below, `alert < warn`. Otherwise `400` keyed
+  `threshold_alert` / `threshold_alert_days`. Changing only the direction re-checks the
+  stored pair.
+- **Wrong type.** A non-null number threshold on a `"date"` field, a day threshold on a
+  `"number"` field, or any non-default threshold on another type is a `400` keyed by the
+  offending field. Sending the defaults (`""` and `null`s) is always accepted.
+- **Changing the type clears them.** Retyping a definition (possible only while it has no
+  values) resets all five to their defaults unless the same request sets thresholds valid
+  for the new type.
+- **Other `400`s:** `NaN` or infinity (`A valid number is required.`), a value out of
+  range (`Ensure this value is less than or equal to …`), a non-integer day offset
+  (`A valid integer is required.`), an unknown direction (`"sideways" is not a valid choice.`).
+  Errors are plain field-keyed lists, like [number formatting](#number-formatting).
+- **Evaluation (the web UI's rule, recommended for other clients):** boundaries are
+  **inclusive**. `"above"` marks a value at or over a threshold, `"below"` one at or under
+  it, and the alert level wins over the warning.
+
+    A number value is compared as a finite
+  number (`"1e3"`, `"+5"`, `"1.50"` all parse); one that does not parse is not marked. A
+  date value is compared by its day offset from **today in the viewer's timezone** (the
+  same "today" as due dates); a value that is not a calendar date is not marked.
+- **Export and import.** The JSON export's `custom_fields` and, since #2217,
+  `swimlane_custom_fields` entries carry the five keys (additive — `schema_version` is
+  unchanged), and import validates them with the same rules. An older server ignores
+  them on import. A non-admin's export leaves out an admin-only swimlane definition
+  entirely, so its thresholds never leave in a file.
+- **Board `/full/`.** `custom_field_definitions` and `swimlane_custom_field_definitions`
+  carry the five keys; an admin-only swimlane field's read as off below `admin`.
+- **Events.** `custom_field.created` / `custom_field.updated` and the
+  `swimlane_custom_field.*` [events](websockets.md#custom-field-events-since-12) carry the
+  full definition, so the five fields arrive with them.
+
+#### Choice colors
+
+> **Added in 1.2** · **Changed in 1.3:** a value may also be a custom `#RRGGBB` hex (#2096).
+
+An optional, **display-only** color per choice on a `"dropdown"` or `"multi_select"` definition, on card and swimlane custom fields alike. `choices` stays a plain list of strings; the colors live in a separate map keyed by choice text. Values are never touched.
+
+```json
+{ "name": "Severity", "field_type": "dropdown", "choices": ["Low", "High"], "choice_colors": { "High": "red", "Low": "#2F855A" } }
+```
+
+- **Shape.** An object mapping a choice (its text, exactly as in `choices`) to a palette
+  key or a hex color. Default `{}`. A choice with no entry has no explicit color; the web UI renders it
+  with its automatic dot, the same as before 1.2.
+- **A palette key or a hex color.** The palette keys are `slate`, `blue`, `green`,
+  `amber`, `red`, `violet`, `pink`, `teal` (case-sensitive: `RED` is refused); the client
+  owns how each key looks in light and dark themes.
+    - *Since 1.3*, a value may instead be a custom `#RRGGBB` hex. The server accepts either
+      case and **stores and returns it upper-case** (`#2f855a` reads back as `#2F855A`), so
+      every response matches the schema pattern `^#[0-9A-F]{6}$`.
+    - `#RGB`, CSS names and `rgb()` are refused. The web UI derives a legible text and tint
+      pair for any hex in both themes, so a near-white or near-black custom color stays
+      readable.
+- **Optional** on create and `PATCH`; omitted, the map keeps its default (or current
+  value). Sending `{}` is always accepted, for every `field_type`.
+- **Stale keys are pruned, not refused.** On every write, entries whose key is not one of
+  the definition's current `choices` (after the choices in the same request are applied,
+  or the stored ones when `choices` is not sent) are dropped silently.
+    - Keys are matched after trimming surrounding whitespace, like `choices`.
+    - So **renaming or removing a choice drops its color**: the choice text is the key, and a
+      color is not carried over to a renamed choice.
+    - A `PATCH` that only changes `choices` prunes the stored map the same way.
+- **Changing the type clears it.** When a definition is retyped away from `"dropdown"` /
+  `"multi_select"`, the map is reset to `{}` in the same write. Retyping between
+  `"dropdown"` and `"multi_select"` keeps it.
+- **Errors** — all `400 Bad Request`, keyed by `choice_colors`:
+
+    | Cause | Message |
+    |---|---|
+    | A non-empty map on any other `field_type` (judged against the stored type when the body does not change it) | `Choice colors can only be set on a dropdown or multi-select field.` |
+    | Not an object (a list, string, number, boolean) | `Choice colors must be an object mapping a choice to a color.` |
+    | `null` | `This field may not be null.` |
+    | More than 100 entries (the per-field choice cap) | `At most 100 choice colors are allowed.` |
+    | A key containing NUL (`\u0000`) | `Choice color keys must be choice names without NUL (0x00) characters.` |
+    | A value that is neither a palette key nor a `#RRGGBB` hex (other case of a key, `#RGB`, a CSS name, a non-string) | `Choice colors must be one of: slate, blue, green, amber, red, violet, pink, teal, or a hex color as #RRGGBB.` |
+
+- **Rendering (the web UI's rule, recommended for other clients):** a value whose choice
+  has a known color key or a hex renders as a tinted badge **with its text label** — color
+  never carries meaning alone. A value that is no longer a choice (an orphan), or a value
+  the client does not recognize (a key added by a newer server), renders neutral, label
+  shown. A client built before 1.3 that only knows palette keys renders a hex choice
+  neutral the same way.
+- **Export.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry
+  `choice_colors` (additive: `schema_version` is unchanged; `choices` is unchanged). Card
+  and swimlane values are unchanged in JSON and CSV.
+    - A non-admin exporter does not receive an `is_admin_only` swimlane definition at all,
+      colors included.
+    - Exports from before 1.3 import into 1.3 unchanged.
+    - An export that carries a hex choice color, imported into a server older than 1.3, is
+      refused with a `400` for the **whole import** (that server validates `choice_colors`
+      as palette keys only); remove the hex entries, or upgrade the target server first.
+    - During a rolling upgrade to 1.3, a pre-1.3 server process that handles a write to a
+      definition holding a hex color drops that entry (it re-filters the stored map against
+      palette keys); re-pick the color once the upgrade completes.
+- **Events.** `custom_field.created` / `custom_field.updated` and
+  `swimlane_custom_field.created` / `swimlane_custom_field.updated` carry the full
+  definition, so `choice_colors` arrives with them (an additive field).
+
+### `GET /api/v1/boards/{id}/custom-fields/`
+List the board's custom field definitions in `position` order. Available to **all board members, including viewers**, who need the schema to read the values they already see. Paginated with the project-wide offset pagination.
+
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)). Accepted fields: `id`, `uid`, `name`, `field_type`, `choices_json`, `position`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `number_style`, `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days`, `created_at`, `is_dimension`, `choice_resolutions`, `field_set`. Any other value is ignored and the default order applies.
+
+### `GET /api/v1/boards/{id}/custom-fields/{field_id}/`
+Get a single definition. Available to all board members.
+
+### `POST /api/v1/boards/{id}/custom-fields/`
+
+Create a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+
+**Request** `{ "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "show_on_card": true }`
+
+A number field may also carry display-only formatting — see [Number formatting](#number-formatting):
+`{ "name": "Budget", "field_type": "number", "number_prefix": "$", "number_suffix": " USD", "number_decimals": 2 }`
+
+A dropdown or multi-select field may also color its choices — see [Choice colors](#choice-colors):
+`{ "name": "Severity", "field_type": "dropdown", "choices": ["Low", "High"], "choice_colors": { "High": "red" } }`
+
+`position` is server-assigned (appended to the end) and ignored if supplied.
+
+**Errors:**
+
+- `400 Bad Request` if any of these holds:
+    - the name is blank or already used on this board;
+    - a dropdown or multi-select has no choices, or a type that cannot carry choices supplies them;
+    - a non-number type supplies a [number format](#number-formatting) option;
+    - a number format option or `number_style` is out of range or inconsistent (see [Number format presets](#number-format-presets-since-13));
+    - `choice_colors` is malformed or set on a type without choices (see [Choice colors](#choice-colors));
+    - the board already has 30 definitions;
+    - a pin with `show_on_card` would exceed its pool (a third non-dimension field or a fourth dimension; see **Limits** under [Custom fields](#custom-fields-since-12)).
+
+### `PATCH /api/v1/boards/{id}/custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/custom-fields/{field_id}/`
+Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`
+
+`PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send and is the one to use for a rename or a single-option change.
+
+`PUT` requires `name`; any other writable field you leave out keeps its current value, it is not reset to its default. Every rule and error below applies to both.
+
+> Removing (or renaming) a choice on a dropdown or multi-select does **not** rewrite cards
+> that already hold it: the stored value keeps reading back. A dropdown value that is no
+> longer a choice can no longer be written again; a multi-select entry that is no longer a
+> choice may be re-written on the same card (kept alongside other edits) but not added
+> anywhere else — see [Multi-select fields](#multi-select-fields).
+
+> **Since 1.2:** `field_type` is frozen once any card holds a value for the field, because a stale `CustomFieldValue` is never revalidated or migrated against a new type and a change would corrupt it silently. Delete and recreate the field to change its type once it has values.
+>
+> A field with zero values may still change type freely. This release has no `text` → `dropdown` (or any other) conversion path.
+
+**Errors:**
+
+- `400 Bad Request` if `field_type` is changed on a definition that already has at least
+  one `CustomFieldValue`.
+- `400 Bad Request` for a [number format](#number-formatting) option on a non-number field
+  (judged against the stored `field_type` when the body does not change it), or out of
+  range.
+- `400 Bad Request` with a `choice_colors` key for a malformed map, a value that is neither a palette key nor `#RRGGBB` hex,
+  or a non-empty map on a type without choices — see [Choice colors](#choice-colors).
+  Renaming or removing a choice prunes its color; retyping away from a choice type clears
+  the map.
+- `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
+  [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a stage still depends
+  on: it is one of the stage's tracks, or *(since 1.3)* a column's
+  [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
+    - The requirement message names those columns, for example `"Entry requirements on Build,
+      Release need this dimension to be done. Change them in Rules & limits first, then turn
+      off dimension."` The field and its requirements are left unchanged: change or remove the
+      requirement first.
+    - *(since 1.3)* A swimlane not-applicable exception left on a field that no stage tracks no
+      longer refuses the change; it is deleted with the flag, and the lane emits `swimlane.updated`.
+    - An `is_dimension` value equal to the stored one is never refused.
+
+*(1.3+, #3244)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.
+
+### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
+Delete a definition. Requires board admin.
+
+*(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children mode frame as a rename. **Every card's value for that field is deleted
+with it.** *(since 1.3)* So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since #2664, groups by it.
+
+### `POST /api/v1/boards/{id}/custom-fields/reorder/`
+Reorder definitions. Requires board admin.
+
+`POST` only, like the column and swimlane reorder actions; since 1.2 `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
+
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
+
+Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+
+**Request** `{ "order": [3, 1, 2] }` — custom field IDs in the new order. IDs belonging to
+another board are ignored.
+
+**Response** the full list in the new order.
+
+---
+
+## Field sets (since 1.3)
+
+A field set groups some of a board's [card custom fields](#custom-fields-since-12) into a
+named, collapsible block on the card detail (#2570). It is display only: a set has no values
+of its own, does not count against the 30-field cap, and enforces nothing.
+
+A field is in at
+most one set; a field in no set shows under **Other fields**. The board's sets are also
+returned on `GET /api/v1/boards/{id}/full/` as `custom_field_sets`, and each card field
+definition carries a read-only `field_set` (the set's `id`, or `null`).
+
+**Limit:** at most **10** sets per board. A create past the cap returns `400` with
+`{"detail": "This board has reached its 10-set limit. Delete a set to add a new one."}`.
+
+**Set object**
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | Read-only |
+| `uid` | string | Stable across renames, read-only |
+| `name` | string | 1–100 characters, unique per board |
+| `description` | string \| null | Optional, at most 120 characters; blank is stored as `null` |
+| `position` | integer | Read-only; change it with `reorder` |
+| `default_size` | `"collapsed"` \| `"summary"` \| `"expanded"` | How the block opens for a viewer with no saved choice. Default `"summary"` |
+| `scope` | `"all"` \| `"swimlanes"` | `"all"` shows the set on every card. Default `"all"` |
+| `swimlanes` | integer[] | Swimlane ids on this board the set applies to |
+| `field_ids` | integer[] | Card custom field ids on this board, returned in board field order |
+| `created_at` | datetime | Read-only |
+
+**Yes, but:**
+
+- **`swimlanes`:**
+    - Required (at least one) when `scope` is `"swimlanes"`; cleared when `scope` is `"all"`.
+    - A deleted swimlane drops out of every set.
+- **`field_ids`:**
+    - On write it **replaces** the membership: a listed field moves here from any other set, and a field left out returns to Other fields.
+    - Omit it to leave membership unchanged.
+
+### `GET /api/v1/boards/{id}/field-sets/`
+List the board's sets in position order. Any role with access to the board. Not paginated.
+
+**Ordering.** `?ordering=<field>` sorts the list; prefix `-` for descending (see [Ordering](index.md#ordering)).
+
+Accepted fields: `id`, `uid`, `name`, `description`, `position`, `default_size`, `scope`, `swimlanes`, `created_at`. Sorting by `swimlanes` repeats a field set once per swimlane it applies to; it is kept only for backward compatibility. Any other value is ignored and the default order applies.
+
+### `POST /api/v1/boards/{id}/field-sets/`
+Create a set, appended to the end. Requires board admin (a lower role gets `403`, checked
+before the body is validated). `400` for a duplicate name, an id in `field_ids` or
+`swimlanes` that is not on this board, `scope: "swimlanes"` with no lanes, or the set cap.
+
+### `GET`, `PATCH`, `PUT`, `DELETE /api/v1/boards/{id}/field-sets/{set_id}/`
+Read any role; write board admin. A set id from another board is a `404`.
+
+**Delete**
+ungroups the set's fields; it never deletes a field or a value. *(1.3+, #3244)* On a
+child board, deleting a set a `set_complete` requirement names sends one
+`card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
+Children Move dialog's rules line shows the changed requirement count. A rename sends
+none: the line never shows a set's name.
+
+### `POST /api/v1/boards/{id}/field-sets/reorder/`
+Requires board admin. **Request** `{ "order": [3, 1, 2] }`.
+
+Ids on another board are ignored;
+sets not listed keep their relative order after the listed ones. **Response** the full list.
+
+Since 1.3 (#2863), every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
+`1.5`, `true` and `1e999`.
+
+### `POST /api/v1/boards/{id}/field-sets/copy/`
+A one-time copy of a set from another board, with no link between the two. Requires board
+admin on this board and read access (any role) to the source board; a source board you
+cannot read is a `404`, as is a `source_set` that is not on `source_board`.
+
+**Request** `{ "source_board": 7, "source_set": 12, "name": "MEDDIC" }` (`name` optional,
+defaults to the source set's name; a name already used here becomes "{name} (copy)").
+
+Each source field, in order, either reuses this board's field of the same name and type
+when that field is in no set, or is created. A created field whose name is taken here is
+named "{name} (copied)".
+
+Copied fields carry the type, choices, colors, number format,
+thresholds, help text and dimension settings, never `show_on_card` and never values. The
+copy carries the set's `description` and `default_size`; `scope` is always `"all"`, because
+swimlanes are per board.
+
+`400` when the created fields would pass the 30-field cap ("Copying
+adds {k} fields; this board has room for {r}. ...") or the set cap. **Response** `201` with
+the new set.
+
+### Export and import
+The JSON export carries `field_sets`, each with `name`, `description`, `position`,
+`default_size`, `scope`, `fields` (custom field names) and `swimlanes` (swimlane names).
+`schema_version` stays `2`; an older importer ignores the key.
+
+Import validates the list as
+the API does (cap, names, one set per field) and returns `400` naming the bad entry. A
+lane-scoped set whose lane list is empty (its last swimlane was deleted) stays
+`scope: "swimlanes"` with no lanes, so a round-trip does not change where it shows.
+
+**Entry requirements (since 1.3).** Each column in the JSON export also carries
+`entry_enforcement` (`null`, `"warn"`, `"block"` or `"hard"`) and `entry_requirements`, an
+array in position order of `{field, field_set, operator, operand}`.
+
+A requirement names its target by custom field name (`field`) or field set name
+(`field_set`), never both, so the file carries no ids. `operand` is a decimal string, or
+`null` for the operators that take none.
+
+The top level gains `allow_assignee_override` (the board's "let a card's assignee move
+it anyway" switch). All three keys are additive: `schema_version` stays `2`, an older
+importer ignores them, and a file without them imports with enforcement off and the switch
+off.
+
+**Staleness (since 1.3).** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`).
+
+**On import:**
+
+- The board threshold is validated like the column field above (whole days, 1 to 36500) but is optional (`null` counts as absent and gets the default).
+- Its `0` message is the board's own, `Use 1 day or more.`, without the `Never goes stale` advice, because a board has no such control; its other messages match the column's.
+- An integer `0` is the exception: it is kept as `0`, so a board exported with a stored pre-1.3 `0` always re-imports.
+- `stale_warning_pct` must be a whole number from 0 to 100. A column's `staleness_threshold_days` may also be `null`, and `never_stale` must be `true` or `false`.
+- A bad value is a `400` naming the item.
+
+On import, a malformed entry (an unknown `operator`, both or neither target, an operand the
+operator ignores or lacks, more than 10 entries, an unknown mode, a non-boolean switch) is a
+`400` naming the column.
+
+A `field` or `field_set` that matches nothing in the same file is
+skipped, and `import_summary.warnings` lists each skip (the key is present only when
+something was skipped). A column left with no requirement imports with `entry_enforcement`
+`null`.
+
+Imports are exempt from enforcement, so a card that sits past an unmet Block column
+imports where it was. The override log (`CardOverride`) is not exported or imported.
+
+---

@@ -54,7 +54,7 @@ No setting changes these. Each value was read from the code on `main` when this 
 **Yes, but:**
 
 - **Scope:** the table covers caps a user or operator can hit. It is not every internal bound in the code.
-- **Imports:** import caps are listed in [Export and import](../features/export-import.md#import), the [import API reference](../api/boards.md#post-apiv1boardsimport) and [Trello import](../features/trello-import.md#limits). The file size cap is under [Limits](limits.md#import-limits). Numbers are not repeated here, so they cannot drift.
+- **Imports:** import caps are listed in [Export and import](../features/export-import.md#import), the [import API reference](../api/board-import.md#post-apiv1boardsimport) and [Trello import](../features/trello-import.md#limits). The file size cap is under [Limits](limits.md#import-limits). Numbers are not repeated here, so they cannot drift.
 - **Rate limits** are per client and fixed by default; see [Rate limiting](../architecture/deployment.md#rate-limiting).
 - **Board size has no hard cap.** Nothing in the code stops a board at some card count; what happens as it grows is under [What has been tested](#what-has-been-tested).
 

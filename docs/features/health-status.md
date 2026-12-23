@@ -224,9 +224,9 @@ Boards and groups carry these fields:
 
 - **`health_status_source`:** `changed_by` and `note` are filled only on a single-board read for a caller with full access to that group, and are `null` in lists, the dashboard, `board.updated` events, MCP and exports; 1.3+.
 
-Boards and groups also have `POST .../health-status/` / `GET .../health-history/` endpoints for setting, confirming and reading the history. Values are `on_track`, `at_risk` and `off_track`. See the [Boards API](../api/boards.md#get-apiv1boardsid) and the [Groups API](../api/groups.md#get-apiv1groupsid).
+Boards and groups also have `POST .../health-status/` / `GET .../health-history/` endpoints for setting, confirming and reading the history. Values are `on_track`, `at_risk` and `off_track`. See the [Boards API](../api/board-crud.md#get-apiv1boardsid) and the [Groups API](../api/groups.md#get-apiv1groupsid).
 
-Swimlanes carry `health_status` (the lane's pin: its manual status, or `null`). Board admins write it with `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`; see the [Swimlanes API](../api/boards.md#swimlanes).
+Swimlanes carry `health_status` (the lane's pin: its manual status, or `null`). Board admins write it with `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`; see the [Swimlanes API](../api/board-swimlanes.md#swimlanes).
 
 From 1.3:
 

@@ -124,9 +124,9 @@ Not every error has a `code`; each endpoint's page documents its error bodies. V
 
 This covers:
 
-- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter)
+- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
 - `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`:
-    - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter) (*added in 1.3*)
+    - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter) (*added in 1.3*)
     - `period` on `throughput` and `overview`
     - `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*)
     - `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
@@ -331,8 +331,8 @@ A page of the web app loaded during the outage keeps retrying until the cache an
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 The Analytics endpoints (`summary`, `analytics` and every `metrics/*` except
-[`metrics/parents`](boards.md#get-apiv1boardsidmetricsparents), see
-[Boards](boards.md#flow-metrics)) are admitted through an operator-configurable
+[`metrics/parents`](board-flow-metrics.md#get-apiv1boardsidmetricsparents), see
+[Boards](board-flow-metrics.md#flow-metrics)) are admitted through an operator-configurable
 concurrency limit and size limit ([Analytics limits](../administration/limits.md#analytics-limits)).
 These codes and settings follow the 1.0+ compatibility rules.
 

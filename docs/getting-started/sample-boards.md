@@ -99,7 +99,7 @@ That covers due dates, date custom fields, card creation, comments (including wh
 
     A day after today is refused, so imported history never lands after the import. The dialog sends the day only when you change it; otherwise the server uses today (UTC).
 
-**From the API,** the same choices are the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/boards.md#date-shifting).
+**From the API,** the same choices are the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/board-import.md#date-shifting).
 
 !!! tip "Who did what"
     The samples name placeholder users from `demo1` to `demo3` as assignees and as the people behind each move and history entry.
