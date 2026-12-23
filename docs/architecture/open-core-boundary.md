@@ -578,7 +578,7 @@ The feature doc's ["Upgrade path to enterprise"](../features/mcp-server.md#upgra
     - By default the queryset holds movements of live cards only (`card` is never `None`).
     - Since 1.3 a backend that sets `accepts_deleted_cards = True` on the callable also receives the retained history of hard-deleted cards, with `card=None` and the identity in `card_uid` / `card_title`; a backend without the attribute is unaffected.
 - **`ANALYTICS_EXTENSIONS` list:**
-    - Consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`). Payload contract (additive-only): [`docs/api/boards.md`](../api/board-analytics.md#extension-panel-payload).
+    - Consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`). Payload contract (additive-only): [`docs/api/board-analytics.md`](../api/board-analytics.md#extension-panel-payload).
     - Each callable declares `min_role` (`viewer` / `collaborator` / `member` / `admin` / `site_admin`). OSS filters on the caller's board role through `boards.permissions.analytics_extensions_for_role` before calling any panel.
     - An unset or invalid `min_role` means `admin` (fail closed, changed in 1.2).
     - The callable signature `(board, request) -> dict` is unchanged.

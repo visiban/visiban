@@ -2,7 +2,7 @@
 
 Define computed values on a board and read their results.
 
-**Why it matters:** a computed value is worked out by the server, so every reader sees the same number.
+**Why it matters:** the server works out each computed value, so clients read the numbers instead of calculating them.
 
 ## Computed values (since 1.3)
 

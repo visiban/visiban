@@ -2,7 +2,7 @@
 
 Create, change, reorder and delete columns, and set their entry requirements and weight limits.
 
-**Why it matters:** column rules decide which card moves are allowed.
+**Why it matters:** some column rules can refuse a card move, and others only advise.
 
 ## Columns
 

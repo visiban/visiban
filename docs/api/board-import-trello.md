@@ -2,7 +2,7 @@
 
 Create a board from a Trello export.
 
-**Why it matters:** member matching decides who your imported cards are assigned to.
+**Why it matters:** imported cards are assigned to matched members only when you turn `add_matched_members` on.
 
 ## `POST /api/v1/boards/import/trello/`
 

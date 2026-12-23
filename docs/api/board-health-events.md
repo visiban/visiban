@@ -2,7 +2,7 @@
 
 Read a board's change feed and settings history, and set or recompute its health.
 
-**Why it matters:** a client that polls these can stay current without reloading the whole board.
+**Why it matters:** the change feed lets a client catch up after a dropped connection without fetching the whole board again, until its cursor expires.
 
 ## `GET /api/v1/boards/{id}/events/`
 Board change feed: committed board mutations in ascending `id` order, so a consumer can resume after a dropped WebSocket instead of re-fetching `/full/`. Added in 1.2.

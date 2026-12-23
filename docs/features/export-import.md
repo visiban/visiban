@@ -97,7 +97,7 @@ An export over a limit is refused, so every file you get can be imported. A grou
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. CSV carries none. Field details: [Boards API](../api/board-export.md#export-import).
+A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. CSV carries none. Field details: [Boards API](../api/board-export-json.md#get-apiv1boardsidexportformatjson).
 
 - Summary widgets (computed values grouped by swimlane, column or a dropdown field's choices) are carried too, with the dropdown field by name. A widget whose dropdown field is not in the file, or is not a dropdown there, is skipped and the import notice says so.
 - A file from before widgets existed imports its values as swimlane values.
@@ -116,7 +116,7 @@ A JSON export also carries these board settings, and a JSON import (and so a dup
 - each swimlane's default team
 - the staleness settings (1.3+): the board's **Stale after** days and its heatmap warning percentage, and each column's own staleness days and **Never stale** switch
 
-Columns and fields are matched by name. CSV carries no board settings. Field details: [Boards API](../api/boards.md).
+Columns and fields are matched by name. CSV carries no board settings. Field details: [Boards API](../api/board-export-json.md#get-apiv1boardsidexportformatjson).
 
 **What doesn't come across as is:**
 
@@ -197,7 +197,7 @@ CSV column headers are matched ignoring case, and `due_date` works as well as `D
 
     The original boards are untouched, because import always creates a new board.
 
-    To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/board-export.md#export-import).
+    To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/board-export-json.md#get-apiv1boardsidexportformatjson).
 
 **Import with files** <span class="vb-version" title="Added in 1.3">1.3+</span>: choose the `.zip` of an [export with files](#export-with-files). Each file is checked like an upload (type, size, the card's and site's storage limits) before anything is stored.
 

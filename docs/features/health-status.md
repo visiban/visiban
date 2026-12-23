@@ -233,4 +233,4 @@ From 1.3:
 - Swimlanes also carry the read-only `effective_health_status` (the pin, else the calculated value), `health_status_origin` (`manual`, `computed` or `null`), `computed_health_status`, `health_computed_at` and `health_computed_counts`.
 - Boards add `health_auto_enabled` and `health_off_track_cards` (writable), the same computed fields, and `health_status_origin` (`manual`, `computed`, `inherited` or `null`).
 
-`POST /api/v1/boards/{id}/health-recompute/` runs the calculation now; see the [Boards API](../api/boards.md).
+`POST /api/v1/boards/{id}/health-recompute/` runs the calculation now; see the [Boards API](../api/board-health-events.md#post-apiv1boardsidhealth-recompute).

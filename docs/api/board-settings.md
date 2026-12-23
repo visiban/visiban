@@ -2,7 +2,7 @@
 
 Update a board's settings, move it to a group, or delete it.
 
-**Why it matters:** most settings here change behavior for everyone on the board, and each has its own minimum role.
+**Why it matters:** most settings here change behavior for everyone on the board, and updating, moving and deleting need different roles.
 
 ## `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
 Update board fields. `PUT` and `PATCH` are both accepted, and every field is optional in either.

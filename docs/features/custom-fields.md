@@ -250,7 +250,7 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 - **Field definitions:** [Custom fields API](../api/board-custom-fields.md#custom-fields-since-12)
 - **Card values** (`custom_field_values`): [Cards API](../api/cards.md)
 - **Real-time updates:** [custom field events](../api/websockets.md#custom-field-events-since-12)
-- **Export and import:** [Export & Import API](../api/board-export.md#export-import)
+- **Export and import:** [Export & Import API](../api/board-export.md#export-import), [JSON and ZIP export](../api/board-export-json.md#get-apiv1boardsidexportformatjson), [import](../api/board-import.md#post-apiv1boardsimport)
 - **Swimlane fields and field sets:** [their API links](swimlane-fields.md#api-and-real-time-events)
 
 ## Limitations in this release

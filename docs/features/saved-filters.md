@@ -46,7 +46,7 @@ Saving or deleting a filter syncs your other open tabs on the same board over We
 | `POST` | `/api/v1/boards/{id}/saved-filters/` | Save a new filter preset |
 | `DELETE` | `/api/v1/boards/{id}/saved-filters/{filter_id}/` | Delete a saved filter |
 
-See [`docs/api/boards.md`](../api/board-saved-filters.md#saved-filters) for the full `state_json` shape and request/response fields.
+See [`docs/api/board-saved-filters.md`](../api/board-saved-filters.md#saved-filters) for the full `state_json` shape and request/response fields.
 
 ## Schema versioning
 

@@ -2,7 +2,7 @@
 
 Download a whole board as JSON, or as a ZIP with its files.
 
-**Why it matters:** these are the formats you can import again, so check what each one carries.
+**Why it matters:** JSON and ZIP carry far more than CSV when you import again, so check what each one carries.
 
 ## `GET /api/v1/boards/{id}/export/?format=json`
 Export the board as JSON (`application/json`). Same permissions as the CSV variant: board membership and the `export_min_role` threshold. Owners and site admins always bypass.
@@ -33,7 +33,7 @@ Since 1.3 the payload also carries these keys, after the staleness keys:
 - `card_density` (`comfortable`, `standard` or `dense`);
 - `show_wip_at_limit` and `show_row_chip_field_names`, then `always_show_column_rules` (since 1.3).
 
-The staleness keys are `staleness_threshold_days` (1 to 36500 with a stored `0` kept) and `stale_warning_pct` (0 to 100); see the Staleness paragraph under [Export and import](board-custom-fields.md#export-and-import). The additions are additive: `schema_version` stays `2`.
+The staleness keys are `staleness_threshold_days` (1 to 36500 with a stored `0` kept) and `stale_warning_pct` (0 to 100); see the Staleness paragraph under [Export and import](board-custom-fields.md#export-and-import). That section also covers what the export carries for entry requirements, `allow_assignee_override` and column staleness. The additions are additive: `schema_version` stays `2`.
 
 Import restores them, validated as the board `PATCH` validates them: a value out of range or of the wrong type fails the import with `400` naming the key, and an absent or `null` key keeps the default, which is how an earlier export imports. `export_min_role` is never exported, and an import ignores it if a file carries it: the imported board starts at the default. See [What a JSON backup carries](../features/export-import.md#what-a-json-backup-carries).
 
@@ -250,7 +250,7 @@ Since 1.3 (#1102, #1921), the export carries [gated stages](cards.md#gated-stage
 
 On import, `gates_passed` is restored whatever the `history` option. `gate_transitions` are restored only with `history` on, attributed to the importing user with the file's `actor` kept in `imported_from_username`; an unknown `kind` is skipped and an unknown `cause` becomes `import`. A transition is re-linked to its movement through `movement_index`; a `null`, absent or out-of-range index leaves the link empty, because the file has no other safe key.
 
-Since 1.3, each card also carries `next_action`, its typed [Next action](cards.md#cards) (`""` when none). Additive: `schema_version` stays `2`, an older file without the key imports as `""`, and a value longer than 200 characters, `null`, a list, or an object is a `400` (a number or `true`/`false` is stored as its text, like the other text values under "Malformed values in a JSON file" below).
+Since 1.3, each card also carries `next_action`, its typed [Next action](cards.md#cards) (`""` when none). Additive: `schema_version` stays `2`, an older file without the key imports as `""`, and a value longer than 200 characters, `null`, a list, or an object is a `400` (a number or `true`/`false` is stored as its text, like the other text values under "Malformed values in a JSON file" on [Import boards](board-import.md#post-apiv1boardsimport)).
 
 Surrounding whitespace is trimmed on import. A `next_action_change` activity travels in `activities` like any other.
 

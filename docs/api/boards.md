@@ -84,7 +84,7 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 <a id="get-apiv1boardsidexport-history"></a>
 <a id="post-apiv1boardsidpreview"></a>
 <a id="get-apiv1boardsidpreview-history"></a>
-[Export boards over the API](board-export.md): [export a board](board-export.md#export-import) as CSV, and read export history and previews.
+[Export boards over the API](board-export.md): [export a board](board-export.md#export-import) as CSV, read export history, and use Preview as a member.
 
 <a id="get-apiv1boardsidexportformatjson"></a>
 <a id="get-apiv1boardsidexportformatzip"></a>

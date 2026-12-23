@@ -593,7 +593,7 @@ off.
 
 **On import:**
 
-- The board threshold is validated like the column field above (whole days, 1 to 36500) but is optional (`null` counts as absent and gets the default).
+- The board threshold is validated like the [column field](board-columns.md#column-staleness-since-13) (whole days, 1 to 36500) but is optional (`null` counts as absent and gets the default).
 - Its `0` message is the board's own, `Use 1 day or more.`, without the `Never goes stale` advice, because a board has no such control; its other messages match the column's.
 - An integer `0` is the exception: it is kept as `0`, so a board exported with a stored pre-1.3 `0` always re-imports.
 - `stale_warning_pct` must be a whole number from 0 to 100. A column's `staleness_threshold_days` may also be `null`, and `never_stale` must be `true` or `false`.

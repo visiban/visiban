@@ -2,7 +2,7 @@
 
 Read cycle time, throughput, cumulative flow, work in progress age and the other flow metrics.
 
-**Why it matters:** every metric shares the same filters and limits, so learn them once before charting.
+**Why it matters:** the metrics share most filters, with exceptions, so check them before charting.
 
 ## Flow metrics
 

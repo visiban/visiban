@@ -1,6 +1,6 @@
 # Export boards over the API
 
-Download a board as CSV, read the export history, and manage its preview image.
+Download a board as CSV, read the export history, and preview how the board renders for a member.
 
 **Why it matters:** an export carries board data out of the instance, so check who may run it.
 

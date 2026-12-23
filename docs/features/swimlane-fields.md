@@ -154,7 +154,7 @@ Field sets travel with JSON export and import.
 - **Swimlane values** (`custom_field_values`): [Swimlanes API](../api/board-swimlanes.md#swimlanes)
 - **Swimlane field events:** [WebSockets](../api/websockets.md#swimlane-field-events-since-12)
 - **Field sets:** [Field sets API](../api/board-custom-fields.md#field-sets-since-13) and [field set events](../api/websockets.md#field-set-events-since-13)
-- **Export and import:** [Export & Import API](../api/board-export.md#export-import)
+- **Export and import:** [Export & Import API](../api/board-export.md#export-import), [JSON and ZIP export](../api/board-export-json.md#get-apiv1boardsidexportformatjson), [import](../api/board-import.md#post-apiv1boardsimport)
 
 ## Where lane fields show on the board
 
