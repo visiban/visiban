@@ -489,7 +489,7 @@ Pick a retention window longer than the longest outage a consumer should survive
 - On `410 cursor_expired`, keeps the `410`'s `next_cursor`, fetches `/full/`, and yields a `Resync` carrying the snapshot and that cursor. The stored cursor moves to it only after your handler returns for the `Resync`, then the feed resumes from it. An event written around the re-sync can arrive both in the snapshot and on the resumed feed, so apply events idempotently.
 - Passes redacted rows, unknown event types and unknown fields through untouched; it never raises on them.
 - Backs off on `429`, `5xx` and network errors (honoring `Retry-After`, capped), and polls on a configurable interval. Without a poll interval it returns once caught up.
-- Authenticates with a [scoped personal access token](authentication.md) only (`read` is enough: the clients issue only `GET`s).
+- Authenticates with a [scoped personal access token](auth-tokens.md#scopes) only (`read` is enough: the clients issue only `GET`s).
 
     It sends requests only to the host in the base URL you configured: a `resync_url` is reduced to its path and redirects are never followed. It refuses plain `http://` to a non-loopback host unless you opt in.
 

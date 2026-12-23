@@ -33,7 +33,7 @@ Every password must be at least **12 characters** long and pass Django's standar
 - the Django admin
 - the interactive `createsuperuser` / `changepassword` management commands (`createsuperuser` still offers its own "bypass validation" prompt)
 
-Creating an account with `createsuperuser` and a password, or through the admin users API, is recorded in the [admin action log](../api/admin.md).
+Creating an account with `createsuperuser` and a password, or through the admin users API, is recorded in the [admin action log](../api/admin-action-log.md#action-log).
 
 **Yes, but:** the policy is checked only when a password is set. Accounts created before 1.2, when some of these paths accepted 8 characters, keep working and are asked for a 12-character password the next time they change it.
 

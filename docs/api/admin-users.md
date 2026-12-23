@@ -363,7 +363,7 @@ email address is not included.
 > **Added in 1.3** (#3045)
 
 Revoke one listed legacy token, whoever owns it. This is the same revocation the owner gets from
-[`DELETE /api/v1/auth/tokens/{id}/`](authentication.md): the token is deleted, so the next request
+[`DELETE /api/v1/auth/tokens/{id}/`](auth-tokens.md#delete-apiv1authtokensid): the token is deleted, so the next request
 with it gets `401`, and a WebSocket opened with it closes at its next credential re-check. The
 owner's other tokens are not touched, and the owner is not notified.
 

@@ -1,10 +1,10 @@
-# Action log
+# Read the admin action log
 
 <a id="action-log"></a>
 
-> **Added in 1.2**
-
 Read the audit trail of instance-wide admin actions.
+
+> **Added in 1.2**
 
 **Why it matters:** it shows who held admin rights and what they changed.
 

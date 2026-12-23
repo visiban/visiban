@@ -2,7 +2,7 @@
 
 Create and revoke site invite links, and audit the invites on every board.
 
-**Why it matters:** an unused invite can still let someone in until it is revoked.
+**Why it matters:** an unused invite can still let someone in until it expires or is revoked.
 
 ---
 
@@ -10,7 +10,7 @@ Create and revoke site invite links, and audit the invites on every board.
 
 List, create, and revoke the site invite links used in `invite_only` registration mode.
 
-**Why it matters:** a link lets someone register while the instance is otherwise closed.
+**Why it matters:** a link lets someone register when registration is invite-only.
 
 Invite links allow new users to self-register when the instance is in `invite_only` mode. Each link contains a single-use or multi-use token that is validated during registration.
 

@@ -100,7 +100,7 @@ Store the `key` value — this is your API token.
         - the per-IP rate (10 failed attempts / min from that IP, across ANY accounts)
     - Both return the same message, so the response does not say which (see [Rate limiting](../architecture/deployment.md#rate-limiting)).
     - While either is active the correct password is refused too, even for an account that never failed but shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate.
-    - The **per-account** lockout has two early-recovery paths: a successful password reset clears it, or a site admin clears it via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin.md)).
+    - The **per-account** lockout has two early-recovery paths: a successful password reset clears it, or a site admin clears it via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin-users.md#post-apiv1adminusersidclear-lockout)).
     - The **per-IP** rate has no early recovery and none is planned. It is shared across every account attempted from that IP, so clearing it on demand for one account would clear it for all and undermine the protection.
 - **`429 Too Many Requests`:** this is a separate DRF throttle, independent of the two `login_failed` lockouts above.
 
@@ -247,7 +247,7 @@ The browser SPA uses cookie-based sessions with CSRF protection: every mutating 
 <a id="legacy-tokens"></a>
 <a id="scopes-never-widen-access"></a>
 
-- [Access tokens](auth-tokens.md): create a Personal Access Token or WebSocket ticket, set the token lifetime policy and limit a token with scopes.
+- [Access tokens](auth-tokens.md): create a Personal Access Token or WebSocket ticket, read the token lifetime policy and limit a token with scopes.
 
 <a id="oauth-providers"></a>
 <a id="get-apiv1authproviders"></a>

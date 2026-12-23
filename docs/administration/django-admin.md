@@ -28,7 +28,7 @@ The account created by `ensure_site_admin` starts with `must_change_password` se
 ## Passwords
 
 - **Your own password:** the admin's **Change password** link opens the web app, where you change it like any other user.
-- **Another user's password** (the user's **Password** form at `/admin/accounts/user/<id>/password/`): saving a new password, or disabling password sign-in, deletes that user's Personal Access Tokens and API token and ends their sessions. If a new password was set, the user must change it the next time they sign in. The action is recorded in the [admin action log](../api/admin.md) with who made the change and which account it applied to; the password itself is never recorded.
+- **Another user's password** (the user's **Password** form at `/admin/accounts/user/<id>/password/`): saving a new password, or disabling password sign-in, deletes that user's Personal Access Tokens and API token and ends their sessions. If a new password was set, the user must change it the next time they sign in. The action is recorded in the [admin action log](../api/admin-action-log.md#action-log) with who made the change and which account it applied to; the password itself is never recorded.
 - **Passwords set from the command line:** `createsuperuser` (when a password is set), `ensure_site_admin` (the generated one-time password), `changepassword` and `provision_fuzz_token --set-random-password` write the same admin action log entry with source `cli` and no actor.
 
     The entry and the password change save together, so the password changes only if the entry saves.

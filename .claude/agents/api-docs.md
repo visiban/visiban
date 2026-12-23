@@ -16,7 +16,17 @@ You are ensuring the API documentation in `docs/api/` is up to date with code ch
 
 ```
 docs/api/
-├── authentication.md   — login, logout, token refresh, OAuth
+├── authentication.md   — index and setup: token auth, session auth, common errors
+├── auth-tokens.md      — Personal Access Tokens, WebSocket tickets, scopes
+├── auth-login.md       — OAuth providers, password reset and change, choose username
+├── auth-registration.md — site config, registration, email confirmation
+├── auth-profile.md     — user profile, pending email, notices, user search
+├── auth-connected-accounts.md — connected accounts: list, connect, reauth, disconnect
+├── admin.md            — index and setup for the site-admin API
+├── admin-settings.md   — site settings, email settings, maintenance mode
+├── admin-action-log.md — admin action log
+├── admin-users.md      — users, clear lockout, legacy tokens
+├── admin-invites.md    — site invite links, board invites
 ├── boards.md           — boards CRUD, full board fetch, members, share, export, export-history
 ├── cards.md            — cards CRUD, move, activities, movements, comments, checklists, attachments
 ├── groups.md           — groups CRUD, membership, subgroups, invite-links, board-defaults

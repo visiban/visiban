@@ -66,7 +66,7 @@ Don't rely on response headers to find deprecations: no endpoint sends a `Sunset
 
 | Request | Headers |
 |---|---|
-| Any REST request made with a legacy (pre-1.2, unscoped) personal access token | `Deprecation: @1793404800` and a `Link` with `rel="deprecation"` (see [Authentication](../api/authentication.md)) |
+| Any REST request made with a legacy (pre-1.2, unscoped) personal access token | `Deprecation: @1793404800` and a `Link` with `rel="deprecation"` (see [Authentication](../api/auth-tokens.md#legacy-tokens)) |
 | A successful `PATCH` to the `set_collapsed` swimlane alias | `Deprecation: true` and a `Link` with `rel="successor-version"` naming `set-collapsed` |
 
 For endpoints being retired, return `410 Gone` with a JSON body explaining what replaced it:

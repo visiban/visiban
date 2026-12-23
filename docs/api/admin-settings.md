@@ -12,6 +12,8 @@ Read and change the instance-wide settings.
 
 **Why it matters:** these values apply to every user, such as registration mode and whether uploads are allowed.
 
+**Permission:** site admin only; non-admin users receive `403 Forbidden`.
+
 ### `GET /api/v1/admin/settings/`
 Return the current instance-wide settings.
 

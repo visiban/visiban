@@ -16,7 +16,7 @@ Changes take effect within about 60 seconds, with no restart.
 **The big picture:** site-wide settings, the action log, email configuration, maintenance mode, users, invite
 links, and board invites — administrative endpoints, restricted to site admins.
 
-All endpoints below require **site admin** authentication; non-admin users receive `403 Forbidden`.
+All admin endpoints require **site admin** authentication; non-admin users receive `403 Forbidden`.
 
 See [Admin Panel](../administration/admin-panel.md) for the equivalent UI and [Site Admins](../administration/site-admins.md) for first-boot setup.
 

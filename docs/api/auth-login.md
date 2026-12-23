@@ -243,8 +243,7 @@ not accept the same body — but since 1.2 they enforce the same rules.
 - The current session is kept alive after the change (same as
   `/auth/change-password/`) — the caller is not logged out.
 - All of the user's Personal Access Tokens are revoked on success, same as
-  `/auth/change-password/` — see [Personal Access Tokens](auth-tokens.md#personal-access-tokens)
-  above.
+  `/auth/change-password/` — see [Personal Access Tokens](auth-tokens.md#personal-access-tokens).
 - The login API token is revoked on success, and a caller that authenticated
   with it receives a replacement in the optional `key` field, same as
   `/auth/change-password/` — see
@@ -307,7 +306,7 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request` (it return
 **Response** `200 OK` with the updated user object on success; `400 Bad Request` with `detail` on failure; `403 Forbidden` with `{"detail": "Changing the username is available from an interactive session only."}` when a token credential requests a different username; `429 Too Many Requests` when the per-user `choose_username` throttle (10 requests/minute, shared with a `username` or `email` change on [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme)) is exceeded.
 
 !!! note
-    This endpoint's response uses the base user serializer, not `CurrentUserSerializer` — it omits `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, and the other instance-config fields documented under [User profile](auth-profile.md#user-profile) below. Re-fetch `GET /api/v1/auth/me/` if you need those.
+    This endpoint's response uses the base user serializer, not `CurrentUserSerializer` — it omits `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, and the other instance-config fields documented under [User profile](auth-profile.md#user-profile). Re-fetch `GET /api/v1/auth/me/` if you need those.
 
 **Error body** — the `403` response when `must_change_username` blocks a
 normal endpoint is `{"detail": "You must choose a new username before continuing."}`

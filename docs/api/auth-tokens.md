@@ -322,7 +322,7 @@ The rule applies per operation:
 | Changing the account email | Only when the request changes the address (sending the stored value back unchanged is accepted) |
 | Changing the username | Only when the request changes it (1.2) |
 
-See their endpoint sections. Use the browser session for these.
+See [Connected accounts](auth-connected-accounts.md), [Change password](auth-login.md#change-password) and [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme). Use the browser session for these.
 
 ### Legacy tokens
 

@@ -181,4 +181,4 @@ Revoked tokens are deleted immediately. Requests using them get `401 Unauthorize
 
 ## Full API reference
 
-For endpoint paths, request/response shapes, and error codes, see [API Authentication](../api/authentication.md).
+For endpoint paths, request/response shapes, and error codes, see [API Authentication](../api/auth-tokens.md#personal-access-tokens).
