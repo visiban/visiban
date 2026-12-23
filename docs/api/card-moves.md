@@ -1,6 +1,6 @@
 # Move and block cards
 
-Move a card between columns and swimlanes, mark it blocked, and plan its dimension values.
+Move a card between columns and swimlanes, mark it blocked, and set a plan (owner, next action, target date) for each of its dimensions.
 
 **Why it matters:** these calls record where work moved and why it stopped, which the board history and analytics read.
 
@@ -29,6 +29,8 @@ Members get `400` with `{"detail": "Request body must be a JSON object."}` for s
 | `swimlane_id` | | ID of the destination swimlane (must belong to this board). *Optional since 1.3* |
 | `position` | | Target position within the destination cell (0-based, default: `0`) |
 | `version` | | Optimistic concurrency token |
+
+On a gated stage, the move also accepts `gates_passed`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
 
 **Yes, but:**
 

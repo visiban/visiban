@@ -261,7 +261,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 
 The standard list endpoints accept `?ordering=<field>`, with a leading `-` for descending: `GET /api/v1/boards/` and `/groups/`, and the lists under `/api/v1/boards/{id}/` for `columns`, `swimlanes`, `labels`, `custom-fields`, `field-sets` and `swimlane-custom-fields`.
 
-- Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [Cards](card-crud.md).
+- Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [board cards](card-crud.md#get-apiv1boardsboard_idcards) and [cross-board cards](card-query.md#get-apiv1cards).
 - A value that is not listed (or not a field) is ignored, not an error, and the endpoint's default order applies.
 - Several fields can be comma-separated (`?ordering=color,-name`).
 

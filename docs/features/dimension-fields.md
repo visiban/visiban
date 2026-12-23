@@ -29,7 +29,7 @@ You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-an
 
 ### When a value last changed
 
-Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/card-crud.md#cards)); re-saving the same value doesn't count. A cleared dimension ages from when the card entered its column.
+Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/card-crud.md#get-apiv1boardsboard_idcardsid)); re-saving the same value doesn't count. A cleared dimension ages from when the card entered its column.
 
 - Values set before 1.3 take the time from card history where it has the change, and otherwise read as unknown.
 - Values written by CSV import or the seed and demo commands record no time and read as unknown.

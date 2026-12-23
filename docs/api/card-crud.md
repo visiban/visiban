@@ -2,7 +2,7 @@
 
 List, create, read, update, delete, and archive the cards on a board.
 
-**Why it matters:** every other card call starts from the card record these calls return.
+**Why it matters:** most other card calls need the card ID that these calls return.
 
 ## Cards
 

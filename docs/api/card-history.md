@@ -111,7 +111,7 @@ Stays come from the same history replay as the board's [flow metrics](../feature
     - An archived card's last stay ends when it was archived; time in the archive belongs to no segment.
 - **`segments[].measured`:** do not compute a duration from a stay that is `false`.
 - **`segments[].restored`:** a lane split keeps it on the first part only.
-- **`blocked_spans[].started_at`:** the reasons are in `blocks/`.
+- **`blocked_spans[].started_at`:** the reasons are in [`blocks/`](card-moves.md#get-apiv1boardsboard_idcardsidblocks).
 - **`blocked_spans[].ended_at`:** on an archived card an open block ends at the archive.
 
 A card with no recorded moves has one segment, from its `created_at`. Two segments in the same column, where one's `left_at` equals the next one's `entered_at` and the swimlane differs, are a lane change, not a return. In the same swimlane with `restored` `false`, they are a return: the card left the column without a movement record and was moved back.
