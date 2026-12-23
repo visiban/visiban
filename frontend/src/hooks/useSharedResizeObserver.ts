@@ -8,13 +8,13 @@ import { useLayoutEffect, useRef } from "react";
 type Callback = (width: number) => void;
 
 let observer: ResizeObserver | null = null;
-const callbacks = new WeakMap<Element, Callback>();
+let callbacks = new WeakMap<Element, Set<Callback>>();
 
 function sharedObserver(): ResizeObserver | null {
   if (observer) return observer;
   if (typeof ResizeObserver === "undefined") return null;
   observer = new ResizeObserver((entries) => {
-    for (const entry of entries) callbacks.get(entry.target)?.(entry.contentRect.width);
+    for (const entry of entries) callbacks.get(entry.target)?.forEach((cb) => cb(entry.contentRect.width));
   });
   return observer;
 }
@@ -23,6 +23,26 @@ function sharedObserver(): ResizeObserver | null {
 export function resetSharedResizeObserverForTests(): void {
   observer?.disconnect();
   observer = null;
+  callbacks = new WeakMap();
+}
+
+/**
+ * Adds `cb` to the element's subscribers; returns the unsubscribe. One element can have several (#3329: the Dense
+ * row's width and its drop plan), and all run in one delivery, so React batches their updates into one commit.
+ */
+export function subscribeResize(el: Element, cb: Callback): () => void {
+  const ro = sharedObserver();
+  if (!ro) return () => {};
+  const set = callbacks.get(el) ?? new Set<Callback>();
+  callbacks.set(el, set);
+  set.add(cb);
+  if (set.size === 1) ro.observe(el);
+  return () => {
+    set.delete(cb);
+    if (set.size > 0 || callbacks.get(el) !== set) return;
+    callbacks.delete(el);
+    ro.unobserve(el);
+  };
 }
 
 /**
@@ -35,18 +55,12 @@ export function useSharedResizeObserver(ref: React.RefObject<HTMLElement | null>
   cb.current = onResize;
   useLayoutEffect(() => {
     const el = ref.current;
-    const ro = enabled && el ? sharedObserver() : null;
-    if (!el || !ro) return;
+    if (!enabled || !el) return;
     let last: number | null = el.clientWidth;
-    callbacks.set(el, (w) => {
+    return subscribeResize(el, (w) => {
       if (last !== null && Math.round(w) === Math.round(last)) { last = null; return; }
       last = null;
       cb.current(w);
     });
-    ro.observe(el);
-    return () => {
-      ro.unobserve(el);
-      callbacks.delete(el);
-    };
   }, [ref, enabled]);
 }
