@@ -299,7 +299,7 @@ describe('BoardView — stale pill wiring (#3056)', () => {
     renderBoard({})
     await user.click(screen.getAllByTestId('column-stale-pill')[0])
     await user.click(screen.getByRole('button', { name: 'Edit all columns' }))
-    expect(screen.getByTestId('settings-modal')).toHaveAttribute('data-initial-tab', 'rules')
+    expect((await screen.findByTestId('settings-modal'))).toHaveAttribute('data-initial-tab', 'rules')
   })
 
   // #3174: the count is the server's `is_stale`, not the client's clock.
