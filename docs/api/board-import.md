@@ -428,10 +428,12 @@ import, `[]` when nothing was dropped). It holds at most 20 entries followed by 
 `…and N more` entry. A JSON import returns the key only when something was skipped or dropped (for example an entry requirement or a computed value), or when an [import with files](#import-with-files-since-13) added a file as an ordinary attachment because it could not be shown inline, with the same cap.
 
 ```json
-"import_summary": {
-  "options_applied": { "...": "..." },
-  "skipped": { "...": "..." },
-  "warnings": ["Swimlane 'East' field 'Owner' has conflicting values; kept 'Avery'."]
+{
+  "import_summary": {
+    "options_applied": { "...": "..." },
+    "skipped": { "...": "..." },
+    "warnings": ["Swimlane 'East' field 'Owner' has conflicting values; kept 'Avery'."]
+  }
 }
 ```
 

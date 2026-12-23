@@ -65,7 +65,7 @@ Token-authenticated clients â€” native, CLI, or a front end on another origin â€
 All messages from the server use the following shape:
 
 ```json
-{ "event": "<event_type>", "data": { ... }, "event_id": 84213 }
+{ "event": "<event_type>", "data": {}, "event_id": 84213 }
 ```
 
 `data` holds the serialized resource (card, column, swimlane, etc.) for the event. `event_id` (since 1.2) is the frame's id in the [change feed](events.md): use it to order and de-duplicate frames, never as a resume point: frames can arrive out of `event_id` order. Resume only from a feed cursor (see [How the two surfaces fit together](events.md#how-the-two-surfaces-fit-together)).
@@ -202,7 +202,7 @@ Most list endpoints return the **standard paginated envelope**. A client must re
   "count": 123,
   "offset": 0,
   "page_size": 50,
-  "results": [ ... ]
+  "results": []
 }
 ```
 

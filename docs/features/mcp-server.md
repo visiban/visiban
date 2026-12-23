@@ -200,7 +200,7 @@ The Inspector should list the server and its tools/resources exactly as describe
 
 ## Upgrade path to enterprise
 
-The tools, resources, and Bearer-token authentication above are the full OSS (Phase 1) surface. [Visiban Enterprise](https://visiban.com/enterprise) is planned to add:
+The tools, resources, and Bearer-token authentication above are the full OSS surface. [Visiban Enterprise](https://visiban.com/enterprise) is planned to add:
 
 - OAuth 2.1, so connecting a client no longer means managing a long-lived Bearer token by hand
 - prompt templates
