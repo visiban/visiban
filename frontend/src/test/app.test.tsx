@@ -364,6 +364,50 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'Page not found' })).not.toBeInTheDocument()
   })
 
+  describe('a board link opened signed out survives sign-in (#3341)', () => {
+    function LocationProbe() {
+      const loc = useLocation()
+      return <span data-testid="location">{loc.pathname + loc.search}</span>
+    }
+    function loginFrom(path: string, user: User) {
+      const authState: { user: User | null } = { user: null }
+      const updateUser = vi.fn((u: User) => { authState.user = u })
+      mockLoginUser = user
+      mockUseAuth.mockImplementation(() => ({ user: authState.user, loading: false, logout: vi.fn(), updateUser }))
+      const { rerender } = render(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+      act(() => { screen.getByText('complete-login').click() })
+      rerender(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+    }
+    afterEach(() => sessionStorage.clear())
+
+    it('returns to the link, query included, even when the user has a default board', async () => {
+      loginFrom('/boards/5?sort=due&label=3', { ...fakeUser, default_board_id: 9 } as User)
+      expect((await screen.findByTestId('location')).textContent).toBe('/boards/5?sort=due&label=3')
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+    })
+
+    it('still goes to the default board when no link was opened', async () => {
+      loginFrom('/', { ...fakeUser, default_board_id: 9 } as User)
+      expect((await screen.findByTestId('location')).textContent).toBe('/boards/9')
+    })
+
+    it('OAuth return (user already signed in at the root) goes to the remembered link', async () => {
+      sessionStorage.setItem('returnTo', '/boards/5?sort=due')
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/']}><App /><LocationProbe /></MemoryRouter>)
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/boards/5?sort=due'))
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+    })
+
+    it('never follows an off-site returnTo', async () => {
+      sessionStorage.setItem('returnTo', '//evil.example/x')
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/']}><App /><LocationProbe /></MemoryRouter>)
+      await waitFor(() => expect(sessionStorage.getItem('returnTo')).toBeNull())
+      expect(screen.getByTestId('location').textContent).toBe('/')
+    })
+  })
+
   describe('signing in from a URL that matches no route (#1740)', () => {
     function LocationProbe() {
       const loc = useLocation()

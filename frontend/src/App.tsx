@@ -42,6 +42,7 @@ import DemoWriteBlockedToast from "./components/Board/DemoWriteBlockedToast";
 import Dashboard from "./pages/Dashboard";
 import GroupDetail from "./pages/GroupDetail";
 import GroupsPage from "./pages/GroupsPage";
+import { rememberSignedOutPath, safeReturnPath } from "./utils/signInReturn";
 import { isValidJoinToken } from "./api/joinToken";
 import JoinPage from "./pages/JoinPage";
 import ShareBoardPage from "./pages/ShareBoardPage";
@@ -117,7 +118,16 @@ export default function App() {
     // Clean up site invite token on any successful OAuth login/signup.
     sessionStorage.removeItem("invite_token");
     const pendingToken = sessionStorage.getItem("pendingJoinToken");
-    if (!pendingToken) return;
+    if (!pendingToken) {
+      // #3341: an OAuth/OIDC sign-in lands on the root; go back to the link opened signed out.
+      const stored = safeReturnPath(sessionStorage.getItem("returnTo"));
+      sessionStorage.removeItem("returnTo");
+      if (stored && !stored.startsWith("/join/")) {
+        oauthJoinFired.current = true;
+        void navigate(stored, { replace: true });
+      }
+      return;
+    }
     oauthJoinFired.current = true;
     sessionStorage.removeItem("pendingJoinToken");
     sessionStorage.removeItem("returnTo");
@@ -133,6 +143,13 @@ export default function App() {
       .catch(() => navigate(`/join/${pendingToken}`));
   }, [user, navigate]);
 
+  // #3341: remember a link opened while signed out, so sign-in (password, MFA, OAuth return)
+  // comes back to it with its query params instead of the default board.
+  const location = useLocation();
+  useEffect(() => {
+    if (!authLoading && !user) rememberSignedOutPath(location);
+  }, [authLoading, user, location]);
+
   const handleLogin = (loggedInUser: User) => {
     updateUser(loggedInUser);
     const returnTo = sessionStorage.getItem("returnTo");
@@ -146,14 +163,14 @@ export default function App() {
       // Guard: only navigate to in-app paths to prevent open-redirect via
       // sessionStorage manipulation (defense-in-depth; React Router v6 does not
       // follow external URLs but this makes the intent explicit).
-      const safePath = returnTo.startsWith("/") && !returnTo.startsWith("//")
-        ? returnTo
-        : "/";
+      const safePath = safeReturnPath(returnTo) ?? "/";
       // navigate() is typed as void | Promise<void> for data-router mode; this
       // app uses the declarative <Routes> router, where it resolves
       // synchronously and any navigation failure is handled by React Router's
       // own error boundary, not by the caller.
-      void navigate(safePath);
+      // Already on the link: stay put, so the board keeps its first-entry history key and its
+      // "Opened from a link" line (#2711, #3341).
+      if (safePath !== `${location.pathname}${location.search}${location.hash}`) void navigate(safePath);
       return;
     }
     // If the user has a default board set, navigate there directly instead of
