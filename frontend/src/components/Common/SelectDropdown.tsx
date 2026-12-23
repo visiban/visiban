@@ -131,7 +131,7 @@ export default function SelectDropdown<T extends string>({
     // on one would only dismiss it when something scrolled the trigger into view.
     onOutsideScroll: sheet ? undefined : close,
   });
-  // Both join the trigger's modal dialog (#2725, #3073). The sheet's two host dialogs have no transform, filter or
+  // Both join the trigger's modal dialog (#2725, #3073). The sheet's host dialogs (card sheet, Board settings via ModalWrapper) have no transform, filter or
   // contain at rest. An anchored menu can open in any dialog, so one that would re-anchor or clip `position: fixed`
   // keeps the menu on <body>, where it is placed correctly though a screen reader honoring `aria-modal` may miss it.
   const sheetHost = modalHost?.el ?? document.body;
