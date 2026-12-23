@@ -199,10 +199,11 @@ describe("checklist item date (#3466)", () => {
     expect(onSave).toHaveBeenCalledWith({ due_date: "2026-12-10" });
   });
 
-  it("Escape discards the picked date", () => {
+  it("Escape discards the picked date and returns focus to the date button", () => {
     const { view, input } = openDate();
     pick(input, "2026-12-10");
     fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /due date for Write spec/i }));
     view.unmount();
     expect(onSave).not.toHaveBeenCalled();
   });

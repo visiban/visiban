@@ -3759,7 +3759,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                             className={`w-3.5 h-3.5 rounded accent-primary shrink-0 ${canComment && canModifyChecklistItem(item) ? "cursor-pointer" : "cursor-default"}`}
                           />
                           </label>
-                          <span className={`text-sm flex-1 ${item.is_checked ? "line-through text-fg-muted group-hover:text-fg-secondary" : "text-fg-secondary"}`}>
+                          <span className={`text-sm flex-1 min-w-0 break-words ${item.is_checked ? "line-through text-fg-muted group-hover:text-fg-secondary" : "text-fg-secondary"}`}>
                             {item.text}
                           </span>
                           <ChecklistItemControls

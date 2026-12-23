@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type { BoardUser, CardChecklistItem } from "../../types";
 import Avatar from "../Common/Avatar";
@@ -62,6 +63,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
   const [dateBase, setDateBase] = useState("");
   const dateInputRef = useRef<HTMLInputElement>(null);
   const theirsRef = useRef<HTMLButtonElement>(null);
+  const dateButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -104,8 +106,12 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
   useEscapeStack(() => {
     if (!dateOpen) return false;
     dateCancelledRef.current = true;
-    setDateOpen(false);
-    setDateDraft(null);
+    // flushSync: the date button must be back before focus can return to it.
+    flushSync(() => {
+      setDateOpen(false);
+      setDateDraft(null);
+    });
+    dateButtonRef.current?.focus();
   }, 34.6);
   const choose = (id: number | null) => {
     closePicker();
@@ -288,6 +294,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
         </>
       ) : (
         <button
+          ref={dateButtonRef}
           type="button"
           className={`${CONTROL_BASE} ${dueTone}`}
           aria-label={dueLabel}
