@@ -86,13 +86,18 @@ import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import { type CardNavCell, BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
-import CardDetail from "../Card/CardDetail";
+import { lazyChunk } from "../Common/lazyChunk";
+
+// #3374: the card sheet and board settings are fetched on first open. Quiet: they float over the board,
+// so a visible loading line would sit in the wrong place; the live region still announces the load.
+const CardDetail = lazyChunk(() => import("../Card/CardDetail"), { label: "the card", quiet: true });
+const BoardSettingsModal = lazyChunk(() => import("./BoardSettingsModal"), { label: "Board settings", quiet: true });
 import { cardDraftBlocks, descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import { publishPageActions } from "../../utils/pageActions";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
-import BoardSettingsModal from "./BoardSettingsModal";
+
 import { canEditSwimlaneFieldOrder } from "../../utils/swimlaneFieldOrder";
 import BoardExportModal from "./BoardExportModal";
 import { useOverflowSeenPref } from "../../hooks/useOverflowSeenPref";

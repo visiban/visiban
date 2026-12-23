@@ -22,7 +22,7 @@ import BoardSwitcher from "./components/Layout/BoardSwitcher";
 import ShortcutsHelpHost from "./components/Layout/ShortcutsHelpHost";
 import { MenuIcon } from "./components/Layout/shellIcons";
 import InlineBoardName from "./components/Board/InlineBoardName";
-import BoardView from "./components/Board/BoardView";
+import { lazyChunk } from "./components/Common/lazyChunk";
 import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
 import type { EntryFillTarget } from "./components/Board/entryResolve";
 import EntryWarnToast from "./components/Board/EntryWarnToast";
@@ -40,8 +40,6 @@ import MaintenanceNotice from "./components/Common/MaintenanceNotice";
 import DemoModeBar from "./components/Common/DemoModeBar";
 import DemoWriteBlockedToast from "./components/Board/DemoWriteBlockedToast";
 import Dashboard from "./pages/Dashboard";
-import GroupDetail from "./pages/GroupDetail";
-import GroupsPage from "./pages/GroupsPage";
 import { rememberSignedOutPath, safeReturnPath } from "./utils/signInReturn";
 import { isValidJoinToken } from "./api/joinToken";
 import JoinPage from "./pages/JoinPage";
@@ -49,8 +47,6 @@ import ShareBoardPage from "./pages/ShareBoardPage";
 import ConfirmEmailPage from "./pages/ConfirmEmailPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
-import SettingsPage from "./pages/SettingsPage";
-import AdminPage from "./pages/AdminPage";
 import NeedsReassignmentPage from "./pages/NeedsReassignmentPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import UnavailablePage from "./pages/UnavailablePage";
@@ -62,6 +58,14 @@ import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
 import { PREVIEW_READ_ONLY_REASON } from "./utils/boardPreview";
 import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
+
+// #3374: routes and the board are fetched on first use, so the sign-in and share pages do not
+// download the board, settings, admin, editor and markdown code. Dashboard stays eager: it is the landing page.
+const BoardView = lazyChunk(() => import("./components/Board/BoardView"), { label: "the board" });
+const GroupDetail = lazyChunk(() => import("./pages/GroupDetail"), { label: "the group page" });
+const GroupsPage = lazyChunk(() => import("./pages/GroupsPage"), { label: "Groups" });
+const SettingsPage = lazyChunk(() => import("./pages/SettingsPage"), { label: "Settings" });
+const AdminPage = lazyChunk(() => import("./pages/AdminPage"), { label: "Admin" });
 
 const MAIN_CONTENT_ID = "main-content";
 

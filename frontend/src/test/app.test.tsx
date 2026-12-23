@@ -746,7 +746,8 @@ describe('App', () => {
       mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: fakeBoard, loading: false, error: null })
       render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>)
       expect(await visibleNotice()).toHaveTextContent(NOTICE)
-      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(NOTICE))
+      // The lazy board wrapper (#3374) adds its own empty live region, so match across all of them.
+      await waitFor(() => expect(screen.getAllByRole('status').map((e) => e.textContent).join(' ')).toContain(NOTICE))
     })
 
     it('clears the navigation state so a reload or Back does not show it again', async () => {

@@ -924,7 +924,7 @@ describe('BoardView', () => {
     // Simulate analytics view calling onOpenCard with the card's id
     await user.click(screen.getByTestId('open-card-btn'))
     // CardDetail must render inside the analytics view return branch
-    expect(screen.getByTestId('card-detail')).toBeInTheDocument()
+    expect((await screen.findByTestId('card-detail'))).toBeInTheDocument()
     expect(screen.getByText('Stalled Card')).toBeInTheDocument()
   })
 
@@ -958,7 +958,7 @@ describe('BoardView', () => {
   it('clicking Settings gear opens the settings modal', async () => {
     render(<BoardView {...defaultProps()} />)
     await userEvent.setup().click(settingsBtn())
-    expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+    expect((await screen.findByTestId('settings-modal'))).toBeInTheDocument()
   })
 
   it('hands the settings modal the band slots this screen shows (#2663)', async () => {
