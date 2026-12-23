@@ -88,7 +88,6 @@ for (const width of [640, 768, 1024, 1285, 1440, 1920]) {
   test(`Users rows keep the email readable at ${width}px (#3326)`, async ({ page }) => {
     await openUsers(page, width)
     const m = await measure(page)
-    console.log(width, JSON.stringify(m))
     await expect(page.locator('[id^="superuser-row-note-"]')).toBeVisible()
     // Quiet row actions stay on one line each.
     for (const name of [/^Deactivate /, /^Demote admin /, /^Reactivate /, /^Make admin /]) {
@@ -113,7 +112,9 @@ for (const width of [390, 320]) {
   test(`Users rows stay inside the list at ${width}px (#3326)`, async ({ page }) => {
     await openUsers(page, width)
     const m = await measure(page)
-    console.log(width, JSON.stringify(m))
+    // On phones the superuser-only note moves under the identity, and the ⋯ button is described by it.
+    await expect(page.locator('#superuser-row-note-8')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More actions for Root Account' })).toHaveAccessibleDescription(/Only a superuser/)
     expect(m.wellOverflow).toBeLessThanOrEqual(0)
     for (const r of m.rows) {
       expect(r.rowOverflow, r.email).toBeLessThanOrEqual(0)
