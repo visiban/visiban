@@ -5,7 +5,7 @@ import type { Element as HastElement, Root } from 'hast'
 import { useEditor, ReactRenderer } from '@tiptap/react'
 import MentionExtension from '@tiptap/extension-mention'
 import RichTextEditor from '../components/Card/RichTextEditor'
-import { descriptionDraftBlocks } from '../components/Card/descriptionDraftGuard'
+import { DESCRIPTION_DRAFT_STORAGE_PREFIX, descriptionDraftBlocks, encodeKeptDraft } from '../components/Card/descriptionDraftGuard'
 import { editColorPluginKey } from '../components/Card/richTextEditColor'
 import ColorSpan from '../components/Card/RichTextColorSpan'
 import { COLOR_STYLE_PATTERN } from '../utils/richTextSanitize'
@@ -1571,5 +1571,48 @@ describe('RichTextEditor exit guard (#3128)', () => {
     render(<RichTextEditor value="original" onSave={vi.fn()} readOnly draftKey="card-7" />)
     expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
     expect(sessionStorage.getItem(KEY)).toBe('kept draft')
+  })
+})
+
+// #3374: useEditor builds the editor during render and tiptap destroys it 1 ms later unless the
+// component has committed. A time-sliced render (the card sheet's first render after its lazy chunk
+// arrives) commits later than that, so the first commit's effects get a destroyed editor, whose
+// `commands` getter throws (commandManager is null); tiptap then re-renders with a fresh one.
+describe('RichTextEditor with an editor tiptap destroyed before commit (#3374)', () => {
+  // Like tiptap's Editor after destroy(): render-time reads still work, storage is emptied and
+  // `commands` throws.
+  function destroyedEditor() {
+    const { editor } = makeFakeEditor()
+    const destroyed = { ...editor, isDestroyed: true, storage: {} }
+    Object.defineProperty(destroyed, 'commands', {
+      get(): never { throw new TypeError("Cannot read properties of null (reading 'commands')") },
+    })
+    return destroyed
+  }
+
+  afterEach(() => {
+    cleanup()
+    sessionStorage.clear()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the mocked module types useEditor as always returning Editor; the real mock returns null
+    vi.mocked(useEditor).mockReturnValue(null as any)
+  })
+
+  it('mounts without touching the destroyed editor, then syncs the live one that replaces it', () => {
+    vi.mocked(useEditor).mockReturnValue(destroyedEditor() as unknown as ReturnType<typeof useEditor>)
+    const view = render(<RichTextEditor value="the description" onSave={vi.fn()} draftKey="card-7" />)
+    const live = makeFakeEditor('')
+    vi.mocked(useEditor).mockReturnValue(live.editor as unknown as ReturnType<typeof useEditor>)
+    view.rerender(<RichTextEditor value="the description" onSave={vi.fn()} draftKey="card-7" />)
+    expect(live.commands.setContent).toHaveBeenCalledWith('the description')
+  })
+
+  it('leaves the kept-draft restore to the live editor instead of spending it on the destroyed one', () => {
+    sessionStorage.setItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + 'card-7', encodeKeptDraft('my kept draft', 'original'))
+    vi.mocked(useEditor).mockReturnValue(destroyedEditor() as unknown as ReturnType<typeof useEditor>)
+    const view = render(<RichTextEditor value="original" onSave={vi.fn()} draftKey="card-7" />)
+    const live = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(live.editor as unknown as ReturnType<typeof useEditor>)
+    view.rerender(<RichTextEditor value="original" onSave={vi.fn()} draftKey="card-7" />)
+    expect(live.commands.setContent).toHaveBeenCalledWith('my kept draft')
   })
 })
