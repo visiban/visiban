@@ -99,7 +99,7 @@ test('the field or its +1 is on the first line whenever anything besides the lea
     if (extras.length) expect(extras.some((id) => id === 'card-dense-field' || id === 'card-dense-field-more'), `${w}px: ${extras.join(', ')}`).toBe(true)
   }
   // The +1 outranks the age: some width shows the +1 painted on the first line (its top above the row's bottom, not
-  // just in the DOM) while the stale callout has dropped. Fails if the wrap measure (denseFieldWrapped) is removed.
+  // just in the DOM) while the stale callout has dropped. Fails if the drop plan (#3329) does not order the age after it.
   let outranked = 0
   for (const w of [220, 200, 180, 160, 140, 120]) {
     await setWidth(card, w)

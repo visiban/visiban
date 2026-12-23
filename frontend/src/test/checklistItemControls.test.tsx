@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import ChecklistItemControls from '../components/Card/ChecklistItemControls'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import type { BoardUser, CardChecklistItem } from '../types'
@@ -67,5 +67,37 @@ describe('ChecklistItemControls (#445)', () => {
     const photo = { ...ALICE, avatar_url: 'https://example.com/a.png' }
     render(<ChecklistItemControls item={item({ assignee: photo })} members={[photo]} canEdit today="2026-11-13" onSave={() => {}} />)
     expect(screen.getByRole('button', { name: 'Assigned to Alice. Change assignee for Write spec' })).toBeInTheDocument()
+  })
+
+  describe('its own earlier save landing under a new edit (#3466)', () => {
+    const open = () => {
+      fireEvent.click(screen.getByRole('button', { name: /due date/ }))
+      return screen.getByLabelText(/due date/, { selector: 'input' })
+    }
+    const props = { members: [ALICE], canEdit: true, today: '2026-11-13' }
+
+    it('is not announced, and closing the card still saves the newer date', () => {
+      const onSave = vi.fn()
+      const { rerender, unmount } = render(<ChecklistItemControls {...props} item={item()} onSave={onSave} />)
+      const first = open()
+      fireEvent.change(first, { target: { value: '2026-12-10' } })
+      fireEvent.blur(first)
+      fireEvent.change(open(), { target: { value: '2026-12-11' } })
+      rerender(<ChecklistItemControls {...props} item={item({ due_date: '2026-12-10' })} onSave={onSave} />)
+      expect(screen.queryByText(/Changed elsewhere/)).toBeNull()
+      unmount()
+      expect(onSave.mock.calls).toEqual([[{ due_date: '2026-12-10' }], [{ due_date: '2026-12-11' }]])
+    })
+
+    it('a refused save is forgotten: the same date from someone else is announced', async () => {
+      const onSave = vi.fn(() => Promise.resolve(false))
+      const { rerender } = render(<ChecklistItemControls {...props} item={item()} onSave={onSave} />)
+      const first = open()
+      fireEvent.change(first, { target: { value: '2026-12-10' } })
+      await act(async () => { fireEvent.blur(first) })
+      fireEvent.change(open(), { target: { value: '2026-12-11' } })
+      rerender(<ChecklistItemControls {...props} item={item({ due_date: '2026-12-10' })} onSave={onSave} />)
+      expect(screen.getByText(/Changed elsewhere to "December 10"/)).toBeInTheDocument()
+    })
   })
 })

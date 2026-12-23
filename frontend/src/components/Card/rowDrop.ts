@@ -8,7 +8,7 @@
  */
 
 /** A droppable slot. `reassign` never disappears: dropping it means its short form `⇄` (its `shortWidth`). */
-export type RowDropId = "signalWord" | "reassign" | "v1" | "v2" | "more";
+export type RowDropId = "signalWord" | "reassign" | "v1" | "v2" | "more" | "callout" | `sec-${"overdue" | "due-soon" | "stale" | "entry"}`;
 
 export interface RowDropItem {
   id: RowDropId;
@@ -54,6 +54,13 @@ export interface RowDropPlan {
 export const MOUSE_ORDER: readonly RowDropId[] = ["v2", "reassign", "signalWord", "v1", "more"];
 /** Coarse pointer: the Reassign word outranks the values (a bare `⇄` is unexplained on touch). */
 export const TOUCH_ORDER: readonly RowDropId[] = ["v2", "signalWord", "v1", "reassign", "more"];
+
+/**
+ * #3329: the Dense row's right-hand cluster (lead · stale callout · secondary glyphs · field or `+1`). The lead is
+ * `fixed`. The field gives way to `+1` first, then the glyphs (last first) and the callout, and the `+1` last: it
+ * outranks the age (#3314). The lead's word, the Reassign short form and the title yield in CSS.
+ */
+export const DENSE_ORDER: readonly RowDropId[] = ["v1", "sec-entry", "sec-stale", "sec-due-soon", "sec-overdue", "callout", "more"];
 
 /** Owner decision 1: from this card width, a card with at most one signal keeps both values (fine pointer; see below). */
 export const GUARANTEE_CARD_WIDTH = 320;
