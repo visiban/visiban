@@ -2944,6 +2944,17 @@ describe('BoardView', () => {
         expect(vi.mocked(mockBoardContextValue.reorderColumns).mock.calls.at(-1)![0]).toEqual([done.id, 99, todo.id])
       })
 
+      it('stays right of the just-added column when another user adds one at the start', async () => {
+        const [todo, done] = makeBoard().columns
+        const added = column(99, 'New Column')
+        const view = await renderBoard()
+        await click('Add right of To Do')
+        await click('Confirm Add')
+        await setColumns(view, [todo, added, done])
+        await setColumns(view, [column(12, 'QA'), todo, added, done])
+        expect(line()).toBe('Goes between “New Column” and “Done”.')
+      })
+
       it('draws no line on a board with no columns', async () => {
         const view = await renderBoard()
         act(() => { getPageActions()[0].run() })
