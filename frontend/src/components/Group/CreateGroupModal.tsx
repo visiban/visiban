@@ -133,6 +133,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
         onClose={onClose}
         title={`${createdGroup.name} created`}
         maxWidth="max-w-sm"
+        placement="bottom"
       >
         <div className="flex flex-col gap-3">
           {breadcrumbParts.length > 1 && (
@@ -195,7 +196,8 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             </div>
           )}
         </div>
-        <div className="flex items-center justify-end gap-3 mt-5">
+        {/* On the phone sheet the body scrolls, so Done sticks to its bottom edge (over the body's pb-6). */}
+        <div className="flex items-center justify-end gap-3 mt-5 max-sm:sticky max-sm:-bottom-6 max-sm:-mb-6 max-sm:pb-6 max-sm:pt-3 max-sm:mt-2 max-sm:bg-surface max-sm:-mx-4 max-sm:px-4 max-sm:border-t max-sm:border-line">
           <button
             onClick={onClose}
             className="text-sm font-medium bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -221,9 +223,10 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
       title="New group"
       subtitle="Groups hold boards and people. Members of the parent get access automatically."
       maxWidth="max-w-[600px]"
+      placement="bottom"
       noPadding
     >
-      <div className="flex flex-col gap-4 px-6 py-4 max-h-[70dvh] overflow-y-auto">
+      <div className="flex flex-col gap-4 px-6 py-4 max-h-[70dvh] overflow-y-auto max-sm:px-4 max-sm:min-h-0 max-sm:max-h-none">
         <div>
           <label htmlFor="create-group-name" className={label}>Name</label>
           <input
@@ -282,7 +285,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
           {error && <span className="text-danger">{error}</span>}
         </p>
       </div>
-      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-line">
+      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-line max-sm:px-4">
         <button onClick={onClose} className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
         <button
           onClick={handleCreate}

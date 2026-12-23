@@ -1914,7 +1914,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           description="Subgroups let you organize boards and members into nested workspaces."
         />
       ) : (
-        <ul className="flex gap-3 overflow-x-auto sm:grid sm:grid-cols-2 sm:overflow-visible">
+        <ul className="relative flex gap-3 overflow-x-auto sm:grid sm:grid-cols-2 sm:overflow-visible">
           {subgroups.map((sg) => {
             // The "Not reviewed in N days" cue (#2244) is part of HealthListingPill; a
             // navigation-only row carries no due date, so it shows none (#1681).
