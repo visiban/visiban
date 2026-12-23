@@ -305,10 +305,10 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
       expect(screen.getByTestId('export-modal')).toBeInTheDocument()
     })
 
-    it(`on ${tab}: Settings opens board settings`, () => {
+    it(`on ${tab}: Settings opens board settings`, async () => {
       mount(urlFor(tab))
       clickBoardAction(/^Board settings/)
-      expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+      expect((await screen.findByTestId('settings-modal'))).toBeInTheDocument()
     })
 
     it(`on ${tab}: ⋮ → Keyboard shortcuts opens the overlay`, () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SectionErrorBoundary from "../components/SectionErrorBoundary";
 
@@ -70,6 +70,21 @@ describe("SectionErrorBoundary", () => {
     expect(screen.getByRole("main")).toHaveFocus();
   });
 
+  it("clears a shown fallback when resetKey changes, and not before (#3370)", () => {
+    let crash = true;
+    function Sometimes() {
+      if (crash) throw new Error("boom");
+      return <div>recovered</div>;
+    }
+    const { rerender } = render(<SectionErrorBoundary section="Test" resetKey="/a"><Sometimes /></SectionErrorBoundary>);
+    expect(screen.getByText("Test failed to load")).toBeInTheDocument();
+    crash = false;
+    rerender(<SectionErrorBoundary section="Test" resetKey="/a"><Sometimes /></SectionErrorBoundary>);
+    expect(screen.getByText("Test failed to load")).toBeInTheDocument();
+    rerender(<SectionErrorBoundary section="Test" resetKey="/b"><Sometimes /></SectionErrorBoundary>);
+    expect(screen.getByText("recovered")).toBeInTheDocument();
+  });
+
   it("logs the error with the section name", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     render(
@@ -82,5 +97,15 @@ describe("SectionErrorBoundary", () => {
       expect.any(Error),
       expect.any(String)
     );
+  });
+
+  it("renders a Close button only when onDismiss is given (#3370)", () => {
+    const onDismiss = vi.fn();
+    const { unmount } = render(<SectionErrorBoundary section="Test"><BrokenComponent /></SectionErrorBoundary>);
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    unmount();
+    render(<SectionErrorBoundary section="Test" onDismiss={onDismiss}><BrokenComponent /></SectionErrorBoundary>);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

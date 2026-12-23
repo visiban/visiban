@@ -75,8 +75,8 @@ A [WIP or weight limit](board.md) comes first: if the drop would be blocked by a
 
 ## Export, import and templates
 
-Policies are part of the board's [JSON export](../api/boards.md#get-apiv1boardsidexportformatjson), and a JSON import restores them. A board template column can carry a `policy` too. An import with a malformed policy is refused with `400`; a template's malformed policy is dropped, and the column is created without one.
+Policies are part of the board's [JSON export](../api/board-export-json.md#get-apiv1boardsidexportformatjson), and a JSON import restores them. A board template column can carry a `policy` too. An import with a malformed policy is refused with `400`; a template's malformed policy is dropped, and the column is created without one.
 
 ## For API clients
 
-`policy` is a field on every column object: `null`, or `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`. Only board admins can change it. See the [Boards API](../api/boards.md#columns) and [Field Enforcement](../architecture/field-enforcement.md), where it is classified as advisory.
+`policy` is a field on every column object: `null`, or `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`. Only board admins can change it. See the [Boards API](../api/board-columns.md#columns) and [Field Enforcement](../architecture/field-enforcement.md), where it is classified as advisory.

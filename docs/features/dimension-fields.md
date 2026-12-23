@@ -21,7 +21,7 @@ Board admins set this up in **Board Settings → Card fields**:
 
 While **Dimension** is on, the field's type cannot be changed.
 
-You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/boards.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
+You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/board-custom-fields.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
 - **Pins:** turning **Dimension** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
 - **Choices:** renaming one keeps its done/open setting but does not rewrite card values, so cards with the old name read as open. Removing one drops its setting.
@@ -29,7 +29,7 @@ You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-an
 
 ### When a value last changed
 
-Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/cards.md)); re-saving the same value doesn't count. A cleared dimension ages from when the card entered its column.
+Age in state uses when a card's value last really changed (`dimension_states` in the [card payload](../api/card-crud.md#get-apiv1boardsboard_idcardsid)); re-saving the same value doesn't count. A cleared dimension ages from when the card entered its column.
 
 - Values set before 1.3 take the time from card history where it has the change, and otherwise read as unknown.
 - Values written by CSV import or the seed and demo commands record no time and read as unknown.
@@ -78,7 +78,7 @@ A dimension **needs attention** when it is open and its plan's target date has p
 
 Each dimension on a card can have an owner (an assignable board member), a next action (up to 200 characters) and an optional target date. The plan is separate from the value: it can exist before a value, and survives clearing it.
 
-**Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/cards.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
+**Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/card-moves.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
 
 **History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) or deleting the field writes none.
 

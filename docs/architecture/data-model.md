@@ -274,7 +274,7 @@ There is deliberately no retention pruner; volume is a handful of rows a month. 
 
 - **`enforce_wip_limits`** (default true) blocks moving, creating, or restoring a card into a column at or over its WIP limit with a 409 (board import is exempt). Board admins can override with `?force=true`; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves. When `enforce_wip_hard` is also true, the limit is a hard stop for all roles including admins, with no override.
 - **`enforce_weight_limits`** (default true) blocks moving, creating, or restoring a card into a column that would exceed its weight budget, and raising a card's weight past it. Board admins can override unless hard mode is active; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves.
-- **`allow_assignee_override`** (default false, 1.3+, #1923) lets a card's assignee (board role member) force past a Block WIP or weight limit with a reason, unless they assigned the card to themselves or the assigner is unknown. Hard limits stop everyone. See [Force overrides](../api/cards.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
+- **`allow_assignee_override`** (default false, 1.3+, #1923) lets a card's assignee (board role member) force past a Block WIP or weight limit with a reason, unless they assigned the card to themselves or the assigner is unknown. Hard limits stop everyone. See [Force overrides](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
 
 `stale_warning_pct` (default 50, range 0--100) is the percentage of `staleness_threshold_days` a card has used before it is flagged as approaching stale. `0` turns the warning step off.
 
@@ -340,7 +340,7 @@ One soft limit a card was placed past with `force`: one row per `kind` tripped (
 - `reason` is free text, `unmet` holds ids and operators, never field values, and `assigned_by` snapshots the assignment that made an `assignee` basis eligible.
 - Rows are append-only, keep the card's uid and title and survive a card delete; `purge_card_history` deletes them.
 
-See [Force overrides](../api/cards.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
+See [Force overrides](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
 
 ### BoardSettingChange *(1.3+)*
 

@@ -114,7 +114,7 @@ same column, moves between sub-columns of a stage, or changes weight. A card
 already in the column is not affected when a requirement is added, and
 clearing a required field later is allowed.
 
-These checks are the same in the web app, the [REST API](../api/cards.md#entry-requirements-since-13-1923)
+These checks are the same in the web app, the [REST API](../api/card-moves.md#entry-requirements-since-13-1923)
 and [MCP](mcp-server.md): an API client or an AI agent can't move a card
 past a column's requirements or WIP limits that a person in the web app
 couldn't. Over MCP no override is possible (see above).
@@ -240,5 +240,5 @@ ahead.
 
 ## API
 
-See [`PUT .../columns/{id}/entry-requirements/`](../api/boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
-and the [`entry_requirements_unmet` error](../api/cards.md#entry-requirements-since-13-1923).
+See [`PUT .../columns/{id}/entry-requirements/`](../api/board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
+and the [`entry_requirements_unmet` error](../api/card-moves.md#entry-requirements-since-13-1923).

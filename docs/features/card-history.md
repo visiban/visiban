@@ -158,16 +158,16 @@ GET /api/v1/boards/{board_id}/cards/{card_id}/movements/
 GET /api/v1/boards/{board_id}/cards/{card_id}/activities/
 ```
 
-The [timeline endpoint](../api/cards.md#timeline) merges both, plus (1.3+) sub-column moves.
+The [timeline endpoint](../api/card-history.md#timeline) merges both, plus (1.3+) sub-column moves.
 
 ## Board-level movement history
 
 > **Added in 1.0**
 
-The board's **Full history** (in the Activity drawer, the **Board actions ⋮** menu, or <kbd>H</kbd>) shows movements of every type, including archive and restore; see [History view](filtering.md#history-view).
+The board's **Full history** (in the Activity drawer, the **Board actions ⋮** menu, or <kbd>H</kbd>) shows movements of every type, including archive and restore; see [History view](board-presets.md#history-view).
 
 <a id="api"></a>
 
-The [board movements endpoint](../api/boards.md#get-apiv1boardsidmovements) (`GET /api/v1/boards/{id}/movements/`) filters by swimlane, column, user, parent card (1.3+), date range, and movement type, 50 per page.
+The [board movements endpoint](../api/board-analytics.md#get-apiv1boardsidmovements) (`GET /api/v1/boards/{id}/movements/`) filters by swimlane, column, user, parent card (1.3+), date range, and movement type, 50 per page.
 
 *Changed in 1.3:* its dates are days in the board's time zone.
