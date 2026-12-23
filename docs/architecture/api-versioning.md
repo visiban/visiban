@@ -66,7 +66,7 @@ Don't rely on response headers to find deprecations: no endpoint sends a `Sunset
 
 | Request | Headers |
 |---|---|
-| Any REST request made with a legacy (pre-1.2, unscoped) personal access token | `Deprecation: @1793404800` and a `Link` with `rel="deprecation"` (see [Authentication](../api/authentication.md)) |
+| Any REST request made with a legacy (pre-1.2, unscoped) personal access token | `Deprecation: @1793404800` and a `Link` with `rel="deprecation"` (see [Authentication](../api/auth-tokens.md#legacy-tokens)) |
 | A successful `PATCH` to the `set_collapsed` swimlane alias | `Deprecation: true` and a `Link` with `rel="successor-version"` naming `set-collapsed` |
 
 For endpoints being retired, return `410 Gone` with a JSON body explaining what replaced it:
@@ -86,7 +86,7 @@ For endpoints being retired, return `410 Gone` with a JSON body explaining what 
 | `Board.allowed_priorities`, `Group.allowed_priorities` (also writable via `PATCH /groups/{id}/board-defaults/`) | 1.3 | Not enforced: card create and update accept any priority |
 | `CustomFieldDefinition.is_required`, `SwimlaneCustomFieldDefinition.is_required` (`.../custom-fields/`, `.../swimlane-custom-fields/`) | 1.3 | Never enforced |
 | `next` on the change feed response (`GET /boards/{id}/events/`) | 1.2 | Deprecated in favor of `next_cursor` |
-| `CurrentUser.maintenance_mode` (`GET /auth/user/`, `/auth/me/`) | 1.2 | Read it from [`GET /auth/site-config/`](../api/authentication.md#get-apiv1authsite-config), which returns the same value |
+| `CurrentUser.maintenance_mode` (`GET /auth/user/`, `/auth/me/`) | 1.2 | Read it from [`GET /auth/site-config/`](../api/auth-registration.md#get-apiv1authsite-config), which returns the same value |
 | `CurrentUser.maintenance_message` (`GET /auth/user/`, `/auth/me/`) | 1.2 | Same as `maintenance_mode`: read it from `site-config`. Removal needs a major version. |
 | `CurrentUser.demo_mode` (`GET /auth/user/`, `/auth/me/`) | 1.2 | Same as `maintenance_mode`: read it from `site-config`. Removal needs a major version. |
 | `CurrentUser.demo_next_reset_at` (`GET /auth/user/`, `/auth/me/`) | 1.2 | Same as `maintenance_mode`: read it from `site-config`. Removal needs a major version. |

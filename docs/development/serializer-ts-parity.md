@@ -103,7 +103,7 @@ The check only fires when *both* sides name something comparable:
 
 `COMPONENT_MAP` in the script is authoritative. As of #1101 it's:
 
-> `CurrentUser` -> `User`: its instance-level flags are frozen (#1664); new ones go on `SiteConfig`. See [Frozen instance flags](../api/authentication.md#frozen-instance-flags-on-authuser).
+> `CurrentUser` -> `User`: its instance-level flags are frozen (#1664); new ones go on `SiteConfig`. See [Frozen instance flags](../api/auth-profile.md#frozen-instance-flags-on-authuser).
 
 | Schema component | TypeScript interface | Also name-checked by #821 |
 |---|---|---|

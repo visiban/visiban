@@ -16,7 +16,17 @@ You are ensuring the API documentation in `docs/api/` is up to date with code ch
 
 ```
 docs/api/
-├── authentication.md   — login, logout, token refresh, OAuth
+├── authentication.md   — index and setup: login, logout, token auth, session auth, common errors
+├── auth-tokens.md      — Personal Access Tokens, WebSocket tickets, scopes
+├── auth-login.md       — OAuth providers, password reset and change, choose username
+├── auth-registration.md — site config, registration, email confirmation
+├── auth-profile.md     — user profile, pending email, notices, user search
+├── auth-connected-accounts.md — connected accounts: list, connect, reauth, disconnect
+├── admin.md            — index and setup for the site-admin API
+├── admin-settings.md   — site settings, email settings, maintenance mode
+├── admin-action-log.md — admin action log
+├── admin-users.md      — users, clear lockout, legacy tokens
+├── admin-invites.md    — site invite links, board invites
 ├── boards.md           — index only; board docs live in the task pages below
 ├── board-*.md          — one page per task: crud, settings, health-events, templates, analytics, flow-metrics, saved-filters, export, export-json, import, import-trello, members (share too), columns, swimlanes, custom-fields, dimension-matrix, computed-values, parents
 ├── cards.md            — index only; write in the card-*.md page below

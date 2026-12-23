@@ -25,7 +25,7 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/notifications
     - Other site admins who only have instance-wide access are not notified. There is no preference to turn it off.
     - The `verb` is `A webhook on "<board>" was turned off (webhook #<id>, <reason>)`, where the reason code is `failures`, `cursor_expired`, `creator_lost_access` or `secret_unavailable`; it never contains the webhook's URL. `card_id` is `null`.
 
-Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](authentication.md).
+Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](auth-profile.md#patch-apiv1authme).
 
 **How it works:** Assignment, @mention, due-soon, card-moved, and comment-on-a-watched-card notifications
 can also be delivered by email, controlled by a parallel set of fields on the same
@@ -55,7 +55,7 @@ Notifications referencing a board the requesting user no longer has access to ar
 - A notification stays read if your access to the board comes back later.
 - A notification on a deleted board is deleted with the board, so the response is the same whether a board was deleted or your access was removed.
 - `unread-count` does not mark anything; it already leaves those rows out.
-- A [personal access token](authentication.md) with only the `read` scope gets the same filtered list but marks nothing, because marking is a write.
+- A [personal access token](auth-tokens.md#scopes) with only the `read` scope gets the same filtered list but marks nothing, because marking is a write.
 
 **Response**
 ```json

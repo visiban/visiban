@@ -113,7 +113,7 @@ Set **Docs address** to send them to your own copy of the docs instead, for exam
 
 **Yes, but:**
 
-- Anyone who can reach the instance can read this address, signed in or not: it is in every help link and in the public [site configuration](../api/authentication.md#site-configuration). So it can't contain a user name or password, and it can't have a `?` or `#` part.
+- Anyone who can reach the instance can read this address, signed in or not: it is in every help link and in the public [site configuration](../api/auth-registration.md#site-configuration). So it can't contain a user name or password, and it can't have a `?` or `#` part.
 - **Docs address:**
     - Links use it as given (a trailing slash is ignored) and add the page path, with no version added, so the address should serve one doc set.
     - Blank uses the `VITE_DOCS_BASE_URL` address the image was built with, else `docs.visiban.com`.
@@ -138,7 +138,7 @@ Only site admins see the card. It does not show when the last backup ran, becaus
 
 Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address are recorded with the admin who made them and when.
 
-**Yes, but:** there is no UI for this yet. Read the trail from [`GET /api/v1/admin/action-log/`](../api/admin.md#action-log). See [Who turned it on?](maintenance-mode.md#who-turned-it-on-the-action-log) for the incident-retro walkthrough.
+**Yes, but:** there is no UI for this yet. Read the trail from [`GET /api/v1/admin/action-log/`](../api/admin-action-log.md#action-log). See [Who turned it on?](maintenance-mode.md#who-turned-it-on-the-action-log) for the incident-retro walkthrough.
 
 ## Users section
 
@@ -288,7 +288,7 @@ Controls the `can_access_all_content` flag independently of admin status (for ac
 
 - **Grant all-content** gives a user omniscient access without making them a site admin. This is useful for support engineers who need visibility into all boards but should not manage instance settings.
 - *(1.3+)* **Grant all-content** is available to, and shown to, superusers only, on every account (#1830). A site admin who is not a superuser can still **Revoke all-content** from an account that is not a superuser. See [Site Admins](site-admins.md#granting-and-revoking-content-access-separately).
-- *(1.3+)* Each grant and revoke, and each **Make admin** and **Demote admin**, is recorded with who did it in the [admin action log](../api/admin.md#action-log).
+- *(1.3+)* Each grant and revoke, and each **Make admin** and **Demote admin**, is recorded with who did it in the [admin action log](../api/admin-action-log.md#action-log).
 - **Revoke all-content** removes that access. The user will only see boards and groups they are explicitly a member of. It is not shown for a superuser account, because superuser status implies all-content access (the API refuses it); remove superuser status in the Django admin first.
 
 **The big picture:** `is_site_admin` (admin panel access) and `can_access_all_content` (board/group omniscience) are independent for accounts that are not superusers. A superuser always has both. See [Site Admins](site-admins.md) for a detailed explanation of the two-flag model and examples of common configurations.
@@ -393,7 +393,7 @@ An **Existing accounts only** tag means a new person couldn't create an account 
 
 To stop an invite immediately, select **Revoke** on a pending invite and then **Revoke invite** in the confirmation that opens under it. Anyone with the board open sees it leave their invite list.
 
-Used invites can't be revoked. The API is documented in [Admin API — Board invites](../api/admin.md#board-invites).
+Used invites can't be revoked. The API is documented in [Admin API — Board invites](../api/admin-invites.md#board-invites).
 
 **Yes, but:** the tab shows each invite's **stored** status and, unlike the board's own list, does not check whether the creator is still a board admin. An invite whose creator was demoted can show **Pending** here while the board's list shows it revoked and nobody can join with it.
 
@@ -419,9 +419,9 @@ To revoke a token the owner can't be reached to replace, select **Revoke** on it
 
 - The token stops working immediately, so any integration using it breaks, and this can't be undone.
 - The owner is not notified, and their other tokens are unaffected.
-- The revoke is recorded in the [action log](../api/admin.md#action-log) as `legacy_token.revoked`.
+- The revoke is recorded in the [action log](../api/admin-action-log.md#action-log) as `legacy_token.revoked`.
 
-The API is documented in [Admin API — Legacy tokens](../api/admin.md#legacy-tokens).
+The API is documented in [Admin API — Legacy tokens](../api/admin-users.md#legacy-tokens).
 
 ## CLI alternatives
 

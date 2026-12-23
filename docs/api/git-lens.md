@@ -28,8 +28,8 @@ Four Git Lens surfaces are part of the frozen 1.x API contract and are **not** c
 |---|---|
 | `lens_connection.configured` and `lens_connection.removed` WebSocket events (board channel) | [WebSocket events](websockets.md#git-lens-events-since-12) |
 | The `LensConnection` object as carried in the `lens_connection.configured` payload | [LensConnection](#lensconnection) |
-| The `git_lens_enabled` field on the current user (`/auth/user/`) | [User profile](authentication.md#user-profile) |
-| The `git_lens_enabled` field on `GET /api/v1/auth/site-config/` (same value, public) | [Site configuration](authentication.md#get-apiv1authsite-config) |
+| The `git_lens_enabled` field on the current user (`/auth/user/`) | [User profile](auth-profile.md#user-profile) |
+| The `git_lens_enabled` field on `GET /api/v1/auth/site-config/` (same value, public) | [Site configuration](auth-registration.md#get-apiv1authsite-config) |
 
 **Yes, but:** everything else on this page (the REST endpoints, query parameters, and the issue grid response) remains experimental.
 
@@ -615,7 +615,7 @@ means and how to interpret the report; this page only documents the response sha
 **Permissions:** Site admin only. This route carries the same permission chain as every other
 `/api/v1/admin/` endpoint — `IsSiteAdmin`, plus the forced-password-change and
 forced-username-change gates, plus `TokenHasScope` — so a personal access token must also carry
-the `admin` scope (see [Scopes](authentication.md#scopes)).
+the `admin` scope (see [Scopes](auth-tokens.md#scopes)).
 
 **Query parameters:** None. The endpoint is read-only.
 
