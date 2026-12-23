@@ -324,9 +324,9 @@ describe('Home status page (#2474)', () => {
       const u = userEvent.setup()
       renderHome()
       await screen.findByText('Group Two')
-      const select = screen.getByRole('combobox', { name: 'Filter boards' })
-      expect(within(select).getByRole('option', { name: 'Personal (2)' })).toBeInTheDocument()
-      await u.selectOptions(select, 'at_risk')
+      await u.click(screen.getByRole('combobox', { name: /Filter boards/ }))
+      expect(screen.getByRole('option', { name: 'Personal (2)' })).toBeInTheDocument()
+      await u.click(screen.getByRole('option', { name: /^At risk/ }))
       // The section's heading names it; the list carries no second "All boards" label (#2487).
       const section = screen.getByRole('region', { name: 'All boards' })
       const list = within(section).getByRole('list')

@@ -301,7 +301,8 @@ describe('ShareBoardPage — gated stage and tracks (#2366)', () => {
       expect(Array.from(headers).map((h) => h.textContent)).toEqual(['Doing2, 2 cards', 'Ready1, 1 card'])
       const chips = stage.querySelector('[data-testid="share-track-chips"]')!
       expect(Array.from(chips.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Technical', 'Business'])
-      fireEvent.change(screen.getByLabelText('Column'), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('combobox', { name: /Column/ }))
+      fireEvent.click(screen.getByRole('option', { name: /^Done/ }))
       expect(screen.queryByTestId('share-phone-stage')).toBeNull()
     } finally {
       window.matchMedia = original
@@ -373,12 +374,14 @@ describe('ShareBoardPage on the shared look (#2480)', () => {
     try {
       mockGetPublicBoard.mockResolvedValue(fakeBoard)
       renderSharePage()
-      const select = await screen.findByLabelText('Column')
+      const select = await screen.findByRole('combobox', { name: /Column/ })
       expect(screen.getByTestId('share-phone-board')).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Customer A' })).toHaveTextContent('Fix login bug')
+      // The open phone sheet hides the page behind it from assistive tech, so read the lanes before opening it.
+      fireEvent.click(select)
       expect(screen.getByRole('option', { name: 'Todo (1)' })).toBeInTheDocument()
       expect(screen.getByRole('option', { name: 'Done (0)' })).toBeInTheDocument()
-      expect(screen.getByRole('region', { name: 'Customer A' })).toHaveTextContent('Fix login bug')
-      fireEvent.change(select, { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('option', { name: 'Done (0)' }))
       expect(screen.getByRole('region', { name: 'Customer A' })).toHaveTextContent('No cards here')
     } finally {
       window.matchMedia = original
