@@ -305,6 +305,30 @@ class LoginSerializer(DjRestAuthLoginSerializer):
         return get_adapter(request).authenticate(request, **kwargs)
 
     @staticmethod
+    def validate_email_verification_status(user, email=None):
+        """Under mandatory verification, refuse a user whose address is not verified (#3449).
+
+        dj-rest-auth's own check matches ``EmailAddress.email`` to
+        ``user.email`` case-sensitively. allauth stores the ``EmailAddress``
+        row lowercased while ``User.email`` keeps the case it was typed with,
+        so an account whose stored email has capital letters was refused
+        even after the address was confirmed. Email addresses are matched
+        case-insensitively everywhere else here (``EmailBackend``,
+        ``forms._has_verified_email``); the rule is otherwise unchanged:
+        the user's own address must be a verified ``EmailAddress`` of theirs.
+        """
+        from allauth.account import app_settings as allauth_account_settings
+        from allauth.account.models import EmailAddress
+
+        if allauth_account_settings.EMAIL_VERIFICATION != allauth_account_settings.EmailVerificationMethod.MANDATORY:
+            return
+        if not user.email or not EmailAddress.objects.filter(
+            user=user, email__iexact=user.email, verified=True,
+        ).exists():
+            # dj-rest-auth's message, so a client matching on it keeps working.
+            raise serializers.ValidationError("E-mail is not verified.")
+
+    @staticmethod
     def _is_demo_account(credentials, request=None):
         """Whether these credentials target the published demo account.
 
