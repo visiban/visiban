@@ -1851,7 +1851,7 @@ Budgets never change to fit. **Superseded (#3076):** the bisect is done; see the
 
 **No statistic can fix the estimate that decides it (see [Which statistic decides](#which-statistic-decides)), so the fix is in the query shape:** the page is now picked by a lean id read that computes nothing per card, and only the page's cards are read in full ([The fix](#the-fix-a-lean-id-read-then-the-page)). Locally the one-board read no longer flips, and the many-board read got faster. No budget changed.
 
-**The gate is not yet shown green on the NUC:** that needs a scheduled run on this build. **Update (2026-12-21):** the first scheduled run on this build was still red, on a slower host (a median 1.17x over the 20 other scenarios measured at load1 below 6); see [the first NUC run with the lean read](#the-first-nuc-run-with-the-lean-read-2026-12-21).
+**The gate is not yet shown green on the NUC:** that needs a scheduled run on this build. **Update (2026-12-21):** the first scheduled run on this build was still red, on a slower host (a median 1.17x over the 20 other scenarios measured at load1 below 6); see [the first NUC run with the lean read](#the-first-nuc-run-with-the-lean-read-2026-12-21). **Update (2026-12-23):** the 12-22 and 12-23 runs passed; see [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23).
 
 ### The step is not in the code
 
@@ -1877,7 +1877,7 @@ A second pass recorded each collection's pause through `gc.callbacks`, with 10 `
 - `demo2` CPU p50 was 16.5-16.8 / 16.7-17.2 / 16.3-16.7ms (before, after, after with the freeze off).
 - The `demo3` rise in the table (about 4.5ms at p50, none at the minimum) was 22.7-23.8ms with the freeze off in that pass, so it may come from #3008.
 
-That is not evidence of a regression on the NUC: `card_search_multi_board` p50 went from 102.8 to 105.0ms across the same two runs, within noise. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076)'s NUC run re-checks it.
+That is not evidence of a regression on the NUC: `card_search_multi_board` p50 went from 102.8 to 105.0ms across the same two runs, within noise. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076)'s NUC runs re-checked it; see [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23).
 
 ### The NUC history says the same
 
@@ -1988,7 +1988,7 @@ The wall times overlap: on one board the slow plan's 65.5-81.8ms and the lean re
 
 An earlier attempt at the same idea, a deferred-join page read, was recorded as tried and not shipped: its request p50 settled at 36.1-44.0ms, no better than the slow plan's range at the time. This result differs because the two figures measure different things. The `EXPLAIN ANALYZE` table above is the planner-level execution of the page read (15-22ms to 5-6ms on one board); the earlier figure and this table are whole-request wall times, where Python CPU (about 27ms) and noise dominate.
 
-The lean read's sort over every match on the board costs about 5ms of SQL, which is why the one-board wall time moves little. Only a NUC run, which is quiet, confirms whether the one-board p50 improves. The walk plan of the lean read was never observed, so that it is cheap is expected, not measured.
+The lean read's sort over every match on the board costs about 5ms of SQL, which is why the one-board wall time moves little. Only a NUC run, which is quiet, confirms whether the one-board p50 improves. The walk plan of the lean read was never observed, so that it is cheap is expected, not measured. The NUC runs since are in [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23).
 
 Python CPU per request did not move. The one-board request now sits near the old fast-plan state whatever the sample.
 
@@ -1999,11 +1999,12 @@ It pays about 5ms more SQL than a lucky sample did (the lean read reads all of t
 - **The plan flip is fixed in the product, not in the fixture.** Production databases run their own `ANALYZE`s and could land either plan for a one-board user. The lean id read makes that choice harmless there too. A fixture-only fix, such as a higher statistics target in the load-test job, would have hidden that, and per [Which statistic decides](#which-statistic-decides) it would not even have held in the fixture.
 - **[#3076](https://gitlab.com/visiban/visiban/-/issues/3076) owned the NUC verification and is closed** (see [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23)). The condition was that it closes when a scheduled NUC run on this build records `card_search` and `card_search_multi_board` p50 and p95. The budget is re-derived per the derivation rule only if that run is still red.
 
-    **Update (2026-12-21):** the 12-21 run was on a loaded host and red. It neither closed #3076 nor re-derived the budget; the closing condition is now the one under [What decides it next](#the-first-nuc-run-with-the-lean-read-2026-12-21).
-- **No budget changed.** The slow plan's cost was not inherent, so the derivation rule doesn't apply. The `card_search_multi_board` budget is not tightened either: that needs a NUC run.
+    **Update (2026-12-21):** the 12-21 run was on a loaded host and red. It neither closed #3076 nor re-derived the budget; the closing condition became the one under [What decides it next](#the-first-nuc-run-with-the-lean-read-2026-12-21).
+- **No budget changed.** The slow plan's cost was not inherent, so the derivation rule doesn't apply. The `card_search_multi_board` budget was not tightened either.
 - **Expected, not measured on the NUC:** a `card_search` p50 a few ms above the old fast state (77-79ms) on every run, rather than switching between that and 87-101ms, and a lower `card_search_multi_board`.
     - Gate verification is the next scheduled run on a build with this change; record its p50 and p95 for both scenarios here. If it is still red, re-derive per [the rule](#budget-derivation-the-rule) from that run only, citing it.
     - **Update (2026-12-21):** that run is recorded [below](#the-first-nuc-run-with-the-lean-read-2026-12-21). It was red on a loaded host, and the rule's own conditions rule it out as a source for a budget, so none was re-derived.
+    - **Update (2026-12-23):** the passing runs are recorded under [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23).
 - **Scripts not committed.** The bench scripts are not in the repo. The A/B ran two Django processes per cycle, one per build, each doing `ANALYZE cards`, an `EXPLAIN` of the one-statement read to classify the sample, and the timed requests.
 
 ### The first NUC run with the lean read (2026-12-21)
