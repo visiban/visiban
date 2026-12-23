@@ -77,7 +77,7 @@ CARD_DETAIL_EXTENSIONS.append(ContractSection())
 ## Validation and failure isolation
 
 The wire shape and its limits are in the
-[API reference](../api/cards.md). OSS
+[API reference](../api/card-relations.md#get-apiv1boardsboard_idcardsidextensions). OSS
 validates every section on the server and again in the browser:
 
 - Field types are closed: `text`, `number`, `date`, `choice`. HTML, Markdown,

@@ -19,7 +19,14 @@ docs/api/
 ├── authentication.md   — login, logout, token refresh, OAuth
 ├── boards.md           — index only; board docs live in the task pages below
 ├── board-*.md          — one page per task: crud, settings, health-events, templates, analytics, flow-metrics, saved-filters, export, export-json, import, import-trello, members (share too), columns, swimlanes, custom-fields, dimension-matrix, computed-values, parents
-├── cards.md            — cards CRUD, move, activities, movements, comments, checklists, attachments
+├── cards.md            — index only; write in the card-*.md page below
+├── card-crud.md        — card list, create, read, update, delete, archive
+├── card-moves.md       — move, WIP and swimlane limits, block and unblock, dimension plans
+├── card-query.md       — cross-board card query, needs reassignment queue
+├── card-history.md     — movements, stage history, activities, timeline
+├── card-content.md     — comments, attachments, links, checklists
+├── card-relations.md   — relations, parent and children, card extensions
+├── card-stages.md      — gated stages, gate transitions, force overrides
 ├── groups.md           — groups CRUD, membership, subgroups, invite-links, board-defaults
 ├── notifications.md    — notification list, mark-read, unread-count
 ├── websockets.md       — WS event reference (board channel, group channel, payload shapes)

@@ -1956,7 +1956,7 @@ There are 2,388 matches. The two plans' total costs were within about 1% of each
 
 - **Why it holds:** the plan choice is made on a statement with no joins and no per-card subqueries, so whichever plan it gets does no per-card work beyond the filter.
 - **The full read** selects by primary key, and the access scope and archived filter are re-checked on each loaded card in Python. With `board_id IN (...)` in the full read's `WHERE`, the planner read all of board 1 through `cards_board_id_e67672f3` to find the 51 ids (2.3-3.0ms against 1.6-1.7ms).
-- **Page behavior:** a card moved off the caller's boards or archived between the two statements drops off the page, so a page can be shorter than the page size with `next_cursor` still set (see `docs/api/cards.md`). Otherwise the rows and their order are unchanged.
+- **Page behavior:** a card moved off the caller's boards or archived between the two statements drops off the page, so a page can be shorter than the page size with `next_cursor` still set (see `docs/api/card-query.md`). Otherwise the rows and their order are unchanged.
 - **Query count:** the endpoint issues one more query (11, from 10).
 
 `EXPLAIN ANALYZE` of each statement after six fresh `ANALYZE`s, same fixture (in all six, the one-statement read drew the slow plan):
