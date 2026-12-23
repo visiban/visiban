@@ -1,0 +1,1 @@
+- Long unbroken group, board and label names now wrap instead of running off a phone screen on the group Access tab, the group detail panel, Shared labels, a card's Children tab and the Children view. (#2883)

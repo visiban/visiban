@@ -85,8 +85,28 @@ test(`phone drill-down headings, detail name and board rows wrap at ${WIDTH}px (
   await expectFits(detail.getByRole('heading', { level: 3, name: CHILD.name }))
   // With a group open, the drill-down keeps the level's name above the panel.
   await expectFits(page.getByRole('heading', { level: 2, name: PARENT.name }).first())
+  const crumb = detail.getByRole('navigation', { name: 'Group path' }).getByRole('button', { name: PARENT.name })
+  await expectFits(crumb, detail)
   const board = detail.getByRole('link', { name: LONG })
   await expectFits(board, board.locator('xpath=..'))
+})
+
+test(`Access tab inherited badge and "Change on" link wrap at ${WIDTH}px (#2883)`, async ({ page }) => {
+  await setupGroups(page)
+  const row = { id: 2, user: { ...BOARD_USER, id: 99 }, role: 'member', joined_at: ago(30), is_inherited: true, inherited_from: CHILD.name, inherited_from_group: { id: CHILD.id, name: CHILD.name }, inherited_role: null }
+  await page.route('**/api/v1/groups/1/members/paged/**', (r) => r.fulfill(ok({ count: 1, offset: 0, page_size: 50, results: [row] })))
+  await page.goto('/groups/1?tab=access')
+  const tab = page.getByTestId('group-access-tab')
+  await expectFits(tab.getByText(`Inherited from ${CHILD.name}`, { exact: true }))
+  await expectFits(tab.getByRole('link', { name: `Change on ${CHILD.name}` }))
+})
+
+test(`Shared labels chip wraps an unbroken label at ${WIDTH}px (#2883)`, async ({ page }) => {
+  await setupGroups(page)
+  await page.route('**/api/v1/groups/1/', (r) => r.fulfill(ok({ ...PARENT, shared_labels: [{ id: 1, name: LONG, color: '#3B82F6' }] })))
+  await page.goto('/groups/1?tab=settings&section=shared-labels')
+  const list = page.getByRole('list', { name: 'Shared labels' })
+  await expectFits(list.getByText(LONG, { exact: true }), list.getByRole('listitem'))
 })
 
 const lane = BOARD_FULL.swimlanes[0]

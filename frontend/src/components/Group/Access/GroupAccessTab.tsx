@@ -157,12 +157,12 @@ export default function GroupAccessTab({
                         </span>
                       )}
                     </td>
-                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:min-w-0">
                       {m.is_inherited
-                        ? <AccessBadge variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
+                        ? <AccessBadge wrap variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
                         : <AccessBadge variant="direct" label={change ? `Direct · ${change === "raised" ? "raises" : "lowers"} inherited role` : "Direct"} />}
                     </td>
-                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full text-right max-sm:text-left">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full max-sm:min-w-0 text-right max-sm:text-left">
                       {!m.is_inherited ? (
                         locked ? null : editing === m.user.id ? (
                           <span
@@ -187,9 +187,9 @@ export default function GroupAccessTab({
                             onClick={() => startEdit(m.user.id, m.role)} aria-label={`Change role for ${name}`}>Change role</Button>
                         )
                       ) : source && canAdminister(source.id) ? (
-                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded sm:whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Change on {source.name}</Link>
+                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded sm:whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:max-w-full max-sm:min-h-11 max-sm:items-center"><span className="min-w-0 break-words">Change on {source.name}</span></Link>
                       ) : (
-                        <span className="text-fg-secondary">Ask an admin of {m.inherited_from ?? "the parent group"}</span>
+                        <span className="text-fg-secondary break-words">Ask an admin of {m.inherited_from ?? "the parent group"}</span>
                       )}
                     </td>
                   </tr>

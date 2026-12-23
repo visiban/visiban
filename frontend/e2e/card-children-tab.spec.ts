@@ -227,3 +227,23 @@ for (const width of [390, 880]) {
     })
   }
 }
+
+test('the Children tab does not scroll sideways for an unbroken board name (390px) (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await setup(page, () => 'populated')
+  const name = 'Extraordinarilylongunbrokennamethatkeepsgoingonandon'
+  await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/children\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...populated, board: { ...populated.board, name } }) }),
+  )
+  await page.goto(`/boards/${PARENT_BOARD.id}?card=${CARD.id}&tab=children`)
+  const tab = page.getByTestId('card-children-tab')
+  await expect(tab.getByRole('heading', { level: 4, name: new RegExp(name) })).toBeVisible({ timeout: 10_000 })
+  await expect.poll(() => tab.evaluate((el) => {
+    let worst = 0
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      if (getComputedStyle(n).overflowY !== 'visible') worst = Math.max(worst, n.scrollWidth - n.clientWidth)
+    }
+    for (const c of Array.from(el.querySelectorAll('h4, p, a[href*="f_parent"], button:not([data-column-button])'))) worst = Math.max(worst, c.getBoundingClientRect().right - 390)
+    return worst
+  })).toBeLessThanOrEqual(1)
+})

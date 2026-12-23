@@ -2175,7 +2175,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             <li key={label.id} className="rounded-lg bg-canvas px-3 py-2">
               <div className="flex items-center gap-2">
                 <span
-                  className="cf-choice-badge inline-flex items-center text-xs px-2.5 py-1 rounded-full border font-medium"
+                  className="cf-choice-badge min-w-0 break-words text-xs px-2.5 py-1 rounded-full border font-medium"
                   style={colorChipStyle(label.color)}
                 >
                   {label.name}

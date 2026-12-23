@@ -777,7 +777,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       <div key={board.id} className={phone ? "pt-2 flex flex-col gap-2" : "overflow-x-auto ml-6 pt-2 px-0.5 pb-0.5"}>
         {phone ? (
           <div className="flex flex-col gap-1 text-xs">
-            <span className="text-fg-secondary">Children on <a href={`/boards/${board.id}`} className={`${FOCUS} inline-flex items-center min-h-11 text-info hover:underline rounded`}>{board.name}</a></span>
+            <span className="text-fg-secondary break-words">Children on <a href={`/boards/${board.id}`} className={`${FOCUS} inline-flex max-w-full items-center min-h-11 text-info hover:underline rounded`}><span className="min-w-0 break-words">{board.name}</span></a></span>
             <div role="group" aria-label={`Columns on ${board.name}`} data-testid="children-phone-columns" className="flex gap-1.5 overflow-x-auto px-0.5 py-1 -mx-0.5" onKeyDown={onColumnButtonsKeyDown}>
               {allCols.map((c) => {
                 const on = c.id === phoneColumn?.id;
