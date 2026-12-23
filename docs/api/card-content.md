@@ -540,12 +540,45 @@ Every link and file write that changes something broadcasts [`card.updated`](web
     own due date, urgency or staleness.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/checklist/`
-List checklist items.
+List checklist items, as a JSON array. **Minimum role: Viewer.**
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "id": 1, "text": "Write tests", "is_checked": false, "position": 0,
+    "created_by": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+    "assignee": null, "due_date": null
+  }
+]
+```
+
+**Errors:** `401` (no valid credential), `403` (token without the `read` scope), `404` (no such card, or no access to the board).
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/`
 Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*, #1957); nothing is saved.
 
-**Request** `{ "text": "Write tests" }`
+**Request** `{ "text": "Write tests" }`. `text` is required, at most 500 characters. `is_checked`, `assignee_id` and `due_date` are optional.
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 1, "text": "Write tests", "is_checked": false, "position": 0,
+  "created_by": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+  "assignee": null, "due_date": null
+}
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | `text` missing or too long, an assignee who is not assignable, or the cap below. |
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | Your role is viewer, or the token lacks the `write` scope. |
+| `404 Not Found` | No such card, no access to the board, or the card is archived. |
 
 **Error response (card checklist cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `CHECKLIST_MAX_ITEMS_PER_CARD` checklist items (default 500, operator-configurable; see [Comment and checklist limits](../administration/limits.md#comment-and-checklist-limits)). The item that would go past it is refused and nothing is stored; deleting an item makes room.
 
@@ -570,10 +603,16 @@ Returns `404 Not Found` if the card is archived (*since 1.3*); nothing is saved.
 
 > **`position` cannot be changed via PATCH.** Echoing the item's *current* `position` is accepted, so a PUT-style client that round-trips the full representation still works. Submitting a *different* value is rejected with `400` and body `{"position": ["Changing a checklist item's position via PATCH is not allowed — ..."]}`. To reorder checklist items, use `POST /api/v1/boards/{board_id}/cards/{id}/checklist/reorder/` (since 1.2, #1292).
 
-**Request** `{ "is_checked": true }`
+**Request** `{ "is_checked": true }`. Every field is optional: `text`, `is_checked`, `assignee_id`, `due_date`.
+
+**Response** `200 OK` with the updated item (shape below).
+
+**Errors:** `400` (invalid value), `401`, `403` (viewer, not your item, or token without `write`), `404` (no such card or item, or archived card).
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
 Delete a checklist item. **Minimum role: Collaborator.** Same ownership gate as `PATCH` above.
+
+**Response** `204 No Content`. **Errors:** `401`, `403` (viewer, not your item, or token without `write`), `404` (no such card or item).
 
 Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
@@ -584,7 +623,7 @@ Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the
 
 **Request** `{ "order": [17, 21, 19] }`. `order` must be **exactly** this card's current checklist item IDs: every item once, no duplicates, no ID from another card.
 
-A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns the reordered list (same shape as `GET`).
+A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns `200 OK` with the reordered list (same shape as `GET`). Other errors: `401`, `403` (viewer, or token without `write`), `404` (no such card, or no access to the board).
 
 Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
