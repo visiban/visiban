@@ -94,8 +94,15 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     // fetchCount's own .catch() above already swallows the rejection, so the
     // returned promise can never reject — safe to fire without awaiting.
     void fetchCount();
-    const interval = setInterval(fetchCount, 30_000);
-    return () => clearInterval(interval);
+    // #3377: a hidden tab skips its tick, and one fetch on the way back
+    // brings the count up to date without waiting for the next interval.
+    const interval = setInterval(() => { if (!document.hidden) void fetchCount(); }, 30_000);
+    const onVisibility = () => { if (!document.hidden) void fetchCount(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const loadNotifications = async () => {
