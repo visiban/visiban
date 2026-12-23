@@ -89,4 +89,4 @@ Relations are visible on **public share links** only as the blocked indicator. A
 
 ## API
 
-See [Cards API → Relations](../api/cards.md#relations-since-12) for the `blocker_count` field and the relation endpoints.
+See [Cards API → Relations](../api/card-relations.md#relations-since-12) for the `blocker_count` field and the relation endpoints.

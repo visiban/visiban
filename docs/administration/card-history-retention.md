@@ -104,7 +104,7 @@ On Kubernetes, run the same command with `kubectl exec` in a backend pod.
 - **`--include-live-cards`:** it needs `--card` or `--board`.
 - **`--yes`:** without it the command only reports what would be deleted and redacted.
 
-Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/cards.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [gated stages](../api/cards.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
+Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [gated stages](../api/card-stages.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
 
 Dates are `YYYY-MM-DD` (midnight UTC at the start of that day) or an ISO 8601 datetime (UTC when it has no offset). `--since 2026-03-01 --before 2026-04-01` covers exactly March.
 
@@ -125,7 +125,7 @@ Finding the card UID: a deleted card's UID is shown in the Django admin's **Card
     Since 1.3 the card's activity trail (`CardActivity`) is retained after a card delete too, and the command erases it with the movements, blocks and gate transitions, by the same selector (`--since` / `--before` match its `created_at`).
 
     - Its rows hold block reasons and resolutions, earlier titles, custom field values, and checklist item text.
-    - With `--include-live-cards` a live card's activity rows are erased as well, so its [timeline](../api/cards.md#timeline) loses them.
+    - With `--include-live-cards` a live card's activity rows are erased as well, so its [timeline](../api/card-history.md#timeline) loses them.
     - The action-log entry counts them in `deleted_activity_count`.
 
     Comments are still deleted with their card, so there is nothing of theirs to purge.

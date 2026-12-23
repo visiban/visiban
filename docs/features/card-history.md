@@ -158,7 +158,7 @@ GET /api/v1/boards/{board_id}/cards/{card_id}/movements/
 GET /api/v1/boards/{board_id}/cards/{card_id}/activities/
 ```
 
-The [timeline endpoint](../api/cards.md#timeline) merges both, plus (1.3+) sub-column moves.
+The [timeline endpoint](../api/card-history.md#timeline) merges both, plus (1.3+) sub-column moves.
 
 ## Board-level movement history
 

@@ -248,7 +248,7 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 ## API and real-time events
 
 - **Field definitions:** [Custom fields API](../api/boards.md#custom-fields-since-12)
-- **Card values** (`custom_field_values`): [Cards API](../api/cards.md)
+- **Card values** (`custom_field_values`): [Cards API](../api/card-crud.md#custom-field-values-since-12)
 - **Real-time updates:** [custom field events](../api/websockets.md#custom-field-events-since-12)
 - **Export and import:** [Export & Import API](../api/boards.md#export-import)
 - **Swimlane fields and field sets:** [their API links](swimlane-fields.md#api-and-real-time-events)
