@@ -112,7 +112,7 @@ All dropdowns — `SelectDropdown` or hand-rolled — must follow this style:
   </div>
 )}
 ```
-- The divider is `aria-hidden="true"`, never `role="separator"`: a listbox allows only options and groups as children (axe `aria-required-children`, #3458). Place before each item where `i > 0`; no manual `separatorBefore` prop needed for `SelectDropdown`; `OverflowMenu` items take `separatorBefore` instead
+- The divider is `aria-hidden="true"`, never `role="separator"`: a listbox allows only options and groups (#3458). Place before each item where `i > 0`; no manual `separatorBefore` prop needed for `SelectDropdown`; `OverflowMenu` items take `separatorBefore` instead
 - `SelectDropdown` handles this automatically; hand-rolled dropdowns (e.g. FilterBar) must add it manually
 
 **Disabled dropdowns must include an explanation** — when rendering `<SelectDropdown disabled={true}>`, always pass `disabledReason="..."`. The component renders it as a `title` attribute and `aria-label` on the trigger. A silently greyed-out control with no explanation is inaccessible and a dead end for all users.
