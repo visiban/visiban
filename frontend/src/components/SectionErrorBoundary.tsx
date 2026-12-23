@@ -5,6 +5,8 @@ interface Props {
   children: ReactNode;
   /** Short label for the section shown in the fallback UI (e.g. "Board", "Analytics"). */
   section: string;
+  /** When this changes (a route change, say) a shown fallback is cleared and the children render again (#3370). */
+  resetKey?: string;
 }
 
 interface State {
@@ -26,6 +28,10 @@ export default class SectionErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
+  }
+
+  componentDidUpdate(prev: Props) {
+    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {

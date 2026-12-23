@@ -107,8 +107,13 @@ vi.mock('../components/Board/BoardView', async () => {
   return { default: MockBoardView }
 })
 
+// #3370: lets one test make the Dashboard throw while it renders.
+const dashboardCrash = vi.hoisted(() => ({ on: false }))
 vi.mock('../pages/Dashboard', () => ({
-  default: () => <div data-testid="dashboard">Dashboard</div>,
+  default: () => {
+    if (dashboardCrash.on) throw new Error('dashboard blew up')
+    return <div data-testid="dashboard">Dashboard</div>
+  },
 }))
 
 vi.mock('../pages/GroupDetail', () => ({
@@ -362,6 +367,40 @@ describe('App', () => {
     render(<MemoryRouter initialEntries={['/nonexistent']}><App /></MemoryRouter>)
     expect(screen.getByTestId('login-page')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: 'Page not found' })).not.toBeInTheDocument()
+  })
+
+  describe('a render error in one page keeps the shell usable (#3370)', () => {
+    afterEach(() => { dashboardCrash.on = false })
+
+    it('shows an inline fallback with the menu button, and the next route renders normally', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      dashboardCrash.on = true
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      const nav: { go?: (to: string) => void } = {}
+      const Nav = () => { const navigate = useNavigate(); useEffect(() => { nav.go = (to) => { void navigate(to) } }); return null }
+      render(<MemoryRouter initialEntries={['/']}><App /><Nav /></MemoryRouter>)
+      expect(await screen.findByText('This page failed to load')).toBeInTheDocument()
+      expect(screen.queryByTestId('dashboard')).not.toBeInTheDocument()
+      // The shell survives: with the page's header gone, the fallback bar's menu button opens the drawer.
+      expect(screen.getByTestId('shell-fallback-bar')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open navigation' })).toBeInTheDocument()
+      // Another route renders normally: the boundary resets on navigation.
+      dashboardCrash.on = false
+      act(() => { nav.go?.('/settings') })
+      expect(await screen.findByTestId('settings-page')).toBeInTheDocument()
+      expect(screen.queryByText('This page failed to load')).not.toBeInTheDocument()
+    })
+
+    it('Retry renders the page again once the cause is gone', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      dashboardCrash.on = true
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
+      await screen.findByText('This page failed to load')
+      dashboardCrash.on = false
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(await screen.findByTestId('dashboard')).toBeInTheDocument()
+    })
   })
 
   describe('a board link opened signed out survives sign-in (#3341)', () => {

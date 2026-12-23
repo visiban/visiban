@@ -70,6 +70,21 @@ describe("SectionErrorBoundary", () => {
     expect(screen.getByRole("main")).toHaveFocus();
   });
 
+  it("clears a shown fallback when resetKey changes, and not before (#3370)", () => {
+    let crash = true;
+    function Sometimes() {
+      if (crash) throw new Error("boom");
+      return <div>recovered</div>;
+    }
+    const { rerender } = render(<SectionErrorBoundary section="Test" resetKey="/a"><Sometimes /></SectionErrorBoundary>);
+    expect(screen.getByText("Test failed to load")).toBeInTheDocument();
+    crash = false;
+    rerender(<SectionErrorBoundary section="Test" resetKey="/a"><Sometimes /></SectionErrorBoundary>);
+    expect(screen.getByText("Test failed to load")).toBeInTheDocument();
+    rerender(<SectionErrorBoundary section="Test" resetKey="/b"><Sometimes /></SectionErrorBoundary>);
+    expect(screen.getByText("recovered")).toBeInTheDocument();
+  });
+
   it("logs the error with the section name", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     render(

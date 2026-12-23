@@ -22,6 +22,7 @@ import BoardSwitcher from "./components/Layout/BoardSwitcher";
 import ShortcutsHelpHost from "./components/Layout/ShortcutsHelpHost";
 import { MenuIcon } from "./components/Layout/shellIcons";
 import InlineBoardName from "./components/Board/InlineBoardName";
+import SectionErrorBoundary from "./components/SectionErrorBoundary";
 import { lazyChunk } from "./components/Common/lazyChunk";
 import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
 import type { EntryFillTarget } from "./components/Board/entryResolve";
@@ -295,7 +296,11 @@ export default function App() {
                     </div>
                   )}
                   <main role="main" id={MAIN_CONTENT_ID} className="flex-1 flex flex-col min-h-0 overflow-hidden focus:outline-none">
-                    <AuthenticatedRoutes user={user} onLogout={logout} onUserUpdated={updateUser} onStarToggled={handleStarToggled} />
+                    {/* #3370: a render error in a page keeps the shell, drawer and menu button usable (the fallback
+                        bar above returns once the page's header unmounts), offers Retry, and clears on a route change. */}
+                    <SectionErrorBoundary section="This page" resetKey={location.pathname}>
+                      <AuthenticatedRoutes user={user} onLogout={logout} onUserUpdated={updateUser} onStarToggled={handleStarToggled} />
+                    </SectionErrorBoundary>
                   </main>
                 </div>
               </SignedInShell>

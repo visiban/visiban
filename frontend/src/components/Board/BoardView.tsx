@@ -5275,6 +5275,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       />
     )}
     {showSettings && (
+      <SectionErrorBoundary section="Board settings">
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
@@ -5326,6 +5327,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         shareLinkIssuedAt={shareLinkIssuedAt}
         onColumnUpdated={handleColumnUpdated}
       />
+      </SectionErrorBoundary>
     )}
   
     {showLensModal && isAdmin && gitLensEnabled && (
@@ -5545,6 +5547,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           />
         </SectionErrorBoundary>
         {selectedCard && (
+        <SectionErrorBoundary section="Card detail">
           <CardDetail
             // Remount on card change (#449). CardDetail seeds localCard and its
             // collapsible-section state from useState(card) initializers. Its only
@@ -5584,6 +5587,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
+        </SectionErrorBoundary>
         )}
       </>, undefined, !isPhone)
     );
