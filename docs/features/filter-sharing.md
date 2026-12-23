@@ -67,7 +67,7 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | `?f_lanes=` | [Lane filters](lane-filters.md#lane-filters) (1.3+): `1.` followed by compact JSON. A malformed value is ignored |
 | `?f_sub=` | [Sub-column](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated sub-column IDs. Anything that is not a whole number is ignored |
 | `?f_tracks=` | [Track state](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated `done`, `open`, `not_applicable`. Other values are ignored |
-| `?f_parent=` | [Parent card](child-cards.md#children-tab-parent-side) (1.3+): a parent card id, `any` or `none` |
+| `?f_parent=` | [Parent card](children-tab.md#children-tab-parent-side) (1.3+): a parent card id, `any` or `none` |
 | `?f_parent_lane=` | Parent lane (1.3+): a lane id on a parent board |
 | `?f_join=or` | Match any (1.3+): the card filters join with **Or** |
 | `?f_label_join=or` | [Labels: any](#labels-all-or-any) (1.3+): the checked labels match **Any** instead of **All** |

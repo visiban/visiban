@@ -70,7 +70,7 @@ On a phone:
 
 Analytics says which rule a board uses: the cycle time and age panels show "Measured from {column}, the commitment point." when one is set, and "Measured from a card's first move out of the column it was created in." when none is (or when the chosen column was deleted or marked done).
 
-**Planned children <span class="vb-version" title="Added in 1.3">1.3+</span>.** A [planned child](child-cards.md#planned-children) waits for its parent on purpose, so the time it spends planned is not measured as flow. It still counts in WIP, because WIP counts cards, not time.
+**Planned children <span class="vb-version" title="Added in 1.3">1.3+</span>.** A [planned child](planned-children.md#planned-children) waits for its parent on purpose, so the time it spends planned is not measured as flow. It still counts in WIP, because WIP counts cards, not time.
 
 - **While planned:** it has no dwell time, in **Current** or **In period**, and no age, so it is never stalled, never older than the 85th percentile of cycle time, and never listed by the MCP `aging_cards` tool.
 - **Once released:** it is measured from its release. A stay in a column that began earlier counts from the release, and a stay that ended before it does not count.
