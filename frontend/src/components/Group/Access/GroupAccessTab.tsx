@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type Ref } from "react";
+import SelectDropdown from "../../Common/SelectDropdown";
 import { Link } from "react-router-dom";
 import type { BoardRole, Group, GroupMembership } from "../../../types";
 import Avatar from "../../Common/Avatar";
@@ -167,17 +168,18 @@ export default function GroupAccessTab({
                         locked ? null : editing === m.user.id ? (
                           <span
                             className="inline-flex items-center gap-1.5 max-sm:flex-wrap"
-                            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelEdit(m.user.id); } }}
+                            // With the role list open, Escape belongs to the list (its escape-stack entry); the next one cancels (#3463).
+                            onKeyDown={(e) => { if (e.key === "Escape" && !e.currentTarget.querySelector('[aria-expanded="true"]')) { e.stopPropagation(); cancelEdit(m.user.id); } }}
                           >
-                            <select
+                            <SelectDropdown
                               autoFocus
-                              aria-label={`Role for ${name}`}
+                              phoneSheet
+                              ariaLabel={`Role for ${name}`}
                               value={draft}
-                              onChange={(e) => setDraft(e.target.value as BoardRole)}
-                              className="h-8 max-sm:h-11 rounded-md border border-line-strong bg-surface px-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                            >
-                              {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
-                            </select>
+                              onChange={(v) => setDraft(v)}
+                              className="[&>button]:h-8 max-sm:[&>button]:h-11"
+                              options={ROLES.map((r) => ({ value: r, label: label(r) }))}
+                            />
                             <Button variant="primary" aria-label={`Save role for ${name}`} onClick={() => void changeRole(m.user.id, draft, m.role)}>Save</Button>
                             <Button variant="quiet" aria-label={`Cancel role change for ${name}`} onClick={() => cancelEdit(m.user.id)}>Cancel</Button>
                           </span>

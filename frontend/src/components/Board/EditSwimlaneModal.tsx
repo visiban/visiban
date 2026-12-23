@@ -303,7 +303,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
             tabIndex={0}
             role="region"
             aria-label="Swimlane settings"
-            className="flex-1 min-h-0 overflow-y-auto scroll-pb-8 px-6 pb-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+            className="flex-1 min-h-0 relative overflow-y-auto scroll-pb-8 px-6 pb-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           >
           <div className="flex flex-col gap-3">
             <div>
@@ -437,9 +437,8 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
                   ))}
                 </div>
                 <p id={`${limitsId}-counted-help`} className="text-xs min-h-4 mt-1">
-                  {countedError ? (
-                    <span className="text-danger">{countedError}</span>
-                  ) : (
+                  <span role="alert">{countedError && <span className="text-danger">{countedError}</span>}</span>
+                  {!countedError && (
                     <span className="text-fg-muted">
                       {countedIds === null ? "Default: every column not marked done." : "Only cards in the checked columns count."}
                     </span>

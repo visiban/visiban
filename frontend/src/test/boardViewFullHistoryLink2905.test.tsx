@@ -277,10 +277,10 @@ describe('BoardView full-history link from the card sheet (#2905)', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(1, 10, 20)] }) })
   })
 
-  it('closes the sheet and opens the history view, not the Recent activity drawer', () => {
+  it('closes the sheet and opens the history view, not the Recent activity drawer', async () => {
     render(<BoardView currentUser={fakeUser} />)
     fireEvent.click(screen.getByText('open Card 1'))
-    expect(screen.getByTestId('card-detail')).toBeInTheDocument()
+    expect((await screen.findByTestId('card-detail'))).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: "Open the board's full history" }))
     expect(screen.getByTestId('movement-history-view')).toBeInTheDocument()
     expect(screen.queryByTestId('card-detail')).toBeNull()
@@ -305,7 +305,7 @@ describe('BoardView full-history link from the card sheet (#2905)', () => {
     it('"Turn back on" opens Board settings on the Cards tab', async () => {
       await openCard()
       fireEvent.click(screen.getByRole('button', { name: 'Turn back on' }))
-      expect(screen.getByTestId('settings-modal')).toHaveAttribute('data-tab', 'cards')
+      expect((await screen.findByTestId('settings-modal'))).toHaveAttribute('data-tab', 'cards')
     })
 
     it('someone who is not a board admin gets no "Turn back on"', async () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useViewPrefs } from '../hooks/useViewPrefs'
 
@@ -203,5 +203,47 @@ describe('useViewPrefs', () => {
     localStorage.setItem(storageKey(), JSON.stringify({ collapsedSwimlaneIds: [7, 8] }))
     const { result } = renderHook(() => useViewPrefs(BOARD_ID))
     expect(result.current.prefs.collapsedSwimlaneIds).toEqual([7, 8])
+  })
+
+  describe('resize writes (#3378)', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('defers and coalesces the localStorage write of a width drag, then saves the last value', () => {
+      vi.useFakeTimers()
+      const { result } = renderHook(() => useViewPrefs(BOARD_ID))
+      const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      act(() => { result.current.setColumnWidth(1, 200) })
+      act(() => { result.current.setColumnWidth(1, 240) })
+      expect(result.current.prefs.columnWidths[1]).toBe(240)
+      expect(setItem).not.toHaveBeenCalled()
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(setItem).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(localStorage.getItem(storageKey()) ?? '{}').columnWidths[1]).toBe(240)
+      setItem.mockRestore()
+    })
+
+    it('flushes a pending swimlane height on unmount', () => {
+      vi.useFakeTimers()
+      const { result, unmount } = renderHook(() => useViewPrefs(BOARD_ID))
+      act(() => { result.current.setSwimlaneHeight(7, 150) })
+      expect(localStorage.getItem(storageKey())).toBeNull()
+      unmount()
+      expect(JSON.parse(localStorage.getItem(storageKey()) ?? '{}').swimlaneHeights[7]).toBe(150)
+    })
+
+    it('flushes on pagehide, and a following toggle saves the latest width with it', () => {
+      vi.useFakeTimers()
+      const { result } = renderHook(() => useViewPrefs(BOARD_ID))
+      act(() => { result.current.setColumnWidth(1, 220) })
+      act(() => { window.dispatchEvent(new Event('pagehide')) })
+      expect(JSON.parse(localStorage.getItem(storageKey()) ?? '{}').columnWidths[1]).toBe(220)
+      act(() => { result.current.setColumnWidth(1, 260) })
+      act(() => { result.current.toggleHiddenColumn(3) })
+      const stored = JSON.parse(localStorage.getItem(storageKey()) ?? '{}')
+      expect(stored.columnWidths[1]).toBe(260)
+      expect(stored.hiddenColumnIds).toContain(3)
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(JSON.parse(localStorage.getItem(storageKey()) ?? '{}').hiddenColumnIds).toContain(3)
+    })
   })
 })

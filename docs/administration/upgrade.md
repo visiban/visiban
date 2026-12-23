@@ -7,7 +7,10 @@ Back up the database, point `APP_VERSION` at the new release, run `migrate`, and
 
 **Why it matters:** [additive-only migrations](../development/database-migrations.md#zero-downtime-migration-rules) keep the old code safe against the new schema, so you can migrate while the instance is live. Release notes list the changes that need an operator action.
 
-**Go deeper:** running Helm with more than one backend replica? Use the [Zero-Downtime Upgrade Playbook](zero-downtime-upgrade.md). Need to undo an upgrade? See [Rollback guidance](#rollback-guidance).
+**Go deeper:**
+
+- Running Helm with more than one backend replica? Use the [Zero-Downtime Upgrade Playbook](zero-downtime-upgrade.md).
+- Need to undo an upgrade? See [Rollback guidance](#rollback-guidance).
 
 ## Version compatibility quick-reference
 
@@ -122,7 +125,9 @@ All migrations should show `[X]`. Any `[ ]` entry means a migration was not appl
 
 The bundled nginx sends `Cache-Control: no-cache` for `index.html`,
 `theme-init.js`, `site.webmanifest`, the favicon and app-icon files, and everything under `/brand/`, and `Cache-Control: public, max-age=31536000, immutable`
-for the content-hashed files under `/assets/`. A request for an `/assets/*` file that does not
+for the content-hashed files under `/assets/`.
+
+A request for an `/assets/*` file that does not
 exist returns a real `404`, not the SPA's `index.html`. Deploys therefore stop leaving returning
 visitors on a stale entry page. Helm picks this up on `helm upgrade`; Docker Compose installs must
 first re-render the nginx config (see
@@ -185,7 +190,11 @@ After rolling back, restart the backend container with the previous image versio
 
 ### Restoring from backup
 
-A database that a newer release has migrated cannot be run by the older release, so a restore always goes together with rolling the image tag back to the version the backup was taken on. The backup from [step 1](#1-back-up-the-database) is a plain SQL file, so it is restored with `psql`, not `pg_restore`. It contains no `DROP` statements, so restore into a freshly created, empty database. This is a minimal procedure; for a set written by `scripts/backup.sh` (database and media), use `scripts/restore.sh` as described in [Back up and restore](backup-and-restore.md#restore).
+A database that a newer release has migrated cannot be run by the older release, so a restore always goes together with rolling the image tag back to the version the backup was taken on.
+
+The backup from [step 1](#1-back-up-the-database) is a plain SQL file, so it is restored with `psql`, not `pg_restore`. It contains no `DROP` statements, so restore into a freshly created, empty database.
+
+This is a minimal procedure; for a set written by `scripts/backup.sh` (database and media), use `scripts/restore.sh` as described in [Back up and restore](backup-and-restore.md#restore).
 
 !!! danger "This replaces the live database"
     Everything written since the backup is lost, including cards moved and comments added after the upgrade. Keep a copy of the backup file, and take a fresh `pg_dump` of the current state first if there is any chance you will want it.
@@ -254,7 +263,13 @@ for cj in $(kubectl -n <namespace> get cronjob -l app.kubernetes.io/instance=<re
 done
 ```
 
-The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (plus `-visiban`, unless the release name already contains `visiban`), or `fullnameOverride`/`nameOverride` if you set either (run `kubectl get deploy` to confirm). The PostgreSQL StatefulSet is always `<release>-postgresql`. The user and database name above are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`). With an external database (`postgresql.enabled=false`), run the same `dropdb`, `createdb` and `psql` commands from a host that can reach it, using `psql -h <host> -U <user>` and the `externalDatabase` values. In both cases the rolled-back backend pods run the `migrate` init container against the restored database, which finds nothing to apply.
+The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (plus `-visiban`, unless the release name already contains `visiban`), or `fullnameOverride`/`nameOverride` if you set either (run `kubectl get deploy` to confirm).
+
+The PostgreSQL StatefulSet is always `<release>-postgresql`. The user and database name above are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
+
+With an external database (`postgresql.enabled=false`), run the same `dropdb`, `createdb` and `psql` commands from a host that can reach it, using `psql -h <host> -U <user>` and the `externalDatabase` values.
+
+In both cases the rolled-back backend pods run the `migrate` init container against the restored database, which finds nothing to apply.
 
 ---
 

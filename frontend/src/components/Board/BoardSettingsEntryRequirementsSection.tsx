@@ -8,6 +8,7 @@
  * save models. Lane scope is derived from the field sets and shown, never
  * chosen. Non-admins read one sentence per column.
  */
+import SelectDropdown from "../Common/SelectDropdown";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import HelpLink from "../Common/HelpLink";
 import { Toggle } from "../Common/Toggle";
@@ -418,21 +419,21 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                   {r.kind === "set" ? (
                     <span className="text-sm text-fg-secondary">is complete (every field filled)</span>
                   ) : (
-                    <select
-                      aria-label={`Condition ${n} operator`}
-                      className={selectCls}
+                    <SelectDropdown
+                      phoneSheet
+                      size="xs"
+                      ariaLabel={`Condition ${n} operator`}
                       value={r.operator}
                       disabled={ops.length === 0}
-                      onChange={(e) => updateRow(r.key, { operator: e.target.value as EntryRequirementOperator, operand: "" })}
-                    >
-                      {(ops.length > 0 ? ops : (["filled"] as EntryRequirementOperator[])).map((op) => (
-                        <option key={op} value={op}>{OPERATOR_LABEL[op]}</option>
-                      ))}
-                      {/* The field stopped being a dimension (#2730): show what the draft still holds, so it can be changed. */}
-                      {r.operator === "satisfied" && field && !field.is_dimension && (
-                        <option value="satisfied">{OPERATOR_LABEL.satisfied} (no longer a dimension)</option>
-                      )}
-                    </select>
+                      onChange={(v) => updateRow(r.key, { operator: v, operand: "" })}
+                      options={[
+                        ...(ops.length > 0 ? ops : (["filled"] as EntryRequirementOperator[])).map((op) => ({ value: op, label: OPERATOR_LABEL[op] })),
+                        // The field stopped being a dimension (#2730): show what the draft still holds, so it can be changed.
+                        ...(r.operator === "satisfied" && field && !field.is_dimension
+                          ? [{ value: "satisfied" as EntryRequirementOperator, label: `${OPERATOR_LABEL.satisfied} (no longer a dimension)` }]
+                          : []),
+                      ]}
+                    />
                   )}
                   {NEEDS_OPERAND.has(r.operator) && (() => {
                     // A number bound is a value of the field, so the box shows the

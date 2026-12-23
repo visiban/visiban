@@ -2,7 +2,9 @@
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Every new user gets a guided tour the first time they open any board. It has at most 8 steps: on a computer, all 8 for someone who can add cards and comment, 7 for someone who can comment but not add or move cards (a collaborator), and 6 for viewers. A phone has one step fewer (no Swimlanes step), so 7, 6 and 5. It runs once, until someone resets it.
+Every new user gets a guided tour the first time they open any board.
+
+It has at most 8 steps: on a computer, all 8 for someone who can add cards and comment, 7 for someone who can comment but not add or move cards (a collaborator), and 6 for viewers. A phone has one step fewer (no Swimlanes step), so 7, 6 and 5. It runs once, until someone resets it.
 
 **Why it matters:** Occasional users learn what they came to do (add a card, open it, change its status, leave a comment) and the ideas that make Visiban different (swimlanes, the audit trail, filters, and live updates) without anyone training them.
 
@@ -12,14 +14,40 @@ Every new user gets a guided tour the first time they open any board. It has at 
 
 | Step | Target | What it explains |
 |------|--------|------------------|
-| 1 | The board toolbar row | Board, Summary, and Analytics, at the start of the row, are different views of the same work, and (except on a phone) fold into **Board ▾** when you scroll down. **View**, further along, sets how much each card shows: Comfortable, Standard, or Dense (in Children mode, which lanes the board shows and whether it shows done cards or only blocked ones) |
-| 2 | Swimlane label | Swimlanes group a client or workstream; click (or tap) a lane's chevron to collapse it, or press C while hovering it with a mouse. **Lanes** in the toolbar collapses every lane, sorts lanes, or goes to one. Left out on a phone, which shows lanes as bands in one column with no lane label to point at |
-| 3 | A column's header (on a phone, **Column actions** or **Column details**) | Board admins: the column's ⋮ menu renames the column, changes its settings, or deletes it. Everyone else: the menu opens the column's details. The step says to try it after the tour, since the tour covers the board; with a mouse the ⋮ shows when you point at the column's name |
-| 4 | The first empty cell (on a phone, a lane's **+ Add card**) | After the tour, click or tap an empty cell to add a card there; with a keyboard, Tab to the cell and press Enter. Only for people who can add cards, and only when the board has a place to add one: an empty cell in a column that takes new cards, in a lane that is not collapsed (on a phone, the first column takes new cards) |
-| 5 | Card | **Open card** opens it, on its **Comments and history** tab. Opening a card changes nothing; members and admins also learn to drag it or use **Move to…** to change its status (on a phone the hint says **Move to…** from the card's ⋯ menu only; on a touch tablet, press and hold, then drag, or use **Move to…**). Viewers and the [demo](../administration/demo-mode.md) see this step as text only ("After the tour, click any card…"), with **Next** |
-| 6 | **Add a comment** box, in the open card | After the tour, type there and press Enter (on a touch screen, tap **Comment**) to leave a comment; @ mentions someone. **Next** closes the card. Only for people who can comment, so viewers and the demo skip it |
-| 7 | Quick filters (Overdue / Stale / Due soon), or the **Filters** button where the quick filters are not shown | The quick filters narrow the board in one click, and **Stale** marks cards that have sat in one column too long. **Filters**, next to them, narrows by assignee, label, or due date; with a keyboard, press F to show or hide the filter bar. In Matrix mode, which shows no quick filters, the step names **Filters** only. Left out in Children mode, whose toolbar has no filters |
-| 8 | Activity button, in the board header | Every card movement is recorded; Activity's **Full history** button opens every card move on the board. Except on a phone, while the board shows **Live**, teammates' changes appear as they happen |
+| 1 | The board toolbar row | Switching views with Board, Summary, and Analytics, and setting card detail with **View** |
+| 2 | Swimlane label | Swimlanes group a client or workstream |
+| 3 | A column's header (on a phone, **Column actions** or **Column details**) | What the column menu offers |
+| 4 | The first empty cell (on a phone, a lane's **+ Add card**) | Where to add a card |
+| 5 | Card | **Open card** opens it, on its **Comments and history** tab |
+| 6 | **Add a comment** box, in the open card | How to leave a comment; @ mentions someone |
+| 7 | Quick filters (Overdue / Stale / Due soon), or the **Filters** button where the quick filters are not shown | The quick filters narrow the board in one click, and **Stale** marks cards that have sat in one column too long |
+| 8 | Activity button, in the board header | Every card movement is recorded |
+
+**Yes, but:**
+
+- **Step 1:**
+    - The views sit at the start of the row and show the same work. Except on a phone, they fold into **Board ▾** when you scroll down.
+    - **View**, further along, offers Comfortable, Standard, or Dense (in Children mode, it sets which lanes the board shows and whether it shows done cards or only blocked ones).
+- **Step 2:**
+    - Click (or tap) a lane's chevron to collapse it, or press C while hovering it with a mouse. **Lanes** in the toolbar collapses every lane, sorts lanes, or goes to one.
+    - Left out on a phone, which shows lanes as bands in one column with no lane label to point at.
+- **Step 3:**
+    - For board admins, the column's ⋮ menu renames the column, changes its settings, or deletes it. For everyone else, the menu opens the column's details.
+    - The step says to try it after the tour, since the tour covers the board; with a mouse the ⋮ shows when you point at the column's name.
+- **Step 4:**
+    - After the tour, click or tap an empty cell to add a card there; with a keyboard, Tab to the cell and press Enter.
+    - Only for people who can add cards, and only when the board has a place to add one: an empty cell in a column that takes new cards, in a lane that is not collapsed (on a phone, the first column takes new cards).
+- **Step 5:** opening a card changes nothing. Members and admins also learn to drag it or use **Move to…** to change its status.
+    - On a phone the hint says **Move to…** from the card's ⋯ menu only.
+    - On a touch tablet, press and hold, then drag, or use **Move to…**.
+    - Viewers and the [demo](../administration/demo-mode.md) see this step as text only ("After the tour, click any card…"), with **Next**.
+- **Step 6:**
+    - After the tour, type there and press Enter (on a touch screen, tap **Comment**). **Next** closes the card.
+    - Only for people who can comment, so viewers and the demo skip it.
+- **Step 7:**
+    - **Filters**, next to the quick filters, narrows by assignee, label, or due date; with a keyboard, press F to show or hide the filter bar.
+    - In Matrix mode, which shows no quick filters, the step names **Filters** only. Left out in Children mode, whose toolbar has no filters.
+- **Step 8:** Activity's **Full history** button opens every card move on the board. Except on a phone, while the board shows **Live**, teammates' changes appear as they happen.
 
 A step the board has nothing to point at is left out of the list before the tour starts, so the counter always runs 1, 2, 3 with no number missing. In Children and Matrix mode the board draws no lanes, columns or cards, so steps 2 to 6 are left out there ("Step 2 of 3" in Matrix mode); Children mode also leaves out step 7, so it has 2 steps.
 

@@ -75,9 +75,13 @@ sum of per-test time it reports:
 | `Runner-03-NUC` | 19076247083 (main 3212685634, failed run) | 759s | 733s (5096s) |
 
 What the logs show: the slow runs were slow in every vitest phase (transform, setup, import,
-tests, environment), roughly 2.5-4x the fast runs, not in one phase. A NUC (Runner-03-NUC) was
+tests, environment), roughly 2.5-4x the fast runs, not in one phase.
+
+A NUC (Runner-03-NUC) was
 also slow, and dell-02, which has the same `dell-small` tag as dell-01, was as fast as nuc-2. So
-the slowdown is not a property of the dell hardware class. All five jobs used the Docker executor
+the slowdown is not a property of the dell hardware class.
+
+All five jobs used the Docker executor
 with `node:22-alpine`; the runner versions differ (19.6.0 on nuc-2 and Runner-03-NUC, 19.4.1 on
 the dell runners), and the dell-02 run on 19.4.1 was fast, so the runner version alone does not
 explain it. The logs do not print the vitest worker count, and `frontend/vitest.config.ts` does
@@ -91,9 +95,13 @@ nuc-2, dell-01, dell-02 and Runner-03-NUC on 2026-12-17 only; do not read "expec
 them for any runner.
 
 Tests that sit near the global 15s CI timeout
-(`frontend/vitest.config.ts`) fail there while passing on a NUC. `boardViewRenderCount2955`
+(`frontend/vitest.config.ts`) fail there while passing on a NUC.
+
+`boardViewRenderCount2955`
 used 13.9s of 15s on nuc-2 and timed out on dell-01 (jobs 19076934031 and 19077260956), and `adminUsersFilters2501` timed out there too (job 19077260956), so both
-carry an explicit 60s CI budget. A new test that needs more than about 5s on a NUC should do
+carry an explicit 60s CI budget.
+
+A new test that needs more than about 5s on a NUC should do
 the same, with a comment, rather than raise the global timeout. A red `frontend-test` also fails
 `added-files-coverage-check`, because no coverage artifact is uploaded.
 
@@ -285,7 +293,8 @@ Every Docker Hub `image:`/`services:` reference in `.gitlab-ci.yml`
    `${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}` by default — see below) automatically using the
    predefined `CI_DEPENDENCY_PROXY_*` variables GitLab injects into every job; there is nothing
    to add to a runner's `config.toml` for this.
-   This only holds if the runner host has no `gitlab.com` entry of its own in the runner user's
+
+    This only holds if the runner host has no `gitlab.com` entry of its own in the runner user's
    `~/.docker/config.json` (or a `DOCKER_AUTH_CONFIG` in `config.toml`): those take precedence
    over the job credentials, and a stale one fails every pull with `HTTP Basic: Access denied` —
    see [Known CI Failures](known-ci-failures.md#image-pull-http-basic-access-denied-from-the-dependency-proxy-on-one-runner)
@@ -327,11 +336,15 @@ Every Docker Hub `image:`/`services:` reference in `.gitlab-ci.yml`
 `mcr.microsoft.com`'s Playwright image) are out of scope — GitLab's Dependency Proxy only
 mirrors Docker Hub, so these keep pulling directly regardless of `DOCKERHUB_MIRROR`.
 
-**arm64 release jobs covered as of #1204.** `.arm64-docker-push-base`,
+**arm64 release jobs covered as of #1204.**
+
+`.arm64-docker-push-base`,
 `backend-docker-push-arm64`, and `frontend-docker-push-arm64` (#1084, see "Docker image push"
 above) were left out of #1198's initial rollout: they were being rewritten by the separate
 **!964** (arm64 release-token and push-safety hardening), and applying the mirror there first
-would have conflicted with that work. !964 was closed as superseded once #1084's fix branch
+would have conflicted with that work.
+
+!964 was closed as superseded once #1084's fix branch
 (which kept the same job/template names this doc references) merged instead, so #1204 wires
 these jobs up the same way as everything else in this section — both `docker build` calls now pass
 `--build-arg BASE_REGISTRY="${DOCKERHUB_MIRROR:-docker.io/library}"`, same as the amd64 kaniko
@@ -344,9 +357,13 @@ authenticate to `$CI_REGISTRY` and `ghcr.io`: `.arm64-docker-push-base`'s `befor
 `docker login "$CI_DEPENDENCY_PROXY_SERVER" -u "$CI_DEPENDENCY_PROXY_USER" --password-stdin`
 before either build, guarded on `CI_DEPENDENCY_PROXY_SERVER` being non-empty (empty on a fork
 with no working group Dependency Proxy, where the `${DOCKERHUB_MIRROR:-docker.io/library}`
-shell fallback already routes the build to Docker Hub directly and needs no login). If the
+shell fallback already routes the build to Docker Hub directly and needs no login).
+
+If the
 variable is set but the login itself fails, the job fails loud (`set -eu`) rather than quietly
-falling back to an anonymous pull mid-release. `backend-docker-push-arm64` /
+falling back to an anonymous pull mid-release.
+
+`backend-docker-push-arm64` /
 `frontend-docker-push-arm64`'s `after_script` blocks each log back out of the proxy
 (`docker logout "$CI_DEPENDENCY_PROXY_SERVER" || true`, guarded the same way and tolerant of
 never having logged in), alongside the existing `$CI_REGISTRY`/`ghcr.io` logouts — this

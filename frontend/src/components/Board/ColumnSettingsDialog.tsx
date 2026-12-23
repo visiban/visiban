@@ -451,7 +451,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const edited = (id: ColumnSettingsSection) => !readOnly && (notSaved.includes(id) || (id === "stage" ? stageDirty : dirtySections.includes(id)));
 
   const rail = (
-    <div className={`${isPhone ? "flex-1" : "w-56 shrink-0 border-r border-line"} overflow-y-auto py-3 px-3`}>
+    <div className={`${isPhone ? "flex-1" : "w-56 shrink-0 border-r border-line"} relative overflow-y-auto py-3 px-3`}>
       <div role="tablist" aria-orientation="vertical" aria-label="Column settings sections" className="flex flex-col gap-0.5">
         {sections.map((s) => {
           const selected = !isPhone && section === s.id;
@@ -713,7 +713,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         aria-label={isPhone ? sectionLabel : undefined}
         tabIndex={0}
         onScroll={onPanelScroll}
-        className="flex-1 min-h-0 overflow-y-auto scroll-pb-8 px-6 max-sm:px-4 py-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        className="flex-1 min-h-0 relative overflow-y-auto scroll-pb-8 px-6 max-sm:px-4 py-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
         <h3 className="text-base font-semibold text-fg mb-3">{sectionLabel}</h3>
         {body}

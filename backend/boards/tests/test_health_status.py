@@ -353,7 +353,8 @@ class BoardHealthStatusTests(TestCase):
 
         with patch(PATCH_BROADCAST) as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.patch(f"/api/v1/boards/{self.board.pk}/", {"health_status": None}, format="json")
+                resp = self.client.patch(f"/api/v1/boards/{self.board.pk}/", {"health_status": None}, format="json")
+                self.assertEqual(resp.status_code, 200)
         payload = [c[0][2] for c in mock_broadcast.call_args_list if c[0][1] == "board.updated"][0]
         self.assertIsNone(payload["health_status"])
         self.assertEqual(payload["effective_health_status"], "on_track")
@@ -560,7 +561,8 @@ class GroupHealthStatusTests(TestCase):
         Board.objects.create(name="B", owner=self.owner, group=self.groups[-1])
         with patch(PATCH_BROADCAST) as mock_board, patch("groups.broadcast.broadcast_group_event"):
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.patch(f"/api/v1/groups/{self.groups[0].pk}/", {"health_status": "off_track"}, format="json")
+                resp = self.client.patch(f"/api/v1/groups/{self.groups[0].pk}/", {"health_status": "off_track"}, format="json")
+                self.assertEqual(resp.status_code, 200)
         mock_board.assert_not_called()
 
 

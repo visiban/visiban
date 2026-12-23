@@ -189,7 +189,8 @@ class OverrideAssignedByTests(TestCase):
         )
 
     def test_non_member_cannot_read_the_assigner(self, _):
-        self._move(self.member, reason="escalation")
+        res = self._move(self.member, reason="escalation")
+        self.assertEqual(res.status_code, 200)
         outsider = User.objects.create_user(username="ab_outsider", password="pass")
         r = self._client(outsider).get(f"{self.base}/timeline/")
         self.assertIn(r.status_code, (403, 404))

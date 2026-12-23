@@ -234,7 +234,8 @@ class AdminPasswordFormTests(TestCase):
             "accounts.admin.require_password_change_after_admin_set",
             side_effect=RuntimeError("boom"),
         ):
-            self._post(target, password1=NEW, password2=NEW, usable_password="true")
+            res = self._post(target, password1=NEW, password2=NEW, usable_password="true")
+            self.assertEqual(res.status_code, 500)
         self.assertEqual(AdminActionLog.objects.count(), 0)
 
     def test_audit_write_failure_rolls_back_the_password_change(self):

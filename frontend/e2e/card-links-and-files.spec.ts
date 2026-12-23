@@ -36,12 +36,14 @@ async function openCard(page: Page, references: unknown[]) {
   // form is closed again so the empty zone shows.
   const toggle = page.getByTestId('card-section-toggle-links')
   const addLink = page.getByTestId('card-add-row').getByRole('button', { name: 'Link' })
-  await expect(toggle.or(addLink)).toBeVisible({ timeout: 10_000 })
+  // Decide by the stubbed list, not by which control shows first: the section header shows while the
+  // list loads and is replaced by the Add row's Link once an empty list arrives (the lazy card sheet,
+  // #3374, made that window wide enough to click into).
   const section = page.getByTestId('links-and-files')
-  if (await toggle.isVisible()) {
-    await toggle.click()
+  if (references.length) {
+    await toggle.click({ timeout: 10_000 })
   } else {
-    await addLink.click()
+    await addLink.click({ timeout: 10_000 })
     await section.getByRole('button', { name: 'Cancel' }).click()
   }
   await expect(section).toBeVisible({ timeout: 10_000 })

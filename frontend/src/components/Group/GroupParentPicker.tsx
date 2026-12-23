@@ -115,7 +115,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
         Top level
         <span className="text-xs font-normal text-fg-tertiary">no parent</span>
       </button>
-      <div role="tree" aria-label={label} className="max-h-[220px] min-h-[96px] overflow-y-auto py-1">
+      <div role="tree" aria-label={label} className="max-h-[220px] min-h-[96px] relative overflow-y-auto py-1">
         {rows.length === 0 && <p className="px-4 py-3 text-sm text-fg-secondary">No groups match &ldquo;{query.trim()}&rdquo;</p>}
         {rows.map((row, index) => {
           const g = row.node.group;

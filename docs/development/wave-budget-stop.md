@@ -4,6 +4,7 @@
 implementer, expanded once by half to 120). Until #2564 nothing stopped an implementer that ran
 past it: it was a `general-purpose` agent, and a built-in has no definition file to carry a
 limit. #2564 ported Blueprint's two bounds (macrodream/blueprint#344 and macrodream/blueprint#352).
+
 This page records what each one does, what a live probe showed and what stays unknown. The
 operating steps are in `.claude/skills/wave/SKILL.md` (*Per-agent budget*, *Handoff at a stop*).
 
@@ -13,9 +14,10 @@ operating steps are in `.claude/skills/wave/SKILL.md` (*Per-agent budget*, *Hand
 Step 4's implementers, a handoff's fresh agent, a fresh fix-round agent and a Fable rescue.
 
 - **Why a project agent.** `maxTurns` is set only in an agent's definition file. The Agent
-  tool has no max-turns parameter, and `general-purpose` is a built-in with no file. With
-  `tools:` omitted, a project agent inherits every tool available to subagents, which is what
-  `general-purpose` has, so the move changes no tool access.
+  tool has no max-turns parameter, and `general-purpose` is a built-in with no file.
+
+    With `tools:` omitted, a project agent inherits every tool available to subagents, which is what
+    `general-purpose` has, so the move changes no tool access.
 [//]: # "cc-claim: https://code.claude.com/docs/en/sub-agents checked: 2026-11-02"
 - **The value.** The expanded budget is 120, so a run stopped at 121 has passed it. The extra
   turn buys a final report only for an agent that has stopped calling tools. An agent still
@@ -43,8 +45,10 @@ blocked and the agent stops.
   overrides it with a positive integer; any other value falls back to 120.
 - **Which agents.** Implementers only. The hook's list also names Blueprint's pinned
   `wave-worker`, a type this repo does not have; the name is kept so the hook stays the canonical
-  file. `completeness-check` and the read-only gates keep their per-run `maxTurns`. Main-thread
-  calls (no `agent_id`) and every other agent type pass untouched.
+  file.
+
+    `completeness-check` and the read-only gates keep their per-run `maxTurns`. Main-thread
+    calls (no `agent_id`) and every other agent type pass untouched.
 - **One total per agent.** An implementer that used 100 calls has 20 left for a fix round. A
   fresh agent (a handoff, or a fresh fix-round agent) has a new `agent_id` and so a new count.
   That is intended: it starts from a short brief, not from the stopped agent's context.
@@ -78,25 +82,38 @@ with none of the hook's `stopReason`; `SubagentStop` did not fire after a hook s
 **Accepted risk.** The store sits where an implementer with Bash can write, so an agent can
 delete its own count on purpose. The hook still runs before every call, so that is deliberate
 sabotage rather than a way around it, and a stopped agent's marker stays for the orchestrator,
-whose reader follows no symlink and prints only the marker's parsed fields. The store is shared,
-so the same agent could also reset a sibling implementer's count, plant a sibling's marker (a
-false handoff) or hold the lock (which denies every worker): still deliberate sabotage, but with
-a reach past its own count. The count covers the
+whose reader follows no symlink and prints only the marker's parsed fields.
+
+The store is shared, so the same agent could also reset a sibling implementer's count, plant a
+sibling's marker (a false handoff) or hold the lock (which denies every worker): still
+deliberate sabotage, but with a reach past its own count. The count covers the
 implementer's own calls only: the gate agents it spawns have their own `agent_id` and type.
 
 **Untested live.** The hook has not run inside Claude Code in this repo; the probe used a
 throwaway script. The `agent_id` shape it accepts rests on the IDs that probe recorded (17
-lowercase hex characters after an `a`). An implementer whose first call is denied with the
+lowercase hex characters after an `a`).
+
+An implementer whose first call is denied with the
 malformed-ID reason means the pattern is wrong. A crossing inside a batched turn, an interactive
+session, and a resume after restarting Claude Code are untested.
 session, and a resume after restarting Claude Code are untested.
 
 ## Tests
 
 `scripts/tests/pre-tool-agent-budget.test.sh` (CI job `script-tests`) calls the hook directly with
-synthetic events: the main thread and other agent types untouched, the count persisting and the
-crossing call denied with the agent stopped, the marker written once, the env override and its
-fallback, malformed IDs and unreadable events failing closed, symlinks not followed, a held lock
-answered within 8 seconds, 20 concurrent calls losing no count, the 30-day cleanup, the reader's
-exit codes, and the `settings.json` registration (exactly one `*` entry) and the `/wave`
-marker read. It does not run Claude Code, so what the harness does with the hook's output rests
+synthetic events. It checks:
+
+- the main thread and other agent types untouched
+- the count persisting and the crossing call denied with the agent stopped
+- the marker written once
+- the env override and its fallback
+- malformed IDs and unreadable events failing closed
+- symlinks not followed
+- a held lock answered within 8 seconds
+- 20 concurrent calls losing no count
+- the 30-day cleanup
+- the reader's exit codes
+- the `settings.json` registration (exactly one `*` entry) and the `/wave` marker read
+
+It does not run Claude Code, so what the harness does with the hook's output rests
 on the probe above.

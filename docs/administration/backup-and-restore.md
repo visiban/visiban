@@ -101,7 +101,14 @@ The `backup` container runs as root, so the sets it writes to `BACKUP_DIR` are o
 
     Type `restore` to confirm, or pass `--yes` in a script. Sets are `0700`, and the scheduled `backup` service writes them as root, so run the restore with `sudo` or as the user that owns the set. Otherwise it stops with "cannot read set dir (run as root/owner)".
 
-**How it works:** the script first checks `SHA256SUMS` and the dump's completion trailer, and touches nothing if either fails. It then stops every running service except `db` (the `scheduler` and `backup` profiles included), loads the dump with `psql` in **one transaction** that drops and re-creates the `public` schema, empties the media volume and unpacks the archive into it, and starts the stack again. `backend-init` runs `migrate`, so a backup from an older release is upgraded on the way up. If any SQL statement fails, the whole transaction rolls back and the database is left as it was.
+**How it works:** the script first checks `SHA256SUMS` and the dump's completion trailer, and touches nothing if either fails. It then:
+
+1. Stops every running service except `db` (the `scheduler` and `backup` profiles included).
+2. Loads the dump with `psql` in **one transaction** that drops and re-creates the `public` schema.
+3. Empties the media volume and unpacks the archive into it.
+4. Starts the stack again.
+
+`backend-init` runs `migrate`, so a backup from an older release is upgraded on the way up. If any SQL statement fails, the whole transaction rolls back and the database is left as it was.
 
 Use `--skip-media` to restore the database only. The restore needs Docker Compose 2.20 or newer.
 
@@ -119,11 +126,17 @@ backup:
     # existingClaim: my-backup-pvc
 ```
 
-**How it works:** each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgres:17` container. It reads `DATABASE_URL` from the chart's Secret, mounts the media PVC **read-only**, and writes sets to the `<release>-backup` PVC. A failed backup fails the Job and is not retried (`backoffLimit: 0`), so alert on failed Jobs. With a `ReadWriteOnce` media PVC the Job pod is scheduled on the backend pod's node, and stays Pending while the backend is scaled to zero.
+**How it works:** each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgres:17` container.
+
+- It reads `DATABASE_URL` from the chart's Secret, mounts the media PVC **read-only**, and writes sets to the `<release>-backup` PVC.
+- A failed backup fails the Job and is not retried (`backoffLimit: 0`), so alert on failed Jobs.
+- With a `ReadWriteOnce` media PVC the Job pod is scheduled on the backend pod's node, and stays Pending while the backend is scaled to zero.
 
 **Watch out:**
 
-- Keep `backup.image` on the **same PostgreSQL major as your server**. `pg_dump` refuses a newer server, and a dump written by a newer `pg_dump` is not guaranteed to load into an older server: the restore runs with `ON_ERROR_STOP=1`, so one statement the older server rejects rolls the whole restore back. The default `postgres:17` matches the bundled PostgreSQL. With `externalDatabase` on another supported major (15, 16 or 18), set `backup.image` to that major, for example `postgres:16`, **before** the first scheduled run; a backup you cannot restore is not a backup.
+- Keep `backup.image` on the **same PostgreSQL major as your server**. The default `postgres:17` matches the bundled PostgreSQL. With `externalDatabase` on another supported major (15, 16 or 18), set `backup.image` to that major, for example `postgres:16`, **before** the first scheduled run; a backup you cannot restore is not a backup.
+
+    `pg_dump` refuses a newer server, and a dump written by a newer `pg_dump` is not guaranteed to load into an older server: the restore runs with `ON_ERROR_STOP=1`, so one statement the older server rejects rolls the whole restore back.
 - With `networkPolicy.enabled`, the backup pod (`app.kubernetes.io/component: backup`) is already allowed to reach the bundled PostgreSQL.
 - Set `backup.includeMedia: false` when `backend.mediaPersistence.enabled` is false; there is no media volume to read.
 - The backups live on a PVC in the same cluster. Copy them off-cluster, for example with a CronJob of your own that mounts the backup PVC and runs `rclone`.

@@ -30,11 +30,20 @@ For one state transition, a service function owns:
 | Role allow-list | only `member`, `admin`, `site_admin` may mutate a card |
 | Ownership / assignment gate | a member may edit only cards they created, unless they hold the moderator entitlement |
 | Optimistic concurrency | compare the caller's `version` against the stored row |
-| Row locks, in a fixed order | the moved card plus every card in its source and target cells, in one statement ordered by pk → the source and target column rows, in one statement ordered by pk (`FOR NO KEY UPDATE`, on every move; a same-cell reorder locks its one column) |
-| Limit enforcement | WIP soft, WIP hard, weight, and the `force` override authorization — one helper, `enforce_column_limits()`, shared by move, create, restore, and a weight increase on update (#1428). Since #1150 it also checks the target swimlane's own limits: it builds one list of `PlacementConstraint` for the cell (column and swimlane) and evaluates it in one pass, strictest first, so a further kind of limit (#1103) is another entry, not another function |
+| Row locks, in a fixed order | card rows, then column rows, each in one statement ordered by pk |
+| Limit enforcement | WIP soft, WIP hard, weight, and the `force` override authorization |
 | Audit trail | the `CardMovement` row and the `CardActivity` diff |
 | The transaction | one `atomic()` block per transition |
 | Deferred side effects | the `transaction.on_commit()` WebSocket broadcast and `CARD_MUTATION_HOOKS` |
+
+**Yes, but:**
+
+- **Row locks, in a fixed order:**
+    - The card statement covers the moved card plus every card in its source and target cells. The column statement covers the source and target column rows.
+    - The column lock is `FOR NO KEY UPDATE` and is taken on every move; a same-cell reorder locks its one column.
+- **Limit enforcement:**
+    - One helper, `enforce_column_limits()`, is shared by move, create, restore, and a weight increase on update. It also checks the target swimlane's own limits.
+    - It builds one list of `PlacementConstraint` for the cell (column and swimlane) and evaluates it in one pass, strictest first, so a further kind of limit is another entry, not another function.
 
 ### Lock order is a contract
 
@@ -43,25 +52,57 @@ For one state transition, a service function owns:
 **Card and column locks (#1522, #1566, #1567, #1588):**
 
 1. **Never lock card rows one statement at a time.** Locking the moved card and then its siblings deadlocked two moves out of one cell: each held its own card and wanted the other's. The source cell is known only after the card is read, so `move_card` reads it unlocked, locks the cells, and re-checks the card under the lock. It retries if a concurrent writer changed it, and returns `409` if that keeps happening.
-2. **Lock columns after cards, in one pk-ordered statement.** Source and target columns lock together, before the `CardMovement` insert takes key-share locks on both. A column reorder holds `FOR UPDATE` on every column (`position` is part of a unique key) in the same pk order. A move that locked only its target column deadlocked against a reorder. For that reason the column lock is taken on every move, including a reorder within one cell.
+2. **Lock columns after cards, in one pk-ordered statement.** Source and target columns lock together, before the `CardMovement` insert takes key-share locks on both.
+
+    A column reorder holds `FOR UPDATE` on every column (`position` is part of a unique key) in the same pk order. A move that locked only its target column deadlocked against a reorder. For that reason the column lock is taken on every move, including a reorder within one cell.
 3. **Use `FOR NO KEY UPDATE` for the column lock**, so that it does not block the key-share locks unrelated inserts take on the column (a card created in it, say). Under the current order a plain `FOR UPDATE` would not make two moves deadlock; the mode is pinned only by `test_move_locks_cards_then_columns_in_pk_order`.
-4. **Re-read the cells' members once the columns are held (`_require_cells_locked`).** The card-row lock statement locks the rows of the snapshot it took before it waited. A card that a concurrent move commits into a cell during that wait is not locked, so the later compaction or shift `UPDATE` would lock it outside pk order and a third move could deadlock (#1567). Every service path that puts a card into a cell (`create_card`, `move_card` and the tools that call them) takes the column rows, so `move_card` retries if any cell member is unlocked.
+4. **Re-read the cells' members once the columns are held (`_require_cells_locked`).** The card-row lock statement locks the rows of the snapshot it took before it waited.
+
+    A card that a concurrent move commits into a cell during that wait is not locked, so the later compaction or shift `UPDATE` would lock it outside pk order and a third move could deadlock.
+
+    Every service path that puts a card into a cell (`create_card`, `move_card` and the tools that call them) takes the column rows, so `move_card` retries if any cell member is unlocked.
 5. **Django admin follows the same order (#1588).** `CardAdminForm.clean` locks the card row and re-reads it. It then locks the source and target columns in one pk-ordered statement whenever the card's column or swimlane changes (archived cards included) or a WIP/weight check runs. The check counts under that lock.
 6. **`create_card` against a column reorder (#1566).** Fixed by taking the reorder's board-row lock `FOR NO KEY UPDATE`. The card insert's foreign-key check needs `FOR KEY SHARE` on the board row at commit, which a `FOR UPDATE` board lock blocks while the reorder waits on the column the create holds.
-7. **The swimlane row comes last: card -> column -> swimlane (#1150).** A swimlane limit counts cards across columns, so the column lock cannot serialize two moves into one full swimlane through different columns. When the target swimlane has a limit the placement is checked against, `enforce_column_limits` locks that swimlane row `FOR NO KEY UPDATE` after the column rows, and counts under it. No path takes a card or column row after a swimlane row. A move then needs `FOR KEY SHARE` on the board row for its `CardMovement` insert, so a writer that holds the board row and waits on a swimlane row must not hold the board row `FOR UPDATE`: the swimlane reorder takes it `FOR NO KEY UPDATE` since #1150 (it took `FOR UPDATE` before, which deadlocked with such a move; `test_swimlane_limit_lock.py` pins both).
-8. **Stage track fields come after the column: card -> column -> field definitions (#2835).** Whether a field still has a stage track decides whether its swimlane "not applicable" exceptions are deleted (#2832) and whether its Dimension switch may be turned off (#2831), and both reads span columns. So the stage save (`PUT .../stage/`, after its card and column locks) and the REST and admin column deletes (after their cascade locks) lock the definition rows of the old and new track fields `FOR NO KEY UPDATE`, in one pk-ordered statement, before they read tracks (`services.stages.lock_track_fields`). Turning the switch off locks the board row and then the same definition row. The entry requirement save locks its fields in pk order too (board -> column -> fields), and a dimension plan write locks card -> field. None of these takes the board row after the field rows: the stage save holds a column row, and a column PATCH holds the board row and waits on the column, so a board lock there would close a cycle.
+7. **The swimlane row comes last: card -> column -> swimlane.** A swimlane limit counts cards across columns, so the column lock cannot serialize two moves into one full swimlane through different columns.
+
+    - When the target swimlane has a limit the placement is checked against, `enforce_column_limits` locks that swimlane row `FOR NO KEY UPDATE` after the column rows, and counts under it.
+    - No path takes a card or column row after a swimlane row.
+    - A move then needs `FOR KEY SHARE` on the board row for its `CardMovement` insert. So a writer that holds the board row and waits on a swimlane row must not hold the board row `FOR UPDATE`.
+    - The swimlane reorder therefore takes it `FOR NO KEY UPDATE`; `FOR UPDATE` deadlocks with such a move (`test_swimlane_limit_lock.py` pins both).
+
+8. **Stage track fields come after the column: card -> column -> field definitions.** Whether a field still has a stage track decides two things, and both reads span columns: whether its swimlane "not applicable" exceptions are deleted, and whether its Dimension switch may be turned off.
+
+    So these writers lock the definition rows of the old and new track fields `FOR NO KEY UPDATE`, in one pk-ordered statement, before they read tracks (`services.stages.lock_track_fields`):
+
+    - the stage save (`PUT .../stage/`), after its card and column locks
+    - the REST and admin column deletes, after their cascade locks
+
+    Related orders:
+
+    - Turning the switch off locks the board row and then the same definition row.
+    - The entry requirement save locks its fields in pk order too (board -> column -> fields).
+    - A dimension plan write locks card -> field.
+
+    None of these takes the board row after the field rows: the stage save holds a column row, and a column PATCH holds the board row and waits on the column, so a board lock there would close a cycle.
 
 **Deleting a user from the Django admin (#1616):** locks go user, group, card, user, in three statements.
 
 1. **Statement 1.**
     - Locks the targets, the acting administrator, the active site-admin and superuser rows, and the account rows of every admin of a group a target actively administers (`groups.services.admin_accounts_of_groups_administered_by`, #1814) `FOR NO KEY UPDATE`. That does not block the `FOR KEY SHARE` that card writes and board inserts take on a user row.
     - Then locks, `FOR NO KEY UPDATE` and in pk order, the rows of every group a target actively administers (`groups.services.lock_groups_administered_by`). Every group member removal, demotion, and ownership transfer takes this lock first, so for those groups the "keep an active group admin" refusal judges admin rows that nothing can alter before the delete commits.
-    - The set is the groups the targets actively administer when statement 1 runs. A promotion of a target, or an ownership transfer to one, locks the target's account row first, so it queues behind the delete and then finds the membership gone. The other admins' account rows are held, so a deactivation of one of them queues too. An account made a group admin after statement 1 is counted by the statement 3 re-check without its row held.
+    - The set is the groups the targets actively administer when statement 1 runs.
+        - A promotion of a target, or an ownership transfer to one, locks the target's account row first, so it queues behind the delete and then finds the membership gone.
+        - The other admins' account rows are held, so a deactivation of one of them queues too.
+        - An account made a group admin after statement 1 is counted by the statement 3 re-check without its row held.
     - Account rows before group rows is the order every group writer that locks an account row follows (Rule 11 of `docs/development/security-invariants.md`, and `groups/services.py` above `lock_member_accounts`). Any other group writer needs at most `FOR KEY SHARE` on a user row, which statement 1 does not block, so taking the group rows after the user rows cannot invert.
 2. **Statement 2.** Locks the owned boards' rows `FOR NO KEY UPDATE`, then the cards the cascade will write (the owned boards' cards and every card carrying a reference to a target) `FOR UPDATE`, then the owned boards' entry columns (`lock_cards_for_cascade()` with `boards=` and `entry_columns=`, #1602). The board -> card -> column order matches every other container delete.
 3. **Statement 3.** Locks the target rows `FOR UPDATE` and judges the refusals again, so a board committed by then is seen and the delete is refused.
 
-**Yes, but:** the card set is a snapshot taken at statement 2, like the snapshot in #1567. A card that gains a reference to a target between statements 2 and 3 is not locked. The cascade's `SET NULL` update of it runs while the delete holds the user row `FOR UPDATE`, and a writer holding that card, which needs `FOR KEY SHARE` on the user at commit, can deadlock with it. PostgreSQL aborts one side, which can be the delete; no data is lost. Apart from those group rows, tables not scoped to a card are not locked.
+**Yes, but:** the card set is a snapshot taken at statement 2, so a card that gains a reference to a target between statements 2 and 3 is not locked.
+
+- The cascade's `SET NULL` update of it runs while the delete holds the user row `FOR UPDATE`. A writer holding that card, which needs `FOR KEY SHARE` on the user at commit, can deadlock with it.
+- PostgreSQL aborts one side, which can be the delete; no data is lost.
+- Apart from those group rows, tables not scoped to a card are not locked.
 
 ### Writes to an existing card vs. a hard delete (#1587)
 
@@ -71,7 +112,10 @@ For one state transition, a service function owns:
 - **Why:** without them, a delete committing mid-write let `update_card`'s `save()` fall back to an `INSERT` that re-created the deleted card, made an archive or restore's `save(update_fields=...)` match no row (a `500`), or failed the child insert's deferred foreign-key check at commit (a `500`).
 - **Order:** it is a card row, so it goes before any column row the transaction locks.
 - **Stale instance (#1598):** `lock_card_for_write()` returns the row it locked, and `update_card` copies it onto the caller's pre-lock instance before `apply()`. `serializer.save()` writes every column of that instance, so without the re-read an archive or move committed between the caller's read and the lock was written back over: `archived_at` cleared and the card returned to its old cell with no `CardMovement` row. The archived guard and the `use_move_endpoint` cell check are re-run on the locked state.
-- **Archive/unarchive (#1605):** both re-check `archived_at` on the locked row. A card archived (or restored) by a concurrent request in that window gets the existing no-op answer (`200` with the card, no second `CardMovement` row, broadcast, or hook). The `ARCHIVED`/`UNARCHIVED` movement row and the restore's column limit check use the card's cell as it is under the lock, not the cell a concurrent move took it out of. Both also read the set of cards the card blocks under that lock, as `delete_card` does, so a `blocks` relation created while they waited still gets its peer a `card.updated` frame (relation create locks both cards, which conflicts with the card lock).
+- **Archive/unarchive:** both re-check `archived_at` on the locked row.
+    - A card archived (or restored) by a concurrent request in that window gets the existing no-op answer (`200` with the card, no second `CardMovement` row, broadcast, or hook).
+    - The `ARCHIVED`/`UNARCHIVED` movement row and the restore's column limit check use the card's cell as it is under the lock, not the cell a concurrent move took it out of.
+    - Both also read the set of cards the card blocks under that lock, as `delete_card` does. So a `blocks` relation created while they waited still gets its peer a `card.updated` frame (relation create locks both cards, which conflicts with the card lock).
 
 ### The response render is a delete race too (#1585)
 
@@ -119,25 +163,59 @@ For one state transition, a service function owns:
 | Transaction | Lock order |
 |---|---|
 | Container delete (column, swimlane, board; REST and admin; user admin for owned boards) | board row(s) `FOR NO KEY UPDATE` -> container's cards `FOR UPDATE` (one pk-ordered statement) -> entry column rows `FOR NO KEY UPDATE` (one pk-ordered statement) -> the collector's `DELETE`s |
-| Card entry (`create_card`, `move_card`, `create_card_at_position`, admin card form) | (`create_card`, `create_card_at_position` and the admin card form: board row `FOR SHARE` first, #1632) -> moved card and cell cards (one pk-ordered statement) -> source and target column rows (one pk-ordered statement) -> (only when the target swimlane has a limit the placement is checked against, #1150) the target swimlane row `FOR NO KEY UPDATE`; `FOR KEY SHARE` on the board, column and swimlane only at commit. `create_card_at_position` (the MCP `create_card` tool with `position`, #1992) takes the target cell's cards and column in that order *before* it calls `create_card` and then `move_card` in one transaction. It re-reads the cell once it holds the column and retries from a savepoint if a card entered it; every lock the two calls take is then already held. A bare transaction around the two calls would hold the column from the create and then lock the cell's cards in the move (a card after a column), which deadlocks with a concurrent move in that cell |
-| Card write and card delete | (`update_card` and the admin card form: board row `FOR SHARE` first, #1632) -> card row -> any column row -> (a weight increase in a swimlane with a weight limit, #1150) the swimlane row; restore (`unarchive_card`) takes the same card -> column -> swimlane order |
-| Labels and custom-field definitions a card create or update names (REST, MCP, admin card form) | never row-locked; re-read after the board row `FOR SHARE` above. Their `FOR KEY SHARE` from the M2M and value rows' foreign keys comes only at commit |
+| Card entry (`create_card`, `move_card`, `create_card_at_position`, admin card form) | (board row) -> card rows -> column rows -> (swimlane row) |
+| Card write and card delete | (board row) -> card row -> any column row -> (swimlane row) |
+| Labels and custom-field definitions a card create or update names (REST, MCP, admin card form) | never row-locked; re-read after the board row `FOR SHARE` above |
 | User deactivation with board transfer (`AdminUserDeactivateView`) | user row `FOR NO KEY UPDATE` -> owned board rows, `UPDATE` in pk order (#1632; was `FOR UPDATE`, which deadlocked with a card write's commit-time `FOR KEY SHARE` on the user) |
+| Needs-reassignment bulk assign (`bulk_assign` -> `_assign_on_board`, #3354) | one transaction per board: board row `FOR SHARE` -> that board's named cards `FOR NO KEY UPDATE` (one pk-ordered statement) -> the `UPDATE`s. No transaction holds two boards |
+| Group move "Unassign now" and its undo (`_unassign_cards`, `_restore_unassigned_cards` in `groups/moves.py`, #3031) | inside the group parent change transaction below, after its chain lock: every affected board row `FOR SHARE` (pk order) -> the cards `FOR NO KEY UPDATE` (one `lock_card_for_write` each, in card pk order across boards) -> the `UPDATE`s |
 | Card and swimlane custom-field definition reorder | board row `FOR NO KEY UPDATE` -> the definition rows `FOR UPDATE` (one pk-ordered statement) -> `bulk_update` |
 | Column reorder | board row `FOR NO KEY UPDATE` -> every column row `FOR UPDATE` (pk order) |
 | Column or swimlane create, custom-field definition create, invite caps | board row `FOR UPDATE` -> its own rows |
 | Swimlane reorder | board row `FOR NO KEY UPDATE` (#1150; was `FOR UPDATE`) -> the swimlane rows, `bulk_update` |
 | Column delete's swimlane cleanup (`prune_swimlane_limit_columns`, #1150) | after the container delete's board -> cards -> column locks, an `UPDATE` of each swimlane row whose `limit_column_ids` named the column, then a `swimlane.updated` event for each (none when a board or user delete started the cascade) |
 | Invite redemption (join view; invite-only registration, REST and OAuth) (#1631) | board row `FOR NO KEY UPDATE` (`lock_board_row_or_404` / `lock_invite_board`) -> invite row `FOR UPDATE` (or the registration claim's conditional `used_at` `UPDATE`) -> membership and redemption inserts |
-| Board invite grant at email confirmation (`redeem_reserved_board_invites`, #1704) | board row `FOR NO KEY UPDATE` (`lock_invite_board`) -> invite row `FOR UPDATE` -> conditional `used_at` claim -> membership and redemption inserts. The group equivalent (`redeem_reserved_group_invites`) takes the group row `FOR NO KEY UPDATE` (`lock_invite_group`) -> invite row `FOR UPDATE`, the same order as the group invite redemptions below (#1638) |
-| Group delete (`GroupViewSet.destroy`, #1638) | the group row and every subgroup row `FOR UPDATE` (one pk-ordered statement, `lock_group_subtree_for_delete`; the subtree is walked again under the locks until it stops growing) -> the collector's `DELETE`s and the boards' `SET_NULL` (memberships, invite rows, boards, then the group rows) |
+| Board invite grant at email confirmation (`redeem_reserved_board_invites`) | board row -> invite row -> claim -> inserts |
+| Group delete (`GroupViewSet.destroy`) | group and subgroup rows `FOR UPDATE` -> the collector's `DELETE`s and `SET_NULL`s |
 | Board placed in a group: move-group, board `PATCH`/`PUT` naming `group`, board create with a group, group board create (#1638); board imports into a group (JSON, CSV, Trello) and the board admin save (#1719) | target group row `FOR KEY SHARE` (`lock_group_for_board_placement`) -> board row `FOR NO KEY UPDATE` (or the board insert) |
 | Group invite redemption (join view `JoinGroupView.post`; invite-only registration, REST and OAuth, `validate_group_registration_token` / `redeem_group_registration_token`) (#1638) | group row `FOR NO KEY UPDATE` (`lock_invite_group`; the group id is read unlocked first) -> invite row `FOR UPDATE` (or the registration claim's conditional `used_at` `UPDATE`) -> membership insert |
-| Group create under a parent and group parent change (`recheck_create_parent_under_lock`, `groups.moves.reparent_group`, #1690, #3036) | the parent's ancestor chain rows `FOR UPDATE` in one pk-ordered statement (a parent change includes the moved group's own row in that statement) -> reload and re-check the depth cap (and, for a parent change, the authority and cycle rules, then the `GROUP_MOVE_GUARDS`) -> the `INSERT`/`UPDATE` (a parent change writes `parent_id` by primary key). Only the ancestors read before the lock are locked |
+| Group create under a parent and group parent change (`recheck_create_parent_under_lock`, `groups.moves.reparent_group`) | ancestor chain rows `FOR UPDATE` -> re-check -> `INSERT`/`UPDATE` |
 | Other group writers (#1719): group label create and `PATCH`, group star | group row `FOR KEY SHARE` (`lock_group_for_child_write`) -> (label `PATCH`) that row `FOR NO KEY UPDATE` -> the `INSERT`/`UPDATE` |
-| Group member role change and removal (`lock_membership_for_removal_or_demotion`) | the account rows of the group's admins and of the target `FOR NO KEY UPDATE` in one pk-ordered statement (`lock_member_accounts`, #1814) -> group row `FOR NO KEY UPDATE` (conflicts with the ownership transfer's `FOR UPDATE`, so the owner is read from the locked row) -> the group's admin rows and the target's row in one pk-ordered `FOR UPDATE` statement -> the owner and last-active-admin checks -> the `UPDATE`/`DELETE` |
-| Group row writers and invite writers (#1719): board-defaults `PATCH`, invite revoke; invite link create and the emailed-invite send (the caps) | group row `FOR NO KEY UPDATE` (`lock_group_row`; the emailed-invite send keeps its `FOR UPDATE`) -> (revoke) invite row `FOR UPDATE` -> the `UPDATE`/`INSERT`. Ownership transfer takes the new owner's account row `FOR NO KEY UPDATE` -> its group row `FOR UPDATE` -> membership row (#1814); group `PATCH` keeps the #1690 row above |
-| Board, column, swimlane, label and custom-field-definition UPDATE/DELETE writers (custom-field definition update and delete included, `FOR NO KEY UPDATE` through `lock_board_and_row_or_404`, not `FOR UPDATE`): board `PATCH`/`PUT`, share link enable/revoke, move-group, member add/role change/removal, label create, saved-filter create and star (board row only), column `PATCH`/`PUT`, swimlane `PATCH`/`PUT` and set-collapsed, label `PATCH`/`DELETE`, card and swimlane custom-field definition `PATCH`/`DELETE`; `BoardAdmin`, `ColumnAdmin`, `SwimlaneAdmin` (and the label and membership admins) saves | board row `FOR NO KEY UPDATE` -> (column, swimlane, label or definition writers) that row `FOR NO KEY UPDATE` -> the `UPDATE`/`DELETE` |
+| Group member role change and removal (`lock_membership_for_removal_or_demotion`) | account rows -> group row -> membership rows -> checks -> `UPDATE`/`DELETE` |
+| Group row writers and invite writers: board-defaults `PATCH`, invite revoke; invite link create and the emailed-invite send (the caps) | group row -> (revoke) invite row -> `UPDATE`/`INSERT` |
+| Board, column, swimlane, label and custom-field-definition UPDATE/DELETE writers | board row `FOR NO KEY UPDATE` -> (the written row) `FOR NO KEY UPDATE` -> the `UPDATE`/`DELETE` |
+
+**Yes, but:**
+
+- **Card entry:**
+    - `create_card`, `create_card_at_position` and the admin card form take the board row `FOR SHARE` first.
+    - The moved card and cell cards are locked in one pk-ordered statement, then the source and target column rows in one pk-ordered statement.
+    - The target swimlane row is locked `FOR NO KEY UPDATE`, only when that swimlane has a limit the placement is checked against. `FOR KEY SHARE` on the board, column and swimlane comes only at commit.
+    - `create_card_at_position` (the MCP `create_card` tool with `position`) takes the target cell's cards and column in that order *before* it calls `create_card` and then `move_card` in one transaction.
+    - It re-reads the cell once it holds the column and retries from a savepoint if a card entered it; every lock the two calls take is then already held.
+    - A bare transaction around the two calls would hold the column from the create and then lock the cell's cards in the move (a card after a column), which deadlocks with a concurrent move in that cell.
+- **Card write and card delete:**
+    - `update_card` and the admin card form take the board row `FOR SHARE` first.
+    - The swimlane row is locked for a weight increase in a swimlane with a weight limit; restore (`unarchive_card`) takes the same card -> column -> swimlane order.
+- **Labels and custom-field definitions:** their `FOR KEY SHARE` from the M2M and value rows' foreign keys comes only at commit.
+- **Board invite grant at email confirmation:**
+    - The order is board row `FOR NO KEY UPDATE` (`lock_invite_board`) -> invite row `FOR UPDATE` -> conditional `used_at` claim -> membership and redemption inserts.
+    - The group equivalent (`redeem_reserved_group_invites`) takes the group row `FOR NO KEY UPDATE` (`lock_invite_group`) -> invite row `FOR UPDATE`, the same order as the group invite redemptions.
+- **Group delete:** one pk-ordered statement (`lock_group_subtree_for_delete`) locks the group row and every subgroup row; the subtree is walked again under the locks until it stops growing. The collector's `SET_NULL` covers memberships, invite rows, boards, then the group rows.
+- **Group create under a parent and group parent change:**
+    - The ancestor chain is locked in one pk-ordered statement; a parent change includes the moved group's own row in it.
+    - The re-check reloads and checks the depth cap (and, for a parent change, the authority and cycle rules, then the `GROUP_MOVE_GUARDS`). A parent change writes `parent_id` by primary key. Only the ancestors read before the lock are locked.
+- **Group member role change and removal:**
+    - The account rows of the group's admins and of the target are locked `FOR NO KEY UPDATE` in one pk-ordered statement (`lock_member_accounts`).
+    - The group row is `FOR NO KEY UPDATE`, which conflicts with the ownership transfer's `FOR UPDATE`, so the owner is read from the locked row.
+    - The group's admin rows and the target's row are locked in one pk-ordered `FOR UPDATE` statement; the checks are the owner and last-active-admin checks.
+- **Group row writers and invite writers:**
+    - The group row is `FOR NO KEY UPDATE` (`lock_group_row`; the emailed-invite send keeps its `FOR UPDATE`), and a revoke takes the invite row `FOR UPDATE`.
+    - Ownership transfer takes the new owner's account row `FOR NO KEY UPDATE` -> its group row `FOR UPDATE` -> membership row; group `PATCH` keeps the parent-change row above.
+- **Board, column, swimlane, label and custom-field-definition writers:**
+    - They are board `PATCH`/`PUT`, share link enable/revoke, move-group, member add/role change/removal, label create, saved-filter create and star (board row only), column `PATCH`/`PUT`, swimlane `PATCH`/`PUT` and set-collapsed, label `PATCH`/`DELETE`, and card and swimlane custom-field definition `PATCH`/`DELETE`.
+    - `BoardAdmin`, `ColumnAdmin`, `SwimlaneAdmin` (and the label and membership admins) saves follow the same order.
+    - The second lock applies to column, swimlane, label or definition writers. Custom-field definition update and delete are included, `FOR NO KEY UPDATE` through `lock_board_and_row_or_404`, not `FOR UPDATE`.
 
 ### Mail and invite-row rules
 
@@ -155,11 +233,21 @@ For one state transition, a service function owns:
 
 **Group invite rows (#1638).** The same rule holds for groups: no path may lock a group row after it holds a group invite row.
 
-- **Before:** `GroupViewSet.destroy` called `group.delete()` with no lock. The collector read the group's memberships, waited on an invite row at its `DELETE`, and only reached the group row last. A join, invite-only registration, or confirmation grant that held that invite row and inserted a `GroupMembership` under it made the delete fail its deferred foreign key at commit (a `500`). A grant, which already took the group row first, deadlocked against it instead.
-- **Now:** the delete locks the group row and its subgroups `FOR UPDATE` before the collector runs. Subgroups are included because the delete cascades to them, and an invite on a subgroup races a parent delete the same way. It is one pk-ordered statement, the order the parent-change writer locks a chain in, so the first statement cannot deadlock against a single re-parent. The re-walk rounds that lock subgroups found afterwards take them after higher-pk rows are held, and can in theory still contend with a second re-parent in flight.
-- Every redemption takes the group row `FOR NO KEY UPDATE` before the invite row. A redemption and a delete therefore queue whole. A delete behind a redemption removes the new membership with the group (`204`). A redemption behind a delete finds the group gone and answers `404` (join), `invite_invalid` (registration), or grants nothing (confirmation), with nothing written or broadcast.
+- **Before:** `GroupViewSet.destroy` called `group.delete()` with no lock. The collector read the group's memberships, waited on an invite row at its `DELETE`, and only reached the group row last.
+    - A join, invite-only registration, or confirmation grant that held that invite row and inserted a `GroupMembership` under it made the delete fail its deferred foreign key at commit (a `500`).
+    - A grant, which already took the group row first, deadlocked against it instead.
+- **Now:** the delete locks the group row and its subgroups `FOR UPDATE` before the collector runs.
+    - Subgroups are included because the delete cascades to them, and an invite on a subgroup races a parent delete the same way.
+    - It is one pk-ordered statement, the order the parent-change writer locks a chain in, so the first statement cannot deadlock against a single re-parent.
+    - The re-walk rounds that lock subgroups found afterwards take them after higher-pk rows are held, and can in theory still contend with a second re-parent in flight.
+- Every redemption takes the group row `FOR NO KEY UPDATE` before the invite row, so a redemption and a delete queue whole.
+    - A delete behind a redemption removes the new membership with the group (`204`).
+    - A redemption behind a delete finds the group gone and answers `404` (join), `invite_invalid` (registration), or grants nothing (confirmation), with nothing written or broadcast.
 - The delete re-reads the owner and parent from the locked row. A delete that queued behind an ownership transfer answers `403`, a second delete of the same group answers `404` without a second `group.deleted` event, and the event reaches the parent the group actually had.
-- **Group -> board is the order for boards too.** The delete reaches a board in its subtree only at the collector's `SET_NULL`, and a board's `group` foreign key is deferred. A move-group or group-changing `PATCH` that held the board row and asked for the target group only at commit deadlocked against the delete (a `500`), and any writer placing a board in a group being deleted failed that foreign key at commit (a `500`). Each such writer now takes the target group row `FOR KEY SHARE` before the board row, the mode the foreign key check takes anyway, so it conflicts only with the delete and other `FOR UPDATE` holders of the group row. A writer behind a delete answers `404` (move-group, group board create) or the serializer's unknown-group `400` (board create and `PATCH`/`PUT`).
+- **Group -> board is the order for boards too.** The delete reaches a board in its subtree only at the collector's `SET_NULL`, and a board's `group` foreign key is deferred.
+    - A move-group or group-changing `PATCH` that held the board row and asked for the target group only at commit deadlocked against the delete (a `500`). Any writer placing a board in a group being deleted failed that foreign key at commit (a `500`).
+    - Each such writer now takes the target group row `FOR KEY SHARE` before the board row. That is the mode the foreign key check takes anyway, so it conflicts only with the delete and other `FOR UPDATE` holders of the group row.
+    - A writer behind a delete answers `404` (move-group, group board create) or the serializer's unknown-group `400` (board create and `PATCH`/`PUT`).
 - The consume-once claims are unchanged.
 - **Tests:** `groups/tests/test_group_invite_vs_group_delete.py` (PostgreSQL deterministic interleavings, both orders, for join, subgroup join, registration, confirmation grant, move-group, board `PATCH`, board create and group board create, plus the subtree re-walk).
 
@@ -192,7 +280,9 @@ Every other case was a `500`. Now every one of them locks the group row before i
 
 ### Board, column, and swimlane writers (#1602, #1631, #1632)
 
-**The problem.** A container delete holds the board row from the start. A writer that went straight to its `UPDATE` queued behind the whole cascade (the board `UPDATE` takes `FOR NO KEY UPDATE` on the board row itself, a column `UPDATE` on a column row the delete holds) and then found its row gone. `serializer.save()` and a full `save()` fall back to an `INSERT` when the `UPDATE` matches no row. That re-created the deleted board with no columns or members, or tripped an `IntegrityError` the column view reported as a misleading `400`. `save(update_fields=...)` raised instead (a `500`).
+**The problem.** A container delete holds the board row from the start. A writer that went straight to its `UPDATE` queued behind the whole cascade and then found its row gone (the board `UPDATE` takes `FOR NO KEY UPDATE` on the board row itself, a column `UPDATE` on a column row the delete holds).
+
+`serializer.save()` and a full `save()` fall back to an `INSERT` when the `UPDATE` matches no row. That re-created the deleted board with no columns or members, or tripped an `IntegrityError` the column view reported as a misleading `400`. `save(update_fields=...)` raised instead (a `500`).
 
 **The fix.** Each writer takes the board row (`lock_board_row_or_404(board, no_key=True)`), and a column or swimlane writer then its own row (`lock_board_and_row_or_404`), before saving.
 
@@ -247,14 +337,19 @@ The card, column, swimlane, and board admins, and the user admin (a user delete 
 
 - Each `delete_model` and `delete_queryset` runs `lock_cards_for_cascade()` and the delete inside one `transaction.atomic()`. The outer transaction matters for bulk admin actions, which Django does not wrap, so a lock taken per object would be released before the delete.
 - The column, swimlane, board, and user admins also pass `entry_columns` and `boards` (#1602), so a card created in, or moved into, the container mid-delete is covered, and the board row is taken first, as on the REST paths. The card admin passes neither: a card delete has no container a card can enter.
-- The rare `ContainerChanged` after three lost attempts is caught at the view level (`ContainerChangedAdminMixin`), not in `delete_model` or `delete_queryset`, because Django prints its success message after those return. A single delete shows the error and returns to the object's change page. A bulk `delete_selected` runs in one transaction, so the deletion log entries Django writes before `delete_queryset` roll back too, and it returns to the changelist with the error. Nothing is deleted in either case.
+- The rare `ContainerChanged` after three lost attempts is caught at the view level (`ContainerChangedAdminMixin`), not in `delete_model` or `delete_queryset`, because Django prints its success message after those return. Nothing is deleted in either case:
+    - A single delete shows the error and returns to the object's change page.
+    - A bulk `delete_selected` runs in one transaction, so the deletion log entries Django writes before `delete_queryset` roll back too, and it returns to the changelist with the error.
 - The `board.deleted` event, from the REST board `DELETE` and the board admin's single and bulk delete, reads the board's group from the locked row (#1712), so a move-group that commits while the delete queues does not leave it going to the group the board already left.
 
 ## What stays in the view
 
 Nothing under `boards/services/` imports `rest_framework`, reads a request, or builds a response. The view adapter keeps:
 
-- **Parsing**, mostly. `?force` becomes a `bool`. The exception is `version`, which the REST move adapter passes through raw to `move_card`. Since 1.3 `update_card` also accepts `expected_version`, but only the MCP `update_card` tool sends it; the REST `PATCH`/`PUT` adapter passes none (#1974). *When* the "version must be an integer" `400` is raised is part of the frozen contract (after the role allow-list, the card lookup, and the assignment gate), so the coercion lives in the service. Parsing it in the adapter turns a `403` into a `400` for a caller who sent both a bad version and a request they were not allowed to make.
+- **Parsing**, mostly. `?force` becomes a `bool`.
+    - The exception is `version`, which the REST move adapter passes through raw to `move_card`.
+    - Since 1.3 `update_card` also accepts `expected_version`, but only the MCP `update_card` tool sends it; the REST `PATCH`/`PUT` adapter passes none.
+    - *When* the "version must be an integer" `400` is raised is part of the frozen contract (after the role allow-list, the card lookup, and the assignment gate), so the coercion lives in the service. Parsing it in the adapter turns a `403` into a `400` for a caller who sent both a bad version and a request they were not allowed to make.
 - **Field validation** at the serializer boundary. `create_card` and `update_card` take a callable that performs the already-validated write (`serializer.save()` for the HTTP adapter). `CardSerializer`'s querysets are board-scoped, so a cross-board column, swimlane, label, or assignee id is already a `400` before the service is reached.
 - **Serialization.** Each function takes a `render` callable and invokes it *inside* the transaction, because the REST response body and the WebSocket payload are deliberately the same dict. Re-serializing after commit would cost a second multi-query fetch and let a concurrent writer land between the write and the read.
 
@@ -292,7 +387,9 @@ The web client reads those field names directly, so converging the shapes needs 
 | `get_board_role(user, board)` | one board |
 | `get_board_roles(user, boards)` | a list of boards, in a fixed two queries |
 
-Resolving a role per board is an N+1 on any board that derives its role from a group. That is why the bulk form exists, and why re-implementing the ladder to dodge the N+1 produced the MCP fork. Both resolvers delegate to the same private helpers; only the way they *load* memberships differs. Boards passed to `get_board_roles` must be loaded with `GROUP_ANCESTOR_SELECT_RELATED` applied, or the ancestor walk reintroduces the N+1 one level down.
+Resolving a role per board is an N+1 on any board that derives its role from a group. That is why the bulk form exists, and why re-implementing the ladder to dodge the N+1 produced the MCP fork.
+
+Both resolvers delegate to the same private helpers; only the way they *load* memberships differs. Boards passed to `get_board_roles` must be loaded with `GROUP_ANCESTOR_SELECT_RELATED` applied, or the ancestor walk reintroduces the N+1 one level down.
 
 `can_modify_others_content()`, the ownership gate, also lives in `permissions.py` so a service can call it without importing from `boards.views`.
 
@@ -300,13 +397,17 @@ Resolving a role per board is an N+1 on any board that derives its role from a g
 
 Every service function takes an optional `role`, so an adapter that has just resolved it (`get_board_for_user()` does, as part of its own access check) does not pay twice. On a group-inherited board the second resolution is a real query.
 
-A parameter that carries authorization state is safe only if a wrong value cannot be believed. Both resolvers leave a memo on the board instance recording which role they resolved and for whom, and the service accepts a supplied role only when it matches that memo. Anything else is discarded, logged, and the role is derived from the database instead. Two mistakes are therefore impossible: passing `"admin"` outright, and (the likelier one, now that `get_board_roles` returns a `{board_id: role}` dict) indexing that dict with the wrong board id. Both just cost the query the parameter existed to save.
+A parameter that carries authorization state is safe only if a wrong value cannot be believed. Both resolvers leave a memo on the board instance recording which role they resolved and for whom, and the service accepts a supplied role only when it matches that memo. Anything else is discarded, logged, and the role is derived from the database instead.
+
+Two mistakes are therefore impossible: passing `"admin"` outright, and (the likelier one, now that `get_board_roles` returns a `{board_id: role}` dict) indexing that dict with the wrong board id. Both just cost the query the parameter existed to save.
 
 The memo is set by the resolvers alone and is never an input. A caller with no already-resolved role passes `None`, which is always correct.
 
 ## Write paths that remain divergent
 
-Two paths deliberately do **not** go through the card service. Both are documented divergences, not oversights. (The operator seed commands `seed_demo_data` (including `--demo-site`), `seed_template_boards`, and `benchmark` also write cards directly with `Card.objects.create`/`bulk_create`. They are exempt from WIP and weight limits for the same reason as import: they build a board as designed, which may be over its limits. They are management commands, not an API write path.)
+Two paths deliberately do **not** go through the card service. Both are documented divergences, not oversights.
+
+The operator seed commands `seed_demo_data` (including `--demo-site`), `seed_template_boards`, and `benchmark` also write cards directly with `Card.objects.create`/`bulk_create`. They are management commands, not an API write path, and are exempt from WIP and weight limits for the same reason as import: they build a board as designed, which may be over its limits.
 
 **Import / export** (`boards/views/import_export.py`) creates cards with `bulk_create` into a board it has just created. It:
 
@@ -317,7 +418,11 @@ Two paths deliberately do **not** go through the card service. Both are document
 
 A per-card service in a loop would mean O(n) round trips and a row lock per card on an import of up to 5,000 cards. Also, `bulk_create` does not emit `post_save`, so importing movement history does not notify assignees. Routing import through a service that creates `CardMovement` rows individually would send a notification per imported movement.
 
-**Django admin** (`boards/admin.py`, `CardAdmin.save_model`) broadcasts card events and bumps `version` by one on a change save (since 1.3, #2040; computed from the row it holds `FOR UPDATE`, the lock `update_card` and `move_card` bump under, so a request carrying the pre-edit version gets `409 version_conflict`), but skips the `CardMovement` audit trail, the board-level RBAC check, and the hooks. An admin moving a card between columns therefore leaves no audit trail. WIP and weight limits and `allow_card_creation` *are* applied since 1.2: `CardAdminForm.clean()` calls the service's own `enforce_column_limits()` and reports a refusal as a form error, with no `force` override (#1428). Routing the rest through the service is the strongest candidate to migrate next (a single call site).
+**Django admin** (`boards/admin.py`, `CardAdmin.save_model`) broadcasts card events and bumps `version` by one on a change save (since 1.3). It computes the version from the row it holds `FOR UPDATE`, the lock `update_card` and `move_card` bump under, so a request carrying the pre-edit version gets `409 version_conflict`.
+
+It skips the `CardMovement` audit trail, the board-level RBAC check, and the hooks, so an admin moving a card between columns leaves no audit trail.
+
+WIP and weight limits and `allow_card_creation` *are* applied since 1.2: `CardAdminForm.clean()` calls the service's own `enforce_column_limits()` and reports a refusal as a form error, with no `force` override. Routing the rest through the service is the strongest candidate to migrate next (a single call site).
 
 ## A service that is not a transition: `custom_fields`
 
@@ -336,7 +441,9 @@ Swimlane and column reorder and the other structural mutations are slated to fol
 1. Put the invariants in a service function; leave parsing, validation, and rendering to the caller.
 2. Add a class to `errors.py` for each new failure mode — never build a response body in a view.
 3. Reach `broadcast` and `hooks` through the **module object** (`from .. import broadcast as _broadcast`). The test suite patches `boards.broadcast.broadcast_board_event` at its source module, and a direct-name import binds a reference the patch cannot reach — so tests that patch only to suppress the channel layer would silently start broadcasting for real.
-4. Register hook callbacks by reading `hooks.CARD_MUTATION_HOOKS` inside the `on_commit` callback. Enterprise code appends to that list in place; a copy taken at import time would miss late registrations, and rebinding the attribute would drop every enterprise handler. Each handler runs in isolation (`_run_hooks`): an exception is logged (handler name, ids, event type, exception class only) and swallowed, because the write is already committed and a 500 would invite a duplicate-creating retry. Handlers must therefore handle their own failures; they cannot veto or roll back the write.
+4. Register hook callbacks by reading `hooks.CARD_MUTATION_HOOKS` inside the `on_commit` callback. Enterprise code appends to that list in place; a copy taken at import time would miss late registrations, and rebinding the attribute would drop every enterprise handler.
+
+    Each handler runs in isolation (`_run_hooks`): an exception is logged (handler name, ids, event type, exception class only) and swallowed, because the write is already committed and a 500 would invite a duplicate-creating retry. Handlers must therefore handle their own failures; they cannot veto or roll back the write.
 5. When adding a writer (an adapter), make its `render` return the payload the REST adapter broadcasts for the same event, never its own response shape: the return value is the WebSocket frame and the change-feed row. Keep any different response shape on the side, as `mcp_server.tools._BroadcastRender` does, and test the stored `BoardEvent` row against `render_card_payloads` (see `BroadcastPayloadShapeTests`).
 6. Add a query budget to `CardMutationQueryCountTests`. Mutation budgets are `measured + 3`, tighter than the 2× used for read endpoints, because they have to catch a constant regression rather than a row-scaling one.
 

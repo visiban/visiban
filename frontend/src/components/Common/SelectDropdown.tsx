@@ -20,6 +20,12 @@ export interface SelectDropdownOption<T extends string> {
   disabled?: boolean;
   /** A second line under the label (`text-xs`), tied to the option with `aria-describedby`; the reason on a disabled option, or a heads-up on a selectable one (a predicted Move refusal, #2956; text only, neutral color). */
   description?: string;
+  /**
+   * #3462: a heading the option sits under, as in `SingleSelectDropdown` (#2336). Headings render only when the
+   * options carry two or more distinct groups; consecutive same-group options then share a `role="group"` named
+   * by its heading. A heading is not an option: arrow keys, Home/End and type-to-jump never land on it.
+   */
+  group?: string;
 }
 
 interface Props<T extends string> {
@@ -59,6 +65,12 @@ interface Props<T extends string> {
   phoneSheet?: boolean;
   /** Names the listbox at every width, and the phone sheet's dialog (the field's label, e.g. "Needed"); falls back to `ariaLabel`. Does not rename the trigger. */
   sheetLabel?: string;
+  /** The trigger, for a host that moves focus to the field (#3463). */
+  buttonRef?: React.MutableRefObject<HTMLButtonElement | null>;
+  /** Focus the trigger when it mounts (#3463). */
+  autoFocus?: boolean;
+  /** `data-focus-key` on the trigger, for a host that restores focus by key (#3463). */
+  focusKey?: string;
 }
 
 const MIN_MENU_WIDTH = 96;
@@ -78,6 +90,9 @@ export default function SelectDropdown<T extends string>({
   ariaDescribedBy,
   phoneSheet = false,
   sheetLabel,
+  buttonRef,
+  autoFocus,
+  focusKey,
 }: Props<T>) {
   const sheet = useIsPhoneViewport() && phoneSheet;
   const [open, setOpen] = useState(false);
@@ -95,6 +110,10 @@ export default function SelectDropdown<T extends string>({
   // prunes everything outside the dialog holding focus, and the options would be pruned with the page behind.
   // `pinnable` is false when the dialog would become the containing block of a `position: fixed` child.
   const [modalHost, setModalHost] = useState<{ el: HTMLElement; pinnable: boolean } | null>(null);
+  const setTrigger = useCallback((el: HTMLButtonElement | null) => {
+    triggerRef.current = el;
+    if (buttonRef) buttonRef.current = el;
+  }, [buttonRef]);
   const listboxId = useId();
   const optionIdPrefix = useId();
   const disabledSummaryId = useId();
@@ -131,7 +150,7 @@ export default function SelectDropdown<T extends string>({
     // on one would only dismiss it when something scrolled the trigger into view.
     onOutsideScroll: sheet ? undefined : close,
   });
-  // Both join the trigger's modal dialog (#2725, #3073). The sheet's two host dialogs have no transform, filter or
+  // Both join the trigger's modal dialog (#2725, #3073). The sheet's host dialogs (card sheet, Board settings via ModalWrapper) have no transform, filter or
   // contain at rest. An anchored menu can open in any dialog, so one that would re-anchor or clip `position: fixed`
   // keeps the menu on <body>, where it is placed correctly though a screen reader honoring `aria-modal` may miss it.
   const sheetHost = modalHost?.el ?? document.body;
@@ -277,10 +296,71 @@ export default function SelectDropdown<T extends string>({
     : null;
   const describedBy = [ariaDescribedBy, disabledSummary ? disabledSummaryId : null].filter(Boolean).join(" ") || undefined;
 
+  // Option groups (#3462): only with two or more distinct groups, so a list with none (or one) renders flat.
+  const groupRuns: { group: string; start: number; opts: SelectDropdownOption<T>[] }[] = [];
+  if (new Set(options.flatMap((o) => (o.group === undefined ? [] : [o.group]))).size >= 2) {
+    options.forEach((opt, i) => {
+      const last = groupRuns[groupRuns.length - 1];
+      if (last && last.group === (opt.group ?? "")) last.opts.push(opt);
+      else groupRuns.push({ group: opt.group ?? "", start: i, opts: [opt] });
+    });
+  }
+  const separator = (
+    <div aria-hidden="true" className="mx-4">
+      <div className="h-px bg-sunken" />
+      <div className="h-px bg-surface-active/50" />
+    </div>
+  );
+  /** `i` is the option's index in `options`, which the highlight and `aria-activedescendant` count by. */
+  const renderOption = (opt: SelectDropdownOption<T>, i: number, separated: boolean) => (
+    <div key={opt.value}>
+      {separated && separator}
+      <div
+        id={`${optionIdPrefix}-${i}`}
+        role="option"
+        aria-selected={opt.value === value}
+        // #2719 / #1692: aria-disabled, never removed from the list; the handlers below ignore it.
+        aria-disabled={opt.disabled ? "true" : undefined}
+        // With a description the name is the label alone (the reason is the description, not part of the name).
+        aria-labelledby={opt.description ? `${optionIdPrefix}-${i}-label` : undefined}
+        aria-describedby={opt.description ? `${optionIdPrefix}-${i}-desc` : undefined}
+        tabIndex={-1}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={opt.disabled ? undefined : () => handleSelect(opt.value)}
+        // The trigger (combobox) drives keyboard selection via aria-activedescendant;
+        // this keeps Enter/Space parity if an option ever holds focus (#1376).
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            if (!opt.disabled) handleSelect(opt.value);
+          }
+        }}
+        className={`${groupRuns.length > 0 ? "scroll-mt-7 " : ""}w-full text-left px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm transition ${opt.disabled
+          ? "cursor-not-allowed text-fg-muted"
+          : `group cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
+      >
+        <span className="flex items-start gap-2">
+          {/* Non-color selection cue (#2171). Reserves its width on every option so labels stay aligned. */}
+          <SelectedCheck selected={opt.value === value} testId="select-selected-mark" slotClassName="w-3 h-5 shrink-0 flex items-center" />
+          <span className="min-w-0">
+            <span id={`${optionIdPrefix}-${i}-label`}>{opt.label}</span>
+            {opt.description && (
+              <span id={`${optionIdPrefix}-${i}-desc`} className={`block text-xs ${opt.disabled ? "text-fg-tertiary" : i === activeIndex ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`} data-testid="select-option-description">
+                {opt.description}
+              </span>
+            )}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
       <button
-        ref={triggerRef}
+        ref={setTrigger}
+        autoFocus={autoFocus}
+        data-focus-key={focusKey}
         id={id}
         type="button"
         role="combobox"
@@ -320,13 +400,15 @@ export default function SelectDropdown<T extends string>({
 
       {open && anchor && sheet && createPortal(
         // The scrim is outside the panel, so a tap on it is the outside mousedown that closes the menu.
-        <div aria-hidden="true" data-testid="select-sheet-scrim" className={`fixed inset-0 ${layer} bg-backdrop/60`} />,
+        <div aria-hidden="true" data-testid="select-sheet-scrim" data-keeps-card-sheet-open="" className={`fixed inset-0 ${layer} bg-backdrop/60`} />,
         sheetHost,
       )}
       {open && anchor && createPortal(
         <div
           ref={panelRef}
           data-sheet={sheet ? "true" : undefined}
+          // Portaled out of its host, so a card sheet's click-catcher must not read a press here as "outside" (#3463).
+          data-keeps-card-sheet-open=""
           // A named dialog in sheet mode ("Needed"), so a screen reader hears what the sheet is for.
           role={sheet ? "dialog" : undefined}
           aria-label={sheet ? (sheetLabel ?? ariaLabel) : undefined}
@@ -357,55 +439,21 @@ export default function SelectDropdown<T extends string>({
             onScroll={onScroll}
             role="listbox"
             aria-label={sheetLabel ?? ariaLabel}
-            className="min-h-0 overflow-y-auto scroll-pb-8"
+            className="min-h-0 relative overflow-y-auto scroll-pb-8"
           >
-            {options.map((opt, i) => (
-              <div key={opt.value}>
-                {i > 0 && (
-                  <div role="separator" className="mx-4">
-                    <div className="h-px bg-sunken" />
-                    <div className="h-px bg-surface-active/50" />
+            {groupRuns.length === 0
+              ? options.map((opt, i) => renderOption(opt, i, i > 0))
+              : groupRuns.map((run, gi) => (
+                  <div key={`group-${gi}`} role="group" aria-labelledby={run.group === "" ? undefined : `${optionIdPrefix}-group-${gi}`}>
+                    {/* The separator goes between groups, above the heading, never between a heading and its first option. */}
+                    {gi > 0 && separator}
+                    {run.group !== "" && (
+                      // mousedown is swallowed so a press on the heading leaves focus on the trigger.
+                      <div id={`${optionIdPrefix}-group-${gi}`} onMouseDown={(e) => e.preventDefault()} className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">{run.group}</div>
+                    )}
+                    {run.opts.map((opt, k) => renderOption(opt, run.start + k, k > 0))}
                   </div>
-                )}
-                <div
-                  id={`${optionIdPrefix}-${i}`}
-                  role="option"
-                  aria-selected={opt.value === value}
-                  // #2719 / #1692: aria-disabled, never removed from the list; the handlers below ignore it.
-                  aria-disabled={opt.disabled ? "true" : undefined}
-                  // With a description the name is the label alone (the reason is the description, not part of the name).
-                  aria-labelledby={opt.description ? `${optionIdPrefix}-${i}-label` : undefined}
-                  aria-describedby={opt.description ? `${optionIdPrefix}-${i}-desc` : undefined}
-                  tabIndex={-1}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={opt.disabled ? undefined : () => handleSelect(opt.value)}
-                  // The trigger (combobox) drives keyboard selection via aria-activedescendant;
-                  // this keeps Enter/Space parity if an option ever holds focus (#1376).
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      if (!opt.disabled) handleSelect(opt.value);
-                    }
-                  }}
-                  className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm transition ${opt.disabled
-                    ? "cursor-not-allowed text-fg-muted"
-                    : `group cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
-                >
-                  <span className="flex items-start gap-2">
-                    {/* Non-color selection cue (#2171). Reserves its width on every option so labels stay aligned. */}
-                    <SelectedCheck selected={opt.value === value} testId="select-selected-mark" slotClassName="w-3 h-5 shrink-0 flex items-center" />
-                    <span className="min-w-0">
-                      <span id={`${optionIdPrefix}-${i}-label`}>{opt.label}</span>
-                      {opt.description && (
-                        <span id={`${optionIdPrefix}-${i}-desc`} className={`block text-xs ${opt.disabled ? "text-fg-tertiary" : i === activeIndex ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`} data-testid="select-option-description">
-                          {opt.description}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                </div>
-              </div>
-            ))}
+                ))}
           </div>
           {sheet && (
             // Visible dismiss row (44px). Focus returns to the trigger, which keeps it for the whole interaction.

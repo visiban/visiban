@@ -16,18 +16,24 @@ describe('LensResizeHandle (#1065)', () => {
     render(<LensResizeHandle currentWidth={280} setWidth={setWidth} ariaLabel="Resize Doing column" />)
     const handle = screen.getByRole('separator', { name: 'Resize Doing column' })
 
+    const frames: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
     fireEvent.mouseDown(handle, { clientX: 100 })
     fireEvent.mouseMove(window, { clientX: 130 })
-    expect(setWidth).toHaveBeenCalledWith(310)
-
     fireEvent.mouseMove(window, { clientX: 90 })
-    expect(setWidth).toHaveBeenLastCalledWith(270)
+    // Without preview cells the drag sets the width at most once per frame, with the newest value (#3378).
+    expect(setWidth).not.toHaveBeenCalled()
+    frames.shift()!(0)
+    expect(setWidth.mock.calls).toEqual([[270]])
 
     fireEvent.mouseUp(window)
+    expect(setWidth).toHaveBeenLastCalledWith(270)
     // Movement after mouseup must not call setWidth again.
     setWidth.mockClear()
     fireEvent.mouseMove(window, { clientX: 500 })
+    expect(frames).toHaveLength(0)
     expect(setWidth).not.toHaveBeenCalled()
+    raf.mockRestore()
   })
 
   it('ArrowRight/ArrowLeft nudge the width by the step, Shift multiplies by 4', () => {

@@ -189,10 +189,11 @@ class BoardOrderHistoryReadTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.admin)
         with patch("boards.broadcast.broadcast_board_event"), self.captureOnCommitCallbacks(execute=True):
-            self.client.post(f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/", {
+            res = self.client.post(f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/", {
                 "order": list(reversed(self.ids)), "expected_order": self.ids,
                 "board_order": {"reason": "sort", "sort_field": "Name"},
             }, format="json")
+            self.assertEqual(res.status_code, 200)
         BoardEvent.objects.create(board_id=self.board.pk, event="card.created", data={"card": {}}, actor_id=self.admin.id)
         self.url = f"/api/v1/boards/{self.board.pk}/events/"
 

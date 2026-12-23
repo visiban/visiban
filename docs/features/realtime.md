@@ -23,9 +23,9 @@ A signed-out visitor, a non-member, and an account with a pending password or us
 
 ## Connection status
 
-The board header shows **Live** (just before **Activity**; on a phone, in the toolbar row), the connection state. A healthy connection stays quiet:
+The board header shows **Live** (just before **Activity**; on a phone, in the header's second line), the connection state. A healthy connection stays quiet:
 
-- 🟢 **Live**: connected. A dot and the word "Live"; on a phone, a healthy connection shows nothing
+- 🟢 **Live**: connected. A dot and the word "Live", on a phone too (on a board, below 360px wide only the dot shows; group pages show only the dot below 1024px)
 - 🟡 **Reconnecting…**: the connection dropped and the client is retrying. A board shows **Offline** in amber to match its offline banner, and pauses moves until it is live again; group pages keep **Reconnecting…**
 - 🟡 **Stale**: connected, but no event has arrived in over 60 seconds, so the feed may be lagging
 - 🟡 **Connecting…**: the first connection attempt is in progress
@@ -105,6 +105,8 @@ The web app re-fetches the board. Other consumers (a second front end, a sync jo
 
 ## Optimistic concurrency control
 
-Two people moving or editing the same card can't silently overwrite each other. Every card has a `version` number, and the web app sends it with a move. If someone else changed the card first, the server answers `409 Conflict` (`version_conflict`) and your board refreshes. API clients that omit `version` skip the check.
+Two people moving or editing the same card can't silently overwrite each other. Every card has a `version` number, and the web app sends it with a move.
+
+If someone else changed the card first, the server answers `409 Conflict` (`version_conflict`) and your board refreshes. API clients that omit `version` skip the check.
 
 The app also ignores a late, older copy of a card, and a failed move puts back only that card's location. [Concurrent edits](../architecture/overview.md#concurrent-edits) describes what increments `version`, how refreshes merge with live changes, and the cases that can still briefly revert.

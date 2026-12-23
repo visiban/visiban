@@ -10,6 +10,7 @@ import type { Board, Group, GroupMembership, User } from '../types'
 // updateGroupMemberRole, a refusal's detail is shown, and success re-reads the members.
 
 const mockNavigate = vi.fn()
+import { pickOption } from './pickOption'
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return { ...actual, useNavigate: () => mockNavigate }
@@ -129,7 +130,7 @@ describe('GroupDetail Access tab wiring (#3034)', () => {
     renderPage(admin, '/groups/1?tab=access')
     await userEvent.click(await screen.findByRole('button', { name: 'Change role for Mia' }))
     const callsBefore = mockGetGroupMembers.mock.calls.length
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Role for Mia' }), 'viewer')
+    await pickOption(screen.getByRole('combobox', { name: /, Role for Mia$/ }), 'Viewer')
     expect(mockUpdateRole).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Save role for Mia' }))
     await waitFor(() => expect(mockUpdateRole).toHaveBeenCalledWith(1, 2, 'viewer'))
@@ -142,7 +143,7 @@ describe('GroupDetail Access tab wiring (#3034)', () => {
     renderPage(admin, '/groups/1?tab=access')
     await userEvent.click(await screen.findByRole('button', { name: 'Change role for Mia' }))
     const callsBefore = mockGetGroupMembers.mock.calls.length
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Role for Mia' }), 'viewer')
+    await pickOption(screen.getByRole('combobox', { name: /, Role for Mia$/ }), 'Viewer')
     await userEvent.click(screen.getByRole('button', { name: 'Save role for Mia' }))
     expect(await screen.findByText('A direct role here cannot be lower than admin.')).toBeInTheDocument()
     expect(mockGetGroupMembers.mock.calls.length).toBe(callsBefore)

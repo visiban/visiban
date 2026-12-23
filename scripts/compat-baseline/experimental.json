@@ -13,7 +13,7 @@
   {
    "path_pattern": "/api/v1/boards/{board_pk}/needs-reassignment/",
    "issue": "#3203",
-   "reason": "In-board Needs reassignment cue for board admins; experimental in 1.3 until the moderator/card-creator widening (#3206) is ruled on (docs/api/cards.md)"
+   "reason": "In-board Needs reassignment cue for board admins; experimental in 1.3 until the moderator/card-creator widening (#3206) is ruled on (docs/api/card-query.md)"
   },
   {
    "path_pattern": "/api/v1/boards/{id}/preview/",

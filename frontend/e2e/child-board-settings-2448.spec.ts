@@ -29,7 +29,10 @@ async function openRules(page: Page, theme: 'light' | 'dark', blockers: 'ok' | '
   await openToolbarAction(page, 'Settings')
   const dialog = page.getByRole('dialog', { name: 'Board settings' })
   // Phone: a Section select replaces the sidebar tabs.
-  if (page.viewportSize()!.width < 640) await dialog.getByLabel('Section').selectOption({ label: 'Rules & limits' })
+  if (page.viewportSize()!.width < 640) {
+    await dialog.getByRole('combobox', { name: /Section/ }).click()
+    await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: 'Rules & limits', exact: true }).click()
+  }
   else await dialog.getByRole('tab', { name: /^Rules & limits/ }).click()
   return dialog
 }

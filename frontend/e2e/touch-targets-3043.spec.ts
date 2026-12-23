@@ -361,9 +361,12 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
       await page.goto(`/boards/${BOARD_FULL.id}?settings=rules`)
       const settings = page.getByRole('dialog', { name: 'Board settings' })
       await expect(settings).toBeVisible({ timeout: 10_000 })
-      // Phones pick the section from a native select; wider screens from the sidebar tabs.
+      // Phones pick the section from the SelectDropdown sheet; wider screens from the sidebar tabs.
       const openSection = async (label: string) => {
-        if (width <= 640) await settings.getByRole('combobox', { name: 'Section' }).selectOption({ label })
+        if (width <= 640) {
+          await settings.getByRole('combobox', { name: /Section/ }).click()
+          await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: label, exact: true }).click()
+        }
         else await settings.getByRole('tab', { name: new RegExp(`^${label.split(' (')[0]}`) }).click()
       }
       await openSection('Card fields (1)')

@@ -74,7 +74,7 @@ Any member can remove any relation, including one someone else created. A member
 - **Same board only.** Relations cannot span boards.
 - **A card cannot be linked to itself.**
 - **Two cards cannot block each other.** Longer chains (A blocks B blocks C blocks A) are not detected and are permitted.
-- **Only the JSON export carries relations** *(1.3+)*. A board exported as JSON and re-imported keeps its relations ([format](../api/boards.md#get-apiv1boardsidexportformatjson)). The CSV export has none, so a board re-imported from CSV loses them.
+- **Only the JSON export carries relations** *(1.3+)*. A board exported as JSON and re-imported keeps its relations ([format](../api/board-export-json.md#get-apiv1boardsidexportformatjson)). The CSV export has none, so a board re-imported from CSV loses them.
 - **Blockers are not cleared automatically.** Moving a blocking card to a done column does not remove the relation or the indicator. Archive the card, or remove the relation, when the dependency is resolved.
 
 ---
@@ -89,4 +89,4 @@ Relations are visible on **public share links** only as the blocked indicator. A
 
 ## API
 
-See [Cards API → Relations](../api/cards.md#relations-since-12) for the `blocker_count` field and the relation endpoints.
+See [Cards API → Relations](../api/card-relations.md#relations-since-12) for the `blocker_count` field and the relation endpoints.

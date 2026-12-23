@@ -23,7 +23,7 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 
 **Why:** the number operators are new in 1.3 and have reached only alpha tags, so tightening them now breaks no 1.x GA client. A mismatched pair is provably wrong in an older release. Enforcing also gives every custom-field kind the same rule.
 
-**Yes, but:** a script written against a 1.3 alpha that sends a filled `equals` with a number `op` now gets a `400` and must send `""`. No upgrade-guide row was added: the guide is for 1.2.x installs, which had no number operators. The changelog fragment `changelog.d/3051.changed.md` covers alpha testers. The rule is in [Saved Filters](../api/boards.md#saved-filters).
+**Yes, but:** a script written against a 1.3 alpha that sends a filled `equals` with a number `op` now gets a `400` and must send `""`. No upgrade-guide row was added: the guide is for 1.2.x installs, which had no number operators. The changelog fragment `changelog.d/3051.changed.md` covers alpha testers. The rule is in [Saved Filters](../api/board-saved-filters.md#saved-filters).
 
 **If the owner prefers option (b), documenting the gap as accepted:** revert the check in `_validate_number_operator` and its tests, and restore the "not checked this way" note in `docs/api/boards.md`.
 

@@ -221,7 +221,8 @@ class PasswordlessRecoveryEndToEndTests(TestCase):
         address = EmailAddress.objects.create(user=user, email="stale@example.com", verified=True, primary=True)
 
         client = APIClient()
-        client.post("/api/v1/auth/password/reset/", {"email": "stale@example.com"})
+        resp = client.post("/api/v1/auth/password/reset/", {"email": "stale@example.com"})
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
         uid = user_pk_to_url_str(user)
         token = default_token_generator.make_token(user)

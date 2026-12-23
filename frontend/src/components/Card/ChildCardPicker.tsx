@@ -245,7 +245,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
             role="listbox"
             aria-label="Matching cards"
             aria-describedby={helperId}
-            className={`min-h-0 overflow-y-auto max-sm:flex-1 sm:max-h-72 -mx-1 px-1 ${results.length === 0 ? "hidden" : ""}`}
+            className={`min-h-0 relative overflow-y-auto max-sm:flex-1 sm:max-h-72 -mx-1 px-1 ${results.length === 0 ? "hidden" : ""}`}
           >
             {results.map((c, i) => {
               const reason = childCandidateReason(c);

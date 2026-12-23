@@ -167,7 +167,8 @@ class DescriptorRoleFieldTests(_World, TestCase):
 
     def test_preview_writes_no_notification_activity_or_event(self):
         before = (Notification.objects.count(), CardActivity.objects.count(), BoardEvent.objects.count())
-        self.start(self.by_role["member"].pk)
+        res = self.start(self.by_role["member"].pk)
+        self.assertEqual(res.status_code, 201)
         after = (Notification.objects.count(), CardActivity.objects.count(), BoardEvent.objects.count())
         self.assertEqual(before, after)
 

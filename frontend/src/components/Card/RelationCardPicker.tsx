@@ -175,21 +175,19 @@ export default function RelationCardPicker({
       {/* Rendered here rather than in the section's shared status line: the
           failure belongs next to the control that produced it, and the results
           area is exactly where the user is looking when a search comes back. */}
-      {failed && (
-        <p className="text-xs text-danger px-1">Search failed. Try again.</p>
-      )}
+      <p role="alert" className={failed ? "text-xs text-danger px-1" : "sr-only"}>{failed ? "Search failed. Try again." : null}</p>
 
       {options.length > 0 && (
         <div
           id="relation-picker-list"
           role="listbox"
           aria-label="Matching cards"
-          className="border border-line-strong rounded-lg bg-surface shadow-lg max-h-56 overflow-y-auto py-1"
+          className="border border-line-strong rounded-lg bg-surface shadow-lg max-h-56 relative overflow-y-auto py-1"
         >
           {options.map((c, i) => (
             <Fragment key={c.id}>
               {i > 0 && (
-                <div role="separator" className="mx-4">
+                <div aria-hidden="true" className="mx-4">
                   <div className="h-px bg-sunken" />
                   <div className="h-px bg-surface-active/50" />
                 </div>

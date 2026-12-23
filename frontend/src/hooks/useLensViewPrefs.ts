@@ -1,10 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_LENS_SIDEBAR_WIDTH,
-  MAX_LENS_COL_WIDTH,
-  MAX_LENS_SIDEBAR_WIDTH,
-  MIN_LENS_COL_WIDTH,
-  MIN_LENS_SIDEBAR_WIDTH,
+  clampLensColWidth,
+  clampLensSidebarWidth,
 } from "../components/Board/Lens/lensDims";
 
 export interface LensViewPrefs {
@@ -71,23 +69,39 @@ function save(boardId: number, prefs: LensViewPrefs): void {
 export function useLensViewPrefs(boardId: number) {
   const [prefs, setPrefsState] = useState<LensViewPrefs>(() => load(boardId));
 
+  // A width change (a drag's release, or each keyboard nudge, which auto-repeat sends many times a
+  // second) is saved deferred and coalesced to the latest value, never as a synchronous JSON write per
+  // change (#3378). A pending write is flushed on pagehide and on unmount, so it is never lost.
+  const pendingSave = useRef<{ boardId: number; prefs: LensViewPrefs; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const flushSave = useCallback(() => {
+    const p = pendingSave.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingSave.current = null;
+    save(p.boardId, p.prefs);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("pagehide", flushSave);
+    return () => {
+      window.removeEventListener("pagehide", flushSave);
+      flushSave();
+    };
+  }, [flushSave]);
+
   const setPrefs = useCallback(
     (updater: LensViewPrefs | ((prev: LensViewPrefs) => LensViewPrefs)) => {
       setPrefsState((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
-        save(boardId, next);
+        if (pendingSave.current) clearTimeout(pendingSave.current.timer);
+        pendingSave.current = { boardId, prefs: next, timer: setTimeout(flushSave, 250) };
         return next;
       });
     },
-    [boardId],
+    [boardId, flushSave],
   );
 
   const setSidebarWidth = useCallback(
-    (width: number) =>
-      setPrefs((prev) => ({
-        ...prev,
-        sidebarWidth: Math.max(MIN_LENS_SIDEBAR_WIDTH, Math.min(MAX_LENS_SIDEBAR_WIDTH, width)),
-      })),
+    (width: number) => setPrefs((prev) => ({ ...prev, sidebarWidth: clampLensSidebarWidth(width) })),
     [setPrefs],
   );
 
@@ -95,10 +109,7 @@ export function useLensViewPrefs(boardId: number) {
     (columnKey: string, width: number) =>
       setPrefs((prev) => ({
         ...prev,
-        columnWidths: {
-          ...prev.columnWidths,
-          [columnKey]: Math.max(MIN_LENS_COL_WIDTH, Math.min(MAX_LENS_COL_WIDTH, width)),
-        },
+        columnWidths: { ...prev.columnWidths, [columnKey]: clampLensColWidth(width) },
       })),
     [setPrefs],
   );

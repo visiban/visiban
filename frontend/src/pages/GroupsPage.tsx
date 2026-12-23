@@ -212,7 +212,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   return (
     <div className="h-full bg-page flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Groups" }]} />
-      <main className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col gap-4 px-6 max-sm:px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <main className="flex-1 min-h-0 relative overflow-y-auto lg:overflow-hidden flex flex-col gap-4 px-6 max-sm:px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {phoneDrill ? <h1 className="sr-only">Groups</h1> : <PageHeading
           title="Groups"
           description={loading || loadFailed ? undefined : groups.length === 0 ? "You aren’t in any groups yet" : readOnly ? `${countOf(groups.length, "group")} you can see` : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}
@@ -277,7 +277,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           <div className="flex-1 min-h-0 flex gap-4 max-lg:flex-col">
             <section aria-label="Group tree" className="flex-1 min-w-0 lg:min-h-[320px] flex flex-col bg-surface border border-line rounded-lg">
               <GroupTreeHeader />
-              <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+              <div className="lg:flex-1 lg:min-h-0 relative lg:overflow-y-auto">
                 {loading ? (
                   <GroupTreeSkeleton />
                 ) : rows.length === 0 && filtering ? (

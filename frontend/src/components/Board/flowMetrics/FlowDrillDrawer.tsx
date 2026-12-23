@@ -793,7 +793,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
             ✕
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 relative overflow-y-auto px-5 py-4">
           {selection.kind === "column" ? (
             <ColumnBody selection={selection} cards={cards} onChange={onChange} onOpenCard={onOpenCard} onClose={onClose} boardId={boardId} timeZone={resolveZone(timeZone)} columns={columns} />
           ) : selection.kind === "card" ? (

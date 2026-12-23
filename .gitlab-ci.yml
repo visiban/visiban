@@ -615,10 +615,10 @@ lint-selftests-alpine:
         - scripts/check-compose-*.sh
         - scripts/backup.sh
         - scripts/restore.sh
-        - scripts/tests/backup-restore.test.sh
         - nginx/app.conf.template
         - nginx/app-http.conf.template
         - init-prod.sh
+        - .env.example  # scripts/tests/init-prod.test.sh reads its placeholder
         - scripts/render-nginx-hsts.sh
         - sonar-project.properties
         - scripts/sonar-scan.sh
@@ -710,6 +710,8 @@ lint-selftests-alpine:
         # dumps exit non-zero and keep nothing; retention; restore refusals.
         apk add --no-cache gzip tar coreutils findutils >/dev/null 2>&1 || true
         bash scripts/tests/backup-restore.test.sh
+        # init-prod.sh's .env checks and rendered nginx config, docker stubbed (#3346).
+        bash scripts/tests/init-prod.test.sh
         bash scripts/render-nginx-hsts.sh --self-test
         bash scripts/render-nginx-hsts.sh --check nginx/app.conf.template
         # SPA cache policy (#1633): a missing /assets/* must 404, never fall back to index.html.
@@ -3807,6 +3809,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-path.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-sweep.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/refresh_test_durations.test.sh
     # Upgrade-drill and PG-matrix helpers (#2463).

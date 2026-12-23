@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { BoardFull, Card, CardActivity } from "../../types";
 import { userDisplayName } from "../../types";
 import { getCard, getCardActivities, putDimensionPlan } from "../../api/cards";
-import { todayInTimezone, formatDateStr } from "../../utils/date";
+import { todayInTimezone, formatDateStr, isPlausibleDateInput, onPageHide } from "../../utils/date";
+import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import { trackStateLabel } from "../../utils/stages";
@@ -16,6 +18,7 @@ import {
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
 import { WarningIcon } from "../Common/StatusIcons";
+import SelectDropdown from "../Common/SelectDropdown";
 
 interface Props {
   board: BoardFull;
@@ -367,7 +370,7 @@ function DimensionBlockView({
   // Once the field moved on the server, the Retry line is stale: a Keep mine / Use theirs notice replaces it.
   const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
   const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
-  const ownerRef = useRef<HTMLSelectElement>(null);
+  const ownerRef = useRef<HTMLButtonElement>(null);
   // The Retry line unmounts when a retry succeeds or a live update replaces it. If Retry had focus, focus moves
   // to the failed part's field rather than falling to <body>. Read during render, while the DOM still holds the
   // line (and its data-kind: `error` may already be null): a focus/blur flag would depend on whether the browser
@@ -418,6 +421,31 @@ function DimensionBlockView({
     setDateBase(null);
     dateRef.current?.focus();
   };
+
+  // #3466: leaving without a blur (the sheet closing; the page hidden or unloaded, where unmount effects
+  // do not run) saves the picked date, as the card's due date does (#3363). Only a whole date, never a
+  // draft held against a change elsewhere, and not one a blur has already sent.
+  const dateFlushRef = useRef<() => void>(() => {});
+  dateFlushRef.current = () => {
+    if (!canEdit || forbidden || dateConflict || dateDraft === null || dateDraft === serverDate) return;
+    if (!isPlausibleDateInput(dateDraft)) return;
+    if ([...inFlight.current].some((s) => s.kind === "date" && s.plan.target_date === dateDraft)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dateFlushRef.current = () => {};
+    saveDate(dateDraft);
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => dateFlushRef.current());
+    return () => { stop(); dateFlushRef.current(); };
+  }, []);
+  // Escape in the focused date input puts the saved date back and keeps the sheet open, as on the due date.
+  useEscapeStack(() => {
+    const input = dateRef.current;
+    if (!input || document.activeElement !== input) return false;
+    // flushSync: the blur that follows must see the saved date, or it saves the draft.
+    flushSync(() => { setDateDraft(null); setDateBase(null); dropError("date"); });
+    focusEnclosingDialog(input);
+  }, NEXT_ACTION_ESCAPE_PRIORITY);
 
   const values = valueChanges(activities, def.name);
   const lastChange = values[0] ?? null;
@@ -498,19 +526,19 @@ function DimensionBlockView({
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
+                <div className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Owner
-                  <select
-                    ref={ownerRef}
-                    className={FIELD}
+                  <SelectDropdown
+                    buttonRef={ownerRef}
+                    phoneSheet
+                    className="w-full [&>button]:w-full"
+                    ariaLabel="Owner"
                     value={ownerId === null ? "" : String(ownerId)}
                     disabled={forbidden}
-                    onChange={(e) => saveOwner(e.target.value === "" ? null : Number(e.target.value))}
-                  >
-                    <option value="">Unassigned</option>
-                    {members.map((u) => <option key={u.id} value={u.id}>{userDisplayName(u)}</option>)}
-                  </select>
-                </label>
+                    onChange={(v) => saveOwner(v === "" ? null : Number(v))}
+                    options={[{ value: "", label: "Unassigned" }, ...members.map((u) => ({ value: String(u.id), label: userDisplayName(u) }))]}
+                  />
+                </div>
                 {!ownerConflict && remoteNote("owner")}
                 {ownerConflict && !forbidden && (
                   <ConflictNotice
@@ -537,7 +565,11 @@ function DimensionBlockView({
                       if (dateDraft === null) setDateBase(serverDate);
                       setDateDraft(e.target.value);
                     }}
-                    onBlur={(e) => { if (!dateConflict) saveDate(e.target.value); }}
+                    onBlur={(e) => {
+                      // A half-entered date reads as "" with badInput set: not a request to clear the date.
+                      if (e.target.validity?.badInput) { setDateDraft(null); setDateBase(null); return; }
+                      if (!dateConflict) saveDate(e.target.value);
+                    }}
                   />
                 </label>
                 {remoteNote("date")}

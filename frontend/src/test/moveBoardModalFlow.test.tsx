@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { filledAlert, filledAlerts } from './findAlert'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import MoveBoardModal from '../components/Board/MoveBoardModal'
@@ -150,7 +151,7 @@ describe('MoveBoardModal flow', () => {
     const props = setup()
     await user.click(await screen.findByRole('radio', { name: /Eng/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board to that group.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Could not move this board to that group.'))
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
@@ -160,7 +161,7 @@ describe('MoveBoardModal flow', () => {
     setup(5)
     await user.click(await screen.findByRole('radio', { name: /Personal/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Only an admin of that group can move it.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group can move it.'))
   })
 
   it('a 403 moving between two groups names both admin requirements, not only the leave rule', async () => {
@@ -170,11 +171,11 @@ describe('MoveBoardModal flow', () => {
     await user.click(await screen.findByRole('radio', { name: /Eng/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(
+      expect(filledAlert()).toHaveTextContent(
         "You must be an admin of this board's group and of the group you are moving it to.",
       ),
     )
-    expect(screen.getByRole('alert')).not.toHaveTextContent('Only an admin of that group can move it.')
+    expect(filledAlert()).not.toHaveTextContent('Only an admin of that group can move it.')
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
@@ -184,9 +185,9 @@ describe('MoveBoardModal flow', () => {
     setup()
     await user.click(await screen.findByRole('radio', { name: /Eng/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not move this board. Try again.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Could not move this board. Try again.'))
     await user.click(screen.getByRole('radio', { name: /Personal/ }))
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(filledAlerts()).toHaveLength(0)
   })
 
   it('shows a load error when groups cannot be fetched', async () => {

@@ -32,7 +32,7 @@ With a card open and no text field selected, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>
 
 Select an image, its name in the list or an image in a comment to open the image viewer. Escape closes it, the arrow keys step through the card's images in list order (pinned first), from a comment image as from the list, and it offers Download and Open in new tab. Ctrl/Cmd-click or middle-click on the name opens the file in a new tab.
 
-Paste into a text field works as usual. An image pasted into a field such as the title is not inserted there; a message offers to add it to Links and files instead. In this release the description and comments still take text only.
+Paste into a text field works as usual. An image pasted into a field such as the title is not inserted there; a message offers to add it to Links and files instead. The description and comment editors do take images: paste or drop one there to show it inline in the text.
 
 You can also **drag files onto the open card**: an outline shows how many files will be added, and dropping uploads them.
 
@@ -64,4 +64,4 @@ Every add, edit, pin and remove is recorded in the card's [History](card-history
 
 **On the public demo** the list is read-only.
 
-**Go deeper:** the API is `GET/POST /api/v1/boards/{board}/cards/{card}/references/` and `PATCH/DELETE .../references/{id}/`; see [Cards API](../api/cards.md).
+**Go deeper:** the API is `GET/POST /api/v1/boards/{board}/cards/{card}/references/` and `PATCH/DELETE .../references/{id}/`; see [Cards API](../api/card-content.md#links-references-since-13).

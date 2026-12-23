@@ -378,7 +378,7 @@ export default function CardRelationsSection({
           {/* Reserved status line — always present so a message appearing does
               not shift the sections below it. */}
           {canEdit && !loadError && (
-            <p className="text-xs h-4">
+            <p role="alert" className="text-xs h-4">
               {actionError && <span className="text-danger">{actionError}</span>}
             </p>
           )}

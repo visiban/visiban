@@ -75,7 +75,9 @@ class EnvelopeAlignmentTests(_Base):
         self.assertEqual(set(body["import_summary"]), {"counts", "result", "warnings", "unmappable"})
 
     def test_trello_preview_is_unchanged(self):
-        body = self.post(_TRELLO + "?dry_run=true", {"file": as_file(load_fixture())}).json()
+        resp = self.post(_TRELLO + "?dry_run=true", {"file": as_file(load_fixture())})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
         self.assertNotIn("import_summary", body)
         self.assertNotIn("summary", body)
 

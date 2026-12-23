@@ -69,6 +69,16 @@ export const MAX_LENS_SIDEBAR_WIDTH = 480;
 export const MIN_LENS_COL_WIDTH = 160;
 export const MAX_LENS_COL_WIDTH = 640;
 
+/** Clamp a lens sidebar width to its resize bounds; the drag preview and the saved value both use it (#3378). */
+export function clampLensSidebarWidth(width: number): number {
+  return Math.max(MIN_LENS_SIDEBAR_WIDTH, Math.min(MAX_LENS_SIDEBAR_WIDTH, width));
+}
+
+/** Clamp a lens column width to its resize bounds; the drag preview and the saved value both use it (#3378). */
+export function clampLensColWidth(width: number): number {
+  return Math.max(MIN_LENS_COL_WIDTH, Math.min(MAX_LENS_COL_WIDTH, width));
+}
+
 /**
  * Closed-issue limit choices (#1581), as sent in `?closed_limit=`. With no state
  * filter the server reads open issues with the whole fetch budget and then at

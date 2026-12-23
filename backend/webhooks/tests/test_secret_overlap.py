@@ -144,11 +144,13 @@ class SigningDuringAnOverlapTests(OverlapBase):
         )
 
     def test_expired_test_event_sends_one_value(self):
-        self.rotate(overlap_seconds=DAY)
+        resp = self.rotate(overlap_seconds=DAY)
+        self.assertEqual(resp.status_code, 200)
         self.expire_window()
         rec = Recorder()
         with patch("visiban.egress.guarded_post", rec):
-            self.client.post(_url(self.board.pk, f"{self.sub.pk}/test/"))
+            resp = self.client.post(_url(self.board.pk, f"{self.sub.pk}/test/"))
+            self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(_values(rec.calls[0])), 1)
 
     def test_a_second_rotation_keeps_one_previous_and_drops_the_older(self):
@@ -246,7 +248,8 @@ class ExpiryTests(OverlapBase):
         self.assertEqual(_values(rec.calls[1]), [_expected(r.data["secret"], rec.calls[1])])
 
     def test_another_runs_sweep_mid_run_does_not_abort_it(self):
-        self.rotate(overlap_seconds=DAY)
+        res = self.rotate(overlap_seconds=DAY)
+        self.assertEqual(res.status_code, 200)
         self.event()
         self.event()
         rec = Recorder()
@@ -390,7 +393,8 @@ class UnreadableSecretTests(OverlapBase):
         self.assertEqual(len(logs.output), 1)
 
     def test_undecryptable_previous_on_a_test_event_still_sends(self):
-        self.rotate(overlap_seconds=DAY)
+        resp = self.rotate(overlap_seconds=DAY)
+        self.assertEqual(resp.status_code, 200)
         WebhookSubscription.objects.filter(pk=self.sub.pk).update(previous_secret_encrypted=UNDECRYPTABLE)
         rec = Recorder()
         with patch("visiban.egress.guarded_post", rec):

@@ -186,7 +186,7 @@ export function FilterPill({ label, count, selected, onClick }: { label: string;
 /** A list or table on the page ground, like a board cell. Wide tables scroll inside the well. */
 export function ListWell({ children, label, as: Tag = "div" }: { children: ReactNode; label?: string; as?: "div" | "ul" }) {
   return (
-    <Tag aria-label={label} className="bg-canvas border border-line rounded-[10px] p-1 overflow-x-auto flex flex-col gap-0.5">
+    <Tag aria-label={label} className="bg-canvas border border-line rounded-[10px] p-1 relative overflow-x-auto flex flex-col gap-0.5">
       {children}
     </Tag>
   );
@@ -474,9 +474,9 @@ export function Field({ label, hint, labelAccessory, id, hintTone, error, inputR
         aria-describedby={describedBy}
         aria-invalid={hasError ? true : input["aria-invalid"]}
       />
-      {hasError ? (
-        <p id={errorId} className="mt-1 text-xs text-danger">{error}</p>
-      ) : (
+      {/* Mounted while empty so a message that arrives later is read (#2232). */}
+      <p id={errorId} role="alert" className={hasError ? "mt-1 text-xs text-danger" : "sr-only"}>{hasError ? error : null}</p>
+      {!hasError && (
         hint && <p id={hintId} className={`mt-1 text-xs ${hintTone === "danger" ? "text-danger" : "text-fg-tertiary"}`}>{hint}</p>
       )}
     </div>

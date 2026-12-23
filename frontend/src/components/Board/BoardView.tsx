@@ -73,7 +73,7 @@ import ColumnHeader from "./ColumnHeader";
 import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, trackFr, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -86,13 +86,18 @@ import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import { type CardNavCell, BOARD_CARD_NAV_KEYS, boardCardNavTarget, revealUnderStickyLayers, type BoardCardNavKey } from "../../utils/boardCardNav";
-import CardDetail from "../Card/CardDetail";
+import { lazyChunk } from "../Common/lazyChunk";
+
+// #3374: the card sheet and board settings are fetched on first open. Quiet: they float over the board,
+// so a visible loading line would sit in the wrong place; the live region still announces the load.
+const CardDetail = lazyChunk(() => import("../Card/CardDetail"), { label: "the card", quiet: true });
+const BoardSettingsModal = lazyChunk(() => import("./BoardSettingsModal"), { label: "Board settings", quiet: true });
 import { cardDraftBlocks, descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import { publishPageActions } from "../../utils/pageActions";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
-import BoardSettingsModal from "./BoardSettingsModal";
+
 import { canEditSwimlaneFieldOrder } from "../../utils/swimlaneFieldOrder";
 import BoardExportModal from "./BoardExportModal";
 import { useOverflowSeenPref } from "../../hooks/useOverflowSeenPref";
@@ -4196,7 +4201,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const { name } = board.columns[from];
     const total = board.columns.length;
     // Announced once the outcome is known: a refused reorder rolls back.
-    void Promise.resolve(onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id))).then((ok) => {
+    return Promise.resolve(onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id))).then((ok) => {
       announceBulk(ok === false
         ? `Couldn't move column ${name}. The order is unchanged.`
         : `Column ${name} moved ${direction < 0 ? "left" : "right"}, now ${to + 1} of ${total}.`);
@@ -4519,6 +4524,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
   const gridTrackFloors = useMemo(() => gridTracks.map((gridTrack) => trackFloor(gridTrack)).join(" "), [gridTracks]);
+  // Unrounded fr weights for the column-resize preview, so it computes the min width the commit will (#3378).
+  const gridTrackWeights = useMemo(() => gridTracks.map((gridTrack) => trackFr(gridTrack)).join(" "), [gridTracks]);
   const bandSlots = useBoardViewWidthVar(scrollEl);
   // #2663 / #1851 — lane fields yield first: K comes from the width the visible values leave (one slot each).
   const laneBandSlots = Math.max(BAND_DEFAULT_COUNT, bandSlots - Math.min(bandValueDefinitions.length, COMPUTED_VALUE_BAND_VISIBLE));
@@ -5268,6 +5275,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       />
     )}
     {showSettings && (
+      <SectionErrorBoundary section="Board settings" onDismiss={() => setShowSettings(false)}>
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
@@ -5319,6 +5327,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         shareLinkIssuedAt={shareLinkIssuedAt}
         onColumnUpdated={handleColumnUpdated}
       />
+      </SectionErrorBoundary>
     )}
   
     {showLensModal && isAdmin && gitLensEnabled && (
@@ -5538,6 +5547,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           />
         </SectionErrorBoundary>
         {selectedCard && (
+        <SectionErrorBoundary section="Card detail" key={selectedCard.id} onDismiss={() => setSelectedCard(null)}>
           <CardDetail
             // Remount on card change (#449). CardDetail seeds localCard and its
             // collapsible-section state from useState(card) initializers. Its only
@@ -5577,6 +5587,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
+        </SectionErrorBoundary>
         )}
       </>, undefined, !isPhone)
     );
@@ -6273,7 +6284,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 relative overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
           data-header-variant={headerWithSubLine ? "sub-line" : headerWithStaleLine ? "stale-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
@@ -6361,7 +6372,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               hideRowChipFieldNames={board.show_row_chip_field_names === false}
             />
           ) : (
-          <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors}>
+          <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors} data-track-weights={gridTrackWeights}>
           {/* Header row — sticky to the top of the scroll container */}
           <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
@@ -6835,7 +6846,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {selectedCard && (
-        <SectionErrorBoundary section="Card detail">
+        <SectionErrorBoundary section="Card detail" key={selectedCard.id} onDismiss={() => setSelectedCard(null)}>
           <CardDetail
             // Remount on card change (#449). CardDetail seeds localCard and its
             // collapsible-section state from useState(card) initializers. Its only

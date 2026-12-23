@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
+import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull, Label, User } from '../types'
 
@@ -1504,6 +1505,212 @@ describe('CardDetail', () => {
     })
   })
 
+  describe('a failed field save says why (#3364)', () => {
+    const httpError = (status: number, data: unknown = {}) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data } })
+    const alert = () => screen.findByTestId('card-field-save-error')
+
+    it('priority: a 403 reverts the value and shows the server reason; the next save clears it', async () => {
+      mockUpdateCard.mockRejectedValueOnce(httpError(403, { detail: 'Only the card creator can edit this card.' }))
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'High' }))
+      expect(await alert()).toHaveTextContent("Couldn't save the priority. Only the card creator can edit this card.")
+      expect(screen.getByRole('button', { name: 'High' })).toHaveAttribute('aria-pressed', 'false')
+      expect(await alert()).toHaveAttribute('role', 'alert')
+      mockUpdateCard.mockResolvedValueOnce(makeCard({ version: 2, priority: 'low' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Low' }))
+      await waitFor(() => expect(screen.queryByTestId('card-field-save-error')).toBeNull())
+    })
+
+    it('due date offline: says to check the connection', async () => {
+      mockUpdateCard.mockRejectedValueOnce(new Error('Network Error'))
+      render(<CardDetail {...defaultProps()} />)
+      const input = screen.getByLabelText('Due date', { selector: 'input' })
+      fireEvent.change(input, { target: { value: '2030-01-02' } })
+      fireEvent.blur(input)
+      expect(await alert()).toHaveTextContent("Couldn't save the due date. Check your connection and try again.")
+      expect(input).toHaveValue('')
+    })
+
+    it('title and labels: a 429 without a body says to wait', async () => {
+      const keep = { id: 101, uid: 'lbluid000002', name: 'Keep', color: '#10B981' }
+      mockUpdateCard.mockRejectedValue(httpError(429))
+      render(<CardDetail {...defaultProps()} board={makeBoard({ labels: [keep] })} card={makeCard({ labels: [keep] })} />)
+      fireEvent.click(screen.getByText('Keep'))
+      expect(await alert()).toHaveTextContent("Couldn't save the labels. Too many changes at once. Wait a moment and try again.")
+      const title = screen.getByDisplayValue('Test Card')
+      fireEvent.change(title, { target: { value: 'New title' } })
+      fireEvent.blur(title)
+      await waitFor(() => expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the title."))
+      // The typed title stays in its field to retry.
+      expect(screen.getByDisplayValue('New title')).toBeInTheDocument()
+    })
+
+    it('assignee: a refused save reverts the picker and says why', async () => {
+      mockUpdateCard.mockRejectedValueOnce(httpError(403))
+      render(<CardDetail {...defaultProps()} />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('combobox'))
+      await user.click(screen.getByRole('option', { name: 'Jane Doe' }))
+      expect(await alert()).toHaveTextContent("Couldn't save the assignee. You don't have permission to change this card.")
+      await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Unassigned'))
+    })
+
+    it('the same failure twice is announced twice: the alert is a new element each time', async () => {
+      mockUpdateCard.mockRejectedValue(new Error('Network Error'))
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'High' }))
+      const first = await alert()
+      expect(first).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
+      fireEvent.click(screen.getByRole('button', { name: 'High' }))
+      await waitFor(() => expect(screen.getByTestId('card-field-save-error')).not.toBe(first))
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
+    })
+  })
+
+  describe('due date saves on blur or Enter (#3363)', () => {
+    const dueInput = () => screen.getByLabelText('Due date', { selector: 'input' }) as HTMLInputElement
+
+    it('typing a year into an empty field saves nothing until blur, keeps one input, and saves once', async () => {
+      mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2026-12-31' }))
+      render(<CardDetail {...defaultProps()} />)
+      const input = dueInput()
+      input.focus()
+      for (const v of ['0002-12-31', '0020-12-31', '0202-12-31', '2026-12-31']) fireEvent.change(input, { target: { value: v } })
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      // The same element: the empty state is not swapped for the filled one mid-typing.
+      expect(dueInput()).toBe(input)
+      expect(input).toHaveFocus()
+      expect(input).toHaveValue('2026-12-31')
+      fireEvent.blur(input)
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1))
+      expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2026-12-31' })
+      expect(dueInput()).toBe(input)
+    })
+
+    it('editing the year of a set date sends one PATCH on Enter, none on an unchanged blur', async () => {
+      mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2031-06-15' }))
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      render(<CardDetail {...props} />)
+      fireEvent.blur(dueInput())
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      for (const v of ['0003-06-15', '0031-06-15', '2031-06-15']) fireEvent.change(dueInput(), { target: { value: v } })
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      dueInput().focus()
+      fireEvent.keyDown(dueInput(), { key: 'Enter' })
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1))
+      expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2031-06-15' })
+    })
+
+    it('a half-entered date on blur does not clear the saved one', () => {
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      render(<CardDetail {...props} />)
+      const input = dueInput()
+      Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
+      fireEvent.change(input, { target: { value: '' } })
+      fireEvent.blur(input)
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      expect(input).toHaveValue('2030-06-15')
+    })
+
+    it('closing the sheet with a picked date still in the input saves it', async () => {
+      mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2030-01-02' }))
+      const { unmount } = render(<CardDetail {...defaultProps()} />)
+      fireEvent.change(dueInput(), { target: { value: '2030-01-02' } })
+      unmount()
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' }))
+    })
+
+    it('closing the sheet mid-year saves nothing: a partly typed year is not a date', () => {
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      const { unmount } = render(<CardDetail {...props} />)
+      fireEvent.change(dueInput(), { target: { value: '0002-12-31' } })
+      unmount()
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+    })
+
+    it('Escape in the focused input puts the saved date back, keeps the sheet open, and saves nothing', () => {
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      const { unmount } = render(<CardDetail {...props} />)
+      const input = dueInput()
+      input.focus()
+      fireEvent.change(input, { target: { value: '0002-12-31' } })
+      fireEvent.keyDown(input, { key: 'Escape' })
+      expect(props.onClose).not.toHaveBeenCalled()
+      expect(input).toHaveValue('2030-06-15')
+      expect(input).not.toHaveFocus()
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      // With the input no longer focused, the next Escape closes the sheet, and nothing is saved.
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(props.onClose).toHaveBeenCalled()
+      unmount()
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+    })
+
+    describe('hiding or leaving the page saves a picked date (#3363)', () => {
+      const setVisibility = (v: 'hidden' | 'visible') => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
+      afterEach(() => { setVisibility('visible') })
+
+      it('the tab going hidden saves it once; pagehide and the unmount that follow do not save it again', async () => {
+        mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2030-01-02' }))
+        const { unmount } = render(<CardDetail {...defaultProps()} />)
+        fireEvent.change(dueInput(), { target: { value: '2030-01-02' } })
+        setVisibility('hidden')
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+        expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' })
+        unmount()
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+      })
+
+      it('pagehide alone saves it; a partial year is not saved; the listeners go with the sheet', () => {
+        mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2030-01-02' }))
+        const first = render(<CardDetail {...defaultProps()} />)
+        fireEvent.change(dueInput(), { target: { value: '0020-01-02' } })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).not.toHaveBeenCalled()
+        fireEvent.change(dueInput(), { target: { value: '2030-01-02' } })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+        first.unmount()
+        // A visible tab change is not a hide.
+        const second = render(<CardDetail {...defaultProps()} />)
+        fireEvent.change(dueInput(), { target: { value: '2031-01-02' } })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+        second.unmount()
+        expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+      })
+    })
+  })
+
+  describe('due date minimum is today where the user is (#3368)', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('at 8pm in New York an empty field still offers today, and a set date has no minimum', () => {
+      // 01:00 UTC is 8pm the previous evening in New York: the UTC date is already tomorrow there.
+      const now = new Date('2026-06-16T01:00:00Z')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(now)
+      const tz = 'America/New_York'
+      const local = todayInTimezone(tz, now)
+      expect(local).not.toBe(now.toISOString().slice(0, 10))
+      const { unmount } = render(<CardDetail {...defaultProps()} userTimezone={tz} />)
+      expect(screen.getByLabelText('Due date', { selector: 'input' })).toHaveAttribute('min', local)
+      unmount()
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2020-01-02' })
+      render(<CardDetail {...props} userTimezone={tz} />)
+      expect(screen.getByLabelText('Due date', { selector: 'input' })).not.toHaveAttribute('min')
+    })
+  })
+
   it('notes an imported comment as imported with the source name, never as a user (#1702)', async () => {
     rememberCardDetailTab('comments')
     const mockGetComments = getCardComments as ReturnType<typeof vi.fn>
@@ -2118,6 +2325,132 @@ describe('CardDetail', () => {
       })
     })
 
+    it('a second tick while the first is still saving goes through, and both stay checked (#3367)', async () => {
+      const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
+      mockGetChecklist.mockResolvedValue([
+        { id: 1, text: 'Item 1', is_checked: false, position: 0 },
+        { id: 2, text: 'Item 2', is_checked: false, position: 1 },
+      ])
+      // Deferred: the first save is still pending when the second tick lands, so the calls overlap.
+      let resolveFirst!: (v: unknown) => void
+      let resolveSecond!: (v: unknown) => void
+      mockUpdateChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+        .mockImplementationOnce(() => new Promise((r) => { resolveSecond = r }))
+      const props = defaultProps()
+      render(<CardDetail {...props} />)
+      await waitFor(() => expect(screen.getByText('Item 2')).toBeInTheDocument())
+      const checkboxes = screen.getAllByRole('checkbox')
+      fireEvent.click(checkboxes[0])
+      fireEvent.click(checkboxes[1])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      expect(mockUpdateChecklistItem).toHaveBeenNthCalledWith(2, props.board.id, props.card.id, 2, { is_checked: true })
+      // A repeat tick of an item whose save is in flight is still dropped.
+      fireEvent.click(checkboxes[0])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      // Resolve out of order: the later answer must not undo the earlier item.
+      await act(async () => { resolveSecond({ id: 2, text: 'Item 2', is_checked: true, position: 1 }) })
+      await act(async () => { resolveFirst({ id: 1, text: 'Item 1', is_checked: true, position: 0 }) })
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 2, checklist_total: 2 })
+      await waitFor(() => screen.getAllByRole('checkbox').slice(0, 2).forEach((c) => expect(c).toBeChecked()))
+    })
+
+    it('assigning one item while another is being ticked keeps the tick (#3367)', async () => {
+      const owner = { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' }
+      const first = { id: 1, text: 'First', is_checked: false, position: 0, created_by: owner, assignee: null, due_date: null }
+      const second = { id: 2, text: 'Second', is_checked: false, position: 1, created_by: owner, assignee: null, due_date: null }
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([first, second])
+      let resolveTick!: (v: unknown) => void
+      let resolveAssign!: (v: unknown) => void
+      mockUpdateChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveTick = r }))
+        .mockImplementationOnce(() => new Promise((r) => { resolveAssign = r }))
+      const props = defaultProps()
+      props.board = makeBoard({
+        owner: { id: 99, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
+        current_user_role: 'member',
+        members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }],
+      })
+      render(<CardDetail {...props} currentUser={fakeUser} />)
+      await waitFor(() => expect(screen.getByText('Second')).toBeInTheDocument())
+      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign Second' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Second' })).getAllByRole('button')[1])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      // The tick lands first; the assignment answers after it, from a click that saw the unticked list.
+      await act(async () => { resolveTick({ ...first, is_checked: true }) })
+      await act(async () => { resolveAssign({ ...second, assignee: fakeUser }) })
+      expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 1, checklist_total: 2, checklist_open_assignee_ids: [fakeUser.id] })
+    })
+
+    // The tick and the assignment each answer with the whole row, as it stood when that request ran:
+    // whichever reply lands last must not wind back the other request's change.
+    it.each(['tick first', 'assign first'] as const)('ticking and assigning the SAME item keeps both, replies in any order: %s (#3367)', async (order) => {
+      const owner = { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' }
+      const item = { id: 1, text: 'Only', is_checked: false, position: 0, created_by: owner, assignee: null, due_date: null }
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([item])
+      let resolveTick!: (v: unknown) => void
+      let resolveAssign!: (v: unknown) => void
+      mockUpdateChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveTick = r }))
+        .mockImplementationOnce(() => new Promise((r) => { resolveAssign = r }))
+      const props = defaultProps()
+      props.board = makeBoard({
+        owner: { id: 99, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
+        current_user_role: 'member',
+        members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }],
+      })
+      render(<CardDetail {...props} currentUser={fakeUser} />)
+      await waitFor(() => expect(screen.getByText('Only')).toBeInTheDocument())
+      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign Only' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Only' })).getAllByRole('button')[1])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      // Each reply is the row as its own request left it: the tick's has no assignee, the assignment's is unticked.
+      const tickReply = { ...item, is_checked: true }
+      const assignReply = { ...item, assignee: fakeUser }
+      if (order === 'tick first') {
+        await act(async () => { resolveTick(tickReply) })
+        await act(async () => { resolveAssign(assignReply) })
+      } else {
+        await act(async () => { resolveAssign(assignReply) })
+        await act(async () => { resolveTick(tickReply) })
+      }
+      expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 1, checklist_total: 1 })
+      expect(screen.getByRole('button', { name: /Change assignee for Only/ })).toBeInTheDocument()
+    })
+
+    it('deleting one item while another is being deleted removes both (#3367)', async () => {
+      const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
+      mockGetChecklist.mockResolvedValue([
+        { id: 1, text: 'Item 1', is_checked: true, position: 0 },
+        { id: 2, text: 'Item 2', is_checked: false, position: 1 },
+        { id: 3, text: 'Item 3', is_checked: false, position: 2 },
+      ])
+      let resolveFirst!: (v: unknown) => void
+      mockDeleteChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+        .mockResolvedValueOnce(undefined)
+      const props = defaultProps()
+      render(<CardDetail {...props} />)
+      await waitFor(() => expect(screen.getByText('Item 3')).toBeInTheDocument())
+      const deleteButtons = screen.getAllByTitle('Remove item')
+      fireEvent.click(deleteButtons[0])
+      fireEvent.click(deleteButtons[1])
+      expect(mockDeleteChecklistItem).toHaveBeenCalledTimes(2)
+      await waitFor(() => expect(screen.queryByText('Item 2')).toBeNull())
+      await act(async () => { resolveFirst(undefined) })
+      expect(screen.queryByText('Item 1')).toBeNull()
+      expect(screen.getByText('Item 3')).toBeInTheDocument()
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 0, checklist_total: 1 })
+    })
+
     it('deleting a checked item calls onUpdated with correct counts', async () => {
       const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
       mockGetChecklist.mockResolvedValue([
@@ -2148,10 +2481,13 @@ describe('CardDetail', () => {
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
     })
 
+    // Error slots stay mounted and empty (#3381), so only alerts with a message count.
+    const shownAlerts = () => screen.queryAllByRole('alert').map((el) => el.textContent).filter(Boolean)
+
     it('does not show a load error when all three initial fetches succeed', async () => {
       render(<CardDetail {...defaultProps()} />)
       await waitFor(() => expect(getCardComments as ReturnType<typeof vi.fn>).toHaveBeenCalled())
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(shownAlerts()).toEqual([])
     })
 
     it('shows a load error when the refreshSignal-triggered refetch fails', async () => {
@@ -2161,16 +2497,16 @@ describe('CardDetail', () => {
       // effect specifically, not leak over from the mount effect (#1375).
       const { rerender } = render(<CardDetail {...props} refreshSignal={0} />)
       await waitFor(() => expect(mockGetComments).toHaveBeenCalledTimes(1))
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(shownAlerts()).toEqual([])
 
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       rerender(<CardDetail {...props} refreshSignal={1} />)
 
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
+      await waitFor(() => expect(shownAlerts()).toEqual([expect.stringMatching(/failed to load/i)]))
 
       // The next refresh succeeds, so the message goes.
       rerender(<CardDetail {...props} refreshSignal={2} />)
-      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+      await waitFor(() => expect(shownAlerts()).toEqual([]))
     })
 
     it('shows an inline error and keeps the typed text when adding a checklist item fails', async () => {
@@ -6308,5 +6644,115 @@ describe('CardDetail — planned state follows the live card (#3361)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Urgent' }))
     await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
     expect(screen.getByTestId('due-planned-help')).toHaveTextContent('the parent reaches Won')
+  })
+})
+
+describe('CardDetail — due date changed elsewhere while a draft is held (#3465)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => Promise.resolve(makeCard({ version: 3, ...patch })))
+  })
+  const input = () => screen.getByLabelText('Due date', { selector: 'input' }) as HTMLInputElement
+  const theirs = () => screen.queryByRole('button', { name: 'Use theirs' })
+  const notice = () => screen.queryByText(/elsewhere.*Saving replaces it\./)
+  /** A focused draft of 2030-01-02 over `saved`, then another session sets `remote`. */
+  const conflict = (remote: string | null = '2030-03-03', saved = '2030-06-15') => {
+    const props = { ...defaultProps(), card: makeCard({ due_date: saved }) }
+    const view = render(<CardDetail {...props} />)
+    act(() => input().focus())
+    fireEvent.change(input(), { target: { value: '2030-01-02' } })
+    const send = (due_date: string | null, version: number) => view.rerender(<CardDetail {...props} card={makeCard({ version, due_date })} />)
+    send(remote, props.card.version + 1)
+    return { ...view, props, send }
+  }
+  const sentMine = () => {
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' })
+  }
+
+  it('keeps the draft and names their date', () => {
+    conflict()
+    expect(input()).toHaveValue('2030-01-02')
+    expect(notice()).toHaveTextContent('Changed elsewhere to "03/03/2030". Saving replaces it.')
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('says their date was cleared', () => {
+    conflict(null)
+    expect(input()).toHaveValue('2030-01-02')
+    expect(notice()).toHaveTextContent('Cleared elsewhere. Saving replaces it.')
+  })
+
+  it('takes theirs on a pointer press of "Use theirs", saving nothing', () => {
+    const { unmount } = conflict()
+    expect(fireEvent.mouseDown(theirs()!)).toBe(false)
+    fireEvent.click(theirs()!)
+    expect(input()).toHaveValue('2030-03-03')
+    expect(input()).toHaveFocus()
+    expect(notice()).not.toBeInTheDocument()
+    act(() => input().blur())
+    unmount()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('saves the draft on Enter', () => {
+    conflict()
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    sentMine()
+    expect(notice()).not.toBeInTheDocument()
+  })
+
+  it('saves the draft on leaving the field', () => {
+    conflict()
+    act(() => input().blur())
+    sentMine()
+  })
+
+  it('does not save while focus is on Use theirs or Clear, and saves on leaving them', () => {
+    conflict()
+    act(() => theirs()!.focus())
+    act(() => input().focus())
+    act(() => screen.getByRole('button', { name: 'Clear due date' }).focus())
+    act(() => theirs()!.focus())
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+    act(() => theirs()!.blur())
+    sentMine()
+  })
+
+  it('Escape on "Use theirs" takes theirs and keeps the card open', () => {
+    const { props } = conflict()
+    act(() => theirs()!.focus())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(input()).toHaveValue('2030-03-03')
+    expect(notice()).not.toBeInTheDocument()
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('the unmount and page-hide saves skip it', () => {
+    const { unmount } = conflict()
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    unmount()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('their date matching the draft ends the notice', () => {
+    const { send } = conflict()
+    send('2030-01-02', 3)
+    expect(notice()).not.toBeInTheDocument()
+    expect(theirs()).not.toBeInTheDocument()
+  })
+
+  it('drops a draft that only repeats the old date', () => {
+    const props = { ...defaultProps(), card: makeCard({ due_date: '2030-06-15' }) }
+    const { rerender } = render(<CardDetail {...props} />)
+    act(() => input().focus())
+    fireEvent.change(input(), { target: { value: '2030-01-02' } })
+    fireEvent.change(input(), { target: { value: '2030-06-15' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, due_date: '2030-03-03' })} />)
+    expect(input()).toHaveValue('2030-03-03')
+    expect(notice()).not.toBeInTheDocument()
+    act(() => input().blur())
+    expect(mockUpdateCard).not.toHaveBeenCalled()
   })
 })

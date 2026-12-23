@@ -24,9 +24,13 @@ The changed files are the union of three sets, so the script checks a tree befor
 - staged and unstaged: `git diff --name-only HEAD`
 - untracked: `git ls-files --others --exclude-standard`
 
-`--files-from FILE` replaces all three with a list of paths. The script prints the changed-file count first. When the set is empty it prints `WARNING: no changed files found — nothing was checked`; `--strict` turns that into a non-zero exit. An option that takes a value (`--base`, `--files-from`, `--root`, `--only`) exits 2 when the value is empty or missing, so `--base ''` cannot pass silently.
+`--files-from FILE` replaces all three with a list of paths. The script prints the changed-file count first. When the set is empty it prints `WARNING: no changed files found — nothing was checked`; `--strict` turns that into a non-zero exit.
 
-Each guard prints `pass`, `FAIL` (with the CI job name and the last output lines), `skipped-not-matched` (no changed file touches its trigger paths), or `skipped-no-django` (the guard imports the backend and Django is not installed; use `backend/.venv`). The exit status is non-zero when any guard fails. A skipped-no-django guard still runs in CI, so the summary counts those skips and prints a `WARNING`; `--strict` exits non-zero on them too (use it before a backend-heavy push from a machine without Django). `--only NAME` limits the run to that guard; it still needs a trigger match unless you also pass `--all`.
+An option that takes a value (`--base`, `--files-from`, `--root`, `--only`) exits 2 when the value is empty or missing, so `--base ''` cannot pass silently.
+
+Each guard prints `pass`, `FAIL` (with the CI job name and the last output lines), `skipped-not-matched` (no changed file touches its trigger paths), or `skipped-no-django` (the guard imports the backend and Django is not installed; use `backend/.venv`). The exit status is non-zero when any guard fails.
+
+A skipped-no-django guard still runs in CI, so the summary counts those skips and prints a `WARNING`; `--strict` exits non-zero on them too (use it before a backend-heavy push from a machine without Django). `--only NAME` limits the run to that guard; it still needs a trigger match unless you also pass `--all`.
 
 Which guards a docs change runs:
 
@@ -47,7 +51,9 @@ No other guard reads `docs/`.
 
 ## The guard table
 
-The guard-to-paths-to-commands mapping lives in one array, `GUARDS`, in `scripts/pre-push-guards.sh`. Each row names the CI job it mirrors. The script, and `scripts/tests/pre-push-guards.test.sh` in CI, fail when a row's job is no longer a top-level job in `.gitlab-ci.yml`, so a renamed or removed job cannot drift silently. `--check-drift` also parses each non-bundle job's `rules:changes` globs (needs python3 with `yaml`) and fails when a row's regex does not match one, so the local trigger stays a superset of CI's. Rows for the bundle jobs `script-tests` and `lint-selftests-alpine` are marked `:subset`: each is one member's read-set, and only the job's existence is checked. When you change a job's `rules:changes`, update its row.
+The guard-to-paths-to-commands mapping lives in one array, `GUARDS`, in `scripts/pre-push-guards.sh`. Each row names the CI job it mirrors. The script, and `scripts/tests/pre-push-guards.test.sh` in CI, fail when a row's job is no longer a top-level job in `.gitlab-ci.yml`, so a renamed or removed job cannot drift silently.
+
+`--check-drift` also parses each non-bundle job's `rules:changes` globs (needs python3 with `yaml`) and fails when a row's regex does not match one, so the local trigger stays a superset of CI's. Rows for the bundle jobs `script-tests` and `lint-selftests-alpine` are marked `:subset`: each is one member's read-set, and only the job's existence is checked. When you change a job's `rules:changes`, update its row.
 
 When you add a guard job to CI, add a row. Wrap `scripts/tests/*.test.sh` commands in `sh scripts/ci-hermetic-run.sh`, as CI does.
 

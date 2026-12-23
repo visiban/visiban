@@ -91,7 +91,9 @@ kubectl exec -it -n visiban $(kubectl get pods -n visiban -l app.kubernetes.io/c
 !!! note "Password file not found?"
     The admin was already created on an earlier boot, and the password is written only once.
 
-    **Why it happens even on a "fresh" start:** The database lives in a named Docker volume that survives `docker compose down`, `up --build`, and image rebuilds. `/tmp` inside the `backend` container doesn't. Any time the container is recreated after the admin's first boot (a rebuild, a `down`/`up` cycle, or anything else that gives you a new container), `ensure_site_admin` finds the admin already in Postgres, does nothing, and never writes the file again. That file can't be recovered.
+    **Why it happens even on a "fresh" start:** The database lives in a named Docker volume that survives `docker compose down`, `up --build`, and image rebuilds. `/tmp` inside the `backend` container doesn't.
+
+    Any time the container is recreated after the admin's first boot (a rebuild, a `down`/`up` cycle, or anything else that gives you a new container), `ensure_site_admin` finds the admin already in Postgres, does nothing, and never writes the file again. That file can't be recovered.
 
 Reset the password:
 
@@ -105,7 +107,9 @@ For production:
 docker compose -f docker-compose.prod.yml exec backend python manage.py changepassword admin
 ```
 
-**What a reset does:** It revokes any personal access tokens and API auth token issued under the old password. It doesn't change whether the account must choose a new password. The exception, by design, is the temporary password `ensure_site_admin` generates. That one sets the forced-change flag, because it's written to a file.
+**What a reset does:** It revokes any personal access tokens and API auth token issued under the old password. It doesn't change whether the account must choose a new password.
+
+The exception, by design, is the temporary password `ensure_site_admin` generates. That one sets the forced-change flag, because it's written to a file.
 
 **Yes, but: `changepassword` needs a real TTY.** It prompts interactively. `docker compose exec` allocates a TTY by default in an interactive terminal, but scripts, CI, and some automation don't, and they fail with `EOFError`. In a non-interactive context, set the password directly:
 
@@ -173,8 +177,13 @@ Choose how people join **before** you share the URL. Go to **Site admin → Gene
 | Mode | Who can create an account |
 |---|---|
 | **Open** | Anyone who reaches the login page can self-register. No admin action needed. |
-| **Invite-only** | New users must follow a valid invite link from a site admin. That's a site invite link or *(1.2+)* a group invite that a site admin emailed from a group's invite panel. Registration attempts without one are rejected. |
-| **Closed** | Self-registration is off. Site admins create accounts by hand under **Site admin → Users → Add user**. |
+| **Invite-only** | New users must follow a valid invite link from a site admin |
+| **Closed** | Self-registration is off |
+
+**Yes, but:**
+
+- **Invite-only:** that's a site invite link or *(1.2+)* a group invite that a site admin emailed from a group's invite panel. Registration attempts without one are rejected.
+- **Closed:** site admins create accounts by hand under **Site admin → Users → Add user**.
 
 **How it works:** The change applies immediately, with no restart. Existing sessions and OAuth-linked accounts are never affected.
 

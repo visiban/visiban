@@ -505,15 +505,6 @@ export default function EmailSettingsSection({ currentUser }: Props) {
       <span className="text-warning">The server&rsquo;s secret key most likely changed.</span>
     );
   }
-  if (errors.password) {
-    // Replaces BOTH lines. Overriding only line 1 would leave "Leave blank if
-    // your server doesn't require authentication." sitting directly beneath
-    // "A password is required when a username is set." — two contradictory
-    // instructions shown at once.
-    passwordLine1 = <span className="text-danger">{errors.password}</span>;
-    passwordLine2 = null;
-  }
-
   // --- test result copy --------------------------------------------------
   let resultHeadline: React.ReactNode = null;
   let resultRemedy: React.ReactNode = null;
@@ -684,9 +675,8 @@ export default function EmailSettingsSection({ currentUser }: Props) {
                 className={inputClass}
               />
               <p id="smtp-host-help" className="text-xs h-4">
-                {errors.host ? (
-                  <span className="text-danger">{errors.host}</span>
-                ) : (
+                <span role="alert">{errors.host && <span className="text-danger">{errors.host}</span>}</span>
+                {!errors.host && (
                   <span className="text-fg-muted">Hostname or IP address of your SMTP server.</span>
                 )}
               </p>
@@ -734,13 +724,12 @@ export default function EmailSettingsSection({ currentUser }: Props) {
               </div>
             </div>
             <div className="flex gap-4">
-              <p id="smtp-port-help" className="text-xs min-h-4">
+              <p id="smtp-port-help" className="text-xs min-h-4" role="alert">
                 {errors.port && <span className="text-danger">{errors.port}</span>}
               </p>
               <p id="smtp-timeout-help" className="text-xs h-4">
-                {errors.timeout ? (
-                  <span className="text-danger">{errors.timeout}</span>
-                ) : (
+                <span role="alert">{errors.timeout && <span className="text-danger">{errors.timeout}</span>}</span>
+                {!errors.timeout && (
                   <span className="text-fg-muted">How long to wait before giving up.</span>
                 )}
               </p>
@@ -813,9 +802,8 @@ export default function EmailSettingsSection({ currentUser }: Props) {
                 className={inputClass}
               />
               <p id="smtp-username-help" className="text-xs h-4">
-                {errors.username ? (
-                  <span className="text-danger">{errors.username}</span>
-                ) : (
+                <span role="alert">{errors.username && <span className="text-danger">{errors.username}</span>}</span>
+                {!errors.username && (
                   <span className="text-fg-muted">
                     Leave blank if your server doesn&rsquo;t require authentication.
                   </span>
@@ -857,8 +845,14 @@ export default function EmailSettingsSection({ currentUser }: Props) {
                 }`}
               />
               <div id="smtp-password-help" className="text-xs h-8">
-                <p>{passwordLine1}</p>
-                <p>{passwordLine2}</p>
+                {/* An error replaces BOTH lines: the help beneath it would contradict it. */}
+                <p role="alert" className={errors.password ? "text-danger" : "sr-only"}>{errors.password}</p>
+                {!errors.password && (
+                  <>
+                    <p>{passwordLine1}</p>
+                    <p>{passwordLine2}</p>
+                  </>
+                )}
               </div>
             </div>
 
@@ -879,9 +873,8 @@ export default function EmailSettingsSection({ currentUser }: Props) {
                 className={inputClass}
               />
               <p id="smtp-from-email-help" className="text-xs h-4">
-                {errors.from_email ? (
-                  <span className="text-danger">{errors.from_email}</span>
-                ) : (
+                <span role="alert">{errors.from_email && <span className="text-danger">{errors.from_email}</span>}</span>
+                {!errors.from_email && (
                   <span className="text-fg-muted">
                     The address recipients see. Some providers require it to match the username.
                   </span>
@@ -894,11 +887,8 @@ export default function EmailSettingsSection({ currentUser }: Props) {
               writing to the tab-level one, which sits far below the button. */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-xs h-4">
-              {saveError ? (
-                <span className="text-danger">{saveError}</span>
-              ) : saved ? (
-                <span className="text-success">Email settings saved.</span>
-              ) : null}
+              <span role="alert" className="text-danger">{saveError}</span>
+              {!saveError && saved && <span className="text-success">Email settings saved.</span>}
             </p>
           </div>
 

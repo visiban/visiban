@@ -123,7 +123,8 @@ class AdminTransferOwnershipTests(TestCase):
         )
 
     def test_confirm_without_expected_owner_refused(self):
-        self._action(step="confirm", new_owner=self.heir.pk)
+        res = self._action(step="confirm", new_owner=self.heir.pk)
+        self.assertEqual(res.status_code, 200)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.departed.pk)
 
@@ -132,25 +133,28 @@ class AdminTransferOwnershipTests(TestCase):
         self.assertContains(r, f'name="expected_owner" value="{self.departed.pk}"')
 
     def test_inactive_member_rejected(self):
-        self._action(
+        res = self._action(
             step="confirm",
             expected_owner=self.departed.pk,
             new_owner=self.inactive_member.pk,
         )
+        self.assertEqual(res.status_code, 200)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.departed.pk)
 
     def test_non_member_rejected(self):
-        self._action(
+        res = self._action(
             step="confirm", expected_owner=self.departed.pk, new_owner=self.outsider.pk
         )
+        self.assertEqual(res.status_code, 200)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.departed.pk)
 
     def test_current_owner_rejected(self):
-        self._action(
+        res = self._action(
             step="confirm", expected_owner=self.departed.pk, new_owner=self.departed.pk
         )
+        self.assertEqual(res.status_code, 200)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.departed.pk)
 
@@ -186,11 +190,12 @@ class AdminTransferOwnershipTests(TestCase):
     def test_broadcast_fired_after_transfer(self):
         with mock.patch("groups.broadcast.broadcast_group_event") as bc:
             with self.captureOnCommitCallbacks(execute=True):
-                self._action(
+                resp = self._action(
                     step="confirm",
                     expected_owner=self.departed.pk,
                     new_owner=self.heir.pk,
                 )
+                self.assertEqual(resp.status_code, 200)
         bc.assert_called_once()
         self.assertEqual(bc.call_args.args[0], self.group.pk)
         self.assertEqual(bc.call_args.args[2]["owner"]["id"], self.heir.pk)
@@ -202,11 +207,12 @@ class AdminTransferOwnershipTests(TestCase):
         self.group.save(update_fields=["parent"])
         with mock.patch("groups.broadcast.broadcast_group_event") as bc:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                self._action(
+                resp = self._action(
                     step="confirm",
                     expected_owner=self.departed.pk,
                     new_owner=self.heir.pk,
                 )
+                self.assertEqual(resp.status_code, 200)
             bc.assert_not_called()
             for cb in callbacks:
                 cb()
@@ -280,7 +286,7 @@ class AdminTransferOwnershipPermissionTests(TestCase):
 
     def test_staff_non_superuser_cannot_execute_action(self):
         self.client.force_login(self.staff)
-        self.client.post(
+        res = self.client.post(
             self.changelist,
             {
                 "action": "transfer_ownership",
@@ -290,6 +296,7 @@ class AdminTransferOwnershipPermissionTests(TestCase):
                 "new_owner": self.heir.pk,
             },
         )
+        self.assertEqual(res.status_code, 403)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.owner.pk)
 

@@ -208,3 +208,25 @@ test('at 360px the widgets stack in one column, Clear filter is 44px tall, and n
   await page.locator('[data-summary-widget="1"]').evaluate((el) => { (el as HTMLElement).style.minWidth = '600px' })
   expect(await widgetOverflow(page)).toBeGreaterThan(0.5)
 })
+
+test('at 320px a table wider than its widget scrolls in its own box, never the Summary pane (#3455)', async ({ page }) => {
+  await openSummary(page, { role: 'viewer', definitions: [def(1)], width: 320, height: 800 })
+  await expect(page.locator('[data-summary-widget="1"]')).toBeVisible()
+  // A long total widens the Value column; the missing value beside it is a dash with sr-only text.
+  await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/computed-values/results/`), (route) => {
+    const result = resultFor(def(1), false)
+    const groups = result.groups.map((g, i) => ({ ...g, value: i === 0 ? 1e18 : null }))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ ...result, groups }]) })
+  })
+  await page.reload()
+  const table = page.locator('[data-summary-widget="1"] table')
+  await expect(table.getByText('no values')).toBeAttached()
+  const box = table.locator('..')
+  expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
+  const pane = await box.evaluate((el) => {
+    let up = el.parentElement!
+    while (!/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement!
+    return up.scrollWidth - up.clientWidth
+  })
+  expect(pane).toBe(0)
+})

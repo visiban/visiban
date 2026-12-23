@@ -54,7 +54,14 @@ The same job also scans `backend/nightly-load-test-baseline.json` for pending bu
 - A missing or unparseable baseline file fails the check instead of reporting a clean scan.
 - When it fires, assign the budget and delete `pending_budget` (or `pending_memory_budget`) in the whole-file NUC re-derivation, or re-point it at a new tracked issue.
 
-This job runs on **merge requests, `main`, and scheduled pipelines**, deliberately not MR-only. The triggering event is "an issue closed," not "a commit landed." The commit that added the marker may have merged long before the cited issue closes, so a job that only ran on that MR's pipeline would never fire again. Running on `main` and on schedules is what makes the closed issue actually get caught.
+This job runs on **merge requests, `main`, and scheduled pipelines**,
+deliberately not MR-only. The triggering event is "an issue closed," not "a
+commit landed."
+
+The commit that added the marker may have merged long before the cited issue
+closes, so a job that only ran on that MR's pipeline would never fire again.
+Running on `main` and on schedules is what makes the closed issue actually get
+caught.
 
 ```bash
 # Run it locally the same way CI does:
@@ -88,11 +95,27 @@ The CI job runs `--self-test` immediately before the real invocation, on the sam
 
 The marker convention and this check apply to `frontend/src` (eslint-disable), `frontend/e2e` (the axe `BASELINE` entries in `a11y.spec.ts`, one marker per entry; see [Accessibility scans](a11y-axe.md)) and `backend/` (pytest `skip`/`skipif`/`xfail`), plus the `pending_budget` and `pending_memory_budget` entries in `backend/nightly-load-test-baseline.json` described above.
 
-**Yes, but:** Coverage `omit` entries in `backend/.coveragerc` are plain path globs. `configparser` (the INI format `.coveragerc` uses) has no syntax for an inline trailing comment on a list item, only a full-line `#` comment above it, so `SUPPRESSED-UNTIL(#N)` doesn't read naturally there and `check-suppression-issues.sh` doesn't scan this file today. A genuinely temporary `omit` entry should still get a plain `#` comment on the line above citing the tracking issue, for a human reader. Extending the automated check to `.coveragerc` is a reasonable follow-up if these entries start accumulating the way the `eslint-disable` sites did.
+**Yes, but:** Coverage `omit` entries in `backend/.coveragerc` are plain path
+globs. `configparser` (the INI format `.coveragerc` uses) has no syntax for an
+inline trailing comment on a list item, only a full-line `#` comment above it,
+so `SUPPRESSED-UNTIL(#N)` doesn't read naturally there and
+`check-suppression-issues.sh` doesn't scan this file today.
+
+A genuinely temporary `omit` entry should still get a plain `#` comment on the
+line above citing the tracking issue, for a human reader. Extending the
+automated check to `.coveragerc` is a reasonable follow-up if these entries
+start accumulating the way the `eslint-disable` sites did.
 
 ## SonarCloud suppressions
 
-`sonar.issue.ignore.multicriteria.*` criteria in `sonar-project.properties` follow the same two buckets. Each existing criterion is **permanent**: it carries a plain rationale comment and a narrow path, with no marker. A criterion that waits on tracked work would carry a `SUPPRESSED-UNTIL(#N)` comment above it, exactly like any other suppression. Never widen a glob to hide a finding. The same policy is stated in the header of the properties file.
+`sonar.issue.ignore.multicriteria.*` criteria in `sonar-project.properties`
+follow the same two buckets. Each existing criterion is **permanent**: it
+carries a plain rationale comment and a narrow path, with no marker. A criterion
+that waits on tracked work would carry a `SUPPRESSED-UNTIL(#N)` comment above
+it, exactly like any other suppression.
+
+Never widen a glob to hide a finding. The same policy is stated in the header of
+the properties file.
 
 The `lint:sonar-exclusions` member of `lint-selftests-alpine` (`scripts/check-sonar-exclusions.sh`) keeps those criteria honest. It's pure `git ls-files` matching, with no network and no `SONAR_TOKEN`. It fails when:
 
@@ -126,13 +149,26 @@ Accepted risks go in `.trivyignore.yaml`. Every entry needs:
 - an `expired_at` date (`YYYY-MM-DD`), at most 366 days from today (the checker fails a later date, so suppressions are renewed at least yearly), ideally about one minor release out;
 - a `statement` explaining why it's accepted, with a `#NNNN` link to the issue that would remove the entry. CI checks only that an issue number is present; **reviewers must confirm the issue is open** and covers the finding.
 
-Each entry must start with `- id:` in block style. The checker fails closed on any other entry-level list item (for example `- paths:` first, or flow style `- {id: ...}`), because such an entry would otherwise escape the checks. Comment-only lines inside a `statement` are ignored, so a `# see #12` comment doesn't satisfy the issue-reference rule. Every top-level section (`misconfigurations:`, `vulnerabilities:`, `secrets:`, ...) is checked, including ones that use a different list indent.
+Each entry must start with `- id:` in block style. The checker fails closed on
+any other entry-level list item (for example `- paths:` first, or flow style
+`- {id: ...}`), because such an entry would otherwise escape the checks.
+
+Comment-only lines inside a `statement` are ignored, so a `# see #12` comment
+doesn't satisfy the issue-reference rule. Every top-level section
+(`misconfigurations:`, `vulnerabilities:`, `secrets:`, ...) is checked,
+including ones that use a different list indent.
 
 A suppression for a finding that's itself a deferred security risk needs its tracking issue labeled `security::deferred` (for example #1541). That label puts it through the accepted-risk review described in [Deferred security follow-ups](../maintainers/security-deferred-label.md).
 
 **Yes, but:** trivy's config scanner currently skips the Helm chart because of placeholder values, so chart misconfigurations aren't caught by this job (#1536).
 
-Trivy itself only stops honoring an expired entry, which would resurface as a confusing red scan. `scripts/check-trivyignore-expiry.sh` makes the policy explicit: it fails the job when an entry is past its date, has no valid date, has no `#NNNN` reference, or doesn't start with `- id:`. It doesn't look the issue up, so it can't tell whether the issue is open. It has a `--self-test` (run in the job before the real check) and a unit test:
+Trivy itself only stops honoring an expired entry, which would resurface as a
+confusing red scan. `scripts/check-trivyignore-expiry.sh` makes the policy
+explicit: it fails the job when an entry is past its date, has no valid date,
+has no `#NNNN` reference, or doesn't start with `- id:`.
+
+It doesn't look the issue up, so it can't tell whether the issue is open. It has
+a `--self-test` (run in the job before the real check) and a unit test:
 
 ```bash
 sh scripts/check-trivyignore-expiry.sh

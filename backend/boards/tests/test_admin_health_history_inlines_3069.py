@@ -92,7 +92,8 @@ class HealthInlineTests(TestCase):
         """The group admin has no change permission, so a POST adds no row."""
         self.client.force_login(self.root)
         url = reverse("admin:groups_group_change", args=[self.group.pk])
-        self.client.post(url, {"name": "renamed", "health_changes-TOTAL_FORMS": "0", "health_changes-INITIAL_FORMS": "0"})
+        res = self.client.post(url, {"name": "renamed", "health_changes-TOTAL_FORMS": "0", "health_changes-INITIAL_FORMS": "0"})
+        self.assertEqual(res.status_code, 403)
         self.assertEqual(GroupHealthChange.objects.filter(group=self.group).count(), 0)
         self.group.refresh_from_db()
         self.assertEqual(self.group.name, "G3069")

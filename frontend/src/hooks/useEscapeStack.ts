@@ -55,7 +55,10 @@ function dispatch(e: KeyboardEvent): void {
  *   45 / 46 — swimlane field and default-team dropdowns (SwimlaneFieldEditRow, SwimlaneDefaultTeamSection)
  *   44 — also a card's unsaved Next action (CardDimensionsSection, #2826): keeps the draft and the sheet;
  *        false unless the field has focus with an unsaved change
- *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
+ *   44 — also a card's dimension target date (CardDimensionsSection, #3466): reverts to the saved date;
+ *        false unless the input has focus
+ *   44 — default for text/URL/date custom-field inputs (CustomFieldValueInput, #2036), and the card's due-date
+ *        input (CardDetail, #3363): revert to the saved value; false unless the input has focus
  *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036, and the block-category menus (CardBlockSection, #3020; above the 42 form; register only while open, so they never contend with the title input or the mention popup)
  *   42 — card-detail block, change-date (#1842) and unblock form (CardBlockSection, #1149)
  *   41.5 — Board Settings "Off track at N flagged cards" input (HealthOffTrackInput, #2826): reverts; false unless focused and edited
@@ -110,7 +113,7 @@ function dispatch(e: KeyboardEvent): void {
  *   20 — inline confirmation dialogs (bulk delete confirm), the navigation drawer (NavDrawer)
  *        and the connection status popover
  *   19.5 — Activity drawer filter popover (BoardActivityDrawer, #2316): returns false unless open
- *   19 — Activity drawer, Recent and Archived tabs (BoardActivityDrawer, #2274): non-modal, so below dropdowns, the View menu, inline fields and the bulk-delete confirm
+ *   19 — Activity drawer, Recent and Archived tabs (BoardActivityDrawer, #2274): non-modal from lg up, so below dropdowns, the View menu, inline fields and the bulk-delete confirm
  *   18 — movement-history slide-in (above the view-toggle's 15, below menus and dropdowns at 25)
  *   16 — a one-time "Moved here" note (MovedHereNote, #3127): dismisses it; below every open menu, drawer and dialog, above the view toggle
  *   15 — view-toggle navigation (analytics → summary → board)

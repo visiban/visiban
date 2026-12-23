@@ -5,6 +5,7 @@ import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import SelectDropdown from "../Common/SelectDropdown";
 import { BOARD_SCROLL_SELECTOR, classifyTransition, findBoardCardElement, useCardSheetPlacement, type SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition } from "./cardSheetMotion";
@@ -159,11 +160,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   }, []);
   const [moveOpen, setMoveOpen] = useState(false);
   // The Move to… button unmounts when the form opens, so focus moves to the form's first field in the same commit (#2892 ux-review).
-  const moveFirstRef = useRef<HTMLSelectElement>(null);
+  const moveFirstRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { if (moveOpen) moveFirstRef.current?.focus(); }, [moveOpen]);
   // Move targets are stops (#2278): a plain column, or one sub-column of a gated stage.
   const stops = useMemo(() => moveStops(board.columns), [board.columns]);
-  // #3211: a native <option> cannot hold a second line, so the chosen column's rules show under the select.
+  // #3211: the column option's second line carries the refusal forecast, so the chosen column's rules show under the select.
   const moveRules = useMemo(() => columnRulesById(board), [board]);
   const ownStop = currentStopIndex(card, board.columns, stops);
   const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
@@ -555,7 +556,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   };
   const canReorder = canEdit && cellOrder !== undefined && cellOrder.count > 1 && !moveOpen;
 
-  const selectClass = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-full bg-surface text-fg border border-line-strong rounded-md px-2 py-2 text-sm min-h-[44px] sm:min-h-0 sm:py-1.5";
+  const selectClass = "w-full [&>button]:w-full [&>button]:min-h-[44px] sm:[&>button]:min-h-0";
   const stage = (name: string | undefined, kind: "previous" | "current" | "next") =>
     name ? (
       <span
@@ -634,7 +635,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
         </div>
       </div>
 
-      <div className={`flex-1 min-h-0 overflow-y-auto px-4 ${fullscreen ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-4"} space-y-5`}>
+      <div className={`flex-1 min-h-0 relative overflow-y-auto px-4 ${fullscreen ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-4"} space-y-5`}>
         <div>
           <h2 id="card-summary-title" className="text-lg font-semibold text-fg break-words">{card.title}</h2>
           {descriptionText && (
@@ -807,25 +808,37 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
           // announces it again nor opens its phone summary sheet over it.
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
-            <label className="block text-sm font-medium text-fg-secondary">
+            <div className="text-sm font-medium text-fg-secondary">
               Column
-              <select ref={moveFirstRef} className={selectClass} aria-describedby={`${refusalId}-rules ${refusalId}-forecast`} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
-                {stops.map((s) => {
+              <SelectDropdown
+                buttonRef={moveFirstRef}
+                phoneSheet
+                className={selectClass}
+                ariaLabel="Column"
+                ariaDescribedBy={`${refusalId}-rules ${refusalId}-forecast`}
+                value={targetKey}
+                onChange={(v) => { setTargetKey(v); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}
+                options={stops.map((s) => {
                   const refused = moveRefusals?.get(s.columnId);
-                  return <option key={stopKey(s)} value={stopKey(s)}>{refused ? `${s.label} · ${forecastChipLabel(refused, canOverride(eligibility))}` : s.label}</option>;
+                  return { value: stopKey(s), label: s.label, description: refused ? forecastChipLabel(refused, canOverride(eligibility)) : undefined };
                 })}
-              </select>
-            </label>
+              />
+            </div>
             {/* #3211: the chosen column's rules (`columnRulesLine`), the select's description. A line under the
-                select rather than in the option text: iOS and Android pickers clip long options, and the
+                select rather than in the option text: the
                 rules matter for the column being chosen, which is the selected one. Wraps, never truncates. */}
             <p id={`${refusalId}-rules`} data-testid="summary-move-rules" className="-mt-1 text-xs text-fg-tertiary break-words">{moveRules.get(targetColumn)}</p>
-            <label className="block text-sm font-medium text-fg-secondary">
+            <div className="text-sm font-medium text-fg-secondary">
               Swimlane
-              <select className={selectClass} value={targetSwimlane} onChange={(e) => { setTargetSwimlane(Number(e.target.value)); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
-                {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
+              <SelectDropdown
+                phoneSheet
+                className={selectClass}
+                ariaLabel="Swimlane"
+                value={String(targetSwimlane)}
+                onChange={(v) => { setTargetSwimlane(Number(v)); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}
+                options={board.swimlanes.map((s) => ({ value: String(s.id), label: s.name }))}
+              />
+            </div>
             <MoveRefusalNote id={`${refusalId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveError ? undefined : moveRefusals?.get(targetColumn)} emptyOffset="empty:-mt-2" />
             {moveError && (
               <div id={refusalId} role="alert" className="text-sm">

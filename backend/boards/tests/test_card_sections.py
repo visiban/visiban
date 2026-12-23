@@ -216,7 +216,8 @@ class AuditTests(_Base):
 
     def test_unchanged_patch_writes_no_row(self):
         BoardSettingChange.objects.filter(board=self.board).delete()
-        self.patch({"weight": True})
+        res = self.patch({"weight": True})
+        self.assertEqual(res.status_code, 200)
         self.assertFalse(BoardSettingChange.objects.filter(board=self.board).exists())
 
     def test_board_created_with_a_section_off_records_it(self):

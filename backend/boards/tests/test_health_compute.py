@@ -322,9 +322,10 @@ class SettingsToggleTests(_AutoBoardMixin, TestCase):
         self.assertEqual(self.board.computed_health_status, "on_track")
 
     def test_lane_pin_does_not_roll_up_with_auto_off(self):
-        self.client.patch(
+        res = self.client.patch(
             f"/api/v1/boards/{self.board.pk}/swimlanes/{self.acme.pk}/", {"health_status": "off_track"}, format="json",
         )
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertIsNone(self.board.computed_health_status)
 
@@ -519,7 +520,8 @@ class FixRoundTests(_AutoBoardMixin, TestCase):
         self._card(self.beta, title="fine")
         compute_board_health(self.board.pk)
         with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(self._url(), {"health_auto_enabled": False}, format="json")
+            resp = self.client.patch(self._url(), {"health_auto_enabled": False}, format="json")
+            self.assertEqual(resp.status_code, 200)
         row = BoardHealthChange.objects.filter(board=self.board).latest("id")
         self.assertEqual((row.kind, row.from_status, row.to_status), ("computed", "at_risk", None))
         self.assertEqual(row.changed_by, self.admin)

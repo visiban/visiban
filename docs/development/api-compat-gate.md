@@ -30,7 +30,16 @@ Run `python3 scripts/check-api-compat.py` to see what the `api-compat-check` CI 
 - **Not checked:** error statuses (4xx/5xx).
 - **Untyped fallback:** a baseline property that's a bare read-only `string` is treated as untyped. It's drf-spectacular's fallback for an unannotated `SerializerMethodField`, so correcting it to its real type isn't a break.
 
-**Settings.** Every env var name that `backend/visiban/settings.py` reads at the GA tag must still be read at HEAD. The gate counts these reads: `env(...)`, `env.<type>(...)`, `_secret_env(...)`, `os.environ`/`os.getenv`, the legacy name passed to `_warn_deprecated_env_alias`, and both names passed to `_env_alias_name`. A deprecated alias that's kept counts as present, which is exactly the rename policy in `CLAUDE.md`. The baseline is `scripts/compat-baseline/v1.2.0/settings-env.txt`.
+**Settings.** Every env var name that `backend/visiban/settings.py` reads at the GA tag must still be read at HEAD. The gate counts these reads:
+
+- `env(...)`
+- `env.<type>(...)`
+- `_secret_env(...)`
+- `os.environ`/`os.getenv`
+- the legacy name passed to `_warn_deprecated_env_alias`
+- both names passed to `_env_alias_name`
+
+A deprecated alias that's kept counts as present, which is exactly the rename policy in `CLAUDE.md`. The baseline is `scripts/compat-baseline/v1.2.0/settings-env.txt`.
 
 ## Component names are not part of the contract
 
@@ -43,7 +52,9 @@ The gate resolves `$ref` and `allOf`, so a renamed component is never a finding.
 
 Decided in #1874, ahead of the first baseline roll that contains them (none of the names below exist in the v1.1.0 baseline, so nothing shipped was renamed):
 
-- **No `*RequestRequest` components.** `COMPONENT_SPLIT_REQUEST` already appends `Request` to a request component, so an `inline_serializer(name="...")` on a `request=` must not end in `Request`. Use `name="CardMove"` to get `CardMoveRequest`. This applied to the card move, checklist/column/custom-field/swimlane/swimlane-custom-field reorder, board share, add-or-update-member, and personal-access-token create bodies. The share body's expiry enum is now `ShareBoardExpiresInDaysEnum`.
+- **No `*RequestRequest` components.** `COMPONENT_SPLIT_REQUEST` already appends `Request` to a request component, so an `inline_serializer(name="...")` on a `request=` must not end in `Request`. Use `name="CardMove"` to get `CardMoveRequest`.
+
+    This applied to the card move, checklist/column/custom-field/swimlane/swimlane-custom-field reorder, board share, add-or-update-member, and personal-access-token create bodies. The share body's expiry enum is now `ShareBoardExpiresInDaysEnum`.
 - **List endpoints get `_list` operationIds.** `api_v1_admin_action_log_list`, `api_v1_admin_board_invite_links_list` and `api_v1_boards_events_list` are set explicitly with `operation_id=`, because the generator names a non-`ViewSet` `APIView` GET, and the `events` action, `_retrieve`.
 - A 1.1 name that shipped keeps its name; only 1.2-new names were changed.
 
@@ -59,8 +70,14 @@ Env var names freeze the same way, and the gate can't tell a good name from a ba
 - **Feature on/off switches end in `_ENABLED`** (`MCP_SERVER_ENABLED`, `GIT_LENS_ENABLED`). A boolean that picks a mode of a feature that's already on says what the mode is (`NOTIFICATION_EMAIL_ASYNC`).
 - **A switch that turns the whole instance into a named mode ends in `_MODE`** (`DEMO_MODE`). It isn't a feature toggle: it changes what the instance is (a public, write-fenced demo). The name states the mode, so it has no `_ENABLED`.
 - **Throttle rates are `<FEATURE>_THROTTLE_<SCOPE>_RATE`**, like `MCP_THROTTLE_READ_RATE` and `DEMO_THROTTLE_USER_RATE`, so a feature's limits sort together.
-- **The `VISIBAN_` prefix is reserved for two kinds of variable.** One is key material that Visiban itself uses to protect data (`VISIBAN_SECRET_ENCRYPTION_KEY`). The other is a test- or CI-only input that a production install must never set (`VISIBAN_DISABLE_THROTTLING`, `VISIBAN_GIT_LENS_STUB_PROVIDERS`, `VISIBAN_FUZZ_TOKEN_FILE`). The prefix marks them as not ordinary tuning knobs. Other secrets are credentials for an external service or an account, such as `REDIS_URL_PASSWORD` or `DEMO_LOGIN_PASSWORD`. They are named like any other setting, `<FEATURE>_<NOUN>`, without the prefix.
-- **Fixing a name that has shipped** (in any release, pre-releases included) means adding the new name and keeping the old one as a working, deprecated alias. Use the helpers in `backend/visiban/env_aliases.py`. They are pure stdlib, so `settings.py` and code outside it, such as a management command, can both import them without a cycle. **Import them under their underscore names**, as `settings.py` and `migrate_with_lock.py` do:
+- **The `VISIBAN_` prefix is reserved for two kinds of variable.**
+    - One is key material that Visiban itself uses to protect data (`VISIBAN_SECRET_ENCRYPTION_KEY`).
+    - The other is a test- or CI-only input that a production install must never set (`VISIBAN_DISABLE_THROTTLING`, `VISIBAN_GIT_LENS_STUB_PROVIDERS`, `VISIBAN_FUZZ_TOKEN_FILE`).
+
+    The prefix marks them as not ordinary tuning knobs. Other secrets are credentials for an external service or an account, such as `REDIS_URL_PASSWORD` or `DEMO_LOGIN_PASSWORD`. They are named like any other setting, `<FEATURE>_<NOUN>`, without the prefix.
+- **Fixing a name that has shipped** (in any release, pre-releases included) means adding the new name and keeping the old one as a working, deprecated alias. Use the helpers in `backend/visiban/env_aliases.py`.
+
+    They are pure stdlib, so `settings.py` and code outside it, such as a management command, can both import them without a cycle. **Import them under their underscore names**, as `settings.py` and `migrate_with_lock.py` do:
 
   ```python
   from visiban.env_aliases import env_alias_name as _env_alias_name
@@ -85,7 +102,9 @@ The Django setting `settings.VISIBAN_IMPORT_MAX_SIZE` keeps its name. Settings a
 
 ### Inventory of the names new in 1.2
 
-`--dump-env` given a directory runs the gate's AST-based `env_names()` over every non-test `.py` file under it. It skips `tests/` directories, `test_*.py` and `conftest.py`. That covers lookups split across lines and the `JobSpec(name, "ENV", default)` entries in `run_scheduler.py`, which a per-line grep misses. Run it from the repository root to re-check the list:
+`--dump-env` given a directory runs the gate's AST-based `env_names()` over every non-test `.py` file under it. It skips `tests/` directories, `test_*.py` and `conftest.py`.
+
+That covers lookups split across lines and the `JobSpec(name, "ENV", default)` entries in `run_scheduler.py`, which a per-line grep misses. Run it from the repository root to re-check the list:
 
 ```bash
 TMP=$(mktemp -d)
@@ -120,7 +139,11 @@ Out of scope: `MUTATION_SHARD`, `MUTATION_SHARDS`, `MUTATION_TARGET`, `CI_NODE_I
 
 ## Allow-listing a deliberate break
 
-Put an intentional break (a planned major bump, or a removal of an item already deprecated for a full release) in `scripts/compat-baseline/allowlist.json`. A documentation correction goes there too: the schema stops advertising something the server never did, such as a parameter it never read, and runtime behavior is unchanged. Its `reason` must say so. Every entry needs an `issue` (`#1234`) and a `reason`, and exactly one target:
+Put an intentional break (a planned major bump, or a removal of an item already deprecated for a full release) in `scripts/compat-baseline/allowlist.json`.
+
+A documentation correction goes there too: the schema stops advertising something the server never did, such as a parameter it never read, and runtime behavior is unchanged. Its `reason` must say so.
+
+Every entry needs an `issue` (`#1234`) and a `reason`, and exactly one target:
 
 ```json
 {"allow": [
@@ -161,7 +184,11 @@ The only entries today are the Git Lens REST endpoints. The `lens_connection.*` 
 
 The baseline was rolled from v1.1.0 to v1.2.0 in #2101. The v1.1.0 schema predated the schema-hygiene work (#1135-#1138, #1209, #1080, #1695, #1783, #1788, #1792) and documented fallback serializers for many hand-written actions, so the allow-list carried 587 entries for findings that were documentation corrections, not runtime changes (the reasons are in the allow-list's git history, before #2101). Against the v1.2.0 schema none of them fire, so the allow-list is empty again, including the `#1912` entry for `DELETE /api/v1/admin/invite-links/{id}/`: the v1.2.0 schema already declares that operation's real `200` response.
 
-**Watch out:** The roll freezes the schema HEAD generated at the tag. An operation that still documents a fallback serializer at the tag carries that error into the baseline, and correcting it later reads as a removal that needs its own issue-referenced allow-list entry. The hand-written `GET`s that published no response body were given typed bodies in #1793 and #1647; adding a body is additive and needed no entry. Removing `?ordering=` from the operations that never read it (#1757) did: the v1.2.0 baseline froze the parameter on 20 custom actions and `reorder` operations, so each removal is a `key` entry citing #1757. Those entries go stale, and are deleted, when the baseline is rolled to 1.3.0.
+**Watch out:** The roll freezes the schema HEAD generated at the tag. An operation that still documents a fallback serializer at the tag carries that error into the baseline, and correcting it later reads as a removal that needs its own issue-referenced allow-list entry.
+
+The hand-written `GET`s that published no response body were given typed bodies in #1793 and #1647; adding a body is additive and needed no entry.
+
+Removing `?ordering=` from the operations that never read it (#1757) did: the v1.2.0 baseline froze the parameter on 20 custom actions and `reorder` operations, so each removal is a `key` entry citing #1757. Those entries go stale, and are deleted, when the baseline is rolled to 1.3.0.
 
 ## Running it locally
 
@@ -200,7 +227,9 @@ Then, as a manual step on the release checklist:
 
 `--normalize` strips prose, examples, and `x-` extensions so the fixture stays small and docs edits never read as contract changes, and drops every operation listed in `experimental.json`. Before the roll, remove the entry of any operation that should now freeze.
 
-Every allow-list entry is a diff against the old baseline. After regenerating, run `python3 scripts/check-api-compat.py` and delete every entry it reports as stale: a finding the new baseline already contains no longer fires. Re-run until it prints OK with no stale entries. An entry for a break that is still live (a field removed after the tag, for example) keeps firing and stays. Then update the baseline paths in this file and in `docs/development/ci-gates.md`.
+Every allow-list entry is a diff against the old baseline. After regenerating, run `python3 scripts/check-api-compat.py` and delete every entry it reports as stale: a finding the new baseline already contains no longer fires.
+
+Re-run until it prints OK with no stale entries. An entry for a break that is still live (a field removed after the tag, for example) keeps firing and stays. Then update the baseline paths in this file and in `docs/development/ci-gates.md`.
 
 ## Not covered
 

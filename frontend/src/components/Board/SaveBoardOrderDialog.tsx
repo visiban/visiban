@@ -69,7 +69,7 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
         <div className="flex flex-col gap-1">
           <span className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary">{heading}</span>
           {/* A focusable scroll region, so a keyboard user can scroll a long preview. */}
-          <ol aria-label="New board order" tabIndex={0} className="m-0 flex max-h-[min(300px,40dvh)] list-none flex-col gap-0.5 overflow-y-auto rounded-lg bg-canvas p-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <ol aria-label="New board order" tabIndex={0} className="m-0 flex max-h-[min(300px,40dvh)] list-none flex-col gap-0.5 relative overflow-y-auto rounded-lg bg-canvas p-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             {rows.map((r) => (
               <li key={r.lane.id} className="flex min-h-[30px] items-center gap-2.5 px-2 text-[13px]">
                 <span className="w-4 shrink-0 tabular-nums text-fg-tertiary">{r.place}</span>

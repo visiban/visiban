@@ -33,7 +33,9 @@ From the Dashboard, the new board is created in your personal boards. From a gro
 
 ## Step 1: Choose the file
 
-Click the drop area and select your Trello `.json` file, or drag the file onto it. Then click **Continue**. Visiban uploads the file and reads it. Nothing is created yet.
+Click the drop area and select your Trello `.json` file, or drag the file onto it. Then click **Continue**.
+
+Visiban uploads the file and reads it. Nothing is created yet.
 
 ## Step 2: Review and configure
 
@@ -45,7 +47,9 @@ The review step shows what the import will create. Change any option you like. T
 
 **Summary tiles.** Counts of columns, cards, labels, checklist items, comments, attachments, members, and checklists.
 
-**Columns.** Each Trello list becomes a column, in the same order. If the export contains archived lists, turn on **Include archived lists** to import them too. Their cards are imported as archived. A table shows each list, its card count, and whether it will be imported or skipped.
+**Columns.** Each Trello list becomes a column, in the same order.
+
+If the export contains archived lists, turn on **Include archived lists** to import them too. Their cards are imported as archived. A table shows each list, its card count, and whether it will be imported or skipped.
 
 **Swimlanes.** Optional. Turn on **Make swimlane** for any Trello labels you want as swimlanes.
 
@@ -64,13 +68,29 @@ Click **Create board**. You see an upload progress bar, then **Creating board…
 
 | Trello | Visiban |
 |--------|---------|
-| Lists | Columns, in the same order. Archived lists are skipped by default. If you include them, they are imported along with their archived cards. |
-| Cards | Cards with the title (up to 500 characters), description, due date, archived state, and original creation time. The due date is imported as a date, in UTC. |
-| Labels | Labels. Each Trello color maps to the closest Visiban color. Unnamed labels are named after their color. Duplicate names get a " (2)" suffix. |
-| Checklists | One checklist per card. Visiban supports one checklist per card, so multiple Trello checklists are combined, and each item is prefixed with `Checklist name: `. New in 1.3: each item keeps its due date and its assigned member (matched like card members, see below). |
-| Comments | Comments, with their original timestamps, posted under your name with the Trello author's name kept beside it. See [Comment authors](#comment-authors). Comments over 10,000 characters are shortened; card descriptions over 50,000 characters are too. The preview warns when this happens. |
-| Attachments | Each attachment link becomes a card reference (its name as the title), in the card's References section. The files themselves are not copied. Before 1.3 the links were added to the description under **Attachments (imported from Trello)**. A link that is not `http` or `https` is left out. |
+| Lists | Columns, in the same order. |
+| Cards | Cards with the title, description, due date, archived state, and original creation time. |
+| Labels | Labels. |
+| Checklists | One checklist per card. |
+| Comments | Comments, with their original timestamps. |
+| Attachments | Each attachment link becomes a card reference. |
 | Members | Matched to Visiban users when possible. See below. |
+
+**Yes, but:**
+
+- **Lists:** archived lists are skipped by default. If you include them, they are imported along with their archived cards.
+- **Cards:** the title holds up to 500 characters. The due date is imported as a date, in UTC.
+- **Labels:** each Trello color maps to the closest Visiban color. Unnamed labels are named after their color. Duplicate names get a " (2)" suffix.
+- **Checklists:**
+    - Visiban supports one checklist per card, so multiple Trello checklists are combined, and each item is prefixed with `Checklist name: `.
+    - New in 1.3: each item keeps its due date and its assigned member (matched like card members, see below).
+- **Comments:**
+    - Posted under your name with the Trello author's name kept beside it. See [Comment authors](#comment-authors).
+    - Comments over 10,000 characters are shortened; card descriptions over 50,000 characters are too. The preview warns when this happens.
+- **Attachments:**
+    - The reference has the attachment's name as its title and sits in the card's References section. The files themselves are not copied.
+    - *Changed in 1.3:* links are imported as card references.
+    - A link that is not `http` or `https` is left out.
 
 **Not imported:** Power-Up data, custom fields, start dates, stickers, attachment files, votes, and covers. The preview lists what applies to your board.
 
@@ -128,9 +148,13 @@ If your board exceeds a count limit, split it into smaller boards in Trello and 
 
 ## Troubleshooting
 
-**"File too large…" / "This file is too large for this server."** Your export is over the size limit (25 MB by default). The second message means a reverse proxy in front of Visiban rejected the upload before it reached Visiban. Ask your administrator to check [Import limits](../administration/limits.md#import-limits).
+**"File too large…" / "This file is too large for this server."** Your export is over the size limit (25 MB by default). The second message means a reverse proxy in front of Visiban rejected the upload before it reached Visiban.
 
-**"This does not look like a Trello board export."** The file is not a board export from Trello. Export the board again using **Print, export, and share** then **Export as JSON**. Make sure you choose the board export and not another file.
+Ask your administrator to check [Import limits](../administration/limits.md#import-limits).
+
+**"This does not look like a Trello board export."** The file is not a board export from Trello.
+
+Export the board again using **Print, export, and share** then **Export as JSON**. Make sure you choose the board export and not another file.
 
 **"Unsupported file format."** Upload the `.json` file exported from Trello.
 
