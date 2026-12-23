@@ -108,7 +108,12 @@ test.describe('board view', () => {
     await page.getByRole('button', { name: '+ Add column' }).focus()
     await page.keyboard.press('Enter')
     await expect(note).toBeVisible()
+    const where = dialog.locator('#add-column-position')
+    // No columns, no line.
+    await expect(where).toHaveCount(0)
     await addAnother('Backlog')
+    await expect(where).toHaveText('Goes at the end, after “Backlog”.')
+    await expect(name).toHaveAccessibleDescription('Goes at the end, after “Backlog”.')
     // A not-done column exists now, so the next one is not the intake.
     await expect(note).toHaveCount(0)
     await addAnother('Doing')
@@ -126,6 +131,7 @@ test.describe('board view', () => {
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Add column…' }).focus()
     await page.keyboard.press('Enter')
+    await expect(where).toHaveText('Goes at the end, after “Done”.')
     await name.fill('Released')
     await page.keyboard.press('Enter')
     await expect(dialog).toBeHidden()
@@ -137,8 +143,11 @@ test.describe('board view', () => {
     await page.getByRole('button', { name: 'Actions for column "Backlog"' }).focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Insert column right' }).click()
+    await expect(where).toHaveText('Goes between “Backlog” and “Doing”.')
     await addAnother('Ready')
+    await expect(where).toHaveText('Goes between “Ready” and “Doing”.')
     await addAnother('Review')
+    await expect(where).toHaveText('Goes between “Review” and “Doing”.')
     await dialog.getByRole('button', { name: 'Done', exact: true }).click()
     await expect.poll(names).toEqual(['Backlog', 'Ready', 'Review', 'Doing', 'Done', 'Released'])
 
@@ -151,6 +160,7 @@ test.describe('board view', () => {
     }
     await runCommand('Add column')
     await expect(name).toBeFocused()
+    await expect(name).toHaveAccessibleDescription('Goes at the end, after “Released”.')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)

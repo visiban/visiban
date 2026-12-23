@@ -1507,6 +1507,9 @@ for (const width of [390, 320]) {
       expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
       await item.click()
       const dialog = page.getByRole('dialog', { name: 'Add Column' })
+      // #3477 — where it goes, read with the Name field.
+      const last = BOARD_FULL.columns[BOARD_FULL.columns.length - 1].name
+      await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveAccessibleDescription(`Goes at the end, after “${last}”.`)
       await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
       const addAnother = dialog.getByRole('button', { name: 'Add and add another' })
       for (const button of [dialog.getByRole('button', { name: 'Cancel' }), addAnother, dialog.getByRole('button', { name: 'Add Column', exact: true })]) {
