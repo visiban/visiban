@@ -65,6 +65,12 @@ interface Props<T extends string> {
   phoneSheet?: boolean;
   /** Names the listbox at every width, and the phone sheet's dialog (the field's label, e.g. "Needed"); falls back to `ariaLabel`. Does not rename the trigger. */
   sheetLabel?: string;
+  /** The trigger, for a host that moves focus to the field (#3463). */
+  buttonRef?: React.MutableRefObject<HTMLButtonElement | null>;
+  /** Focus the trigger when it mounts (#3463). */
+  autoFocus?: boolean;
+  /** `data-focus-key` on the trigger, for a host that restores focus by key (#3463). */
+  focusKey?: string;
 }
 
 const MIN_MENU_WIDTH = 96;
@@ -84,6 +90,9 @@ export default function SelectDropdown<T extends string>({
   ariaDescribedBy,
   phoneSheet = false,
   sheetLabel,
+  buttonRef,
+  autoFocus,
+  focusKey,
 }: Props<T>) {
   const sheet = useIsPhoneViewport() && phoneSheet;
   const [open, setOpen] = useState(false);
@@ -101,6 +110,10 @@ export default function SelectDropdown<T extends string>({
   // prunes everything outside the dialog holding focus, and the options would be pruned with the page behind.
   // `pinnable` is false when the dialog would become the containing block of a `position: fixed` child.
   const [modalHost, setModalHost] = useState<{ el: HTMLElement; pinnable: boolean } | null>(null);
+  const setTrigger = useCallback((el: HTMLButtonElement | null) => {
+    triggerRef.current = el;
+    if (buttonRef) buttonRef.current = el;
+  }, [buttonRef]);
   const listboxId = useId();
   const optionIdPrefix = useId();
   const disabledSummaryId = useId();
@@ -345,7 +358,9 @@ export default function SelectDropdown<T extends string>({
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
       <button
-        ref={triggerRef}
+        ref={setTrigger}
+        autoFocus={autoFocus}
+        data-focus-key={focusKey}
         id={id}
         type="button"
         role="combobox"
@@ -385,13 +400,15 @@ export default function SelectDropdown<T extends string>({
 
       {open && anchor && sheet && createPortal(
         // The scrim is outside the panel, so a tap on it is the outside mousedown that closes the menu.
-        <div aria-hidden="true" data-testid="select-sheet-scrim" className={`fixed inset-0 ${layer} bg-backdrop/60`} />,
+        <div aria-hidden="true" data-testid="select-sheet-scrim" data-keeps-card-sheet-open="" className={`fixed inset-0 ${layer} bg-backdrop/60`} />,
         sheetHost,
       )}
       {open && anchor && createPortal(
         <div
           ref={panelRef}
           data-sheet={sheet ? "true" : undefined}
+          // Portaled out of its host, so a card sheet's click-catcher must not read a press here as "outside" (#3463).
+          data-keeps-card-sheet-open=""
           // A named dialog in sheet mode ("Needed"), so a screen reader hears what the sheet is for.
           role={sheet ? "dialog" : undefined}
           aria-label={sheet ? (sheetLabel ?? ariaLabel) : undefined}

@@ -191,8 +191,8 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
   | `LaneOrderControl` lane sort | Kept: sits inside the Lanes bottom sheet (a sheet on a sheet); `SelectDropdown` has groups since #3462, so groups no longer block it |
   | `BoardSettingsEntryRequirementsSection` field select | Kept: groups exist since #3462, but the field needs `aria-invalid`, which `SelectDropdown` does not take |
   | `BoardSettingsEntryRequirementsSection` operator | Native, #3463 |
-  | `CardSummary` Move column, swimlane | Native, #3463 |
-  | `CardDimensionsSection` Owner | Native, #3463 |
+  | `CardSummary` Move column, swimlane | Migrated (#3463); a predicted refusal is the option's `description` |
+  | `CardDimensionsSection` Owner | Migrated (#3463) |
   | `BoardSettingsSwimlaneFieldsTab` lane-details cap | Native, #3463 |
   | `GroupAccessTab` inline Role | Native, #3463 |
   | `CopyFieldSetDialog` board, set | Native, #3463 |
