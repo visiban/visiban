@@ -167,6 +167,9 @@ export const sidebar = [
         ['card-links', 'Pull & Merge Request Links'],
         ['links-and-files', 'Links and Files'],
         ['issue-board-lens', 'Issue Board Lens'],
+        ['issue-board-lens-views', 'Issue Lens: Filter & Refresh'],
+        ['issue-board-lens-operators', 'Issue Lens: Operators'],
+        ['issue-board-lens-monitoring', 'Issue Lens: API Monitoring'],
       ]),
       {
         label: 'API Reference',

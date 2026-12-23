@@ -274,7 +274,7 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 | **`GIT_LENS_MAX_PAGES` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `3` | Pages of 100 issues one lens refresh may load |
 | **`GIT_LENS_GITLAB_TOKEN` <span class="vb-version" title="Added in 1.3">1.3+</span>** | unset (anonymous) | A `read_api` GitLab token the lens sends instead of reading anonymously |
 | **`GIT_LENS_GITLAB_URL` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `https://gitlab.com` | The GitLab the lens reads, for a self-managed instance |
-| **`GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `0` (off) | The most GitLab lens fetches per five minutes across the whole instance, when `GIT_LENS_GITLAB_TOKEN` is set (each at most 9 calls; see [GitLab rate limits and the instance token](../features/issue-board-lens.md#what-can-go-wrong-with-a-token-from-a-free-account)) |
+| **`GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `0` (off) | The most GitLab lens fetches per five minutes across the whole instance, when `GIT_LENS_GITLAB_TOKEN` is set (each at most 9 calls; see [GitLab rate limits and the instance token](../features/issue-board-lens-operators.md#what-can-go-wrong-with-a-token-from-a-free-account)) |
 | **`MCP_SERVER_ENABLED` <span class="vb-version" title="Added in 1.2">1.2+</span>** | `false` | Mounts the [MCP server](../features/mcp-server.md) at `/mcp` |
 | `MCP_ALLOWED_HOSTS` | empty (falls back to `ALLOWED_HOSTS`) | Hostnames clients use to reach `/mcp` |
 | `MCP_THROTTLE_READ_RATE` | `300/min` | Baseline per-token limit on every MCP tool call and resource read |
@@ -285,9 +285,9 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 **Yes, but:**
 
 - **`GIT_LENS_ENABLED`:** the lens is a read-only board built from a public GitHub or GitLab repository's issues. While off, there is no Lens tab, no Lens settings, and no related API surface.
-- **`GIT_LENS_OUTBOUND_LOG_LEVEL`:** the record is one line per request. Set `WARNING` to silence it without affecting the usage report. See [Issue Board Lens Usage](../features/issue-board-lens.md#monitoring-outbound-api-usage).
+- **`GIT_LENS_OUTBOUND_LOG_LEVEL`:** the record is one line per request. Set `WARNING` to silence it without affecting the usage report. See [Issue Board Lens Usage](../features/issue-board-lens-monitoring.md#monitoring-outbound-api-usage).
 - **`GIT_LENS_MAX_PAGES`:** see [Lens page cap](#lens-page-cap).
-- **`GIT_LENS_GITLAB_TOKEN`:** use a GitLab service account, not a person's token. See [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token).
+- **`GIT_LENS_GITLAB_TOKEN`:** use a GitLab service account, not a person's token. See [GitLab rate limits and the instance token](../features/issue-board-lens-operators.md#gitlab-rate-limits-and-the-instance-token).
     - Without it, every GitLab lens on the instance shares gitlab.com's anonymous limit of 60 requests per hour for the server's IP.
     - It is used only for public projects and sent only to `GIT_LENS_GITLAB_URL`'s host.
 - **`GIT_LENS_GITLAB_URL`:** `https` only, with no credentials, query or fragment. An invalid value stops the backend from starting. It is set by the operator only; board admins choose a repository path, never a host.
@@ -306,7 +306,7 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 `GIT_LENS_MAX_PAGES` sets how many pages of 100 issues one lens refresh may load, so `3` is 300 issues. Helm: `backend.settings.gitLensMaxPages`.
 
 - **Bounds:** values below `1` are treated as `1` and values above `10` as `10` (1,000 issues); a non-number falls back to `3`.
-- **Provider traffic:** every extra page is one more GitHub or GitLab request per refresh, and anonymous GitLab reads count against your instance's own IP, so the per-fetch bound in the [usage report](../features/issue-board-lens.md#why-the-traffic-is-bounded) grows with it.
+- **Provider traffic:** every extra page is one more GitHub or GitLab request per refresh, and anonymous GitLab reads count against your instance's own IP, so the per-fetch bound in the [usage report](../features/issue-board-lens-monitoring.md#why-the-traffic-is-bounded) grows with it.
 - **Duration:** the fetch runs inside the viewer's request, one page after another. A 10-page refresh normally takes a few seconds but can take up to 160 seconds when every request to the provider times out, so keep your proxy and worker timeouts above the time a refresh takes at the value you choose.
 
 !!! warning "A value above 3 needs a proxy that allows a longer read"
