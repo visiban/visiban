@@ -29,7 +29,7 @@ interface Props {
 export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setWidth, sepIndex, hoveredSepIndex, onSepHoverChange, commitment = false }: Props) {
   const highlighted = hoveredSepIndex === sepIndex;
   const ref = useRef<HTMLDivElement>(null);
-  const gestureAbort = useGestureAbort();
+  const setGestureAbort = useGestureAbort();
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -38,7 +38,7 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
     const measure = setWidth ? measureTrackLeftOf(ref.current, sepIndex) : null;
     // Painted onto the grid's own templates during the drag; the prefs state is written once, on release (#3378).
     const preview = setWidth ? columnResizePreview(ref.current, sepIndex, startWidth) : null;
-    gestureAbort.current = startInsertGesture(
+    setGestureAbort(startInsertGesture(
       e,
       () => {
         if (isAdmin) onOpenAdd();
@@ -50,7 +50,7 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
             end: () => preview?.end(),
           }
         : undefined,
-    );
+    ));
   };
 
   return (

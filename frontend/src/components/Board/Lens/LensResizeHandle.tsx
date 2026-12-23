@@ -48,7 +48,7 @@ export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, st
   const [dragging, setDragging] = useState(false);
   const dragState = useRef<{ startX: number; startWidth: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const gestureAbort = useGestureAbort();
+  const setGestureAbort = useGestureAbort();
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -75,7 +75,7 @@ export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, st
     const detach = () => {
       frames.cancel();
       dragState.current = null;
-      gestureAbort.current = null;
+      setGestureAbort(null);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
@@ -85,10 +85,10 @@ export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, st
       const width = last;
       if (width !== null) commitPreview(end, () => setWidth(width));
     };
-    gestureAbort.current = () => {
+    setGestureAbort(() => {
       detach();
       end();
-    };
+    });
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };

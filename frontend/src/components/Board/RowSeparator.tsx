@@ -11,7 +11,7 @@ const DRAG_THRESHOLD = 4; // px — movement beyond this is a resize, not a clic
  * (#3378). Returns the lane and its grid row when that row is expanded; a
  * collapsed strip is never painted (React renders no min height on it).
  */
-export function laneAbove(separator: HTMLElement | null): { lane: HTMLElement | null; grid: HTMLElement | null } {
+function laneAbove(separator: HTMLElement | null): { lane: HTMLElement | null; grid: HTMLElement | null } {
   let sib = separator?.previousElementSibling as HTMLElement | null;
   while (sib) {
     const grid = sib.matches("[data-swimlane-grid]") ? sib : sib.querySelector<HTMLElement>("[data-swimlane-grid]");
@@ -49,7 +49,7 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
   const [hovered, setHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ startY: number; startHeight: number; dragging: boolean } | null>(null);
-  const gestureAbort = useGestureAbort();
+  const setGestureAbort = useGestureAbort();
 
   const canResize = setHeight !== undefined;
 
@@ -81,7 +81,7 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
       const detach = () => {
         paint.cancel();
         dragState.current = null;
-        gestureAbort.current = null;
+        setGestureAbort(null);
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
       };
@@ -92,10 +92,10 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
         if (height !== null) commitPreview(preview.end, () => setHeight!(height));
         if (clicked && isAdmin) onInsert();
       };
-      gestureAbort.current = () => {
+      setGestureAbort(() => {
         detach();
         preview.end();
-      };
+      });
 
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);

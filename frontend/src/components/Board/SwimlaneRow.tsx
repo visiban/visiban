@@ -256,7 +256,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const rowRef = useRef<HTMLDivElement>(null);
   const heightResizeState = useRef<{ startY: number; startHeight: number } | null>(null);
   // A drag under way (lane height or a cell separator): undone if the lane unmounts mid-drag (#3378).
-  const gestureAbort = useGestureAbort();
+  const setGestureAbort = useGestureAbort();
   // The Details toggle opens the lane details panel (#2354, #2439, #2926). Remembered per lane on
   // this device, collapsed by default (#2936).
   const [fieldsOpen, setFieldsOpenState] = useState(() => loadLaneDetailsOpen(boardId, swimlane.id));
@@ -447,7 +447,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     const detach = () => {
       paint.cancel();
       heightResizeState.current = null;
-      gestureAbort.current = null;
+      setGestureAbort(null);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
@@ -456,10 +456,10 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       const height = last;
       if (height !== null) commitPreview(preview.end, () => setSwimlaneHeight(height));
     };
-    gestureAbort.current = () => {
+    setGestureAbort(() => {
       detach();
       preview.end();
-    };
+    });
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
@@ -893,7 +893,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 const startWidth = prevCol ? clampColumnWidth(colWidths?.get(prevCol.id)) : 0;
                 const measure = canResizeSep ? measureTrackLeftOf(e.currentTarget, colIdx) : null;
                 const preview = canResizeSep ? columnResizePreview(e.currentTarget, colIdx, startWidth) : null;
-                gestureAbort.current = startInsertGesture(
+                setGestureAbort(startInsertGesture(
                   e,
                   () => { if (canInsert) onInsertColumn!(col.id); },
                   canResizeSep
@@ -903,7 +903,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                         end: () => preview?.end(),
                       }
                     : undefined,
-                );
+                ));
               }
             : undefined;
 

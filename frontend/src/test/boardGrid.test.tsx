@@ -318,7 +318,7 @@ describe('startInsertGesture abort (#3378)', () => {
 function Grid({ tracks }: { tracks: BoardTrack[] }) {
   const tpl = boardGridTemplate(tracks)
   return (
-    <div data-testid="grid" data-track-floors={tracks.map(trackFloor).join(' ')} data-track-weights={tracks.map(trackFr).join(' ')} style={{ minWidth: boardGridMinWidth(tracks) }}>
+    <div data-testid="grid" data-track-floors={tracks.map((t) => trackFloor(t)).join(' ')} data-track-weights={tracks.map((t) => trackFr(t)).join(' ')} style={{ minWidth: boardGridMinWidth(tracks) }}>
       <div data-testid="header" style={{ gridTemplateColumns: tpl }}><i data-testid="sep" /></div>
       <div data-testid="lane" style={{ gridTemplateColumns: tpl }} />
     </div>

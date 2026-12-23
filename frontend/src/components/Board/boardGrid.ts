@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BAND_DEFAULT_COUNT, BAND_MAX_COUNT } from "../../utils/laneBand";
 
@@ -130,7 +130,7 @@ export function boardGridTemplate(tracks: readonly BoardTrack[]): string {
  */
 export function boardGridMinWidth(tracks: readonly BoardTrack[]): number {
   if (tracks.length === 0) return BOARD_GRID_MIN_WIDTH;
-  return gridMinWidthOf(tracks.map(trackFloor), tracks.map(trackFr));
+  return gridMinWidthOf(tracks.map((t) => trackFloor(t)), tracks.map((t) => trackFr(t)));
 }
 
 /**
@@ -222,7 +222,7 @@ export interface InsertGestureDrag {
  * The board therefore re-renders once per drag, not once per frame (#3378).
  *
  * Returns an abort for the gesture: it removes the listeners and undoes the
- * preview without committing. Components call it on unmount (`useGestureAbort`).
+ * preview without committing. Components hand it to `useGestureAbort`, which runs it on unmount.
  */
 export function startInsertGesture(
   e: { clientX: number; preventDefault(): void },
@@ -281,13 +281,15 @@ export function commitPreview(end: (() => void) | undefined, commit: () => void)
  * styles on rows that outlive the component (the board grid, other lanes) are
  * undone.
  */
-export function useGestureAbort(): { current: (() => void) | null } {
+export function useGestureAbort(): (abort: (() => void) | null) => void {
   const ref = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     ref.current?.();
     ref.current = null;
   }, []);
-  return ref;
+  return useCallback((abort: (() => void) | null) => {
+    ref.current = abort;
+  }, []);
 }
 
 type PreviewProp = "gridTemplateColumns" | "minHeight" | "minWidth" | "width";
