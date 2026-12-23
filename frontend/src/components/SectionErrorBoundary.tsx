@@ -41,13 +41,13 @@ export default class SectionErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <div className="flex items-center justify-center p-8">
+        <div role="alert" className="flex items-center justify-center p-8">
           <div className="bg-surface rounded-lg border border-danger/30 p-6 max-w-md w-full text-center">
             <h2 className="text-danger font-semibold text-sm mb-1">
               {this.props.section} failed to load
             </h2>
             <p className="text-fg-tertiary text-xs mb-3">
-              An unexpected error occurred in this section.
+              An unexpected error occurred. Try again, or use the menu to go elsewhere.
             </p>
             <pre className="text-xs text-fg-muted bg-sunken rounded p-2 overflow-auto max-h-24 mb-3 text-left">
               {this.state.error.message}

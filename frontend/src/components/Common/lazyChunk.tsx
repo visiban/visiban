@@ -39,10 +39,11 @@ class ChunkBoundary extends Component<BoundaryProps, BoundaryState> {
     if (error && !(CHUNK_FAILED in error)) throw error;
     if (!error) return this.props.children;
     const { label } = this.props;
+    const title = label.charAt(0).toUpperCase() + label.slice(1);
     return (
       <div role="alert" className="flex items-center justify-center p-8">
         <div className="bg-surface rounded-lg border border-danger/30 p-6 max-w-md w-full text-center">
-          <h2 className="text-danger font-semibold text-sm mb-1">{label} couldn&apos;t load</h2>
+          <h2 className="text-danger font-semibold text-sm mb-1">{title} couldn&apos;t load</h2>
           <p className="text-fg-tertiary text-xs mb-3">{label} didn&apos;t download. Check your connection and try again. If it keeps failing, reload the page.</p>
           <button
             type="button"
