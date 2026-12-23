@@ -149,7 +149,7 @@ A **planned child** is a child card for work the parent will need at a later sta
 
 - **Belongs to:** the parent card.
 - **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later stage".
-- **Full section:** [Planned children](child-cards.md#planned-child).
+- **Full section:** [Planned children](planned-children.md#planned-child).
 
 ## Fields
 

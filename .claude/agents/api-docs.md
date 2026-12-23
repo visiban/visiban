@@ -16,9 +16,27 @@ You are ensuring the API documentation in `docs/api/` is up to date with code ch
 
 ```
 docs/api/
-├── authentication.md   — login, logout, token refresh, OAuth
-├── boards.md           — boards CRUD, full board fetch, members, share, export, export-history
-├── cards.md            — cards CRUD, move, activities, movements, comments, checklists, attachments
+├── authentication.md   — index and setup: login, logout, token auth, session auth, common errors
+├── auth-tokens.md      — Personal Access Tokens, WebSocket tickets, scopes
+├── auth-login.md       — OAuth providers, password reset and change, choose username
+├── auth-registration.md — site config, registration, email confirmation
+├── auth-profile.md     — user profile, pending email, notices, user search
+├── auth-connected-accounts.md — connected accounts: list, connect, reauth, disconnect
+├── admin.md            — index and setup for the site-admin API
+├── admin-settings.md   — site settings, email settings, maintenance mode
+├── admin-action-log.md — admin action log
+├── admin-users.md      — users, clear lockout, legacy tokens
+├── admin-invites.md    — site invite links, board invites
+├── boards.md           — index only; board docs live in the task pages below
+├── board-*.md          — one page per task: crud, settings, health-events, templates, analytics, flow-metrics, saved-filters, export, export-json, import, import-trello, members (share too), columns, swimlanes, custom-fields, dimension-matrix, computed-values, parents
+├── cards.md            — index only; write in the card-*.md page below
+├── card-crud.md        — card list, create, read, update, delete, archive
+├── card-moves.md       — move, WIP and swimlane limits, block and unblock, dimension plans
+├── card-query.md       — cross-board card query, needs reassignment queue
+├── card-history.md     — movements, stage history, activities, timeline
+├── card-content.md     — comments, attachments, links, checklists
+├── card-relations.md   — relations, parent and children, card extensions
+├── card-stages.md      — gated stages, gate transitions, force overrides
 ├── groups.md           — index of the group-*.md pages
 ├── group-crud.md       — group CRUD, subgroups, favorites, board defaults, shared labels
 ├── group-move-history.md — move, health status, history and undo

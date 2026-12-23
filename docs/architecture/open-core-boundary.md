@@ -355,11 +355,11 @@ Per-assignee throughput and SLA tracking are unaffected. *Note (2026-12-21):* SL
 - *Note (2026-11-21):* a read-only forecast MCP tool is OSS under the forecasting ruling above.
 - *Note (2026-11-30):* a third read-only tool, `needs_attention`, ships in the OSS core. It returns the same payload as the OSS REST `metrics/attention` endpoint.
 
-The OSS analytics summary exposes an `ANALYTICS_EXTENSIONS` registration point (`boards/hooks.py`) so enterprise can add panels without modifying OSS view files. The summary returns the panels in `extension_panels`, and the Summary tab renders `stats`, `table` and `series` panels below the swimlane table (see the [payload contract](../api/boards.md#extension-panel-payload)).
+The OSS analytics summary exposes an `ANALYTICS_EXTENSIONS` registration point (`boards/hooks.py`) so enterprise can add panels without modifying OSS view files. The summary returns the panels in `extension_panels`, and the Summary tab renders `stats`, `table` and `series` panels below the swimlane table (see the [payload contract](../api/board-analytics.md#extension-panel-payload)).
 
 **Authorization is OSS's job, not each panel's.** A panel declares the lowest board role that may see it with a `min_role` attribute on the callable. The summary drops every panel above the caller's role before calling any panel, so a panel that forgets a role check cannot leak to viewers.
 
-**Behavior change for extension authors in 1.2:** a panel with no `min_role`, or an invalid one, is admin-only (fail closed). Enterprise panels registered before 1.2 must set `min_role` to stay visible to non-admin members. See [panel visibility by role](../api/boards.md#panel-visibility-by-role) and [Security Invariants](../development/security-invariants.md) Rule 12.
+**Behavior change for extension authors in 1.2:** a panel with no `min_role`, or an invalid one, is admin-only (fail closed). Enterprise panels registered before 1.2 must set `min_role` to stay visible to non-admin members. See [panel visibility by role](../api/board-analytics.md#panel-visibility-by-role) and [Security Invariants](../development/security-invariants.md) Rule 12.
 
 **Issue:** #1750 (ruling), #341 (basic analytics), #448 (flow charts), #1100 (forecasting), #1151 (MCP tools). Enterprise side: enterprise #12.
 
@@ -578,7 +578,7 @@ The feature doc's ["Upgrade path to enterprise"](../features/mcp-server.md#upgra
     - By default the queryset holds movements of live cards only (`card` is never `None`).
     - Since 1.3 a backend that sets `accepts_deleted_cards = True` on the callable also receives the retained history of hard-deleted cards, with `card=None` and the identity in `card_uid` / `card_title`; a backend without the attribute is unaffected.
 - **`ANALYTICS_EXTENSIONS` list:**
-    - Consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`). Payload contract (additive-only): [`docs/api/boards.md`](../api/boards.md#extension-panel-payload).
+    - Consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`). Payload contract (additive-only): [`docs/api/board-analytics.md`](../api/board-analytics.md#extension-panel-payload).
     - Each callable declares `min_role` (`viewer` / `collaborator` / `member` / `admin` / `site_admin`). OSS filters on the caller's board role through `boards.permissions.analytics_extensions_for_role` before calling any panel.
     - An unset or invalid `min_role` means `admin` (fail closed, changed in 1.2).
     - The callable signature `(board, request) -> dict` is unchanged.

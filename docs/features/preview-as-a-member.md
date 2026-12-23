@@ -43,4 +43,4 @@ Operators bound the history with `python manage.py prune_board_preview_logs` (de
 The history is a narrow operational log: it has no configurable retention, export or SIEM feed, which belong to the enterprise audit log.
 
 !!! note "Experimental in 1.3"
-    `POST /api/v1/boards/{id}/preview/` and `GET /api/v1/boards/{id}/preview-history/` are experimental in 1.3 and may change in a minor release. See [Boards API](../api/boards.md).
+    `POST /api/v1/boards/{id}/preview/` and `GET /api/v1/boards/{id}/preview-history/` are experimental in 1.3 and may change in a minor release. See [Boards API](../api/board-export.md#post-apiv1boardsidpreview).

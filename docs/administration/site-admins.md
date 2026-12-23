@@ -62,7 +62,7 @@ To let a user (e.g. a support engineer) see all boards **without** admin panel a
 
 A site admin who is not a superuser doesn't see **Grant all-content**, and the API refuses the grant with `400`, on their own account and on any other. They can still revoke the flag from an account that is not a superuser.
 
-Every grant and revoke of either flag is recorded in the [admin action log](../api/admin.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
+Every grant and revoke of either flag is recorded in the [admin action log](../api/admin-action-log.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
 
 **If your instance has no superuser.** Anyone who can run `manage.py` still has a route:
 
@@ -163,7 +163,7 @@ Each link can be configured with an expiry and optional use limit. Up to 50 shar
 
 **Site admin → Invite links** then lists those links as **Revoked** and no longer counts them toward the 50-link limit. **Demote admin**, `set_site_admin --revoke`, removing superuser status and deactivation from the admin panel also mark the pending links revoked.
 
-**Yes, but:** a link shown as **Revoked** only because its creator lost standing is not permanently revoked. If the creator's standing is restored, it becomes usable again. To retire such a link for good, revoke it explicitly while its creator is in good standing (the **Revoke** action is shown only for pending links), or at any time through `DELETE /api/v1/admin/invite-links/{id}/` (see the [Admin API](../api/admin.md)).
+**Yes, but:** a link shown as **Revoked** only because its creator lost standing is not permanently revoked. If the creator's standing is restored, it becomes usable again. To retire such a link for good, revoke it explicitly while its creator is in good standing (the **Revoke** action is shown only for pending links), or at any time through `DELETE /api/v1/admin/invite-links/{id}/` (see the [Admin API](../api/admin-invites.md#delete-apiv1admininvite-linksid)).
 
 > **Added in 1.2**
 
@@ -226,7 +226,7 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
 
 > **Added in 1.2**
 
-Site admins can also have Visiban **email an invite** straight to an address. Under **Site admin → Users**, select **Invite people**, enter the address in **Invite by email** and select **Send invite** (also available as `POST /api/v1/admin/invite-links/send/`; see the [Admin API](../api/admin.md)).
+Site admins can also have Visiban **email an invite** straight to an address. Under **Site admin → Users**, select **Invite people**, enter the address in **Invite by email** and select **Send invite** (also available as `POST /api/v1/admin/invite-links/send/`; see the [Admin API](../api/admin-invites.md#post-apiv1admininvite-linkssend)).
 
 - **What it creates:** a single-use link that expires in 7 days (the API also accepts 1 or 30), sent from the instance's sender address.
 - **Limits:** emailed links have their own limit of 200 pending, and don't count against the 50 shareable links.

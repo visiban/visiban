@@ -64,4 +64,4 @@ Every add, edit, pin and remove is recorded in the card's [History](card-history
 
 **On the public demo** the list is read-only.
 
-**Go deeper:** the API is `GET/POST /api/v1/boards/{board}/cards/{card}/references/` and `PATCH/DELETE .../references/{id}/`; see [Cards API](../api/cards.md).
+**Go deeper:** the API is `GET/POST /api/v1/boards/{board}/cards/{card}/references/` and `PATCH/DELETE .../references/{id}/`; see [Cards API](../api/card-content.md#links-references-since-13).

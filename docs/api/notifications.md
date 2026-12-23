@@ -25,7 +25,7 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/notifications
     - Other site admins who only have instance-wide access are not notified. There is no preference to turn it off.
     - The `verb` is `A webhook on "<board>" was turned off (webhook #<id>, <reason>)`, where the reason code is `failures`, `cursor_expired`, `creator_lost_access` or `secret_unavailable`; it never contains the webhook's URL. `card_id` is `null`.
 
-Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](authentication.md).
+Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](auth-profile.md#patch-apiv1authme).
 
 **How it works:** Assignment, @mention, due-soon, card-moved, and comment-on-a-watched-card notifications
 can also be delivered by email, controlled by a parallel set of fields on the same
@@ -55,7 +55,7 @@ Notifications referencing a board the requesting user no longer has access to ar
 - A notification stays read if your access to the board comes back later.
 - A notification on a deleted board is deleted with the board, so the response is the same whether a board was deleted or your access was removed.
 - `unread-count` does not mark anything; it already leaves those rows out.
-- A [personal access token](authentication.md) with only the `read` scope gets the same filtered list but marks nothing, because marking is a write.
+- A [personal access token](auth-tokens.md#scopes) with only the `read` scope gets the same filtered list but marks nothing, because marking is a write.
 
 **Response**
 ```json
@@ -105,7 +105,7 @@ Notifications referencing a board the requesting user no longer has access to ar
     - One of `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`, `due_soon`, `comment_added`, `webhook_disabled`, `needs_reassignment` (`due_soon` and `comment_added` added in 1.2, `webhook_disabled` and `needs_reassignment` in 1.3).
     - Use this for programmatic filtering or i18n instead of parsing `verb`. The set may grow in future releases — clients must treat an unrecognized value as a generic notification (render `verb` as-is) rather than erroring.
 - **`needs_reassignment` rows:**
-    - Since 1.3. See [Needs reassignment queue](cards.md#needs-reassignment-queue-since-13-3033). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board.
+    - Since 1.3. See [Needs reassignment queue](card-query.md#needs-reassignment-queue-since-13-3033). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board.
     - The `verb` carries a count only, never card titles (for example `3 cards need reassignment`, or `1 card needs reassignment`).
     - The row is updated in place as the count changes (and marked unread again when it does) and removed when the queue empties or you stop being a board admin.
 - **`mention_source`:**

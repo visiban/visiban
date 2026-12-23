@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import App from '../App'
@@ -107,8 +107,13 @@ vi.mock('../components/Board/BoardView', async () => {
   return { default: MockBoardView }
 })
 
+// #3370: lets one test make the Dashboard throw while it renders.
+const dashboardCrash = vi.hoisted(() => ({ on: false }))
 vi.mock('../pages/Dashboard', () => ({
-  default: () => <div data-testid="dashboard">Dashboard</div>,
+  default: () => {
+    if (dashboardCrash.on) throw new Error('dashboard blew up')
+    return <div data-testid="dashboard">Dashboard</div>
+  },
 }))
 
 vi.mock('../pages/GroupDetail', () => ({
@@ -362,6 +367,110 @@ describe('App', () => {
     render(<MemoryRouter initialEntries={['/nonexistent']}><App /></MemoryRouter>)
     expect(screen.getByTestId('login-page')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: 'Page not found' })).not.toBeInTheDocument()
+  })
+
+  describe('a render error in one page keeps the shell usable (#3370)', () => {
+    afterEach(() => { dashboardCrash.on = false })
+
+    it('shows an inline fallback with the menu button, and the next route renders normally', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      dashboardCrash.on = true
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      const nav: { go?: (to: string) => void } = {}
+      const Nav = () => { const navigate = useNavigate(); useEffect(() => { nav.go = (to) => { void navigate(to) } }); return null }
+      render(<MemoryRouter initialEntries={['/']}><App /><Nav /></MemoryRouter>)
+      expect(await screen.findByText('This page failed to load')).toBeInTheDocument()
+      expect(screen.queryByTestId('dashboard')).not.toBeInTheDocument()
+      // The shell survives: with the page's header gone, the fallback bar's menu button opens the drawer.
+      expect(screen.getByTestId('shell-fallback-bar')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open navigation' })).toBeInTheDocument()
+      // Another route renders normally: the boundary resets on navigation.
+      dashboardCrash.on = false
+      act(() => { nav.go?.('/settings') })
+      expect(await screen.findByTestId('settings-page')).toBeInTheDocument()
+      expect(screen.queryByText('This page failed to load')).not.toBeInTheDocument()
+    })
+
+    it('Retry renders the page again once the cause is gone', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      dashboardCrash.on = true
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
+      await screen.findByText('This page failed to load')
+      dashboardCrash.on = false
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(await screen.findByTestId('dashboard')).toBeInTheDocument()
+    })
+  })
+
+  describe('a board link opened signed out survives sign-in (#3341)', () => {
+    function LocationProbe() {
+      const loc = useLocation()
+      return <span data-testid="location">{loc.pathname + loc.search}</span>
+    }
+    function loginFrom(path: string, user: User) {
+      const authState: { user: User | null } = { user: null }
+      const updateUser = vi.fn((u: User) => { authState.user = u })
+      mockLoginUser = user
+      mockUseAuth.mockImplementation(() => ({ user: authState.user, loading: false, logout: vi.fn(), updateUser }))
+      const { rerender } = render(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+      act(() => { screen.getByText('complete-login').click() })
+      rerender(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+    }
+    afterEach(() => sessionStorage.clear())
+
+    it('returns to the link, query included, even when the user has a default board', async () => {
+      loginFrom('/boards/5?sort=due&label=3', { ...fakeUser, default_board_id: 9 } as User)
+      expect((await screen.findByTestId('location')).textContent).toBe('/boards/5?sort=due&label=3')
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+    })
+
+    it('still goes to the default board when no link was opened', async () => {
+      loginFrom('/', { ...fakeUser, default_board_id: 9 } as User)
+      expect((await screen.findByTestId('location')).textContent).toBe('/boards/9')
+    })
+
+    it('OAuth return (user already signed in at the root) goes to the remembered link', async () => {
+      sessionStorage.setItem('returnTo', '/boards/5?sort=due')
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/']}><App /><LocationProbe /></MemoryRouter>)
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/boards/5?sort=due'))
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+    })
+
+    it('a signed-in mount on another page leaves the remembered link alone (#3370)', async () => {
+      sessionStorage.setItem('returnTo', '/boards/5?sort=due')
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/settings']}><App /><LocationProbe /></MemoryRouter>)
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/settings'))
+      expect(screen.getByTestId('location').textContent).not.toBe('/boards/5?sort=due')
+    })
+
+    // A sign-out (or an expired session) clears returnTo, then user turns null while the URL still
+    // shows the previous user's page: it must not be written back for the next sign-in.
+    it.each(['/boards/5?sort=due', '/admin', '/settings'])('does not remember %s when the session ends there', (path) => {
+      const authState: { user: User | null } = { user: fakeUser }
+      mockUseAuth.mockImplementation(() => ({ user: authState.user, loading: false, logout: vi.fn(), updateUser: vi.fn() }))
+      const { rerender } = render(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+      authState.user = null
+      rerender(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+    })
+
+    it('remembers a link opened signed out before any sign-in', () => {
+      mockUseAuth.mockReturnValue({ user: null, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/boards/5?sort=due']}><App /></MemoryRouter>)
+      expect(sessionStorage.getItem('returnTo')).toBe('/boards/5?sort=due')
+    })
+
+    it('never follows an off-site returnTo', async () => {
+      sessionStorage.setItem('returnTo', '//evil.example/x')
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/']}><App /><LocationProbe /></MemoryRouter>)
+      await waitFor(() => expect(sessionStorage.getItem('returnTo')).toBeNull())
+      expect(screen.getByTestId('location').textContent).toBe('/')
+    })
   })
 
   describe('signing in from a URL that matches no route (#1740)', () => {
@@ -702,7 +811,8 @@ describe('App', () => {
       mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: fakeBoard, loading: false, error: null })
       render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>)
       expect(await visibleNotice()).toHaveTextContent(NOTICE)
-      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(NOTICE))
+      // The lazy board wrapper (#3374) adds its own empty live region, so match across all of them.
+      await waitFor(() => expect(screen.getAllByRole('status').map((e) => e.textContent).join(' ')).toContain(NOTICE))
     })
 
     it('clears the navigation state so a reload or Back does not show it again', async () => {

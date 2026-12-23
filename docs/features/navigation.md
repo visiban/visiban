@@ -91,7 +91,7 @@ The board status (On track, At risk, Off track) is still the one auto health cal
     - The soonest due cards come first, then cards without a due date, longest in their column first.
     - The list shows five rows (three on a phone or tablet); **Show all N** expands it to at most 50, and the heading counts every open card assigned to you. With none, the section says so.
     - It is not shown on first run, while Home itself could not load, and it does not update live: reload Home to refresh it.
-    - On a board, the **My cards** [quick filter](filtering.md) does the same for that one board.
+    - On a board, the **My cards** [quick filter](filter-reference.md#filtering) does the same for that one board.
 - **All boards** lists every board you can open, personal and in groups. Filter by **All**, **Starred**, **Personal** or **At risk** (each shows its count; on a phone the filter is a select). **At risk** includes boards whose status is Off track.
     - Each row has a star toggle, the name and description *(1.3+)* (kept to one line; hover it, or move keyboard focus to the row, for the rest; on a touch screen it wraps, and it is not shown on a phone).
     - The row also has the "Not reviewed in N days" cue, stale and blocked counts (on a phone they sit under the name *(1.3+)*), a stage bar (not on a phone), the status (with "set by hand" or "inherited from" and the group's name under it when it was not calculated *(1.3+)*), and when the board was last updated.

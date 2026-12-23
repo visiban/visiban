@@ -183,4 +183,4 @@ The password-change endpoints draw on the same budgets and return `HTTP 429 Too 
     - **A successful password reset clears it.** The reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) bypasses allauth's own reset flow, so it gets no built-in lockout-clearing. Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly.
 
         Since 1.2, every attempt naming an existing account, by username or email, counts against one lockout keyed on the account, and that bucket is cleared. The username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
-    - **A site admin can clear it directly**, with no reset needed: `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [API Authentication](../api/authentication.md#1-obtain-a-token) for the endpoint contract.
+    - **A site admin can clear it directly**, with no reset needed: `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [Admin API](../api/admin-users.md#post-apiv1adminusersidclear-lockout) for the endpoint contract.

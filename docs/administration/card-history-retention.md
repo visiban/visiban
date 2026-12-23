@@ -40,7 +40,7 @@ Since 1.3, each movement in the API carries `card_deleted` (#1831): `true` once 
 
 **Who can see it:** every board member, through the board's **History** view; users with [`can_access_all_content`](../features/rbac/roles.md#site-admin-and-content-access), who can open every board; and Django admin users with permission to view card movements (read-only).
 
-A deleted card's activity records are not in the **History** view. Since 1.3 they leave the board only in its [JSON export](../api/boards.md#get-apiv1boardsidexport) (`deleted_card_history`, #1796), so they are readable by every member at or above the board's `export_min_role` (owners and site admins always), and by Django admin users with permission to view card activities (read-only). Since 1.3 (#2413) the JSON export also carries a deleted card's block and gate transition records.
+A deleted card's activity records are not in the **History** view. Since 1.3 they leave the board only in its [JSON export](../api/board-export-json.md#get-apiv1boardsidexportformatjson) (`deleted_card_history`, #1796), so they are readable by every member at or above the board's `export_min_role` (owners and site admins always), and by Django admin users with permission to view card activities (read-only). Since 1.3 (#2413) the JSON export also carries a deleted card's block and gate transition records.
 
 **How long it lasts:** until the board is deleted, or until a superuser purges it with the command below. Nothing expires it on a schedule.
 
@@ -104,7 +104,7 @@ On Kubernetes, run the same command with `kubectl exec` in a backend pod.
 - **`--include-live-cards`:** it needs `--card` or `--board`.
 - **`--yes`:** without it the command only reports what would be deleted and redacted.
 
-Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/cards.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [gated stages](../api/cards.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
+Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [gated stages](../api/card-stages.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
 
 Dates are `YYYY-MM-DD` (midnight UTC at the start of that day) or an ISO 8601 datetime (UTC when it has no offset). `--since 2026-03-01 --before 2026-04-01` covers exactly March.
 
@@ -114,7 +114,7 @@ How the command behaves:
 - **`--board` matches the board recorded on each movement.** A movement written by the previous release while an upgrade was rolling out may not have its board recorded yet, and `--board` does not match it. If you upgraded to 1.2 while the old release was still serving, run `python manage.py backfill_card_movement_snapshots` once before purging by board, so those movements carry their board (see [Upgrading](upgrade.md)).
 - **Deleted cards only, by default.** Without `--include-live-cards`, only history of cards that no longer exist is matched, and naming a card that still exists with `--card` is refused. A live card's history feeds its timeline and the board's metrics, so erasing it is a separate, explicit choice, narrowed with `--card` or `--board`: a date range alone is refused with `--include-live-cards`.
 - **Dry run by default.** The dry run prints counts of records, cards and boards, and the number of change-feed events it would redact, never titles. Re-run with `--yes` to delete.
-- **Recorded.** A purge that deletes or redacts anything writes one `card_history.purged` entry to the [admin action log](../api/admin.md#action-log) with source `cli`, the `--actor` account, the selector used, the number of records deleted and (since 1.3) the number of change-feed events redacted. The entry never contains a purged title or note. A run that matches nothing writes no entry.
+- **Recorded.** A purge that deletes or redacts anything writes one `card_history.purged` entry to the [admin action log](../api/admin-action-log.md#action-log) with source `cli`, the `--actor` account, the selector used, the number of records deleted and (since 1.3) the number of change-feed events redacted. The entry never contains a purged title or note. A run that matches nothing writes no entry.
 - **All or nothing.** The records are deleted, and the events redacted, in the same transaction that writes the log entry. If the entry cannot be written, nothing is deleted or redacted.
 
 Finding the card UID: a deleted card's UID is shown in the Django admin's **Card movements** list (`/admin/boards/cardmovement/`), which can be searched by the recorded title.
@@ -125,7 +125,7 @@ Finding the card UID: a deleted card's UID is shown in the Django admin's **Card
     Since 1.3 the card's activity trail (`CardActivity`) is retained after a card delete too, and the command erases it with the movements, blocks and gate transitions, by the same selector (`--since` / `--before` match its `created_at`).
 
     - Its rows hold block reasons and resolutions, earlier titles, custom field values, and checklist item text.
-    - With `--include-live-cards` a live card's activity rows are erased as well, so its [timeline](../api/cards.md#timeline) loses them.
+    - With `--include-live-cards` a live card's activity rows are erased as well, so its [timeline](../api/card-history.md#timeline) loses them.
     - The action-log entry counts them in `deleted_activity_count`.
 
     Comments are still deleted with their card, so there is nothing of theirs to purge.

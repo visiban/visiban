@@ -55,7 +55,7 @@ It combines with the other Assignee choices like any of them in the **Cards** vi
 Only board admins see the chip and the filter option, the same people who can open this page for that board. Members, collaborators and viewers see neither, and nothing about it is added to the card data anyone else receives: the chip would tell them that a teammate lost access or was deactivated. A shared link or saved filter that includes **Needs reassignment** has no effect for them.
 
 !!! note "Experimental in 1.3"
-    The board cue is read from `GET /api/v1/boards/{id}/needs-reassignment/`, which is experimental in 1.3 and may change in a minor release. See [Cards API](../api/cards.md).
+    The board cue is read from `GET /api/v1/boards/{id}/needs-reassignment/`, which is experimental in 1.3 and may change in a minor release. See [Cards API](../api/card-query.md#needs-reassignment-queue-since-13-3033).
 
 ## Reassigning
 

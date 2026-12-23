@@ -626,6 +626,8 @@ test.describe('board phone layout', () => {
     })
     // Touch route to the peek: tap opens the detail panel; closing it leaves focus on the card, where Shift+Enter opens the summary.
     await page.locator(`[data-card-id="${CARD.id}"]`).click()
+    // The sheet is a lazy chunk (#3374): an Escape before it opens closes nothing.
+    await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await page.locator(`[data-card-id="${CARD.id}"]`).focus()
     await page.keyboard.press('Shift+Enter')
@@ -677,6 +679,7 @@ test.describe('board phone layout', () => {
     })
     // Touch route to the peek: tap opens the detail panel; closing it leaves focus on the card, where Shift+Enter opens the summary.
     await page.locator('[data-card-id="2"]').click()
+    await expect(page.getByRole('dialog')).toBeVisible() // lazy sheet (#3374): Escape only once it is open
     await page.keyboard.press('Escape')
     await page.locator('[data-card-id="2"]').focus()
     await page.keyboard.press('Shift+Enter')
@@ -1249,7 +1252,10 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   }],
   ['Archive card', '', { setup: (page) => routeCardDetail(page, BOARD_FULL.id, CARD) }, async (page) => {
     await page.locator(`[data-card-id="${CARD.id}"]`).tap()
-    await page.getByRole('button', { name: 'Archive card' }).dispatchEvent('click')
+    // Archive ignores a click while the card loads (aria-disabled); wait for the loaded card (#3374).
+    const archive = page.getByRole('button', { name: 'Archive card' })
+    await expect(archive).not.toHaveAttribute('aria-disabled', 'true')
+    await archive.dispatchEvent('click')
   }],
   // Add child retitles itself `Add child to <board>` once the target board resolves, so match the prefix.
   ['Add child', /^Add child/, {

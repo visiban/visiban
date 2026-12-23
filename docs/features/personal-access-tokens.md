@@ -92,7 +92,7 @@ The MCP server refuses them: an agent credential has to be issued deliberately, 
 Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated (#1571):
 
 - Every REST response to one carries a `Deprecation: @1793404800` header and a `Link` to this section, and the server logs each token's use once an hour, by token and user id.
-- A site administrator can list the remaining ones, with their owners, in **Admin → People → Legacy tokens** (see the [admin panel guide](../administration/admin-panel.md#legacy-tokens-section)) or through [`GET /api/v1/admin/legacy-tokens/`](../api/admin.md#get-apiv1adminlegacy-tokens), and revoke one (from the tab, or) with [`DELETE /api/v1/admin/legacy-tokens/{id}/`](../api/admin.md#delete-apiv1adminlegacy-tokensid) if the owner cannot be reached. The revoke is recorded in the admin action log.
+- A site administrator can list the remaining ones, with their owners, in **Admin → People → Legacy tokens** (see the [admin panel guide](../administration/admin-panel.md#legacy-tokens-section)) or through [`GET /api/v1/admin/legacy-tokens/`](../api/admin-users.md#get-apiv1adminlegacy-tokens), and revoke one (from the tab, or) with [`DELETE /api/v1/admin/legacy-tokens/{id}/`](../api/admin-users.md#delete-apiv1adminlegacy-tokensid) if the owner cannot be reached. The revoke is recorded in the admin action log.
 - An operator can refuse them now by setting `PAT_REFUSE_LEGACY_TOKENS=true` (Helm: `backend.settings.patRefuseLegacyTokens`). A refused token gets `401 Unauthorized` on the REST API, the MCP server and an open WebSocket.
 
 The switch is off in 1.3. **It is planned to turn on by default in 1.4.0**; setting `PAT_REFUSE_LEGACY_TOKENS=false` will keep legacy tokens working until 2.0, when the option goes away. To check whether a token is affected, look for the "Legacy: full REST access" label in Settings > Access tokens.
@@ -181,4 +181,4 @@ Revoked tokens are deleted immediately. Requests using them get `401 Unauthorize
 
 ## Full API reference
 
-For endpoint paths, request/response shapes, and error codes, see [API Authentication](../api/authentication.md).
+For endpoint paths, request/response shapes, and error codes, see [API Authentication](../api/auth-tokens.md#personal-access-tokens).

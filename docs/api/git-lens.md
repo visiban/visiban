@@ -28,8 +28,8 @@ Four Git Lens surfaces are part of the frozen 1.x API contract and are **not** c
 |---|---|
 | `lens_connection.configured` and `lens_connection.removed` WebSocket events (board channel) | [WebSocket events](websockets.md#git-lens-events-since-12) |
 | The `LensConnection` object as carried in the `lens_connection.configured` payload | [LensConnection](#lensconnection) |
-| The `git_lens_enabled` field on the current user (`/auth/user/`) | [User profile](authentication.md#user-profile) |
-| The `git_lens_enabled` field on `GET /api/v1/auth/site-config/` (same value, public) | [Site configuration](authentication.md#get-apiv1authsite-config) |
+| The `git_lens_enabled` field on the current user (`/auth/user/`) | [User profile](auth-profile.md#user-profile) |
+| The `git_lens_enabled` field on `GET /api/v1/auth/site-config/` (same value, public) | [Site configuration](auth-registration.md#get-apiv1authsite-config) |
 
 **Yes, but:** everything else on this page (the REST endpoints, query parameters, and the issue grid response) remains experimental.
 
@@ -142,7 +142,7 @@ When `column_dim` is `"pipeline"` the board always renders exactly five fixed co
 Placement uses a first-match ladder in the order shown above (e.g. a closed issue with an open MR still lands in `done`). All five columns are always present in the `columns` array of the response, even when they contain no issues.
 
 !!! note
-    Branch and open-MR detection requires the connected repository to be on **github.com**, **gitlab.com**, or the self-managed GitLab named by `GIT_LENS_GITLAB_URL`. GitLab reads are anonymous unless the operator sets `GIT_LENS_GITLAB_TOKEN`, which is used for public projects only (see [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token)). The `has_branch`, `has_open_pr`, and `pipeline_evidence` fields are populated only when `column_dim=pipeline`; for all other column dimensions they are `false`, `false`, and `null` respectively.
+    Branch and open-MR detection requires the connected repository to be on **github.com**, **gitlab.com**, or the self-managed GitLab named by `GIT_LENS_GITLAB_URL`. GitLab reads are anonymous unless the operator sets `GIT_LENS_GITLAB_TOKEN`, which is used for public projects only (see [GitLab rate limits and the instance token](../features/issue-board-lens-operators.md#gitlab-rate-limits-and-the-instance-token)). The `has_branch`, `has_open_pr`, and `pipeline_evidence` fields are populated only when `column_dim=pipeline`; for all other column dimensions they are `false`, `false`, and `null` respectively.
 
 ---
 
@@ -609,13 +609,13 @@ hours, plus the static limits that bound them. This is operational telemetry, no
 counters are approximate, cache-backed, bucketed hourly, and retained for 24 hours — they are not
 attributed to individual users and reset if the cache is flushed or restarted.
 
-See [Monitoring outbound API usage](../features/issue-board-lens.md#monitoring-outbound-api-usage) for what each outcome
+See [Monitoring outbound API usage](../features/issue-board-lens-monitoring.md#monitoring-outbound-api-usage) for what each outcome
 means and how to interpret the report; this page only documents the response shape.
 
 **Permissions:** Site admin only. This route carries the same permission chain as every other
 `/api/v1/admin/` endpoint — `IsSiteAdmin`, plus the forced-password-change and
 forced-username-change gates, plus `TokenHasScope` — so a personal access token must also carry
-the `admin` scope (see [Scopes](authentication.md#scopes)).
+the `admin` scope (see [Scopes](auth-tokens.md#scopes)).
 
 **Query parameters:** None. The endpoint is read-only.
 

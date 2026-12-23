@@ -345,7 +345,7 @@ Two consequences worth knowing:
   payload for every reader, whatever their role. Board admins read them over
   REST only (`GET /api/v1/boards/{id}/full/` and the share action response;
   `share_token` on `/full/` is deprecated since 1.2, see
-  [Boards](boards.md#get-apiv1boardsidfull)).
+  [Boards](board-crud.md#get-apiv1boardsidfull)).
 - `board.star_changed`, `saved_filter.created` and `saved_filter.deleted` rows
   are returned only to the user named in their `user_id`, matching the
   WebSocket, which delivers those frames only to that user's own sessions (#1677). Other readers' pages simply do not contain them; a page
@@ -489,7 +489,7 @@ Pick a retention window longer than the longest outage a consumer should survive
 - On `410 cursor_expired`, keeps the `410`'s `next_cursor`, fetches `/full/`, and yields a `Resync` carrying the snapshot and that cursor. The stored cursor moves to it only after your handler returns for the `Resync`, then the feed resumes from it. An event written around the re-sync can arrive both in the snapshot and on the resumed feed, so apply events idempotently.
 - Passes redacted rows, unknown event types and unknown fields through untouched; it never raises on them.
 - Backs off on `429`, `5xx` and network errors (honoring `Retry-After`, capped), and polls on a configurable interval. Without a poll interval it returns once caught up.
-- Authenticates with a [scoped personal access token](authentication.md) only (`read` is enough: the clients issue only `GET`s).
+- Authenticates with a [scoped personal access token](auth-tokens.md#scopes) only (`read` is enough: the clients issue only `GET`s).
 
     It sends requests only to the host in the base URL you configured: a `resync_url` is reduced to its path and redirects are never followed. It refuses plain `http://` to a non-loopback host unless you opt in.
 

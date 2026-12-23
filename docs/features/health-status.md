@@ -224,13 +224,13 @@ Boards and groups carry these fields:
 
 - **`health_status_source`:** `changed_by` and `note` are filled only on a single-board read for a caller with full access to that group, and are `null` in lists, the dashboard, `board.updated` events, MCP and exports; 1.3+.
 
-Boards and groups also have `POST .../health-status/` / `GET .../health-history/` endpoints for setting, confirming and reading the history. Values are `on_track`, `at_risk` and `off_track`. See the [Boards API](../api/boards.md#get-apiv1boardsid) and the [Groups API](../api/group-move-history.md#post-apiv1groupsidhealth-status).
+Boards and groups also have `POST .../health-status/` / `GET .../health-history/` endpoints for setting, confirming and reading the history. Values are `on_track`, `at_risk` and `off_track`. See the [Boards API](../api/board-health-events.md#post-apiv1boardsidhealth-status) and the [Groups API](../api/group-move-history.md#post-apiv1groupsidhealth-status).
 
-Swimlanes carry `health_status` (the lane's pin: its manual status, or `null`). Board admins write it with `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`; see the [Swimlanes API](../api/boards.md#swimlanes).
+Swimlanes carry `health_status` (the lane's pin: its manual status, or `null`). Board admins write it with `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`; see the [Swimlanes API](../api/board-swimlanes.md#swimlanes).
 
 From 1.3:
 
 - Swimlanes also carry the read-only `effective_health_status` (the pin, else the calculated value), `health_status_origin` (`manual`, `computed` or `null`), `computed_health_status`, `health_computed_at` and `health_computed_counts`.
 - Boards add `health_auto_enabled` and `health_off_track_cards` (writable), the same computed fields, and `health_status_origin` (`manual`, `computed`, `inherited` or `null`).
 
-`POST /api/v1/boards/{id}/health-recompute/` runs the calculation now; see the [Boards API](../api/boards.md).
+`POST /api/v1/boards/{id}/health-recompute/` runs the calculation now; see the [Boards API](../api/board-health-events.md#post-apiv1boardsidhealth-recompute).

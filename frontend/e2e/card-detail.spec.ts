@@ -832,6 +832,8 @@ test.describe('card detail sheet — section chips (#2905)', () => {
     await page.getByText(CARD.title).first().click()
     const dialog = page.getByRole('dialog')
     const chips = dialog.getByRole('toolbar', { name: 'Jump to section' })
+    // The card sheet is a lazy chunk (#3374): wait for it before the instant count() checks below.
+    await expect(dialog).toBeVisible()
     // #3175: About opens alone; open the rest so the card is taller than the body and the chips show.
     for (const key of ['progress', 'links', 'connected']) {
       const toggle = dialog.getByTestId(`card-section-toggle-${key}`)

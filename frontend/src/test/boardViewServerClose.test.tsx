@@ -5,7 +5,7 @@
  * (#1968): a socket that opens long after `/full/` returned re-reads once.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, act } from '@testing-library/react'
+import { render, act, waitFor } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -269,6 +269,7 @@ describe('BoardView with the real board socket (#2041)', () => {
     render(<BoardView />)
     await act(async () => {})
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     act(() => { sockets[0].onclose?.({ code: 1000 }) })
     expect(ctx.silentReload).not.toHaveBeenCalled()
@@ -280,6 +281,7 @@ describe('BoardView with the real board socket (#2041)', () => {
     render(<BoardView />)
     await act(async () => {})
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     act(() => { sockets[0].onclose?.({ code: 4003 }) })
     expect(ctx.silentReload).not.toHaveBeenCalled()

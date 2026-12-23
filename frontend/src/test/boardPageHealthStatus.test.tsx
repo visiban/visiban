@@ -160,7 +160,7 @@ describe('BoardPage rename focus return (#2473)', () => {
   ])('focus goes to the board name (the switcher trigger) after a rename is %s', async (_label, key) => {
     const user = userEvent.setup()
     renderBoardPage()
-    await user.click(within(screen.getByTestId('board-view')).getByRole('button', { name: 'Rename board' }))
+    await user.click(within(await screen.findByTestId('board-view')).getByRole('button', { name: 'Rename board' }))
     const input = await screen.findByRole('textbox', { name: 'Board name' })
     expect(input).toHaveFocus()
     await user.type(input, ' renamed')

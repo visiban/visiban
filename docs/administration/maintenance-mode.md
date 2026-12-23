@@ -6,7 +6,7 @@ Turn on maintenance mode to put a Visiban instance into **read-only mode** for t
 
 **Why it matters:** an operator can stop concurrent writes without stopping the instance.
 
-**Go deeper:** for the API shape, see [Maintenance mode](../api/admin.md#maintenance-mode) in the API reference.
+**Go deeper:** for the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
 
 ## When to use it
 
@@ -59,7 +59,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 - **Only the start is automatic.** Changes stay paused until an admin turns maintenance off. The expected end never ends anything, so a job that overruns is not cut short.
 - **Turning maintenance mode off cancels the window**, whether it is active or still to come. The panel asks you to confirm when a window exists.
 - **During a window the toggle reads On**, although nobody switched it. The effect is the same as turning it on by hand: the same notice, the same `503`, the same exemptions.
-- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/authentication.md#get-apiv1authsite-config) as the notice.
+- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/auth-registration.md#get-apiv1authsite-config) as the notice.
 
 **How it works:** no scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
 
@@ -121,7 +121,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 
 Every flip of the toggle is recorded, so an incident retrospective can answer "who put us into maintenance, and when did it end?" Each entry records the actor, the time, whether it went on or off, and the notice in force.
 
-Read it from [`GET /api/v1/admin/action-log/`](../api/admin.md#action-log):
+Read it from [`GET /api/v1/admin/action-log/`](../api/admin-action-log.md#action-log):
 
 ```bash
 curl -s https://visiban.example.com/api/v1/admin/action-log/?action=maintenance_mode.enabled \
@@ -200,9 +200,9 @@ The [Django admin](django-admin.md) is a second break-glass route: `Site setting
 
 - [Admin Panel](admin-panel.md#maintenance-mode) — the General section this control lives on, and the
   other instance-wide toggles alongside it
-- [Maintenance mode](../api/admin.md#maintenance-mode) — the API reference: request/response
+- [Maintenance mode](../api/admin-settings.md#maintenance-mode) — the API reference: request/response
   shapes, the `503` error body, and MCP behavior
-- [Action log](../api/admin.md#action-log) — the audit trail of who changed which
+- [Action log](../api/admin-action-log.md#action-log) — the audit trail of who changed which
   instance-wide setting, and when
 - [Zero-Downtime Upgrade Playbook](zero-downtime-upgrade.md#3-when-this-playbook-doesnt-apply) — when maintenance mode is the right tool versus scaling to zero
 - [Upgrading Visiban](upgrade.md#standard-upgrade-steps) — the Docker Compose upgrade sequence maintenance mode is designed to wrap

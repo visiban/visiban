@@ -75,7 +75,7 @@ What does not change: the card is still blocked, so the **Blocked** filter, the 
 
 "Today" follows the instance's time zone (`INSTANCE_TIMEZONE`), like due dates. Automatic health is refreshed nightly, so it can lag a new or passed date by a day. Three figures ignore the date on purpose, because they measure time rather than ask someone to act: the Analytics heatmap colors, time in column, and the MCP `aging_cards` tool.
 
-Over the API, send `until` on `POST .../cards/{id}/block/` or use [`PUT .../cards/{id}/block/until/`](../api/cards.md#waiting-until-since-13). A JSON export carries the date.
+Over the API, send `until` on `POST .../cards/{id}/block/` or use [`PUT .../cards/{id}/block/until/`](../api/card-moves.md#waiting-until-since-13). A JSON export carries the date.
 
 ## On the board
 
@@ -130,7 +130,7 @@ To switch over, filter the board on the old field value, block each of those car
 | Member | Yes | Cards they created; any card with the moderator entitlement |
 | Collaborator, viewer | Yes | No |
 
-The same rules apply over the [API](../api/cards.md#block-and-unblock-since-13) and the [MCP server](mcp-server.md) (`block_card`, `unblock_card`). The shared demo does not offer blocking.
+The same rules apply over the [API](../api/card-moves.md#block-and-unblock-since-13) and the [MCP server](mcp-server.md) (`block_card`, `unblock_card`). The shared demo does not offer blocking.
 
 ---
 

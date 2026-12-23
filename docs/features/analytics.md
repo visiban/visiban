@@ -483,7 +483,7 @@ Under **Why is it stuck?**, next to the block reasons, one list shows each card 
 
 Which cards are held back or counted differently:
 
-- A card [waiting until a date](blocked-cards.md#waiting-until) is left out until that date, unless an active blocking relation blocks it. The heatmap colors and time in column still include a waiting card.
+- A card [waiting until a date](blocked-cards.md#waiting-until) is left out until that date, unless an active blocking relation blocks it. <span class="vb-version" title="Added in 1.3">1.3+</span> When any are left out, a neutral line under the list says how many, for example "3 waiting cards not shown" (the API's `waiting_excluded`); nothing shows when none are. The heatmap colors and time in column still include a waiting card.
 - A card with no movement history, such as an imported one, counts days without movement from when it was created.
 - A [planned child](child-cards.md#planned-children) is never listed as stalled while it is planned, and once released it counts days without movement from its release if that is later than its last move, the same rule as the Stale flag on the board. It can still be listed as blocked.
 
