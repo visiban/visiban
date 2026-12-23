@@ -5059,10 +5059,13 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
         # Last, so the budget locks are held only from here to COMMIT and
         # every file write and row insert above runs without them (#3355).
         # The board was created in this transaction, so its stored rows are
-        # the incoming bytes and are not read back. A refusal rolls the
+        # the incoming bytes and are not read back. Charged per row, as every
+        # later budget sum counts them: ``stored_bytes`` counts a file shared
+        # by many cards once (#3464). A refusal rolls the
         # import back and ``_import_archive`` removes the written files.
         from ..services.storage_budget import storage_budget_refusal
-        refusal = storage_budget_refusal(board.pk, stored_bytes, board_is_new=True)
+        attached_bytes = sum(row.size for _, _, row in attachment_rows)
+        refusal = storage_budget_refusal(board.pk, attached_bytes, board_is_new=True)
         if refusal is not None:
             raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
 
