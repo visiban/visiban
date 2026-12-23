@@ -91,7 +91,7 @@ In the API:
 
 An export over a limit is refused, so every file you get can be imported. A group export or import counts once toward your hourly board export or import limit.
 
-**Import** recognizes both kinds of file. In the API each has its own endpoint, and each refuses the other's file with a message. For the file format and error codes, see [the groups API](../api/groups.md#group-export).
+**Import** recognizes both kinds of file. In the API each has its own endpoint, and each refuses the other's file with a message. For the file format and error codes, see [the groups API](../api/group-export-import.md#group-export).
 
 #### Computed values in a JSON export
 

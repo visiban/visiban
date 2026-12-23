@@ -37,7 +37,18 @@ docs/api/
 ├── card-content.md     — comments, attachments, links, checklists
 ├── card-relations.md   — relations, parent and children, card extensions
 ├── card-stages.md      — gated stages, gate transitions, force overrides
-├── groups.md           — groups CRUD, membership, subgroups, invite-links, board-defaults
+├── groups.md           — index of the group-*.md pages
+├── group-crud.md       — group CRUD, subgroups, favorites, board defaults, shared labels
+├── group-move-history.md — move, health status, history and undo
+├── group-export-import.md — group export and import
+├── group-members.md    — members, ownership transfer
+├── group-boards.md     — boards and descendant boards in a group
+├── group-invites.md    — invite links, join
+├── mcp.md              — MCP setup, auth, rate limits, error-code table (read by backend/mcp_server/tests/test_error_codes.py)
+├── mcp-card-tools.md   — MCP board and card tools
+├── mcp-flow-tools.md   — MCP flow metrics and computed values tools
+├── mcp-errors.md       — MCP error result envelope, notes on codes
+├── mcp-resources.md    — MCP board:// and card:// resources
 ├── notifications.md    — notification list, mark-read, unread-count
 ├── websockets.md       — WS event reference (board channel, group channel, payload shapes)
 └── health.md           — liveness, readiness probes

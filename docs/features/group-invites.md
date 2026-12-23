@@ -8,7 +8,7 @@ Group admins create a link, or email one, and whoever uses it joins the group wi
 
 **The big picture:** a group holds up to **5 active shareable links**. Emailed invites are counted separately.
 
-**Go deeper:** [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/groups.md#invite-links) covers the endpoints.
+**Go deeper:** [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/group-invites.md#invite-links) covers the endpoints.
 
 ## Create a link
 
@@ -86,7 +86,7 @@ Visiban creates a **single-use** link for that person and emails it from the ins
 !!! note
     Following an emailed link does **not** verify the address. A new account follows the instance's normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, it joins the group when the invited address is verified, not at sign-up; see [Site Admins](../administration/site-admins.md).
 
-**API:** `POST /api/v1/groups/{id}/invite-links/send/` answers `202` (`{"detail": "Invite sent", "sent_to": ...}`), `502` with a sanitized error `code` if the mail server rejects the message, and `403` with `code: "invite_email_disabled"` when the feature is off. `GET /api/v1/groups/{id}/invite-links/` lists them with `delivery: "email"`. See [Send an emailed invite](../api/groups.md#post-apiv1groupsidinvite-linkssend).
+**API:** `POST /api/v1/groups/{id}/invite-links/send/` answers `202` (`{"detail": "Invite sent", "sent_to": ...}`), `502` with a sanitized error `code` if the mail server rejects the message, and `403` with `code: "invite_email_disabled"` when the feature is off. `GET /api/v1/groups/{id}/invite-links/` lists them with `delivery: "email"`. See [Send an emailed invite](../api/group-invites.md#post-apiv1groupsidinvite-linkssend).
 
 ## New users on invite-only instances
 
