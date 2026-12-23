@@ -17,7 +17,21 @@ The `ws-event-reachability` CI job reconciles all three and fails when a name is
 
 ## Naming rule
 
-Name an event `<subject>.<past-tense verb>`: the subject is snake_case (`invite_link`, `custom_field`), a nested subject adds a dot segment (`group.label.created`), and the verb says what already happened (`created`, `updated`, `deleted`, `revoked`, `removed`). `member.removed` and `invite_link.revoked` follow it. Two kinds of name do not: `board.star_changed` and `group.star_changed` use a compound verb segment (`star_changed`) rather than a single past-tense verb, and `ping` is a bare keepalive. Don't copy these into new names, and don't rename them (a rename is a breaking change). `maintenance_mode.enabled` is not a WebSocket event at all: it is an admin audit-log action name that happens to share the `<subject>.<verb>` shape.
+Name an event `<subject>.<past-tense verb>`: the subject is snake_case
+(`invite_link`, `custom_field`), a nested subject adds a dot segment
+(`group.label.created`), and the verb says what already happened (`created`,
+`updated`, `deleted`, `revoked`, `removed`).
+
+`member.removed` and `invite_link.revoked` follow it. Two kinds of name do not:
+`board.star_changed` and `group.star_changed` use a compound verb segment
+(`star_changed`) rather than a single past-tense verb, and `ping` is a bare
+keepalive.
+
+Don't copy these into new names, and don't rename them (a rename is a breaking
+change).
+
+`maintenance_mode.enabled` is not a WebSocket event at all: it is an admin
+audit-log action name that happens to share the `<subject>.<verb>` shape.
 
 ## Adding an event
 
@@ -92,8 +106,37 @@ Every publish is best-effort (#1462). A lost *data* frame is recoverable, becaus
 
 - `BoardConsumer` and `GroupConsumer` also re-check access before they forward any frame (`_access_close_code`, cached per socket for `ACCESS_RECHECK_SECONDS` plus up to `ACCESS_RECHECK_JITTER_SECONDS` of jitter, so about 7 s at most).
 - They use the same predicate as `connect()`, and they close with `4003` when access is gone (#1477).
-- A check that raises fails closed too: the frame is dropped and the socket closes with `4503` (`CLOSE_ACCESS_CHECK_FAILED`), which clients reconnect on. It was `1011` until #2142: Daphne passes a server close through autobahn, which accepts only `1000` and `3000`-`4999`, so `close(code=1011)` raised in the consumer, Daphne sent its own `1011` and logged an ERROR, and `disconnect()` never ran. Clients keep treating `1011` as retryable, since Daphne still sends it on an unexpected error. Any code a consumer sends after accept must be `1000` or `3000`-`4999`; `boards/tests/test_ws_frame_path_close.py` checks every `close(code=...)` call in the `boards` and `groups` consumers, and enterprise consumers must keep to the same rule. With database-backed sessions (the default), `4003` therefore means a definitive denial (#2003).
-- **Cache-only sessions** (since 1.3, #2014): the re-check reads the session straight from the cache, so a cache outage on an open socket also closes with `4503`, not `4003`. Since #2086 the handshake is covered too: a cache-only session outage at a cookie handshake, and any cache or database failure while a ticket is redeemed, refuse the handshake with `1011` rather than `4001`. Since #2144 the other handshake-time outages (the `cached_db` engine during a cache outage, a database outage during the session lookup or a consumer's connect-time membership lookup) are refused with `1011` too, by `HandshakeOutageMiddleware` outside `AuthMiddlewareStack`. The bundled server (Daphne) delivers these pre-accept `1011` refusals as HTTP `403`, so that code doesn't reach browsers; the consumers' `4001`/`4003` refusals accept first so their code does (`refuse_handshake`, #2145).
+- A check that raises fails closed too: the frame is dropped and the socket
+  closes with `4503` (`CLOSE_ACCESS_CHECK_FAILED`), which clients reconnect on.
+
+    It was `1011` until #2142: Daphne passes a server close through autobahn,
+    which accepts only `1000` and `3000`-`4999`, so `close(code=1011)` raised in
+    the consumer, Daphne sent its own `1011` and logged an ERROR, and
+    `disconnect()` never ran. Clients keep treating `1011` as retryable, since
+    Daphne still sends it on an unexpected error.
+
+    Any code a consumer sends after accept must be `1000` or `3000`-`4999`;
+    `boards/tests/test_ws_frame_path_close.py` checks every `close(code=...)`
+    call in the `boards` and `groups` consumers, and enterprise consumers must
+    keep to the same rule. With database-backed sessions (the default), `4003`
+    therefore means a definitive denial (#2003).
+- **Cache-only sessions** (since 1.3, #2014): the re-check reads the session
+  straight from the cache, so a cache outage on an open socket also closes with
+  `4503`, not `4003`.
+
+    Since #2086 the handshake is covered too: a cache-only session outage at a
+    cookie handshake, and any cache or database failure while a ticket is
+    redeemed, refuse the handshake with `1011` rather than `4001`.
+
+    Since #2144 the other handshake-time outages (the `cached_db` engine during
+    a cache outage, a database outage during the session lookup or a consumer's
+    connect-time membership lookup) are refused with `1011` too, by
+    `HandshakeOutageMiddleware` outside `AuthMiddlewareStack`.
+
+    The bundled server (Daphne) delivers these pre-accept `1011` refusals as
+    HTTP `403`, so that code doesn't reach browsers; the consumers'
+    `4001`/`4003` refusals accept first so their code does (`refuse_handshake`,
+    #2145).
 
 See [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction).
 
@@ -101,7 +144,14 @@ See [Access re-check and eviction](../api/websockets.md#access-re-check-and-evic
 
 ## What the gate does not cover
 
-- **`CARD_MUTATION_HOOKS`** (`backend/boards/hooks.py`) is a *separate* frozen contract for enterprise add-ons, not the WebSocket surface. The two agree on five card event names and deliberately diverge on one: unarchiving a card broadcasts `card.unarchived` over the socket but fires the hook event `card.restored`. Both strings are frozen independently; neither may be "corrected" to match the other. The mapping table in `hooks.py` is the only place that correspondence is written down.
+- **`CARD_MUTATION_HOOKS`** (`backend/boards/hooks.py`) is a *separate* frozen
+  contract for enterprise add-ons, not the WebSocket surface.
+
+    The two agree on five card event names and deliberately diverge on one:
+    unarchiving a card broadcasts `card.unarchived` over the socket but fires
+    the hook event `card.restored`. Both strings are frozen independently;
+    neither may be "corrected" to match the other. The mapping table in
+    `hooks.py` is the only place that correspondence is written down.
     - Hook handlers run after commit. A raising handler is logged and swallowed and can't veto or roll back the write.
     - `card.deleted` hooks fire only from `services.cards.delete_card`. Admin card deletes and container cascades fire no hook; consume the [change feed](../api/events.md) to observe them (see [Deleting a container deletes its cards](../api/websockets.md#deleting-a-container-deletes-its-cards)).
 - **Payload shapes.** The gate checks only names. A docs row whose `data` column lies about the payload still passes, so keep the row honest when you change a serializer.

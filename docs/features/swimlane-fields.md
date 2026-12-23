@@ -51,7 +51,9 @@ Each field's **Show** control has three options:
 
 A full tier is disabled on other rows. The tab also has tier counters, **Find a field** and a band **Preview**. Dragging sets the order within a tier.
 
-*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them. When the Details fields would not fit the details limit, it grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. It is never lowered. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
+*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them.
+
+When the Details fields would not fit the details limit, it grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. It is never lowered. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
 
 <a id="band-fit"></a>
 
@@ -93,7 +95,9 @@ A number or date swimlane field takes the same [thresholds](custom-fields.md#thr
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-The band shows names before values (`AD Diane Foster`). A board admin can turn off **Show field names on row chips** in **Board Settings → Swimlane fields**, for everyone, live. The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and for screen readers. **Checkbox fields always show their name**, and card chips are unaffected.
+The band shows names before values (`AD Diane Foster`). A board admin can turn off **Show field names on row chips** in **Board Settings → Swimlane fields**, for everyone, live.
+
+The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and for screen readers. **Checkbox fields always show their name**, and card chips are unaffected.
 
 !!! tip
     Hidden names suit values that are recognizable on their own, such as a person or region. If two fields can hold similar values, keep names on: touch and screenshot viewers can't hover.
@@ -123,7 +127,9 @@ Board admins create, rename, reorder and delete up to **10** sets (also via **Ma
 | **Fields** | The card fields in the set |
 
 - **Fields:** choose them in **+ Add field**, then **Done**. A field is in at most one set, so adding it moves it.
-- **Ordering:** drag sets or fields (arrow buttons on a phone). Set order saves at once. Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**. That tab also shows each field's set.
+- **Ordering:** drag sets or fields (arrow buttons on a phone).
+    - Set order saves at once.
+    - Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**. That tab also shows each field's set.
 - **Unsaved changes:** leaving the section or closing Board settings asks before discarding them.
 - **Deleting a set** moves its fields to **Other fields**; no value is deleted.
 

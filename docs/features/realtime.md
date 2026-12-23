@@ -105,6 +105,8 @@ The web app re-fetches the board. Other consumers (a second front end, a sync jo
 
 ## Optimistic concurrency control
 
-Two people moving or editing the same card can't silently overwrite each other. Every card has a `version` number, and the web app sends it with a move. If someone else changed the card first, the server answers `409 Conflict` (`version_conflict`) and your board refreshes. API clients that omit `version` skip the check.
+Two people moving or editing the same card can't silently overwrite each other. Every card has a `version` number, and the web app sends it with a move.
+
+If someone else changed the card first, the server answers `409 Conflict` (`version_conflict`) and your board refreshes. API clients that omit `version` skip the check.
 
 The app also ignores a late, older copy of a card, and a failed move puts back only that card's location. [Concurrent edits](../architecture/overview.md#concurrent-edits) describes what increments `version`, how refreshes merge with live changes, and the cases that can still briefly revert.

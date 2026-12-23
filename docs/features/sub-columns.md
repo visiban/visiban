@@ -10,26 +10,59 @@ Split a column into ordered sub-columns, or require parallel checks with tracks.
 
 <a id="sub-columns-and-tracks"></a>
 
-A column can be split into ordered **sub-columns**, and it can show **tracks**: checks that can finish in any order. If the order of the checks matters, use sub-columns. If it doesn't, use tracks. Both apply to every card in the column; for one card's own to-dos, use its checklist. [Breaking work down: which tool?](breaking-work-down.md) compares all five options.
+A column can be split into ordered **sub-columns**, and it can show **tracks**: checks that can finish in any order. If the order of the checks matters, use sub-columns. If it doesn't, use tracks.
 
-**Sub-columns.** A stage has no sub-columns or 2 to 4 of them. On the board it takes one column's width per sub-column, with one drop area per sub-column and a dashed line between them. An empty sub-column in a populated stage shows its own name, and the sub-column under a dragged card shows its name too. The column header adds one row with a cell per sub-column, lined up with those dashed lines: the name in bold on one line (a long name is cut short; hover it to read it in full) above its count (screen readers hear "Doing: 5 working"). Working sub-columns show the bare count, and the last shows "N waiting". One WIP limit covers the whole stage. To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
+Both apply to every card in the column; for one card's own to-dos, use its checklist. [Breaking work down: which tool?](breaking-work-down.md) compares all five options.
+
+**Sub-columns.** A stage has no sub-columns or 2 to 4 of them. On the board it takes one column's width per sub-column, with one drop area per sub-column and a dashed line between them.
+
+- An empty sub-column in a populated stage shows its own name, and the sub-column under a dragged card shows its name too.
+- The column header adds one row with a cell per sub-column, lined up with those dashed lines: the name in bold on one line (a long name is cut short; hover it to read it in full) above its count (screen readers hear "Doing: 5 working"). Working sub-columns show the bare count, and the last shows "N waiting".
+- One WIP limit covers the whole stage.
+- To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
 
 - A card that enters a stage starts in its first sub-column, unless you drop it on a later one.
-- A card can leave a stage before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details), you get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early"). When you moved one card and it left early, the warning has a **Move back** button that returns it to the column, swimlane, position and sub-column it came from. If the card has since changed column, swimlane or sub-column, it stays where it is, and the usual limits and entry requirements still apply to the move back. The history keeps both moves.
+- A card can leave a stage before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details), you get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early").
+
+    When you moved one card and it left early, the warning has a **Move back** button that returns it to the column, swimlane, position and sub-column it came from. If the card has since changed column, swimlane or sub-column, it stays where it is, and the usual limits and entry requirements still apply to the move back. The history keeps both moves.
 - **Move to…** in the card menu and the bulk toolbar, and **Move** in the card's details, list every sub-column of a gated stage. Picking a plain column, or moving a card some other way without picking a sub-column, places it in the stage's first sub-column.
 - **View → Show sub-columns** turns the split view off on your browser. Each gated stage then shows at normal width, and each card shows a progress bar for its sub-column. The checkbox only appears on a board that has a gated stage.
-- At phone width, a gated stage adds a row of sub-column buttons under the column picker, each with its card count. A stage opens on its first sub-column that has a card to show (with a filter on, one that matches), or on the first sub-column when none has one. An empty sub-column says "Empty in" and its name, for example "Empty in Doing". Adding a card there shows the first sub-column, where the new card starts. With **Show sub-columns** off, the buttons are gone and the stage lists all its cards.
+- At phone width, a gated stage adds a row of sub-column buttons under the column picker, each with its card count.
+
+    A stage opens on its first sub-column that has a card to show (with a filter on, one that matches), or on the first sub-column when none has one.
+
+    An empty sub-column says "Empty in" and its name, for example "Empty in Doing". Adding a card there shows the first sub-column, where the new card starts. With **Show sub-columns** off, the buttons are gone and the stage lists all its cards.
 - The card peek's **Move** lists every sub-column of a gated stage ("Discovery: Ready"), so you can move a card to another sub-column from there too. On a phone, **Move earlier** and **Move later** step within the card's own sub-column.
 
-**Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable. The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done"). A track's value is set like any other custom field, in the **Custom fields** section of the card detail panel. A chip is not a control you can tick: its tooltip and a line that screen readers read before the chips say "set in the card's Custom fields". Two visible lines say the same: "Set in the card's Custom fields." under the tracks in the card peek, and "Tracks show as chips on the card." at the top of **Custom fields** in the card detail. Tracks don't appear in the peek's field list. A board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](custom-fields.md#dimension-fields-13).
+**Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable.
 
-<a id="stage-settings"></a>**Stage settings.** Board admins open them from the column menu: **Column settings…**, then the **Stage** section. On a phone, the **Column actions** menu has a **Stage settings** button. The section opens with one line defining the term: "A stage is a column. This section holds its sub-columns and tracks." Each section's helper line says it applies to every card in the column; the tracks line adds "For one card's to-dos, use its checklist."
+- The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done").
+- A track's value is set like any other custom field, in the **Custom fields** section of the card detail panel. A chip is not a control you can tick: its tooltip and a line that screen readers read before the chips say "set in the card's Custom fields".
+- Two visible lines say the same: "Set in the card's Custom fields." under the tracks in the card peek, and "Tracks show as chips on the card." at the top of **Custom fields** in the card detail.
+- Tracks don't appear in the peek's field list.
+- A board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](custom-fields.md#dimension-fields-13).
 
-- **Sub-columns, in order:** rename, add (up to 4), remove or reorder them. Use the ↑ and ↓ buttons beside a sub-column to move it. Its cards move with it and stay in that sub-column, and the move is not recorded as a card passing or reopening a step. Removing a sub-column moves its cards back to the sub-column before it. Reorder and remove in separate saves: a save that does both is refused, and the arrow buttons are unavailable while a removal is waiting to be saved.
-- **Tracks, any order:** **Add track** creates a dropdown field with the choices "Done" and "Not applicable". You can also add a track field that already exists, such as one you [made a dimension in Card fields](custom-fields.md#make-a-field-a-dimension). Edit a track's name in place to rename it: this renames its field everywhere it is used, and every card's value and swimlane exception for it stay. A track name can't be empty or match another track or field on the board. Removing a track only takes it off this stage; the field and its values stay. If no other stage tracks the field, its swimlane exceptions are removed too (*since 1.3*), so an [entry requirement](entry-requirements.md) that needs it done applies to those swimlanes again. When that would make a Block or Hard requirement start to apply, the tab warns before you save, naming the swimlanes and the stages whose requirements apply.
+<a id="stage-settings"></a>**Stage settings.** Board admins open them from the column menu: **Column settings…**, then the **Stage** section. On a phone, the **Column actions** menu has a **Stage settings** button.
+
+The section opens with one line defining the term: "A stage is a column. This section holds its sub-columns and tracks." Each section's helper line says it applies to every card in the column; the tracks line adds "For one card's to-dos, use its checklist."
+
+- **Sub-columns, in order:** rename, add (up to 4), remove or reorder them.
+
+    Use the ↑ and ↓ buttons beside a sub-column to move it. Its cards move with it and stay in that sub-column, and the move is not recorded as a card passing or reopening a step.
+
+    Removing a sub-column moves its cards back to the sub-column before it. Reorder and remove in separate saves: a save that does both is refused, and the arrow buttons are unavailable while a removal is waiting to be saved.
+- **Tracks, any order:** **Add track** creates a dropdown field with the choices "Done" and "Not applicable".
+    - You can also add a track field that already exists, such as one you [made a dimension in Card fields](custom-fields.md#make-a-field-a-dimension).
+    - Edit a track's name in place to rename it: this renames its field everywhere it is used, and every card's value and swimlane exception for it stay. A track name can't be empty or match another track or field on the board.
+    - Removing a track only takes it off this stage; the field and its values stay.
+    - If no other stage tracks the field, its swimlane exceptions are removed too (*since 1.3*), so an [entry requirement](entry-requirements.md) that needs it done applies to those swimlanes again. When that would make a Block or Hard requirement start to apply, the tab warns before you save, naming the swimlanes and the stages whose requirements apply.
 - **Swimlane exceptions:** mark a track not applicable for every card in a swimlane, for example "APAC: Business is not applicable". The card's own value is kept. On the card, such a track reads "not applicable for this swimlane".
 - Before you save, the tab lists what happens to cards in a sub-column you removed, for example "3 cards will move from Review back to Doing." The count comes from the server and includes archived cards, which move too ("3 cards (1 archived) will move…").
-- The dialog's one **Save** saves the stage together with every other section, all or nothing: new tracks, renamed tracks, sub-columns, swimlane exceptions and the column's other settings either all save or none do. Before you save, the summary counts active and archived cards apart ("2 cards and 1 archived card will move from Ready back to Doing"), and the button says how many cards it moves (**Save and move 3 cards**). After saving, the dialog stays open and the footer reads, for example, "Saved · 2 cards and 1 archived card moved to Doing". Only cards that changed sub-column are counted: reordering sub-columns keeps every card in its own sub-column, so a reorder alone reads "Saved". Anything you change in another section while the save is in progress is kept, and still counts as unsaved.
+- The dialog's one **Save** saves the stage together with every other section, all or nothing: new tracks, renamed tracks, sub-columns, swimlane exceptions and the column's other settings either all save or none do.
+    - Before you save, the summary counts active and archived cards apart ("2 cards and 1 archived card will move from Ready back to Doing"), and the button says how many cards it moves (**Save and move 3 cards**).
+    - After saving, the dialog stays open and the footer reads, for example, "Saved · 2 cards and 1 archived card moved to Doing".
+    - Only cards that changed sub-column are counted: reordering sub-columns keeps every card in its own sub-column, so a reorder alone reads "Saved".
+    - Anything you change in another section while the save is in progress is kept, and still counts as unsaved.
 - If the save fails, the footer says "Nothing was saved", each section you edited is marked **Not saved**, and your edits are kept so you can try again. If someone else changed the same setting while you were editing, the footer says "Nothing was saved: someone else changed the same setting", names their value and yours, and the button becomes **Save again**, which replaces their value with yours. This covers swimlane exceptions too: a save never silently undoes an exception another admin added or removed.
 - If the board's swimlanes can't be loaded, the Stage section says so and can't be edited.
 
@@ -53,8 +86,12 @@ The first time you open a board that has sub-columns, tracks or entry requiremen
 - *Build has tracks: Design and Legal. Each one shows on the card as open or done.*
 - <span class="vb-version" title="Changed in 1.3">1.3+</span> *Review asks for Design link before a card can enter. If one is missing, you'll see it when you pick the card up.*
 
-Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not. The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
+Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not.
 
-Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismissing is stored on your account, so the tip stays gone on every board and every device. Using the concept retires its tip too: moving a card between a stage's steps (sub-columns), setting a track on a card (tracks), or moving a card into a column that has entry requirements (entry requirements). In the public demo a dismissal lasts until the page reloads.
+The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
+
+Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismissing is stored on your account, so the tip stays gone on every board and every device.
+
+Using the concept retires its tip too: moving a card between a stage's steps (sub-columns), setting a track on a card (tracks), or moving a card into a column that has entry requirements (entry requirements). In the public demo a dismissal lasts until the page reloads.
 
 In **Column details** (the read-only view members and collaborators get), the **Stage** section is listed only for a column that has sub-columns or tracks; board admins always see it.

@@ -11,7 +11,11 @@ Edit `backend/requirements.txt`, run `scripts/lock-backend-requirements.sh`, and
 |---|---|
 | `backend/requirements.txt` | Human-edited source: direct dependencies plus security floors and pins. Edit this one. |
 | `backend/requirements-build.in` / `.lock` | Build backend (`setuptools`) for the one sdist-only dependency; see below. |
-| `backend/requirements.lock` | Generated. Every direct and transitive package pinned with `sha256` hashes for all platforms (including linux x86_64 and aarch64). Never edit by hand. |
+| `backend/requirements.lock` | Generated, with every direct and transitive package pinned by hash |
+
+**Yes, but:**
+
+- **`backend/requirements.lock`:** the pins carry `sha256` hashes for all platforms (including linux x86_64 and aarch64). Never edit it by hand.
 
 Both `backend/Dockerfile` and `backend/Dockerfile.prod` install with
 `--only-binary :all: --require-hashes`. That satisfies SonarCloud `docker:S8541` / `docker:S8544` (#1378).
@@ -38,7 +42,9 @@ git add backend/requirements.txt backend/requirements.lock backend/requirements-
 What is and isn't verified:
 
 - Verified: every wheel and the `dj-rest-auth` sdist against their `sha256` in `requirements.lock`.
-- Verified: the build backend. `backend/requirements-build.lock` hash-pins `setuptools`. The builder installs it with `--only-binary :all: --require-hashes`, then builds with `--no-build-isolation`, so pip fetches no unpinned build requirement. The package's `setup.py` does run, in the builder stage only.
+- Verified: the build backend. `backend/requirements-build.lock` hash-pins `setuptools`.
+
+    The builder installs it with `--only-binary :all: --require-hashes`, then builds with `--no-build-isolation`, so pip fetches no unpinned build requirement. The package's `setup.py` does run, in the builder stage only.
 - Not verifiable: the hash of the locally built `dj-rest-auth` wheel. The runtime stage installs `/wheels/*.whl` with `--no-index --no-deps`; the other wheels in it were hash-checked in the builder. Both Dockerfiles use a builder/runtime split, so `setuptools` and the build toolchain never ship in the images.
 - CI installs uv from `scripts/uv-requirements.txt` with `--require-hashes`.
 
@@ -59,8 +65,15 @@ All of this is removable once the base image ships pip 26.2.2 or newer. Each loc
 ## CI test jobs
 
 - **Test jobs** `pip install -r backend/requirements.txt`. They don't build images, so by design they track the latest compatible releases and catch upstream breakage early. Only the shipped images install from the lock.
-- **Installer (#2496):** the backend test and tooling jobs install those same files with `uv pip install --system -r <file>` (the `.uv-install` template in `.gitlab-ci.yml`), one invocation per file in the same order the `pip install` calls ran, so each resolves against what the previous one installed. uv comes from `scripts/uv-requirements.txt` with `--require-hashes`, after `.pip-floor`, the same pin the lock job uses. uv's cache is `.cache/uv` (`UV_CACHE_DIR`), cached next to `.cache/pip`, because uv does not read `PIP_CACHE_DIR`. The `cache-warm-pip` jobs fill it by running pip first (for `.cache/pip`) and then uv into a throwaway venv (`uv venv /tmp/uvw`), so uv has to download and cache every wheel; installing into the pip-filled environment would download nothing and push an empty cache. Each warm job logs `du -sh .cache/uv`. A local check on the #2496 branch resolved `requirements.txt` + `requirements-test.txt` with pip and with uv into two fresh venvs and `pip freeze` matched exactly.
-  - **Still on pip, on purpose:** `pip-audit` and the `pip-licenses` step of `license-check` (they inspect the environment pip built), the `uv-requirements.txt` `--require-hashes` install itself, `clients-contract` (it installs into a Debian-python venv on a node image, where `--system` would miss the venv), and the single-tool installs (`ruff`, `coverage`, `diff-cover`, `bandit`, `mutmut`, `requests`), where installing uv first would cost more than it saves.
-  - **Watch out:** uv ignores `PIP_INDEX_URL`, `PIP_EXTRA_INDEX_URL` and `pip.conf`. Nothing in this repo sets them today. If a project or runner ever adds a package index, set the matching `UV_DEFAULT_INDEX` / `UV_INDEX` too (and decide `UV_INDEX_STRATEGY`: uv defaults to `first-index`, pip merges indexes), or the two installers stop resolving the same set.
+- **Installer (#2496):** the backend test and tooling jobs install those same files with `uv pip install --system -r <file>` (the `.uv-install` template in `.gitlab-ci.yml`), one invocation per file in the same order the `pip install` calls ran, so each resolves against what the previous one installed.
+
+    uv comes from `scripts/uv-requirements.txt` with `--require-hashes`, after `.pip-floor`, the same pin the lock job uses. uv's cache is `.cache/uv` (`UV_CACHE_DIR`), cached next to `.cache/pip`, because uv does not read `PIP_CACHE_DIR`.
+
+    The `cache-warm-pip` jobs fill it by running pip first (for `.cache/pip`) and then uv into a throwaway venv (`uv venv /tmp/uvw`), so uv has to download and cache every wheel; installing into the pip-filled environment would download nothing and push an empty cache. Each warm job logs `du -sh .cache/uv`.
+
+    A local check on the #2496 branch resolved `requirements.txt` + `requirements-test.txt` with pip and with uv into two fresh venvs and `pip freeze` matched exactly.
+
+    - **Still on pip, on purpose:** `pip-audit` and the `pip-licenses` step of `license-check` (they inspect the environment pip built), the `uv-requirements.txt` `--require-hashes` install itself, `clients-contract` (it installs into a Debian-python venv on a node image, where `--system` would miss the venv), and the single-tool installs (`ruff`, `coverage`, `diff-cover`, `bandit`, `mutmut`, `requests`), where installing uv first would cost more than it saves.
+    - **Watch out:** uv ignores `PIP_INDEX_URL`, `PIP_EXTRA_INDEX_URL` and `pip.conf`. Nothing in this repo sets them today. If a project or runner ever adds a package index, set the matching `UV_DEFAULT_INDEX` / `UV_INDEX` too (and decide `UV_INDEX_STRATEGY`: uv defaults to `first-index`, pip merges indexes), or the two installers stop resolving the same set.
 - **`backend-dep-scan`** audits `requirements.lock` with `pip-audit --require-hashes`. `pip-audit` has no ignore list, so its JSON report is gated through `scripts/pip-audit-gate.py`. That script skips advisories accepted in `backend/osv-scanner.toml` (matched on id or alias, and only until their `ignoreUntil` date).
 - **Shared source of truth:** `backend/osv-scanner.toml` is shared with `dep-scan-osv`. The frontend counterpart is `scripts/npm-audit-gate.mjs`.

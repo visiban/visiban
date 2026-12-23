@@ -37,10 +37,14 @@ Each swimlane band shows the values after the existing rollup, as words: "Seats 
 - **Two values show on every band.** The rest are behind a **+N** button; **Less** hides them again. Each swimlane remembers this on your device.
 - **A collapsed swimlane hides its values.**
 - **No numbers** shows an em dash ("Seats total —"). A count shows `0`.
-- **While a filter is on** (the Filter panel, a Show chip or search text), a value that follows the filter counts only the cards you can see and reads "of shown". A whole-swimlane value reads "whole lane". With no filter, neither word shows. The first time you filter in a session, a line beside the Show chips says so.
+- **While a filter is on** (the Filter panel, a Show chip or search text), a value that follows the filter counts only the cards you can see and reads "of shown".
+
+    A whole-swimlane value reads "whole lane". With no filter, neither word shows. The first time you filter in a session, a line beside the Show chips says so.
 - **Very large boards:** when a filter shows more than 1,000 cards and hides more than 1,000, values that follow the filter cannot count only the shown cards, so they are not shown while that filter is on, and a notice above the first swimlane says so. Whole-swimlane values still show. Clear the filter, or narrow it so it shows or hides 1,000 cards or fewer, to see them.
 - **While loading,** each label shows with a gray bar in place of its number. The same bar shows after an admin changes what a value counts (its calculation, field, cards or filter mode), and while a search is still finding its cards, so a number never shows beside a label or "of shown" it was not worked out for.
-- **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then. If the list of values itself cannot be read, the notice shows even on a board that has no swimlane values, because the board cannot tell it has none until the read succeeds.
+- **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then.
+
+    If the list of values itself cannot be read, the notice shows even on a board that has no swimlane values, because the board cannot tell it has none until the read succeeds.
 - **When a number changes** because someone moved or edited a card, the band updates without a reload and underlines the number for two seconds. A new filter or an edited value is not underlined. The underline does not move, so it shows with reduced motion too.
 - **Everyone who can open the board sees the same values,** including read-only members.
 - With more values open (**+N**), the values wrap onto extra lines inside the swimlane band instead of running past the edge of the board.
@@ -52,10 +56,15 @@ Each swimlane band shows the values after the existing rollup, as words: "Seats 
 | Setting | Values | Meaning |
 |---|---|---|
 | `aggregate` | `sum`, `average`, `min`, `max`, `count` | The calculation |
-| `field` | A card **number** field on this board | The field the calculation reads. Required unless `aggregate` is `count`; a count with no field counts cards |
+| `field` | A card **number** field on this board | The field the calculation reads |
 | `card_scope` | `all` (default), `open`, `label`, `columns` | Every card, cards not in a done column, cards with `scope_label`, or cards in `scope_column_ids` |
 | `filter_mode` | `follow` (default), `whole_lane` | While a board filter is on, count only the cards it shows, or always the whole swimlane |
-| `label` | Up to 24 characters | Text on the band. Leave it empty for a default such as "Seats total" or "Average Seats" |
+| `label` | Up to 24 characters | Text on the band |
+
+**Yes, but:**
+
+- **`field`:** required unless `aggregate` is `count`; a count with no field counts cards.
+- **`label`:** leave it empty for a default such as "Seats total" or "Average Seats".
 
 Rules that apply to every value:
 
@@ -79,7 +88,10 @@ A Summary widget is a computed value shown as a table on the board's **Summary**
 - **Groups:** columns and swimlanes in board order; dropdown choices in the field's order, then **Not a current choice** (cards whose stored value is no longer a choice) and **No value** (cards with nothing set), each only when it has cards.
 - **Threshold marks:** a lowest or highest of a field with [thresholds](custom-fields.md#threshold-marking) is bold with a chevron when it crosses one, in each row and in the overall row. Totals, averages and counts are never marked.
 - **No numbers:** a sum, average, lowest or highest with no numbers shows a dash, never 0. A count of 0 is a real 0. Cards in scope that have no number are named under the table: "2 cards have no Seats number and are left out."
-- **Filters:** a widget follows the board filter (the Filter panel, Show chips and search) unless it is set to **Whole board**. While a filter is on, Summary says how many cards are shown, marks each widget **of shown** or **whole board**, and offers **Clear filter** (with Undo). The swimlane table under the widgets always counts every card. On a board with more than 1,000 shown and 1,000 hidden cards, widgets that follow the filter are not shown until the filter is cleared.
+- **Filters:** a widget follows the board filter (the Filter panel, Show chips and search) unless it is set to **Whole board**.
+    - While a filter is on, Summary says how many cards are shown, marks each widget **of shown** or **whole board**, and offers **Clear filter** (with Undo).
+    - The swimlane table under the widgets always counts every card.
+    - On a board with more than 1,000 shown and 1,000 hidden cards, widgets that follow the filter are not shown until the filter is cleared.
 - **Who sees them:** every board member, viewers included. Public share links show only the swimlane values an admin opted in (see [On public share links](#on-public-share-links)). Only board admins add, edit, reorder or remove them; an admin with no widgets sees a short note on Summary with **Add a widget**.
 - **A dropdown field that changes type:** a widget grouped by a field that is no longer a dropdown says so on Summary and has nothing to group by until an admin regroups it.
 
@@ -98,10 +110,15 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 | Method and path | What it does |
 |---|---|
 | `GET /` | The board's definitions, in band order |
-| `POST /` | Add one (admin). `400` with "This board has 8 of 8 swimlane values…" at the cap |
+| `POST /` | Add one (admin) |
 | `GET /{id}/`, `PATCH /{id}/`, `PUT /{id}/`, `DELETE /{id}/` | Read, change (admin) or remove (admin) one |
-| `POST /reorder/` | `{"order": [<id>, ...]}` (admin). Ids the body leaves out keep their order after the listed ones |
+| `POST /reorder/` | `{"order": [<id>, ...]}` (admin) |
 | `GET /results/` | Every definition's value for every swimlane, and its `groups` (#2664) |
+
+**Yes, but:**
+
+- **`POST /`:** returns `400` with "This board has 8 of 8 swimlane values…" at the cap.
+- **`POST /reorder/`:** ids the body leaves out keep their order after the listed ones.
 
 `GET /results/` returns one entry per definition:
 
@@ -145,6 +162,11 @@ What a share-link visitor sees:
 - **Swimlane values only.** Summary widgets are never shown on a share link, and the setting cannot be turned on for one.
 - **The value as of the visit.** The share page does not update live; turning the setting off, deleting the value or turning the link off takes effect on the next visit.
 
-**What it reveals.** Sharing a value is a deliberate choice, and the form says so beside the checkbox: a minimum, a maximum, or a swimlane with one card in scope shows that card's exact number, and because the share page shows every card's title and swimlane, a visitor can tell which card it is. A visitor who loads the page before and after a card moves between swimlanes can also work out that card's value from the change in the two totals. Visiban does not hide small groups; share only values you are content to publish.
+**What it reveals.** Sharing a value is a deliberate choice, and the form says so beside the checkbox:
+
+- A minimum, a maximum, or a swimlane with one card in scope shows that card's exact number, and because the share page shows every card's title and swimlane, a visitor can tell which card it is.
+- A visitor who loads the page before and after a card moves between swimlanes can also work out that card's value from the change in the two totals.
+
+Visiban does not hide small groups; share only values you are content to publish.
 
 In Board settings, the swimlane values list marks each shared value **On share link**, and the **Sharing** tab notes that these values appear on the link. An exported board carries the setting; an import keeps it, and never turns on a share link by itself.

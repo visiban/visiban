@@ -6,7 +6,9 @@
 
 **See how work flows. Know what needs attention.**
 
-Visiban is a Kanban board with a swimlane for every customer, project or workstream. We call this entity-centric Kanban: every row is an entity, the thing the work is about. Every card movement is permanently recorded, and that history becomes cycle time, throughput, aging work in progress, bottlenecks, and blocked work. It is open source, self-hosted, and Apache 2.0. Any AI agent you already run can query and update the board through your own API token.
+Visiban is a Kanban board with a swimlane for every customer, project or workstream. We call this entity-centric Kanban: every row is an entity, the thing the work is about.
+
+Every card movement is permanently recorded, and that history becomes cycle time, throughput, aging work in progress, bottlenecks, and blocked work. It is open source, self-hosted, and Apache 2.0. Any AI agent you already run can query and update the board through your own API token.
 
 **Why it matters:** Picking the wrong tool is expensive for a team. So this page names the four things that set it apart, and says plainly where other tools are better.
 
@@ -15,7 +17,9 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 **For your manager:** *"It's the board, but each row is one client, it shows where work is slow or stuck from a full audit trail of what moved when, and it runs on our own infrastructure with our own SSO."*
 
 !!! note "Competitive claims are dated"
-    Each claim about another product carries the date it was checked. Projects change their licensing and feature gating without notice. If a claim is more than a few months old, verify it before you rely on it. We'd rather you catch us out of date than trust a stale page.
+    Each claim about another product carries the date it was checked. Projects change their licensing and feature gating without notice.
+
+    If a claim is more than a few months old, verify it before you rely on it. We'd rather you catch us out of date than trust a stale page.
 
 <a id="what-actually-makes-it-different"></a>
 
@@ -37,7 +41,9 @@ Visiban does many things, but other tools do those too. These four are what set 
 
 ### 2. Flow intelligence is built on the movement history
 
-**How it works:** Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently. [Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics.md#swimlanes-view) compares lanes by cycle time and blocked time.
+**How it works:** Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently.
+
+[Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics.md#swimlanes-view) compares lanes by cycle time and blocked time.
 
 **Why it matters:** In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
 
@@ -49,7 +55,9 @@ Visiban does many things, but other tools do those too. These four are what set 
 
 **How it works:** Visiban ships a first-class [MCP server](../features/mcp-server.md). Any MCP-capable assistant you already run can list boards, query cards, and make changes. It authenticates with a [scoped personal access token](../features/personal-access-tokens.md) that you issue and can revoke.
 
-**Be precise about this:** **Visiban does not ship AI features.** There is no bundled model, no vendor relationship, no telemetry, and no data egress. Visiban ships the *interface*. You bring the model, which can be a local one, and your board data never leaves the machine you installed it on.
+**Be precise about this:** **Visiban does not ship AI features.** There is no bundled model, no vendor relationship, no telemetry, and no data egress.
+
+Visiban ships the *interface*. You bring the model, which can be a local one, and your board data never leaves the machine you installed it on.
 
 **Yes, but:** If you want a tool that summarizes your standup out of the box, Visiban is the wrong choice. Pick something else. For a self-hosting team, keeping data in-house is usually the point.
 
@@ -69,15 +77,51 @@ This is the honest version: each of these tools is better than Visiban at someth
 
 | Instead of | Pick it if | Pick Visiban if | Checked |
 |---|---|---|---|
-| <a id="vs-trello"></a>**Trello** | You want zero setup, SaaS is fine, and cards in columns cover your needs. Its power-up ecosystem is enormous, and Visiban has nothing like it. | You need self-hosting, entity-shaped rows with their own data, or cycle-time analytics built on a permanent movement history. Trello has no swimlane view among the views it lists (Calendar, Timeline, Table, Dashboard, Map), and its pricing FAQ says "Trello is proudly a cloud-only product." Visiban imports Trello JSON exports directly: see [Import from Trello](../features/trello-import.md). | 2026-12 |
-| <a id="vs-linear"></a>**Linear** | You're a cloud-native product team. Its interface and keyboard model are genuinely excellent. Its cycle and triage workflow is more opinionated and polished than anything Visiban offers. For a software team that doesn't need self-hosting, it's very hard to beat. | Self-hosting is a requirement, or your rows are customers rather than sprints. Linear's pricing page lists no self-hosted option. Its board docs say swimlanes can group by fields "such as teams, cycles, assignee, lead, initiative or project health," and we found no row type with typed fields of its own in its public docs. | 2026-12 |
-| <a id="vs-gitlab-github-issue-boards"></a>**GitLab / GitHub issue boards** | All your work already lives in one GitLab group or GitHub organization. GitLab's docs list issue boards in the Free tier, including one group issue board that shows issues from every project in the group, and GitHub Projects work at the user or organization level. So the native board already holds your issues, and another tool is real operational cost for marginal gain. This is the right call more often than vendors like us admit. | Work spans more than one GitLab group or GitHub organization, or your accounts and teams don't map to repos. Or you need per-account swimlanes, or time-in-column cycle time from board moves. GitLab's value stream analytics measures cycle time from the first merge request commit that references an issue to the issue's close, not time on the board. GitLab's docs put epic swimlanes and WIP limits in Premium and Ultimate. GitHub Projects can group a board into swimlanes by a field, and its column limits are advisory. Visiban can also *mirror* a repository's issues as a read-only board with the [Issue Board Lens](../features/issue-board-lens.md). That is often a better first step than migrating anything. | 2026-12 |
-| <a id="vs-monday-clickup-asana"></a>**Monday / ClickUp / Asana** | You need breadth: forms, docs, time tracking, dashboards, portfolio rollups, and a large integrations catalog in one product. Their reporting is more mature than Visiban's and will stay that way. We aren't trying to close that gap. | You want one thing done well, self-hosted, without per-seat pricing, and that breadth is cost rather than value to you. Monday, Asana, and ClickUp all price per user, and none of their pricing pages lists a self-hosted option. | 2026-12 |
-| <a id="vs-leankit"></a>**Planview LeanKit** (now marketed as Planview AgilePlace; Planview's product page says it was formerly LeanKit) | You want a commercial lean/Kanban product with a vendor behind it. Its product page lists lane and sub-lane WIP limits, parent-child card connections, workflow automation, and built-in metrics. It also rolls data up to team and program boards and links to Planview Roadmaps. Visiban has no portfolio layer, and its automation rules are planned for the free core but not built yet. For a larger organization that already runs on Planview, it's the better fit. | You want to self-host (Planview's AgilePlace pages do not state a deployment model for AgilePlace, beyond a general line on the product page about Planview's SaaS solutions, and we found no self-hosted option published). Or you want rows that are entities with typed fields of their own, permanent structured movement history, OIDC SSO in the free core, or an MCP interface where board data never leaves your install. | 2026-12. **Verify first:** Planview's pricing page says "Contact us for pricing," and its AgilePlace pages do not state a deployment model for AgilePlace, so confirm self-hosting options with Planview. Its pricing page lists SAML SSO in its single plan. |
-| <a id="vs-notion"></a>**Notion** | The board is one view of a flexible database, and the writing matters as much as the workflow. | You need WIP enforcement and movement history. Notion's board is a presentation of a database. Its board view groups and sub-groups by a property, but Notion's board help page mentions no column limits and no record of how long something sat in a state. | 2026-12 |
-| <a id="vs-vikunja-plane"></a>**Vikunja / Plane** | You want a broader self-hosted task suite with several project views. Vikunja offers List, Gantt, Kanban, and Table views, and Plane offers cycles, which its docs say group work items for a set period, such as a two-week sprint. They cover more surface than Visiban. | You want Kanban specifically, done deeper rather than wider. | 2026-12 |
-| <a id="vs-planka"></a>**Planka** | You want a close, mature Trello clone and its licensing works for you. Planka's Community edition is free to self-host, and its source is public under a fair-code license, which is not an OSI open-source license. | You need SSO without a commercial tier (Planka's docs list SSO via OIDC as Pro-only, and its README lists Pro separately from the free Community edition). Or you need the swimlane data model and movement history. | 2026-12. **Verify first:** this is the claim most likely to change. |
-| <a id="vs-wekan-kanboard-focalboard"></a>**WeKan / Kanboard / Focalboard** | They already work for you. WeKan and Kanboard are long-lived and battle-tested, and a tool your team already knows has real value. WeKan is MIT licensed and its README says changes land many times a day. WeKan also has swimlanes. | You plan to run the tool for years. Focalboard's repository says it is currently not maintained, and Kanboard's README says it is in maintenance mode: its author is "not actively developing any new major features (only small fixes)," though community pull requests for new features are accepted. Weigh that in your evaluation. | 2026-12 |
+| <a id="vs-trello"></a>**Trello** | You want zero setup, SaaS is fine, and cards in columns cover your needs | You need self-hosting, entity-shaped rows with their own data, or cycle-time analytics built on a permanent movement history | 2026-12 |
+| <a id="vs-linear"></a>**Linear** | You're a cloud-native product team | Self-hosting is a requirement, or your rows are customers rather than sprints | 2026-12 |
+| <a id="vs-gitlab-github-issue-boards"></a>**GitLab / GitHub issue boards** | All your work already lives in one GitLab group or GitHub organization | Your work or your teams don't fit one group, organization or repo mapping, or you need per-account swimlanes or time-in-column cycle time | 2026-12 |
+| <a id="vs-monday-clickup-asana"></a>**Monday / ClickUp / Asana** | You need breadth: forms, docs, time tracking, dashboards, portfolio rollups, and a large integrations catalog in one product | You want one thing done well, self-hosted, without per-seat pricing | 2026-12 |
+| <a id="vs-leankit"></a>**Planview LeanKit** (now marketed as Planview AgilePlace; Planview's product page says it was formerly LeanKit) | You want a commercial lean/Kanban product with a vendor behind it | You want to self-host, or you want what the free core offers (listed below) | 2026-12; **verify first** (see below) |
+| <a id="vs-notion"></a>**Notion** | The board is one view of a flexible database, and the writing matters as much as the workflow | You need WIP enforcement and movement history | 2026-12 |
+| <a id="vs-vikunja-plane"></a>**Vikunja / Plane** | You want a broader self-hosted task suite with several project views | You want Kanban specifically, done deeper rather than wider | 2026-12 |
+| <a id="vs-planka"></a>**Planka** | You want a close, mature Trello clone and its licensing works for you | You need SSO without a commercial tier, or the swimlane data model and movement history | 2026-12; **verify first** (see below) |
+| <a id="vs-wekan-kanboard-focalboard"></a>**WeKan / Kanboard / Focalboard** | They already work for you | You plan to run the tool for years | 2026-12 |
+
+**Behind each row:**
+
+- **Trello:**
+    - Its power-up ecosystem is enormous, and Visiban has nothing like it.
+    - It has no swimlane view among the views it lists (Calendar, Timeline, Table, Dashboard, Map), and its pricing FAQ says "Trello is proudly a cloud-only product."
+    - Visiban imports Trello JSON exports directly: see [Import from Trello](../features/trello-import.md).
+- **Linear:**
+    - Its interface and keyboard model are genuinely excellent. Its cycle and triage workflow is more opinionated and polished than anything Visiban offers. For a software team that doesn't need self-hosting, it's very hard to beat.
+    - Its pricing page lists no self-hosted option.
+    - Its board docs say swimlanes can group by fields "such as teams, cycles, assignee, lead, initiative or project health," and we found no row type with typed fields of its own in its public docs.
+- **GitLab / GitHub issue boards:**
+    - GitLab's docs list issue boards in the Free tier, including one group issue board that shows issues from every project in the group, and GitHub Projects work at the user or organization level.
+    - So the native board already holds your issues, and another tool is real operational cost for marginal gain. This is the right call more often than vendors like us admit.
+    - Pick Visiban when work spans more than one GitLab group or GitHub organization, or your accounts and teams don't map to repos. Or when you need per-account swimlanes, or time-in-column cycle time from board moves.
+    - GitLab's value stream analytics measures cycle time from the first merge request commit that references an issue to the issue's close, not time on the board.
+    - GitLab's docs put epic swimlanes and WIP limits in Premium and Ultimate. GitHub Projects can group a board into swimlanes by a field, and its column limits are advisory.
+    - Visiban can also *mirror* a repository's issues as a read-only board with the [Issue Board Lens](../features/issue-board-lens.md). That is often a better first step than migrating anything.
+- **Monday / ClickUp / Asana:**
+    - Their reporting is more mature than Visiban's and will stay that way. We aren't trying to close that gap.
+    - Pick Visiban when that breadth is cost rather than value to you. Monday, Asana, and ClickUp all price per user, and none of their pricing pages lists a self-hosted option.
+- **Planview LeanKit:**
+    - Its product page lists lane and sub-lane WIP limits, parent-child card connections, workflow automation, and built-in metrics. It also rolls data up to team and program boards and links to Planview Roadmaps.
+    - Visiban has no portfolio layer, and its automation rules are planned for the free core but not built yet. For a larger organization that already runs on Planview, it's the better fit.
+    - Planview's AgilePlace pages do not state a deployment model for AgilePlace, beyond a general line on the product page about Planview's SaaS solutions, and we found no self-hosted option published.
+    - In the free core you get rows that are entities with typed fields of their own, permanent structured movement history, OIDC SSO, and an MCP interface where board data never leaves your install.
+    - **Verify first:** Planview's pricing page says "Contact us for pricing," and its AgilePlace pages do not state a deployment model for AgilePlace, so confirm self-hosting options with Planview. Its pricing page lists SAML SSO in its single plan.
+- **Notion:** Notion's board is a presentation of a database. Its board view groups and sub-groups by a property, but Notion's board help page mentions no column limits and no record of how long something sat in a state.
+- **Vikunja / Plane:** Vikunja offers List, Gantt, Kanban, and Table views, and Plane offers cycles, which its docs say group work items for a set period, such as a two-week sprint. They cover more surface than Visiban.
+- **Planka:**
+    - Planka's Community edition is free to self-host, and its source is public under a fair-code license, which is not an OSI open-source license.
+    - Planka's docs list SSO via OIDC as Pro-only, and its README lists Pro separately from the free Community edition.
+    - **Verify first:** this is the claim most likely to change.
+- **WeKan / Kanboard / Focalboard:**
+    - WeKan and Kanboard are long-lived and battle-tested, and a tool your team already knows has real value. WeKan is MIT licensed and its README says changes land many times a day. WeKan also has swimlanes.
+    - Focalboard's repository says it is currently not maintained, and Kanboard's README says it is in maintenance mode: its author is "not actively developing any new major features (only small fixes)," though community pull requests for new features are accepted. Weigh that in your evaluation.
 
 **Yes, but: Visiban won't grow into a project suite.** Visiban [deliberately doesn't ship Gantt charts, sprints, or capacity planning](../architecture/overview.md), and there are no plans to add them. If Gantt charts or sprints are on your list, Vikunja (which has a Gantt view) or Plane (whose cycles group work items for a set period, such as a two-week sprint) is a better fit *(checked 2026-12)*, and we'd rather you knew now.
 
@@ -87,7 +131,11 @@ This is the honest version: each of these tools is better than Visiban at someth
 
 *Checked 2026-12.*
 
-**The big picture:** Kanban boards get pressed into service as sales pipelines all the time. EspoCRM (AGPLv3), Twenty, and Odoo (LGPLv3) can be self-hosted. EspoCRM and Twenty document Docker installs, and Twenty says self-hosting its open-source core is free. All three also sell paid hosting: EspoCRM and Twenty sell cloud plans, and Odoo sells plans hosted on Odoo Online. Any of them will beat a board at contact management, email sync, quoting, and revenue reporting, because a board isn't shaped to do those things.
+**The big picture:** Kanban boards get pressed into service as sales pipelines all the time.
+
+EspoCRM (AGPLv3), Twenty, and Odoo (LGPLv3) can be self-hosted. EspoCRM and Twenty document Docker installs, and Twenty says self-hosting its open-source core is free. All three also sell paid hosting: EspoCRM and Twenty sell cloud plans, and Odoo sells plans hosted on Odoo Online.
+
+Any of them will beat a board at contact management, email sync, quoting, and revenue reporting, because a board isn't shaped to do those things.
 
 **Yes, but:** Visiban is a reasonable fit for a *lightweight* pipeline, where the stages matter more than the contact history. It's the wrong tool the moment you need to know who you emailed last Tuesday.
 

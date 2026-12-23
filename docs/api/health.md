@@ -46,7 +46,9 @@ Returns `200 OK` while the database is reachable. No authentication required. A 
 {"status": "degraded"}
 ```
 
-**Yes, but:** Valkey backs realtime updates and the cache. With it down the database is fine, so the pod stays ready instead of every pod leaving the Service at once *(1.3+, [#1465](https://gitlab.com/visiban/visiban/-/issues/1465))*. The body names no component; the server log carries `Readiness degraded: cache`. Alert on that log line or on Valkey's own metrics, not on the probe.
+**Yes, but:** Valkey backs realtime updates and the cache. With it down the database is fine, so the pod stays ready instead of every pod leaving the Service at once *(1.3+)*.
+
+The body names no component; the server log carries `Readiness degraded: cache`. Alert on that log line or on Valkey's own metrics, not on the probe.
 
 **What works while Valkey is down** *(1.3+)*. Each cache call gives up after `REDIS_CACHE_SOCKET_TIMEOUT` / `REDIS_CACHE_SOCKET_CONNECT_TIMEOUT` (0.5 s by default), so this holds whether Valkey refuses connections or silently drops them:
 
@@ -72,15 +74,22 @@ Only the database can fail readiness, so `db` is the only key that appears in `e
 Use this as a **readiness probe**. Traffic should not be routed to the instance until it returns `200`.
 
 !!! warning "Deprecated *(1.3+)*: the `errors` object"
-    The `errors` object is deprecated. It is still returned, with its `db` key, on every `503` for all of 1.x, but it names the backing services to anonymous callers, so it is planned for removal in 2.0 ([#1902](https://gitlab.com/visiban/visiban/-/issues/1902)). After that the not-ready body is `{"status": "error"}` only. The `redis` key no longer appears from 1.3, because a Valkey failure no longer fails readiness (see above).
+    The `errors` object is deprecated. It is still returned, with its `db` key, on every `503` for all of 1.x, but it names the backing services to anonymous callers, so it is planned for removal in 2.0.
 
-    Decide readiness from the HTTP status code (`200` or `503`), or from `status`. The Helm probes, the Helm test hook, and the deploy drills already read only those. If an external monitor or load balancer parses `errors`, switch it to the status code before upgrading to 2.0. Which component failed is in the server log (`Readiness check failed: database` or `Readiness degraded: cache`).
+    After that the not-ready body is `{"status": "error"}` only. Since 1.3 there is no `redis` key, because a Valkey failure does not fail readiness (see above).
+
+    Decide readiness from the HTTP status code (`200` or `503`), or from `status`. The Helm probes, the Helm test hook, and the deploy drills already read only those.
+
+    If an external monitor or load balancer parses `errors`, switch it to the status code before upgrading to 2.0. Which component failed is in the server log (`Readiness check failed: database` or `Readiness degraded: cache`).
 
 ---
 
 ## `GET /api/v1/version/`
 
-Returns the running application version string. **Requires authentication** (`IsAuthenticated`). Unauthenticated requests receive `401 Unauthorized` (with a `WWW-Authenticate: Token` header). A pending forced password or username change, or a personal access token without the `read` scope, gets `403`.
+Returns the running application version string. **Requires authentication** (`IsAuthenticated`).
+
+- Unauthenticated requests receive `401 Unauthorized` (with a `WWW-Authenticate: Token` header).
+- A pending forced password or username change, or a personal access token without the `read` scope, gets `403`.
 
 **Response**
 ```json

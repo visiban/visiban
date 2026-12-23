@@ -11,22 +11,24 @@ Run `helm upgrade` with the new chart version and let Kubernetes roll the backen
     replica. If you run Visiban with Docker Compose on a single host, follow the
     [Standard upgrade steps](upgrade.md#standard-upgrade-steps) in the main upgrade guide
     instead — that path already applies while the old container keeps serving traffic
-    during migration, but there is no second replica to roll traffic across. Running more
-    than one backend without the chart? See [Multi-replica deployments](#multi-replica-deployments).
+    during migration, but there is no second replica to roll traffic across.
+
+    Running more than one backend without the chart? See [Multi-replica deployments](#multi-replica-deployments).
 
 **The big picture:** this playbook rolls a **1.x → 1.(x+1) minor or patch** upgrade across a multi-replica Helm deployment with no downtime window. It covers pre-flight checks, the rolling deploy itself, and how to roll back if something goes wrong mid-rollout. It assumes the install path in [Kubernetes (Helm)](../getting-started/kubernetes.md) and a `backendReplicaCount` of 2 or more (the `values-prod.yaml` overlay default).
 
 **Out of scope:** major version upgrades (`1.x → 2.0`), which are covered per-release in the [Release-specific upgrade notes](upgrade.md#release-specific-upgrade-notes), and multi-region coordination.
 
-**How it works:** the migration-safety rules this playbook relies on (nullable-first columns, add-then-drop column removal, add+copy+drop renames, concurrently-built indexes) are the same rules every Visiban code change follows. They are documented in full in
-[Zero-downtime migration rules](../development/database-migrations.md#zero-downtime-migration-rules) and enforced on every
-migration by the `migration-check` CI job (see
-[Database migrations](../development/database-migrations.md)). The release contract behind
-them — never remove a field, never rename an env var, never change a WebSocket event shape —
-is written down in the project's
-[Backward compatibility rules](https://gitlab.com/visiban/visiban/-/blob/main/CLAUDE.md#backward-compatibility--always-on-from-10).
-This playbook does not restate any of that; it is the operator-facing procedure that those
-rules make possible.
+**How it works:** this playbook relies on the same migration-safety rules every Visiban code change follows:
+
+- nullable-first columns
+- add-then-drop column removal
+- add+copy+drop renames
+- concurrently-built indexes
+
+They are documented in full in [Zero-downtime migration rules](../development/database-migrations.md#zero-downtime-migration-rules) and enforced on every migration by the `migration-check` CI job (see [Database migrations](../development/database-migrations.md)).
+
+The release contract behind them — never remove a field, never rename an env var, never change a WebSocket event shape — is written down in the project's [Backward compatibility rules](https://gitlab.com/visiban/visiban/-/blob/main/CLAUDE.md#backward-compatibility--always-on-from-10). This playbook does not restate any of that; it is the operator-facing procedure that those rules make possible.
 
 ---
 
@@ -107,13 +109,9 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 
 The chart version sets both image tags. Pass the same values files you [installed with](../getting-started/kubernetes.md#2-create-a-secrets-file).
 
-Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a
-separate Helm hook Job. (An earlier chart version used a `pre-install`/`pre-upgrade` hook Job;
-that broke a fresh `helm install`, where the hook ran before the bundled PostgreSQL Service
-existed. See [Upgrading to 1.2.x](upgrade/1.2.md) if you're coming from a chart
-version old enough to have used it.) Each new pod the rolling update creates — one per replica,
-in sequence — runs three init containers in order before its `backend` container starts:
-`migrate`, `collectstatic`, then `bootstrap`.
+Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a separate Helm hook Job. Each new pod the rolling update creates — one per replica, in sequence — runs three init containers in order before its `backend` container starts: `migrate`, `collectstatic`, then `bootstrap`.
+
+If you're coming from a chart version old enough to have used a `pre-install`/`pre-upgrade` migration hook Job, see [Upgrading to 1.2.x](upgrade/1.2.md).
 
 Because `backendReplicaCount` can be more than 1, more than one new pod's `migrate` init container can start around the same time. `manage.py migrate_with_lock` (not a plain `manage.py migrate`) keeps that safe: it takes a session-scoped PostgreSQL advisory lock before migrating.
 
@@ -172,10 +170,11 @@ kubectl exec -n visiban <new-pod-name> -- \
 !!! note "This checkpoint is approximate, not a guaranteed 50%"
     `kubectl rollout pause` stops the controller replacing *further* pods but can't undo
     replacements already in flight. At low replica counts (2–4, most self-hosted installs),
-    one pod is often already mid-replacement before your `pause` lands. Treat this as
-    "verify on however many new pods are up so far," not a precise 50/50 canary gate. A true
-    gated canary needs a progressive-delivery controller (e.g. Argo Rollouts), which is out
-    of scope here.
+    one pod is often already mid-replacement before your `pause` lands.
+
+    Treat this as "verify on however many new pods are up so far," not a precise 50/50 canary
+    gate. A true gated canary needs a progressive-delivery controller (e.g. Argo Rollouts),
+    which is out of scope here.
 
 While the rollout is paused on a 1.2 to 1.3 upgrade, the frontend pods may already run the
 1.3 nginx config before any backend pod has the `analytics` container. Analytics keeps
@@ -229,10 +228,12 @@ values that stop traffic (or put the ingress in maintenance mode), run `helm upg
 !!! tip "A softer option: Visiban's own maintenance mode"
     If your reason for a window is "stop people writing while I migrate" rather than "stop all
     traffic", Visiban's built-in [maintenance mode](maintenance-mode.md) is usually a better fit
-    than scaling to zero. It rejects every non-admin write with `503` while leaving reads — and
-    your own admin access — working, and it shows users a notice you write. Turn it on before
-    you migrate and off afterwards. It does not replace a window for the cases listed above,
-    where the concern is the schema change itself rather than concurrent writes.
+    than scaling to zero. Turn it on before you migrate and off afterwards.
+
+    It rejects every non-admin write with `503` while leaving reads — and your own admin
+    access — working, and it shows users a notice you write. It does not replace a window for
+    the cases listed above, where the concern is the schema change itself rather than
+    concurrent writes.
 
 ---
 
@@ -294,15 +295,11 @@ helm rollback visiban <previous-revision> --namespace visiban
 !!! warning
     Running `migrate` inside the container startup command is unsafe when `backendReplicaCount > 1`.
 
-`docker-compose.prod.yml` already keeps migrations out of the backend container: the
-one-shot `backend-init` service runs `migrate` and `collectstatic`, and `backend` starts only
-after it exits successfully. The backend container itself runs only the idempotent
-`ensure_site_admin` bootstrap before `daphne`. The risk below applies if you replace that
-layout with a startup command that migrates — for example on Docker Swarm, a second Compose
-host, or a hand-written Kubernetes manifest — because then every replica races to apply the
-same migrations on startup. **Watch out:** Django's migration executor is not safe to run
-concurrently — two containers applying the same migration at the same time will conflict at the
-database level and may leave the schema in an inconsistent state.
+`docker-compose.prod.yml` already keeps migrations out of the backend container. The one-shot `backend-init` service runs `migrate` and `collectstatic`, and `backend` starts only after it exits successfully. The backend container itself runs only the idempotent `ensure_site_admin` bootstrap before `daphne`.
+
+The risk below applies if you replace that layout with a startup command that migrates — for example on Docker Swarm, a second Compose host, or a hand-written Kubernetes manifest — because then every replica races to apply the same migrations on startup.
+
+**Watch out:** Django's migration executor is not safe to run concurrently — two containers applying the same migration at the same time will conflict at the database level and may leave the schema in an inconsistent state.
 
 **Recommended approach for multi-replica deployments:**
 
@@ -348,12 +345,14 @@ Run migrations as a dedicated pre-deploy step before scaling up any application 
 
     !!! tip "The Helm chart already handles this"
         If you deploy with the bundled chart you do not need any of the above.
+
         Each backend pod runs `python manage.py migrate_with_lock` as an init
         container, which serializes concurrent replicas on a PostgreSQL advisory
         lock: exactly one replica applies migrations, the others wait for it and
         then start. The lock is session-scoped, so a pod killed mid-migration
-        releases it instead of blocking the next deploy. See
-        [Kubernetes (Helm)](../getting-started/kubernetes.md). The same command
+        releases it instead of blocking the next deploy.
+
+        See [Kubernetes (Helm)](../getting-started/kubernetes.md). The same command
         works for hand-rolled manifests — use it in place of bare `migrate`.
 
 ---

@@ -69,7 +69,9 @@ Nothing changes for SSO sign-in or the reset email sent from the app.
 
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 
-**Watch out: SMTP requirement.** Password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Email](email.md). If email is not configured, reset emails are silently dropped (no error is shown to the user). In that case, administrators can reset passwords manually:
+**Watch out: SMTP requirement.** Password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Email](email.md).
+
+If email is not configured, reset emails are silently dropped (no error is shown to the user). In that case, administrators can reset passwords manually:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python manage.py changepassword <username>
@@ -100,7 +102,15 @@ Users manage providers in **Settings → Security → Connected accounts**: conn
 
 > **Added in 1.2**
 
-A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. In the app this takes three steps on unbranded pages served by the backend: confirm the password, click **Continue** on the next page, then go through the provider a second time. No second **Connect** click in Settings is needed. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once. A user without a password isn't asked; their primary email address receives a notice that a sign-in provider was connected. Signing in with a provider is not affected.
+A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once.
+
+In the app this takes three steps on unbranded pages served by the backend:
+
+1. Confirm the password.
+2. Click **Continue** on the next page.
+3. Go through the provider a second time. No second **Connect** click in Settings is needed.
+
+A user without a password isn't asked; their primary email address receives a notice that a sign-in provider was connected. Signing in with a provider is not affected.
 
 > **Changed in 1.2** (#1260)
 

@@ -61,7 +61,10 @@ A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single
 
 Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets run asynchronously (coroutines). REST requests are async-capable but go through synchronous Django views today.
 
-**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey. A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out. See [Analytics process](../administration/configuration.md#analytics-process).
+**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration.md#analytics-process).
+
+- Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey.
+- A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out.
 
 **What limits it:** the synchronous REST views. Under high concurrent HTTP load, requests queue behind each other. Symptom: rising p95 latency on the card list and board endpoints before the database shows any stress.
 
@@ -92,7 +95,9 @@ A good starting point: `(2 × vCPU) + 1` workers.
 The chart's defaults are single-replica, and these block a second replica until you change them:
 
 - **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class (see [Attachment storage](#attachment-storage)).
-- **Graceful rollout.** Each backend container is one daphne process (two per pod with the analytics process), so a rollout can cut in-flight requests and WebSockets, and clients reconnect. `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish. `backend.startupProbe.enabled` guards a slow start.
+- **Graceful rollout.** Each backend container is one daphne process (two per pod with the analytics process), so a rollout can cut in-flight requests and WebSockets, and clients reconnect.
+    - `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish.
+    - `backend.startupProbe.enabled` guards a slow start.
 - **Disruption budget.** A PodDisruptionBudget (`minAvailable: 1`) renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1, so node drains don't take every replica offline. The chart also adds preferred pod anti-affinity to spread replicas across nodes.
 - **Frontend replicas.** Set `frontendReplicaCount` to raise the nginx tier alongside the backend.
 
@@ -106,11 +111,20 @@ PostgreSQL holds all persistent state: boards, cards, movements, memberships, co
 
 **What limits it:** write throughput (card moves, comment creates, WebSocket broadcasts trigger writes via `CardMovement`). Reads are less of a concern: query budgets are tight (≤ 32 queries for a full board load, `BoardFullQueryCountTests.BUDGET`, and a few more when cards carry parent/child links: the parent-board role batch and the sibling count) and the ORM uses `select_related`/`prefetch_related` throughout.
 
-**Connection count:** by default each HTTP request opens and closes its own PostgreSQL connection (`CONN_MAX_AGE` is unset); connections are not held between requests. Peak usage is therefore roughly the number of requests in flight at once. WebSocket consumers add little: Channels runs their database work on one thread per process, so it is serialized. MCP requests count like any other HTTP request: each runs its database work on a thread of its own and, when it ends, closes its connection (or, with `DATABASE_POOL`, returns it to the pool) (#2586). PostgreSQL's default `max_connections = 100` suits small deployments; large ones should add pgBouncer.
+**Connection count:** by default each HTTP request opens and closes its own PostgreSQL connection (`CONN_MAX_AGE` is unset); connections are not held between requests. Peak usage is therefore roughly the number of requests in flight at once. PostgreSQL's default `max_connections = 100` suits small deployments; large ones should add pgBouncer.
+
+- WebSocket consumers add little: Channels runs their database work on one thread per process, so it is serialized.
+- MCP requests count like any other HTTP request: each runs its database work on a thread of its own and, when it ends, closes its connection (or, with `DATABASE_POOL`, returns it to the pool).
 
 > **Added in 1.3** (#1958).
 
-To avoid the per-request connect and authentication cost, set `DATABASE_POOL=true` to use a [psycopg connection pool](../administration/sizing.md#database-connection-pool) in each backend process. Each process keeps up to `DATABASE_POOL_MAX_SIZE` (default 10) connections, so size it so that `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas stays under `max_connections`. A busy process can exhaust its pool: more than `DATABASE_POOL_MAX_SIZE` concurrent requests queue, then raise `PoolTimeout` after the 30-second default timeout of psycopg_pool's `ConnectionPool`. Init containers, CronJobs and the scheduler inherit the pool settings and each open up to `DATABASE_POOL_MIN_SIZE` connections. Visiban does not use `CONN_MAX_AGE > 0`, which Django documents as a poor fit for ASGI.
+To avoid the per-request connect and authentication cost, set `DATABASE_POOL=true` to use a [psycopg connection pool](../administration/sizing.md#database-connection-pool) in each backend process.
+
+- Each process keeps up to `DATABASE_POOL_MAX_SIZE` (default 10) connections, so size it so that `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas stays under `max_connections`.
+- A busy process can exhaust its pool: more than `DATABASE_POOL_MAX_SIZE` concurrent requests queue, then raise `PoolTimeout` after the 30-second default timeout of psycopg_pool's `ConnectionPool`.
+- Init containers, CronJobs and the scheduler inherit the pool settings and each open up to `DATABASE_POOL_MIN_SIZE` connections.
+
+Visiban does not use `CONN_MAX_AGE > 0`, which Django documents as a poor fit for ASGI.
 
 **How to tune before scaling out:**
 
@@ -164,7 +178,9 @@ Valkey (the Redis-compatible, BSD-licensed fork) serves two roles: the Django Ch
 
 **High availability:** point Visiban at a managed, replicated Valkey or Redis service that fails over behind a single address (most cloud providers offer one). On Helm, set `valkey.enabled: false` and put that address in `externalRedis.url` and `externalRedis.cacheUrl` (see [Helm operations](../administration/helm-operations.md)); on Compose, set `REDIS_URL` and `REDIS_CACHE_URL`. No change to `settings.py` is needed.
 
-Visiban does not configure Valkey Sentinel or Valkey Cluster. Since 1.3 the database alone decides readiness, so a Valkey outage no longer takes the app offline: ordinary REST requests keep working and realtime updates pause. Login, registration and the other endpoints with their own security rate limit fail closed until Valkey returns, which is why an instance that needs high availability should use a managed HA endpoint (see [If Valkey goes down](../administration/sizing.md#if-valkey-goes-down) for the full list). The stock Django cache backend also can't follow a Sentinel failover.
+Visiban does not configure Valkey Sentinel or Valkey Cluster. The stock Django cache backend also can't follow a Sentinel failover.
+
+Since 1.3 the database alone decides readiness, so a Valkey outage does not take the app offline: ordinary REST requests keep working and realtime updates pause. Login, registration and the other endpoints with their own security rate limit fail closed until Valkey returns, which is why an instance that needs high availability should use a managed HA endpoint (see [If Valkey goes down](../administration/sizing.md#if-valkey-goes-down) for the full list).
 
 **When to act:** When Valkey CPU is consistently above 60% during peak hours, or when you need automatic failover for realtime updates; then move to a managed HA endpoint as above.
 
@@ -269,4 +285,6 @@ Prefer `least_conn` over round-robin: WebSocket connections are long-lived, so r
 
 - **Board-scoped WebSocket groups** — every user on the same board shares one Valkey channel group. 100 users on one board means 100 deliveries per card move. This is by design; it does not degrade other boards.
 - **The `/api/v1/boards/{id}/full/` endpoint** — returns the full board state in one request. A board at the 5,000-card import limit (500 before 1.3), or one grown past it through the API, makes this a large payload. If teams consistently hit this size, consider paginating card loads rather than scaling infrastructure — it's a product decision.
-- **`CardMovement` table growth** — every card move and card creation writes a row. On active boards over months, this table grows. Archiving old boards reclaims logical space; a periodic vacuum handles physical space. This is not a problem at team scale but worth noting for multi-year deployments.
+- **`CardMovement` table growth** — every card move and card creation writes a row. On active boards over months, this table grows.
+    - Archiving old boards reclaims logical space; a periodic vacuum handles physical space.
+    - This is not a problem at team scale but worth noting for multi-year deployments.

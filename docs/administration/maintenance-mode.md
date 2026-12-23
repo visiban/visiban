@@ -20,8 +20,15 @@ From **Site admin → General → Maintenance**:
 
 | Control | Effect |
 |---|---|
-| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
-| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. The notice is public, so keep internal detail out of it (see below). |
+| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable` |
+| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on |
+
+**Yes, but:**
+
+- **Maintenance mode toggle:** reads keep working.
+- **Message:**
+    - Leave it blank to use the built-in default.
+    - The notice is public, so keep internal detail out of it (see below).
 
 Turning the toggle **on** asks for inline confirmation ("Enable maintenance mode? All non-admin users will immediately lose write access."), since it is an instance-wide, immediate change. Turning it **off** does not prompt unless a window is scheduled (it then asks you to confirm, because turning it off cancels the window): only the transition that removes access is gated.
 
@@ -39,9 +46,13 @@ Set a start time under **Site admin → General → Maintenance → Schedule**, 
 | Control | Effect |
 |---|---|
 | **Start** | When writes stop. It must be in the future and within 366 days. |
-| **Expected end (optional)** | An estimate shown to people. It must be after the start and within 366 days. |
+| **Expected end (optional)** | An estimate shown to people |
 | **Schedule** (**Update schedule** once a window is set) | Saves the window. |
 | **Cancel schedule** | Removes a window that is set. |
+
+**Yes, but:**
+
+- **Expected end:** it must be after the start and within 366 days.
 
 Times are entered and shown in your [time zone preference](../features/user-settings.md), or your browser's when you have none, and stored as UTC.
 
@@ -54,7 +65,13 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 
 **Watch out:** schedule a window only once every backend pod runs 1.3. During a rolling upgrade from 1.2, a pod still on 1.2 does not know about the window and keeps accepting writes. Finish the rolling upgrade first: a change saved on a 1.2 pod can also take up to 60 seconds to reach 1.3 pods.
 
-**Form rules:** each date and time pair wraps on narrow screens. An expected end needs both a date and a time, or neither: a half-filled end is refused with "Enter an end date and time, or leave both blank." Once a window is scheduled the **Schedule** button reads **Update schedule**. If the window has already started, **Cancel schedule** asks first, because it also turns maintenance off ("Cancel the schedule? Maintenance is on now, so this also turns it off."). The time fields follow your browser's clock format, while the notice people see follows your time format preference.
+**Form rules:**
+
+- Each date and time pair wraps on narrow screens.
+- An expected end needs both a date and a time, or neither: a half-filled end is refused with "Enter an end date and time, or leave both blank."
+- Once a window is scheduled the **Schedule** button reads **Update schedule**.
+- If the window has already started, **Cancel schedule** asks first, because it also turns maintenance off ("Cancel the schedule? Maintenance is on now, so this also turns it off.").
+- The time fields follow your browser's clock format, while the notice people see follows your time format preference.
 
 ### What people see before it starts
 
@@ -80,6 +97,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
     Signing in, signing out, password reset, the forced password/username change flows, SSO
     login callbacks, the health probes and the whole admin API stay writable while maintenance
     mode is on. Turning it back off is always reachable, even from a signed-out browser.
+
     Self-registration, profile edits and token creation are **not** exempt — they are blocked
     like any other write. To stop new sign-ups specifically, use
     [Registration mode](admin-panel.md#registration-mode) instead.
@@ -127,7 +145,9 @@ command-line change has no signed-in user to attribute, so it is recorded with n
 
 Setting a value to the one it already holds is not recorded. The log holds real transitions only, so for maintenance turned on by hand, the gap between an `enabled` entry and the next `disabled` entry is the actual maintenance window.
 
-*(1.3+)* **A scheduled window has no `enabled` entry**, because nobody acts when it starts. Its `disabled` entry carries `scheduled_start_at` instead: the freeze ran from that time to the time of the entry (or from an earlier `enabled` entry, when an admin had already turned maintenance on). Setting, changing and canceling a window are recorded as `maintenance_window.scheduled`, `maintenance_window.changed` and `maintenance_window.canceled`, with the dates. Ending an active window writes both a `disabled` and a `canceled` entry.
+*(1.3+)* **A scheduled window has no `enabled` entry**, because nobody acts when it starts. Its `disabled` entry carries `scheduled_start_at` instead: the freeze ran from that time to the time of the entry (or from an earlier `enabled` entry, when an admin had already turned maintenance on).
+
+Setting, changing and canceling a window are recorded as `maintenance_window.scheduled`, `maintenance_window.changed` and `maintenance_window.canceled`, with the dates. Ending an active window writes both a `disabled` and a `canceled` entry.
 
 The log covers the instance-wide settings on the Site admin → General section. It does **not** yet cover user management: granting site admin, deactivating an account, or issuing an invite link leaves no entry.
 

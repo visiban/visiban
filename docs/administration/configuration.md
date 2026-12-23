@@ -71,8 +71,13 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 - **`DB_PASSWORD`:** there is no default; the compose file errors on startup if it is missing.
 - **`REDIS_PASSWORD`:** the Valkey service starts with `--requirepass`, and `REDIS_URL`/`REDIS_CACHE_URL` are built from this value. Generate with `openssl rand -hex 32` (base64 output can contain `/`, which breaks the URL).
 - **`VALKEY_MAXMEMORY`:** for example `512mb`. The eviction policy is fixed at `volatile-lru`. Keep it below the container memory limit; see [Valkey memory limit and eviction](sizing.md#valkey-memory-limit-and-eviction).
-- **`REDIS_URL_PASSWORD`:** Compose puts the password into `REDIS_URL`/`REDIS_CACHE_URL` itself, from `REDIS_PASSWORD`. The Helm chart sets this variable from a Secret when `valkey.auth.enabled` is true or `externalRedis.existingSecret` is set. The backend percent-encodes it into both URLs, so any character is safe, and keeps a username in the URL (`redis://user@host:6379/0`, a Redis ACL user). It refuses to start if a URL already carries a password too, because the two would compete.
-- **`DATABASE_URL_PASSWORD`:** not set under Compose, or by default under Helm. The Helm chart sets it from the `password` key of the Secret named by `postgresql.auth.existingSecret`, and renders `DATABASE_URL` without a password. The backend percent-encodes it into `DATABASE_URL`, so any character is safe. The chart does not set it when `secret.existingSecret` supplies a complete `database-url`. It refuses to start if `DATABASE_URL` already carries a password too, because the two would compete.
+- **`REDIS_URL_PASSWORD`:** Compose puts the password into `REDIS_URL`/`REDIS_CACHE_URL` itself, from `REDIS_PASSWORD`. The Helm chart sets this variable from a Secret when `valkey.auth.enabled` is true or `externalRedis.existingSecret` is set.
+    - The backend percent-encodes it into both URLs, so any character is safe, and keeps a username in the URL (`redis://user@host:6379/0`, a Redis ACL user).
+    - It refuses to start if a URL already carries a password too, because the two would compete.
+- **`DATABASE_URL_PASSWORD`:** not set under Compose, or by default under Helm.
+    - The Helm chart sets it from the `password` key of the Secret named by `postgresql.auth.existingSecret`, and renders `DATABASE_URL` without a password. The chart does not set it when `secret.existingSecret` supplies a complete `database-url`.
+    - The backend percent-encodes it into `DATABASE_URL`, so any character is safe.
+    - It refuses to start if `DATABASE_URL` already carries a password too, because the two would compete.
 - **`DJANGO_SECRET_KEY`:** it **must** be unique and kept secret.
 - **`SILENCED_SYSTEM_CHECKS`:** comma-separated, e.g. `accounts.W001,accounts.W002`. Empty by default.
 - **OAuth variables:** the same names as in the [local development table](../development/local-configuration.md#environment-variables).
@@ -142,19 +147,36 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 
 | Variable | Default | Description |
 |---|---|---|
-| `ANALYTICS_PROCESS_ENABLED` | `true` | Compose only. `false` makes nginx send analytics to `backend` and leaves the `backend-analytics` container idle. Helm: `backend.analyticsProcess.enabled` |
+| `ANALYTICS_PROCESS_ENABLED` | `true` | Compose only |
+
+**Yes, but:**
+
+- **`ANALYTICS_PROCESS_ENABLED`:**
+    - `false` makes nginx send analytics to `backend` and leaves the `backend-analytics` container idle.
+    - The Helm equivalent is `backend.analyticsProcess.enabled`.
 
 **Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
 
-**Turning it off on a running Helm release** is briefly visible: applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep trying port 8001 first until the checksum-triggered frontend rollout replaces them. The chart's nginx keeps the main process as a backup for the analytics route, so those requests fall back to it where the cluster refuses connections to the removed port. Where it drops them instead, they are not re-sent: each waits out nginx's 60-second connect timeout and gets a `504` until the frontend rollout finishes.
+**Turning it off on a running Helm release** is briefly visible. Applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep trying port 8001 first until the checksum-triggered frontend rollout replaces them.
 
-**When the Helm chart's nginx falls back to the main process:** only when an analytics request's own connection to port 8001 is refused or reset, within 2 seconds of nginx starting to send it. That is what happens while no backend pod offers the analytics port: during a 1.2 to 1.3 rolling upgrade, until the first new backend pod is Ready. Nothing else falls back, on purpose, because the request most likely to fail another way is a heavy one, and re-sending it would put it on the process the separation protects:
+The chart's nginx keeps the main process as a backup for the analytics route:
+
+- Where the cluster refuses connections to the removed port, those requests fall back to it.
+- Where it drops them instead, they are not re-sent: each waits out nginx's 60-second connect timeout and gets a `504` until the frontend rollout finishes.
+
+**When the Helm chart's nginx falls back to the main process:** only when an analytics request's own connection to port 8001 is refused or reset, within 2 seconds of nginx starting to send it. That is what happens while no backend pod offers the analytics port: during a 1.2 to 1.3 rolling upgrade, until the first new backend pod is Ready.
+
+Nothing else falls back, on purpose, because the request most likely to fail another way is a heavy one, and re-sending it would put it on the process the separation protects:
 
 - A connect or read timeout is answered `504` and is not re-sent (`proxy_next_upstream error`).
 - A request the analytics process drops after more than 2 seconds, for example because the process was killed mid-request, is answered `502` and is not re-sent (`proxy_next_upstream_timeout 2s`). One it drops sooner is re-sent to the main process: nginx cannot tell that from a refused connection.
 - A failed request does not move the following ones: each analytics request tries port 8001 first (`max_fails=0`).
 
-**A restart of the `analytics` container is not covered by that fallback.** Kubernetes counts a pod Ready only while all its containers run, and one Service fronts both ports, so the pod leaves the Service until the container runs again: usually a second or two, longer when it keeps crashing and Kubernetes backs off. With `backendReplicaCount: 1` the whole API answers `502` for that time; with two or more replicas the other pods serve it. The container has no readiness probe, so an analytics process that is only slow never takes the pod out of the Service. Compose has no fallback: while `backend-analytics` is down, analytics requests fail and the rest of the API is unaffected.
+**A restart of the `analytics` container is not covered by that fallback.** Kubernetes counts a pod Ready only while all its containers run, and one Service fronts both ports, so the pod leaves the Service until the container runs again: usually a second or two, longer when it keeps crashing and Kubernetes backs off.
+
+- With `backendReplicaCount: 1` the whole API answers `502` for that time; with two or more replicas the other pods serve it.
+- The container has no readiness probe, so an analytics process that is only slow never takes the pod out of the Service.
+- Compose has no fallback: while `backend-analytics` is down, analytics requests fail and the rest of the API is unaffected.
 
 **Stable:** `ANALYTICS_PROCESS_ENABLED`, `backend.analyticsProcess.enabled` and `backend.analyticsProcess.resources` are a supported 1.3 surface; they will not be renamed or removed without a deprecation period.
 
@@ -223,7 +245,26 @@ The hosted demo behind a Cloudflare Tunnel uses `2` (Cloudflare appends the visi
 Three features are dormant until an operator opts in. Set these in your `.env` file, then run `docker compose -f docker-compose.prod.yml up -d` to recreate the backend with them (`restart` does not re-read `.env`).
 
 - **Migration:** turning `GIT_LENS_ENABLED` on adds the `git_lens` app and its tables, so a migration must run. In the production stack the `backend-init` service does that on `up -d`.
-- **Helm:** the chart exposes the enable flags `backend.settings.mcpServerEnabled`, `backend.settings.gitLensEnabled` and `backend.settings.webhooksEnabled` (all default `false`), plus `backend.settings.gitLensMaxPages` for `GIT_LENS_MAX_PAGES` (default unset, so the backend default of `3` applies; the chart accepts `1` to `10`), `backend.settings.gitLensGitlabUrl` for `GIT_LENS_GITLAB_URL`, `backend.settings.gitLensGitlabInstanceFetchBudget` for `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` (default unset, so the backend default of `0`, off, applies) and `secret.gitLensGitlabToken` for `GIT_LENS_GITLAB_TOKEN` (both default empty, rendering nothing), `backend.settings.webhookAllowedPrivateTargets`, `backend.settings.webhookHostMaxPerMinute`, `backend.settings.webhookHostMaxConcurrency` and `webhooks.dispatcher.*` for webhooks (see [Kubernetes deployment](../architecture/deployment.md)). The other variables in the table below (`GIT_LENS_OUTBOUND_LOG_LEVEL`, `MCP_ALLOWED_HOSTS`, `MCP_THROTTLE_*_RATE`) and the webhook tuning variables are Compose/env-only; the chart has no values for them.
+- **Helm:** the chart exposes these values (see [Kubernetes deployment](../architecture/deployment.md) for the webhook ones):
+
+    | Helm value | Sets |
+    |---|---|
+    | `backend.settings.mcpServerEnabled` | enable flag, default `false` |
+    | `backend.settings.gitLensEnabled` | enable flag, default `false` |
+    | `backend.settings.webhooksEnabled` | enable flag, default `false` |
+    | `backend.settings.gitLensMaxPages` | `GIT_LENS_MAX_PAGES` |
+    | `backend.settings.gitLensGitlabUrl` | `GIT_LENS_GITLAB_URL` |
+    | `backend.settings.gitLensGitlabInstanceFetchBudget` | `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` |
+    | `secret.gitLensGitlabToken` | `GIT_LENS_GITLAB_TOKEN` |
+    | `backend.settings.webhookAllowedPrivateTargets`, `backend.settings.webhookHostMaxPerMinute`, `backend.settings.webhookHostMaxConcurrency`, `webhooks.dispatcher.*` | webhooks |
+
+    **Yes, but:**
+
+    - **`gitLensMaxPages`:** default unset, so the backend default of `3` applies; the chart accepts `1` to `10`.
+    - **`gitLensGitlabInstanceFetchBudget`:** default unset, so the backend default of `0`, off, applies.
+    - **`gitLensGitlabUrl` and `gitLensGitlabToken`:** both default empty, rendering nothing.
+
+    The other variables in the table below (`GIT_LENS_OUTBOUND_LOG_LEVEL`, `MCP_ALLOWED_HOSTS`, `MCP_THROTTLE_*_RATE`) and the webhook tuning variables are Compose/env-only; the chart has no values for them.
 - **Names are stable:** a rename keeps the old name as a deprecated alias for at least one minor release.
 
 | Variable | Default | Description |
@@ -233,7 +274,7 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 | **`GIT_LENS_MAX_PAGES` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `3` | Pages of 100 issues one lens refresh may load |
 | **`GIT_LENS_GITLAB_TOKEN` <span class="vb-version" title="Added in 1.3">1.3+</span>** | unset (anonymous) | A `read_api` GitLab token the lens sends instead of reading anonymously |
 | **`GIT_LENS_GITLAB_URL` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `https://gitlab.com` | The GitLab the lens reads, for a self-managed instance |
-| **`GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `0` (off) | With `GIT_LENS_GITLAB_TOKEN` set, the most GitLab lens fetches per five minutes across the whole instance (each at most 9 calls). See [GitLab rate limits and the instance token](../features/issue-board-lens.md#what-can-go-wrong-with-a-token-from-a-free-account) |
+| **`GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `0` (off) | The most GitLab lens fetches per five minutes across the whole instance, when `GIT_LENS_GITLAB_TOKEN` is set (each at most 9 calls; see [GitLab rate limits and the instance token](../features/issue-board-lens.md#what-can-go-wrong-with-a-token-from-a-free-account)) |
 | **`MCP_SERVER_ENABLED` <span class="vb-version" title="Added in 1.2">1.2+</span>** | `false` | Mounts the [MCP server](../features/mcp-server.md) at `/mcp` |
 | `MCP_ALLOWED_HOSTS` | empty (falls back to `ALLOWED_HOSTS`) | Hostnames clients use to reach `/mcp` |
 | `MCP_THROTTLE_READ_RATE` | `300/min` | Baseline per-token limit on every MCP tool call and resource read |
@@ -246,10 +287,14 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 - **`GIT_LENS_ENABLED`:** the lens is a read-only board built from a public GitHub or GitLab repository's issues. While off, there is no Lens tab, no Lens settings, and no related API surface.
 - **`GIT_LENS_OUTBOUND_LOG_LEVEL`:** the record is one line per request. Set `WARNING` to silence it without affecting the usage report. See [Issue Board Lens Usage](../features/issue-board-lens.md#monitoring-outbound-api-usage).
 - **`GIT_LENS_MAX_PAGES`:** see [Lens page cap](#lens-page-cap).
-- **`GIT_LENS_GITLAB_TOKEN`:** use a GitLab service account, not a person's token. Without it, every GitLab lens on the instance shares gitlab.com's anonymous limit of 60 requests per hour for the server's IP. It is used only for public projects and sent only to `GIT_LENS_GITLAB_URL`'s host. See [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token).
+- **`GIT_LENS_GITLAB_TOKEN`:** use a GitLab service account, not a person's token. See [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token).
+    - Without it, every GitLab lens on the instance shares gitlab.com's anonymous limit of 60 requests per hour for the server's IP.
+    - It is used only for public projects and sent only to `GIT_LENS_GITLAB_URL`'s host.
 - **`GIT_LENS_GITLAB_URL`:** `https` only, with no credentials, query or fragment. An invalid value stops the backend from starting. It is set by the operator only; board admins choose a repository path, never a host.
 - **`MCP_SERVER_ENABLED`:** AI agents reach boards through it with a personal access token. While off, `/mcp` returns `404 Not Found` and the MCP SDK is never imported.
-- **`MCP_ALLOWED_HOSTS`:** comma-separated, checked against the `Host` header as DNS-rebinding protection. Set it explicitly when `ALLOWED_HOSTS` is `*`, because a wildcard cannot serve as the allowlist. When set, it takes precedence over `ALLOWED_HOSTS`. See [MCP Server API](../api/mcp.md).
+- **`MCP_ALLOWED_HOSTS`:** comma-separated, checked against the `Host` header as DNS-rebinding protection. See [MCP Server API](../api/mcp.md).
+    - Set it explicitly when `ALLOWED_HOSTS` is `*`, because a wildcard cannot serve as the allowlist.
+    - When set, it takes precedence over `ALLOWED_HOSTS`.
 - **`MCP_THROTTLE_COMPUTE_RATE`:** the expensive reads are `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}`; the limit is spent on top of the baseline.
 - **`MCP_THROTTLE_PREAUTH_RATE`:** once an IP is over budget, all of its requests (valid ones too) are refused until the window slides. See [Failed authentication limit](../api/mcp.md#failed-authentication-limit-per-ip).
 - **`WEBHOOKS_ENABLED`:** the dispatcher must also run. Tuning is in [Webhook limits](limits.md#webhooks).
@@ -265,7 +310,12 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 - **Duration:** the fetch runs inside the viewer's request, one page after another. A 10-page refresh normally takes a few seconds but can take up to 160 seconds when every request to the provider times out, so keep your proxy and worker timeouts above the time a refresh takes at the value you choose.
 
 !!! warning "A value above 3 needs a proxy that allows a longer read"
-    The bundled nginx in the Compose stack has a fixed 90-second `proxy_read_timeout` for `/api/`, which the default of `3` already reaches in the worst case (9 requests of up to 10 seconds each). The Helm chart's frontend nginx sets none for `/api/`, so nginx's own 60-second default applies there. Neither is configurable, so any value above `3` needs a deployment whose proxy allows a longer read. Otherwise a slow refresh shows the viewer a `504` error while the fetch carries on in the backend and fills the cache, so reloading the board a little later shows it.
+    Proxy read timeouts limit this setting:
+
+    - The bundled nginx in the Compose stack has a fixed 90-second `proxy_read_timeout` for `/api/`, which the default of `3` already reaches in the worst case (9 requests of up to 10 seconds each).
+    - The Helm chart's frontend nginx sets none for `/api/`, so nginx's own 60-second default applies there.
+
+    Neither is configurable, so any value above `3` needs a deployment whose proxy allows a longer read. Otherwise a slow refresh shows the viewer a `504` error while the fetch carries on in the backend and fills the cache, so reloading the board a little later shows it.
 
 ---
 
@@ -368,8 +418,15 @@ Demo mode turns an instance into a public, shared demo: a one-click "Explore the
 - **`DEMO_LOGIN_PASSWORD`:** with no value, no credential is shown.
 - **`DEMO_ADMIN_PASSWORD`:** must differ from `DEMO_LOGIN_PASSWORD`. Required by `seed_demo_data --demo-site`.
 - **`DEMO_MEMBER_PASSWORD`:** required by `seed_demo_data --demo-site`.
-- **`DEMO_RESET_SCHEDULE`:** drives the countdown on the login page and in the app. Only the minute and hour fields are evaluated; the other three must be `*`. An expression the backend cannot evaluate refuses to start while `DEMO_MODE` is on. Set but **empty** means no reset is scheduled: the login page and the demo bar then promise no reset and show no countdown. The Helm chart renders it empty when `demo.reset.enabled` is false.
-- **`DEMO_THROTTLE_USER_RATE`:** for example `60000/hour`. Every visitor signs in as the one published account, so this scope is a single budget shared by all of them. Format `<n>/<second|minute|hour|day>`; anything else refuses to start. Ignored when `DEMO_MODE` is off. Deprecated alias: `DEMO_USER_THROTTLE_RATE` (see [Deprecated names](#deprecated-environment-variable-names)).
+- **`DEMO_RESET_SCHEDULE`:** drives the countdown on the login page and in the app.
+    - Only the minute and hour fields are evaluated; the other three must be `*`.
+    - An expression the backend cannot evaluate refuses to start while `DEMO_MODE` is on.
+    - Set but **empty** means no reset is scheduled: the login page and the demo bar then promise no reset and show no countdown.
+    - The Helm chart renders it empty when `demo.reset.enabled` is false.
+- **`DEMO_THROTTLE_USER_RATE`:** for example `60000/hour`. Every visitor signs in as the one published account, so this scope is a single budget shared by all of them.
+    - Format `<n>/<second|minute|hour|day>`; anything else refuses to start.
+    - Ignored when `DEMO_MODE` is off.
+    - Deprecated alias: `DEMO_USER_THROTTLE_RATE` (see [Deprecated names](#deprecated-environment-variable-names)).
 
 If `DEMO_LOGIN_USERNAME` or `DEMO_LOGIN_PASSWORD` is set while `DEMO_MODE` is off, startup logs a warning: nothing is published, but the fence is not armed either.
 
@@ -389,44 +446,115 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
 | `DJANGO_SECRET_KEY` | Yes | Django secret key. Generate with `python -c "import secrets; print(secrets.token_urlsafe(50))"`. |
 | `DATABASE_URL` | Yes | PostgreSQL DSN, e.g. `postgres://user:pass@host:5432/dbname`. |
 | `REDIS_URL` | Yes | Valkey DSN for Channels / WebSocket (default in Docker Compose: `redis://valkey:6379/0`). |
-| `REDIS_CACHE_URL` | No | Valkey DSN for the Django cache, used for rate limiting and health checks (default: `redis://localhost:6379/1`). Docker Compose sets it automatically. Use a different database index than `REDIS_URL` to avoid key collisions. |
-| `FRONTEND_URL` | No | Full URL of the React SPA (default: `http://localhost:5173`). allauth redirects here after OAuth login and logout. **Must be set in production.** |
+| `REDIS_CACHE_URL` | No | Valkey DSN for the Django cache, used for rate limiting and health checks (default: `redis://localhost:6379/1`) |
+| `FRONTEND_URL` | No | Full URL of the React SPA (default: `http://localhost:5173`) |
 | `DEBUG` | No | Set `True` for local development only. |
-| `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`). **Must be set to your real domain in production.** The default allows only loopback addresses, so Django rejects every request from a real hostname. |
+| `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`); **must be set to your real domain in production** |
 | `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed frontend origins (default: `http://localhost:5173`). Also controls `CSRF_TRUSTED_ORIGINS` unless that is set explicitly. |
 | `CSRF_TRUSTED_ORIGINS` | No | Overrides CSRF trusted origins independently of `CORS_ALLOWED_ORIGINS`. Defaults to `CORS_ALLOWED_ORIGINS`. |
-| `SITE_DOMAIN` | No | Public hostname used for OAuth callbacks (default: `localhost:8000`). Must match your OAuth app's redirect URI. |
-| `VITE_API_URL` | No | Browser-facing backend URL (default: `http://localhost:8000`). The frontend bundle calls the API at this origin. Must move with `BACKEND_PORT` when running side-by-side stacks. In production, set it to your public backend origin (e.g. `https://api.yourdomain.com`, or the SPA's own origin behind a single proxy). The SPA's origin must be in `CORS_ALLOWED_ORIGINS` (and `CSRF_TRUSTED_ORIGINS`, which defaults to it) when it differs from the API's. |
+| `SITE_DOMAIN` | No | Public hostname used for OAuth callbacks (default: `localhost:8000`) |
+| `VITE_API_URL` | No | Browser-facing backend URL (default: `http://localhost:8000`) |
 | `DJANGO_SUPERUSER_USERNAME` | No | Overrides the bootstrap admin username (default: `admin`). |
 | `DJANGO_SUPERUSER_EMAIL` | No | Overrides the bootstrap admin email (default: `admin@localhost`). |
-| `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default: sends a verification email but allows login without it), `none` (no verification; works without SMTP), or `mandatory` (blocks login until the email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only. |
-| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds. Defaults: `0` in development; `31536000` (1 year) in production when `DEBUG=false`. **In the production Compose stack this value also drives the header `init-prod.sh` renders into nginx**, and nginx is the only thing that sends the header there (see [TLS modes](../getting-started/installation.md#tls-modes)). With `TLS_MODE=letsencrypt` and the value unset, nginx sends `63072000` (2 years), the value existing installs already got. With `TLS_MODE=selfsigned`, nginx sends no header unless you set this. For the Compose stack the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`); `init-prod.sh` fails closed with an error rather than guess at a malformed value. Django's own parsing elsewhere is more lenient. On Helm, set `backend.settings.secureHstsSeconds` (1.3+). **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works. |
-| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated IPs and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to reach `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Setting this **replaces** that default, so include `127.0.0.1,::1` if you still need loopback access. Also covered in [Secret Rotation](secret-rotation.md). |
-| `OIDC_CLIENT_ID` | No | OIDC provider client ID, for generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth and SSO](../getting-started/oauth.md). |
-| `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1; only `OIDC_CLIENT_SECRET` is read. |
-| `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root: allauth appends `.well-known/openid-configuration` to discover endpoints. |
+| `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default), `none`, or `mandatory` |
+| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development; `31536000`, 1 year, in production when `DEBUG=false`) |
+| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated IPs and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to reach `/admin/` |
+| `OIDC_CLIENT_ID` | No | OIDC provider client ID, for generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik) |
+| `OIDC_CLIENT_SECRET` | No | OIDC provider client secret |
+| `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm` |
 | `OIDC_PROVIDER_NAME` | No | Label on the OIDC login button (default: `SSO`). |
-| `OUTBOUND_TLS_EXTRA_CA_FILE` | No | Path to a PEM file of extra root CAs (a TLS-inspecting proxy's, for example) that the server trusts **in addition to** the public roots for webhooks, OIDC and social sign-in, Git Lens and SMTP. Empty (default) changes nothing. A missing or invalid file stops startup. Helm: `backend.outboundTls.extraCA`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md). <span class="vb-version" title="Added in 1.3">1.3+</span> |
-| `WEBHOOK_EGRESS_PROXY` | No | `http://host:port` of an explicit HTTP proxy that every webhook delivery and test send goes through, as a `CONNECT` tunnel to the destination address Visiban already checked. Empty (default) delivers directly, as before; `HTTPS_PROXY` is never read for webhooks. A user name and password in the URL are sent to the proxy only. `https://` and SOCKS proxies are refused, and a malformed value stops startup with a message that never repeats the value. Added in 1.3. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy). |
-| `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](../getting-started/installation.md#tls-modes). |
-| `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. `init-prod.sh` sets it automatically with `TLS_MODE=none`, unless `UPSTREAM_TLS_PROXY=true`. Default: `false`. |
-| `UPSTREAM_TLS_PROXY` | No | *(1.3+)* Production Docker stack with `TLS_MODE=none` only. Set `true` when a proxy in front of the host terminates TLS and sets `X-Forwarded-Proto`: nginx then passes `https` on to Django, and cookies stay `Secure`. Only that proxy may be able to reach port 80. Read by `init-prod.sh`; re-run it after a change. See [Behind an external load balancer](../getting-started/installation.md#step-1-clone-and-configure). Default: `false`. |
-| `MAX_UPLOAD_SIZE_BYTES` | No | Maximum card attachment size in bytes (default: `10485760`, 10 MB). Raise it for large attachments; lower it to limit storage use. A native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES`; see [Import limits](limits.md#import-limits). |
-| `ATTACHMENT_MAX_PER_CARD`, `ATTACHMENT_MAX_BYTES_PER_CARD`, `ATTACHMENT_THROTTLE_UPLOAD_RATE` | No | Per-card attachment quotas and the per-user upload rate (defaults: `100` files, `1073741824` bytes, `120/hour`; `0` turns a quota off). See [Attachment limits](limits.md#attachment-limits). |
-| `ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE` | No | Most attachment bytes one board, and the whole site, may store (default `0`, no limit; since 1.3). Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`. See [Storage budgets](limits.md#storage-budgets). |
-| `COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD` | No | Per-card caps on comments and checklist items (defaults: `1000`, `500`; `0` turns a cap off). See [Comment and checklist limits](limits.md#comment-and-checklist-limits). |
+| `OUTBOUND_TLS_EXTRA_CA_FILE` | No | Path to a PEM file of extra root CAs the server trusts **in addition to** the public roots <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `WEBHOOK_EGRESS_PROXY` | No | `http://host:port` of an explicit HTTP proxy for every webhook delivery and test send |
+| `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none` (see [TLS modes](../getting-started/installation.md#tls-modes)) |
+| `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments (default: `false`) |
+| `UPSTREAM_TLS_PROXY` | No | *(1.3+)* Set `true` when a proxy in front of the host terminates TLS and sets `X-Forwarded-Proto` (default: `false`) |
+| `MAX_UPLOAD_SIZE_BYTES` | No | Maximum card attachment size in bytes (default: `10485760`, 10 MB) |
+| `ATTACHMENT_MAX_PER_CARD`, `ATTACHMENT_MAX_BYTES_PER_CARD`, `ATTACHMENT_THROTTLE_UPLOAD_RATE` | No | Per-card attachment quotas and the per-user upload rate (defaults: `100` files, `1073741824` bytes, `120/hour`) |
+| `ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE` | No | Most attachment bytes one board, and the whole site, may store (default `0`, no limit; since 1.3) |
+| `COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD` | No | Per-card caps on comments and checklist items (defaults: `1000`, `500`) |
 | `CARD_LINK_THROTTLE_WRITE_RATE` | No | Per-user rate of card parent/child link writes (default: `300/hour`). See [Card link write limit](limits.md#card-link-write-limit). |
-| `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](../api/events.md) event stays readable, in days (default: `30`). Nothing expires on its own: schedule `manage.py prune_board_events` (see [Scheduled Jobs](scheduled-jobs.md)) or the `board_events` table grows without bound. Set it longer than the longest outage a feed consumer must survive. |
-| `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled (see [Scheduled Jobs](scheduled-jobs.md)). Unscheduled, notifications are kept forever. |
-| `SCHEDULE_NOTIFY_DUE_SOON`, `SCHEDULE_NOTIFY_STALE_CARDS`, `SCHEDULE_PRUNE_BOARD_EVENTS`, `SCHEDULE_PRUNE_NOTIFICATIONS`, `SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS`, `SCHEDULE_COMPUTE_HEALTH`, `SCHEDULE_SWEEP_WEBHOOK_SECRETS` | No | Daily run time (`HH:MM` UTC, or `off`) for each job of the opt-in Compose `scheduler` service. Defaults: `07:00`, `08:00`, `03:00`, `off`, `off`, `02:00`, `04:00`. Read only by `manage.py run_scheduler`. See [Scheduled Jobs](scheduled-jobs.md). |
-| `INSTANCE_TIMEZONE` | No | IANA time zone (for example `America/Los_Angeles`) that decides "today" for overdue, due-soon and auto health (default: `UTC`). See [Instance time zone](#instance-time-zone). *(new in 1.3)* |
+| `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](../api/events.md) event stays readable, in days (default: `30`) |
+| `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`) |
+| `SCHEDULE_NOTIFY_DUE_SOON`, `SCHEDULE_NOTIFY_STALE_CARDS`, `SCHEDULE_PRUNE_BOARD_EVENTS`, `SCHEDULE_PRUNE_NOTIFICATIONS`, `SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS`, `SCHEDULE_COMPUTE_HEALTH`, `SCHEDULE_SWEEP_WEBHOOK_SECRETS` | No | Daily run time (`HH:MM` UTC, or `off`) for each job of the opt-in Compose `scheduler` service |
+| `INSTANCE_TIMEZONE` | No | IANA time zone (for example `America/Los_Angeles`) that decides "today" for overdue, due-soon and auto health (default: `UTC`) *(new in 1.3)* |
 | `GIT_LENS_ENABLED` | No | Set `true` to turn on the [Issue Board Lens](../features/issue-board-lens.md) (default: `false`). See [Optional features](#optional-features-off-by-default). |
-| `PAT_REFUSE_LEGACY_TOKENS` | No | Set `true` to refuse [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12) (no scopes) with `401` on REST, MCP and WebSocket (default: `false`; since 1.3). The default is planned to change to `true` in 1.4.0, and `false` will keep them working until 2.0. Helm: `backend.settings.patRefuseLegacyTokens` (default `null`, which leaves the backend default). |
-| `MCP_SERVER_ENABLED` | No | Set `true` to serve the [MCP server](../features/mcp-server.md) at `/mcp` (default: `false`). Also configurable: `MCP_ALLOWED_HOSTS`, and the `MCP_THROTTLE_READ_RATE`, `MCP_THROTTLE_COMPUTE_RATE`, and `MCP_THROTTLE_PREAUTH_RATE` limits. See [Optional features](#optional-features-off-by-default). |
-| `IMPORT_MAX_SIZE_BYTES` | No | Maximum Trello JSON export size for the [Trello import wizard](../features/trello-import.md), in bytes (default: `26214400`, 25 MB). Since 1.3 it also caps a native board import, unless `MAX_UPLOAD_SIZE_BYTES` is larger. Your reverse proxy must accept bodies at least this large; see [Import limits](limits.md#import-limits). The 1.2 pre-release name `VISIBAN_IMPORT_MAX_SIZE` still works as a deprecated alias. |
-| `GC_FREEZE_AFTER_STARTUP` | No | Default `true`. After startup the backend calls Python's `gc.freeze()`, so the objects created at import are no longer walked by every full garbage collection; that removes most of each collection's pause, which otherwise lands as an occasional slower request on any endpoint. `false` restores Python's default collector behavior. Helm: `backend.settings.gcFreezeAfterStartup`. Turning it off changes no feature, only latency. The test runner never freezes. See [the measurements](../development/nightly-load-test.md#the-december-2026-card_search-tail-after-the-fix-3008). <span class="vb-version" title="Added in 1.3">1.3+</span> |
-| `SHARE_BOARD_CACHE_TTL_SECONDS` | No | Seconds the anonymous [share-link](../features/board-settings.md#board-sharing) board view is cached (default: `15`). Must be a whole number; `0` or a negative value turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`. |
-| `DIMENSION_MATRIX_CACHE_TTL_SECONDS` | No | Seconds the dimension matrix keeps the ordered result of a first page so its "Show 50 more" pages are slices of it instead of a full recompute (default: `120`). The first page always recomputes, any change on the board invalidates the kept result, and it is kept per user. Must be a whole number; `0` or a negative value turns it off. Helm: `backend.settings.dimensionMatrixCacheTtlSeconds`. |
+| `PAT_REFUSE_LEGACY_TOKENS` | No | Set `true` to refuse [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12) (default: `false`; since 1.3) |
+| `MCP_SERVER_ENABLED` | No | Set `true` to serve the [MCP server](../features/mcp-server.md) at `/mcp` (default: `false`) |
+| `IMPORT_MAX_SIZE_BYTES` | No | Maximum Trello JSON export size for the [Trello import wizard](../features/trello-import.md), in bytes (default: `26214400`, 25 MB) |
+| `GC_FREEZE_AFTER_STARTUP` | No | Default `true`: the backend calls Python's `gc.freeze()` after startup <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `SHARE_BOARD_CACHE_TTL_SECONDS` | No | Seconds the anonymous [share-link](../features/board-settings.md#board-sharing) board view is cached (default: `15`) |
+| `DIMENSION_MATRIX_CACHE_TTL_SECONDS` | No | Seconds the dimension matrix keeps the ordered result of a first page (default: `120`) |
+
+**Yes, but:**
+
+- **`REDIS_CACHE_URL`:** Docker Compose sets it automatically. Use a different database index than `REDIS_URL` to avoid key collisions.
+- **`FRONTEND_URL`:** allauth redirects here after OAuth login and logout. **Must be set in production.**
+- **`ALLOWED_HOSTS`:** the default allows only loopback addresses, so Django rejects every request from a real hostname.
+- **`SITE_DOMAIN`:** must match your OAuth app's redirect URI.
+- **`VITE_API_URL`:**
+    - The frontend bundle calls the API at this origin.
+    - It must move with `BACKEND_PORT` when running side-by-side stacks.
+    - In production, set it to your public backend origin (e.g. `https://api.yourdomain.com`, or the SPA's own origin behind a single proxy).
+    - When the SPA's origin differs from the API's, the SPA's origin must be in `CORS_ALLOWED_ORIGINS` (and `CSRF_TRUSTED_ORIGINS`, which defaults to it).
+- **`EMAIL_VERIFICATION`:**
+    - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the email is verified.
+    - The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only.
+- **`SECURE_HSTS_SECONDS`:**
+    - **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works.
+    - **in the production Compose stack this value also drives the header `init-prod.sh` renders into nginx**, and nginx is the only thing that sends the header there (see [TLS modes](../getting-started/installation.md#tls-modes)).
+    - With `TLS_MODE=letsencrypt` and the value unset, nginx sends `63072000` (2 years), the value existing installs already got. With `TLS_MODE=selfsigned`, nginx sends no header unless you set this.
+    - For the Compose stack the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`); `init-prod.sh` fails closed with an error rather than guess at a malformed value.
+    - Django's own parsing elsewhere is more lenient. On Helm, set `backend.settings.secureHstsSeconds` (1.3+).
+- **`DJANGO_ADMIN_ALLOWED_IPS`:**
+    - In production the default is loopback only (`127.0.0.1`, `::1`). Setting this **replaces** that default, so include `127.0.0.1,::1` if you still need loopback access.
+    - Also covered in [Secret Rotation](secret-rotation.md).
+- **`OIDC_CLIENT_ID`:** all three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth and SSO](../getting-started/oauth.md).
+- **`OIDC_CLIENT_SECRET`:** the old alias `OIDC_SECRET` was removed in 1.1; only `OIDC_CLIENT_SECRET` is read.
+- **`OIDC_SERVER_URL`:** must be the issuer root: allauth appends `.well-known/openid-configuration` to discover endpoints.
+- **`OUTBOUND_TLS_EXTRA_CA_FILE`:**
+    - The extra roots (a TLS-inspecting proxy's, for example) apply to webhooks, OIDC and social sign-in, Git Lens and SMTP.
+    - Empty (default) changes nothing. A missing or invalid file stops startup.
+    - Helm: `backend.outboundTls.extraCA`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
+- **`WEBHOOK_EGRESS_PROXY`:**
+    - Deliveries go through it as a `CONNECT` tunnel to the destination address Visiban already checked. Added in 1.3.
+    - Empty (default) delivers directly, as before; `HTTPS_PROXY` is never read for webhooks.
+    - A user name and password in the URL are sent to the proxy only.
+    - `https://` and SOCKS proxies are refused, and a malformed value stops startup with a message that never repeats the value. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
+- **`FORCE_INSECURE_COOKIES`:** `init-prod.sh` sets it automatically with `TLS_MODE=none`, unless `UPSTREAM_TLS_PROXY=true`.
+- **`UPSTREAM_TLS_PROXY`:**
+    - For the production Docker stack with `TLS_MODE=none` only. nginx then passes `https` on to Django, and cookies stay `Secure`.
+    - Only that proxy may be able to reach port 80.
+    - It is read by `init-prod.sh`; re-run it after a change. See [Behind an external load balancer](../getting-started/installation.md#step-1-clone-and-configure).
+- **`MAX_UPLOAD_SIZE_BYTES`:**
+    - Raise it for large attachments; lower it to limit storage use.
+    - A native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES`; see [Import limits](limits.md#import-limits).
+- **`ATTACHMENT_MAX_PER_CARD` and the rest of its row:** `0` turns a quota off. See [Attachment limits](limits.md#attachment-limits).
+- **`ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE`:** Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`. See [Storage budgets](limits.md#storage-budgets).
+- **`COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD`:** `0` turns a cap off. See [Comment and checklist limits](limits.md#comment-and-checklist-limits).
+- **`BOARD_EVENT_RETENTION_DAYS`:**
+    - Nothing expires on its own: schedule `manage.py prune_board_events` (see [Scheduled Jobs](scheduled-jobs.md)) or the `board_events` table grows without bound.
+    - Set it longer than the longest outage a feed consumer must survive.
+- **`NOTIFICATION_RETENTION_DAYS`:** enforced only when `manage.py prune_notifications` is scheduled (see [Scheduled Jobs](scheduled-jobs.md)). Unscheduled, notifications are kept forever.
+- **`SCHEDULE_NOTIFY_DUE_SOON` and the rest of its row:** defaults, in the order listed: `07:00`, `08:00`, `03:00`, `off`, `off`, `02:00`, `04:00`. Read only by `manage.py run_scheduler`. See [Scheduled Jobs](scheduled-jobs.md).
+- **`INSTANCE_TIMEZONE`:** see [Instance time zone](#instance-time-zone).
+- **`GIT_LENS_ENABLED`:** see [Optional features](#optional-features-off-by-default).
+- **`PAT_REFUSE_LEGACY_TOKENS`:**
+    - It refuses those tokens (no scopes) with `401` on REST, MCP and WebSocket.
+    - The default is planned to change to `true` in 1.4.0, and `false` will keep them working until 2.0.
+    - Helm: `backend.settings.patRefuseLegacyTokens` (default `null`, which leaves the backend default).
+- **`MCP_SERVER_ENABLED`:** also configurable: `MCP_ALLOWED_HOSTS`, and the `MCP_THROTTLE_READ_RATE`, `MCP_THROTTLE_COMPUTE_RATE`, and `MCP_THROTTLE_PREAUTH_RATE` limits. See [Optional features](#optional-features-off-by-default).
+- **`IMPORT_MAX_SIZE_BYTES`:**
+    - Since 1.3 it also caps a native board import, unless `MAX_UPLOAD_SIZE_BYTES` is larger.
+    - Your reverse proxy must accept bodies at least this large; see [Import limits](limits.md#import-limits).
+    - The 1.2 pre-release name `VISIBAN_IMPORT_MAX_SIZE` still works as a deprecated alias.
+- **`GC_FREEZE_AFTER_STARTUP`:**
+    - The objects created at import are then no longer walked by every full garbage collection; that removes most of each collection's pause, which otherwise lands as an occasional slower request on any endpoint.
+    - `false` restores Python's default collector behavior. Helm: `backend.settings.gcFreezeAfterStartup`.
+    - Turning it off changes no feature, only latency. The test runner never freezes. See [the measurements](../development/nightly-load-test.md#the-december-2026-card_search-tail-after-the-fix-3008).
+- **`SHARE_BOARD_CACHE_TTL_SECONDS`:** must be a whole number; `0` or a negative value turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`.
+- **`DIMENSION_MATRIX_CACHE_TTL_SECONDS`:**
+    - It lets the "Show 50 more" pages be slices of the kept result instead of a full recompute. The first page always recomputes, any change on the board invalidates the kept result, and it is kept per user.
+    - Must be a whole number; `0` or a negative value turns it off. Helm: `backend.settings.dimensionMatrixCacheTtlSeconds`.
 
 ## Variables documented on other pages
 
@@ -449,7 +577,9 @@ These variables are set in the same `.env` file but are explained where they mat
 - **`SECURE_HSTS_SECONDS`:** in the production Compose stack it also drives the nginx header.
 - **`DJANGO_ADMIN_ALLOWED_IPS`:** the production default is loopback only.
 - **Retention windows:** enforced only when the matching prune job is scheduled.
-- **`SHARE_BOARD_CACHE_TTL_SECONDS`:** `0` turns the cache off. Revoking, rotating, expiring or deactivating a link is never delayed by it. Must be a whole number (a non-numeric value fails at startup); a negative value also turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`.
+- **`SHARE_BOARD_CACHE_TTL_SECONDS`:** `0` turns the cache off. Revoking, rotating, expiring or deactivating a link is never delayed by it.
+    - Must be a whole number (a non-numeric value fails at startup); a negative value also turns the cache off.
+    - Helm: `backend.settings.shareBoardCacheTtlSeconds`.
 - **OIDC:** set the first three together to enable it; the provider name labels the login button (default `SSO`).
 
 ## Health check endpoints

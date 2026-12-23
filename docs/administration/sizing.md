@@ -62,15 +62,24 @@ backend:
       memory: 2Gi
 ```
 
-**CPU:** the [earlier latencies](#earlier-measurements) are from a laptop on a full core. The default `cpu: 500m` limit roughly doubles the wall time of a heavy request. Raise `limits.cpu` if Analytics on a large board feels slow. If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autoscaler needs it.
+**CPU:** raise `limits.cpu` if Analytics on a large board feels slow. The [earlier latencies](#earlier-measurements) are from a laptop on a full core, and the default `cpu: 500m` limit roughly doubles the wall time of a heavy request.
+
+If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autoscaler needs it.
 
 !!! warning "Memory is not given back after a burst"
-    `daphne` keeps its high-water mark. After a burst of Analytics requests the process does not give the memory back: it sat at 703 MB before the next burst after a 1,128 MB peak, and at 1,407 MB after a 1,956 MB peak. A pod that survived one heavy open starts the next one closer to its limit. This is CPython allocator behavior (arenas and fragmentation), not a leak in Visiban code, and it was not proven to grow without bound. Leave headroom above the peak, not just above idle.
+    `daphne` keeps its high-water mark, so leave headroom above the peak, not just above idle. After a burst of Analytics requests the process does not give the memory back: it sat at 703 MB before the next burst after a 1,128 MB peak, and at 1,407 MB after a 1,956 MB peak. A pod that survived one heavy open starts the next one closer to its limit.
+
+    This is CPython allocator behavior (arenas and fragmentation), not a leak in Visiban code, and it was not proven to grow without bound.
 
 **Watch out:**
 
-- **Namespace quotas:** the default `limits.memory` of `1Gi` means the `backend` container may use up to 1 GiB before it is OOM-killed. With the analytics process on (the default) the pod also runs the 1 GiB `analytics` container, so the pod's requests are `150m` / `448Mi` and its memory limit is up to `2Gi` (see [the analytics process](#the-analytics-process)). If the namespace has a ResourceQuota on `limits.memory`, or a LimitRange max below `1Gi` (it must admit the `analytics` container too), raise it. Setting `backend.resources.limits.memory: 512Mi` changes only the `backend` container. See [Upgrading to 1.3.x](upgrade/1.3.md).
-- **Fewer malloc arenas:** since 1.3 the backend images set `MALLOC_ARENA_MAX=2` (Helm: `backend.settings.mallocArenaMax`; Compose: `MALLOC_ARENA_MAX` in `.env`), because much of the memory a request frees otherwise stays resident (#2879). In a local reproduction of the 3-year board (Linux container, `daphne`, PostgreSQL 17) the concurrent Overview step peaked at 537-539 MB with it against 577-672 MB without, and the date drill-down at 655-657 MB against 688-722 MB. These are laptop numbers, neither is under 512 MB, and request latency with it has not been measured. The other figures on this page were measured without it. Set `0` for glibc's default.
+- **Namespace quotas:** if the namespace has a ResourceQuota on `limits.memory`, or a LimitRange max below `1Gi` (it must admit the `analytics` container too), raise it. See [Upgrading to 1.3.x](upgrade/1.3.md).
+    - The default `limits.memory` of `1Gi` means the `backend` container may use up to 1 GiB before it is OOM-killed.
+    - With the analytics process on (the default) the pod also runs the 1 GiB `analytics` container, so the pod's requests are `150m` / `448Mi` and its memory limit is up to `2Gi` (see [the analytics process](#the-analytics-process)).
+    - Setting `backend.resources.limits.memory: 512Mi` changes only the `backend` container.
+- **Fewer malloc arenas:** since 1.3 the backend images set `MALLOC_ARENA_MAX=2` (Helm: `backend.settings.mallocArenaMax`; Compose: `MALLOC_ARENA_MAX` in `.env`), because much of the memory a request frees otherwise stays resident. Set `0` for glibc's default.
+    - In a local reproduction of the 3-year board (Linux container, `daphne`, PostgreSQL 17) the concurrent Overview step peaked at 537-539 MB with it against 577-672 MB without, and the date drill-down at 655-657 MB against 688-722 MB.
+    - These are laptop numbers, neither is under 512 MB, and request latency with it has not been measured. The other figures on this page were measured without it.
 - **Per process:** these tiers are for one server process. Since 1.3 the REST Analytics requests run in the [analytics process](#the-analytics-process), so on Helm apply them to `backend.analyticsProcess.resources.limits.memory`; with the analytics process off, apply them to `backend.resources.limits.memory` as before. The Analytics limits are counted per process (see [Sizing analytics for your pod](limits.md#sizing-analytics-for-your-pod)).
 - **Refused requests:** a request that would hold more than `ANALYTICS_MAX_MOVEMENTS` movement rows is refused with `analytics_too_large`, and each process computes at most `ANALYTICS_MAX_CONCURRENT` Analytics requests at once (see [Analytics limits](limits.md#analytics-limits)). If you raise `limits.memory` for a large board, raise `ANALYTICS_MAX_MOVEMENTS` with it, or that board's Analytics stays refused.
 - **Restarts:** `daphne` has no `--max-requests`. If memory keeps climbing between Analytics bursts, restart the backend pods on a schedule, for example `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend` (in-flight requests can be cut and WebSocket clients reconnect). `PYTHONMALLOC` is untested for Visiban, so measure before and after if you try it.
@@ -120,7 +129,9 @@ These are upper-bound figures for the current Overview. They were measured on 20
 ## Database connection pool
 
 !!! note "Two processes per backend pod since 1.3"
-    With connection pooling on (`DATABASE_POOL=true`), each server process holds its own pool. The [analytics process](configuration.md#analytics-process) is a second process, so the most connections the backend can open is `DATABASE_POOL_MAX_SIZE × 2 × replicas` (Compose: `× 2`, for `backend` and `backend-analytics`), plus the scheduler and other one-off commands. Keep that below PostgreSQL's `max_connections`. Behind PgBouncer, keep session pooling (`pool_mode = session`).
+    With connection pooling on (`DATABASE_POOL=true`), each server process holds its own pool. The [analytics process](configuration.md#analytics-process) is a second process, so the most connections the backend can open is `DATABASE_POOL_MAX_SIZE × 2 × replicas` (Compose: `× 2`, for `backend` and `backend-analytics`), plus the scheduler and other one-off commands.
+
+    Keep that below PostgreSQL's `max_connections`. Behind PgBouncer, keep session pooling (`pool_mode = session`).
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -227,7 +238,9 @@ Alert on Valkey's own metrics or on the `Readiness degraded: cache` and `Cache u
 
 **Yes, but:**
 
-- **`REDIS_CACHE_SOCKET_CONNECT_TIMEOUT`:** the connection is the one to `REDIS_CACHE_URL`. Must be greater than 0. Keep it below 1 unless you also raise the readiness probe's `timeoutSeconds`. Helm: `backend.settings.cacheTimeouts.connectSeconds`.
+- **`REDIS_CACHE_SOCKET_CONNECT_TIMEOUT`:** the connection is the one to `REDIS_CACHE_URL`. Must be greater than 0.
+    - Keep it below 1 unless you also raise the readiness probe's `timeoutSeconds`.
+    - Helm: `backend.settings.cacheTimeouts.connectSeconds`.
 - **`REDIS_CACHE_SOCKET_TIMEOUT`:** must be greater than 0. Helm: `backend.settings.cacheTimeouts.socketSeconds`.
 - **Readiness probe:** it makes one cache call, so its answer arrives inside the 1-second Kubernetes default probe timeout.
 - **Realtime:** the timeouts apply to the Django cache only. The Channels connection keeps its own settings, because it holds blocking reads open on purpose.

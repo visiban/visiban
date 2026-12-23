@@ -10,7 +10,19 @@ A board admin can give each column a short **policy**: its **entry criteria** (w
 
 **How it works:** the policy is text the board shows at the moments it matters: in the column header, while you drag a card over the column, and in card detail. In **Ask the mover to confirm** mode, a card dropped into the column first opens its entry criteria for the mover to confirm. Entry criteria belong to the column, not to one card: to choose between them, sub-columns, tracks and a card's own to-dos, see [Breaking work down: which tool?](breaking-work-down.md).
 
-**Yes, but:** a policy is guidance, not enforcement. The server never refuses a move because of it. The entry-criteria confirm is a prompt in the web app only; the API, the [MCP server](mcp-server.md), bulk moves, the card detail column (**Review ▾**) button, **Move to…** in a card's [actions menu](cards.md#card-actions-menu) and **Move card to…** in the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette), an admin's **Move anyway (admin override)** after a limit block, and board import never show it. Use [WIP limits](board.md) when you need a hard rule.
+**Yes, but:** a policy is guidance, not enforcement. The server never refuses a move because of it.
+
+The entry-criteria confirm is a prompt in the web app only. These never show it:
+
+- The API and the [MCP server](mcp-server.md)
+- Bulk moves
+- The card detail column (**Review ▾**) button
+- **Move to…** in a card's [actions menu](cards.md#card-actions-menu)
+- **Move card to…** in the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette)
+- An admin's **Move anyway (admin override)** after a limit block
+- Board import
+
+Use [WIP limits](board.md) when you need a hard rule.
 
 ---
 
@@ -43,7 +55,9 @@ Everyone on the board sees a saved policy at once, without reloading. A public [
 
 ## Read a policy
 
-A column with a policy shows a **Policy** button next to its name, at rest, not only on hover. On a narrow screen it is the clipboard icon alone. Click it to see the entry criteria, the definition of done, and the mode (**Advisory** or **Confirm on entry**). Press Escape or click elsewhere to close it. On a touch screen the Policy button is in the column's ⋮ menu: choose **Column policy**.
+A column with a policy shows a **Policy** button next to its name, at rest, not only on hover. On a narrow screen it is the clipboard icon alone.
+
+Click it to see the entry criteria, the definition of done, and the mode (**Advisory** or **Confirm on entry**). Press Escape or click elsewhere to close it. On a touch screen the Policy button is in the column's ⋮ menu: choose **Column policy**.
 
 When you open a card, its column's **Definition of done** is listed in the **Progress** section of the *Card* tab (expand it; it starts collapsed) for reference. It never stops you moving the card on.
 
@@ -51,7 +65,11 @@ When you open a card, its column's **Definition of done** is listed in the **Pro
 
 While you drag a card over a column with entry criteria, the drop target lists them (**Entry: …**). With the keyboard, the criteria are read aloud as you move over the column.
 
-In **Ask the mover to confirm** mode, dropping the card opens **Move "…" to Review?** with each entry criterion as a box to tick. **Move to Review** stays unavailable until every criterion is ticked. **Keep in In progress** (named after the card's current column), Escape, or clicking outside cancels the move. Either way, focus returns to the card.
+In **Ask the mover to confirm** mode, dropping the card opens **Move "…" to Review?** with each entry criterion as a box to tick.
+
+- **Move to Review** stays unavailable until every criterion is ticked.
+- **Keep in In progress** (named after the card's current column), Escape, or clicking outside cancels the move.
+- Either way, focus returns to the card.
 
 A [WIP or weight limit](board.md) comes first: if the drop would be blocked by a limit, the entry criteria do not open, and the move is refused as usual. If a board admin then uses **Move anyway (admin override)** on the blocked-move notice, the card moves in without the entry-criteria confirm. Moving a card within the same column never asks.
 

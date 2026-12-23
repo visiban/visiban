@@ -127,7 +127,9 @@ externalRedis:
 
 With `valkey.enabled: true` (the default), the chart runs Valkey itself.
 
-**How it works:** It's a single-replica StatefulSet on the official `valkey/valkey:8-alpine` image, the same major as `docker-compose.prod.yml`. It runs as a non-root user with a read-only root filesystem and no Linux capabilities. The backend reaches it at `<release>-valkey-primary:6379`. The bundled PostgreSQL and the backend Deployment get the same hardening; see [Pod security](#pod-security).
+**How it works:** It's a single-replica StatefulSet on the official `valkey/valkey:8-alpine` image, the same major as `docker-compose.prod.yml`. It runs as a non-root user with a read-only root filesystem and no Linux capabilities.
+
+The backend reaches it at `<release>-valkey-primary:6379`. The bundled PostgreSQL and the backend Deployment get the same hardening; see [Pod security](#pod-security).
 
 **Why there's no persistence by default:** Valkey holds only the real-time (Channels) layer and the Django cache. The values it reads:
 
@@ -189,7 +191,9 @@ That label selector matches the Valkey StatefulSet (`<release>-valkey`) and the 
 
 **Watch out:** Until both restart, the backend can't reach Valkey, so do this at a quiet moment. Scheduled jobs pick up the new password on their next run. Turning auth on or off, or switching between the two sources, changes the pod specs, so that `helm upgrade` restarts both without this step.
 
-**Where the password goes:** It can contain any character, including `/`, `@`, `:`, and `$`. It never appears in a ConfigMap, a plain environment value, or a URL the chart renders. Valkey gets it from the Secret as `--requirepass`, and its health probes authenticate with the same Secret value. The backend reads it into `REDIS_URL_PASSWORD` and percent-encodes it into `REDIS_URL` and `REDIS_CACHE_URL` itself; those two variables keep their password-free values. If the Secret's value is empty, Valkey refuses to start rather than run without a password.
+**Where the password goes:** It can contain any character, including `/`, `@`, `:`, and `$`. It never appears in a ConfigMap, a plain environment value, or a URL the chart renders.
+
+Valkey gets it from the Secret as `--requirepass`, and its health probes authenticate with the same Secret value. The backend reads it into `REDIS_URL_PASSWORD` and percent-encodes it into `REDIS_URL` and `REDIS_CACHE_URL` itself; those two variables keep their password-free values. If the Secret's value is empty, Valkey refuses to start rather than run without a password.
 
 For a password-protected Valkey or Redis outside the cluster, see [Password for an external Valkey or Redis](#password-for-an-external-valkey-or-redis).
 
@@ -231,8 +235,12 @@ The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/e
 | `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend container (init and app). |
 | `postgresql.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 999`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the bundled PostgreSQL StatefulSet. |
 | `postgresql.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `postgresql` container. |
-| `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment. `101` is `nginx:1.30-alpine`'s built-in `nginx` user and group. |
+| `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment |
 | `frontend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `frontend` container. |
+
+**Yes, but:**
+
+- **`frontend.securityContext.pod`:** `101` is `nginx:1.30-alpine`'s built-in `nginx` user and group.
 
 **Yes, but: the chart doesn't validate these blocks.** All three are passed through with `toYaml`, like `backend.resources`. You can override any block wholesale, for example if your base image can't run as the chart's numeric UID or needs a writable root filesystem. To run the bundled PostgreSQL with a writable root filesystem, on an image that writes somewhere this chart doesn't mount an `emptyDir`:
 
@@ -256,7 +264,9 @@ postgresql:
 - **The frontend Service's port is unchanged** (`frontend.service.port`, `80` by default). The Service targets the container by its named `http` port, which follows automatically.
 - **The one visible change:** a `kubectl port-forward <frontend-pod> 8080:80` run directly against the pod, bypassing the Service. The NOTES printed after `helm install`/`helm upgrade` already show the new `8080:8080`, but a script or alias built from older NOTES output needs updating.
 
-**Why 8080:** `nginx:1.30-alpine` can't bind a port below 1024 as the non-root `frontend.securityContext.pod.runAsUser` without `CAP_NET_BIND_SERVICE`. That capability doesn't help either. Docker's and containerd's runc-based runtimes don't add a capability to an already non-root process's effective or ambient set from `capabilities.add` alone, so the process can never use it (verified empirically against `nginx:1.27-alpine`, #1224). Moving to an unprivileged port needs no capability at all.
+**Why 8080:** `nginx:1.30-alpine` can't bind a port below 1024 as the non-root `frontend.securityContext.pod.runAsUser` without `CAP_NET_BIND_SERVICE`. That capability doesn't help either.
+
+Docker's and containerd's runc-based runtimes don't add a capability to an already non-root process's effective or ambient set from `capabilities.add` alone, so the process can never use it (verified empirically against `nginx:1.27-alpine`). Moving to an unprivileged port needs no capability at all.
 
 ## Network policies
 
@@ -280,7 +290,9 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 The backend entry covers migrations too, because they run as an init container of the backend pod and carry its labels. All other ingress to Visiban pods is denied.
 
 !!! warning "Your CNI must *enforce* NetworkPolicy, not just accept it"
-    You need Calico, Cilium, or a managed equivalent. A CNI that doesn't implement NetworkPolicy (including **kind's default `kindnetd`**) admits these objects, lists them under `kubectl get netpol`, and then ignores them completely. There's no warning and no error. A clean install on such a cluster is not evidence the policies work.
+    You need Calico, Cilium, or a managed equivalent.
+
+    A CNI that doesn't implement NetworkPolicy (including **kind's default `kindnetd`**) admits these objects, lists them under `kubectl get netpol`, and then ignores them completely. There's no warning and no error. A clean install on such a cluster is not evidence the policies work.
 
     Confirm enforcement instead of assuming it: run a pod with no Visiban labels and check that it can't reach the database.
 
@@ -461,7 +473,9 @@ The override below was confirmed on 2026-11-30 on one setup: Ubuntu 26.04, k3s `
 
 No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install.
 
-Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each. All of them came back, the Valkey pod finished shutting down in under a second, and the kernel log showed no `operation="signal"` denials. The webhook dispatcher was not deployed on that release, so it was not checked.
+Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each.
+
+All of them came back, the Valkey pod finished shutting down in under a second, and the kernel log showed no `operation="signal"` denials. The webhook dispatcher was not deployed on that release, so it was not checked.
 
 !!! warning "Not confirmed"
     `values-demo.yaml` turns PostgreSQL persistence off. The override is not confirmed with persistence on (a PersistentVolumeClaim), or when you upgrade an existing release. Other platforms are untested.
@@ -496,7 +510,9 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-c
 
 Pass the file again on every later `helm upgrade` that doesn't use `--reuse-values`, or the setting is dropped.
 
-A StatefulSet may not replace a pod that never became ready. If the PostgreSQL pod doesn't restart with the new setting, delete it. With persistence on (the default), the data stays on its PersistentVolumeClaim. With persistence off, deleting the pod erases the database.
+A StatefulSet may not replace a pod that never became ready. If the PostgreSQL pod doesn't restart with the new setting, delete it.
+
+With persistence on (the default), the data stays on its PersistentVolumeClaim. With persistence off, deleting the pod erases the database.
 
 ```bash
 kubectl delete pod -n visiban visiban-postgresql-0
@@ -515,13 +531,17 @@ Re-checked on 2026-12-07: **containerd v2.3.8 and v2.4.3, both released 2026-12-
 
 Check the release notes of your containerd or k3s version for containerd#14487 or its backport before you rely on an upgrade.
 
-**After you upgrade containerd or k3s to a fixed version, reboot the node.** containerd doesn't reload its default AppArmor profile if a profile with that name is already loaded, so after an in-place upgrade the old rules stay in effect. If you applied the override, remove it only after the reboot. Removing it changes the PostgreSQL pod template again, so with persistence off it can also erase the database. The reboot step comes from reading the [containerd source](https://github.com/containerd/containerd/blob/release/2.3/contrib/apparmor/apparmor.go); it has not been tested on a node.
+**After you upgrade containerd or k3s to a fixed version, reboot the node.** containerd doesn't reload its default AppArmor profile if a profile with that name is already loaded, so after an in-place upgrade the old rules stay in effect. If you applied the override, remove it only after the reboot. Removing it changes the PostgreSQL pod template again, so with persistence off it can also erase the database.
+
+The reboot step comes from reading the [containerd source](https://github.com/containerd/containerd/blob/release/2.3/contrib/apparmor/apparmor.go); it has not been tested on a node.
 
 ## Upgrading PostgreSQL major versions
 
 **Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3.md) if a release still runs it.
 
-Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`. Coming from a release that used PostgreSQL 16, export your data first: major version upgrades are not performed in-place. See the steps below.
+Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`.
+
+Coming from a release that used PostgreSQL 16, export your data first: major version upgrades are not performed in-place. See the steps below.
 
 The bundled PostgreSQL does not upgrade major versions in place. To move from PostgreSQL 16 to a chart that bundles 17, migrate your data with a dump and restore. The user and database names below are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
 
@@ -562,7 +582,9 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
    kubectl -n "$NS" delete pvc "data-$RELEASE-postgresql-0"
    ```
 
-5. **Upgrade the Helm release with the backend still at zero** and the autoscaler and webhook dispatcher off, whatever your values file says. Both keys were added in 1.3, and a 1.2 chart rejects them, so leave those two `--set` lines out there. This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
+5. **Upgrade the Helm release with the backend still at zero** and the autoscaler and webhook dispatcher off, whatever your values file says. Both keys were added in 1.3, and a 1.2 chart rejects them, so leave those two `--set` lines out there.
+
+    This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
    ```bash
    helm upgrade "$RELEASE" oci://ghcr.io/visiban/charts/visiban --version <chart-version> --namespace "$NS" -f my-values.yaml \
      --set-string postgresql.auth.password="$PG_PASSWORD" \

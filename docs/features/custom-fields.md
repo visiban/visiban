@@ -89,7 +89,9 @@ Click a checkbox chip to toggle it, or a dropdown chip to pick a value; a dotted
 
 ## Custom fields in the card detail panel
 
-A collapsible **Custom fields** section (below Labels, above Weight) lists every field on the board, pinned or not, with an input matching its type. Each autosaves on change: URL fields on leaving the field or Enter, multi-selects on closing the list. The section starts open if any field has a value. A board with no fields has no section; one with [field sets](swimlane-fields.md#field-sets) groups them into blocks.
+A collapsible **Custom fields** section (below Labels, above Weight) lists every field on the board, pinned or not, with an input matching its type. Each autosaves on change: URL fields on leaving the field or Enter, multi-selects on closing the list.
+
+The section starts open if any field has a value. A board with no fields has no section; one with [field sets](swimlane-fields.md#field-sets) groups them into blocks.
 
 ### Number formatting
 
@@ -108,8 +110,14 @@ A **Preset** choice comes first:
 Switching presets never rescales stored values. A field set up before presets opens as **Number**. The API name is `number_style` (`plain`, `percent` or `currency`); see [Number format presets](../api/boards.md#number-format-presets-since-13).
 
 - **Prefix and Suffix:** up to 10 characters each, spaces kept.
-- **Decimals:** 0–10. Set, the value is rounded to exactly that many places. Empty, digits show as typed, and a value written like `+5` or `1e3` stays as entered. Both add thousands separators (*changed in 1.3*: `33000` shows `$33,000`).
-- **Typing:** a formatted number box adds separators as you type and accepts pasted `$1,234.50` or `25%`; other text is refused with a message. Formats are US style, so pasting `1,5` is refused (a decimal-comma keyboard's `,` enters a decimal point). Up and Down step by 1 (10 with Shift). Filter boxes and the entry-requirement value box work the same. Unformatted fields are never grouped while typing, so a year stays `2026`.
+- **Decimals:** 0–10. Set, the value is rounded to exactly that many places.
+    - Empty, digits show as typed, and a value written like `+5` or `1e3` stays as entered.
+    - Both add thousands separators (*changed in 1.3*: `33000` shows `$33,000`).
+- **Typing:** a formatted number box adds separators as you type and accepts pasted `$1,234.50` or `25%`; other text is refused with a message.
+    - Formats are US style, so pasting `1,5` is refused (a decimal-comma keyboard's `,` enters a decimal point).
+    - Up and Down step by 1 (10 with Shift).
+    - Filter boxes and the entry-requirement value box work the same.
+    - Unformatted fields are never grouped while typing, so a year stays `2026`.
 - **Card face:** pinned numbers of 1,000 or more are shortened to at most one decimal (`$33k`, `$1.2M`); hover for the full value. Elsewhere they show in full.
 - **Negative numbers:** the minus sign precedes the prefix; a value that rounds to zero has none (`$0.00`).
 - **Separators:** always US; the **Number format** profile preference does not apply, and there is no currency conversion.
@@ -156,7 +164,9 @@ A URL field holds one web address as a link. Unlike a card's single [pull / merg
 
 ### Multi-select fields
 
-A multi-select holds several of a fixed list of choices, such as platforms or regions. Type to narrow the list and check choices. The whole selection saves once, when the list closes (**Done**, Escape, Tab, or a click outside); a failed save restores the previous value. Unchecking everything unsets the field.
+A multi-select holds several of a fixed list of choices, such as platforms or regions. Type to narrow the list and check choices.
+
+The whole selection saves once, when the list closes (**Done**, Escape, Tab, or a click outside); a failed save restores the previous value. Unchecking everything unsets the field.
 
 With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) toggles; the first Escape clears a search, the second closes. Picks are stored in the field's choice order, at most **500 characters** together; a longer selection is refused, not shortened.
 

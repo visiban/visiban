@@ -22,11 +22,18 @@ What follows from that design:
 - **Order.** Events reach one webhook in `event_id` order.
 - **At least once.** If the dispatcher stops between sending an event and recording it, the event is sent again. Use the `X-Visiban-Event-Id` header to discard duplicates.
 - **A failing receiver holds its own webhook back.** After a failure the webhook waits (30 seconds, then 1, 2, 4 minutes and so on, up to an hour) and retries the same event. Later events wait behind it, so order holds.
-- **A slow receiver delays others only for a bounded time.** The dispatcher sends one request at a time. *(1.3+)* In each run, one webhook keeps it for about 15 seconds (`WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`) plus the request already in flight, then the next webhook gets its turn; it gets further turns once the others have had one, while the run has time left. Several slow receivers still add up, so other webhooks can be delayed, but none is skipped: a run that reaches its time budget leaves the rest for the next run, which starts with those that have waited longest.
+- **A slow receiver delays others only for a bounded time.** The dispatcher sends one request at a time.
+    - *(1.3+)* In each run, one webhook keeps it for about 15 seconds (`WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`) plus the request already in flight, then the next webhook gets its turn. It gets further turns once the others have had one, while the run has time left.
+    - Several slow receivers still add up, so other webhooks can be delayed, but none is skipped: a run that reaches its time budget leaves the rest for the next run, which starts with those that have waited longest.
 - **Automatic turn-off.** After 20 failures in a row, or 24 hours of failing, the webhook is turned off and the board's admins are told (see [Notices](#notices)).
 - **Starting point.** A new webhook starts with the next event. Nothing that happened before it was created is sent.
 - **Latency.** Events are sent about 10 to 25 seconds after they happen. The dispatcher waits a few seconds so that events from slow transactions are not skipped.
-- **Retention.** Events stay in the feed for `BOARD_EVENT_RETENTION_DAYS` (30 by default). When history cleanup removes an event a webhook would have sent and has not sent yet, the webhook is turned off with the reason *fell too far behind*, rather than skipping what it missed. This is exact: `prune_board_events` records the highest event it removed from each board per event type, so it applies even when every missed event was removed and nothing newer has happened, and when the missed event is one whose delivery was failing. A webhook that missed nothing keeps sending, however long it was idle or turned off, and so does one when the only events removed were ones it would never have been sent (another person's stars or saved filters, admin-only events, or types it does not subscribe to). The types are the ones it subscribes to now, so adding a type whose removed events are past the webhook's position turns it off the same way. A record with no type detail does not say what was removed, so it counts for every webhook. If you schedule `prune_board_events` from host cron or a separately pinned image, keep it on the same version as the backend: an older pruner removes events without recording them, and a webhook then cannot report the loss.
+- **Retention.** Events stay in the feed for `BOARD_EVENT_RETENTION_DAYS` (30 by default).
+    - When history cleanup removes an event a webhook would have sent and has not sent yet, the webhook is turned off with the reason *fell too far behind*, rather than skipping what it missed.
+    - This is exact: `prune_board_events` records the highest event it removed from each board per event type, so it applies even when every missed event was removed and nothing newer has happened, and when the missed event is one whose delivery was failing.
+    - A webhook that missed nothing keeps sending, however long it was idle or turned off. So does one when the only events removed were ones it would never have been sent (another person's stars or saved filters, admin-only events, or types it does not subscribe to).
+    - The types are the ones it subscribes to now, so adding a type whose removed events are past the webhook's position turns it off the same way. A record with no type detail does not say what was removed, so it counts for every webhook.
+    - If you schedule `prune_board_events` from host cron or a separately pinned image, keep it on the same version as the backend: an older pruner removes events without recording them, and a webhook then cannot report the loss.
 - **Deleting the board** deletes its webhooks. A `board.deleted` event is never sent.
 
 Delivery is best-effort with retry. If your integration needs every event with certainty, have it read the change feed itself; webhooks are the convenient path, not the guaranteed one.
@@ -64,7 +71,9 @@ An event's `data` can also gain fields in a later version, so receivers should i
 
 1. Open the board, then **Board settings → Webhooks**.
 2. Choose **Add webhook**, paste the receiver's address, and choose **All events** or **Only these events**.
-3. Choose **Create webhook**. Visiban shows the **signing secret once**, above the list. Copy it into your receiver, tick **I've stored this secret somewhere safe**, then choose **Done**. Until you tick it, Board settings will not close by accident: Escape and Close ask first. If you lose the secret, rotate it.
+3. Choose **Create webhook**. Visiban shows the **signing secret once**, above the list.
+
+    Copy it into your receiver, tick **I've stored this secret somewhere safe**, then choose **Done**. Until you tick it, Board settings will not close by accident: Escape and Close ask first. If you lose the secret, rotate it.
 4. Open the webhook with **Manage** and choose **Send test event**. Visiban sends a `webhook.test` event straight away and shows what your receiver answered and how long it took.
 
 After you save, Visiban shows the address only as `host/…/last4`, because webhook addresses often carry a token. To change it, enter the full new address.
@@ -73,14 +82,18 @@ After you save, Visiban shows the address only as `host/…/last4`, because webh
 
 Open the webhook with **Manage**, choose **Rotate secret…**, then one of:
 
-- **Keep old secret for 24 hours.** Visiban signs each delivery with both secrets for 24 hours, so your receiver keeps working while you give it the new one. The webhook shows **Old secret still signed until…** while this lasts. Your receiver's check must accept any signature the header lists ([how to verify](../api/webhooks.md#verifying-signatures)); one that compares the whole header rejects every delivery during those 24 hours. The API allows up to seven days.
+- **Keep old secret for 24 hours.** Visiban signs each delivery with both secrets for 24 hours, so your receiver keeps working while you give it the new one. The webhook shows **Old secret still signed until…** while this lasts.
+
+    Your receiver's check must accept any signature the header lists ([how to verify](../api/webhooks.md#verifying-signatures)); one that compares the whole header rejects every delivery during those 24 hours. The API allows up to seven days.
 - **Revoke old secret now.** Only the new secret signs from now on, and your receiver rejects deliveries until you update it.
 
 Either way the new secret is shown once, so until it arrives you can't close Board settings, switch tabs or go back to the list. Rotating again during the 24 hours keeps only the secret you just replaced, so update your receiver right after. Changing the webhook's address ends the overlap too.
 
 Once your receiver has the new secret you don't have to wait out the 24 hours: the API's [`end-overlap`](../api/webhooks.md#post-idend-overlap) action stops signing with the old secret straight away, without issuing another new one (since 1.3).
 
-If the server takes more than 20 seconds to answer a create or a rotation, Visiban offers **Leave anyway**. Leaving then is safe for the board, but the change may still go through on the server, and its secret can't be shown to you. The Webhooks tab says so when you come back, and reloads the webhooks from the server so what it shows (including **Old secret still signed until…**) is current. Rotate again to get a secret you can copy. Visiban never gives up on the request by itself, because a request it stopped waiting for could still land.
+If the server takes more than 20 seconds to answer a create or a rotation, Visiban offers **Leave anyway**. Leaving then is safe for the board, but the change may still go through on the server, and its secret can't be shown to you.
+
+The Webhooks tab says so when you come back, and reloads the webhooks from the server so what it shows (including **Old secret still signed until…**) is current. Rotate again to get a secret you can copy. Visiban never gives up on the request by itself, because a request it stopped waiting for could still land.
 
 If a rotation reports that it couldn't be confirmed, it may have gone through with its response lost, and that secret can't be shown. If that happened with **Keep old secret for 24 hours**, the webhook shows **Old secret still signed until…**, as long as Visiban could re-read it after the error; reload the page if you are unsure. Rotate again to get a secret you can copy, then update your receiver right away, because a second rotation stops signing with the secret your receiver holds.
 
@@ -91,11 +104,21 @@ Creating a webhook, changing its address, turning it back on and rotating its se
 
 ### Who owns a webhook
 
-A webhook keeps delivering only while the person who last set it up (created it, changed its address, rotated its secret, or turned it back on) is still an active admin of the board. If that person loses admin access, by demotion, removal from the board or a group, deactivation, account deletion or a forced password change, the webhook is turned off at its next run. Another board admin can **take it over**: that turns it back on with them as the owner, and asks for their current password first (or, for an account that signs in through SSO, a fresh SSO sign-in). If your SSO sign-in is more than a few minutes old, the confirm offers **Continue with** your provider: it takes you through the provider and brings you back to the same webhook, where you confirm the take-over (1.3, #2065). Only providers your account is connected to and the instance still has configured are offered; with none, sign out and sign in again instead. If you cancel at the provider, or the sign-in fails, you come back to the same confirm with a message and can try again.
+A webhook keeps delivering only while the person who last set it up (created it, changed its address, rotated its secret, or turned it back on) is still an active admin of the board. If that person loses admin access, by demotion, removal from the board or a group, deactivation, account deletion or a forced password change, the webhook is turned off at its next run.
+
+Another board admin can **take it over**: that turns it back on with them as the owner, and asks for their current password first (or, for an account that signs in through SSO, a fresh SSO sign-in).
+
+- If your SSO sign-in is more than a few minutes old, the confirm offers **Continue with** your provider: it takes you through the provider and brings you back to the same webhook, where you confirm the take-over (1.3).
+- Only providers your account is connected to and the instance still has configured are offered; with none, sign out and sign in again instead.
+- If you cancel at the provider, or the sign-in fails, you come back to the same confirm with a message and can try again.
 
 ### Notices
 
-When a webhook is turned off automatically, every admin of the board, and the person who last set the webhook up if they still administer the board (a site admin who isn't a member, for example), gets an in-app notification and an email. The email is sent whatever your email notification settings are, but only to a verified address. The notice says exactly three things: the board, the webhook's number, and the reason code with its plain-language label. It never contains the address, the host, or anything the receiver sent back. **Open board settings** in the notification goes straight to the Webhooks tab.
+When a webhook is turned off automatically, every admin of the board, and the person who last set the webhook up if they still administer the board (a site admin who isn't a member, for example), gets an in-app notification and an email.
+
+The email is sent whatever your email notification settings are, but only to a verified address.
+
+The notice says exactly three things: the board, the webhook's number, and the reason code with its plain-language label. It never contains the address, the host, or anything the receiver sent back. **Open board settings** in the notification goes straight to the Webhooks tab.
 
 The email has a plain-text part and, since 1.3, a simple HTML part with the same three facts in a table, one **Open Board settings** button, and a footer saying why it was sent despite your email settings. It has no images or remote content. This is the only notification email with an HTML part: the others stay plain text, because their text includes card titles and names that an HTML email would have to escape perfectly every time (#2066).
 
@@ -113,7 +136,18 @@ A webhook turned off because its stored address or secret can no longer be read 
 
 ### When another admin changes a webhook
 
-Since 1.3, an open Webhooks tab follows changes made elsewhere, by another board admin or by the dispatcher (a webhook starting to fail, recovering, or being turned off), without a reload. A changed row is marked **Changed just now**. If the webhook you have open was deleted elsewhere, the tab says so and offers **Back to all webhooks**. An open create form, confirmation or secret you have not stored yet is never replaced by an update. Updates are not stored, so anything sent while the board's live connection was down would be missed: the tab reloads the list when that connection reconnects, and also when the browser window regains focus. A changed row is marked **Changed just now · by Maya** for 30 seconds; the name comes from the board's members, and a person who is not a member reads as "by another admin" (a change by the dispatcher names no one). While the board's live connection is down, a banner reads **Live updates paused · Updated N min ago** with a **Refresh** button, and it clears when the connection returns. After a reconnect, a dismissible banner says how many webhooks changed while you were away, for example "3 webhooks changed while you were away". A webhook that is still failing, with only its failure count higher, does not count as changed. If another admin changes the webhook you have open, a dismissible banner on its page says so: "This webhook was changed elsewhere by Maya. It is now turned off." Each of these is announced to screen readers once. Only board admins receive these updates, and they never carry the address or a secret ([`webhook.changed`](../api/websockets.md#webhook-events-since-13)).
+Since 1.3, an open Webhooks tab follows changes made elsewhere, by another board admin or by the dispatcher (a webhook starting to fail, recovering, or being turned off), without a reload.
+
+- A changed row is marked **Changed just now**.
+- If the webhook you have open was deleted elsewhere, the tab says so and offers **Back to all webhooks**.
+- An open create form, confirmation or secret you have not stored yet is never replaced by an update.
+- Updates are not stored, so anything sent while the board's live connection was down would be missed: the tab reloads the list when that connection reconnects, and also when the browser window regains focus.
+- A changed row is marked **Changed just now · by Maya** for 30 seconds; the name comes from the board's members, and a person who is not a member reads as "by another admin" (a change by the dispatcher names no one).
+- While the board's live connection is down, a banner reads **Live updates paused · Updated N min ago** with a **Refresh** button, and it clears when the connection returns.
+- After a reconnect, a dismissible banner says how many webhooks changed while you were away, for example "3 webhooks changed while you were away". A webhook that is still failing, with only its failure count higher, does not count as changed.
+- If another admin changes the webhook you have open, a dismissible banner on its page says so: "This webhook was changed elsewhere by Maya. It is now turned off."
+
+Each of these is announced to screen readers once. Only board admins receive these updates, and they never carry the address or a secret ([`webhook.changed`](../api/websockets.md#webhook-events-since-13)).
 
 ## For operators
 
@@ -189,7 +223,11 @@ WEBHOOK_EGRESS_PROXY=http://proxy.internal:3128
 # WEBHOOK_EGRESS_PROXY=http://$PROXY_USER:$PROXY_PASSWORD@proxy.internal:3128
 ```
 
-Unset, webhooks are delivered directly, as before. `HTTPS_PROXY` and `HTTP_PROXY` are never read for webhooks, so a proxy exported for other tools does not change where webhooks go. Only an `http://` proxy address with an explicit port is accepted; `https://` (TLS to the proxy) and SOCKS proxies are refused. A malformed value stops the server at startup with `ImproperlyConfigured: WEBHOOK_EGRESS_PROXY: <reason>`, which never repeats the value. The Helm chart does not pattern-check the value either, because Helm prints a rejected value, password included, into CI and GitOps logs; the check happens at startup, where the error never repeats it.
+Unset, webhooks are delivered directly. `HTTPS_PROXY` and `HTTP_PROXY` are never read for webhooks, so a proxy exported for other tools does not change where webhooks go.
+
+Only an `http://` proxy address with an explicit port is accepted; `https://` (TLS to the proxy) and SOCKS proxies are refused. A malformed value stops the server at startup with `ImproperlyConfigured: WEBHOOK_EGRESS_PROXY: <reason>`, which never repeats the value.
+
+The Helm chart does not pattern-check the value either, because Helm prints a rejected value, password included, into CI and GitOps logs; the check happens at startup, where the error never repeats it.
 
 **How a delivery goes through the proxy:**
 
@@ -211,7 +249,9 @@ The reasoning behind this design is in [Webhooks tunnel through a proxy to the c
 
 ### Dispatcher egress policy (Kubernetes)
 
-Added in 1.3. The dispatcher already checks every destination address itself, so this is a second layer: an optional Kubernetes NetworkPolicy that stops the dispatcher pod reaching cluster-internal ranges even if that check were bypassed. It is off by default and needs a CNI that enforces NetworkPolicy (Calico, Cilium). It does nothing on kind's default networking.
+Added in 1.3. The dispatcher already checks every destination address itself, so this is a second layer: an optional Kubernetes NetworkPolicy that stops the dispatcher pod reaching cluster-internal ranges even if that check were bypassed.
+
+It is off by default and needs a CNI that enforces NetworkPolicy (Calico, Cilium). It does nothing on kind's default networking.
 
 ```yaml
 webhooks:
@@ -233,7 +273,9 @@ Everything else is refused, including the Kubernetes API and other pods in the c
 The policy is never rendered in public demo mode (`demo.enabled`): there the demo egress policy already limits the dispatcher, like every other Visiban pod, to DNS and the chart's own datastores, and this policy's public egress rule would widen that.
 
 !!! warning "Keep `WEBHOOK_ALLOWED_PRIVATE_TARGETS` and `allowedCIDRs` in step"
-    A private destination in `WEBHOOK_ALLOWED_PRIVATE_TARGETS` (`backend.settings.webhookAllowedPrivateTargets`) is admitted by the application, but the network policy still blocks it. Add its address to `allowedCIDRs` too, for example `["192.168.10.0/24"]`. The same applies to an external PostgreSQL or Valkey on a private address (`externalDatabase`, `externalRedis`): without an `allowedCIDRs` entry the dispatcher loses its database. With `WEBHOOK_EGRESS_PROXY` set, add the proxy's address too, or every delivery fails with `connection_failed`.
+    A private destination in `WEBHOOK_ALLOWED_PRIVATE_TARGETS` (`backend.settings.webhookAllowedPrivateTargets`) is admitted by the application, but the network policy still blocks it. Add its address to `allowedCIDRs` too, for example `["192.168.10.0/24"]`.
+
+    The same applies to an external PostgreSQL or Valkey on a private address (`externalDatabase`, `externalRedis`): without an `allowedCIDRs` entry the dispatcher loses its database. With `WEBHOOK_EGRESS_PROXY` set, add the proxy's address too, or every delivery fails with `connection_failed`.
 
 If your pod, service or node ranges are not in the default deny list, replace `denyCIDRs` with the ranges your cluster uses. Some CNIs do not apply `ipBlock` rules to pod IPs, so the policy is defense in depth; the application-level check remains the primary control.
 
@@ -241,7 +283,22 @@ If your pod, service or node ranges are not in the default deny list, replace `d
 
 All settings, with their defaults, are in [Limits: Webhooks](../administration/limits.md#webhooks): timeouts, retry and turn-off thresholds, and caps of 10 webhooks per board, 25 per user and 1000 per server.
 
-Since 1.3 the dispatcher also limits what one receiver gets, however many boards point webhooks at it: at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) in flight at once, per destination host (#2055). A webhook whose host is at a limit waits for a later run; it is not a failure, so it neither backs off nor moves toward being turned off. The counters live in the shared cache (Valkey), so they add up across dispatcher replicas; without a shared cache, or while Valkey is down, each dispatcher process enforces the limits on its own, and the per-minute count holds across runs of that process. Hosts are compared by name (ignoring case and a trailing dot), so two names for one address are counted separately. The budget belongs to the receiver and is shared by every board on the instance: if one board's webhooks use all of a host's deliveries for a minute, other boards' webhooks to that host wait too, until that host's minute has room again. Waiting webhooks take turns. Each run starts with the webhooks that have waited longest, and a webhook that the limit stopped before it sent anything keeps its place in that order, so it goes ahead of the webhooks that did send. A turn is not an equal share: one webhook's turn can use a whole minute's budget (up to `WEBHOOK_MAX_EVENTS_PER_RUN` events), and the next waiting webhook goes next. This matters most for a shared hosted receiver such as Slack or a SaaS automation service, where every board's webhooks to it share one budget. Raise `WEBHOOK_HOST_MAX_PER_MINUTE` for a receiver many boards share (see [Configuration](../administration/configuration.md); on Helm, `backend.settings.webhookHostMaxPerMinute`). The run log reports how many webhooks waited, never which host. Test events are not counted. Set either to `0` to turn that limit off.
+Since 1.3 the dispatcher also limits what one receiver gets, however many boards point webhooks at it: at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) in flight at once, per destination host. A webhook whose host is at a limit waits for a later run; it is not a failure, so it neither backs off nor moves toward being turned off.
+
+**How the limit counts:**
+
+- The counters live in the shared cache (Valkey), so they add up across dispatcher replicas. Without a shared cache, or while Valkey is down, each dispatcher process enforces the limits on its own, and the per-minute count holds across runs of that process.
+- Hosts are compared by name (ignoring case and a trailing dot), so two names for one address are counted separately.
+- The budget belongs to the receiver and is shared by every board on the instance: if one board's webhooks use all of a host's deliveries for a minute, other boards' webhooks to that host wait too, until that host's minute has room again.
+
+**How waiting webhooks take turns:**
+
+- Each run starts with the webhooks that have waited longest, and a webhook that the limit stopped before it sent anything keeps its place in that order, so it goes ahead of the webhooks that did send.
+- A turn is not an equal share: one webhook's turn can use a whole minute's budget (up to `WEBHOOK_MAX_EVENTS_PER_RUN` events), and the next waiting webhook goes next.
+
+This matters most for a shared hosted receiver such as Slack or a SaaS automation service, where every board's webhooks to it share one budget. Raise `WEBHOOK_HOST_MAX_PER_MINUTE` for a receiver many boards share (see [Configuration](../administration/configuration.md); on Helm, `backend.settings.webhookHostMaxPerMinute`).
+
+The run log reports how many webhooks waited, never which host. Test events are not counted. Set either to `0` to turn that limit off.
 
 ### Secret key rotation
 

@@ -11,7 +11,11 @@ docs.visiban.com is built with [Astro](https://astro.build) and [Starlight](http
 | `/next/` | Unreleased docs from `main` | `docs/` |
 | `/latest/*` | Permanent redirect to `/*` | `docs-site/public/_redirects` |
 
-Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version, or the version's home page when it has no such page. `/next/` is a separate build, so `starlight-versions`' own dropdown cannot list it; `docs-site/src/components/VersionSelect.astro` replaces it, from `docs-site/scripts/version-menu.mjs`. Every `/next/` page also carries a banner saying it documents unreleased changes, with a link to the latest release. The build logs a `starlight-versions` warning that a `<ThemeSelect>` override is already defined; that is this dropdown, and is expected.
+Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version, or the version's home page when it has no such page.
+
+- `/next/` is a separate build, so `starlight-versions`' own dropdown cannot list it. `docs-site/src/components/VersionSelect.astro` replaces it, from `docs-site/scripts/version-menu.mjs`.
+- Every `/next/` page also carries a banner saying it documents unreleased changes, with a link to the latest release.
+- The build logs a `starlight-versions` warning that a `<ThemeSelect>` override is already defined; that is this dropdown, and is expected.
 
 Every other URL mike published (all 22 full-version directories, such as `/v1.2.0/` and `/v1.1.0-rc.2/`, `/v1.0.0/` and the `v1.0.0-rc.N` directories) redirects to the matching version in `docs-site/public/_redirects`, keeping the rest of the path. `v1.0` is backfilled like `v1.1` and `v1.2` (#2758, reversing #2019's redirect-only call). Each snapshot is `docs/` at its release tag (#2791); pages that only mike's later deploys had redirect from `_redirects`.
 
@@ -19,7 +23,17 @@ Every other URL mike published (all 22 full-version directories, such as `/v1.2.
 
 - **New and changed docs go in `docs/`,** as before. The build converts them; see `docs-site/scripts/mkdocs-convert.mjs` for the syntax it understands. `!!!` admonitions, `=== "Tab"` blocks, relative `.md` links and `#anchor` links keep working.
 - **A new page needs a sidebar entry** in `docs-site/sidebar.mjs`, or a place on its [`unpublished` list](#unpublished-pages). `npm run check:sidebar` fails on a page that has neither or both, or is listed twice.
-- **Pick the sidebar group by the reader's task, not the `docs/` directory.** The groups are **Start here** (home, why Visiban), **Get started** (install and first boot), **Use Visiban** (day-to-day features, in the subgroups Boards & cards, Flow & rules, Teams & access, and Notifications & live updates), **Integrate** (tokens, webhooks, MCP, card links, the API reference), **Run Visiban** (Configure, Operate, and Secure, for operators) and **How it works** (architecture). **Contributing** comes last. A page stays where its reader works, so `features/feature-toggles` sits under Run Visiban, and `features/webhooks` and `features/card-links` sit under Integrate. A new feature page goes in the matching Use Visiban subgroup.
+- **Pick the sidebar group by the reader's task, not the `docs/` directory.** The groups are:
+
+    - **Start here** (home, why Visiban)
+    - **Get started** (install and first boot)
+    - **Use Visiban** (day-to-day features, in the subgroups Boards & cards, Flow & rules, Teams & access, and Notifications & live updates)
+    - **Integrate** (tokens, webhooks, MCP, card links, the API reference)
+    - **Run Visiban** (Configure, Operate, and Secure, for operators)
+    - **How it works** (architecture)
+    - **Contributing**, which comes last
+
+    A page stays where its reader works, so `features/feature-toggles` sits under Run Visiban, and `features/webhooks` and `features/card-links` sit under Integrate. A new feature page goes in the matching Use Visiban subgroup.
 - **A fix to the released docs goes in the snapshot,** `docs-site/src/content/docs/vX.Y/`. Every `main` pipeline rebuilds and republishes `/` and `/vX.Y/` from it, so the fix is live once it merges. Fix `docs/` too if `main` has the same problem.
 
 ## Unpublished pages
@@ -96,18 +110,49 @@ node scripts/snapshot-from-tag.mjs v1.2.0 v1.2 --replace
 npm run build && npm run check
 ```
 
-This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include the small-screen notes (#2792), three links that were already broken at `v1.0.0`, the `v1.1` release banner, which the `v1.1.0` tag still had at its release-candidate value (rc.3), and the `v1.0` and `v1.1` `APP_VERSION` pins, which the tags wrote without the `v` that image tags carry (`1.0.0`, `1.1.0`). A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
+This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include:
+
+- the small-screen notes (#2792)
+- three links that were already broken at `v1.0.0`
+- the `v1.1` release banner, which the `v1.1.0` tag still had at its release-candidate value (rc.3)
+- the `v1.0` and `v1.1` `APP_VERSION` pins, which the tags wrote without the `v` that image tags carry (`1.0.0`, `1.1.0`)
+
+A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
 
 ## Checks
 
 Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it:
 
-- **`npm run check:archive`:** an archived version describes only its release. It fails on a page that did not exist under `docs/` at the version's tag, and on a newer version marker. In `v1.2`, the markers are: "new in", "added in", "changed in", "introduced in" or "since" 1.3 (also "since version 1.3"); "from Visiban 1.3"; `1.3+` after `(`, `>`, `*`, `_`, `|`, a comma, a semicolon, "in", "from", "Visiban" or at the start of a line; an italic or bold parenthesis that opens with 1.3, such as `(*1.3*)` or `*(1.3, ...)*`; and a heading that contains `(1.3)` or `(1.3, ...)`. It does not catch other mentions, such as "before 1.3", "in 1.3" or "(1.3)" in running text, so review the snapshot for those. Nor does it catch `- 1.3+ only` or `> 1.3+ only` (a list item or a blockquote), `*(1.3 and later)*` or `(*1.3 only*)`. In the other direction, another product's one-digit 1.x minor written as a badge (Helm, then a comma, then `1.9+`) or a "## TLS (1.3)" heading (even inside a code fence) is flagged, and there is no exemption mechanism, so the author rewords it. A `1.10+` or later badge is caught only after `(`, `>`, `**` or "Visiban", so that requirements such as "Kubernetes | 1.25+" pass. It applies the same marker rule to `docs/`, for the release after the one being written. It needs the tags (`git fetch --tags origin`).
+- **`npm run check:archive`:** an archived version describes only its release. It fails on a page that did not exist under `docs/` at the version's tag, and on a newer version marker. It needs the tags (`git fetch --tags origin`).
+
+    In `v1.2`, the markers are:
+
+    - "new in", "added in", "changed in", "introduced in" or "since" 1.3 (also "since version 1.3")
+    - "from Visiban 1.3"
+    - `1.3+` after `(`, `>`, `*`, `_`, `|`, a comma, a semicolon, "in", "from", "Visiban" or at the start of a line
+    - an italic or bold parenthesis that opens with 1.3, such as `(*1.3*)` or `*(1.3, ...)*`
+    - a heading that contains `(1.3)` or `(1.3, ...)`
+
+    It does not catch other mentions, such as "before 1.3", "in 1.3" or "(1.3)" in running text, so review the snapshot for those. Nor does it catch `- 1.3+ only` or `> 1.3+ only` (a list item or a blockquote), `*(1.3 and later)*` or `(*1.3 only*)`.
+
+    In the other direction, another product's one-digit 1.x minor written as a badge (Helm, then a comma, then `1.9+`) or a "## TLS (1.3)" heading (even inside a code fence) is flagged. There is no exemption mechanism, so the author rewords it. A `1.10+` or later badge is caught only after `(`, `>`, `**` or "Visiban", so that requirements such as "Kubernetes | 1.25+" pass.
+
+    It applies the same marker rule to `docs/`, for the release after the one being written.
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
 - **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
-- **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves. It checks only the versions the build contains (`.stage/built-versions.json`) that mike published. CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`. Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`. `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
+- **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
+
+    - It checks only the versions the build contains (`.stage/built-versions.json`) that mike published.
+    - CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`.
+    - Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`.
+    - `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
 - **`npm run check:sidebar`:** every page is in the sidebar exactly once or on the [`unpublished` list](#unpublished-pages), never both.
-- **`npm run check:last-updated`:** the built pages show "Last updated" with the right date. On `/next/` it is the last commit of the page's `docs/` source. On `/` and `/vX.Y/` it is the last commit of the snapshot file, so the cut, or a later re-pin or fix. `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
+- **`npm run check:last-updated`:** the built pages show "Last updated" with the right date.
+
+    - On `/next/` it is the last commit of the page's `docs/` source.
+    - On `/` and `/vX.Y/` it is the last commit of the snapshot file, so the cut, or a later re-pin or fix.
+
+    `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
 - **`npm test`:** the version-slug guard, the publish decision and release lookup, the anchor model, the rewrite fact check, the converter, the archive check and the version cut, each with negative controls. The cut suite (`npm run test:cut`) runs the real `cut-version.mjs` on a throwaway copy of the site: a write that fails midway leaves no partial directory, a rerun refuses an existing slug without `--replace`, and the entry added to `docs-versions.mjs` passes the slug and order guard.
 
 ## Dependency overrides
@@ -118,7 +163,14 @@ A third override forces `parse5` to 8.1.1 for GHSA-wp8c-jm64-5g84, because `hast
 
 ## Deploy
 
-`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch. On `main`, the first step of `docs-build` is the release lookup, `node scripts/release-lookup.mjs`. It asks two questions through `scripts/resolve-docs-version.sh --require-tag`: is the newest listed version's release published, and is the release that `.env.example` names (`APP_VERSION`) published? It runs before the dependencies are installed, reads `GITLAB_API_TOKEN`, and writes the answers to `.stage/release-lookup.json`. The job then unsets that variable, so the install, the build and the checks run in a minimal environment and read the file instead of asking again. A `main` build with no lookup file, or with one written for another version list or `APP_VERSION`, fails.
+`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch.
+
+On `main`, the first step of `docs-build` is the release lookup, `node scripts/release-lookup.mjs`:
+
+- It asks two questions through `scripts/resolve-docs-version.sh --require-tag`: is the newest listed version's release published, and is the release that `.env.example` names (`APP_VERSION`) published?
+- It runs before the dependencies are installed, reads `GITLAB_API_TOKEN`, and writes the answers to `.stage/release-lookup.json`.
+- The job then unsets that variable, so the install, the build and the checks run in a minimal environment and read the file instead of asking again.
+- A `main` build with no lookup file, or with one written for another version list or `APP_VERSION`, fails.
 
 A deploy replaces the whole site, so `pages` publishes only a build that is not older than what is live. `docs-build` decides, in `docs-site/scripts/publish-decision.mjs`, and writes the reason to `publish-decision.txt`:
 
@@ -129,6 +181,10 @@ A deploy replaces the whole site, so `pages` publishes only a build that is not 
     A docs push between releases publishes, because `.env.example` then names a published release. While a release stays refused by its tag guard, docs pushes to `main` build but do not publish.
 - **On a tag,** only the newest release tag publishes. A re-run of an older tag's pipeline, or a patch on an older line, does not.
 
-A skip exits 3. GitLab shows it as an allowed failure, nothing deploys, and the release guard tolerates it. The job log names the reason. Any other `pages` failure is a real one. Whether a live Pages deploy behaves this way is verified in #2734.
+A skip exits 3. GitLab shows it as an allowed failure, nothing deploys, and the release guard tolerates it. The job log names the reason.
 
-The `gh-pages` branch that mike wrote to is **frozen**. Nothing writes it. Only `check:version-anchors` and its `--write-fixtures` read it, and only when it is fetched. Keep it for one release cycle as an archive, then delete it (#2731).
+Any other `pages` failure is a real one. Whether a live Pages deploy behaves this way is verified in #2734.
+
+The `gh-pages` branch that mike wrote to is **frozen**. Nothing writes it. Only `check:version-anchors` and its `--write-fixtures` read it, and only when it is fetched.
+
+Keep it for one release cycle as an archive, then delete it (#2731).
