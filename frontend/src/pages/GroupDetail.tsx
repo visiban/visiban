@@ -1590,11 +1590,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       ref={renameTriggerRef}
       type="button"
       onClick={handleRenameStart}
-      className="font-semibold text-left cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 -my-px max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+      className="min-w-0 break-words font-semibold text-left cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 -my-px max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
     >
       {group.name}
     </button>
-  ) : group.name;
+  ) : (
+    // Its own box: a bare string in the title's flex span could not shrink below an unbroken name (#2883).
+    <span className="min-w-0 break-words">{group.name}</span>
+  );
 
   // The one header every group view shares (#3229): icon, name, status, star and the header actions.
   // Only Overview takes the view-switch focus on the name; the other views focus their own heading.
@@ -1602,7 +1605,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     <div data-testid="group-page-header">
       <PageHeading
         headingRef={view === "overview" ? viewHeadingRef : undefined}
-        title={<span className="inline-flex items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}
+        title={<span className="inline-flex max-w-full items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}
         accessory={
           <>
             {/* Mouse-only shortcut: the name button is the single keyboard tab stop (#1376). */}

@@ -82,6 +82,8 @@ Any chip built as an `inline-flex` container around one or more `truncate` text 
 
 `overflow-hidden` on a chip is a backstop, not the truncation mechanism: every flex child that can hold long text still needs `min-w-0` plus `truncate`. Anything inside a clipped chip with a focus ring needs at least ring-width (2px) of padding on each clipped edge, so do not reduce the chip's `py-0.5`.
 
+**Wrapping names in a flex box (#2883).** `break-words` does nothing for a bare string inside a `flex` or `grid` box (a responsive `max-sm:inline-flex` too): the string is an anonymous item as wide as its longest word, and an unbroken name runs off screen. Put the name in its own `min-w-0 break-words` element, and give an `inline-flex` wrapper `max-w-full`. `src/test/truncatedNames2747.test.ts` fails on the direct shape.
+
 ## Status icons: one SVG set, no text glyphs (#2932)
 
 - **`⛔`, `⚠`, `✓`, `ℹ`, `ⓘ` and `🔒` are never typed as text in a `.tsx` (#2998 added the last two).** `InfoIcon` (circle with an i) and `LockIcon` (padlock) live in the same module; the `block` entry-requirement marker is `LockIcon`, drawn by `EntryModeGlyph`. Their weight, baseline, size and even color (emoji presentation) differ between macOS, Windows and Linux, and the one-platform visual baselines cannot see it. Use `BlockedIcon`, `WarningIcon` and `CheckIcon` from `components/Common/StatusIcons.tsx`: hand-drawn 1.5px stroke SVGs on `currentColor`, drawn at `size={16}` (default) or `size={12}` (inline with `text-xs` copy, card face, count lines). `LimitMark hard` picks the barred circle for a hard limit and the triangle otherwise; `EntryModeGlyph` does the same for an entry-requirements mode.
