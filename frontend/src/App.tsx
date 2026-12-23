@@ -111,6 +111,8 @@ export default function App() {
   );
   // Prevent double-firing in React StrictMode when consuming pendingJoinToken.
   const oauthJoinFired = useRef(false);
+  // Read inside the OAuth-return effect without making it re-run on every navigation.
+  const pathnameRef = useRef("/");
 
   // OAuth return path: after an OAuth provider redirects back to the frontend root,
   // handleLogin is never called. If the user arrived via a group or board invite link and
@@ -127,7 +129,7 @@ export default function App() {
       // #3341: an OAuth/OIDC sign-in lands on the root; go back to the link opened signed out.
       const stored = safeReturnPath(sessionStorage.getItem("returnTo"));
       sessionStorage.removeItem("returnTo");
-      if (stored && !stored.startsWith("/join/")) {
+      if (stored && !stored.startsWith("/join/") && pathnameRef.current === "/") {
         oauthJoinFired.current = true;
         void navigate(stored, { replace: true });
       }
@@ -148,13 +150,14 @@ export default function App() {
       .catch(() => navigate(`/join/${pendingToken}`));
   }, [user, navigate]);
 
-  // #3341: remember a link opened while signed out, so sign-in (password, MFA, OAuth return)
+  // #3341: remember a link opened while signed out, so sign-in (password, OAuth return)
   // comes back to it with its query params instead of the default board.
   // Only a link opened before anyone signed in on this page load: a sign-out or an expired session
   // leaves the previous user's page in the URL for a moment, and remembering it would send the next
   // sign-in (maybe a different account on a shared browser) there. logout() and the expiry handler
   // clear returnTo, so this must not write it back.
   const location = useLocation();
+  pathnameRef.current = location.pathname;
   const hasBeenSignedInRef = useRef(false);
   useEffect(() => {
     if (user) hasBeenSignedInRef.current = true;

@@ -42,6 +42,7 @@ describe('lazyChunk (#3374)', () => {
     const Lazy = lazyChunk<object>(() => (fail ? Promise.reject<{ default: () => ReactElement }>(new Error('Failed to fetch dynamically imported module')) : Promise.resolve({ default: () => <p>back</p> })), { label: 'Admin' })
     render(<main><Lazy /></main>)
     expect(await screen.findByRole('alert')).toHaveTextContent("Admin couldn't load")
+    expect(screen.getByRole('alert')).toHaveTextContent("Admin didn't download.")
     fail = false
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('back')).toBeInTheDocument()
@@ -53,5 +54,11 @@ describe('lazyChunk (#3374)', () => {
     render(<SectionErrorBoundary section="Page"><Lazy /></SectionErrorBoundary>)
     expect(await screen.findByText('Page failed to load')).toBeInTheDocument()
     expect(screen.queryByText("Admin couldn't load")).toBeNull()
+  })
+
+  it('starts the body sentence with a capital for a lowercase label', async () => {
+    const Lazy = lazyChunk<object>(() => Promise.reject<{ default: () => ReactElement }>(new Error('Failed to fetch dynamically imported module')), { label: 'the board' })
+    render(<main><Lazy /></main>)
+    expect(await screen.findByRole('alert')).toHaveTextContent("The board didn't download.")
   })
 })

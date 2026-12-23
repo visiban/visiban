@@ -7,6 +7,8 @@ interface Props {
   section: string;
   /** When this changes (a route change, say) a shown fallback is cleared and the children render again (#3370). */
   resetKey?: string;
+  /** For a boundary around a dialog or sheet: adds a Close button to the fallback so the user can leave it (#3370). */
+  onDismiss?: () => void;
 }
 
 interface State {
@@ -63,6 +65,15 @@ export default class SectionErrorBoundary extends Component<Props, State> {
             >
               Retry
             </button>
+            {this.props.onDismiss && (
+              <button
+                type="button"
+                onClick={this.props.onDismiss}
+                className="ml-2 bg-surface border border-line-strong text-fg text-xs font-medium px-3 py-1.5 rounded transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                Close
+              </button>
+            )}
           </div>
         </div>
       );

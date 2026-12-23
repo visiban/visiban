@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SectionErrorBoundary from "../components/SectionErrorBoundary";
 
@@ -97,5 +97,15 @@ describe("SectionErrorBoundary", () => {
       expect.any(Error),
       expect.any(String)
     );
+  });
+
+  it("renders a Close button only when onDismiss is given (#3370)", () => {
+    const onDismiss = vi.fn();
+    const { unmount } = render(<SectionErrorBoundary section="Test"><BrokenComponent /></SectionErrorBoundary>);
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    unmount();
+    render(<SectionErrorBoundary section="Test" onDismiss={onDismiss}><BrokenComponent /></SectionErrorBoundary>);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

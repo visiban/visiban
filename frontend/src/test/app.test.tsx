@@ -438,6 +438,14 @@ describe('App', () => {
       expect(sessionStorage.getItem('returnTo')).toBeNull()
     })
 
+    it('a signed-in mount on another page leaves the remembered link alone (#3370)', async () => {
+      sessionStorage.setItem('returnTo', '/boards/5?sort=due')
+      mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/settings']}><App /><LocationProbe /></MemoryRouter>)
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/settings'))
+      expect(screen.getByTestId('location').textContent).not.toBe('/boards/5?sort=due')
+    })
+
     // A sign-out (or an expired session) clears returnTo, then user turns null while the URL still
     // shows the previous user's page: it must not be written back for the next sign-in.
     it.each(['/boards/5?sort=due', '/admin', '/settings'])('does not remember %s when the session ends there', (path) => {

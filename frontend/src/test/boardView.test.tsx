@@ -207,12 +207,14 @@ vi.mock('../components/Card/CardItem', () => ({
   default: ({ card, compact, overlay, inDoneColumn, onClick, onCardUpdated }: { onCardUpdated?: unknown; card: { title: string }; compact?: boolean; overlay?: boolean; inDoneColumn?: boolean; onClick?: (opts?: { peek?: boolean }) => void }) => <div onClick={(e) => onClick?.(e.shiftKey ? { peek: true } : undefined)} data-compact={String(compact ?? false)} data-overlay={String(!!overlay)} data-in-done-column={String(inDoneColumn ?? false)} data-quick-edit={String(!!onCardUpdated)}>{card.title}</div>,
 }))
 // #2278: the sub-column Move tests hand BoardView's props to the REAL CardDetail.
+const crash = vi.hoisted(() => ({ card: false, settings: false })) // #3370: make a lazy dialog throw on render
 const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/cards's factory reads it during import
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
     default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number }) => {
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
+      if (crash.card) throw new Error('card sheet blew up')
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
       return <div data-testid="card-detail" data-refresh={props.refreshSignal} data-role={props.board?.current_user_role ?? ''} data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
@@ -261,6 +263,7 @@ let capturedSettingsProps: {
 vi.mock('../components/Board/BoardSettingsModal', () => ({
   default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
     capturedSettingsProps = props
+    if (crash.settings) throw new Error('settings blew up')
     return (
       <div data-testid="settings-modal">
         Settings Modal
@@ -7165,5 +7168,42 @@ describe('BoardView open card after a gap in the socket (#3366)', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
     act(() => { document.dispatchEvent(new Event('visibilitychange')) })
     expect(tick()).toBe(before + 2)
+  })
+})
+
+describe('BoardView dialog crash containment (#3370)', () => {
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
+  afterEach(() => { crash.card = false; crash.settings = false })
+  const card = {
+    id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Deep Link Card',
+    description: '', priority: 'medium' as const, assignee: null, labels: [], due_date: null, weight: 1, position: 0,
+    created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' }, created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z', last_moved_at: null, attachment_count: 0, checklist_total: 0, checklist_done: 0,
+    is_stale: false, archived_at: null, version: 1, custom_field_values: [],
+    blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+  }
+
+  it('a crashing card sheet shows the fallback, keeps the board grid, and Close dismisses it', async () => {
+    crash.card = true
+    mockSearchParams = new URLSearchParams('card=1')
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+    render(<BoardView {...defaultProps()} />)
+    expect(await screen.findByText('Card detail failed to load')).toBeInTheDocument()
+    expect(screen.getByTestId('board-grid')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('Card detail failed to load')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-grid')).toBeInTheDocument()
+  })
+
+  it('a crashing Board settings dialog shows the fallback, keeps the board grid, and Close dismisses it', async () => {
+    crash.settings = true
+    mockSearchParams = new URLSearchParams('settings=webhooks')
+    mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'admin' }) })
+    render(<BoardView {...defaultProps()} />)
+    expect(await screen.findByText('Board settings failed to load')).toBeInTheDocument()
+    expect(screen.getByTestId('board-grid')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('Board settings failed to load')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-grid')).toBeInTheDocument()
   })
 })

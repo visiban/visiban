@@ -5275,7 +5275,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       />
     )}
     {showSettings && (
-      <SectionErrorBoundary section="Board settings">
+      <SectionErrorBoundary section="Board settings" onDismiss={() => setShowSettings(false)}>
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
@@ -5547,7 +5547,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           />
         </SectionErrorBoundary>
         {selectedCard && (
-        <SectionErrorBoundary section="Card detail">
+        <SectionErrorBoundary section="Card detail" key={selectedCard.id} onDismiss={() => setSelectedCard(null)}>
           <CardDetail
             // Remount on card change (#449). CardDetail seeds localCard and its
             // collapsible-section state from useState(card) initializers. Its only
@@ -6846,7 +6846,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {selectedCard && (
-        <SectionErrorBoundary section="Card detail">
+        <SectionErrorBoundary section="Card detail" key={selectedCard.id} onDismiss={() => setSelectedCard(null)}>
           <CardDetail
             // Remount on card change (#449). CardDetail seeds localCard and its
             // collapsible-section state from useState(card) initializers. Its only

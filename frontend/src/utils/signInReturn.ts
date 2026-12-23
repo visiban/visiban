@@ -2,7 +2,7 @@
  * Where to send a user after sign-in (#3341).
  *
  * A link opened while signed out (a board with sort and filters in its query) is remembered under
- * the sessionStorage key `returnTo`, so every sign-in path (password, MFA step, OAuth/OIDC return)
+ * the sessionStorage key `returnTo`, so every sign-in path (password, OAuth/OIDC return)
  * can come back to it, whether or not the user has a default board.
  */
 export const RETURN_TO_KEY = "returnTo";
@@ -22,14 +22,18 @@ export function safeReturnPath(value: string | null | undefined): string | null 
   return value;
 }
 
-/** Remember the opened link for after sign-in. Never overwrites an entry (JoinPage stores its own). */
+/**
+ * Remember the opened link for after sign-in. A newer link replaces an older one (sessionStorage survives
+ * reloads in the tab), but never a `/join/` entry: JoinPage is the only other writer and manages its own.
+ */
 export function rememberSignedOutPath(loc: { pathname: string; search: string; hash: string }): void {
   const { pathname } = loc;
   if (pathname === "/" || NOT_REMEMBERED.some((p) => pathname.startsWith(p))) return;
   const path = safeReturnPath(`${pathname}${loc.search}${loc.hash}`);
   if (!path) return;
   try {
-    if (!sessionStorage.getItem(RETURN_TO_KEY)) sessionStorage.setItem(RETURN_TO_KEY, path);
+    const existing = sessionStorage.getItem(RETURN_TO_KEY);
+    if (!existing?.startsWith("/join/")) sessionStorage.setItem(RETURN_TO_KEY, path);
   } catch {
     // Storage blocked: the link simply is not remembered.
   }

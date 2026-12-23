@@ -1615,4 +1615,20 @@ describe('RichTextEditor with an editor tiptap destroyed before commit (#3374)',
     view.rerender(<RichTextEditor value="original" onSave={vi.fn()} draftKey="card-7" />)
     expect(live.commands.setContent).toHaveBeenCalledWith('my kept draft')
   })
+
+  it('keeps the changed-elsewhere check for the live editor after a destroyed one saw the new value (#3370)', () => {
+    const first = makeFakeEditor('old value')
+    vi.mocked(useEditor).mockReturnValue(first.editor as unknown as ReturnType<typeof useEditor>)
+    const view = render(<RichTextEditor value="old value" onSave={vi.fn()} showActions />)
+    fireEvent.click(view.container.firstChild as Element) // enter edit mode
+    const dead = destroyedEditor()
+    vi.mocked(useEditor).mockReturnValue(dead as unknown as ReturnType<typeof useEditor>)
+    expect(() => view.rerender(<RichTextEditor value="changed elsewhere" onSave={vi.fn()} showActions />)).not.toThrow()
+    expect(dead.on).not.toHaveBeenCalled() // no listener is attached to a destroyed editor
+    const live = makeFakeEditor('old value')
+    live.editor.storage.markdown.getMarkdown.mockReturnValue('my typing')
+    vi.mocked(useEditor).mockReturnValue(live.editor as unknown as ReturnType<typeof useEditor>)
+    view.rerender(<RichTextEditor value="changed elsewhere" onSave={vi.fn()} showActions />)
+    expect(screen.getByText('Description changed elsewhere. Save replaces it; Cancel keeps theirs.')).toBeInTheDocument()
+  })
 })
