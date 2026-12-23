@@ -189,6 +189,19 @@ data:
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
+        # Django's static files (the admin's CSS and JS, DRF's browsable API),
+        # served by the backend (#3352). Without this block /static/ fell
+        # through to the SPA catch-all, which answered every stylesheet with
+        # index.html and left the Django admin unstyled. Mirrors the Compose
+        # template's /static/ block (nginx/app.conf.template).
+        location /static/ {
+            proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+        }
+
         # Attachment downloads — proxied through Django for auth and
         # board-membership checks. Django streams the file body via FileResponse
         # because the chart sets USE_X_ACCEL_REDIRECT=false (the frontend
