@@ -89,7 +89,7 @@ Click a checkbox chip to toggle it, or a dropdown chip to pick a value; a dotted
 
 ## Custom fields in the card detail panel
 
-A collapsible **Custom fields** section (below Labels, above Weight) lists every field on the board, pinned or not, with an input matching its type. Each autosaves on change: URL and date fields on leaving the field or Enter, multi-selects on closing the list. If someone else changes a field while you are typing in it, your value is kept and a note says **Changed elsewhere to "…". Saving replaces it.**: leaving the field or pressing Enter saves yours, **Use theirs** takes theirs.
+A collapsible **Custom fields** section (below Labels, above Weight) lists every field on the board, pinned or not, with an input matching its type. Each autosaves on change: URL and date fields on leaving the field or Enter (a date you picked is also saved if the card closes first, and **Escape** in a date field puts the saved date back), multi-selects on closing the list. If someone else changes a field while you are typing in it, your value is kept and a note says **Changed elsewhere to "…". Saving replaces it.**: leaving the field or pressing Enter saves yours, **Use theirs** takes theirs.
 
 The section starts open if any field has a value. A board with no fields has no section; one with [field sets](swimlane-fields.md#field-sets) groups them into blocks.
 

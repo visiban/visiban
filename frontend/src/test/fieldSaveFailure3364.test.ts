@@ -18,6 +18,12 @@ describe('fieldSaveFailureReason (#3364)', () => {
   it('falls back by status when the body says nothing', () => {
     expect(fieldSaveFailureReason(httpError(403, {}))).toBe("You don't have permission to change this card.")
     expect(fieldSaveFailureReason(httpError(429, ''))).toBe('Too many changes at once. Wait a moment and try again.')
-    expect(fieldSaveFailureReason(httpError(500, { detail: '  ', other: [1] }))).toBe('Please try again.')
+    expect(fieldSaveFailureReason(httpError(400, { detail: '  ', other: [1] }))).toBe('Please try again.')
+  })
+
+  it("a 404 or a server error gets plain words, not the server's terse body", () => {
+    expect(fieldSaveFailureReason(httpError(404, { detail: 'Not found.' }))).toBe("This card may have been deleted or moved to a board you can't see.")
+    expect(fieldSaveFailureReason(httpError(500, { detail: 'Internal Server Error' }))).toBe('Something went wrong on the server. Please try again.')
+    expect(fieldSaveFailureReason(httpError(503, '<html>'))).toBe('Something went wrong on the server. Please try again.')
   })
 })

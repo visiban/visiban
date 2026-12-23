@@ -18,6 +18,9 @@ function serverReason(data: unknown): string | null {
  */
 export function fieldSaveFailureReason(err: unknown): string {
   if (!axios.isAxiosError(err) || !err.response) return "Check your connection and try again.";
+  // A 404's "Not found." and a server error's body say nothing a person can act on.
+  if (err.response.status === 404) return "This card may have been deleted or moved to a board you can't see.";
+  if (err.response.status >= 500) return "Something went wrong on the server. Please try again.";
   const reason = serverReason(err.response.data);
   if (reason) return /[.!?]$/.test(reason) ? reason : `${reason}.`;
   if (err.response.status === 403) return "You don't have permission to change this card.";

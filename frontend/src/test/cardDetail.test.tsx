@@ -1544,6 +1544,27 @@ describe('CardDetail', () => {
       // The typed title stays in its field to retry.
       expect(screen.getByDisplayValue('New title')).toBeInTheDocument()
     })
+
+    it('assignee: a refused save reverts the picker and says why', async () => {
+      mockUpdateCard.mockRejectedValueOnce(httpError(403))
+      render(<CardDetail {...defaultProps()} />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('combobox'))
+      await user.click(screen.getByRole('option', { name: 'Jane Doe' }))
+      expect(await alert()).toHaveTextContent("Couldn't save the assignee. You don't have permission to change this card.")
+      await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Unassigned'))
+    })
+
+    it('the same failure twice is announced twice: the alert is a new element each time', async () => {
+      mockUpdateCard.mockRejectedValue(new Error('Network Error'))
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'High' }))
+      const first = await alert()
+      expect(first).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
+      fireEvent.click(screen.getByRole('button', { name: 'High' }))
+      await waitFor(() => expect(screen.getByTestId('card-field-save-error')).not.toBe(first))
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
+    })
   })
 
   describe('due date saves on blur or Enter (#3363)', () => {
@@ -2266,6 +2287,36 @@ describe('CardDetail', () => {
       const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
       expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 2, checklist_total: 2 })
       await waitFor(() => screen.getAllByRole('checkbox').slice(0, 2).forEach((c) => expect(c).toBeChecked()))
+    })
+
+    it('assigning one item while another is being ticked keeps the tick (#3367)', async () => {
+      const owner = { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' }
+      const first = { id: 1, text: 'First', is_checked: false, position: 0, created_by: owner, assignee: null, due_date: null }
+      const second = { id: 2, text: 'Second', is_checked: false, position: 1, created_by: owner, assignee: null, due_date: null }
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([first, second])
+      let resolveTick!: (v: unknown) => void
+      let resolveAssign!: (v: unknown) => void
+      mockUpdateChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveTick = r }))
+        .mockImplementationOnce(() => new Promise((r) => { resolveAssign = r }))
+      const props = defaultProps()
+      props.board = makeBoard({
+        owner: { id: 99, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
+        current_user_role: 'member',
+        members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }],
+      })
+      render(<CardDetail {...props} currentUser={fakeUser} />)
+      await waitFor(() => expect(screen.getByText('Second')).toBeInTheDocument())
+      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign Second' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Second' })).getAllByRole('button')[1])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      // The tick lands first; the assignment answers after it, from a click that saw the unticked list.
+      await act(async () => { resolveTick({ ...first, is_checked: true }) })
+      await act(async () => { resolveAssign({ ...second, assignee: fakeUser }) })
+      expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 1, checklist_total: 2, checklist_open_assignee_ids: [fakeUser.id] })
     })
 
     it('deleting one item while another is being deleted removes both (#3367)', async () => {

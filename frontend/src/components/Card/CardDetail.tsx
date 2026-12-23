@@ -438,6 +438,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const [dueDraft, setDueDraft] = useState<string | null>(null);
   // #3364: why the last title, label, assignee, due date or priority save failed; cleared by the next one that lands.
   const [fieldSaveError, setFieldSaveError] = useState<string | null>(null);
+  // Counts failures so the alert remounts for each one: a repeat of the same message is announced again.
+  const [fieldSaveFailures, setFieldSaveFailures] = useState(0);
   const [checklist, setChecklist] = useState<CardChecklistItem[]>([]);
   // The newest list for saves that resolve before a re-render (#3367): two overlapping toggles must
   // each build on the other's result, never on the list their own click saw.
@@ -1232,8 +1234,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     }
   };
 
-  const reportFieldSaveFailure = (what: string, err: unknown) =>
+  const reportFieldSaveFailure = (what: string, err: unknown) => {
     setFieldSaveError(`Couldn't save the ${what}. ${fieldSaveFailureReason(err)}`);
+    setFieldSaveFailures((n) => n + 1);
+  };
   /**
    * A field save that says why it failed (#3364). `save` has already rolled the value back; without
    * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
@@ -1763,10 +1767,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     setChecklistError(null);
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, patch);
-      // From the closure snapshot, as handleToggleChecklistItem does.
-      const next = checklist.map((i) => (i.id === item.id ? updated : i));
-      setChecklist(next);
-      onUpdated({ ...liveCardBase(), ...checklistFaceFields(next) });
+      // Built on the newest list, as toggle and delete are (#3367): a tick that resolved meanwhile must survive.
+      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? updated : i)));
     } catch {
       setChecklistError(
         "assignee_id" in patch
@@ -2971,7 +2973,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         {!keyFactsInBody && keyFactsRow}
         {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
-        {fieldSaveError && <p role="alert" data-testid="card-field-save-error" className="px-5 pt-1 text-xs text-danger break-words">{fieldSaveError}</p>}
+        {fieldSaveError && <p key={fieldSaveFailures} role="alert" data-testid="card-field-save-error" className="px-5 pt-1 text-xs text-danger break-words">{fieldSaveError}</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
