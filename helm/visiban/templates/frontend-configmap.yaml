@@ -193,7 +193,8 @@ data:
         # served by the backend (#3352). Without this block /static/ fell
         # through to the SPA catch-all, which answered every stylesheet with
         # index.html and left the Django admin unstyled. Mirrors the Compose
-        # template's /static/ block (nginx/app.conf.template).
+        # template's /static/ block (nginx/app.conf.template). No HSTS handling
+        # here: the chart's nginx adds none, Django supplies it.
         location /static/ {
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_set_header Host $host;

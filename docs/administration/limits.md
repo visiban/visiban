@@ -174,7 +174,7 @@ Size the media volume, or lower the rate, with that in mind. Turning uploads off
     - The check sums every attachment on the site, which takes longer as the number of attachments grows.
     - At the default 10 MB file size on local storage this costs little. On slow object storage, with large files or many people uploading at once, uploads queue behind each other.
     - That is why the site budget is off by default; on a busy site prefer board budgets, which only queue uploads to the same board.
-    - A board import with files writes all its files first and takes the site lock only for its final check and commit, so a large import does not hold up uploads while it stores files (since 1.3, #3355). An import refused at that check removes the files it wrote.
+    - A board import with files writes all its files first and holds the site lock from its final check until COMMIT (the new board's health pass, response and `board.created` event run in that window), not while it writes its files, so a large import does not hold up uploads while it stores files (since 1.3, #3355). An import refused at that check removes the files it wrote.
 - `0` = no limit; a negative value refuses to start.
 
 **What counts:** only attachment (file) bytes. Comments, descriptions and checklist items are not counted.

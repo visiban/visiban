@@ -32,8 +32,9 @@ these locks, so the order has no cycle. With the instance budget on, every
 upload on the site waits for the one before it to commit; that cost is only
 paid when an operator turns the instance budget on. The import with files
 therefore checks last, just before COMMIT and after it has written its files
-(#3355, ``board_is_new``), so an import holds the instance lock only for its
-commit, not for its file writes.
+(#3355, ``board_is_new``), so an import holds the instance lock from its final
+check until COMMIT (the new board's health pass, response and ``board.created``
+event run in that window), not while it writes its files.
 """
 
 from dataclasses import dataclass
@@ -134,8 +135,12 @@ def storage_budget_refusal(board_id, incoming_bytes, *, board_is_new=False):
 
     ``board_is_new=True`` is for a writer that created the board in this
     same transaction and has already inserted its file rows (the import with
-    files, #3355): those rows ARE the ``incoming_bytes``, so the board's own
-    rows are left out of both sums instead of being counted twice. Nothing
+    files, #3355): those rows are the ``incoming_bytes``, so the board's own
+    rows are left out of both sums instead of being counted twice. Caveat
+    (#ISSUE): the caller charges deduplicated stored bytes (each SHA once)
+    while later checks sum ``CardAttachment.size`` per row, so one file
+    attached to many cards is checked as one copy but counts as many
+    afterward. Nothing
     else can store on a board that has not committed. This lets that writer
     take the budget locks just before COMMIT, after its file writes, instead
     of holding the instance lock across them.
