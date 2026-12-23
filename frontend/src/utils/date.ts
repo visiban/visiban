@@ -227,7 +227,6 @@ export function todayInTimezone(tz: string, now: Date = new Date()): string {
   }
 }
 
-/** Formats a YYYY-MM-DD date string according to the user's date format preference. */
 /**
  * Whether a native date input's value is a whole date someone meant (#3363): a four-digit year that
  * does not start with 0. While a year is being typed the input reports real but partial years
@@ -253,6 +252,7 @@ export function onPageHide(flush: () => void): () => void {
   };
 }
 
+/** Formats a YYYY-MM-DD date string according to the user's date format preference. */
 export function formatDateStr(date: string, dateFormat = "MM/DD/YYYY"): string {
   const [y, m, d] = date.split("-");
   if (!y || !m || !d) return date;
