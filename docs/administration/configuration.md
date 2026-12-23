@@ -1,4 +1,4 @@
-# Required credentials reference
+# Configure your instance
 
 Find every secret, credential, and environment variable Visiban needs in local development and production.
 

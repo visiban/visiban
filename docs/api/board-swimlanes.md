@@ -390,7 +390,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
     - On an `is_admin_only` field a caller below `admin` reads them as off: see [Thresholds on admin-only fields](#thresholds-on-admin-only-fields-since-13).
 - **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
 
-#### Band visibility (since 1.3)
+### Band visibility (since 1.3)
 
 `band_visibility` says where a swimlane field shows on each lane band (#2439):
 
@@ -423,7 +423,7 @@ A create is a tier write: it materializes a board without tiers first (#2658), a
 
 **Stability:** `band_visibility` and `lane_details_cap` follow the 1.0 API rules: the values are only ever added to, `null` stays a valid value, and the field is never required on write.
 
-#### Thresholds on admin-only fields (since 1.3)
+### Thresholds on admin-only fields (since 1.3)
 
 Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them (#2217). Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
 

@@ -140,6 +140,14 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 
     It applies the same marker rule to `docs/`, for the release after the one being written.
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
+- **`npm run check:links`:** every internal link and `#anchor` in the built site resolves, and so does every GitLab file link into this repo at `main` or at a tag. `astro build` doesn't check any of this itself.
+
+    - External links are not checked.
+    - A link written in a page may not rely on `_redirects`.
+    - Anchors that outside links still name are listed in `scripts/legacy-anchors.mjs`.
+
+- **`npm run check:seo`:** every page has its own description, `/vX.Y/` pages of the newest release are canonical at the root, older releases are `noindex`, and the sitemap lists no `/vX.Y/` page. `scripts/build-site.mjs` sets all of it from `scripts/seo.mjs`, so snapshots need no edits. `/next/` pages are neither: each is canonical at itself and stays indexable, but the sitemap `robots.txt` names does not list them.
+- **Build warnings:** `npm run build` fails on an `astro build` warning that is not listed in `scripts/build-warnings.mjs`. A fence language the highlighter lacks is aliased in `astro.config.mjs`.
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
 
     - It checks only the versions the build contains (`.stage/built-versions.json`) that mike published.
