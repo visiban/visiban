@@ -1109,7 +1109,7 @@ describe('SecurityTab — connected accounts', () => {
     await ue.click(screen.getByTestId('disconnect-google'))
     expect(screen.getByText(/You will no longer be able to sign in with it/)).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Disconnect' })).toHaveTextContent('Disconnect Google? You will no longer')
-    expect(announced()).toBe('Disconnect Google? You will no longer be able to sign in with it.')
+    await waitFor(() => expect(announced()).toBe('Disconnect Google? You will no longer be able to sign in with it.'))
     expectNoLiveRegionAncestor(screen.getByRole('group', { name: 'Disconnect' }))
     expect(mockDisconnectAccount).not.toHaveBeenCalled()
     await ue.click(screen.getByTestId('confirm-disconnect-google'))

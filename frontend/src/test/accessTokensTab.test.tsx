@@ -347,7 +347,7 @@ describe('AccessTokensTab', () => {
     await switchToAccessTokensTab()
     await userEvent.click(await screen.findByRole('button', { name: `Revoke ${token1.name}` }))
     expect(screen.getByText(/Anything using this token will lose access/)).toBeInTheDocument()
-    expect(announced()).toBe(`Revoke ${token1.name}? Anything using this token will lose access.`)
+    await waitFor(() => expect(announced()).toBe(`Revoke ${token1.name}? Anything using this token will lose access.`))
     expectNoLiveRegionAncestor(screen.getByRole('button', { name: 'Cancel' }))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByText(/Anything using this token will lose access/)).not.toBeInTheDocument()
