@@ -1732,8 +1732,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, { is_checked: !item.is_checked });
       // Built on the newest list, not this click's snapshot: a toggle of another item that resolved
-      // meanwhile must survive, and delta math against localCard.checklist_done would drift.
-      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? updated : i)));
+      // meanwhile must survive, and delta math against localCard.checklist_done would drift. Only the
+      // tick is taken from the reply: an assignment of this same item that landed meanwhile stays.
+      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? { ...i, is_checked: updated.is_checked } : i)));
     } catch {
       setChecklistError("Could not update item.");
     } finally {
@@ -1767,8 +1768,13 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     setChecklistError(null);
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, patch);
-      // Built on the newest list, as toggle and delete are (#3367): a tick that resolved meanwhile must survive.
-      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? updated : i)));
+      // Built on the newest list, as toggle and delete are (#3367), and only the keys this request
+      // changed are taken from the reply: a tick of this same item that resolved meanwhile must survive.
+      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? {
+        ...i,
+        ...("assignee_id" in patch ? { assignee: updated.assignee } : {}),
+        ...("due_date" in patch ? { due_date: updated.due_date } : {}),
+      } : i)));
     } catch {
       setChecklistError(
         "assignee_id" in patch

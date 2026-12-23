@@ -2319,6 +2319,45 @@ describe('CardDetail', () => {
       expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 1, checklist_total: 2, checklist_open_assignee_ids: [fakeUser.id] })
     })
 
+    // The tick and the assignment each answer with the whole row, as it stood when that request ran:
+    // whichever reply lands last must not wind back the other request's change.
+    it.each(['tick first', 'assign first'] as const)('ticking and assigning the SAME item keeps both, replies in any order: %s (#3367)', async (order) => {
+      const owner = { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' }
+      const item = { id: 1, text: 'Only', is_checked: false, position: 0, created_by: owner, assignee: null, due_date: null }
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([item])
+      let resolveTick!: (v: unknown) => void
+      let resolveAssign!: (v: unknown) => void
+      mockUpdateChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveTick = r }))
+        .mockImplementationOnce(() => new Promise((r) => { resolveAssign = r }))
+      const props = defaultProps()
+      props.board = makeBoard({
+        owner: { id: 99, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
+        current_user_role: 'member',
+        members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }],
+      })
+      render(<CardDetail {...props} currentUser={fakeUser} />)
+      await waitFor(() => expect(screen.getByText('Only')).toBeInTheDocument())
+      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign Only' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Only' })).getAllByRole('button')[1])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      // Each reply is the row as its own request left it: the tick's has no assignee, the assignment's is unticked.
+      const tickReply = { ...item, is_checked: true }
+      const assignReply = { ...item, assignee: fakeUser }
+      if (order === 'tick first') {
+        await act(async () => { resolveTick(tickReply) })
+        await act(async () => { resolveAssign(assignReply) })
+      } else {
+        await act(async () => { resolveAssign(assignReply) })
+        await act(async () => { resolveTick(tickReply) })
+      }
+      expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 1, checklist_total: 1 })
+      expect(screen.getByRole('button', { name: /Change assignee for Only/ })).toBeInTheDocument()
+    })
+
     it('deleting one item while another is being deleted removes both (#3367)', async () => {
       const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
       mockGetChecklist.mockResolvedValue([
