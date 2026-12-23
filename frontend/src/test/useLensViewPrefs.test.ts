@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useLensViewPrefs } from '../hooks/useLensViewPrefs'
 
@@ -83,6 +83,8 @@ describe('useLensViewPrefs (#1065)', () => {
     const { result } = renderHook(() => useLensViewPrefs(BOARD_ID))
     act(() => { result.current.setSidebarWidth(250) })
     act(() => { result.current.setColumnWidth('open', 350) })
+    // Deferred (#3378): flushed by the timer, or at once on pagehide.
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
     const stored = JSON.parse(localStorage.getItem(storageKey()) ?? '{}')
     expect(stored.sidebarWidth).toBe(250)
     expect(stored.columnWidths.open).toBe(350)
@@ -94,5 +96,31 @@ describe('useLensViewPrefs (#1065)', () => {
     act(() => { r1.current.setSidebarWidth(300) })
     expect(r1.current.prefs.sidebarWidth).toBe(300)
     expect(r2.current.prefs.sidebarWidth).toBe(200)
+  })
+
+  // #3378: a width change is saved deferred and coalesced, never as a synchronous write per change.
+  describe('deferred save (#3378)', () => {
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+    it('coalesces a burst of width changes into one write of the last value', () => {
+      vi.useFakeTimers()
+      const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      const { result } = renderHook(() => useLensViewPrefs(BOARD_ID))
+      for (let w = 200; w <= 400; w += 8) act(() => { result.current.setColumnWidth('open', w) })
+      expect(setItem).not.toHaveBeenCalled()
+      expect(result.current.prefs.columnWidths.open).toBe(400)
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(setItem).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(localStorage.getItem(storageKey())!).columnWidths.open).toBe(400)
+    })
+
+    it('flushes a pending write on unmount', () => {
+      vi.useFakeTimers()
+      const { result, unmount } = renderHook(() => useLensViewPrefs(BOARD_ID))
+      act(() => { result.current.setSidebarWidth(333) })
+      expect(localStorage.getItem(storageKey())).toBeNull()
+      unmount()
+      expect(JSON.parse(localStorage.getItem(storageKey())!).sidebarWidth).toBe(333)
+    })
   })
 })
