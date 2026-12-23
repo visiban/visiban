@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import BoardSettingsEntryRequirementsSection from '../components/Board/BoardSettingsEntryRequirementsSection'
 import { operatorsFor, toWrite, validateDraft } from '../utils/entryRequirementsEditor'
 import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
+import { optionTexts, pickOption } from "./pickOption";
 
 // #1923 MR B: Board settings › Rules & limits › Entry requirements.
 
@@ -111,7 +112,7 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     const { onSave } = setup()
     await userEvent.click(screen.getByRole('button', { name: '+ Field condition' }))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f4')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'min_count')
+    pickOption(screen.getByRole('combobox', { name: /, Condition 1 operator$/ }), 'has at least N choices')
     await userEvent.type(screen.getByRole('textbox', { name: 'Condition 1 value' }), '2')
     await userEvent.click(screen.getByRole('button', { name: '+ Whole field set complete' }))
     expect(screen.getByRole('combobox', { name: 'Condition 2 field set' })).toHaveValue('s9')
@@ -131,7 +132,7 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: '+ Field condition' }))
     expect(screen.getByRole('option', { name: "Signed (checkbox fields can't be required yet)" })).toBeDisabled()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f5')
-    expect(screen.getByRole('combobox', { name: 'Condition 1 operator' })).toHaveValue('satisfied')
+    expect(screen.getByRole('combobox', { name: /, Condition 1 operator$/ })).toHaveTextContent('is satisfied')
     expect(screen.getByText('Not applicable in a lane counts as satisfied.')).toBeInTheDocument()
   })
 
@@ -257,11 +258,11 @@ describe('a "satisfied" row left behind by a dimension turned off (#2730)', () =
       entry_requirements: [{ uid: 'r1', field_uid: 'f2', field_set_uid: null, operator: 'satisfied', operand: '', position: 0 }],
     })
     const { onSave } = setup({ columns: [stale], initialColumnId: 2 })
-    const operator = screen.getByRole('combobox', { name: 'Condition 1 operator' })
-    expect(operator).toHaveValue('satisfied')
-    expect(within(operator).getByRole('option', { name: 'is satisfied (no longer a dimension)' })).toBeInTheDocument()
-    await userEvent.selectOptions(operator, 'filled')
-    expect(within(operator).queryByRole('option', { name: /no longer a dimension/ })).not.toBeInTheDocument()
+    const operator = screen.getByRole('combobox', { name: /, Condition 1 operator$/ })
+    expect(operator).toHaveTextContent('is satisfied')
+    expect(optionTexts(operator)).toContain('is satisfied (no longer a dimension)')
+    pickOption(operator, 'is filled')
+    expect(optionTexts(operator).join('|')).not.toMatch(/no longer a dimension/)
     await userEvent.click(screen.getByRole('button', { name: /^Save/ }))
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(onSave.mock.calls[0])).toContain('"operator":"filled"')

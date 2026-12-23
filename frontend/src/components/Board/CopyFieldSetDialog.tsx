@@ -3,6 +3,7 @@
  * field, name, copy. A nested `max-w-md` modal over Board settings; Escape is
  * the section's 40.8 entry, which outranks both modals' 40.
  */
+import SelectDropdown from "../Common/SelectDropdown";
 import { useEffect, useRef, useState } from "react";
 import type { BoardFull, CustomFieldDefinition, CustomFieldSet } from "../../types";
 import { copyFieldSet, listAllBoards, listCustomFieldDefinitions, listFieldSets } from "../../api/boards";
@@ -24,7 +25,7 @@ export default function CopyFieldSetDialog({ board, onClose, onCopied }: { board
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const boardSelectRef = useRef<HTMLSelectElement>(null);
+  const boardSelectRef = useRef<HTMLButtonElement>(null);
   const request = useRef(0);
   const previewRef = useRef<HTMLDivElement>(null);
   useEffect(() => { boardSelectRef.current?.focus(); }, []);
@@ -71,26 +72,38 @@ export default function CopyFieldSetDialog({ board, onClose, onCopied }: { board
   return (
     <ModalWrapper open onClose={onClose} title="Copy a field set" maxWidth="max-w-md" labelId="field-set-copy-title">
     <div className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-xs text-fg-muted">Board
-        <select ref={boardSelectRef} className={INPUT} value={sourceBoard ?? ""} onChange={(e) => chooseBoard(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">Choose a board…</option>
-          {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-      </label>
+      <div className="flex flex-col gap-1 text-xs text-fg-muted">Board
+        <SelectDropdown
+          buttonRef={boardSelectRef}
+          phoneSheet
+          ariaLabel="Board"
+          className="w-full [&>button]:w-full"
+          value={sourceBoard === null ? "" : String(sourceBoard)}
+          onChange={(v) => chooseBoard(v ? Number(v) : null)}
+          options={[{ value: "", label: "Choose a board…" }, ...boards.map((b) => ({ value: String(b.id), label: b.name }))]}
+        />
+      </div>
       {sourceBoard !== null && (
-        <label className="flex flex-col gap-1 text-xs text-fg-muted">Field set
-          <select className={INPUT} value={sourceSet ?? ""} onChange={(e) => {
-            const id = e.target.value ? Number(e.target.value) : null;
-            setError(null);
-            setSourceSet(id);
-            const s = sourceSets.find((x) => x.id === id);
-            const taken = new Set((board.custom_field_sets ?? []).map((x) => x.name));
-            setName(s ? (taken.has(s.name) ? `${s.name} (copy)` : s.name) : "");
-          }}>
-            <option value="">{loading ? "Loading…" : sourceSets.length ? "Choose a set…" : "That board has no field sets"}</option>
-            {sourceSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+        <div className="flex flex-col gap-1 text-xs text-fg-muted">Field set
+          <SelectDropdown
+            phoneSheet
+            ariaLabel="Field set"
+            className="w-full [&>button]:w-full"
+            value={sourceSet === null ? "" : String(sourceSet)}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setError(null);
+              setSourceSet(id);
+              const s = sourceSets.find((x) => x.id === id);
+              const taken = new Set((board.custom_field_sets ?? []).map((x) => x.name));
+              setName(s ? (taken.has(s.name) ? `${s.name} (copy)` : s.name) : "");
+            }}
+            options={[
+              { value: "", label: loading ? "Loading…" : sourceSets.length ? "Choose a set…" : "That board has no field sets" },
+              ...sourceSets.map((s) => ({ value: String(s.id), label: s.name })),
+            ]}
+          />
+        </div>
       )}
       {chosen && (
         <>

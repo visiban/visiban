@@ -401,6 +401,7 @@ import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { BoardHeaderSlotContext, BoardHeaderPhoneSlotsContext } from '../components/Board/boardHeaderSlot'
+import { pickOption } from './pickOption'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
 const mockedGetCardStatus = vi.mocked(getCardStatus)
@@ -6503,13 +6504,13 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     await screen.findByTestId('card-summary')
     await user.click(screen.getByRole('button', { name: /^Move to/ }))
     const form = within(await screen.findByTestId('card-summary-move-form'))
-    await user.selectOptions(form.getByLabelText('Column'), 'Review: Ready')
+    pickOption(form.getByRole('combobox', { name: /, Column$/ }), 'Review: Ready')
     await user.click(form.getByRole('button', { name: 'Move card' }))
     await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 9999, 1))
     expect(screen.queryByTestId('gates-open-warning')).not.toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: /^Move to/ }))
     const form2 = within(await screen.findByTestId('card-summary-move-form'))
-    await user.selectOptions(form2.getByLabelText('Column'), 'Done')
+    pickOption(form2.getByRole('combobox', { name: /, Column$/ }), 'Done')
     await user.click(form2.getByRole('button', { name: 'Move card' }))
     await waitFor(() => expect(moveSpy).toHaveBeenCalledTimes(2))
     expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent(WARNING)

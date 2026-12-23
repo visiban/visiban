@@ -20,7 +20,7 @@
  * (http://localhost:8000 in dev, any host in CI).
  */
 
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { USER, BOARD_FULL, BOARD_LIST_ITEM, SITE_CONFIG, AUTH_PROVIDERS } from './fixtures/board'
 
 export async function routeAuth(page: Page): Promise<void> {
@@ -145,4 +145,20 @@ export const END_OF_LINE = process.platform === 'darwin' ? 'Meta+ArrowRight' : '
 export async function openToolbarAction(page: Page, action: 'Settings' | 'Export'): Promise<void> {
   await page.getByRole('button', { name: 'Board actions', exact: true }).click()
   await page.getByRole('menuitem', { name: action === 'Settings' ? /^Board settings/ : /^Export board/ }).click()
+}
+
+/** Open a `SelectDropdown phoneSheet` and prove its sheet is pinned to the viewport's bottom edge at full width with
+ *  44px rows (#3463): a host with a transform, filter or contain at rest would re-anchor or clip it. Stays open. */
+export async function openPhoneSheet(page: Page, trigger: Locator): Promise<void> {
+  await trigger.click()
+  const sheet = page.locator('[data-sheet="true"]')
+  await expect(sheet).toBeVisible()
+  const viewport = page.viewportSize()!
+  const box = (await sheet.boundingBox())!
+  expect(box.x).toBe(0)
+  expect(box.width).toBe(viewport.width)
+  expect(Math.round(box.y + box.height)).toBe(viewport.height)
+  for (const option of await sheet.getByRole('option').all()) {
+    expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+  }
 }

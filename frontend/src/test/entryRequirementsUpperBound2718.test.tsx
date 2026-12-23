@@ -14,6 +14,7 @@ import {
   NEEDS_OPERAND, NUMBER_COMPARISONS, OPERATOR_LABEL, formatComparisonOperand, operatorsFor, toWrite, validateDraft,
 } from '../utils/entryRequirementsEditor'
 import { entryNeedsLine, limitBlockedMessage, toastBody, unmetRequirementLabel } from '../components/Board/moveBlockedMessages'
+import { optionTexts, pickOption } from "./pickOption";
 
 // #2718: "is less than" / "is at most", and bounds shown in the field's number format.
 
@@ -136,8 +137,8 @@ describe('toasts format the bound with the board fields', () => {
 describe('editor operand box (#2718)', () => {
   it('lists the four comparisons and shows the suffix beside a still-named value box', () => {
     setup({ initialColumnId: 2 })
-    const operator = screen.getByRole('combobox', { name: 'Condition 1 operator' })
-    expect(within(operator).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    const operator = screen.getByRole('combobox', { name: /, Condition 1 operator$/ })
+    expect(optionTexts(operator)).toEqual([
       'is filled', 'is more than', 'is at least', 'is less than', 'is at most',
     ])
     const box = screen.getByRole('textbox', { name: 'Condition 1 value' })
@@ -160,15 +161,15 @@ describe('editor operand box (#2718)', () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: '+ Field condition' }))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f2')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'lt')
+    pickOption(screen.getByRole('combobox', { name: /, Condition 1 operator$/ }), 'is less than')
     expect(screen.getByTestId('entry-operand-prefix')).toHaveTextContent('$')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f3')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'lte')
+    pickOption(screen.getByRole('combobox', { name: /, Condition 1 operator$/ }), 'is at most')
     expect(screen.getByRole('textbox', { name: 'Condition 1 value' })).not.toHaveAccessibleDescription()
     expect(screen.queryByTestId('entry-operand-prefix')).not.toBeInTheDocument()
     expect(screen.queryByTestId('entry-operand-suffix')).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f4')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'min_count')
+    pickOption(screen.getByRole('combobox', { name: /, Condition 1 operator$/ }), 'has at least N choices')
     expect(screen.queryByTestId('entry-operand-suffix')).not.toBeInTheDocument()
   })
 
