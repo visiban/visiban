@@ -75,7 +75,7 @@ from ..serializers import (
     CustomFieldDefinitionSerializer, ExternalRefSerializer, ImportDateAnchorSerializer, ImportOptionsSerializer,
     shift_today,
     SwimlaneCustomFieldDefinitionSerializer, _normalize_custom_field_value,
-    _run_custom_field_validator_hooks, _swimlane_custom_field_values,
+    _PARKED_SWIMLANE_CUSTOM_FIELD_VALUES, _run_custom_field_validator_hooks, _swimlane_custom_field_values,
 )
 from ..services import lane_field_tiers
 from ..services import trello_import as _trello
@@ -621,6 +621,33 @@ def _by_definition(rows):
 
 def _label_order(label):
     return (label.name, label.pk)
+
+
+def _prefetched(obj, name):
+    """The rows ``prefetch_related(name)`` cached on ``obj``, read without a queryset clone (#3443).
+
+    ``obj.<name>.all()`` on a prefetched manager answers from the cache, but
+    builds and clones a new QuerySet on every call. The export loops read a
+    dozen relations per card, so on a large board those clones were most of
+    the export's CPU. The cached QuerySet already holds its rows, so
+    iterating it runs no query and copies nothing; the rows and their order
+    are the ones ``.all()`` returns, so the output is unchanged. A relation
+    prefetched with ``to_attr=_export_attr(name)`` is read from that list
+    first. Without a prefetch it falls back to ``.all()`` (one query), as
+    ``services.swimlane_team`` does for ``team_members``.
+    """
+    parked = obj.__dict__.get(_export_attr(name))
+    if parked is not None:
+        return parked
+    cached = getattr(obj, "_prefetched_objects_cache", {}).get(name)
+    if cached is not None:
+        return cached
+    return getattr(obj, name).all()
+
+
+def _export_attr(name):
+    """The ``to_attr`` an export ``Prefetch`` parks ``name``'s rows on (#3443)."""
+    return f"_export_{name}"
 
 
 def _iter_export_cards(queryset):
@@ -4527,10 +4554,10 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
 
     # Files (#2897), before comments: their bodies name the new ids.
     if file_plan:
-        from ..services.storage_budget import storage_budget_refusal
-        refusal = storage_budget_refusal(board.pk, stored_bytes)
-        if refusal is not None:
-            raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
+        # The storage budget is checked at the end of this function, not
+        # here (#3355): its instance-wide lock is held until COMMIT, so
+        # taking it before the file writes and the rest of the import made
+        # every upload on the site wait for them.
         _archive.charge_daily_allowance(importer, stored_bytes)
         attachment_rows = []
         for card_obj, card_data in zip(cards_to_create, cards_raw):
@@ -5028,6 +5055,17 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
                 [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
             )
 
+    if file_plan:
+        # Last, so the budget locks are held only from here to COMMIT and
+        # every file write and row insert above runs without them (#3355).
+        # The board was created in this transaction, so its stored rows are
+        # the incoming bytes and are not read back. A refusal rolls the
+        # import back and ``_import_archive`` removes the written files.
+        from ..services.storage_budget import storage_budget_refusal
+        refusal = storage_budget_refusal(board.pk, stored_bytes, board_is_new=True)
+        if refusal is not None:
+            raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
+
     return JsonImportResult(
         board=board, cards=cards_to_create, columns=column_map, warnings=import_warnings,
         member_counts=member_counts, files_imported=files_imported, references_skipped=references_skipped,
@@ -5138,26 +5176,39 @@ def _export_sources(board, role):
         .select_related("column", "swimlane", "assignee", "created_by")
         # Only what both formats read; the JSON branch adds the rest, so a
         # CSV chunk does not also load comments and activities (#2585).
+        # Every per-card relation is parked on a plain list (``to_attr``,
+        # read through _prefetched()), not a manager cache: Django builds a
+        # filtered QuerySet per card per manager prefetch, a large share of
+        # a big export's CPU (#3443). Same queries; nested lookups walk the
+        # parked list.
         .prefetch_related(
-            "labels",
-            "movements__from_column",
-            "movements__to_column",
-            "movements__moved_by",
+            Prefetch("labels", to_attr=_export_attr("labels")),
+            Prefetch("movements", to_attr=_export_attr("movements")),
+            f"{_export_attr('movements')}__from_column",
+            f"{_export_attr('movements')}__to_column",
+            f"{_export_attr('movements')}__moved_by",
             # Custom field values (#371) — one query for the whole export,
             # with the definition joined so neither branch below resolves a
             # per-card FK.
-            "custom_field_values__field_definition",
+            Prefetch("custom_field_values", to_attr=_export_attr("custom_field_values")),
+            f"{_export_attr('custom_field_values')}__field_definition",
             # Dimension plans (#2704), owner and field joined.
-            "dimension_plans__owner",
-            "dimension_plans__field_definition",
+            Prefetch("dimension_plans", to_attr=_export_attr("dimension_plans")),
+            f"{_export_attr('dimension_plans')}__owner",
+            f"{_export_attr('dimension_plans')}__field_definition",
             # References (#2897): the CSV "References" column and the JSON
             # per-card list.
-            "references",
+            Prefetch("references", to_attr=_export_attr("references")),
             # Row field values (#1140). The CSV branch denormalizes these
             # onto every card row, so without this prefetch it would issue
             # two queries per *card* to walk card.swimlane.custom_field_values
-            # — the export's worst N+1, on its largest loop.
-            "swimlane__custom_field_values__field_definition",
+            # — the export's worst N+1, on its largest loop. Parked where
+            # _swimlane_custom_field_values() reads it (#3443): each card's
+            # select_related swimlane is its own instance, so a manager
+            # prefetch here built one QuerySet per card. No queryset: the
+            # rows keep the manager's order, so the output is unchanged.
+            Prefetch("swimlane__custom_field_values", to_attr=_PARKED_SWIMLANE_CUSTOM_FIELD_VALUES),
+            f"swimlane__{_PARKED_SWIMLANE_CUSTOM_FIELD_VALUES}__field_definition",
         )
     )
     # Custom field definitions for this board, in display order (#371).
@@ -5224,7 +5275,7 @@ def _export_sources(board, role):
         """
         return {
             row.field_definition.name: row.value
-            for row in _by_definition(card.custom_field_values.all())
+            for row in _by_definition(_prefetched(card, "custom_field_values"))
         }
 
     def _dimension_plans_by_name(card):
@@ -5239,7 +5290,7 @@ def _export_sources(board, role):
                 "next_action": plan.next_action,
                 "target_date": plan.target_date.isoformat() if plan.target_date else None,
             }
-            for plan in _by_definition(card.dimension_plans.all())
+            for plan in _by_definition(_prefetched(card, "dimension_plans"))
         }
 
     def _custom_values_changed_at_by_name(card):
@@ -5248,7 +5299,7 @@ def _export_sources(board, role):
             row.field_definition.name: (
                 row.value_changed_at.isoformat() if row.value_changed_at else None
             )
-            for row in _by_definition(card.custom_field_values.all())
+            for row in _by_definition(_prefetched(card, "custom_field_values"))
         }
 
     return ExportSources(
@@ -5324,18 +5375,32 @@ def _json_export_document(board, role, *, with_files=False):
     # Manual block history (#1149): JSON only, so the CSV branch does
     # not pay for queries it never reads. On the queryset, so it runs
     # per chunk like the other prefetches.
+    # The JSON-only relations are parked on plain lists (``to_attr``, read
+    # through _prefetched()): with a manager prefetch Django builds one
+    # filtered QuerySet per card per relation just to hold the cached rows,
+    # which was a large share of a big export's CPU (#3443). Same queries,
+    # same rows: each nested lookup walks the parked list.
     cards = cards.select_related("external_ref").prefetch_related(
-        "movements__from_swimlane",
-        "movements__to_swimlane",
-        "comments__author",
-        "checklist_items__assignee",
+        f"{_export_attr('movements')}__from_swimlane",
+        f"{_export_attr('movements')}__to_swimlane",
+        Prefetch("comments", to_attr=_export_attr("comments")),
+        f"{_export_attr('comments')}__author",
+        Prefetch("checklist_items", to_attr=_export_attr("checklist_items")),
+        f"{_export_attr('checklist_items')}__assignee",
         # assigned_by (#2594) joined into the same activity query.
-        Prefetch("activities", queryset=CardActivity.objects.select_related("actor", "assigned_by")),
-        "blocks__blocked_by", "blocks__unblocked_by",
+        Prefetch(
+            "activities", queryset=CardActivity.objects.select_related("actor", "assigned_by"),
+            to_attr=_export_attr("activities"),
+        ),
+        Prefetch("blocks", to_attr=_export_attr("blocks")),
+        f"{_export_attr('blocks')}__blocked_by", f"{_export_attr('blocks')}__unblocked_by",
         # Gate history (#1102), JSON only like blocks.
-        "gate_transitions__actor",
+        Prefetch("gate_transitions", to_attr=_export_attr("gate_transitions")),
+        f"{_export_attr('gate_transitions')}__actor",
         # References and files (#2897).
-        "references__created_by", "attachments__uploaded_by",
+        f"{_export_attr('references')}__created_by",
+        Prefetch("attachments", to_attr=_export_attr("attachments")),
+        f"{_export_attr('attachments')}__uploaded_by",
     )
 
     cards_data = []
@@ -5348,9 +5413,10 @@ def _json_export_document(board, role, *, with_files=False):
     for card in _iter_export_cards(cards):
         card_index[card.pk] = len(cards_data)
         exported_uids.add(card.uid)
-        # Use .all() + sorted() to read from the prefetch cache instead of
-        # issuing an ORDER BY query per card for movements, comments, and checklist.
-        movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
+        # Read the prefetch cache + sorted() instead of issuing an ORDER BY
+        # query per card for movements, comments, and checklist; through
+        # _prefetched(), not .all(), so no queryset is cloned per read (#3443).
+        movements = sorted(_prefetched(card, "movements"), key=lambda m: (m.moved_at, m.id))
         movement_index = {mv.pk: i for i, mv in enumerate(movements)}
         cards_data.append({
             "title": card.title,
@@ -5362,7 +5428,7 @@ def _json_export_document(board, role, *, with_files=False):
             "swimlane": card.swimlane.name,
             "priority": card.priority,
             "assignee": card.assignee.username if card.assignee else None,
-            "labels": [lb.name for lb in sorted(card.labels.all(), key=_label_order)],
+            "labels": [lb.name for lb in sorted(_prefetched(card, "labels"), key=_label_order)],
             "due_date": card.due_date.isoformat() if card.due_date else None,
             "weight": card.weight,
             "position": card.position,
@@ -5396,7 +5462,7 @@ def _json_export_document(board, role, *, with_files=False):
                     # Additive (#2896): how the body renders.
                     "body_format": c.body_format,
                 }
-                for c in sorted(card.comments.all(), key=lambda c: (c.created_at, c.pk))
+                for c in sorted(_prefetched(card, "comments"), key=lambda c: (c.created_at, c.pk))
             ],
             "checklist": [
                 {
@@ -5406,7 +5472,7 @@ def _json_export_document(board, role, *, with_files=False):
                     "assignee": item.assignee.username if item.assignee else None,
                     "due_date": item.due_date.isoformat() if item.due_date else None,
                 }
-                for item in sorted(card.checklist_items.all(), key=lambda i: (i.position, i.pk))
+                for item in sorted(_prefetched(card, "checklist_items"), key=lambda i: (i.position, i.pk))
             ],
             "movements": [
                 _movement_export_entry(mv)
@@ -5414,7 +5480,7 @@ def _json_export_document(board, role, *, with_files=False):
             ],
             "activities": [
                 _activity_export_entry(act)
-                for act in sorted(card.activities.all(), key=lambda a: (a.created_at, a.pk))
+                for act in sorted(_prefetched(card, "activities"), key=lambda a: (a.created_at, a.pk))
             ],
             # Manual blocked state (#1149). Additive, like
             # custom_field_values: schema_version stays 2, and an
@@ -5426,7 +5492,7 @@ def _json_export_document(board, role, *, with_files=False):
             "blocked_until": card.blocked_until.isoformat() if card.blocked_until else None,
             "blocks": [
                 _block_export_entry(blk)
-                for blk in sorted(card.blocks.all(), key=lambda b: (b.blocked_at, b.pk))
+                for blk in sorted(_prefetched(card, "blocks"), key=lambda b: (b.blocked_at, b.pk))
             ],
             # Gated stages (#1102). Additive: the card's sub-column
             # index and its gate history, oldest first, restored with
@@ -5434,18 +5500,18 @@ def _json_export_document(board, role, *, with_files=False):
             "gates_passed": card.gates_passed,
             "gate_transitions": [
                 _gate_transition_export_entry(gt, movement_index)
-                for gt in sorted(card.gate_transitions.all(), key=lambda g: (g.created_at, g.pk))
+                for gt in sorted(_prefetched(card, "gate_transitions"), key=lambda g: (g.created_at, g.pk))
             ],
             # References and file details (#2897). Additive: schema_version
             # stays 2. The files themselves ride only in an export with
             # files; a plain import shows them as "File not included".
             "references": [
                 _reference_export_entry(ref)
-                for ref in sorted(card.references.all(), key=lambda r: (r.position, r.created_at, r.pk))
+                for ref in sorted(_prefetched(card, "references"), key=lambda r: (r.position, r.created_at, r.pk))
             ],
             "attachments": [
                 _attachment_export_entry(att, with_files, export_files)
-                for att in sorted(card.attachments.all(), key=lambda a: (a.uploaded_at, a.pk))
+                for att in sorted(_prefetched(card, "attachments"), key=lambda a: (a.uploaded_at, a.pk))
             ],
         })
 
@@ -6874,17 +6940,17 @@ class BoardImportExportMixin:
         def _references_cell(card):
             # "title <url>" per reference, in panel order, "; " between them.
             # Sanitized as one cell: only its first character reaches a formula.
-            refs = sorted(card.references.all(), key=lambda r: (r.position, r.id))
+            refs = sorted(_prefetched(card, "references"), key=lambda r: (r.position, r.id))
             return s("; ".join(
                 f"{r.title} <{r.url}>" if r.title and r.title != r.url else r.url for r in refs
             ))
 
         def _csv_row(card):
-            movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
+            movements = sorted(_prefetched(card, "movements"), key=lambda m: (m.moved_at, m.id))
             # Sorted in Python, not .order_by(): labels are prefetched, and Label has no
             # Meta.ordering, so the DB returns them in arbitrary order. A stable
             # order keeps exports diffable and the CSV shape tests deterministic.
-            label_names = ", ".join(s(n) for n in sorted(lb.name for lb in card.labels.all()))
+            label_names = ", ".join(s(n) for n in sorted(lb.name for lb in _prefetched(card, "labels")))
             last_moved = movements[-1].moved_at.isoformat() if movements else ""
             history_parts = []
             for mv in movements:
