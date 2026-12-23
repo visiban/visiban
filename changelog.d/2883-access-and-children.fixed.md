@@ -1,1 +1,1 @@
-- Long unbroken group, board and label names now wrap instead of running off a phone screen on the group Access tab, the group detail panel, Shared labels, a card's Children tab and the Children view. (#2883)
+- Long unbroken group, board, column, lane and label names now wrap instead of running off a phone screen on the group Access tab, the group detail panel, Shared labels, a card's Children tab (its board preview and Move dialog included) and the Children view. The Move dialog's Close button also keeps its full size beside a long title. (#2883)

@@ -529,7 +529,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
 
   const archivedProps = cardArchived ? { "aria-disabled": true, "aria-describedby": archivedReasonId } : {};
   const actions = canAddOrLink && (
-    <div className={`flex gap-2 items-center ${wide ? "" : "flex-col items-stretch"}`}>
+    <div className={`flex max-w-full gap-2 items-center ${wide ? "" : "flex-col items-stretch"}`}>
       <button
         ref={addRef}
         type="button"
@@ -584,7 +584,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
       return (
         <div className="flex flex-col gap-2 items-start" data-testid="children-empty">
           <p className="text-sm font-medium text-fg">No children yet</p>
-          <p className="text-xs text-fg-muted">Children are cards on {boardName || "another board"} that belong to this one. They move on their own board. <HelpLink topic="child-cards" variant="text" /></p>
+          <p className="max-w-full text-xs text-fg-muted">Children are cards on {boardName || "another board"} that belong to this one. They move on their own board. <HelpLink topic="child-cards" variant="text" /></p>
           {actions}
         </div>
       );
@@ -856,18 +856,21 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {lane && board.cards_can_have_children === true && (() => {
           const href = `/boards/${board.id}?show=children&lane=${lane.id}`;
           const text = allChildrenLinkText(lane.name, laneCounts.get(lane.id) ?? null);
-          const cls = `${tgt} self-start inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const cls = `${tgt} self-start inline-flex max-w-full items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const label = <span className="min-w-0 break-words">{text}</span>;
           return inRouter
-            ? <Link to={href} className={cls} data-testid="all-children-in-lane">{text}</Link>
-            : <a href={href} className={cls} data-testid="all-children-in-lane">{text}</a>;
+            ? <Link to={href} className={cls} data-testid="all-children-in-lane">{label}</Link>
+            : <a href={href} className={cls} data-testid="all-children-in-lane">{label}</a>;
         })()}
         <p className="text-xs text-fg-muted">Arrows move between cards · Enter open on {boardName} · Esc back</p>
       </div>
     );
   })();
 
+  // `break-words` is on the root because it inherits: most lines here name the board, a column or the lane, and one
+  // unbroken name scrolled the whole sheet sideways (#2883). A name in a flex box still needs its own `min-w-0` element.
   return (
-    <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
+    <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 break-words rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
       {body}
       {error && data && (
         <div role="alert" className="flex items-center gap-2 text-xs text-danger">
@@ -996,10 +999,10 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-end">
     <div className="absolute inset-0 bg-backdrop/40" aria-hidden="true" onClick={onClose} />
-    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={`Move ${child.title}`} className="relative w-[24rem] max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface shadow-xl p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 outline-none max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={`Move ${child.title}`} className="relative w-[24rem] max-w-[calc(100vw-2rem)] break-words rounded-lg border border-line bg-surface shadow-xl p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 outline-none max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div className="flex items-center justify-between">
         <span className="min-w-0 break-words text-sm font-semibold text-fg">Move {child.title}</span>
-        <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>
+        <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 shrink-0 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>
       </div>
       <div role="radiogroup" aria-label={`Column on ${boardName}`} className="flex flex-col gap-1">
         {columns.map((c) => {
@@ -1022,7 +1025,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
                 onChange={() => { setChoice(c.id); setReasonOpen(false); }}
               />
               <span className="flex-1 min-w-0 py-1">
-                <span className="block">{label}</span>
+                <span className="block break-words">{label}</span>
                 <span id={rulesId} aria-hidden="true" data-testid="child-move-rules" className={`block text-xs break-words ${full ? "" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>
                   {childColumnRulesLine(c, board.entry_requirement_fields)}
                 </span>

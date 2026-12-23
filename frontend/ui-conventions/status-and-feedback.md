@@ -7,7 +7,7 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
 
 ## Badges and labels
 
-- **Access tags (#3029): Admin, Custom, Inherited, "No access".** Tags take the artboard shape, `rounded` (4px), not `rounded-full`, 20px high, `text-xs font-semibold`, with a 12px shield glyph. Solid = held directly on this group: `bg-primary-emphasis/20 text-info-on-tint`. Dashed = inherited from a parent (or site-wide): `border border-dashed border-line-boundary text-fg-secondary`. Use `Group/Browser/AccessBadge`; never restyle the dashed form for another meaning. A label that holds a group name passes `wrap`, so the tag grows past 20px instead of running off a phone screen (#2883).
+- **Access tags (#3029): Admin, Custom, Inherited, "No access".** Tags take the artboard shape, `rounded` (4px), not `rounded-full`, 20px high, `text-xs font-semibold`, with a 12px shield glyph. Solid = held directly on this group: `bg-primary-emphasis/20 text-fg` (not `text-info-on-tint`, which falls below 4.5:1 on a selected row, #3249). Dashed = inherited from a parent (or site-wide): `border border-dashed border-line-boundary text-fg-secondary`. Use `Group/Browser/AccessBadge`; never restyle the dashed form for another meaning. A label that holds a group name passes `wrap`, so the tag grows past 20px instead of running off a phone screen (#2883).
 
 - **Webhook status pill family (#863, a 1.3 UI spec Part 8 departure).** Active / Failing / Disabled, each with its own shape and a word: a filled circle, a triangle (with `· N failures`), a slashed ring. `px-2 py-0.5 text-xs font-semibold rounded-full border`, `/15` tint, `/60` border and on-tint text (`success` / `warning` / `fg-muted`, the #1550 ratios). The shape is an `aria-hidden` SVG; the word carries the meaning. Rendered only through `WebhookStatusPill`.
 
@@ -82,7 +82,7 @@ Any chip built as an `inline-flex` container around one or more `truncate` text 
 
 `overflow-hidden` on a chip is a backstop, not the truncation mechanism: every flex child that can hold long text still needs `min-w-0` plus `truncate`. Anything inside a clipped chip with a focus ring needs at least ring-width (2px) of padding on each clipped edge, so do not reduce the chip's `py-0.5`.
 
-**Wrapping names in a flex box (#2883).** `break-words` does nothing for a bare string inside a `flex` or `grid` box (a responsive `max-sm:inline-flex` too): the string is an anonymous item as wide as its longest word, and an unbroken name runs off screen. Put the name in its own `min-w-0 break-words` element, and give an `inline-flex` wrapper `max-w-full`. `src/test/truncatedNames2747.test.ts` fails on the direct shape.
+**Wrapping names in a flex box (#2883).** `break-words` does nothing for a bare string inside a `flex` or `grid` box (a responsive `max-sm:inline-flex` too): the string is an anonymous item as wide as its longest word, and an unbroken name runs off screen. Put the name in its own `min-w-0 break-words` element, and give an `inline-flex` wrapper `max-w-full`. `src/test/truncatedNames2747.test.ts` fails only when the flex box itself carries `break-words` and holds a bare `{expression}`. It does not see a bare name in a flex box with no `break-words`, or a wrapping name with no `min-w-0`, so measure a new row at 320px with an unbroken name (`e2e/long-names-children-2883.spec.ts` measures every text node). `break-words` inherits, so a panel whose lines are mostly names can carry it once on its root, as the Children tab does.
 
 ## Status icons: one SVG set, no text glyphs (#2932)
 

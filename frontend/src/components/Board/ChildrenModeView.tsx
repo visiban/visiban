@@ -734,7 +734,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       return (
         <>
           {/* Past the limit: warning tone and the word "over", never danger (the board's column-head rule). */}
-          <span className={columnOverLimit(col) ? "text-warning-on-tint font-semibold" : "text-fg-secondary"}>{columnHeadCaption(col, shownHere, board.name, options.showDone, padCount > 0)}</span>
+          <span className={`min-w-0 break-words ${columnOverLimit(col) ? "text-warning-on-tint font-semibold" : "text-fg-secondary"}`}>{columnHeadCaption(col, shownHere, board.name, options.showDone, padCount > 0)}</span>
           {pct != null && !col.is_done && (
             <span
               role="meter"
@@ -776,8 +776,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     return (
       <div key={board.id} className={phone ? "pt-2 flex flex-col gap-2" : "overflow-x-auto ml-6 pt-2 px-0.5 pb-0.5"}>
         {phone ? (
-          <div className="flex flex-col gap-1 text-xs">
-            <span className="text-fg-secondary break-words">Children on <a href={`/boards/${board.id}`} className={`${FOCUS} inline-flex max-w-full items-center min-h-11 text-info hover:underline rounded`}><span className="min-w-0 break-words">{board.name}</span></a></span>
+          <div className="flex flex-col gap-1 break-words text-xs">
+            <span className="text-fg-secondary">Children on <a href={`/boards/${board.id}`} className={`${FOCUS} inline-flex max-w-full items-center min-h-11 text-info hover:underline rounded`}><span className="min-w-0 break-words">{board.name}</span></a></span>
             <div role="group" aria-label={`Columns on ${board.name}`} data-testid="children-phone-columns" className="flex gap-1.5 overflow-x-auto px-0.5 py-1 -mx-0.5" onKeyDown={onColumnButtonsKeyDown}>
               {allCols.map((c) => {
                 const on = c.id === phoneColumn?.id;
@@ -802,7 +802,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           </div>
         ) : (
         <div className="gap-2 pb-2" style={{ display: "grid", gridTemplateColumns: template, minWidth }}>
-          <div className="pb-1 text-xs text-fg-secondary flex flex-col justify-end gap-0.5">
+          <div className="pb-1 text-xs text-fg-secondary flex flex-col justify-end gap-0.5 min-w-0 break-words">
             <span className="block font-semibold uppercase tracking-wide">Parent · column on {boardName}</span>
             <span>Children on <a href={`/boards/${board.id}`} className={`${FOCUS} text-info underline rounded`}>{board.name}</a>{layout.first ? "" : ", its own columns"}</span>
           </div>
@@ -1149,7 +1149,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     <svg aria-hidden="true" className={`w-4 h-4 shrink-0 text-fg-secondary ${isCollapsed ? "-rotate-90" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
                     {laneColors?.[lane.id] && <span aria-hidden="true" data-testid="children-lane-swatch" className="w-2.5 h-2.5 shrink-0 rounded-sm color-dot" style={{ backgroundColor: laneColors[lane.id] }} />}
                     <span className="text-[17px] font-semibold text-fg min-w-0 break-words">{lane.name}</span>{" "}
-                    <span className="min-w-0 text-xs text-fg-secondary">{laneTotalLabel(lane)}</span>
+                    {/* No `min-w-0`: beside a long lane name the total keeps its longest word's width (#2883). */}
+                    <span className="text-xs text-fg-secondary">{laneTotalLabel(lane)}</span>
                   </button>
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2 text-xs">
@@ -1166,17 +1167,17 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 header row, so there is nothing to sit under (top-0). Nothing between the band and the scroller may set
                 overflow, contain or content-visibility. z as the grid's band (board-grid.md § Swimlane bands).  */
             <div role="group" aria-label={laneBandName(lane)} className="group/lane sticky top-0 z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
-              <h3 className="m-0">
+              <h3 className="m-0 min-w-0 max-w-full">
                 <button
                   type="button"
                   data-lane-toggle={lane.id}
                   aria-expanded={!isCollapsed}
                   aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${lane.name}`}
                   onClick={toggleLane}
-                  className={`${FOCUS} ${tgt} flex items-center gap-2 rounded pl-3 pr-1 text-[17px] font-semibold text-fg text-left`}
+                  className={`${FOCUS} ${tgt} flex max-w-full items-center gap-2 rounded pl-3 pr-1 text-[17px] font-semibold text-fg text-left`}
                 >
                   <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${isCollapsed ? "-rotate-90" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
-                  {lane.name}
+                  <span className="min-w-0 break-words">{lane.name}</span>
                 </button>
               </h3>
               <span className="text-xs text-fg-secondary">{isCollapsed ? parentsLabel(lane.parents) : laneSubtitle(lane)}</span>
