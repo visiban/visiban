@@ -300,7 +300,7 @@ Tool arguments, results and errors:
 - [Read flow metrics and computed values with MCP tools](mcp-flow-tools.md): Read flow metrics, aging cards, the needs-attention list and computed values.
 
 <a id="result-envelope"></a>
-- [Read MCP tool error results](mcp-errors.md): Handle a failed tool call: the result envelope and the notes on each code.
+- [Read MCP tool error results](mcp-errors.md): Handle a failed tool call: the result envelope and notes on individual codes.
 
 ### Tool errors
 
@@ -368,7 +368,7 @@ A tool that can fail for a reason other than "your token can't reach `/mcp` at a
 <a id="boardboard_id"></a>
 <a id="cardcard_id"></a>
 <a id="resource-errors"></a>
-- [Load a board or card as an MCP resource](mcp-resources.md): Load a whole board or card in one `resources/read` call.
+- [Load a board or card as an MCP resource](mcp-resources.md): Load a board or card in one `resources/read` call.
 
 ## Stability and versioning
 

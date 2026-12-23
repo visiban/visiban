@@ -65,7 +65,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`card_already_blocked`:** nothing changed; unblock it first. Added in 1.3.
 - **`card_not_blocked`:** a `blocks` relation to another card is not a manual block and is not cleared by `unblock_card`. Added in 1.3.
 - **`internal_error`:** should not occur; report it as a bug.
-- **`maintenance_mode`:** only ever returned by the write tools below (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`). Added in 1.2.
+- **`maintenance_mode`:** only ever returned by the [write tools](mcp-card-tools.md) (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`). Added in 1.2.
 - **`maintenance_mode`, reads:** the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `list_computed_values`, `board_flow_metrics`, `aging_cards`, `needs_attention`) keep working regardless.
 - **`throttled`:** carries a `retry_after` (seconds), see [Rate limiting](mcp.md#rate-limiting). Added in 1.2.
 - **`validation_error`:** includes an `errors` object keyed by field name, e.g. an `assignee` username or label name that does not resolve to an assignable board member/label.
