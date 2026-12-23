@@ -35,7 +35,7 @@ import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFi
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
-import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, frameCoalesced, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 import { GripIcon } from "../Layout/shellIcons";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
@@ -432,11 +432,14 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     e.stopPropagation();
     const startHeight = rowRef.current ? rowRef.current.getBoundingClientRect().height : (minHeight ?? 80);
     heightResizeState.current = { startY: e.clientY, startHeight };
+    // One state update per frame, not per mousemove; mouseup flushes the last one (#3378).
+    const apply = frameCoalesced<number>(setSwimlaneHeight);
     const onMove = (ev: MouseEvent) => {
       if (!heightResizeState.current) return;
-      setSwimlaneHeight(heightResizeState.current.startHeight + (ev.clientY - heightResizeState.current.startY));
+      apply.push(heightResizeState.current.startHeight + (ev.clientY - heightResizeState.current.startY));
     };
     const onUp = () => {
+      apply.flush();
       heightResizeState.current = null;
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);

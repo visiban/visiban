@@ -152,6 +152,38 @@ export function separatorTrackLine(sepIndex: number): number {
   return sepIndex * 2 + 1;
 }
 
+/**
+ * Coalesces a stream of values (mousemove) to at most one `fn` call per
+ * animation frame, with the newest value (#3378). `flush` applies a pending
+ * value at once (mouseup, so the drag's final position is never lost);
+ * `cancel` drops it.
+ */
+export function frameCoalesced<T>(fn: (v: T) => void): { push: (v: T) => void; flush: () => void; cancel: () => void } {
+  let pending: { v: T } | null = null;
+  let raf = 0;
+  const run = () => {
+    raf = 0;
+    if (!pending) return;
+    const { v } = pending;
+    pending = null;
+    fn(v);
+  };
+  return {
+    push: (v) => {
+      pending = { v };
+      if (!raf) raf = requestAnimationFrame(run);
+    },
+    flush: () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      run();
+    },
+    cancel: () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      pending = null;
+    },
+  };
+}
+
 const INSERT_DRAG_THRESHOLD = 4; // px: movement beyond this is a drag, not a click
 
 /**
@@ -169,14 +201,17 @@ export function startInsertGesture(
   e.preventDefault();
   const startX = e.clientX;
   let dragged = false;
+  // One state update per frame, not per mousemove (#3378); mouseup flushes the last one.
+  const drag = onDrag ? frameCoalesced(onDrag) : null;
   const onMove = (ev: MouseEvent) => {
     const delta = ev.clientX - startX;
     if (!dragged && Math.abs(delta) > INSERT_DRAG_THRESHOLD) dragged = true;
-    if (dragged && onDrag) onDrag(delta);
+    if (dragged) drag?.push(delta);
   };
   const onUp = () => {
     window.removeEventListener("mousemove", onMove);
     window.removeEventListener("mouseup", onUp);
+    drag?.flush();
     if (!dragged) onInsert();
   };
   window.addEventListener("mousemove", onMove);

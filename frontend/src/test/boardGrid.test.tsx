@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
-  startInsertGesture, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
+  startInsertGesture, frameCoalesced, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
 
 // #2300: one grid template shared by the header row, every lane and every row separator.
@@ -269,10 +269,48 @@ describe('startInsertGesture', () => {
     fireEvent.mouseMove(window, { clientX: 130 })
     fireEvent.mouseMove(window, { clientX: 90 })
     fireEvent.mouseUp(window)
-    expect(onDrag.mock.calls).toEqual([[30], [-10]])
+    // Two moves inside one frame collapse to the newest; mouseup flushes it (#3378).
+    expect(onDrag.mock.calls).toEqual([[-10]])
     expect(onInsert).not.toHaveBeenCalled()
     fireEvent.mouseMove(window, { clientX: 300 })
-    expect(onDrag).toHaveBeenCalledTimes(2)
+    expect(onDrag).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports at most once per animation frame while the drag runs (#3378)', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    const onDrag = vi.fn()
+    startInsertGesture(press, vi.fn(), onDrag)
+    fireEvent.mouseMove(window, { clientX: 120 })
+    fireEvent.mouseMove(window, { clientX: 140 })
+    fireEvent.mouseMove(window, { clientX: 160 })
+    expect(onDrag).not.toHaveBeenCalled()
+    expect(frames).toHaveLength(1)
+    frames[0](0)
+    expect(onDrag.mock.calls).toEqual([[60]])
+    fireEvent.mouseUp(window)
+    expect(onDrag).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
+})
+
+describe('frameCoalesced (#3378)', () => {
+  it('keeps the newest value per frame, flushes a pending one, and cancels', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const fn = vi.fn()
+    const c = frameCoalesced<number>(fn)
+    c.push(1); c.push(2)
+    c.flush()
+    expect(fn.mock.calls).toEqual([[2]])
+    c.flush()
+    expect(fn).toHaveBeenCalledTimes(1)
+    c.push(3)
+    c.cancel()
+    frames[frames.length - 1](0)
+    expect(fn).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
   })
 })
 

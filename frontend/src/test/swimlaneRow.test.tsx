@@ -1393,11 +1393,12 @@ describe('SwimlaneRow — height resize handle (#1900)', () => {
     const { container } = render(<SwimlaneRow {...defaultProps()} setSwimlaneHeight={setH} minHeight={80} />)
     fireEvent.mouseDown(handle(container)!, { clientY: 100 })
     fireEvent.mouseMove(window, { clientY: 130 })
-    // jsdom lays nothing out, so the measured start height is 0.
-    expect(setH).toHaveBeenLastCalledWith(30)
+    // One update per frame (#3378): the moves coalesce and mouseup flushes the last.
+    expect(setH).not.toHaveBeenCalled()
     fireEvent.mouseMove(window, { clientY: 90 })
-    expect(setH).toHaveBeenLastCalledWith(-10)
     fireEvent.mouseUp(window)
+    // jsdom lays nothing out, so the measured start height is 0.
+    expect(setH.mock.calls).toEqual([[-10]])
     setH.mockClear()
     fireEvent.mouseMove(window, { clientY: 200 })
     expect(setH).not.toHaveBeenCalled()
