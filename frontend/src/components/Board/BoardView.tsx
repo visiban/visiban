@@ -4196,7 +4196,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const { name } = board.columns[from];
     const total = board.columns.length;
     // Announced once the outcome is known: a refused reorder rolls back.
-    void Promise.resolve(onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id))).then((ok) => {
+    return Promise.resolve(onColumnsReordered(arrayMove(board.columns, from, to).map((c) => c.id))).then((ok) => {
       announceBulk(ok === false
         ? `Couldn't move column ${name}. The order is unchanged.`
         : `Column ${name} moved ${direction < 0 ? "left" : "right"}, now ${to + 1} of ${total}.`);

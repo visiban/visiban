@@ -615,6 +615,30 @@ describe('ColumnHeader — move column left/right (#3379)', () => {
     expect(other).toHaveFocus()
   })
 
+  // #3448: a refusal slower than any fixed window still restores focus, because the refocus stays armed until it settles.
+  it('returns focus to the column menu after a slow refused move settles', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime })
+      let settle: (ok: boolean) => void = () => {}
+      const onMoveColumn = vi.fn(() => new Promise<boolean>((resolve) => { settle = resolve }))
+      const base = { column, cards: [], boardId: 1, isAdmin: true, onColumnUpdated: vi.fn(), onRequestDelete: vi.fn(), collapsed: false, onToggleCollapse: vi.fn(), onMoveColumn, canMoveLeft: true }
+      const { rerender } = render(<ColumnHeader {...base} columnIndex={1} />)
+      await open(user)
+      await user.click(screen.getByRole('menuitem', { name: 'Move column left' }))
+      await act(async () => { vi.advanceTimersByTime(10_000) })
+      ;(document.activeElement as HTMLElement).blur()
+      rerender(<ColumnHeader {...base} columnIndex={0} />)
+      const kebab = screen.getByRole('button', { name: 'Actions for column "Backlog"' })
+      expect(kebab).toHaveFocus()
+      ;(document.activeElement as HTMLElement).blur()
+      await act(async () => { settle(false) })
+      ;(document.activeElement as HTMLElement).blur()
+      rerender(<ColumnHeader {...base} columnIndex={1} />)
+      expect(kebab).toHaveFocus()
+    } finally { vi.useRealTimers() }
+  })
+
   it('the drag dot is not in the accessibility tree as a button', () => {
     renderHeader()
     expect(screen.queryByTitle('Drag to reorder')).toHaveAttribute('aria-hidden', 'true')

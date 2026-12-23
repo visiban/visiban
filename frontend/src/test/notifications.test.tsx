@@ -482,6 +482,9 @@ describe('Notification dropdown', () => {
       expect(region).toBeEmptyDOMElement()
       await act(async () => { vi.advanceTimersByTime(100) })
       expect(region).toHaveTextContent('Loading notifications…')
+      // The visible line is aria-hidden so the status region is the only announcement.
+      const visible = screen.getAllByText('Loading notifications…').find((el) => el !== region)
+      expect(visible).toHaveAttribute('aria-hidden', 'true')
     } finally { vi.useRealTimers() }
   })
 

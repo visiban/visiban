@@ -566,7 +566,11 @@ describe('ShareBoardPage — swimlane values on the share (#3224)', () => {
       expect(group).toHaveAttribute('data-testid', 'phone-lane-values')
       expect(screen.getByRole('region', { name: 'Customer A' })).toContainElement(group)
       // The column select does not filter lane-wide values.
-      fireEvent.change(screen.getByLabelText('Column'), { target: { value: '2' } })
+      // The picker is a SelectDropdown button; assert the pick took effect, or this proves nothing.
+      const picker = screen.getByRole('combobox', { name: /Column/ })
+      fireEvent.click(picker)
+      fireEvent.click(screen.getByRole('option', { name: /^Done/ }))
+      expect(screen.getByRole('combobox', { name: /Column/ })).toHaveTextContent(/Done/)
       expect(screen.getByRole('group', { name: 'Swimlane values for Customer A' })).toHaveTextContent('$450,000')
     } finally {
       restore()

@@ -39,7 +39,7 @@ const ADD_ICON = (
 
 interface Props {
   /** #3379: the menu's keyboard path for reordering; an end of the board has no item that way. */
-  onMoveColumn?: (columnId: number, direction: -1 | 1) => void;
+  onMoveColumn?: (columnId: number, direction: -1 | 1) => void | Promise<unknown>;
   canMoveLeft?: boolean;
   canMoveRight?: boolean;
   /** "Show sub-columns" (#2278): off, a gated stage is one normal-width column and gets no sub-column count row (#2531). */
@@ -335,18 +335,28 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const onMoveColumnRef = useRef(onMoveColumn);
   onMoveColumnRef.current = onMoveColumn;
   // #3448: a refused move moves the column twice (optimistic, then the rollback), and either move can drop focus. The
-  // refocus stays armed for a short window after the keypress instead of being spent by the first index change.
+  // refocus stays armed until the reorder settles (a slow refusal lands well past any fixed window), plus a short
+  // grace for the rollback render, instead of being spent by the first index change.
   const refocusUntilRef = useRef(0);
-  useEffect(() => {
-    if (Date.now() > refocusUntilRef.current) return;
+  const refocusMenu = () => {
     // Only restore focus that was dropped; never steal it from where the user (or a remote reorder) left it.
     const a = document.activeElement;
     if (a && a !== document.body) return;
     document.querySelector<HTMLElement>(`[data-motion-column="${column.id}"] [data-testid="column-actions"]`)?.focus();
+  };
+  const refocusMenuRef = useRef(refocusMenu);
+  refocusMenuRef.current = refocusMenu;
+  useEffect(() => {
+    if (Date.now() > refocusUntilRef.current) return;
+    refocusMenuRef.current();
   }, [columnIndex, column.id]);
   const moveColumn = (direction: -1 | 1) => {
-    refocusUntilRef.current = Date.now() + 3000;
-    onMoveColumnRef.current?.(column.id, direction);
+    refocusUntilRef.current = Number.POSITIVE_INFINITY;
+    const settled = () => {
+      refocusUntilRef.current = Date.now() + 3000;
+      refocusMenuRef.current();
+    };
+    void Promise.resolve(onMoveColumnRef.current?.(column.id, direction)).then(settled, settled);
   };
   // #3115: the menu is headed by the column's color dot and name.
   const menuHeading = (

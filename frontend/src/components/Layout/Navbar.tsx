@@ -370,7 +370,7 @@ drawer && (
                 <div className="max-h-80 relative overflow-y-auto">
                   <div role="status">
                     {bellLoad === "loading" && notifications.length === 0 && (
-                      <p className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>
+                      <p aria-hidden="true" className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>
                     )}
                     {bellLoad === "error" && (
                       <p className="text-xs text-danger text-center pt-6 px-3">Couldn't load notifications.</p>

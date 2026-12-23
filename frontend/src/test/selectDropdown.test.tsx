@@ -20,13 +20,26 @@ describe('SelectDropdown', () => {
   })
 
   // #3458 — a listbox allows only options as children; the divider is aria-hidden, not role="separator".
-  it('an open listbox has no axe aria-required-children violation and no separator role', async () => {
+  it('an open listbox has no separator role and passes a full axe scan', async () => {
     const { baseElement } = render(<SelectDropdown value="a" onChange={() => undefined} options={options} ariaLabel="Sort" />)
     await userEvent.click(screen.getByRole('combobox'))
     const listbox = screen.getByRole('listbox')
     expect(listbox.querySelector('[role="separator"]')).toBeNull()
-    const r = await axe.run(baseElement, { runOnly: ['aria-required-children'] })
+    const r = await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
     expect(r.violations).toEqual([])
+  })
+
+  it('the open phone sheet passes a full axe scan', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    try {
+      const { baseElement } = render(<SelectDropdown value="a" onChange={() => undefined} options={options} ariaLabel="Sort" phoneSheet />)
+      await userEvent.click(screen.getByRole('combobox'))
+      expect(screen.getByTestId('select-sheet-scrim')).toBeInTheDocument()
+      const listbox = screen.getByRole('listbox')
+      expect(listbox.querySelector('[role="separator"]')).toBeNull()
+      const r = await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+      expect(r.violations).toEqual([])
+    } finally { vi.unstubAllGlobals() }
   })
 
   it('renders without crashing', () => {
