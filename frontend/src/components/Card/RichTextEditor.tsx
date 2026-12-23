@@ -1034,9 +1034,11 @@ export default function RichTextEditor({
   const [changedElsewhere, setChangedElsewhere] = useState(false);
   const seenValueRef = useRef(value);
   useEffect(() => {
+    // Before seenValueRef moves: the live editor that replaces a destroyed one must still see this value as new.
+    if (editor?.isDestroyed) return;
     const unchanged = value === seenValueRef.current;
     seenValueRef.current = value;
-    if (!editor || editor.isDestroyed || !isEditing) { setChangedElsewhere(false); return; }
+    if (!editor || !isEditing) { setChangedElsewhere(false); return; }
     if (unchanged) return;
     originalValueRef.current = value; // Cancel now restores theirs.
     if (isDirty() || restoredDraft) { setChangedElsewhere(true); return; }
