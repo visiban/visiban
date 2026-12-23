@@ -225,8 +225,10 @@ function canonicalDecimal(text: string): string | null {
 
 /**
  * Whether two custom field values are the same once the server has stored them (#3445): it strips
- * surrounding space from every type (`_normalize_custom_field_value`), and a number may come back in
- * another written form of the same value (`canonical_number_text`), so `"1.50"` matches `"1.5"`.
+ * surrounding space from every type (`_normalize_custom_field_value`), and stores a number typed with
+ * digit-group underscores without them (`canonical_number_text`: `"1_000"` comes back as `"1000"`; a
+ * plain ASCII number such as `"1.50"` is kept as typed). Numbers are matched by value, so `"1.50"`
+ * also matches `"1.5"`: defensive, in case a later server stores another written form.
  * Compared exactly, the echo of our own `"hello "` read as `"hello"` changed elsewhere.
  */
 export function sameStoredValue(fieldType: string, a: string, b: string): boolean {

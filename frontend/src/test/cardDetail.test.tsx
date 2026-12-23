@@ -1621,6 +1621,73 @@ describe('CardDetail', () => {
       unmount()
       await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' }))
     })
+
+    it('closing the sheet mid-year saves nothing: a partly typed year is not a date', () => {
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      const { unmount } = render(<CardDetail {...props} />)
+      fireEvent.change(dueInput(), { target: { value: '0002-12-31' } })
+      unmount()
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+    })
+
+    it('Escape in the focused input puts the saved date back, keeps the sheet open, and saves nothing', () => {
+      const props = defaultProps()
+      props.card = makeCard({ due_date: '2030-06-15' })
+      const { unmount } = render(<CardDetail {...props} />)
+      const input = dueInput()
+      input.focus()
+      fireEvent.change(input, { target: { value: '0002-12-31' } })
+      fireEvent.keyDown(input, { key: 'Escape' })
+      expect(props.onClose).not.toHaveBeenCalled()
+      expect(input).toHaveValue('2030-06-15')
+      expect(input).not.toHaveFocus()
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+      // With the input no longer focused, the next Escape closes the sheet, and nothing is saved.
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(props.onClose).toHaveBeenCalled()
+      unmount()
+      expect(mockUpdateCard).not.toHaveBeenCalled()
+    })
+
+    describe('hiding or leaving the page saves a picked date (#3363)', () => {
+      const setVisibility = (v: 'hidden' | 'visible') => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
+      afterEach(() => { setVisibility('visible') })
+
+      it('the tab going hidden saves it once; pagehide and the unmount that follow do not save it again', async () => {
+        mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2030-01-02' }))
+        const { unmount } = render(<CardDetail {...defaultProps()} />)
+        fireEvent.change(dueInput(), { target: { value: '2030-01-02' } })
+        setVisibility('hidden')
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+        expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' })
+        unmount()
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+      })
+
+      it('pagehide alone saves it; a partial year is not saved; the listeners go with the sheet', () => {
+        mockUpdateCard.mockResolvedValue(makeCard({ version: 2, due_date: '2030-01-02' }))
+        const first = render(<CardDetail {...defaultProps()} />)
+        fireEvent.change(dueInput(), { target: { value: '0020-01-02' } })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).not.toHaveBeenCalled()
+        fireEvent.change(dueInput(), { target: { value: '2030-01-02' } })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+        first.unmount()
+        // A visible tab change is not a hide.
+        const second = render(<CardDetail {...defaultProps()} />)
+        fireEvent.change(dueInput(), { target: { value: '2031-01-02' } })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+        second.unmount()
+        expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+      })
+    })
   })
 
   describe('due date minimum is today where the user is (#3368)', () => {

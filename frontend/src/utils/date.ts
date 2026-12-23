@@ -228,6 +228,31 @@ export function todayInTimezone(tz: string, now: Date = new Date()): string {
 }
 
 /** Formats a YYYY-MM-DD date string according to the user's date format preference. */
+/**
+ * Whether a native date input's value is a whole date someone meant (#3363): a four-digit year that
+ * does not start with 0. While a year is being typed the input reports real but partial years
+ * ("0002-12-31", "0020-12-31"), so a save that does not wait for blur or Enter (closing the sheet,
+ * leaving the page, hiding the tab) saves only a value that passes this.
+ */
+export function isPlausibleDateInput(value: string): boolean {
+  return /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value);
+}
+
+/**
+ * Calls `flush` when the page is hidden (tab switch, phone backgrounded) or unloaded (#3363): an
+ * unmount effect does not run on page unload, so a picked date waiting for blur was lost. Returns
+ * the cleanup.
+ */
+export function onPageHide(flush: () => void): () => void {
+  const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("pagehide", flush);
+  return () => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("pagehide", flush);
+  };
+}
+
 export function formatDateStr(date: string, dateFormat = "MM/DD/YYYY"): string {
   const [y, m, d] = date.split("-");
   if (!y || !m || !d) return date;

@@ -69,7 +69,7 @@ import { childrenCount, useCardChildren } from "./cardChildren";
 import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
-import { formatDateStr, formatDateTimeUser, formatRelativeTime, todayInTimezone } from "../../utils/date";
+import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
 import { fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
@@ -1255,14 +1255,32 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     setLocalCard((c) => ({ ...c, due_date: next }));
     void saveField({ due_date: next }, "due date");
   };
-  // Closing the sheet with Escape unmounts the input without a blur: save what it holds then.
+  // Leaving without a blur (the sheet closing for a route, card or board switch; the page hidden or
+  // unloaded) saves the picked date: unmount effects do not run on unload, so page hide flushes too.
+  // Only a whole date: a year still being typed ("0002-12-31") is dropped, not saved (#3363).
   const dueDraftFlushRef = useRef<() => void>(() => {});
   dueDraftFlushRef.current = () => {
-    if (dueDraft === null || dueDraft === (localCard.due_date ?? "") || !dueDraft) return;
+    if (dueDraft === null || dueDraft === (localCard.due_date ?? "") || !isPlausibleDateInput(dueDraft)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dueDraftFlushRef.current = () => {};
+    setDueDraft(null);
     setLocalCard((c) => ({ ...c, due_date: dueDraft }));
     void saveField({ due_date: dueDraft }, "due date");
   };
-  useEffect(() => () => dueDraftFlushRef.current(), []);
+  useEffect(() => {
+    const stop = onPageHide(() => dueDraftFlushRef.current());
+    return () => { stop(); dueDraftFlushRef.current(); };
+  }, []);
+  // Escape in the focused due-date input puts the saved date back and keeps the sheet open, as in a
+  // custom date field and the title (priority 44, the custom fields' level): closing the sheet on
+  // Escape saved whatever the input held, a partly typed year included (#3363).
+  useEscapeStack(() => {
+    const input = dueDateRef.current;
+    if (!input || document.activeElement !== input) return false;
+    // flushSync: the blur that follows must see the saved date, or it saves the draft.
+    flushSync(() => setDueDraft(null));
+    focusEnclosingDialog(input);
+  }, 44);
   // #3368: the earliest date offered for a card with none is today where the user is, not in UTC
   // (in the evening west of UTC the UTC date is already tomorrow). A card that has a date keeps no
   // minimum, so an overdue date is not shown as invalid.

@@ -2,7 +2,7 @@ import { flushSync } from "react-dom";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { formatDateStr } from "../../utils/date";
+import { formatDateStr, isPlausibleDateInput, onPageHide } from "../../utils/date";
 import type { FieldDefinitionShape } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ToggleField } from "../Common/Toggle";
@@ -114,7 +114,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   // next action do, #3361). With no draft the new value is simply shown.
   //
   // Values are compared as the server stores them, not as typed: it strips the
-  // space around every type and may rewrite a number (`sameStoredValue`). An
+  // space around every type and stores a number typed with `_` without it ("1_000" as "1000";
+  // `sameStoredValue` matches other written forms too, defensively). An
   // exact match took the echo of "hello " (stored "hello") for someone else's
   // change while "hello w" was being typed, and cancelled its save.
   const same = (a: string, b: string) => sameStoredValue(definition.field_type, a, b);
@@ -137,7 +138,10 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       }
     } else {
       // Our own value back in the server's form ("hello " as "hello") leaves the text being typed alone.
-      if (!same(local, next)) setLocal(next);
+      // The echo of an older send is not shown: we sent "a" then "ab", and the field holds "ab" (no
+      // draft, it is the newest send), so showing "a" would wind it back and the next keystroke would
+      // save "ac". Only someone else's value, or the echo of our newest send, is shown.
+      if (!same(local, next) && (own === -1 || own === sent.length - 1)) setLocal(next);
       setUrlError(null);
       setConflict(false);
     }
@@ -213,16 +217,25 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     if (dateElRef.current?.validity?.badInput) { setLocal(value ?? ""); setConflict(false); return; }
     if (local !== (value ?? "")) void send(local);
   };
-  // Closing the sheet unmounts the date input without a blur: save the date it holds then, as the
-  // card's due date does. Not a draft held against a change elsewhere, which only leaving says to save.
+  // Leaving without a blur (the sheet closing for a route, card or board switch; the page hidden or
+  // unloaded, where unmount effects do not run) saves the picked date, as the card's due date does.
+  // Not a draft held against a change elsewhere, which only leaving says to save, and only a whole
+  // date: a year still being typed ("0002-12-31") is dropped (#3363).
   const dateUnmountFlushRef = useRef<() => void>(() => {});
   dateUnmountFlushRef.current = () => {
     if (definition.field_type !== "date" || changedElsewhere || dateElRef.current?.validity?.badInput) return;
-    if (!same(local, value ?? "") && local !== sent[sent.length - 1]) void onCommit(local);
+    if (same(local, value ?? "") || local === sent[sent.length - 1] || !isPlausibleDateInput(local)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dateUnmountFlushRef.current = () => {};
+    void send(local);
   };
-  useEffect(() => () => {
-    if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    dateUnmountFlushRef.current();
+  useEffect(() => {
+    const stop = onPageHide(() => dateUnmountFlushRef.current());
+    return () => {
+      stop();
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+      dateUnmountFlushRef.current();
+    };
   }, []);
 
   // Text and URL inputs (#2036): Escape reverts the edit and moves focus to the
