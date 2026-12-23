@@ -467,6 +467,27 @@ describe('Notification dropdown', () => {
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument()
   })
 
+  // #3448: the live region exists, empty, before the loading text is written into it (a region that mounts with its
+  // text is not announced). Fails on a Navbar without the always-mounted status region.
+  it('keeps a mounted, empty status region and writes the loading text into it after open (#3448)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime })
+      mockedListNotifications.mockReturnValueOnce(new Promise(() => {}))
+      renderNavbar()
+      const region = screen.getByTestId('notifications-loading-status')
+      expect(region).toHaveAttribute('role', 'status')
+      expect(region).toBeEmptyDOMElement()
+      await user.click(screen.getByTitle(/Notifications/))
+      expect(region).toBeEmptyDOMElement()
+      await act(async () => { vi.advanceTimersByTime(100) })
+      expect(region).toHaveTextContent('Loading notifications…')
+      // The visible line is aria-hidden so the status region is the only announcement.
+      const visible = screen.getAllByText('Loading notifications…').find((el) => el !== region)
+      expect(visible).toHaveAttribute('aria-hidden', 'true')
+    } finally { vi.useRealTimers() }
+  })
+
   it('says it is loading, then reports a failure with a Retry instead of "No notifications" (#3380)', async () => {
     const user = userEvent.setup({ delay: null })
     let fail: (e: Error) => void = () => {}

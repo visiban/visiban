@@ -12,6 +12,7 @@ import { focusSurvivor } from "../utils/focusSurvivor";
 import { cardSubColumnIndex, splitCellBySubColumn, stageSubColumns } from "../utils/stages";
 import { resolveCardSections } from "../components/Board/cardSections";
 import { CheckIcon } from "../components/Common/StatusIcons";
+import SelectDropdown from "../components/Common/SelectDropdown";
 import { SwimlaneValuesBand } from "../components/Board/SwimlaneValues";
 import type { BandValue } from "../utils/computedValues";
 
@@ -434,16 +435,15 @@ function PhoneBoard({ board, summary }: { board: BoardPublic; summary: ReactNode
       {summary}
       <div>
         <label htmlFor="share-phone-column" className="mb-1 block text-sm font-medium text-fg-secondary">Column</label>
-        <select
+        <SelectDropdown<string>
           id="share-phone-column"
-          value={column.id}
-          onChange={(e) => setColumnId(Number(e.target.value))}
-          className="w-full h-11 bg-surface border border-line-strong text-fg rounded px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        >
-          {columns.map((c) => (
-            <option key={c.id} value={c.id}>{`${c.name} (${board.cards.filter((card) => card.column === c.id).length})`}</option>
-          ))}
-        </select>
+          value={String(column.id)}
+          onChange={(v) => setColumnId(Number(v))}
+          options={columns.map((c) => ({ value: String(c.id), label: `${c.name} (${board.cards.filter((card) => card.column === c.id).length})` }))}
+          phoneSheet
+          sheetLabel="Column"
+          className="w-full [&>button]:w-full [&>button]:min-h-11"
+        />
       </div>
       {(stageSubColumns(column).length > 0 || (column.tracks ?? []).length > 0) && (
         <div className="rounded-lg bg-surface" data-testid="share-phone-stage">

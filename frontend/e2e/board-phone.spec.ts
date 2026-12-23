@@ -1022,10 +1022,13 @@ test.describe('phone card detail header (#2401)', () => {
 
 // #2436: at phone width the grouped sidebar is a "Section" select; pick a section by the start of its label.
 async function pickSettingsSection(dialog: Locator, name: string) {
-  const select = dialog.getByLabel('Section')
-  const value = await select.locator('option').filter({ hasText: new RegExp(`^${name}`) }).first().getAttribute('value')
-  await select.selectOption(value!)
-  await expect(select).toHaveValue(value!)
+  // #3459: the Section picker is a SelectDropdown phone sheet (combobox + listbox), not a native select.
+  const select = dialog.getByRole('combobox', { name: /Section/ })
+  await select.click()
+  const option = dialog.page().getByRole('listbox', { name: 'Section' }).getByRole('option', { name: new RegExp(`^${name}`) }).first()
+  const text = (await option.textContent())!.trim()
+  await option.click()
+  await expect(select).toContainText(text)
 }
 
 // #2404: every control in Board settings, on every tab, is 44px at 390px (no carve-outs).

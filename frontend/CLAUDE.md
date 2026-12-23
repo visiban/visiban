@@ -106,13 +106,13 @@ All dropdowns — `SelectDropdown` or hand-rolled — must follow this style:
 **Separators** (3D engraved effect — every adjacent item pair, all dropdowns):
 ```tsx
 {i > 0 && (
-  <div role="separator" className="mx-4">
+  <div aria-hidden="true" className="mx-4">
     <div className="h-px bg-sunken" />
     <div className="h-px bg-surface-active/50" />
   </div>
 )}
 ```
-- Place before each item where `i > 0`; no manual `separatorBefore` prop needed for `SelectDropdown`; `OverflowMenu` items take `separatorBefore` instead
+- A `role="listbox"` divider is `aria-hidden="true"`, never `role="separator"` (menus keep it) (#3458). Place before each item where `i > 0`; no manual `separatorBefore` prop needed for `SelectDropdown`; `OverflowMenu` items take `separatorBefore` instead
 - `SelectDropdown` handles this automatically; hand-rolled dropdowns (e.g. FilterBar) must add it manually
 
 **Disabled dropdowns must include an explanation** — when rendering `<SelectDropdown disabled={true}>`, always pass `disabledReason="..."`. The component renders it as a `title` attribute and `aria-label` on the trigger. A silently greyed-out control with no explanation is inaccessible and a dead end for all users.

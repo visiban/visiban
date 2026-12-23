@@ -1429,21 +1429,15 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         {isPhone && (
         <div className="px-6 pt-3">
           <label htmlFor="board-settings-section-select" className="sr-only">Section</label>
-          <select
+          <SelectDropdown<Tab>
             id="board-settings-section-select"
             value={tab}
-            onChange={(e) => selectTab(e.target.value as Tab)}
-            className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
-          >
-            {SECTION_GROUPS.map((g) => {
-              const sections = g.sections.filter((t) => availableSections.has(t));
-              return sections.length === 0 ? null : (
-                <optgroup key={g.label} label={g.label}>
-                  {sections.map((t) => <option key={t} value={t}>{sectionLabel(t)}</option>)}
-                </optgroup>
-              );
-            })}
-          </select>
+            onChange={selectTab}
+            options={SECTION_GROUPS.flatMap((g) => g.sections.filter((t) => availableSections.has(t))).map((t) => ({ value: t, label: sectionLabel(t) }))}
+            phoneSheet
+            sheetLabel="Section"
+            className="w-full [&>button]:w-full [&>button]:min-h-11"
+          />
         </div>
         )}
 

@@ -34,6 +34,7 @@ import StageBar from "../components/Dashboard/StageBar";
 import SideListToggle from "../components/Dashboard/SideListToggle";
 import MyCardsSection from "../components/Dashboard/MyCardsSection";
 import { LimitMark } from "../components/Common/StatusIcons";
+import SelectDropdown from "../components/Common/SelectDropdown";
 import {
   COUNTS_LOADING, EMPTY_COPY, boardProvenanceCaption, boardSignals, countsAsOf, filterBoards, homeCounts, type HomeCounts, filterCounts, firstName, greeting, needsAttention, openedAgo,
   lastActivityAt, phoneSummary, recentTiles, sortBoards, stagesOverWipLimit, summarize, summaryClauses, type BoardFilter,
@@ -818,14 +819,17 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                     <FilterPill key={f.id} label={f.label} count={counts[f.id]} selected={filter === f.id} onClick={() => setFilter(f.id)} />
                   ))}
                 </div>
-                <select
-                  aria-label="Filter boards"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value as BoardFilter)}
-                  className="sm:hidden h-11 w-full rounded border border-line-strong bg-surface px-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {FILTERS.map((f) => <option key={f.id} value={f.id}>{`${f.label} (${counts[f.id]})`}</option>)}
-                </select>
+                <div className="sm:hidden w-full">
+                  <SelectDropdown<BoardFilter>
+                    ariaLabel="Filter boards"
+                    sheetLabel="Filter boards"
+                    value={filter}
+                    onChange={setFilter}
+                    options={FILTERS.map((f) => ({ value: f.id, label: `${f.label} (${counts[f.id]})` }))}
+                    phoneSheet
+                    className="w-full [&>button]:w-full [&>button]:min-h-11"
+                  />
+                </div>
               </div>
               <p role="status" className="sr-only">{`${visibleBoards.length} ${visibleBoards.length === 1 ? "board" : "boards"} shown`}</p>
               <div className="mt-3">

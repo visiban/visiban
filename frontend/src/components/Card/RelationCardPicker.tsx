@@ -187,7 +187,7 @@ export default function RelationCardPicker({
           {options.map((c, i) => (
             <Fragment key={c.id}>
               {i > 0 && (
-                <div role="separator" className="mx-4">
+                <div aria-hidden="true" className="mx-4">
                   <div className="h-px bg-sunken" />
                   <div className="h-px bg-surface-active/50" />
                 </div>
