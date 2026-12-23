@@ -51,7 +51,7 @@ curl -X POST -H "Authorization: Token $TOKEN" -H "Content-Type: application/json
 <a id="get-apiv1groupsidhealth-history"></a>
 <a id="get-apiv1groupsidhistory"></a>
 <a id="post-apiv1groupsidhistoryentry_idundo"></a>
-- [Move groups and read their history](group-move-history.md): Move a group, report its health, and read or undo its history.
+- [Move groups and read their history](group-move-history.md): Move a group, undo a move, report its health, and read its history.
 
 <a id="group-export"></a>
 <a id="get-apiv1groupsidexport"></a>

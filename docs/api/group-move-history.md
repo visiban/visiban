@@ -1,6 +1,6 @@
 # Move groups and read their history
 
-Preview and run a group move, report group health, and read or undo group history.
+Preview and run a group move, report group health, read group history, and undo a move.
 
 **Why it matters:** a move changes who can reach the group and its boards, so preview it first.
 

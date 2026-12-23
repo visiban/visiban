@@ -4,6 +4,8 @@ Find boards, read their columns, swimlanes and cards, and create, move, update, 
 
 **Why it matters:** these are the tools an agent uses for day-to-day card work.
 
+**Watch out:** every tool needs a token with the `mcp:read` scope; write tools also need `mcp:write` (see [Authentication](mcp.md#authentication)). Every call counts against the [rate limit](mcp.md#rate-limiting), and `list_cards` also spends from the compute bucket. Failures are [tool errors](mcp.md#tool-errors).
+
 ## User fields
 
 Users are identified by username and display name, matching the REST API. Every user-bearing field in tool and resource output — a card's `assignee`, a movement's `moved_by`, an activity's `actor`, and a comment's `author` — is either `null` or a `{username, display_name}` object, the same `username`/`display_name` pair the REST API embeds for board members. `display_name` is an empty string when the user has not set one.

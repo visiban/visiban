@@ -73,6 +73,8 @@ MCP_SERVER_ENABLED=true
 
 **How it works:** The server runs **stateless**: every request is self-contained and no session state is pinned to a single process. This means a deployment running several backend replicas needs no sticky-session configuration.
 
+**Go deeper:** browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
+
 **Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: the transport holds a long-lived Server-Sent Events response open, and a buffering proxy withholds event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
 
 ### DNS rebinding protection
@@ -257,7 +259,7 @@ A tool call over its limit returns a structured [tool error](#tool-errors) (`isE
 
 ### Throttled resource reads
 
-Resources have no structured-error return path (see [Resource errors](mcp-resources.md#resource-errors) below), so a throttled `board://`/`card://` read surfaces the same way any other resource failure does: as a JSON-RPC-level error whose message includes the retry hint, e.g. `Rate limit exceeded for this token (mcp_compute). Retry after 4 second(s).` — rather than as a `{"error": {...}}` payload in the resource's content.
+Resources have no structured-error return path (see [Resource errors](mcp-resources.md#resource-errors)), so a throttled `board://`/`card://` read surfaces the same way any other resource failure does: as a JSON-RPC-level error whose message includes the retry hint, e.g. `Rate limit exceeded for this token (mcp_compute). Retry after 4 second(s).` — rather than as a `{"error": {...}}` payload in the resource's content.
 
 ---
 

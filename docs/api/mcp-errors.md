@@ -1,6 +1,6 @@
 # Read MCP tool error results
 
-How a failed MCP tool call is shaped, and what to know about each error `code`.
+How a failed MCP tool call is shaped, and notes on individual error codes.
 
 **Why it matters:** an agent that reads a failure correctly knows whether to retry, change the call, or stop. The full list of codes is in [Tool errors](mcp.md#tool-errors), with an example of the error payload.
 
@@ -44,7 +44,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 
 **Yes, but:**
 
-- **`column_not_found`, `swimlane_not_found`:** returned by `move_card` and `create_card`. The answer is identical either way.
+- **`column_not_found`, `swimlane_not_found`:** returned by `move_card` and `create_card`. The answer is identical whether the id does not exist or belongs to a different board.
 - **`column_not_found`, at create time:** an unresolvable column id is normally a `validation_error` (`errors.column`) from input validation. This code occurs there only when the column, or its board, is deleted while the request is in flight.
 - **`swimlane_not_found`, at create time:** normally `errors.swimlane`; this code only when the swimlane is deleted mid-request.
 - **`permission_denied`:** your board role is `collaborator` or `viewer`; card writes require `admin` or `member`.
@@ -73,7 +73,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`validation_error`, surrogates:** so is any string argument of any tool that contains an unpaired UTF-16 surrogate such as `"\ud800"` (valid JSON that PostgreSQL cannot store). It is refused before the tool runs, with `errors` keyed by the argument.
 - **`validation_error`, legacy transport:** a surrogate escape written directly in the request body is refused earlier by the MCP SDK, as a JSON-RPC parse error (`-32700`, HTTP 400).
 - **`validation_error`, `assignee`:** every unresolved `assignee` returns the same message, whether the username does not exist, belongs to someone with no role on the board, or belongs to a `viewer` (who cannot be assigned).
-- **`wip_limit_exceeded`:** returned by `move_card` and, since 1.2, `create_card`. Neither tool overrides either code; there is no `force` option over MCP.
+- **`wip_limit_exceeded`**, **`wip_hard_blocked`:** returned by `move_card` and, since 1.2, `create_card`. Neither tool overrides either code; there is no `force` option over MCP.
 - **`entry_requirements_unmet`:** carries `column_name`, `mode`, `unmet` and `also`, as on REST. *Added in 1.3.*
 - **`entry_requirements_unmet`, override:** there is no `force` option over MCP, so Block acts as Hard here: a board admin overrides it in the web app.
 - **`entry_requirements_unmet`, Warn mode:** the move or create succeeds and the unmet list is recorded on the movement. The result's `movement`, and each movement in the `card://` resource, carries it as `entry_unmet` (`null` when nothing was unmet).

@@ -69,6 +69,8 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 | `comments` | array | `{id, body, body_format, author, created_at, updated_at, imported_from_username, edited_at}` objects, oldest first |
 | `comments_truncated` | boolean | Since 1.3: `true` when the card has more than 200 comments and the oldest were left out |
 
+**User fields:** `moved_by`, `actor` and `author` are each `{username, display_name}` or `null`; see [User fields](mcp-card-tools.md#user-fields).
+
 **Yes, but:**
 
 - **`movements`:** same shape as [`move_card`](mcp-card-tools.md#move_card)'s `movement` (the `*_uid` keys since 1.3). Since 1.3, at most the 200 newest, newest first.

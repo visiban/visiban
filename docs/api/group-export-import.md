@@ -2,7 +2,7 @@
 
 Download a group as a file and import it again.
 
-**Why it matters:** this moves the boards directly in a group, with the links between them, in one file instead of one board at a time.
+**Why it matters:** this copies the boards directly in a group, with the links between them, in one file instead of one board at a time.
 
 <a id="group-export"></a>
 ## `GET /api/v1/groups/{id}/export/`

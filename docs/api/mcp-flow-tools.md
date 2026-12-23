@@ -4,6 +4,8 @@ Ask how work is flowing on a board, which cards need attention, and what the com
 
 **Why it matters:** an agent can report on flow without pulling every card and doing the math itself.
 
+**Watch out:** every tool here needs a token with the `mcp:read` scope (see [Authentication](mcp.md#authentication)). Every call counts against the [rate limit](mcp.md#rate-limiting) and also spends from the compute bucket. Failures are [tool errors](mcp.md#tool-errors).
+
 ## `board_flow_metrics`
 
 > **Added in 1.3** (#1151)
