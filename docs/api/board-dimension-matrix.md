@@ -1,6 +1,6 @@
 # Dimension matrix over the API
 
-Read one row for each card and one cell for each dimension field.
+Read one row for each live card and one cell for each dimension field.
 
 **Why it matters:** it answers which cards carry which values without loading every card.
 

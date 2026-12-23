@@ -1,6 +1,6 @@
 # Saved filters over the API
 
-List, save and delete the named filters on a board.
+List, save and delete your own named filters on a board. They are private to each user.
 
 **Why it matters:** a saved filter brings the same view back without rebuilding it.
 

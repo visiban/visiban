@@ -327,6 +327,8 @@ curl -X POST https://visiban.example.com/api/v1/boards/import/ \
 
 > **Added in 1.2**
 
+The JSON import rules for entry requirements, staleness and `allow_assignee_override` are under [Export and import](board-custom-fields.md#export-and-import).
+
 A JSON file's `custom_fields` and `swimlane_custom_fields` definitions are restored with the board's structure, in list order, whatever the `options`.
 
 Each is validated as the [custom field](board-custom-fields.md#custom-fields-since-12) and [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) APIs validate a new definition, and the per-board limits apply to the whole list: at most 30 card fields (2 shown on the card) and 30 swimlane fields (*raised in 1.3*; the band shows 2 and the lane details up to 16), with unique names.

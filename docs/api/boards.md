@@ -1,6 +1,6 @@
 # Create and manage boards over the API
 
-Create a board with `POST /api/v1/boards/` and a `name`; it answers `201`. Every other call here hangs off the returned board id.
+Create a board with `POST /api/v1/boards/` and a `name`; it answers `201`. Most other board calls use the returned board id.
 
 ```bash
 curl -X POST -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
@@ -41,7 +41,7 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 <a id="post-apiv1boardsidhealth-recompute"></a>
 <a id="get-apiv1boardsidsetting-changes"></a>
 <a id="get-apiv1boardsidhealth-history"></a>
-[Board events and health over the API](board-health-events.md): read the change feed and setting changes, and set, recompute or chart board health.
+[Board events and health over the API](board-health-events.md): read the change feed and setting changes, and set, recompute or read the history of board health.
 
 <a id="templates"></a>
 <a id="get-apiv1boardstemplates"></a>
@@ -77,7 +77,7 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 <a id="post-apiv1boardsidsaved-filters"></a>
 <a id="state_json-shape"></a>
 <a id="delete-apiv1boardsidsaved-filtersfilter_id"></a>
-[Saved filters over the API](board-saved-filters.md): list, save and delete named board filters.
+[Saved filters over the API](board-saved-filters.md): list, save and delete your own private, named board filters.
 
 <a id="export-import"></a>
 <a id="get-apiv1boardsidexport"></a>
@@ -193,7 +193,7 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 [Board labels and custom fields](board-custom-fields.md): manage [labels](board-custom-fields.md#labels), custom fields and field sets.
 
 <a id="get-apiv1boardsiddimension-matrix"></a>
-[Dimension matrix over the API](board-dimension-matrix.md): read the dimension values of every card on a board.
+[Dimension matrix over the API](board-dimension-matrix.md): read the dimension values of each live card on a board.
 
 <a id="computed-values-since-13"></a>
 <a id="get-apiv1boardsidcomputed-values"></a>

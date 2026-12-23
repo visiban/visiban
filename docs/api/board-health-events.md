@@ -1,6 +1,6 @@
 # Board events and health over the API
 
-Read a board's change feed and settings history, and set or recompute its health.
+Read a board's change feed and staleness setting changes, and set or recompute its health. For stale and blocked card counts across boards, see [attention counts](board-parents.md#get-apiv1boardsattention-counts).
 
 **Why it matters:** the change feed lets a client catch up after a dropped connection without fetching the whole board again, until its cursor expires.
 

@@ -2,7 +2,7 @@
 
 List, create, read and star boards, and start from a sample board.
 
-**Why it matters:** the board read is what every client loads first, and what it returns depends on your role.
+**Why it matters:** `/full/` returns the whole board in one call, and some fields depend on your role.
 
 ## Boards
 
@@ -49,7 +49,7 @@ Create a board.
 **Yes, but:**
 
 - **`template`:**
-    - See `GET /api/v1/boards/templates/` for available slugs.
+    - See [`GET /api/v1/boards/templates/`](board-templates.md#get-apiv1boardstemplates) for available slugs.
     - Omit it (or send `""`/`null`) for the default.
     - A non-blank slug that matches no active template returns `400` (see **Errors**).
 - **`swimlane_name`:**

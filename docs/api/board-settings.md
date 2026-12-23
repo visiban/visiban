@@ -2,7 +2,7 @@
 
 Update a board's settings, move it to a group, or delete it.
 
-**Why it matters:** most settings here change behavior for everyone on the board, and updating, moving and deleting need different roles.
+**Why it matters:** most settings here change behavior for everyone on the board, and the roles differ: a board admin can update or move a board (moving into or out of a group also needs group admin), but only the board owner or a user with `can_access_all_content` can delete it.
 
 ## `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
 Update board fields. `PUT` and `PATCH` are both accepted, and every field is optional in either.
@@ -10,6 +10,8 @@ Update board fields. `PUT` and `PATCH` are both accepted, and every field is opt
 Requires board admin. *(1.3+)* A `group` change that takes the board out of its current group also needs admin of that group (`403` otherwise); see `group` on update below. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `always_show_column_rules` (1.3+), `lane_details_cap` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `commitment_column_uid` (1.3+), `time_zone` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `card_sections` (1.3+, see [below](#card-sections-since-13)), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
+
+Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsid).
 
 *(1.3+, #2894)* Sending `enforce_weight_limits: true` on a board whose weight limits were [switched to card counts](board-columns.md#weight-limits-since-13) also clears `weight_limits_suspended` and turns the `weight` [card section](#card-sections-since-13) back on, in the same write, so no weight limit is enforced while Weight is hidden.
 

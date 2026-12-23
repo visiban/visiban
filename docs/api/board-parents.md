@@ -1,6 +1,6 @@
 # Parent boards and children mode
 
-Read parent boards and the children view, and check the settings that link boards together.
+Read parent boards, flows, attention counts and the children view, and check the settings that link boards together.
 
 **Why it matters:** parent and child links cross boards, so changing or deleting one board can affect another.
 

@@ -6,6 +6,8 @@ Download a board as CSV, read the export history, and preview how the board rend
 
 ## Export & Import
 
+For how the CSV is streamed and how to detect a cut-off CSV download, see [the JSON export section](board-export-json.md#get-apiv1boardsidexportformatjson).
+
 ### `GET /api/v1/boards/{id}/export/`
 Export the board. CSV is the default; append `?format=json` for a JSON dump. `?format=csv` returns the same CSV bytes as omitting `format` whenever `Accept` is absent or allows `application/json` or `*/*`.
 

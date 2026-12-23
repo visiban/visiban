@@ -6,6 +6,8 @@ Add and remove members, send invite links, and share a board by public link.
 
 ## Members
 
+To check how the board renders for one member, see [Preview as a member](board-export.md#post-apiv1boardsidpreview).
+
 ### `POST /api/v1/boards/{id}/members/`
 Add or update a board member. Requires board admin: a caller with no access gets `404`, a member below admin gets `403`. Cannot modify a site admin's existing board membership (the same restriction as `DELETE` below); a site admin with no membership on the board is added like any other active user.
 
@@ -535,7 +537,7 @@ Response fields:
 |---|---|---|
 | `uid` | string | Board stable 16-char hex UID |
 | `name` | string | Board name |
-| `columns` | array | Column objects; includes `is_done` flag (see Columns section) |
+| `columns` | array | Column objects; includes `is_done` flag (see [Columns](board-columns.md#columns)) |
 | `swimlanes` | array | Swimlane objects; `contact_email`, `notes`, and `custom_field_values` (since 1.2) are never included — a structural omission, not an `is_admin_only` filter, since the visitor is unauthenticated |
 | `cards` | array | Active (non-archived) card objects |
 | `labels` | array | Label objects |

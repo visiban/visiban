@@ -1,6 +1,6 @@
 # Export boards as JSON or ZIP over the API
 
-Download a whole board as JSON, or as a ZIP with its files.
+Download a board as JSON, or as a ZIP with its files.
 
 **Why it matters:** JSON and ZIP carry far more than CSV when you import again, so check what each one carries.
 
@@ -136,7 +136,7 @@ On JSON import, relations are restored after the cards are created, with the `ca
 
 Since 1.3 (#1441), a top-level `members` array, after `relations`, lists the board's direct members as `{"username": ..., "role": ...}`, sorted by username, where `role` is `admin`, `member`, `collaborator` or `viewer`. It carries what `/full/` `members` already shows every reader of the board, so every role that may export gets it: no email, no moderator or site-admin flag, and only direct memberships of active accounts (not access through a group, the owner's implied access or all-content access). Additive: `schema_version` stays `2` and an importer that predates it ignores it.
 
-On JSON import the list is ignored unless the import option `import_members` is `true` (below). With it, each entry is matched by username, case-insensitively, against the same pool as assignees (Rule 5: the importer, people who share a board or group with them, and the target group; any active account for a site admin or an all-content user), never by email.
+On JSON import the list is ignored unless the import option `import_members` is `true` (see [Import options](board-import.md#import-options)). With it, each entry is matched by username, case-insensitively, against the same pool as assignees (Rule 5: the importer, people who share a board or group with them, and the target group; any active account for a site admin or an all-content user), never by email.
 
 - A matched person is added with the file's role, except that `admin` is added as `member`: an import never grants admin, so promote people afterwards under **Members**.
 - No membership is written for the importer (who stays the board's admin), for a person with all-content access, or, when importing into a group, for a person whose group role already gives them that role or higher on the board.
