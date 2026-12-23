@@ -1159,7 +1159,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // turn a plain focus+blur into a PATCH that writes the old title back.
   const titleBaselineRef = useRef(card.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const { noteSent, titleChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef);
+  const { noteSent, titleChangedElsewhere, dueChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef, { draft: dueDraft, setDraft: setDueDraft });
   // Takes the server's copy after one of this component's own saves and
   // remembers its version as ours, so the reset effect does not read the bump
   // as a remote change (#1773).
@@ -1245,6 +1245,19 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const saveField = (patch: CardPatch, what: string) =>
     save(patch).then(() => setFieldSaveError(null), (err: unknown) => reportFieldSaveFailure(what, err));
 
+  /**
+   * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button
+   * (or back to the input) is not leaving it, so the held draft is not saved.
+   */
+  const holdingDueDraft = (e: React.FocusEvent) => {
+    const next = e.relatedTarget as HTMLElement | null;
+    return dueChangedElsewhere && !!next && (next === dueDateRef.current || next.dataset.dueDraftAction !== undefined);
+  };
+  /** Leaving a due-date button while the draft is held against their date is leaving the field. */
+  const leaveDueAction = (e: React.FocusEvent) => {
+    const input = dueDateRef.current;
+    if (input && dueChangedElsewhere && !holdingDueDraft(e)) commitDueDate(input);
+  };
   /** Saves the due-date input's draft (#3363): on blur or Enter, never per keystroke. */
   const commitDueDate = (input: HTMLInputElement) => {
     setDueDraft(null);
@@ -1258,9 +1271,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // Leaving without a blur (the sheet closing for a route, card or board switch; the page hidden or
   // unloaded) saves the picked date: unmount effects do not run on unload, so page hide flushes too.
   // Only a whole date: a year still being typed ("0002-12-31") is dropped, not saved (#3363).
+  // Nor a draft held against a change elsewhere, which only leaving the field or Enter saves (#3465).
   const dueDraftFlushRef = useRef<() => void>(() => {});
   dueDraftFlushRef.current = () => {
-    if (dueDraft === null || dueDraft === (localCard.due_date ?? "") || !isPlausibleDateInput(dueDraft)) return;
+    if (dueChangedElsewhere || dueDraft === null || dueDraft === (localCard.due_date ?? "") || !isPlausibleDateInput(dueDraft)) return;
     // visibilitychange and pagehide can both fire before the next render renews this function.
     dueDraftFlushRef.current = () => {};
     setDueDraft(null);
@@ -1276,7 +1290,9 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // Escape saved whatever the input held, a partly typed year included (#3363).
   useEscapeStack(() => {
     const input = dueDateRef.current;
-    if (!input || document.activeElement !== input) return false;
+    // Escape from Use theirs (#3465) works as from the input (#3361).
+    const onTheirs = (document.activeElement as HTMLElement | null)?.dataset.dueDraftAction === "theirs";
+    if (!input || (document.activeElement !== input && !onTheirs)) return false;
     // flushSync: the blur that follows must see the saved date, or it saves the draft.
     flushSync(() => setDueDraft(null));
     focusEnclosingDialog(input);
@@ -3197,6 +3213,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     const shownDue = dueDraft ?? localCard.due_date ?? "";
                     const overdue = !!localCard.due_date && isOverdue(activeDueDate(localCard), !!board.columns.find((c) => c.id === localCard.column)?.is_done || !!localCard.archived_at);
                     return (
+                      <>
                       <div className="flex items-center gap-1.5">
                         {/* The transparent input sits over the styled display and receives clicks
                             directly. On Chrome/Firefox the opacity-0 input is enough; on Safari,
@@ -3216,7 +3233,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                             disabled={!canEditContent}
                             min={dueDateMin}
                             onChange={(e) => setDueDraft(e.target.value)}
-                            onBlur={(e) => commitDueDate(e.currentTarget)}
+                            onBlur={(e) => { if (!holdingDueDraft(e)) commitDueDate(e.currentTarget); }}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
                                 e.preventDefault();
@@ -3228,6 +3245,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                           />
                         </div>
                         {canEditContent && localCard.due_date && <button type="button"
+                          data-due-draft-action="clear"
+                          onBlur={leaveDueAction}
                           onClick={() => { setDueDraft(null); setLocalCard((c) => ({ ...c, due_date: null })); void saveField({ due_date: null }, "due date"); }}
                           className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                           title="Clear due date"
@@ -3236,6 +3255,25 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                           ✕
                         </button>}
                       </div>
+                      {/* #3465: mounted empty while a draft is held, so the notice is announced when it fills. */}
+                      {dueDraft !== null && dueDraft !== (localCard.due_date ?? "") && (
+                        <p role="status" className={dueChangedElsewhere ? "mt-1 break-words text-xs text-warning-on-tint" : "sr-only"}>
+                          {dueChangedElsewhere ? `${localCard.due_date ? `Changed elsewhere to "${formatDateStr(localCard.due_date, userDateFormat)}".` : "Cleared elsewhere."} Saving replaces it.` : ""}
+                        </p>
+                      )}
+                      {dueChangedElsewhere && canEditContent && (
+                        <button
+                          type="button"
+                          data-due-draft-action="theirs"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => { flushSync(() => setDueDraft(null)); dueDateRef.current?.focus(); }}
+                          onBlur={leaveDueAction}
+                          className={buttonClasses("quiet")}
+                        >
+                          Use theirs
+                        </button>
+                      )}
+                      </>
                     );
                   })()}
                   {localCard.planned && (
