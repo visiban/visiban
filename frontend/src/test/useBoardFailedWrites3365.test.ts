@@ -47,6 +47,7 @@ describe('useBoard failed writes and board switches (#3365, #3369)', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
     await act(async () => { await run(result.current) })
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title, message: expect.stringContaining('network error') }))
+    expect(notify.mock.calls.at(-1)![0].message).toMatch(/The board was restored\.$/)
   })
 
   it.each([

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
 import CommitmentBar from "./CommitmentBar";
-import { measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { columnResizePreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 
 interface Props {
   isAdmin: boolean;
@@ -35,12 +35,19 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
     const startWidth = currentWidth ?? 0;
     // Measured once at the press: the track's layout before the drag.
     const measure = setWidth ? measureTrackLeftOf(ref.current, sepIndex) : null;
+    // Painted onto the grid's own templates during the drag; the prefs state is written once, on release (#3378).
+    const paint = setWidth ? columnResizePreview(ref.current, sepIndex, startWidth) : null;
     startInsertGesture(
       e,
       () => {
         if (isAdmin) onOpenAdd();
       },
-      setWidth ? (delta) => setWidth(resizedColumnWidth(startWidth, measure, delta)) : undefined,
+      setWidth
+        ? {
+            preview: (delta) => paint?.(resizedColumnWidth(startWidth, measure, delta)),
+            commit: (delta) => setWidth(resizedColumnWidth(startWidth, measure, delta)),
+          }
+        : undefined,
     );
   };
 

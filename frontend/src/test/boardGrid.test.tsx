@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
-  startInsertGesture, frameCoalesced, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
+  startInsertGesture, columnResizePreview, previewLaneHeight, frameCoalesced, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
 
 // #2300: one grid template shared by the header row, every lane and every row separator.
@@ -251,46 +251,92 @@ describe('measureTrackLeftOf', () => {
 
 describe('startInsertGesture', () => {
   const press = { clientX: 100, preventDefault: () => {} }
+  const drag = () => ({ preview: vi.fn(), commit: vi.fn() })
 
   it('inserts on a release within 4px and never reports a drag', () => {
     const onInsert = vi.fn()
-    const onDrag = vi.fn()
-    startInsertGesture(press, onInsert, onDrag)
+    const d = drag()
+    startInsertGesture(press, onInsert, d)
     fireEvent.mouseMove(window, { clientX: 104 })
     fireEvent.mouseUp(window)
     expect(onInsert).toHaveBeenCalledTimes(1)
-    expect(onDrag).not.toHaveBeenCalled()
+    expect(d.preview).not.toHaveBeenCalled()
+    expect(d.commit).not.toHaveBeenCalled()
   })
 
-  it('reports the offset past 4px and does not insert', () => {
+  it('commits the final offset once past 4px and does not insert (#3378)', () => {
     const onInsert = vi.fn()
-    const onDrag = vi.fn()
-    startInsertGesture(press, onInsert, onDrag)
+    const d = drag()
+    startInsertGesture(press, onInsert, d)
     fireEvent.mouseMove(window, { clientX: 130 })
     fireEvent.mouseMove(window, { clientX: 90 })
+    expect(d.commit).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
-    // Two moves inside one frame collapse to the newest; mouseup flushes it (#3378).
-    expect(onDrag.mock.calls).toEqual([[-10]])
+    expect(d.commit.mock.calls).toEqual([[-10]])
+    // The final position is painted at release even when its frame never ran.
+    expect(d.preview).toHaveBeenLastCalledWith(-10)
     expect(onInsert).not.toHaveBeenCalled()
     fireEvent.mouseMove(window, { clientX: 300 })
-    expect(onDrag).toHaveBeenCalledTimes(1)
+    expect(d.commit).toHaveBeenCalledTimes(1)
   })
 
-  it('reports at most once per animation frame while the drag runs (#3378)', () => {
+  it('previews at most once per animation frame and never commits mid-drag (#3378)', () => {
     const frames: FrameRequestCallback[] = []
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
-    const onDrag = vi.fn()
-    startInsertGesture(press, vi.fn(), onDrag)
+    const d = drag()
+    startInsertGesture(press, vi.fn(), d)
     fireEvent.mouseMove(window, { clientX: 120 })
     fireEvent.mouseMove(window, { clientX: 140 })
     fireEvent.mouseMove(window, { clientX: 160 })
-    expect(onDrag).not.toHaveBeenCalled()
+    expect(d.preview).not.toHaveBeenCalled()
     expect(frames).toHaveLength(1)
     frames[0](0)
-    expect(onDrag.mock.calls).toEqual([[60]])
+    expect(d.preview.mock.calls).toEqual([[60]])
+    expect(d.commit).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
-    expect(onDrag).toHaveBeenCalledTimes(1)
+    expect(d.commit).toHaveBeenCalledTimes(1)
     vi.restoreAllMocks()
+  })
+})
+
+describe('columnResizePreview / previewLaneHeight (#3378)', () => {
+  const T = 'minmax(0, 1fr)'
+  const build = () => {
+    const tpl = `16px ${T} 8px ${T} 16px`
+    const { container } = render(
+      <div data-testid="grid" data-track-floors="600 600" style={{ minWidth: 1240 }}>
+        <div data-testid="header" style={{ gridTemplateColumns: tpl }}><i data-testid="sep" /></div>
+        <div data-testid="lane" style={{ gridTemplateColumns: tpl }} />
+      </div>,
+    )
+    return { container, sep: container.querySelector('[data-testid=sep]') as HTMLElement, header: container.querySelector('[data-testid=header]') as HTMLElement, lane: container.querySelector('[data-testid=lane]') as HTMLElement, wrapper: container.firstElementChild as HTMLElement }
+  }
+
+  it('rewrites the dragged track in every row and the min width, without React', () => {
+    const { sep, header, lane, wrapper } = build()
+    const paint = columnResizePreview(sep, 1, 220)!
+    paint(440)
+    const expected = '16px minmax(0, 2fr) 8px minmax(0, 1fr) 16px'
+    expect(header.style.gridTemplateColumns).toBe(expected)
+    expect(lane.style.gridTemplateColumns).toBe(expected)
+    // fixed 40 + 3fr * max(600/2, 600/1) = 40 + 1800
+    expect(wrapper.style.minWidth).toBe('1840px')
+  })
+
+  it('is null without a board grid or on the first separator', () => {
+    const { sep } = build()
+    expect(columnResizePreview(sep, 0, 220)).toBeNull()
+    const lone = document.createElement('div')
+    expect(columnResizePreview(lone, 1, 220)).toBeNull()
+  })
+
+  it('clamps the lane height preview like the prefs setter', () => {
+    const row = document.createElement('div')
+    previewLaneHeight(row, 10)
+    expect(row.style.minHeight).toBe('48px')
+    previewLaneHeight(row, 5000)
+    expect(row.style.minHeight).toBe('800px')
+    previewLaneHeight(null, 100)
   })
 })
 

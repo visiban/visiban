@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
-import { columnTrackLine, separatorTrackLine } from "./boardGrid";
+import { columnTrackLine, frameCoalesced, previewLaneHeight, separatorTrackLine } from "./boardGrid";
 
 const DRAG_THRESHOLD = 4; // px — movement beyond this is a resize, not a click
 
@@ -9,7 +9,7 @@ interface Props {
   onInsert: () => void;
   /** Stored min-height of the swimlane immediately above this separator. Undefined on first use. */
   currentHeight?: number;
-  /** Called continuously while dragging to resize the swimlane above. */
+  /** Called once, on release after a drag, with the swimlane above's new height (the drag itself is painted without state, #3378). */
   setHeight?: (h: number) => void;
   /** The board's shared `grid-template-columns` (#2300). The "+" glyphs and the
    *  hovered column strip are laid out on it, so they line up with the columns
@@ -40,6 +40,11 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
       const startHeight = currentHeight ?? (prevRow ? prevRow.getBoundingClientRect().height : 80);
       dragState.current = { startY: e.clientY, startHeight, dragging: false };
 
+      // The lane's own grid row, painted once per frame; the prefs state is written once, on release (#3378).
+      const laneRow = prevRow?.querySelector<HTMLElement>("[data-swimlane-grid]") ?? null;
+      const paint = frameCoalesced<number>((h) => previewLaneHeight(laneRow, h));
+      let last: number | null = null;
+
       const onMove = (ev: MouseEvent) => {
         if (!dragState.current) return;
         const delta = ev.clientY - dragState.current.startY;
@@ -47,11 +52,17 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
           dragState.current.dragging = true;
         }
         if (dragState.current.dragging) {
-          setHeight!(dragState.current.startHeight + delta);
+          last = dragState.current.startHeight + delta;
+          paint.push(last);
         }
       };
 
       const onUp = () => {
+        paint.cancel();
+        if (last !== null) {
+          previewLaneHeight(laneRow, last);
+          setHeight!(last);
+        }
         if (dragState.current && !dragState.current.dragging && isAdmin) {
           onInsert();
         }

@@ -719,7 +719,7 @@ export function useBoard() {
   // A refused structural write otherwise rolls back with no word (#3365).
   const failed = useCallback((title: string, err: unknown) => {
     const reason = failureReason(err);
-    notifyToast({ key: "board-write-failed", variant: "danger", title, message: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}. The board was refreshed.` });
+    notifyToast({ key: "board-write-failed", variant: "danger", title, message: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}. The board was restored.` });
   }, [notifyToast]);
   const [board, setBoard] = useState<BoardFull | null>(null);
   const [loading, setLoading] = useState(true);

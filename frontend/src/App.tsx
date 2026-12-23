@@ -31,6 +31,7 @@ import EntryResolveDialog from "./components/Board/EntryResolveDialog";
 import { updateCard as apiUpdateCard } from "./api/cards";
 import type { EntryUnmetItem } from "./types";
 import { overrideEligibility } from "./utils/forceOverride";
+import { failureReason } from "./utils/moveFailure";
 import { BoardSkeleton, BoardLoadError } from "./components/Board/BoardStates";
 import ImportSkippedToast from "./components/Board/ImportSkippedToast";
 import GlobalCommandPalette from "./components/Common/GlobalCommandPalette";
@@ -385,7 +386,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const resolveCard = entryResolve ? board?.cards.find((c) => c.id === entryResolve.cardId) : undefined;
   // "Fill in" in the card sheet's Move popover and the peek's Move form (#2571) opens the same dialog, for
   // the refused target column. The retry sends the surface's own `target`, not the toast's pending move.
-  const { dismiss: dismissToast } = useToast();
+  const { dismiss: dismissToast, notify: notifyToast } = useToast();
   const onEntryFillIn = canFillIn && retryMoveCard
     ? (t: EntryFillTarget) => { dismissToast(MOVE_TOAST_KEY); setEntryResolve({ mode: "move", cardId: t.cardId, columnName: t.columnName, unmet: t.unmet, target: t }); }
     : undefined;
@@ -589,7 +590,11 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
                 canEdit
                 initialEditing
                 onDone={(restoreFocus) => { restoreRenameFocus.current = restoreFocus; setRenaming(false); }}
-                onSave={async (name) => { await updateBoardSettings({ name }); }}
+                onSave={async (name) => {
+                  // updateBoardSettings reloads and resolves with the error on a refusal; the name would otherwise snap back unexplained (#3365).
+                  const err = await updateBoardSettings({ name });
+                  if (err) notifyToast({ key: "board-settings-failed", variant: "danger", title: "Board not renamed", message: `${failureReason(err).replace(/^./, (c) => c.toUpperCase())}. The board was restored.` });
+                }}
               />
             ) : <BoardSwitcher board={board} triggerRef={boardNameRef} />) : undefined,
           },

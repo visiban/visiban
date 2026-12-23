@@ -35,7 +35,7 @@ import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFi
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
-import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, frameCoalesced, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, columnResizePreview, frameCoalesced, measureTrackLeftOf, previewLaneHeight, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 import { GripIcon } from "../Layout/shellIcons";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
@@ -432,14 +432,21 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     e.stopPropagation();
     const startHeight = rowRef.current ? rowRef.current.getBoundingClientRect().height : (minHeight ?? 80);
     heightResizeState.current = { startY: e.clientY, startHeight };
-    // One state update per frame, not per mousemove; mouseup flushes the last one (#3378).
-    const apply = frameCoalesced<number>(setSwimlaneHeight);
+    // Painted straight onto the row once per frame; the prefs state is written once, on release (#3378).
+    const row = rowRef.current;
+    const paint = frameCoalesced<number>((h) => previewLaneHeight(row, h));
+    let last: number | null = null;
     const onMove = (ev: MouseEvent) => {
       if (!heightResizeState.current) return;
-      apply.push(heightResizeState.current.startHeight + (ev.clientY - heightResizeState.current.startY));
+      last = heightResizeState.current.startHeight + (ev.clientY - heightResizeState.current.startY);
+      paint.push(last);
     };
     const onUp = () => {
-      apply.flush();
+      paint.cancel();
+      if (last !== null) {
+        previewLaneHeight(row, last);
+        setSwimlaneHeight(last);
+      }
       heightResizeState.current = null;
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
@@ -848,6 +855,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         {!noMatch && (
         <div
           ref={rowRef}
+          data-swimlane-grid=""
           className="relative grid"
           style={{ gridTemplateColumns: gridTemplate ?? boardGridTemplate(columns.map(() => "column")), minHeight: collapsed ? undefined : (minHeight ?? undefined) }}
           data-testid={collapsed ? "swimlane-collapsed-strip" : undefined}
@@ -875,10 +883,16 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             ? (e: React.MouseEvent<HTMLDivElement>) => {
                 const startWidth = prevCol ? clampColumnWidth(colWidths?.get(prevCol.id)) : 0;
                 const measure = canResizeSep ? measureTrackLeftOf(e.currentTarget, colIdx) : null;
+                const paint = canResizeSep ? columnResizePreview(e.currentTarget, colIdx, startWidth) : null;
                 startInsertGesture(
                   e,
                   () => { if (canInsert) onInsertColumn!(col.id); },
-                  canResizeSep ? (delta) => setColumnWidth!(prevCol!.id, resizedColumnWidth(startWidth, measure, delta)) : undefined,
+                  canResizeSep
+                    ? {
+                        preview: (delta) => paint?.(resizedColumnWidth(startWidth, measure, delta)),
+                        commit: (delta) => setColumnWidth!(prevCol!.id, resizedColumnWidth(startWidth, measure, delta)),
+                      }
+                    : undefined,
                 );
               }
             : undefined;

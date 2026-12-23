@@ -475,7 +475,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     ? async (patch: Record<string, unknown>) => {
         const err = await updateBoardSettingsRaw(patch);
         if (err) {
-          notify({ key: "board-settings-failed", variant: "danger", title: "Setting not saved", message: `${failureReason(err).replace(/^./, (c) => c.toUpperCase())}. The board was refreshed.` });
+          notify({ key: "board-settings-failed", variant: "danger", title: "Setting not saved", message: `${failureReason(err).replace(/^./, (c) => c.toUpperCase())}. The board was restored.` });
         }
         return err;
       }
@@ -1505,7 +1505,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               board={board}
               isAdmin={isAdmin}
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
-              onUpdateBoardSettings={updateBoardSettingsRaw}
+              onUpdateBoardSettings={onUpdateBoardSettings}
               bandSlots={bandSlots}
             />
             </DemoInert>

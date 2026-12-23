@@ -34,9 +34,13 @@ describe('ColumnSeparator (#1990, #2300)', () => {
     const { sep, onOpenAdd, setWidth } = setup(true)
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseMove(window, { clientX: 130 })
-    // jsdom has no layout, so the track is unmeasured: the drag adds to the saved width.
-    expect(setWidth).toHaveBeenLastCalledWith(230)
+    fireEvent.mouseMove(window, { clientX: 140 })
+    // #3378: the prefs setter (the board's re-render) is not touched while dragging.
+    expect(setWidth).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
+    // jsdom has no layout, so the track is unmeasured: the drag adds to the saved width. One write, at release.
+    expect(setWidth).toHaveBeenCalledTimes(1)
+    expect(setWidth).toHaveBeenLastCalledWith(240)
     expect(onOpenAdd).not.toHaveBeenCalled()
     // Listeners are removed on release: further movement is ignored.
     setWidth.mockClear()
@@ -66,8 +70,8 @@ describe('ColumnSeparator (#1990, #2300)', () => {
     const { sep, setWidth } = setup(false)
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseMove(window, { clientX: 80 })
-    expect(setWidth).toHaveBeenLastCalledWith(180)
     fireEvent.mouseUp(window)
+    expect(setWidth).toHaveBeenLastCalledWith(180)
   })
 
   it('a tiny drag on a resizable separator still inserts, and does not resize', () => {

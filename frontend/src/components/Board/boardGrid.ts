@@ -186,36 +186,119 @@ export function frameCoalesced<T>(fn: (v: T) => void): { push: (v: T) => void; f
 
 const INSERT_DRAG_THRESHOLD = 4; // px: movement beyond this is a drag, not a click
 
+/** A separator drag's two halves (#3378): `preview` paints the drag live, `commit` saves it. */
+export interface InsertGestureDrag {
+  /** Per animation frame during the drag, with the pointer's x offset. Touches the DOM only, never React state. */
+  preview: (deltaPx: number) => void;
+  /** Once, on release after a drag, with the final x offset. The one place the view prefs state is written. */
+  commit: (deltaPx: number) => void;
+}
+
 /**
  * The column separators' gesture, shared by the header's ColumnSeparator and the
  * lane cells' separators so both behave alike. A release without more than 4px of
- * movement is a click: it inserts a column. Past 4px it is a drag: `onDrag` (when
- * given) gets the pointer's x offset from the press on every move, and nothing is
- * inserted on release.
+ * movement is a click: it inserts a column. Past 4px it is a drag: `drag.preview`
+ * (when given) runs at most once per animation frame with the pointer's x offset
+ * from the press, `drag.commit` runs once on release, and nothing is inserted.
+ * The board therefore re-renders once per drag, not once per frame (#3378).
  */
 export function startInsertGesture(
   e: { clientX: number; preventDefault(): void },
   onInsert: () => void,
-  onDrag?: (deltaPx: number) => void,
+  drag?: InsertGestureDrag,
 ): void {
   e.preventDefault();
   const startX = e.clientX;
   let dragged = false;
-  // One state update per frame, not per mousemove (#3378); mouseup flushes the last one.
-  const drag = onDrag ? frameCoalesced(onDrag) : null;
+  let last = 0;
+  const frames = drag ? frameCoalesced(drag.preview) : null;
   const onMove = (ev: MouseEvent) => {
     const delta = ev.clientX - startX;
     if (!dragged && Math.abs(delta) > INSERT_DRAG_THRESHOLD) dragged = true;
-    if (dragged) drag?.push(delta);
+    if (dragged) {
+      last = delta;
+      frames?.push(delta);
+    }
   };
   const onUp = () => {
     window.removeEventListener("mousemove", onMove);
     window.removeEventListener("mouseup", onUp);
-    drag?.flush();
+    if (dragged && drag) {
+      frames?.cancel();
+      drag.preview(last); // the final position is painted even if its frame never ran
+      drag.commit(last);
+    } else {
+      frames?.cancel();
+    }
     if (!dragged) onInsert();
   };
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
+}
+
+const TEMPLATE_TRACK = /minmax\(\s*0(?:px)?\s*,\s*([\d.]+)fr\s*\)|[\d.]+px/g;
+
+/**
+ * Live preview of a column resize without a React render (#3378). Captured at the
+ * press, it returns a painter that rewrites the dragged track's fr weight in every
+ * row template under the board grid (header, lanes, row separators) and the grid's
+ * min width, the same strings `boardGridTemplate` / `boardGridMinWidth` produce for
+ * the committed width, so the single commit on release changes nothing visible.
+ * Returns null when it cannot be done (no board grid around `el`, as in jsdom).
+ */
+export function columnResizePreview(el: HTMLElement | null, sepIndex: number, startWidth: number): ((width: number) => void) | null {
+  if (!el || sepIndex < 1) return null;
+  const wrapper = el.closest<HTMLElement>("[data-track-floors]");
+  if (!wrapper) return null;
+  const t = columnTrackLine(sepIndex - 1) - 1;
+  const base = clampColumnWidth(startWidth);
+  const floors = (wrapper.dataset.trackFloors ?? "").split(/\s+/).filter(Boolean).map(Number);
+  const rows: { node: HTMLElement; tokens: string[]; fr: number }[] = [];
+  wrapper.querySelectorAll<HTMLElement>('[style*="grid-template-columns"]').forEach((node) => {
+    const tokens = Array.from(node.style.gridTemplateColumns.matchAll(TEMPLATE_TRACK), (m) => m[0]);
+    const fr = tokens[t] ? frWeight(tokens[t]) : null;
+    if (fr !== null && tokens.length === floors.length * 2 + 1) rows.push({ node, tokens, fr });
+  });
+  if (rows.length === 0) return null;
+  return (width) => {
+    const ratio = clampColumnWidth(width) / base;
+    let minWidth = 0;
+    rows.forEach(({ node, tokens, fr }, i) => {
+      const next = tokens.slice();
+      next[t] = frTrack(fr * ratio);
+      node.style.gridTemplateColumns = next.join(" ");
+      if (i === 0) minWidth = previewMinWidth(next, floors);
+    });
+    wrapper.style.minWidth = `${minWidth}px`;
+  };
+}
+
+/** A template token's fr weight, `null` for a px track. */
+function frWeight(token: string): number | null {
+  const m = /^minmax\(\s*0(?:px)?\s*,\s*([\d.]+)fr\s*\)$/.exec(token);
+  return m ? Number(m[1]) : null;
+}
+
+/** `boardGridMinWidth` for a template's tokens and the per-column floors, without the track objects. */
+function previewMinWidth(tokens: readonly string[], floors: readonly number[]): number {
+  let fixed = 0;
+  let frSum = 0;
+  let floorPerFr = 0;
+  tokens.forEach((tok, i) => {
+    const fr = frWeight(tok);
+    if (fr === null) {
+      fixed += parseFloat(tok);
+    } else {
+      frSum += fr;
+      floorPerFr = Math.max(floorPerFr, (floors[(i - 1) / 2] ?? 0) / fr);
+    }
+  });
+  return Math.max(BOARD_GRID_MIN_WIDTH, Math.ceil(fixed + frSum * floorPerFr - 1e-6));
+}
+
+/** Paint a swimlane's drag height straight onto its grid row (#3378); the commit on release writes the same value. */
+export function previewLaneHeight(row: HTMLElement | null, height: number): void {
+  if (row) row.style.minHeight = `${Math.max(48, Math.min(800, height))}px`;
 }
 
 /** What a separator drag needs to know about the layout, measured once at the press. */

@@ -44,12 +44,26 @@ describe('RowSeparator', () => {
     const { container } = render(<RowSeparator isAdmin onInsert={onInsert} setHeight={setHeight} currentHeight={100} />)
     expect(root(container).className).toContain('cursor-row-resize')
     fireEvent.mouseDown(root(container), { clientY: 50 })
+    fireEvent.mouseMove(window, { clientY: 60 })
     fireEvent.mouseMove(window, { clientY: 70 })
-    expect(setHeight).toHaveBeenLastCalledWith(120)
+    // #3378: nothing is written to the prefs state mid-drag; one write on release.
+    expect(setHeight).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
+    expect(setHeight).toHaveBeenCalledTimes(1)
+    expect(setHeight).toHaveBeenLastCalledWith(120)
     expect(onInsert).not.toHaveBeenCalled()
     // listeners are removed after mouseup
     fireEvent.mouseMove(window, { clientY: 200 })
+    expect(setHeight).toHaveBeenCalledTimes(1)
+  })
+
+  it('paints the drag onto the lane row, not through state (#3378)', () => {
+    const setHeight = vi.fn()
+    render(<div><div data-testid="prev"><div data-swimlane-grid="" data-testid="grid" /></div><RowSeparator isAdmin onInsert={vi.fn()} setHeight={setHeight} currentHeight={100} /></div>)
+    fireEvent.mouseDown(screen.getByTestId('prev').nextElementSibling as HTMLElement, { clientY: 50 })
+    fireEvent.mouseMove(window, { clientY: 90 })
+    fireEvent.mouseUp(window)
+    expect(screen.getByTestId('grid').style.minHeight).toBe('140px')
     expect(setHeight).toHaveBeenCalledTimes(1)
   })
 
@@ -60,8 +74,8 @@ describe('RowSeparator', () => {
     prev.getBoundingClientRect = () => ({ height: 60 }) as DOMRect
     fireEvent.mouseDown(prev.nextElementSibling as HTMLElement, { clientY: 0 })
     fireEvent.mouseMove(window, { clientY: 10 })
-    expect(setHeight).toHaveBeenLastCalledWith(70)
     fireEvent.mouseUp(window)
+    expect(setHeight).toHaveBeenLastCalledWith(70)
     expect(container).toBeTruthy()
   })
 

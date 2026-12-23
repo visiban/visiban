@@ -169,6 +169,20 @@ describe('BoardPage rename focus return (#2473)', () => {
     await waitFor(() => expect(within(screen.getByTestId('navbar-crumb')).getByRole('button', { name: /, switch board$/ })).toHaveFocus())
   })
 
+  it('toasts when the server refuses the rename instead of snapping the name back silently (#3365)', async () => {
+    const user = userEvent.setup()
+    const updateBoardSettings = vi.fn().mockResolvedValue(new Error('refused'))
+    mockUseInstanceFlagsState.mockReturnValue({ flags: { ...DEFAULT_INSTANCE_FLAGS }, loaded: true })
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    mockUseBoardContext.mockReturnValue({ ...contextFor(fakeBoard), updateBoardSettings })
+    render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    await user.click(within(screen.getByTestId('board-view')).getByRole('button', { name: 'Rename board' }))
+    const input = await screen.findByRole('textbox', { name: 'Board name' })
+    await user.type(input, ' renamed{Enter}')
+    await waitFor(() => expect(updateBoardSettings).toHaveBeenCalledWith({ name: 'Sprint Board renamed' }))
+    expect(await screen.findByText('Board not renamed')).toBeInTheDocument()
+  })
+
   it('a blur-commit leaves focus on the control the user moved to, not the board name', async () => {
     const user = userEvent.setup()
     renderBoardPage()
