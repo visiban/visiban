@@ -217,7 +217,7 @@ The following list endpoints use the standard envelope and accept `offset` and `
 
 - `GET /boards/`, `GET /groups/`
 - `GET /boards/{id}/columns/`, `swimlanes/`, `labels/`, `custom-fields/`, `swimlane-custom-fields/`, `export-history/`, and `preview-history/` *(1.3+)*
-- `GET /groups/{id}/descendant-boards/paged/` (see [Groups API](groups.md#get-apiv1groupsiddescendant-boardspaged))
+- `GET /groups/{id}/descendant-boards/paged/` (see [Groups API](group-boards.md#get-apiv1groupsiddescendant-boardspaged))
 - `GET /groups/{id}/members/paged/`, `subgroups/paged/` and `boards/paged/` *(1.3+)* (see [Groups API](groups.md))
 - `GET /admin/users/`, `GET /admin/action-log/`, `GET /admin/legacy-tokens/` and `DELETE /admin/legacy-tokens/{id}/` *(1.3+)*, and `GET /admin/board-invite-links/` (see the [Admin API](admin.md))
 

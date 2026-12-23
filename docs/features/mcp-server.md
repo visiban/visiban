@@ -144,7 +144,7 @@ The three flow tools answer "how is work moving?" from the flow service behind t
     - Since 1.3 the history holds the 200 newest movements, activities and comments, with a truncation flag each.
     - Requires board membership, any role.
 
-Both resources are read-only and require only the `mcp:read` scope. See [API Reference — MCP Server — Resources](../api/mcp.md#resources) for the exact response shape.
+Both resources are read-only and require only the `mcp:read` scope. See [API Reference — MCP Server — Resources](../api/mcp-resources.md#resources) for the exact response shape.
 
 ## Rate limiting
 
