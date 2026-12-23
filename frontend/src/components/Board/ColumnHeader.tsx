@@ -334,14 +334,15 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // #3379: moving a column moves its DOM node, which can drop focus: put it back on this column's menu.
   const onMoveColumnRef = useRef(onMoveColumn);
   onMoveColumnRef.current = onMoveColumn;
-  const refocusMenuRef = useRef(false);
+  // #3448: a refused move moves the column twice (optimistic, then the rollback), and either move can drop focus. The
+  // refocus stays armed for a short window after the keypress instead of being spent by the first index change.
+  const refocusUntilRef = useRef(0);
   useEffect(() => {
-    if (!refocusMenuRef.current) return;
-    refocusMenuRef.current = false;
+    if (Date.now() > refocusUntilRef.current) return;
     document.querySelector<HTMLElement>(`[data-motion-column="${column.id}"] [data-testid="column-actions"]`)?.focus();
   }, [columnIndex, column.id]);
   const moveColumn = (direction: -1 | 1) => {
-    refocusMenuRef.current = true;
+    refocusUntilRef.current = Date.now() + 3000;
     onMoveColumnRef.current?.(column.id, direction);
   };
   // #3115: the menu is headed by the column's color dot and name.

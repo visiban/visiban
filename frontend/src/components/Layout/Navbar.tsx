@@ -54,6 +54,10 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   const [showBell, setShowBell] = useState(false);
   // A failed fetch must never read as "No notifications" (#3380).
   const [bellLoad, setBellLoad] = useState<"loading" | "error" | "ready">("loading");
+  // #3448: the status region mounts with the panel, and a live region announces only text that changes after it is
+  // mounted. So the region opens empty and the loading line is set one effect later.
+  const [loadingShown, setLoadingShown] = useState(false);
+  useEffect(() => { setLoadingShown(showBell); }, [showBell]);
   const bellLoadGen = useRef(0);
   const bellButtonRef = useRef<HTMLButtonElement>(null);
   const bellPanelRef = useRef<HTMLDivElement>(null);
@@ -360,7 +364,7 @@ drawer && (
                 </div>
                 <div className="max-h-80 relative overflow-y-auto">
                   <div role="status">
-                    {bellLoad === "loading" && notifications.length === 0 && (
+                    {bellLoad === "loading" && loadingShown && notifications.length === 0 && (
                       <p className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>
                     )}
                     {bellLoad === "error" && (

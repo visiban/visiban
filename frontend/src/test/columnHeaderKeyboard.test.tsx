@@ -584,6 +584,23 @@ describe('ColumnHeader — move column left/right (#3379)', () => {
     expect(screen.getByRole('button', { name: 'Actions for column "Backlog"' })).toHaveFocus()
   })
 
+  // #3448: a refused move rolls the column back (a second index change); focus must come back after that one too.
+  it('returns focus to the column menu again when a refused move rolls back', async () => {
+    const user = userEvent.setup()
+    const onMoveColumn = vi.fn()
+    const base = { column, cards: [], boardId: 1, isAdmin: true, onColumnUpdated: vi.fn(), onRequestDelete: vi.fn(), collapsed: false, onToggleCollapse: vi.fn(), onMoveColumn, canMoveLeft: true }
+    const { rerender } = render(<ColumnHeader {...base} columnIndex={1} />)
+    await open(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Move column left' }))
+    ;(document.activeElement as HTMLElement).blur()
+    rerender(<ColumnHeader {...base} columnIndex={0} />)
+    const kebab = screen.getByRole('button', { name: 'Actions for column "Backlog"' })
+    expect(kebab).toHaveFocus()
+    ;(document.activeElement as HTMLElement).blur()
+    rerender(<ColumnHeader {...base} columnIndex={1} />)
+    expect(kebab).toHaveFocus()
+  })
+
   it('the drag dot is not in the accessibility tree as a button', () => {
     renderHeader()
     expect(screen.queryByTitle('Drag to reorder')).toHaveAttribute('aria-hidden', 'true')

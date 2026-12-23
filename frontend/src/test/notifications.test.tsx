@@ -467,6 +467,18 @@ describe('Notification dropdown', () => {
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument()
   })
 
+  // #3448: the live region is in the DOM before its loading text, and the text is not part of the panel's first render.
+  // The first-render half is a code invariant (`loadingShown` starts false); jsdom batches effects inside act, so only the end state is observable.
+  it('keeps the loading text out of the first render and shows it after mount (#3448)', async () => {
+    const user = userEvent.setup({ delay: null })
+    mockedListNotifications.mockReturnValueOnce(new Promise(() => {}))
+    renderNavbar()
+    await user.click(screen.getByTitle(/Notifications/))
+    const region = screen.getByText('Loading notifications…').closest('[role="status"]')
+    expect(region).not.toBeNull()
+    expect(region!.children).toHaveLength(1)
+  })
+
   it('says it is loading, then reports a failure with a Retry instead of "No notifications" (#3380)', async () => {
     const user = userEvent.setup({ delay: null })
     let fail: (e: Error) => void = () => {}
