@@ -1837,13 +1837,13 @@ The remaining 6-7ms comes from the fields themselves. In a cProfile of 20 `demo2
 
 The other items are the price of a field the payload now carries. None is a repeated cost like the one fixed here, and the response contract keeps them all. That "inherent" reading rests on the cProfile comparison above, not on an A/B with the fields removed.
 
-No NUC run was done for this fix, so the gate is not shown to go green. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) is open to:
+No NUC run was done for this fix, so the gate is not shown to go green. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076), since closed, was left open to:
 
 - bisect the 12-13 step (`48aa419e1..49330cf96`)
 - run the nightly on the NUC with this fix
 - re-derive from that run per the derivation rule only if the remaining cost proves inherent
 
-Budgets never change to fit. **Superseded (#3076):** the bisect is done; see the plan flip section. The NUC run is still open.
+Budgets never change to fit. **Superseded (#3076):** the bisect is done; see the plan flip section. The NUC runs are recorded in [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23).
 
 ## The `card_search` plan flip — #3076
 
@@ -1997,7 +1997,7 @@ It pays about 5ms more SQL than a lucky sample did (the lean read reads all of t
 ### What this changes, and what it doesn't
 
 - **The plan flip is fixed in the product, not in the fixture.** Production databases run their own `ANALYZE`s and could land either plan for a one-board user. The lean id read makes that choice harmless there too. A fixture-only fix, such as a higher statistics target in the load-test job, would have hidden that, and per [Which statistic decides](#which-statistic-decides) it would not even have held in the fixture.
-- **[#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stays open and owns the NUC verification.** It closes when a scheduled NUC run on this build records `card_search` and `card_search_multi_board` p50 and p95. The budget is re-derived per the derivation rule only if that run is still red.
+- **[#3076](https://gitlab.com/visiban/visiban/-/issues/3076) owned the NUC verification and is closed** (see [the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23)). The condition was that it closes when a scheduled NUC run on this build records `card_search` and `card_search_multi_board` p50 and p95. The budget is re-derived per the derivation rule only if that run is still red.
 
     **Update (2026-12-21):** the 12-21 run was on a loaded host and red. It neither closed #3076 nor re-derived the budget; the closing condition is now the one under [What decides it next](#the-first-nuc-run-with-the-lean-read-2026-12-21).
 - **No budget changed.** The slow plan's cost was not inherent, so the derivation rule doesn't apply. The `card_search_multi_board` budget is not tightened either: that needs a NUC run.
@@ -2012,7 +2012,7 @@ It pays about 5ms more SQL than a lucky sample did (the lean read reads all of t
 
 Relative to that host, by a scaling estimate from one run, `card_search` got cheaper and `card_search_multi_board` got about 10ms faster outright. The run can't be used for a budget, and no budget changed.
 
-Locally the remaining time is spread over the two reads, the prefetches and the serializer, with no repeated cost like [#3064](#the-december-2026-card_search-p50-drift-3064)'s found. The cost is not shown inherent and two directions to reduce it were not tried; nothing was changed in the code. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stays open for a run on a quiet host.
+Locally the remaining time is spread over the two reads, the prefetches and the serializer, with no repeated cost like [#3064](#the-december-2026-card_search-p50-drift-3064)'s found. The cost is not shown inherent and two directions to reduce it were not tried; nothing was changed in the code. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) stayed open for a later run ([the closing runs](#the-closing-runs-2026-12-22-and-2026-12-23)).
 
 The scheduled run of 2026-12-21 (job 19169379243, pipeline 3226555719, main at `2547d7393`, Runner-03-NUC) is the first on a build with the lean id read. The two scheduled runs before it, both without the fix and both on a steady host, are the comparison:
 
@@ -2073,3 +2073,16 @@ Nothing here is a repeated cost like the [#3064](#the-december-2026-card_search-
 - If it is still red on a quiet host with an empty `remeasure.recovered` list, try or rule out the two directions above first. The budget is re-derived from that run per [the rule](#budget-derivation-the-rule) only if the remaining cost is then shown to be inherent.
 
 The phase bench and the `EXPLAIN` capture are not committed. The first wraps `perform_authentication`, `get_queryset`, `filter_queryset`, `CursorPagination.paginate_queryset` (the lean read), `_card_queryset`, `CardQueryViewSet.paginate_queryset`, `ListSerializer.to_representation` and `JSONRenderer.render` with wall and CPU timers. The second records each statement of one request and re-runs the two card statements under `EXPLAIN (ANALYZE, BUFFERS, SUMMARY)`.
+
+### The closing runs (2026-12-22 and 2026-12-23)
+
+Both scheduled runs passed, and [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) closed on them. Both ran on `gitlab-runner-nuc-2-visiban`, and `card_search` passed on the first pass each time, so it has no re-measure.
+
+| Run (main, job) | `card_search` p50 / p95 (budget 100) | `card_search_multi_board` p50 / p95 (budget 130) | `card_timeline` p50 | host load1 at the search scenarios |
+|---|---|---|---|---|
+| 12-22 (`e2db8d14`, job 19205561318) | 80.8 / 95.1 | 86.1 / 95.7 | 41.8 | about 5 |
+| 12-23 (`68004311`, job 19244573690) | 85.8 / 99.3 | 95.8 / 111.9 | 49.4 | about 6.8 |
+
+- **Neither host was quiet.** The condition set after the 12-21 run asked for load1 near 1. Both runs passed under more load than that.
+- **The margin is small.** The 12-23 `card_search` p95 was 0.7ms under its budget. If a later run breaches it on a quiet host, open a new issue and start with the two directions listed above, which are still untried.
+- **No budget changed.**
