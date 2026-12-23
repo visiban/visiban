@@ -53,13 +53,13 @@ Return the current instance-wide settings.
     - `null` (the default) means no window; sending `null` also clears `maintenance_expected_end_at`. See [Scheduled window](#scheduled-window).
 - **`maintenance_expected_end_at`:** it never turns maintenance off. Needs a start and must be after it.
 - **`pat_max_lifetime_days`:**
-    - When set, [token creation](authentication.md#post-apiv1authtokens) requires an `expires_at` on or before the UTC date this many days from now.
+    - When set, [token creation](auth-tokens.md#post-apiv1authtokens) requires an `expires_at` on or before the UTC date this many days from now.
     - `null` (the default) means no site maximum. Existing tokens are not affected.
 - **`pat_default_lifetime_days`:** must not be greater than `pat_max_lifetime_days` when both are set. `null` (the default) pre-fills nothing. The API does not apply it to a create that omits `expires_at`.
 - **`docs_base_url`:**
     - Must be `http://` or `https://` with a host, and must not contain a user name or password, a query (`?`) or a fragment (`#`); anything else returns `400` keyed by the field.
     - `null` (the default) means unset: the web app then uses its build-time `VITE_DOCS_BASE_URL`, else `docs.visiban.com`.
-    - Published to anonymous callers on [`GET /api/v1/auth/site-config/`](authentication.md#site-configuration).
+    - Published to anonymous callers on [`GET /api/v1/auth/site-config/`](auth-registration.md#site-configuration).
 
 ### `PATCH /api/v1/admin/settings/`
 Update site settings. All fields are optional.
@@ -239,7 +239,7 @@ While it is active:
   `detail` is the operator's message, or the built-in default when that message is blank.
 - **Site admins are exempt** and keep full read/write access, whether they authenticate with a
   session cookie or a personal access token.
-- **[`GET /api/v1/auth/site-config/`](authentication.md#get-apiv1authsite-config)** reports
+- **[`GET /api/v1/auth/site-config/`](auth-registration.md#get-apiv1authsite-config)** reports
   `maintenance_mode` and `maintenance_message` so a client can show the notice, signed in or
   not. When `maintenance_mode` is `true`, `maintenance_message` is always non-empty.
   `GET /api/v1/auth/user/` and `/auth/me/` still report both, with the same values, but those
@@ -279,7 +279,7 @@ While it is active:
 - The expected end is an estimate. Maintenance stays on until `{"maintenance_mode": false}`,
   which also clears both dates.
 - An upcoming or active window is public as `maintenance_window` on
-  [`site-config`](authentication.md#get-apiv1authsite-config). `maintenance_message` stays `""`
+  [`site-config`](auth-registration.md#get-apiv1authsite-config). `maintenance_message` stays `""`
   there until the window starts.
 - No `maintenance_mode.enabled` entry is logged when a window starts, since nobody acted. The
   later `maintenance_mode.disabled` entry carries `scheduled_start_at`.

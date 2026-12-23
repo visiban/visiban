@@ -93,7 +93,7 @@ Paginated list of all accounts on the instance. Site admin only.
 
 - **`is_superuser`:**
     - Superuser status implies `is_site_admin` and `can_access_all_content`, and neither can be cleared through `PATCH` while it is set, so the admin panel does not offer **Demote admin** or **Revoke all-content** on these rows.
-    - For a caller who is not a superuser (`is_superuser` on [`GET /api/v1/auth/me/`](authentication.md#get-apiv1authme)), the panel also leaves out the other changes the API refuses them on these rows.
+    - For a caller who is not a superuser (`is_superuser` on [`GET /api/v1/auth/me/`](auth-profile.md#get-apiv1authme)), the panel also leaves out the other changes the API refuses them on these rows.
     - It can be changed only in the [Django admin](../administration/django-admin.md); a `PATCH` that sends it is ignored.
 - **`last_login`:** personal access token and MCP use do not update it. A `PATCH` that sends it is ignored. Returned only by the admin endpoints, never on profile or member payloads.
 - **`owned_boards`:** critical for determining what must be transferred before deactivation.
@@ -168,7 +168,7 @@ Update a user's account flags. Site admin only.
     - Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag.
 - **`must_change_password`:** only a superuser can change this on a superuser account (`400` otherwise).
 
-`must_change_username` is **not** patchable here and is not in the admin user object: a `PATCH` that sends it is ignored. The flag is read-only over the API for every account. The user sees it on [`GET /api/v1/auth/me/`](authentication.md#get-apiv1authme), and a username change by the account owner clears it: [`POST /api/v1/auth/choose-username/`](authentication.md#post-apiv1authchoose-username), or a changed `username` on `PATCH /api/v1/auth/me/`.
+`must_change_username` is **not** patchable here and is not in the admin user object: a `PATCH` that sends it is ignored. The flag is read-only over the API for every account. The user sees it on [`GET /api/v1/auth/me/`](auth-profile.md#get-apiv1authme), and a username change by the account owner clears it: [`POST /api/v1/auth/choose-username/`](auth-login.md#post-apiv1authchoose-username), or a changed `username` on `PATCH /api/v1/auth/me/`.
 
 > **Added in 1.2**
 
@@ -317,7 +317,7 @@ List and revoke personal access tokens created before 1.2.
 
 List every unexpired personal access token created before 1.2 (no scopes recorded), across all
 users, so an administrator can ask each owner to replace theirs before
-`PAT_REFUSE_LEGACY_TOKENS` is turned on (see [Legacy tokens](authentication.md#legacy-tokens)).
+`PAT_REFUSE_LEGACY_TOKENS` is turned on (see [Legacy tokens](auth-tokens.md#legacy-tokens)).
 To revoke one, see [`DELETE /api/v1/admin/legacy-tokens/{id}/`](#delete-apiv1adminlegacy-tokensid).
 
 Site-admin only. A personal access token needs the `admin` and `read` scopes. Anonymous requests
