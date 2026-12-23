@@ -916,6 +916,9 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await userEvent.click(screen.getByTestId(`summary-edit-${id}`))
     const pop = await screen.findByTestId('custom-field-quick-edit-popover')
     const input = (role ? within(pop).getByRole(role) : pop.querySelector('input[type="date"]')) as HTMLInputElement
+    // Focused first, as picking or typing a date does: a date is handed over on leaving the field (#3363),
+    // which the click on Save does.
+    input.focus()
     fireEvent.change(input, { target: { value: typed } })
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: id, value: typed }]) }))
