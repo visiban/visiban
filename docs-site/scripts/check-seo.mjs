@@ -41,15 +41,19 @@ for (const file of walk(dist)) {
   const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1]
   pages++
   if (!description || description.startsWith(fallback)) problems.push(`${rel}: no description of its own`)
-  // The root and /next/ are the two trees that are not copies of each other.
-  else if (!built.some((v) => v.slug === first) && first !== 'next') seen.set(description, [...(seen.get(description) ?? []), rel])
+  // Unique within the root and within /next/, which becomes the root at the
+  // next release. The /vX.Y/ trees repeat pages between themselves.
+  else if (!built.some((v) => v.slug === first)) {
+    const key = `${first === 'next' ? 'next' : 'root'}\n${description}`
+    seen.set(key, [...(seen.get(key) ?? []), rel])
+  }
   const canonical = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1]
   if (first === newest && canonical !== `${SITE}/${rel.slice(newest.length + 1).replace(/index\.html$/, '')}`) problems.push(`${rel}: canonical is ${canonical}, not the root page`)
   const noindex = /<meta name="robots" content="noindex/.test(html)
   const old = built.some((v) => v.slug === first) && first !== newest
   if (noindex !== old) problems.push(`${rel}: ${old ? 'an old release without noindex' : 'unexpected noindex'}`)
 }
-for (const [d, where] of seen) if (where.length > 1) problems.push(`same description on ${where.join(', ')}: ${d.slice(0, 60)}`)
+for (const [key, where] of seen) if (where.length > 1) problems.push(`same description on ${where.join(', ')}: ${key.split('\n')[1].slice(0, 60)}`)
 
 for (const p of problems) console.log(p)
 console.log(`pages ${pages}; problems ${problems.length}`)

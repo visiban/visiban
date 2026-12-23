@@ -20,6 +20,9 @@ const plain = (s) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+// Where a page came from, the same words on every page it was split into.
+const PROVENANCE = /^Migrated from the former single log\b/
+
 const clip = (s) => {
   if (s.length <= MAX) return s
   const cut = s.slice(0, MAX - 1)
@@ -39,7 +42,7 @@ export function describe(text) {
   let current = []
   const flush = () => {
     const p = plain(current.join(' '))
-    if (p) paragraphs.push(p)
+    if (p && !PROVENANCE.test(p)) paragraphs.push(p)
     current = []
   }
   for (const line of body.split('\n')) {

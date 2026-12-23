@@ -14,6 +14,10 @@ t('the description is the first prose, not a callout, heading or code', () => {
   const page = '---\ntitle: "X"\n---\n\n:::caution[Pre-release]\nBeta build.\n:::\n\n## Head\n\n```sh\nls\n```\n\n**Cards** move between [columns](/a/) and `swimlanes`, and every move is kept on record.\n'
   assert.equal(describe(page), 'Cards move between columns and swimlanes, and every move is kept on record.')
 })
+t('a shared provenance line is not the description', () => {
+  const page = '---\ntitle: "X"\n---\n\nMigrated from the former single log, [Technology Decisions](../a.md), by #1354; the text is unchanged except for the links.\n\n**Decision:** Django is a battle-tested framework.\n'
+  assert.equal(describe(page), 'Decision: Django is a battle-tested framework.')
+})
 t('a long paragraph is clipped at a word', () => {
   const d = describe(`---\ntitle: "X"\n---\n\n${'word '.repeat(80)}\n`)
   assert.ok(d.length <= 160 && d.endsWith('word…'), d)
