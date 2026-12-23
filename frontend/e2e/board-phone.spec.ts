@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from './fixtures/test'
-import { routeAuth, routeBoard, openToolbarAction } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction, openPhoneSheet } from './helpers'
 import { BOARD_FULL, BOARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
 
 
@@ -633,7 +633,17 @@ test.describe('board phone layout', () => {
     await page.keyboard.press('Shift+Enter')
     await expect(page.getByTestId('card-summary')).toBeVisible()
     await page.getByRole('button', { name: 'Move to…' }).click()
-    await page.getByTestId('card-summary-move-form').getByRole('combobox', { name: /, Column$/ }).click()
+    const column = page.getByTestId('card-summary-move-form').getByRole('combobox', { name: /, Column$/ })
+    // #3463: a bottom sheet at both phone widths; neither it nor its scrim counts as a press outside the peek.
+    const viewport = page.viewportSize()!
+    for (const width of [320, viewport.width]) {
+      await page.setViewportSize({ width, height: viewport.height })
+      await openPhoneSheet(page, column)
+      await page.mouse.click(width / 2, 20)
+      await expect(page.locator('[data-sheet="true"]')).toHaveCount(0)
+      await expect(page.getByTestId('card-summary-move-form')).toBeVisible()
+    }
+    await column.click()
     await page.getByRole('option', { name: 'Done', exact: true }).click()
     await page.getByRole('button', { name: 'Move card' }).click()
     await expect.poll(() => moveBody).toMatchObject({ column_id: 2 })
