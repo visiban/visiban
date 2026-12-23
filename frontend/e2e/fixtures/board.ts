@@ -8,10 +8,12 @@
  * Shapes must exactly match the backend serializer responses.  When a
  * serializer field is added, update this file in the same MR.
  *
- * Each object is annotated `Required<Interface>`, so `tsc -p tsconfig.e2e.json`
- * fails when an interface gains a field this file lacks, even an optional one
- * (optional in TypeScript is not "the server omits it"). Omit a key from the
- * annotation only when the serializer really leaves it out of the payload.
+ * Most objects are annotated `Required<Interface>`, so `tsc -p tsconfig.e2e.json`
+ * fails when such an interface gains a field this file lacks, even an optional one
+ * (optional in TypeScript is not "the server omits it"). `Required<>` is shallow:
+ * a new optional field on a nested type is not caught, so add it by hand. Omit a
+ * key from the annotation only when the serializer really leaves it out of the
+ * payload.
  */
 
 import type {
