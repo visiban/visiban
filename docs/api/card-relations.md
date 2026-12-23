@@ -1,6 +1,6 @@
 # Card relations, parents, and children
 
-Connect cards that block or relate to each other, and break a card down into child cards, on the same board or another.
+Connect cards on one board that block or relate to each other, and break a card down into child cards on the same board or another.
 
 **Why it matters:** dependencies and breakdowns show what a card is waiting on.
 

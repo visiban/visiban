@@ -2,7 +2,7 @@
 
 Configure column stages and gates, record gate passes on a move, and understand forced limit overrides.
 
-**Why it matters:** gates and limits are the board's rules, and each override is recorded with a reason.
+**Why it matters:** gates and limits are the board's rules, and each override of a limit is recorded.
 
 ## Gated stages and gate transitions (1.3, #1102)
 

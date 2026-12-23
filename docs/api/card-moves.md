@@ -2,7 +2,7 @@
 
 Move a card between columns and swimlanes, mark it blocked, and plan its dimension values.
 
-**Why it matters:** these calls record why work moved or stopped, which the board history and analytics read.
+**Why it matters:** these calls record where work moved and why it stopped, which the board history and analytics read.
 
 ## Move
 
