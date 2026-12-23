@@ -108,7 +108,7 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
     Set `EMAIL_VERIFICATION=none` to disable verification emails entirely (no SMTP needed). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1: only `EMAIL_VERIFICATION` is read.
 
-    *(Changed in 1.2)* With `EMAIL_VERIFICATION=mandatory`, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. With `optional` or `none` it is refused with an error, because a new registration is signed in straight away in those modes. See [Registration](../api/authentication.md#an-address-that-is-already-in-use).
+    *(Changed in 1.2)* With `EMAIL_VERIFICATION=mandatory`, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. With `optional` or `none` it is refused with an error, because a new registration is signed in straight away in those modes. See [Registration](../api/auth-registration.md#an-address-that-is-already-in-use).
 
 ## Configuring SMTP from the admin UI
 

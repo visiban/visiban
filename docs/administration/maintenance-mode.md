@@ -59,7 +59,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 - **Only the start is automatic.** Changes stay paused until an admin turns maintenance off. The expected end never ends anything, so a job that overruns is not cut short.
 - **Turning maintenance mode off cancels the window**, whether it is active or still to come. The panel asks you to confirm when a window exists.
 - **During a window the toggle reads On**, although nobody switched it. The effect is the same as turning it on by hand: the same notice, the same `503`, the same exemptions.
-- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/authentication.md#get-apiv1authsite-config) as the notice.
+- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/auth-registration.md#get-apiv1authsite-config) as the notice.
 
 **How it works:** no scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
 

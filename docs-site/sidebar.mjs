@@ -162,6 +162,11 @@ export const sidebar = [
         items: pages('api', [
           ['', 'Overview'],
           ['authentication', 'Authentication'],
+          ['auth-tokens', 'Auth: Access tokens'],
+          ['auth-login', 'Auth: Sign-in and passwords'],
+          ['auth-registration', 'Auth: Registration and site config'],
+          ['auth-profile', 'Auth: User profile'],
+          ['auth-connected-accounts', 'Auth: Connected accounts'],
           ['boards', 'Boards'],
           ['cards', 'Cards'],
           ['groups', 'Groups'],

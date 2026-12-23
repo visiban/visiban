@@ -113,7 +113,7 @@ Set **Docs address** to send them to your own copy of the docs instead, for exam
 
 **Yes, but:**
 
-- Anyone who can reach the instance can read this address, signed in or not: it is in every help link and in the public [site configuration](../api/authentication.md#site-configuration). So it can't contain a user name or password, and it can't have a `?` or `#` part.
+- Anyone who can reach the instance can read this address, signed in or not: it is in every help link and in the public [site configuration](../api/auth-registration.md#site-configuration). So it can't contain a user name or password, and it can't have a `?` or `#` part.
 - **Docs address:**
     - Links use it as given (a trailing slash is ignored) and add the page path, with no version added, so the address should serve one doc set.
     - Blank uses the `VITE_DOCS_BASE_URL` address the image was built with, else `docs.visiban.com`.

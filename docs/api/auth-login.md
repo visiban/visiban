@@ -1,0 +1,316 @@
+# Manage sign-in and passwords
+
+List the sign-in providers, reset or change a password, and choose a new username.
+
+**Why it matters:** a client needs these to get a user signed in and to clear a forced password or username change.
+
+---
+
+## OAuth providers
+
+List the configured social login providers.
+
+**Why it matters:** a client can show only the sign-in buttons the instance supports, without authenticating first.
+
+### `GET /api/v1/auth/providers/`
+Returns the configured OAuth providers. No authentication required. The login page uses it to choose which social login buttons to show.
+
+**Response**
+```json
+{
+  "google": true,
+  "github": false,
+  "gitlab": true,
+  "oidc": true,
+  "oidc_name": "Okta"
+}
+```
+
+- `google`, `github`, `gitlab` — `true` if the respective OAuth provider is configured on this instance, `false` otherwise.
+- `oidc` — `true` if a generic OIDC provider is configured.
+- `oidc_name` — display name for the SSO button (e.g. `"Okta"`), or `null` when `oidc` is `false`.
+
+### Auth error redirects
+
+A failed OAuth (or invite-gated registration) flow redirects the browser to the frontend with an `?auth_error=<code>` query parameter instead of rendering anything server-side. The SPA's login page shows a message, then strips the parameter from the URL.
+
+| Code | Meaning |
+|---|---|
+| `invite_required` | Invite-only mode is enabled and no invite token was present. |
+| `invite_invalid` | The invite token is malformed or unknown, or (1.2+) can no longer be used. |
+| `invite_expired` | The invite token has expired. |
+| `invite_not_for_registration` | **Added in 1.2** — in invite-only mode, the invite token is a group or board invite that cannot create accounts. |
+| `signup_closed` | Registration is closed for this instance. |
+| `oauth_failed` | **Added in 1.2** — generic fallback for an OAuth signup that could not complete automatically. |
+| `account_exists` | **Added in 1.2** — the provider's email already belongs to an active account. |
+| `account_exists_provider` | **Added in 1.2** — as `account_exists`, but the account has no password and signs in with another provider, named by `via=<id>`. |
+
+**Yes, but:**
+
+- **`invite_required`:** also sent for any visit or form submission at `/accounts/signup/` in invite-only mode, since an invite link is the only way to register.
+- **`invite_invalid`:** *(1.2+)* "can no longer be used" means a group or board invite that is used, revoked, or whose sender can no longer admit new accounts, or a site invite whose creator is no longer an active site admin.
+- **`invite_not_for_registration`:** that means a shareable group or board link, or an emailed group or board invite whose sender is not a site admin. Only site invites and emailed single-use group or board invites sent by a site admin can create an account.
+- **`signup_closed`:** emitted when an OAuth signup attempt, or a visit or form submission at `/accounts/signup/`, is made while registration mode is `CLOSED`. It redirects to the frontend instead of rendering allauth's stock `signup_closed.html` template.
+- **`oauth_failed`:**
+    - The causes are that the provider's email collided with an existing account, or the provider returned no email at all (e.g. GitHub with a private email, since email is a required signup field).
+    - allauth's own HTML signup form at `accounts/3rdparty/signup/` is overridden to redirect here, so a second account can't be created under an edited email.
+    - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a missing email and for a collision with a deactivated account (never revealed as such).
+- **`account_exists`:**
+    - Emails are compared ignoring case only. The redirect also carries `provider=<id>`, the provider that was tried.
+    - The user signs in normally, then is offered to connect `provider` (see `pending_connect_provider`).
+    - Takes priority over the `invite_*` codes and over closed registration.
+- **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
+
+A connect round trip (see [Connected accounts](auth-connected-accounts.md#connected-accounts)) reports back to the SPA's `/settings` page instead: `?connected=<provider>` on success, `?connect_error=provider_already_connected&provider=<provider>` when that provider identity is already connected to a different account, or `?connect_error=connect_identity_mismatch&provider=<provider>` when a connect for a provider with a pending prompt comes back with a different provider account than the one that tried to sign in (nothing is connected, and the prompt is cleared).
+
+A [provider re-authentication](auth-connected-accounts.md#connected-accounts-reauth) (1.3, #2065) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
+
+---
+
+## Forgot password
+
+Request a reset email, then confirm the reset with the emailed link's `uid` and `token`.
+
+**Why it matters:** it is the recovery path for an account you cannot sign in to.
+
+**Watch out:** a successful reset deletes the account's login token and all of its Personal Access Tokens.
+
+### `POST /api/v1/auth/password/reset/`
+Request a password reset email. **No authentication required.**
+
+**Request**
+```json
+{ "email": "user@example.com" }
+```
+
+- The response is always `200 OK` regardless of whether the email matches a registered account — this prevents user enumeration.
+- If the email belongs to an account with a usable password, a reset link is emailed. The link points to the frontend route `/reset-password/{uid}/{token}`.
+- If the email belongs to an **OAuth-only** account (no password set) and the address is verified on that account, the same reset link is emailed; confirming it sets the account's first password. *Changed in 1.2 (#1314).*
+- For an OAuth-only account, the link is valid only while **the address it was sent to** is still verified on the account. *Changed in 1.2.*
+    - If that address has since been unverified or removed, `POST /api/v1/auth/password/reset/confirm/` refuses the link with `400 {"token": ["Invalid value"]}` and no password is set — even if another address on the account is verified.
+    - Any change to which of the account's addresses are verified voids its outstanding links; request a new one.
+    - Links for accounts that already have a password are unaffected.
+    - The server-rendered pages at `/accounts/password/reset/` and `/accounts/password/reset/key/<uid>-<token>/` redirect to the app's `/forgot-password` and `/reset-password/<uid>/<token>` pages (*1.2*); a URL-mounted allauth view applies the same rules.
+- If the email belongs to an OAuth-only account whose address was never verified, an alternate email is sent directing the user back to their OAuth provider instead, and no reset token is issued.
+- **Rate limited** — 5 requests per hour per IP in production (raised to 9999/hour in debug mode, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass). Exceeding the limit returns `429 Too Many Requests`.
+
+**Response** `200 OK { "detail": "Password reset e-mail has been sent." }`
+
+---
+
+### `POST /api/v1/auth/password/reset/confirm/`
+Set a new password using the token from the reset email. **No authentication required.**
+
+**Request**
+```json
+{
+  "uid": "MQ",
+  "token": "abc123-...",
+  "new_password1": "newsecurepassword",
+  "new_password2": "newsecurepassword"
+}
+```
+
+| Field | Description |
+|---|---|
+| `uid` | Base64-encoded user PK from the reset link URL |
+| `token` | One-time token from the reset link URL |
+| `new_password1` | The new password (minimum 12 characters) |
+| `new_password2` | Confirmation — must match `new_password1` |
+
+**Response** `200 OK { "detail": "Password has been reset with the new password." }` on success; `400 Bad Request` on invalid/expired token or mismatched passwords; `429 Too Many Requests` when the per-IP `password_reset_confirm` throttle (10 requests/hour) is exceeded.
+
+A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
+
+!!! note
+    *Changed in 1.2.* A successful reset deletes the API token issued by `POST /api/v1/auth/login/` and all of the account's Personal Access Tokens, and clears a pending forced password change (`must_change_password`).
+
+    - Existing sessions end because the password changed.
+    - Since 1.3, a reset also withdraws a pending email change and removes never-confirmed addresses other than the account's email (see [API token on password change](#api-token-on-password-change)).
+    - The old `/accounts/password/reset/key/<uid>-<token>/` URL redirects to the app's reset page, which calls this endpoint.
+
+---
+
+## Change password
+
+Change the signed-in user's password.
+
+**Watch out:** a password change also revokes the account's login token and all of its Personal Access Tokens.
+
+### `POST /api/v1/auth/change-password/`
+
+Change the authenticated user's password. Requires authentication.
+
+Since 1.2, a body that is not a JSON object returns `400 Bad Request` (it returned `500` before), and a non-string password is treated as empty and rejected with the usual `400`.
+
+**Request**
+```json
+{ "current_password": "current-password", "new_password": "new-password" }
+```
+
+- `current_password` is not required for social-only accounts (accounts with no usable password that are setting a password for the first time). Setting that first password is available from an interactive session only: a request authenticated with a token (a Personal Access Token or the login API token) is refused with `403 Forbidden` and nothing is changed
+- **Changed in 1.2:** the session must also have signed in to the account through one of its connected sign-in providers within the last 5 minutes (allauth's `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds).
+    - Otherwise the request is refused with `403 Forbidden`, nothing is changed, and the body carries a stable `code` clients can act on: `{"detail": "To set a password, sign out, sign in again with your sign-in provider, and then set the password within a few minutes. If you can't sign in with a provider, use \"Forgot password?\" on the sign-in page instead.", "code": "recent_login_required"}`.
+    - The `code` is declared on both routes' `403` in the OpenAPI schema, component `PasswordChangeForbidden`, where it is optional because other refusals send `detail` only.
+    - A session with no provider sign-in on record within that window (for example one that signed in longer ago, or by another route) is refused the same way, so the user signs out and signs in again.
+    - Accounts that already have a password are unaffected; they prove `current_password` instead.
+- Minimum 12 characters; standard Django complexity rules apply
+- If `must_change_password` was set, it is cleared on success
+- The API token issued by `POST /api/v1/auth/login/` is revoked on success; a caller that authenticated with that token receives a replacement in the response's optional `key` field — see [API token on password change](#api-token-on-password-change) below
+
+**Response** `200 OK { "detail": "Password changed successfully." }` on success. Errors:
+
+- `400 Bad Request` with field errors on failure.
+- `403 Forbidden` when a token credential is used to set a first password on an account with no usable password (`{"detail": "Setting a first password is available from an interactive session only."}`).
+- `403 Forbidden` when the session has no recent provider sign-in to the account (`"code": "recent_login_required"`, above).
+- `429 Too Many Requests` when the request limits described under [Rate limits for password change](#rate-limits-for-password-change) are exceeded.
+
+When the request was authenticated with the login API token, the body also carries `key`, the replacement token:
+
+```json
+{ "detail": "Password changed successfully.", "key": "<new-api-token>" }
+```
+
+#### Rate limits for password change
+
+Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour); exceeding it returns `429 Too Many Requests`.
+
+A wrong current password also counts against the per-account `login_failed` budget used by failed logins (5 per 5 minutes), so login and password-change failures draw on one allowance. While an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
+
+Failed password changes count toward the same per-account and per-IP failed-attempt budgets that sign-in uses, so repeated failures from one IP address can also affect sign-in from that address for a short time.
+
+#### API token on password change
+
+A password change here or via `POST /api/v1/auth/password/change/` below revokes the API token issued by `POST /api/v1/auth/login/` and all Personal Access Tokens; a caller authenticated with that token gets a replacement in the optional `key` field. allauth's change and set pages and the Django admin's own-password form do the same.
+
+Every way of setting a password, including a reset link, an administrator and the `changepassword` command, also withdraws an email change that is still waiting for confirmation and removes any address other than the account's email that was never confirmed (**changed in 1.3**). Request the change again after setting the password.
+
+- **Signed in with a session (the browser SPA):** the session stays signed in. The response has no `key` field. Log in again to get a new API token.
+- **Authenticated with the login API token:** the response's optional `key` field holds a new token.
+    - Use it for later requests in place of the token you sent, which is revoked.
+    - A client that loses the response (for example, to a dropped connection) must log in again to get a token.
+    - The response is sent with `Cache-Control: no-store`.
+- **Authenticated with a Personal Access Token:** that token is revoked with the rest. The response has no `key` field.
+
+Clients that ignore unknown response fields need no change.
+
+---
+
+### `POST /api/v1/auth/password/change/`
+
+dj-rest-auth's password-change endpoint. Requires authentication (session or
+token). It is a **distinct URL and request shape** from
+`POST /api/v1/auth/change-password/` above — the two are not aliases and do
+not accept the same body — but since 1.2 they enforce the same rules.
+
+**Request**
+```json
+{
+  "old_password": "current-password",
+  "new_password1": "new-password",
+  "new_password2": "new-password"
+}
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `old_password` | Yes (see below) | The account's current password. |
+| `new_password1` | Yes | The new password — minimum 12 characters, plus the standard `AUTH_PASSWORD_VALIDATORS` checks (not too similar to the user's other profile fields, not a common password, not entirely numeric). |
+| `new_password2` | Yes | Must match `new_password1`. |
+
+!!! warning "Changed in 1.2: `old_password` is now required"
+    Before 1.2 this endpoint did not check the current password at all — any
+    authenticated caller, including one holding only a Personal Access Token,
+    could change the account's password without knowing it.
+
+    It now requires `old_password` and returns `400` if it is missing or wrong,
+    exactly as `/auth/change-password/` does with `current_password`. This is a
+    deliberate, security-driven exception to the rule that new request fields
+    are optional: an integration that omits `old_password` must be updated to
+    send it.
+
+    Social-only accounts (no usable password yet) may still omit it to
+    set their first password from a signed-in session, matching
+    `/auth/change-password/`; a request authenticated with a token is refused
+    with `403 Forbidden` in that case, and so is a session without a recent
+    with `403 Forbidden` in that case, and so is a session without a recent
+    provider sign-in to the account (`"code": "recent_login_required"`, see
+    `/auth/change-password/` above; #1260).
+
+- **Minimum 12 characters** (changed in 1.2, #1258). Previously this endpoint
+  accepted 8, Django's default. The minimum now comes from the instance-wide
+  password policy, so it matches every other password-set path.
+- The current session is kept alive after the change (same as
+  `/auth/change-password/`) — the caller is not logged out.
+- All of the user's Personal Access Tokens are revoked on success, same as
+  `/auth/change-password/` — see [Personal Access Tokens](auth-tokens.md#personal-access-tokens)
+  above.
+- The login API token is revoked on success, and a caller that authenticated
+  with it receives a replacement in the optional `key` field, same as
+  `/auth/change-password/` — see
+  [API token on password change](#api-token-on-password-change).
+- **Clears `must_change_password` on success** (changed in 1.2, #1259), same
+  as `/auth/change-password/`. Either endpoint satisfies a forced password
+  change.
+
+**Response** `200 OK { "detail": "New password has been saved." }` on success,
+plus `key` when the request was authenticated with the login API token.
+
+Validation errors use DRF's per-field shape, not `/auth/change-password/`'s
+`{"detail": ...}` shape:
+```json
+{ "old_password": ["Your old password was entered incorrectly. Please enter it again."] }
+```
+```json
+{ "new_password2": ["This password is too short. It must contain at least 12 characters."] }
+```
+
+| Status | Reason |
+|---|---|
+| `400 Bad Request` | `old_password` missing or incorrect; `new_password1` / `new_password2` missing, mismatched, or failing an `AUTH_PASSWORD_VALIDATORS` check |
+| `401 Unauthorized` | Request is not authenticated |
+| `429 Too Many Requests` | Per-user request limit or per-account attempt limit reached — see [Rate limits for password change](#rate-limits-for-password-change) |
+
+!!! note
+    Prefer `POST /api/v1/auth/change-password/` for anything user-facing — the
+    SPA uses it, and its single-sentence `{"detail": ...}` errors are simpler to
+    display. This endpoint is kept for clients that discover it from the OpenAPI
+    schema; since 1.2 it is equally safe to use.
+
+---
+
+## Choose username
+
+Set a new username for an account flagged `must_change_username`.
+
+**Why it matters:** it clears the flag, which otherwise blocks the account until a username is chosen.
+
+### `POST /api/v1/auth/choose-username/`
+
+Set a new username for the authenticated user. This endpoint is only relevant
+when `must_change_username` is `true` — the user's previous username was
+auto-generated by allauth and collided (case-insensitively) with another
+account during the uniqueness enforcement migration.
+
+Since 1.2, a body that is not a JSON object returns `400 Bad Request` (it returned `500` before), and a non-string `username` is treated as missing (`400`).
+
+**Request**
+```json
+{ "username": "desired-username" }
+```
+
+- Username must be 1-150 characters; only letters, digits, and `@/./ +/-/_`
+- Uniqueness is checked case-insensitively (`iexact`), and since 1.2 (#1221) the username also can't be another active account's email address. Both failures return the same `"That username is already taken."`
+- On success, `must_change_username` is cleared
+- **Changed in 1.2:** changing the username is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that sends a different username answers `403 Forbidden` and nothing is written; sending the stored username back unchanged is not a change.
+
+**Response** `200 OK` with the updated user object on success; `400 Bad Request` with `detail` on failure; `403 Forbidden` with `{"detail": "Changing the username is available from an interactive session only."}` when a token credential requests a different username; `429 Too Many Requests` when the per-user `choose_username` throttle (10 requests/minute, shared with a `username` or `email` change on [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme)) is exceeded.
+
+!!! note
+    This endpoint's response uses the base user serializer, not `CurrentUserSerializer` — it omits `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, and the other instance-config fields documented under [User profile](auth-profile.md#user-profile) below. Re-fetch `GET /api/v1/auth/me/` if you need those.
+
+**Error body** — the `403` response when `must_change_username` blocks a
+normal endpoint is `{"detail": "You must choose a new username before continuing."}`
+(there is no `code` key), so API/PAT clients detect it by status and message,
+or by reading `must_change_username` on `GET /api/v1/auth/me/`. Choosing the new username itself needs an interactive
+session (see above), so a token client reports the condition to the account owner.

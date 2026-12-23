@@ -16,7 +16,7 @@ Every limit on this page has a default that works out of the box; change one onl
 
 - It applies to the [Trello import wizard](../features/trello-import.md). Oversized uploads get `413`.
 - Since 1.3 it also applies to [native board imports](../features/export-import.md), which accept the **larger** of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB by default). Oversized files get `400` with code `file_too_large`. Before 1.3 a native import was capped by `MAX_UPLOAD_SIZE_BYTES` alone (10 MB by default); an install that raised it keeps that higher limit (#3166).
-- The import dialog reads the native limit from the server (`board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](../api/authentication.md#get-apiv1authsite-config)), states it, and refuses a larger file before uploading it.
+- The import dialog reads the native limit from the server (`board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](../api/auth-registration.md#get-apiv1authsite-config)), states it, and refuses a larger file before uploading it.
 - Helm: `backend.settings.importMaxSizeBytes`.
 - Deprecated alias: `VISIBAN_IMPORT_MAX_SIZE` (see [Deprecated names](configuration.md#deprecated-environment-variable-names)).
 
