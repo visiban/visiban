@@ -122,7 +122,8 @@ class CardMutationHookTests(TestCase):
     def test_unarchive_fires_card_restored_not_card_unarchived(self):
         """The hook event is ``card.restored`` even though the WS event is
         ``card.unarchived``. Both names are frozen; they are not typos."""
-        self.client.post(self._card_url("archive/"))
+        resp = self.client.post(self._card_url("archive/"))
+        self.assertEqual(resp.status_code, 200)
         self.calls.clear()
         with self.captureOnCommitCallbacks(execute=True):
             resp = self.client.post(self._card_url("unarchive/"))
@@ -181,7 +182,8 @@ class CardMutationHookTests(TestCase):
         hooks.CARD_MUTATION_HOOKS.append(lambda *a: seen.append(a[0]))
         try:
             with self.captureOnCommitCallbacks(execute=True):
-                self.client.patch(self._card_url(), {"title": "Two handlers"}, format="json")
+                resp = self.client.patch(self._card_url(), {"title": "Two handlers"}, format="json")
+                self.assertEqual(resp.status_code, 200)
         finally:
             hooks.CARD_MUTATION_HOOKS.pop()
         self.assertEqual(self._events(), ["card.updated"])

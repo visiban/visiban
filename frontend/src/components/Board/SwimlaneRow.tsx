@@ -35,7 +35,7 @@ import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFi
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
-import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, columnResizePreview, commitPreview, frameCoalesced, laneHeightPreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort } from "./boardGrid";
 import { GripIcon } from "../Layout/shellIcons";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
@@ -255,6 +255,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const focusTriggerRef = useRef(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const heightResizeState = useRef<{ startY: number; startHeight: number } | null>(null);
+  // A drag under way (lane height or a cell separator): undone if the lane unmounts mid-drag (#3378).
+  const setGestureAbort = useGestureAbort();
   // The Details toggle opens the lane details panel (#2354, #2439, #2926). Remembered per lane on
   // this device, collapsed by default (#2936).
   const [fieldsOpen, setFieldsOpenState] = useState(() => loadLaneDetailsOpen(boardId, swimlane.id));
@@ -432,15 +434,32 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     e.stopPropagation();
     const startHeight = rowRef.current ? rowRef.current.getBoundingClientRect().height : (minHeight ?? 80);
     heightResizeState.current = { startY: e.clientY, startHeight };
+    // Painted straight onto the row once per frame; the prefs state is written once, on release (#3378).
+    // A collapsed lane's strip is not painted: React renders no min height on it, so nothing would clear it.
+    const preview = laneHeightPreview(collapsed ? null : rowRef.current);
+    const paint = frameCoalesced<number>(preview.paint);
+    let last: number | null = null;
     const onMove = (ev: MouseEvent) => {
       if (!heightResizeState.current) return;
-      setSwimlaneHeight(heightResizeState.current.startHeight + (ev.clientY - heightResizeState.current.startY));
+      last = heightResizeState.current.startHeight + (ev.clientY - heightResizeState.current.startY);
+      paint.push(last);
     };
-    const onUp = () => {
+    const detach = () => {
+      paint.cancel();
       heightResizeState.current = null;
+      setGestureAbort(null);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
+    const onUp = () => {
+      detach();
+      const height = last;
+      if (height !== null) commitPreview(preview.end, () => setSwimlaneHeight(height));
+    };
+    setGestureAbort(() => {
+      detach();
+      preview.end();
+    });
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
@@ -845,6 +864,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         {!noMatch && (
         <div
           ref={rowRef}
+          data-swimlane-grid={collapsed ? "collapsed" : "expanded"}
           className="relative grid"
           style={{ gridTemplateColumns: gridTemplate ?? boardGridTemplate(columns.map(() => "column")), minHeight: collapsed ? undefined : (minHeight ?? undefined) }}
           data-testid={collapsed ? "swimlane-collapsed-strip" : undefined}
@@ -872,11 +892,18 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             ? (e: React.MouseEvent<HTMLDivElement>) => {
                 const startWidth = prevCol ? clampColumnWidth(colWidths?.get(prevCol.id)) : 0;
                 const measure = canResizeSep ? measureTrackLeftOf(e.currentTarget, colIdx) : null;
-                startInsertGesture(
+                const preview = canResizeSep ? columnResizePreview(e.currentTarget, colIdx, startWidth) : null;
+                setGestureAbort(startInsertGesture(
                   e,
                   () => { if (canInsert) onInsertColumn!(col.id); },
-                  canResizeSep ? (delta) => setColumnWidth!(prevCol!.id, resizedColumnWidth(startWidth, measure, delta)) : undefined,
-                );
+                  canResizeSep
+                    ? {
+                        preview: (delta) => preview?.paint(resizedColumnWidth(startWidth, measure, delta)),
+                        commit: (delta) => setColumnWidth!(prevCol!.id, resizedColumnWidth(startWidth, measure, delta)),
+                        end: () => preview?.end(),
+                      }
+                    : undefined,
+                ));
               }
             : undefined;
 

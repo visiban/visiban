@@ -26,7 +26,9 @@ SMTP builds on the system store, not on certifi, and that doesn't change: the se
 
 Hostname verification is unchanged everywhere. For webhooks, so are the other protections in [Webhooks](../features/webhooks.md): the destination address check, the connection pinned to the checked address, and no redirects.
 
-This setting is for **transparent** inspection: a GRE or IPsec tunnel, a cloud connector, or a transparent gateway that intercepts traffic without the client knowing. To send webhooks through an **explicit** proxy, set `WEBHOOK_EGRESS_PROXY` as well (added in 1.3; `HTTPS_PROXY` is not read for webhooks). If that proxy also inspects TLS, it needs this setting too. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
+This setting is for **transparent** inspection: a GRE or IPsec tunnel, a cloud connector, or a transparent gateway that intercepts traffic without the client knowing.
+
+To send webhooks through an **explicit** proxy, set `WEBHOOK_EGRESS_PROXY` as well (added in 1.3; `HTTPS_PROXY` is not read for webhooks). If that proxy also inspects TLS, it needs this setting too. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 
 ## Prepare the bundle
 
@@ -87,7 +89,9 @@ backend:
 | `backend.outboundTls.extraCA.existingSecret` | `""` | Secret holding the bundle (use one of the two) |
 | `backend.outboundTls.extraCA.key` | `ca-bundle.pem` | Key in the ConfigMap or Secret |
 
-The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `analytics` container and `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job. It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
+The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `analytics` container and `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job.
+
+It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
 
 Changing the ConfigMap or Secret doesn't restart anything. After you replace the bundle, run `kubectl rollout restart` on the backend Deployment and, if it's on, the webhook dispatcher's (`kubectl get deployments` lists them; they're `<fullname>-backend` and `<fullname>-webhook-dispatcher`, where `<fullname>` is the release name if it contains `visiban` and `<release>-visiban` otherwise). CronJobs pick it up on their next run.
 
@@ -107,7 +111,7 @@ Whoever holds the proxy's CA private key can read everything Visiban sends throu
 
 When your users reach Visiban through Zscaler Private Access, an App Connector or another inspecting proxy, check these too:
 
-- **Keep the proxy-to-Visiban hop on HTTPS.** The production nginx passes `X-Forwarded-Proto $scheme` to the backend. If the proxy connects over plain HTTP, the backend sees `http` and builds `http://` links and OAuth callbacks.
+- **Keep the proxy-to-Visiban hop on HTTPS.** With `TLS_MODE=letsencrypt` or `selfsigned`, the Compose nginx reports the scheme of its own connection to the backend and ignores the proxy's `X-Forwarded-Proto`. If the proxy must connect over plain HTTP, use `TLS_MODE=none` with [`UPSTREAM_TLS_PROXY=true`](configuration.md) (1.3+); otherwise the backend sees `http` and builds `http://` links and OAuth callbacks. The Helm chart's nginx accepts `X-Forwarded-Proto: https` from the ingress (1.3+).
 - **Client IPs and rate limits.** Set `NUM_PROXIES` to the number of proxies that append to `X-Forwarded-For` in front of the backend, counting the connector, or every user shares the connector's IP and its rate limit. See [Reverse proxies and the client IP](configuration.md#reverse-proxies-and-the-client-ip).
 - **WebSockets.** Real-time updates use `/ws/`. Some inspecting proxies break long-lived WebSocket connections; add an inspection bypass for that path if boards stop updating live.
 - **Hostnames.** The name users type must be in `ALLOWED_HOSTS`, and its origin in `CSRF_TRUSTED_ORIGINS` (or `CORS_ALLOWED_ORIGINS`).

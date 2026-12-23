@@ -11,13 +11,15 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Th
 **Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a stage split into sub-columns is a **gated stage**.
 
 !!! note "Small screens"
-    Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 600 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)). Column/swimlane resizing is easiest with a pointer, so a desktop browser is still the best fit for heavy board editing. See [Navigation → Mobile behavior](navigation.md#the-navigation-drawer).
+    Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 600 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)).
+
+    Column/swimlane resizing is easiest with a pointer, so a desktop browser is still the best fit for heavy board editing. See [Navigation → Mobile behavior](navigation.md#the-navigation-drawer).
 
 ## Board creation
 
 Pick a template in the **Create Board** modal. Ten are available (Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, and Infrastructure & DevOps), each with a tailored column layout. The modal also asks for the first swimlane, using the template's label (for example "Account" for Sales Pipeline).
 
-Check **Set as my default board** to have the new board open when you log in.
+Check **Set as my default board** to have the new board open when you log in, unless you signed in from a board link, which opens instead.
 
 No template fit? Select **Blank Board**. It creates no columns at all, so you build the layout yourself.
 
@@ -62,7 +64,10 @@ An empty cell shows one quiet **+**, and the whole cell is the add target; so is
 
 - Click anywhere in the cell, or press **Tab** to focus it then **Enter**/**Space**, to open the inline new-card input.
 - In a populated cell, the **+ Add card** button fills the blank space. It is hidden during a card drag (keyboard focus on it is kept).
-- The **+** in a column header adds to that column. On a board with one visible swimlane it opens the input directly; with several it opens an **Add card to which swimlane?** menu listing every visible swimlane in board order (hidden or filtered-out lanes are not offered). Picking one opens the input in that swimlane's cell; a collapsed swimlane is listed as "(collapsed)" and expands. Escape closes the menu and returns focus to the **+**.
+- The **+** in a column header adds to that column. On a board with one visible swimlane it opens the input directly.
+    - With several it opens an **Add card to which swimlane?** menu listing every visible swimlane in board order (hidden or filtered-out lanes are not offered).
+    - Picking one opens the input in that swimlane's cell; a collapsed swimlane is listed as "(collapsed)" and expands.
+    - Escape closes the menu and returns focus to the **+**.
 - Double-click and right-click on an empty part of a cell also work. A right-click **on a card** opens its [actions menu](cards.md#card-actions-menu) instead.
 
 Card creation requires the column's *Allow card creation* setting and at least the Member role.
@@ -144,11 +149,21 @@ Click the chevron at the left of a column header (it appears on hover and on key
 Columns represent pipeline stages. Each column has:
 
 - **Name** and **color** — a preset or a [custom color](#custom-colors)
-- <a id="wip-limit"></a>**WIP limit** — maximum number of active cards allowed. Leave it empty for no limit; a limit of `0` also means no limit and is saved as empty (since 1.3). The column header shows `count/limit` with a meter; when the limit is exceeded the figures turn to warning text, the meter turns warning-colored and the header tooltip says "Over WIP limit", so the over-limit state is visible at a distance. If the board has **Enforce WIP limits** enabled (Board settings → Rules & limits), moving a card into a column at or over its limit, creating a card in it, or restoring an archived card into it returns a `409` error — board admins (or the card's assignee, when enabled) can override with `?force=true`. Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](#hard-wip-enforcement) for a stricter mode. Optionally, the **Show at-limit WIP indicator** board setting (off by default) surfaces the *at*-limit case too — see [At-limit WIP indicator](#at-limit-wip-indicator) below.
-- **Weight limit** — maximum total card weight (story points / effort) allowed. When the limit is exceeded (and the column is not also over WIP — that state wins) the count line adds `Weight weight/limit` in warning text. If the board has **Enforce weight limits** enabled (Board settings → Rules & limits), moving, creating, or restoring a card that would push the column over its budget — or raising a card's weight so that it would — returns a `409` error; board admins (or the card's assignee, when enabled) can override with `?force=true`. Lowering a card's weight is never blocked. Enforcement is **on by default** for newly created boards; existing boards are unchanged.
+- <a id="wip-limit"></a>**WIP limit** — maximum number of active cards allowed. Leave it empty for no limit; a limit of `0` also means no limit and is saved as empty (since 1.3).
+    - The column header shows `count/limit` with a meter; when the limit is exceeded the figures turn to warning text, the meter turns warning-colored and the header tooltip says "Over WIP limit", so the over-limit state is visible at a distance.
+    - If the board has **Enforce WIP limits** enabled (Board settings → Rules & limits), moving a card into a column at or over its limit, creating a card in it, or restoring an archived card into it returns a `409` error. Board admins (or the card's assignee, when enabled) can override with `?force=true`.
+    - Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](#hard-wip-enforcement) for a stricter mode.
+    - Optionally, the **Show at-limit WIP indicator** board setting (off by default) surfaces the *at*-limit case too — see [At-limit WIP indicator](#at-limit-wip-indicator) below.
+- **Weight limit** — maximum total card weight (story points / effort) allowed. When the limit is exceeded (and the column is not also over WIP — that state wins) the count line adds `Weight weight/limit` in warning text.
+    - If the board has **Enforce weight limits** enabled (Board settings → Rules & limits), moving, creating, or restoring a card that would push the column over its budget — or raising a card's weight so that it would — returns a `409` error; board admins (or the card's assignee, when enabled) can override with `?force=true`.
+    - Lowering a card's weight is never blocked.
+    - Enforcement is **on by default** for newly created boards; existing boards are unchanged.
 - **Allow card creation** — only columns with this enabled show the add-card input; useful for marking "done" columns as write-protected
 - **Done column** — mark a column as the completion target for cycle-time and throughput metrics; multiple done columns are supported (e.g. "Done" and "Released")
-- **Intake column note <span class="vb-version" title="Added in 1.3">1.3+</span>** — the board's first column that is not done is its intake column, where new work arrives. Its **Column settings › Completion** section shows a short note under the **Count as completed** checkbox: Analytics never names that column as the bottleneck, because a growing queue there is demand, not a hold-up. It still appears in cumulative flow, WIP, WIP age, dwell, and cycle-time. **More** explains why and links to [how the bottleneck is chosen](analytics.md#bottleneck). The role follows position: reordering columns, or adding a not-done column to the left of the intake column, moves it to the new first not-done column. **Add Column** tells you when the new column will take over the role.
+- **Intake column note <span class="vb-version" title="Added in 1.3">1.3+</span>** — the board's first column that is not done is its intake column, where new work arrives. Its **Column settings › Completion** section shows a short note under the **Count as completed** checkbox:
+    - Analytics never names that column as the bottleneck, because a growing queue there is demand, not a hold-up. It still appears in cumulative flow, WIP, WIP age, dwell, and cycle-time.
+    - **More** explains why and links to [how the bottleneck is chosen](analytics.md#bottleneck).
+    - The role follows position: reordering columns, or adding a not-done column to the left of the intake column, moves it to the new first not-done column. **Add Column** tells you when the new column will take over the role.
 - **Not named as the bottleneck checkbox <span class="vb-version" title="Added in 1.3">1.3+</span>** — on the intake column, **Column settings › Completion** also shows a checked, grayed-out **Not named as the bottleneck** checkbox in that note. It is informational and cannot be changed; it moves with the intake role.
 - **Done column More <span class="vb-version" title="Added in 1.3">1.3+</span>** — a Done column's **Count as completed** checkbox has a **More** disclosure: completion feeds throughput, lead time, and cycle time, while dwell time and the heatmap skip that column.
 - **Commitment point mark <span class="vb-version" title="Added in 1.3">1.3+</span>** — when the board has a [commitment point](flow-metrics.md#commitment-point) (where cycle time and age start), a thin blue bar runs down the gap just left of that column, beside its header and in every swimlane.
@@ -177,7 +192,10 @@ Columns represent pipeline stages. Each column has:
 **Managing a column:**
 
 - Drag a column header's color dot left or right to reorder it, or use **Move column left** / **Move column right** in its `⋮` menu (the keyboard path; admins).
-- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name. Board admins get **Rename**, **Column settings…**, **Move column left** / **right** (not offered past an end of the board), **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames. On touch the menu starts with **Column policy** and **Collapse column**. Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
+- Use the **`⋮` kebab** on its header (shown on hover or keyboard focus; always shown on touch). The menu is headed by the column's color and name.
+    - Board admins get **Rename**, **Column settings…**, **Move column left** / **right** (not offered past an end of the board), **Insert column left**, **Insert column right** and **Delete column…**; double-clicking the name also renames.
+    - On touch the menu starts with **Column policy** and **Collapse column**.
+    - Members and viewers get one item, **Column details**: the same dialog with every value as read-only text.
 
     <a id="column-settings"></a>**Column settings** <span class="vb-version" title="Changed in 1.3">1.3+</span> is one dialog with a list of sections on the left. Each entry in the list shows the section's current value, and a section you changed says **Edited**:
 
@@ -224,7 +242,9 @@ To add a swimlane (once the board has one; an empty board shows **+ Add swimlane
 
 ### Swimlane actions
 
-Every swimlane band has a `⋮` menu, for every role. It always offers **Focus lane** (**Exit focus** while the lane is focused) and **Copy link**, which copies the `?focus=` lane link (it opens the board focused on that lane). Board admins also get **Edit swimlane…**, **Change field order…** and **Add swimlane above… / below…**. The **Focus** and **Copy link** buttons beside the lane name appear when you hover the band or move keyboard focus anywhere inside it, and are always shown on a touch screen.
+Every swimlane band has a `⋮` menu, for every role. It always offers **Focus lane** (**Exit focus** while the lane is focused) and **Copy link**, which copies the `?focus=` lane link (it opens the board focused on that lane). Board admins also get **Edit swimlane…**, **Change field order…** and **Add swimlane above… / below…**.
+
+The **Focus** and **Copy link** buttons beside the lane name appear when you hover the band or move keyboard focus anywhere inside it, and are always shown on a touch screen.
 
 ### Column trash zone
 
@@ -273,7 +293,9 @@ See [Field Enforcement](../architecture/field-enforcement.md).
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-By default only board admins can use **Move anyway** past a WIP or weight limit in Block mode. A board admin can turn on **Let a card's assignee move it anyway** (Board settings › Rules & limits › WIP & weight limits). The card's assignee can then move it past a Block limit too, with a reason, unless they assigned the card to themselves. Hard limits still stop everyone.
+By default only board admins can use **Move anyway** past a WIP or weight limit in Block mode. A board admin can turn on **Let a card's assignee move it anyway** (Board settings › Rules & limits › WIP & weight limits).
+
+The card's assignee can then move it past a Block limit too, with a reason, unless they assigned the card to themselves. Hard limits still stop everyone.
 
 Every override is recorded in the card's history with who did it, on what basis (admin or assignee) and the reason. The reason is visible to everyone on the board. Turning the switch on or off, and changing any WIP or weight enforcement setting, is recorded too.
 
@@ -293,7 +315,10 @@ This setting is purely ambient: it does not change limit enforcement, which is c
 
 Columns, swimlanes, new card labels and a [group's shared labels](groups.md#group-shared-labels) keep their preset swatches and add a custom color control at the end of the row, a dashed circle with a plus. It opens a panel with a saturation square, a hue slider and hex and R, G, B fields.
 
-- **Nothing changes until you choose Apply.** The preview in the panel shows your draft; the row and the board do not. Cancel, Escape, clicking elsewhere or tabbing away discards the draft. Whatever you typed in the dialog or card behind it stays as it was: a first click on the area outside closes only the panel, and a second click there closes the dialog or card. The exception is clicking another card on the board, which replaces the open card straight away, so a label name you were typing in it is gone.
+- **Nothing changes until you choose Apply.** The preview in the panel shows your draft; the row and the board do not.
+    - Cancel, Escape, clicking elsewhere or tabbing away discards the draft.
+    - Whatever you typed in the dialog or card behind it stays as it was: a first click on the area outside closes only the panel, and a second click there closes the dialog or card.
+    - The exception is clicking another card on the board, which replaces the open card straight away, so a label name you were typing in it is gone.
 - **On this board:** in the column and swimlane dialogs the panel also lists colors already used by this board's columns, swimlanes and labels under **On this board**; choosing one applies it.
 - **Hex takes 3 or 6 digits** (`#ABC` is saved as `#AABBCC`). **R, G and B go from 0 to 255.** Apply stays unavailable and a message explains why until the values are valid.
 - **When you apply a custom color, it fills the control**, so you can see it and change it later. A value that matches a preset selects that preset instead.
@@ -304,18 +329,30 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 - **Loading:** a skeleton of column headers, a lane band and cards, announced to screen readers as "Loading board".
 - **No cards yet:** the column headers stay, and below them a panel says "No cards yet" with **Add a card** for people who can add cards and **Import cards** for people who can create boards in the board's group. **Import cards** opens the group's import dialog, which imports a file as a new board in that group. The sentence leaves out what you can't do: "Add the first card to Prospect, or import cards from a file." when you can do both.
-- **Filters or a Show chip match nothing:** on a desktop each swimlane shrinks to its band, reading **No matching cards** (on a phone each lane's empty note reads **No matching cards in** the column name while a filter is active, and the line below sits above the lanes), and below the lanes a line names the cause: the chip ("No cards are due soon", "No cards are overdue", "No cards are stale") when the chip alone empties the board, or "No cards match the active filters" otherwise. **Show all cards** clears the card filters, the selected saved filter and the Show chip; it keeps your lane filters, including **Hide lanes with no matching cards**. With **Hide lanes with no matching cards** on, the bands are hidden and only the line shows. An empty board shows only "No cards yet". When lane filters (with **Hide lanes with no matching cards**) hide every lane, "No lanes match your lane filters" with **Clear lane filters** takes precedence, unless no card matches either, when the line and **Show all cards** show.
-- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the toolbar reads **Offline**. Moves are paused so a move never lands on a board others changed meanwhile: dragging, **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and peek) are disabled, with "Moves are paused while the board is offline" beside them. Everything else still works. If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
+- **Filters or a Show chip match nothing:** on a desktop each swimlane shrinks to its band, reading **No matching cards** (on a phone each lane's empty note reads **No matching cards in** the column name while a filter is active, and the line below sits above the lanes), and below the lanes a line names the cause.
+    - The line names the chip ("No cards are due soon", "No cards are overdue", "No cards are stale") when the chip alone empties the board, or reads "No cards match the active filters" otherwise.
+    - **Show all cards** clears the card filters, the selected saved filter and the Show chip; it keeps your lane filters, including **Hide lanes with no matching cards**.
+    - With **Hide lanes with no matching cards** on, the bands are hidden and only the line shows.
+    - An empty board shows only "No cards yet".
+    - When lane filters (with **Hide lanes with no matching cards**) hide every lane, "No lanes match your lane filters" with **Clear lane filters** takes precedence, unless no card matches either, when the line and **Show all cards** show.
+- **Offline:** while the live connection is down, the banner reads "Offline. Reconnecting. Moves are paused until the board is live again." and the connection status in the board header reads **Offline**.
+    - Moves are paused so a move never lands on a board others changed meanwhile: dragging, **Move to…** (card menu, ⌘K and bulk toolbar) and **Move** (card details and peek) are disabled, with "Moves are paused while the board is offline" beside them. Everything else still works.
+    - If reconnecting gives up, the banner reads "Offline. Live updates are off and moves are paused. Reload the page to reconnect."
 - **Dragging:** the card you drag tilts and casts a deep shadow (no tilt or lift with reduced motion), and its place in the cell stays dimmed. The cell under it gets a blue dashed edge, and a dashed placeholder after the last card shows where it will land; a cell that would put a column or lane over its limit turns amber instead and names the limit.
 - **Load error:** "The board didn't load." with **Try again**, which fetches the board again without reloading the page.
-- **Keyboard:** every drag has a keyboard equivalent. Focus a card (<kbd>Tab</kbd>, then the arrow keys to go card to card, [1.3+](keyboard-shortcuts.md#move-between-cards)) and press <kbd>V</kbd>, or <kbd>Menu</kbd> or <kbd>Shift+F10</kbd> and choose **Move to…**: **Move earlier in this cell** and **Move later in this cell** reorder the card one place (each appears only when there is a card that way), and the columns below move it to another column. To change swimlane, open the card and use **Move** in its details. Select several cards with the checkbox on each card and use **Move to…** in the bulk toolbar, which moves them to a column. In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
+- **Keyboard:** every drag has a keyboard equivalent.
+    - Focus a card (<kbd>Tab</kbd>, then the arrow keys to go card to card, [1.3+](keyboard-shortcuts.md#move-between-cards)) and press <kbd>V</kbd>, or <kbd>Menu</kbd> or <kbd>Shift+F10</kbd> and choose **Move to…**.
+    - In that menu, **Move earlier in this cell** and **Move later in this cell** reorder the card one place (each appears only when there is a card that way), and the columns below move it to another column.
+    - To change swimlane, open the card and use **Move** in its details.
+    - Select several cards with the checkbox on each card and use **Move to…** in the bulk toolbar, which moves them to a column.
+    - In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
 - **View only:** people who cannot edit the board (viewers and collaborators) see a line saying they can open cards and filter but not move or edit them.
 
 ## Real-time indicator
 
-The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the toolbar row):
+The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the header's second line):
 
-- **Healthy** — quiet: a small dot with the word "Live" (on a phone, a healthy connection shows nothing)
+- **Healthy** — quiet: a small dot with the word "Live" (below 360px wide, the dot only)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed
 
 Board state updates automatically when other users move cards or make changes. See [Real-time Updates](realtime.md).
@@ -326,9 +363,16 @@ Board state updates automatically when other users move cards or make changes. S
 
 A right-hand panel that streams the most recent board events — card moves, creations, and membership changes — as they happen. Open and close it with **⌘\\** (Ctrl+\\ on Linux/Windows) or the **Activity** button in the board header.
 
+<span class="vb-version" title="Changed in 1.3">1.3+</span> In windows narrower than 1024 pixels the drawer covers the right side of the board and works as a dialog: the board behind it is dimmed, <kbd>Tab</kbd> stays in the drawer, and selecting the dimmed area, **Close** or <kbd>Esc</kbd> closes it. In wider windows it floats over the board, which stays usable.
+
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The first time you open the drawer on a board, the **Recent** tab loads the board's saved card moves and creations from the last 7 days, newest first, and then adds new board events as they happen. Until then it shows "Loading activity…"; if the load fails, "Couldn't load earlier activity" with **Retry** appears above any live events. "No activity yet" means no moves or creations in the last 7 days and nothing since you opened it. Membership changes appear only as they happen, and archiving and unarchiving are not listed (the **Archived** tab and the **History** view show them). The drawer holds the 100 most recent rows; a note under the list says when a busy board has more. The **History** view has the full record.
+The first time you open the drawer on a board, the **Recent** tab loads the board's saved card moves and creations from the last 7 days, newest first, and then adds new board events as they happen.
+
+- Until then it shows "Loading activity…"; if the load fails, "Couldn't load earlier activity" with **Retry** appears above any live events.
+- "No activity yet" means no moves or creations in the last 7 days and nothing since you opened it.
+- Membership changes appear only as they happen, and archiving and unarchiving are not listed (the **Archived** tab and the **History** view show them).
+- The drawer holds the 100 most recent rows; a note under the list says when a busy board has more. The **History** view has the full record.
 
 The drawer has two tabs: **Recent** (the recent board events described here) and **Archived** (the board's archived cards, with **Unarchive**; see [Card archiving](card-archiving.md#viewing-archived-cards)). Press <kbd>Y</kbd> or choose **Show archived cards** in the **View** menu to open the drawer straight on the Archived tab. The drawer and the card detail sheet are never open together: opening one closes the other.
 
@@ -337,7 +381,9 @@ Each Recent row shows the actor's avatar, the card title, what happened beneath 
 The **Filter** button beside the tabs opens a small panel with two choices. Select a choice with the mouse or with <kbd>Tab</kbd> and <kbd>Enter</kbd>; <kbd>Escape</kbd> closes the panel and returns focus to the button (a second <kbd>Escape</kbd> closes the drawer):
 
 - **Kind**: *All*, *Moves* (includes creations), *Members*
-- **Window**: *1h*, *24h*, *7d*. It defaults to **24h**. If nothing happened in the last 24 hours but something did in the last 7 days, the drawer opens on **7d** once, when the saved activity loads, and says "Nothing in the last 24 hours. Showing the last 7 days." It never switches after you pick a window yourself. When your window is what empties the list, the drawer says so ("No activity in the last 24 hours") and offers **Show the last 7 days**.
+- **Window**: *1h*, *24h*, *7d*. It defaults to **24h**.
+    - If nothing happened in the last 24 hours but something did in the last 7 days, the drawer opens on **7d** once, when the saved activity loads, and says "Nothing in the last 24 hours. Showing the last 7 days." It never switches after you pick a window yourself.
+    - When your window is what empties the list, the drawer says so ("No activity in the last 24 hours") and offers **Show the last 7 days**.
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
@@ -352,13 +398,21 @@ A board admin chooses the card sections in **Board settings → Cards**. Turning
 | Section | Off means |
 |---|---|
 | Priority | No priority chip and no priority in the summary or the card's About. |
-| Due date | No due date on the face, the summary or the card's first screen. **Overdue** and **Due soon** still show (without the date) and still come from the stored date, and due-soon emails still send. |
+| Due date | No due date on the face, the summary or the card's first screen |
 | Weight | No weight anywhere. |
 | Checklist | No checklist count or section. Entry requirements and confirm-on-entry checklists keep working. |
 | Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
-| Relations | No Relations section. A card blocked by another card still shows **Blocked**, on the card face and in the opened card's key facts. |
+| Relations | No Relations section |
 | Pull / merge requests | No reference on the face or in the card. |
-| Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done, or while a stage tracks a dimension; change the requirement or remove the stage tracks first. While it is off, a new entry requirement that a dimension is satisfied and a new stage track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on. |
+| Dimensions | No dimension chips or section |
+
+**Yes, but:**
+
+- **Due date:** **Overdue** and **Due soon** still show (without the date) and still come from the stored date, and due-soon emails still send.
+- **Relations:** a card blocked by another card still shows **Blocked**, on the card face and in the opened card's key facts.
+- **Dimensions:**
+    - Turning it off is refused while an entry requirement needs a dimension to be done, or while a stage tracks a dimension; change the requirement or remove the stage tracks first.
+    - While it is off, a new entry requirement that a dimension is satisfied and a new stage track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on.
 
 - **Start from a setup** sets several switches at once: *Dates and checklist* (due date and checklist), *Everything* (all on) or *Minimal* (due date only). A setup is not saved; changing any switch afterward shows *Custom*.
 - When a section is off and cards still hold values in it, the row says how many. Quick search still matches hidden values, but filters stop offering a hidden section; an applied or saved filter on one still shows so it can be removed.
@@ -369,7 +423,11 @@ A board admin chooses the card sections in **Board settings → Cards**. Turning
 
 If a column or swimlane limits work by weight, hiding **Weight** would leave limits refusing moves by a number nobody can see. So when a board admin turns Weight off while any weight limit is enforced, a choice opens under the switch, **This board limits work by weight**:
 
-- **Switch these limits to card counts.** Weight enforcement turns off and every weight limit is kept, unused. Each column or swimlane whose weight limit was enforced and that has no WIP limit gets one: the weight limit divided by the average weight of the open cards it counts, rounded up (weight-0 cards are left out; a swimlane counts the columns its limits count). With no weighted card there, the board's average is used, and with none on the board, one card per weight point. An existing WIP limit is kept. This covers swimlanes with their own **When the row is full** rule too: their weight limit stops applying and their WIP rule stays.
+- **Switch these limits to card counts.** Weight enforcement turns off and every weight limit is kept, unused.
+    - Each column or swimlane whose weight limit was enforced and that has no WIP limit gets one: the weight limit divided by the average weight of the open cards it counts, rounded up (weight-0 cards are left out; a swimlane counts the columns its limits count).
+    - With no weighted card there, the board's average is used, and with none on the board, one card per weight point.
+    - An existing WIP limit is kept.
+    - This covers swimlanes with their own **When the row is full** rule too: their weight limit stops applying and their WIP rule stays.
 
     The switch never changes how WIP limits are enforced, and the choice says what that means for each limit:
 
@@ -425,7 +483,9 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 
 **Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar. The same order is listed under **Board** in the [Keyboard shortcuts](keyboard-shortcuts.md) dialog (<kbd>?</kbd>).
 
-Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step). A quick filter keeps its button and its name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
+Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step).
+
+A quick filter keeps its button and its name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
 
 <a id="the-tabs-row-tucks-away-while-you-scroll"></a>
 
@@ -447,10 +507,20 @@ The dot in **● Board ▾** is the live connection indicator. Its menu holds:
 
 The first time the row folds away in a browser session, **Board ▾** is outlined and a note under it reads "Board tabs moved here". Nothing is saved to your account, and there is no setting for it.
 
-Only scrolling (mouse wheel, trackpad, touch or scrollbar) folds or unfolds the row; keyboard navigation never does. The row stays shown while you drag a card, while a menu or dialog is open, while keyboard focus is in the row (clicking a tab does not hold it open), while the Activity drawer is open, and whenever the connection is not live, so the status stays in view. <kbd>⌘\\</kbd> brings the row back before it opens the Activity drawer. <kbd>.</kbd> opens **Board actions ⋮** at once. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away.
+Only scrolling (mouse wheel, trackpad, touch or scrollbar) folds or unfolds the row; keyboard navigation never does. The row stays shown:
+
+- while you drag a card
+- while a menu or dialog is open
+- while keyboard focus is in the row (clicking a tab does not hold it open)
+- while the Activity drawer is open
+- whenever the connection is not live, so the status stays in view
+
+<kbd>⌘\\</kbd> brings the row back before it opens the Activity drawer. <kbd>.</kbd> opens **Board actions ⋮** at once. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away.
 
 ## Column headers and sticky lane bands
 
 [Column headers](#board-layout) stay visible as you scroll. A warning sign marks a column over its limit, and a marker shows entry requirements.
 
-As you scroll down, the current lane's band stays pinned under the column headers until the next lane's band takes its place. The band shows the lane name, overdue and stale counts and any exceeded limit; **Details** opens the lane's fields, default team and totals under it. Details starts closed, and a lane you leave open stays open next time on the same device. A band field whose value is cut short (or whose name is hidden by the field-name setting) shows its full text on hover, focus or tap.
+As you scroll down, the current lane's band stays pinned under the column headers until the next lane's band takes its place.
+
+The band shows the lane name, overdue and stale counts and any exceeded limit; **Details** opens the lane's fields, default team and totals under it. Details starts closed, and a lane you leave open stays open next time on the same device. A band field whose value is cut short (or whose name is hidden by the field-name setting) shows its full text on hover, focus or tap.

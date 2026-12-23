@@ -51,9 +51,13 @@ Overview, top to bottom:
 | 4 | Group legend (only when a breakdown is on) | full | #458 |
 | 5 | **What is happening?** Bottleneck panel and four headline tiles | 2 : 3 | #2257 |
 | 6 | **How fast does work move?** Throughput and Cycle time | 1 : 1 | #2457 |
-| 7 | **Where is work stuck?** How work flows with Where the time goes (full), then Cumulative flow and WIP age | full, then 1 : 1 | #2457 |
+| 7 | **Where is work stuck?** How work flows with Where the time goes, then Cumulative flow and WIP age | full, then 1 : 1 | #2457 |
 | 8 | **Why is it stuck?** Why cards get blocked and Needs attention | 1 : 1 | #2457 |
 | 9 | Footnote on days, time zone and current-value filters | full | #2257 |
+
+**Yes, but:**
+
+- **Row 7:** Where the time goes is full width.
 
 Chart rows are two equal columns from `lg` and one column below, and a chart frame never grows past 760px, as § Charts requires.
 
@@ -134,10 +138,20 @@ All four charts keep the `ChartPanel` behavior they have today: summary sentence
 
 | Chart | What changes |
 |---|---|
-| Cumulative flow | Layout position, and the bottleneck band is hatched in the warning color, with a one-item legend (a swatch drawn from `HATCH_SVG`) shown only while that band is drawn (#2284). Bands keep 1px separators and direct labels at the right edge; Done is neutral. |
-| Throughput | Adds a "started" marker per week next to the finished bar. Median dashed, labeled in the right margin. |
-| WIP age | Layout position, and marks past the 50th percentile use the warning color and past the 85th the danger color. 50th percentile dashed, 85th solid and heavier, both labeled in the right margin. Ringed past the 85th, square when blocked. A legend lists the neutral, past-50th and past-85th tiers in the shapes the chart draws, each only while a mark of that tier is on screen, and none under a breakdown, where marks take group colors (#2284). |
+| Cumulative flow | Layout position, and the bottleneck band is hatched in the warning color |
+| Throughput | Adds a "started" marker per week next to the finished bar |
+| WIP age | Layout position, and marks past the 50th percentile use the warning color and past the 85th the danger color |
 | Cycle time | Layout position only. Same reference-line vocabulary. |
+
+**Yes, but:**
+
+- **Cumulative flow:**
+    - The hatch has a one-item legend (a swatch drawn from `HATCH_SVG`) shown only while that band is drawn (#2284).
+    - Bands keep 1px separators and direct labels at the right edge; Done is neutral.
+- **Throughput:** the median is dashed, labeled in the right margin.
+- **WIP age:**
+    - The 50th percentile is dashed, the 85th solid and heavier, both labeled in the right margin. Ringed past the 85th, square when blocked.
+    - A legend lists the neutral, past-50th and past-85th tiers in the shapes the chart draws, each only while a mark of that tier is on screen, and none under a breakdown, where marks take group colors (#2284).
 
 Color follows [Chart colors](#chart-colors). Shape and position still carry every meaning that color carries.
 
@@ -156,7 +170,15 @@ One list that replaces the stalled-cards table.
 
 - A ranked list of block reasons, longest total first.
 - Each row: reason, days blocked and number of blocks, and a bar proportional to days blocked, in the danger color.
-- The subtitle is computed from the data (#2282). With one reason: "Every blocked day had the same reason." Top share of `total.days` (unrounded) at least 50%: "One reason accounts for more than half of all blocked time." At least 40% and under 50%: "One reason accounts for nearly half of all blocked time." Otherwise, or when `total.days` is 0: "Block reasons over the last N days, longest first."
+- The subtitle is computed from the data (#2282):
+
+    | Case | Subtitle |
+    |---|---|
+    | One reason | "Every blocked day had the same reason." |
+    | Top share of `total.days` (unrounded) at least 50% | "One reason accounts for more than half of all blocked time." |
+    | At least 40% and under 50% | "One reason accounts for nearly half of all blocked time." |
+    | Otherwise, or when `total.days` is 0 | "Block reasons over the last N days, longest first." |
+
 - A footnote says where most blocks started.
 - When no block overlapped the period the panel still renders, empty and saying so, so the row keeps its shape.
 
@@ -221,8 +243,14 @@ A breakdown colors marks by group, using the five categorical chart colors.
 |---|---|
 | Loading | Skeleton blocks the size of the final panels. Filters stay usable. |
 | No history yet | Heading, one sentence on what the page will show, a dimmed example bar labeled as an example, and "Go to board". |
-| Too little data | The page renders. The bottleneck panel says "Too early to say" with the reason. Tiles mark values "Provisional" and say what is withheld and when it will appear. |
+| Too little data | The page renders |
 | Filters match nothing | Heading, a sentence naming the active filters, a removable chip per filter, a "Show last 90 days" button when the period is shorter than that, and "Clear all filters". |
+
+**Yes, but:**
+
+- **Too little data:**
+    - The bottleneck panel says "Too early to say" with the reason.
+    - Tiles mark values "Provisional" and say what is withheld and when it will appear.
 
 ## Design tokens
 
@@ -257,7 +285,7 @@ Smallest text is 12px everywhere.
 
 | Mark | Color |
 |---|---|
-| In-progress columns, in bands, time-bar segments and flow-row squares | The chart hue from light to dark in board order, one ramp: `columnAlpha` (0.55 to 1.0; one column 0.7). Time-bar gutter and band separators are `bg-surface` / `rgb(var(--surface))` |
+| In-progress columns, in bands, time-bar segments and flow-row squares | The chart hue from light to dark in board order, one ramp: `columnAlpha` (0.55 to 1.0; one column 0.7) |
 | Done band | Neutral (`border-line-strong` tone) |
 | Bottleneck column, everywhere it is drawn | `warning`, hatched |
 | Squares over the WIP limit | Hollow, outlined in `danger` |
@@ -268,6 +296,10 @@ Smallest text is 12px everywhere.
 | Swimlanes cycle-time bars | The chart hue; `warning` when the swimlane is slower than the board |
 | Marks under a breakdown | Five new tokens, `--chart-cat-1` to `--chart-cat-5`, plus neutral for "Other" |
 | Zones above the 50th and 85th percentile lines | Neutral tint, 5% and 10% |
+
+**Yes, but:**
+
+- **In-progress columns:** the time-bar gutter and band separators are `bg-surface` / `rgb(var(--surface))`.
 
 The categorical tokens are new and belong in `frontend/src/index.css` with a dark and a light value each. The design uses:
 

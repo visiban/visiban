@@ -427,10 +427,12 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
   that version out (#2398).
 - A patch or a pre-release adds no docs version, so nothing is left out of its build. Its release
   merge does set `APP_VERSION` in `.env.example`, and a patch re-pins the install pages of its
-  `/vX.Y/` snapshot. So `docs-build` asks the same question of the version `.env.example` names,
-  and until that tag exists and its guard is `success` it writes a `skip` decision: `pages` on
-  `main` exits 3 and publishes nothing. While a refused release stays unresolved, every docs push
-  to `main` is held back the same way.
+  `/vX.Y/` snapshot.
+
+    So `docs-build` asks the same question of the version `.env.example` names, and until that tag
+    exists and its guard is `success` it writes a `skip` decision: `pages` on `main` exits 3 and
+    publishes nothing. While a refused release stays unresolved, every docs push to `main` is held
+    back the same way.
 - It fails closed: a failed or unreadable status lookup fails the `main` `docs-build` job rather
   than building.
 - A docs edit pushed to `main` while the guard is still pending builds without the new version
@@ -448,7 +450,14 @@ What the refusal **did** stop, one tag-pipeline job each:
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
-| `pages` | docs.visiban.com with the release's docs: for a GA minor, the new version at `/` and `/vX.Y/`; for a patch, its re-pinned install pages on `/vX.Y/` (and on `/` when that is the newest line); for a pre-release, its pins on `/next/` |
+| `pages` | docs.visiban.com with the release's docs |
+
+**Yes, but:**
+
+- **`pages`:**
+    - For a GA minor, it publishes the new version at `/` and `/vX.Y/`.
+    - For a patch, its re-pinned install pages on `/vX.Y/` (and on `/` when that is the newest line).
+    - For a pre-release, its pins on `/next/`.
 
 So the GitLab Release page names a version whose images cannot be pulled yet.
 Treat the refusal as an open incident, not a quiet failure.
@@ -483,20 +492,36 @@ re-tagging. If the release has to be abandoned instead:
 
 | Refusal | Cause | Fix |
 |---|---|---|
-| `main pipeline N at <sha> is not green:` then a list of jobs | Those jobs failed, were canceled or skipped, or are still `manual` | Retry the failed job in that `main` pipeline (or fix forward and cut a new tag). Once it is green, retry `release-main-pipeline-guard` in the tag pipeline. GitLab re-runs the publish jobs it had skipped. |
-| `main pipeline N at <sha> is not green:` and the jobs read `canceled` | A newer merge to `main` landed while that pipeline ran and auto-canceled its interruptible jobs (#2421; see [Superseded pipelines end `canceled`](#superseded-pipelines-end-canceled)). The guard still judges the tagged commit, never a newer one | Select **Retry** on that `main` pipeline, which re-runs its canceled jobs at the tagged commit. Once it is green, retry `release-main-pipeline-guard` in the tag pipeline. |
-| `<job>: not in the main pipeline, but it runs on every main pipeline` | An `ALWAYS_REQUIRED` job was renamed or removed, or its `rules:` were narrowed in a way `--check-ci-file` could not detect | Fix the list in `scripts/wait-for-main-pipeline.py` on a branch, and **cut a new tag** once it merges. The guard reads its lists from the tagged commit, so retrying it on the old tag can never pass. The same applies to a refusal over a new `manual` job missing from `EXEMPT_JOBS`. On an MR, `--check-ci-file` catches both drifts: a renamed `ALWAYS_REQUIRED` job, or one whose main rule gained `changes:` or `when: manual`, and a job that can be `manual` on main without being exempt. |
-| `no main pipeline for <sha> after Ns` | The tag points at a commit that never had a `main` pipeline, usually a tag on a feature branch or an unmerged commit | Tag the merge commit on `main`. `scripts/release.sh` does this for you. |
+| `main pipeline N at <sha> is not green:` then a list of jobs | Those jobs failed, were canceled or skipped, or are still `manual` | Retry the failed job in that `main` pipeline |
+| `main pipeline N at <sha> is not green:` and the jobs read `canceled` | A newer merge to `main` landed while that pipeline ran and auto-canceled its interruptible jobs | Select **Retry** on that `main` pipeline |
+| `<job>: not in the main pipeline, but it runs on every main pipeline` | An `ALWAYS_REQUIRED` job was renamed or removed, or its `rules:` were narrowed | Fix the list on a branch and **cut a new tag** |
+| `no main pipeline for <sha> after Ns` | The tag points at a commit that never had a `main` pipeline | Tag the merge commit on `main` |
 | `still waiting after Ns` | `main`'s pipeline did not finish within `MAIN_PIPELINE_GUARD_TIMEOUT_SECONDS` (default 2700) | Let `main` finish, then retry the guard job. |
-| `asked to check <sha>, but the commit checked out here is <other>` | `CI_COMMIT_SHA` (or `--sha`) was overridden, for example by a pipeline variable, to point at a different commit. The guard only vouches for the commit the job checked out | Run the tag pipeline without overriding `CI_COMMIT_SHA`. A missing `.git` (`GIT_STRATEGY: none`) refuses the same way. |
-| `GITLAB_API_TOKEN is not set` | The variable is missing (in this project; the enterprise mirror needs its own), or the tag is not protected, so the protected variable was not injected | Create it (see [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard)), or protect the `v*` tag pattern. Then retry the guard job. |
-| `could not read the main pipeline ... (a definitive API error)` | A 401/403/404 (any 4xx but 408/429): `GITLAB_API_TOKEN` expired, was revoked, or lacks `read_api`/Reporter. It refuses at once, since retrying cannot change it | Rotate the token (see [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard)), then retry the guard job. |
+| `asked to check <sha>, but the commit checked out here is <other>` | `CI_COMMIT_SHA` (or `--sha`) was overridden to point at a different commit | Run the tag pipeline without overriding `CI_COMMIT_SHA` |
+| `GITLAB_API_TOKEN is not set` | The variable is missing, or the tag is not protected | Create it, or protect the `v*` tag pattern |
+| `could not read the main pipeline ... (a definitive API error)` | A 401/403/404 (any 4xx but 408/429) | Rotate the token, then retry the guard job |
 | `could not read the main pipeline ... (N consecutive API failures)` | gitlab.com 5xx, 429 or a network error on `MAIN_PIPELINE_GUARD_MAX_API_ERRORS` (default 5) polls in a row | Retry the guard job. |
 
+**Yes, but:**
+
+- **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped.
+- **Jobs `canceled`:**
+    - The auto-cancel is #2421; see [Superseded pipelines end `canceled`](#superseded-pipelines-end-canceled). The guard still judges the tagged commit, never a newer one.
+    - **Retry** re-runs the canceled jobs at the tagged commit. Once it is green, retry `release-main-pipeline-guard` in the tag pipeline.
+- **`ALWAYS_REQUIRED` job:**
+    - The narrowing is one `--check-ci-file` could not detect. The list is in `scripts/wait-for-main-pipeline.py`; cut the new tag once the fix merges. The guard reads its lists from the tagged commit, so retrying it on the old tag can never pass.
+    - The same applies to a refusal over a new `manual` job missing from `EXEMPT_JOBS`. On an MR, `--check-ci-file` catches both drifts: a renamed `ALWAYS_REQUIRED` job, or one whose main rule gained `changes:` or `when: manual`, and a job that can be `manual` on main without being exempt.
+- **No `main` pipeline:** this is usually a tag on a feature branch or an unmerged commit. `scripts/release.sh` tags the merge commit for you.
+- **`CI_COMMIT_SHA` mismatch:** a pipeline variable is one way it gets overridden. The guard only vouches for the commit the job checked out. A missing `.git` (`GIT_STRATEGY: none`) refuses the same way.
+- **`GITLAB_API_TOKEN` not set:** the variable is needed in this project (the enterprise mirror needs its own). An unprotected tag means the protected variable was not injected. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard), then retry the guard job.
+- **Definitive API error:** `GITLAB_API_TOKEN` expired, was revoked, or lacks `read_api`/Reporter. It refuses at once, since retrying cannot change it. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard).
+
 **Watch out:** **There is no bypass variable, on purpose.** Fix a flaky job by retrying it in the
-`main` pipeline, which leaves a record of what ran. A variable that skips the check would leave
-no such record. If an exemption is truly warranted (a new job that is not a check on the code),
-add it to `EXEMPT_JOBS` with its reason on a branch, so the change is reviewed.
+`main` pipeline, which leaves a record of what ran.
+
+A variable that skips the check would leave no such record. If an exemption is truly warranted (a
+new job that is not a check on the code), add it to `EXEMPT_JOBS` with its reason on a branch, so
+the change is reviewed.
 
 **Yes, but:** `scripts/release.sh` still checks the merge commit's pipeline before it tags. That
 check runs on the maintainer's machine and reads the aggregate status. The guard runs in CI, so
@@ -513,10 +538,13 @@ pipeline's guard; it was 15 until #2992, which a ~30-minute `main` pipeline outr
 `v1.3.0-alpha.2`.
 
 **Fix:** wait for that `main` pipeline to finish green. A `pages` job that failed with exit 3
-is expected on a release merge commit and does not count. Then run the steps the error
-printed: `git tag` on the merge SHA, `git push origin <tag>`, `glab release create` with the
-notes file it kept, and for a stable tag `scripts/close-milestone-issues.sh`. Set
-`RELEASE_PIPELINE_TIMEOUT` (seconds) on the next cut if `main` pipelines run longer still.
+is expected on a release merge commit and does not count.
+
+Then run the steps the error printed: `git tag` on the merge SHA, `git push origin <tag>`,
+`glab release create` with the notes file it kept, and for a stable tag
+`scripts/close-milestone-issues.sh`.
+
+Set `RELEASE_PIPELINE_TIMEOUT` (seconds) on the next cut if `main` pipelines run longer still.
 
 The same wait applies before the merge: `Error: MR !<n> pipeline did not reach success within
 2700s` means the release MR's own pipeline outran it. Nothing is merged or tagged then. Merge
@@ -623,8 +651,10 @@ built from jobs.
 
 **Watch out:** Writing needs an `api`-scope token. The tripwire uses `KAIZEN_API_TOKEN`, falling
 back to `GITLAB_API_TOKEN`, which is `read_api` only, so the write is refused and the job prints a
-`WARNING` and passes. Until the token exists the tripwire is inert (it cannot open or close the
-issue); creating it is tracked in #2470. See [Tokens and Rotation](tokens-and-rotation.md).
+`WARNING` and passes.
+
+Until the token exists the tripwire is inert (it cannot open or close the issue); creating it is
+tracked in #2470. See [Tokens and Rotation](tokens-and-rotation.md).
 
 **Fix:**
 
@@ -819,7 +849,9 @@ moving on its own. A retry on the same runner reproduces the same numbers.
 **First seen:** 2026-11-28, pipeline 3125878005 (`main` at `d955d169e`), jobs 18447099746 and
 retry 18447317507, both on `gitlab-runner-nuc-2-visiban` (runner 56787877, host
 `gitlab-nuc-02`). On the retry every scenario was 1.08x to 1.90x slower; on attempt 1 all but
-`board_movements_deep` (0.95x) were slower. The baseline is the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
+`board_movements_deep` (0.95x) were slower.
+
+The baseline is the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
 `gitlab-runner-nuc-3-visiban`). Both hosts report the same CPU (AMD Ryzen 7 PRO 8845HS).
 
 **Cause: most likely the host, found by elimination.** An A/B of the two commits on one
@@ -860,19 +892,21 @@ run of `d955d169e` on another NUC (`Runner-03-NUC`, which logs as
 - Neither `scripts/nightly_load_test.py`, the baseline file nor the `seed_demo_data` command
   changed between the two commits. `.gitlab-ci.yml` changed by 32 inserted lines: 24 are a new
   `frontend-claude-md-size` lint job (its rules do match `main` branch pipelines), and the rest are
-  the `backend-test*` `changes:` and `script-tests` lines. There is still no hunk in the
-  `nightly-load-test` job. Settings, middleware and requirements are unchanged. In `accounts/` and
-  `visiban/`, two non-test files changed (plus the test file
-  `backend/accounts/tests/test_user_signal_receivers_strong_2145.py`):
-  `backend/accounts/signals.py` (`weak=False` on the `User` receivers) and
-  `backend/visiban/field_enforcement.py`.
+  the `backend-test*` `changes:` and `script-tests` lines.
+
+    There is still no hunk in the `nightly-load-test` job. Settings, middleware and requirements are
+    unchanged. In `accounts/` and `visiban/`, two non-test files changed (plus the test file
+    `backend/accounts/tests/test_user_signal_receivers_strong_2145.py`):
+    `backend/accounts/signals.py` (`weak=False` on the `User` receivers) and
+    `backend/visiban/field_enforcement.py`.
 
 The same job logs carry a weaker, supporting signal: `check_email_login_plan.py` times the
 `resolve_login_user` lookup at 20,000 users. Its p50 was 0.77 to 1.05 ms and its p95 0.92 to
-1.50 ms in each of the 9 runs from 2026-11-20 to 2026-11-27, on both NUCs. On 2026-11-28 it was
-1.24/1.81 ms and 1.18/1.76 ms, the highest p95 on record. That is 9 samples, all under 2 ms, and
-a database or authentication change could move it too, so it supports the host reading without
-proving it.
+1.50 ms in each of the 9 runs from 2026-11-20 to 2026-11-27, on both NUCs.
+
+On 2026-11-28 it was 1.24/1.81 ms and 1.18/1.76 ms, the highest p95 on record. That is 9 samples,
+all under 2 ms, and a database or authentication change could move it too, so it supports the host
+reading without proving it.
 
 The `provision_fuzz_token` steps are weaker still and are not evidence about the code (a
 `manage.py` start imports the merged code and migrations 0150 to 0155). For the record, the mean over the four provisioning steps was 1.67 s on attempt 1 and 1.20 s on the retry,

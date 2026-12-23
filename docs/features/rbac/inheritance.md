@@ -34,7 +34,9 @@ Alice is an `admin` on "Sprint 12" because she is an admin of "Acme Corp" and no
 
 ## Overrides
 
-An explicit `BoardMembership` takes precedence over inherited group membership. It can raise a user's role on a specific board or narrow it — for example, a group `member` set as a `viewer` on one sensitive board. *(1.3+)* The exception is a user who is an `admin` through the group (or a parent group): their direct role on the group's boards can't be set below `admin`. Remove their direct membership to return them to the group role, or change their group role.
+An explicit `BoardMembership` takes precedence over inherited group membership. It can raise a user's role on a specific board or narrow it — for example, a group `member` set as a `viewer` on one sensitive board.
+
+*(1.3+)* The exception is a user who is an `admin` through the group (or a parent group): their direct role on the group's boards can't be set below `admin`. Remove their direct membership to return them to the group role, or change their group role.
 
 ## Direct and inherited group roles
 
@@ -48,7 +50,9 @@ The nearest membership wins on boards, so a direct role decides what a person se
 - **Raised here**: a direct role above the inherited one, for example a `viewer` of Acme Corp who is a direct `member` of Engineering.
 - **Lowered here**: a direct role below an inherited `member`, `collaborator` or `viewer` role, for example a `member` of Acme Corp who is a direct `viewer` of Engineering.
 
-**Watch out:** a direct role can't be set below an inherited `admin` role. If Alice is an admin of Acme Corp, Visiban refuses to make her a direct `member` or `viewer` of Engineering, on a role change and on an invite link alike. To narrow her access, change her role on Acme Corp, or move Engineering out from under Acme Corp. A move can leave an older direct role below a newly inherited admin; Visiban leaves that row as it is.
+**Watch out:** a direct role can't be set below an inherited `admin` role. If Alice is an admin of Acme Corp, Visiban refuses to make her a direct `member` or `viewer` of Engineering, on a role change and on an invite link alike.
+
+To narrow her access, change her role on Acme Corp, or move Engineering out from under Acme Corp. A move can leave an older direct role below a newly inherited admin; Visiban leaves that row as it is.
 
 There's no deny: a role on a parent group can't be blocked on one subgroup. To keep a subgroup away from a parent group's members, move it to a separate top-level group (see [Visibility of descendant groups](#visibility-of-descendant-groups)).
 
@@ -62,7 +66,9 @@ Group admins see an **Access** tab on the group page (`?tab=access`). It lists e
 
 Filter the list to **Direct** or **Inherited** people, or search it by name.
 
-The list loads 50 people at a time. Search and the filters cover only the people already loaded; while more remain, an empty result says "No match among the N loaded. Load more to search the rest." If the first page can't be read, the tab says "Couldn't load people." with a **Retry** button.
+The list loads 50 people at a time. Search and the filters cover only the people already loaded; while more remain, an empty result says "No match among the N loaded. Load more to search the rest."
+
+If the first page can't be read, the tab says "Couldn't load people." with a **Retry** button.
 
 People who aren't group admins see no Access tab. On the Groups page, the group's side panel tells them where their access comes from ("Access comes from Engineering") or that they're a direct member.
 

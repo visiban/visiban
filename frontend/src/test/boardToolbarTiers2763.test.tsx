@@ -305,10 +305,10 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
       expect(screen.getByTestId('export-modal')).toBeInTheDocument()
     })
 
-    it(`on ${tab}: Settings opens board settings`, () => {
+    it(`on ${tab}: Settings opens board settings`, async () => {
       mount(urlFor(tab))
       clickBoardAction(/^Board settings/)
-      expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+      expect((await screen.findByTestId('settings-modal'))).toBeInTheDocument()
     })
 
     it(`on ${tab}: ⋮ → Keyboard shortcuts opens the overlay`, () => {
@@ -356,9 +356,12 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
     mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'admin' }) })
     for (const tab of TABS) {
       const { unmount } = render(<MemoryRouter initialEntries={[urlFor(tab)]}><BoardView /></MemoryRouter>)
-      expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Activity' })).toBeInTheDocument()
+      // #3122: Export and Settings are Board actions menu items, so open it first.
+      fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+      expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: /^Export board/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: /^Board settings/ })).not.toBeInTheDocument()
       unmount()
     }
   })

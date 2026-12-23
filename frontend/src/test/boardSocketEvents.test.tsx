@@ -5,11 +5,16 @@
  *
  * useBoardSocket is mocked to capture the onEvent callback so individual tests
  * can dispatch synthetic WebSocket events and assert which prop was called.
+ * The create-replay tests feed BoardView from the real useBoard instead, since
+ * the duplicate guard lives there.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act, screen, waitFor } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import * as cardsApi from '../api/cards'
+import * as boardsApi from '../api/boards'
+import * as gitLensApi from '../api/gitLens'
+import { useBoard } from '../hooks/useBoard'
 import { useRollupLoading } from '../components/Card/rollupLoading'
 import { ToastProvider } from '../contexts/ToastContext'
 import type { BoardEvent } from '../hooks/useBoardSocket'
@@ -67,11 +72,16 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/', search: '', hash: '', state: mockLocationState.current, key: 'default' }),
   useSearchParams: () => [new URLSearchParams(mockSearch.current), vi.fn()],
   useNavigate: () => vi.fn(),
+  useParams: () => ({ id: '1' }),
 }))
 vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
+  getBoardFull: vi.fn(),
 }))
+vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn() }))
+vi.mock('../components/Board/Lens/LensView', () => ({ default: () => <div data-testid="lens-view" /> }))
+vi.mock('../components/Board/Lens/LensToolbar', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/DimensionMatrixView', () => ({
   default: ({ refreshKey }: { refreshKey?: number }) => <div data-testid="matrix-stub" data-refresh-key={refreshKey} />,
 }))
@@ -919,6 +929,7 @@ describe('BoardView socket event routing — new event types', () => {
     render(<BoardView onBoardDeleted={onBoardDeleted} />)
     await act(async () => {})
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })
     expect(onBoardDeleted).toHaveBeenCalledTimes(1)
@@ -932,6 +943,7 @@ describe('BoardView socket event routing — new event types', () => {
     render(<BoardView onBoardDeleted={onBoardDeleted} />)
     await act(async () => {})
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     act(() => { settingsDeleteHooks.failed?.() })
     act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })
@@ -946,6 +958,7 @@ describe('BoardView socket event routing — new event types', () => {
     await act(async () => {})
     // Arm this session's own delete (as in the #2041 tests) so the `onBoardDeleted?.()` branch runs with no callback.
     act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    await waitFor(() => expect(settingsDeleteHooks.deleting).toBeDefined())
     act(() => { settingsDeleteHooks.deleting?.() })
     expect(() => act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })).not.toThrow()
     expect(ctx.silentReload).not.toHaveBeenCalled()
@@ -982,7 +995,7 @@ describe('BoardView — CardDetail live refresh on card.updated (#1310)', () => 
     await act(async () => {})
 
     act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } })) })
-    expect(screen.getByTestId('card-detail')).toHaveAttribute('data-refresh-signal', '0')
+    expect((await screen.findByTestId('card-detail'))).toHaveAttribute('data-refresh-signal', '0')
 
     // Another session added a comment/checklist item/attachment to this card.
     act(() => { getOnEvent.dispatch({ event: 'card.updated', data: { ...card, checklist_total: 1 } as unknown as Record<string, unknown> }) })
@@ -1593,5 +1606,77 @@ describe('BoardView — the open matrix re-reads when a lane changes (#2830)', (
     } finally {
       mockSearch.current = ''
     }
+  })
+})
+
+describe('BoardView socket events that had no coverage (#3434)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockBoardContextValue = makeContext()
+  })
+
+  const dispatch = (event: string, data: object) =>
+    act(() => { getOnEvent.dispatch({ event, data: data as Record<string, unknown> }) })
+
+  const provide = (value: object) => { mockBoardContextValue = value as BoardContextType }
+  function LiveBoard() {
+    const live = useBoard()
+    provide({ ...makeContext(), ...live, board: live.board ?? makeBoard() })
+    return <BoardView />
+  }
+
+  it.each([
+    ['column.created', 'In review', { ...makeBoard().columns[0], id: 12, uid: 'col003', name: 'In review', position: 2 }],
+    ['swimlane.created', 'Customer B', { ...makeBoard().swimlanes[0], id: 21, uid: 'lane002', name: 'Customer B', position: 1 }],
+  ])('%s shows the new row live, once even when the frame is replayed', async (type, name, data) => {
+    vi.mocked(boardsApi.getBoardFull).mockResolvedValue(makeBoard())
+    render(<LiveBoard />)
+    await act(async () => {})
+    // The header or row only: a new lane is also listed in the lane picker.
+    const drawn = () => screen.queryAllByText(name, { selector: 'div' })
+    expect(drawn()).toHaveLength(0)
+    dispatch(type, data)
+    expect(drawn()).toHaveLength(1)
+    dispatch(type, data)
+    expect(drawn()).toHaveLength(1)
+  })
+
+  it('custom_field.reordered applies the new definition order', async () => {
+    render(<BoardView />)
+    await act(async () => {})
+    const custom_fields = [{ id: 2, uid: 'cf2' }, { id: 1, uid: 'cf1' }]
+    dispatch('custom_field.reordered', { custom_fields })
+    expect(mockBoardContextValue.applyCustomFieldDefinitions).toHaveBeenCalledExactlyOnceWith(custom_fields)
+  })
+
+  it('swimlane_custom_field.deleted drops only the named definition', async () => {
+    render(<BoardView />)
+    await act(async () => {})
+    dispatch('swimlane_custom_field.deleted', { swimlane_custom_field_uid: 'sf1' })
+    const apply = vi.mocked(mockBoardContextValue.applySwimlaneFieldDefinitions)
+    expect(apply).toHaveBeenCalledOnce()
+    const update = apply.mock.calls[0][0] as unknown as (prev: { uid: string }[]) => { uid: string }[]
+    expect(update([{ uid: 'sf1' }, { uid: 'sf2' }])).toEqual([{ uid: 'sf2' }])
+  })
+
+  it('swimlane_custom_field.reordered applies the new definition order', async () => {
+    render(<BoardView />)
+    await act(async () => {})
+    const swimlane_custom_fields = [{ id: 2, uid: 'sf2' }, { id: 1, uid: 'sf1' }]
+    dispatch('swimlane_custom_field.reordered', { swimlane_custom_fields })
+    expect(mockBoardContextValue.applySwimlaneFieldDefinitions).toHaveBeenCalledExactlyOnceWith(swimlane_custom_fields)
+  })
+
+  it('lens_connection.configured and .removed add and remove the Lens tab', async () => {
+    vi.mocked(gitLensApi.getLensConnection).mockRejectedValue(new Error('404'))
+    render(<BoardView currentUser={{ ...fakeUser, git_lens_enabled: true }} />)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /^Lens/ })).not.toBeInTheDocument()
+    dispatch('lens_connection.configured', { id: 1, provider: 'gitlab', source_config: {}, lens_only: false })
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: /^Lens/ })).toBeInTheDocument()
+    dispatch('lens_connection.removed', {})
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /^Lens/ })).not.toBeInTheDocument()
   })
 })

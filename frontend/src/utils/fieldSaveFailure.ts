@@ -1,0 +1,29 @@
+import axios from "axios";
+
+/** The first readable reason in a refused write's body: DRF's `detail`, or a field's first error. */
+function serverReason(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const { detail } = data as { detail?: unknown };
+  if (typeof detail === "string" && detail.trim()) return detail.trim();
+  for (const value of Object.values(data as Record<string, unknown>)) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (Array.isArray(value) && typeof value[0] === "string" && value[0].trim()) return value[0].trim();
+  }
+  return null;
+}
+
+/**
+ * Why a card field save failed, as a sentence for the card sheet's alert (#3364). Offline, a 403 or a
+ * 429 used to flip the value back with no word; the server's own reason is shown when it gave one.
+ */
+export function fieldSaveFailureReason(err: unknown): string {
+  if (!axios.isAxiosError(err) || !err.response) return "Check your connection and try again.";
+  // A 404's "Not found." and a server error's body say nothing a person can act on.
+  if (err.response.status === 404) return "This card may have been deleted or moved to a board you can't see.";
+  if (err.response.status >= 500) return "Something went wrong on the server. Please try again.";
+  const reason = serverReason(err.response.data);
+  if (reason) return /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  if (err.response.status === 403) return "You don't have permission to change this card.";
+  if (err.response.status === 429) return "Too many changes at once. Wait a moment and try again.";
+  return "Please try again.";
+}

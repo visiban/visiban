@@ -30,7 +30,11 @@ cannot both take the last bytes. Lock order is card row (taken by the
 caller) -> board budget lock -> instance budget lock; nothing else takes
 these locks, so the order has no cycle. With the instance budget on, every
 upload on the site waits for the one before it to commit; that cost is only
-paid when an operator turns the instance budget on.
+paid when an operator turns the instance budget on. The import with files
+therefore checks last, just before COMMIT and after it has written its files
+(#3355, ``board_is_new``), so an import holds the instance lock from its final
+check until COMMIT (the new board's health pass, response and ``board.created``
+event run in that window), not while it writes its files.
 """
 
 from dataclasses import dataclass
@@ -117,7 +121,7 @@ def _validate(board_id, incoming_bytes):
         )
 
 
-def storage_budget_refusal(board_id, incoming_bytes):
+def storage_budget_refusal(board_id, incoming_bytes, *, board_is_new=False):
     """A ``StorageBudgetRefusal`` when storing ``incoming_bytes`` more on
     ``board_id`` would exceed the per-board or instance-wide budget, else
     ``None`` (#2418).
@@ -128,6 +132,18 @@ def storage_budget_refusal(board_id, incoming_bytes):
     by the next caller. A budget of 0 is off. Files already over a lowered
     budget are kept; only new bytes are refused. Counts every file on the
     board's cards, archived ones included: they still occupy storage.
+
+    ``board_is_new=True`` is for a writer that created the board in this
+    same transaction and has already inserted its file rows (the import with
+    files, #3355): those rows are the ``incoming_bytes``, so the board's own
+    rows are left out of both sums instead of being counted twice. Caveat
+    (#3464): the caller charges deduplicated stored bytes (each SHA once)
+    while later checks sum ``CardAttachment.size`` per row, so one file
+    attached to many cards is checked as one copy but counts as many
+    afterward. Nothing
+    else can store on a board that has not committed. This lets that writer
+    take the budget locks just before COMMIT, after its file writes, instead
+    of holding the instance lock across them.
 
     Raises ``ValueError`` when ``board_id`` is ``None`` or ``incoming_bytes``
     is not a non-negative int, and ``TransactionManagementError`` outside an
@@ -144,7 +160,10 @@ def storage_budget_refusal(board_id, incoming_bytes):
 
     if board_max:
         _advisory_xact_lock(*_board_lock_key(board_id))
-        used = CardAttachment.objects.filter(card__board_id=board_id).aggregate(t=Sum("size"))["t"] or 0
+        if board_is_new:
+            used = 0
+        else:
+            used = CardAttachment.objects.filter(card__board_id=board_id).aggregate(t=Sum("size"))["t"] or 0
         if used + incoming_bytes > board_max:
             return StorageBudgetRefusal(
                 BOARD_STORAGE_QUOTA_EXCEEDED,
@@ -153,7 +172,10 @@ def storage_budget_refusal(board_id, incoming_bytes):
             )
     if instance_max:
         _advisory_xact_lock(INSTANCE_BUDGET_LOCK_NAMESPACE, _INSTANCE_OBJID)
-        used = CardAttachment.objects.aggregate(t=Sum("size"))["t"] or 0
+        others = CardAttachment.objects.all()
+        if board_is_new:
+            others = others.exclude(card__board_id=board_id)
+        used = others.aggregate(t=Sum("size"))["t"] or 0
         if used + incoming_bytes > instance_max:
             return StorageBudgetRefusal(
                 INSTANCE_STORAGE_QUOTA_EXCEEDED,

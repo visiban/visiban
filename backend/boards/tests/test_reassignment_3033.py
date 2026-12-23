@@ -391,14 +391,14 @@ class QueueEndpointTests(TestCase):
 
         from boards.views import reassignment as view_mod
 
-        real = view_mod._assign_one
+        real = view_mod._assign_on_board
 
         def restore_access_then_assign(*args, **kwargs):
             # Access comes back after the pre-check, before the card lock.
             BoardMembership.objects.create(board=self.board_a, user=self.gone, role=R.MEMBER)
             return real(*args, **kwargs)
 
-        with mock.patch.object(view_mod, "_assign_one", side_effect=restore_access_then_assign):
+        with mock.patch.object(view_mod, "_assign_on_board", side_effect=restore_access_then_assign):
             res = self._assign(self.admin, [self.c1.pk], self.member.pk)
         self.assertEqual(res.json()["results"][0]["code"], "not_flagged")
         self.c1.refresh_from_db()

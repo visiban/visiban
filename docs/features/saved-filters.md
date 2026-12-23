@@ -4,11 +4,15 @@
 
 > **Added in 1.0**
 
-Set your filters, open the **Saved** dropdown next to the filter bar, and click **Save current filters**. Click a preset name later to restore it. (1.3+) The **Filters** panel also shows your saved filters as one-click presets in a **Saved** row under its search box, always in view; clicking one applies it, and the applied one is shown checked. When a filter is active, the panel footer has **Save filter**: it asks for a name and saves the current filters exactly like **Save current filters** in the filter bar. Renaming, sharing and deleting stay in the filter bar.
+Set your filters, open the **Saved** dropdown next to the filter bar, and click **Save current filters**. Click a preset name later to restore it.
+
+(1.3+) The **Filters** panel also shows your saved filters as one-click presets in a **Saved** row under its search box, always in view; clicking one applies it, and the applied one is shown checked. When a filter is active, the panel footer has **Save filter**: it asks for a name and saves the current filters exactly like **Save current filters** in the filter bar.
+
+Renaming, sharing and deleting stay in the filter bar.
 
 **Why it matters:** Presets are stored server-side, so they follow you across devices and browsers.
 
-**By the numbers:** a preset captures search text, assignee, labels, priority, due-date selection, custom-field filters (1.3+: including each field's operator, see [Number filter operators](custom-fields.md#number-filter-operators) and [Filter operators](custom-fields.md#filter-operators)), (1.3+) the **Match filters with** And / Or setting ([Match all or any](filtering.md#match-all-or-any)), (1.3+) the Label filter's **All / Any** choice ([Labels: all or any](filtering.md#labels-all-or-any)), (1.3+) [lane filters](filtering.md#lane-filters), and (1.3+) [sub-column and track-state filters](sub-columns.md#filtering-by-sub-column-and-track-state). Presets are private to you, and every board role, including Viewer, can create, load, and delete their own.
+**By the numbers:** a preset captures search text, assignee, labels, priority, due-date selection, custom-field filters (1.3+: including each field's operator, see [Number filter operators](custom-fields.md#number-filter-operators) and [Filter operators](custom-fields.md#filter-operators)), (1.3+) the **Match filters with** And / Or setting ([Match all or any](filter-sharing.md#match-all-or-any)), (1.3+) the Label filter's **All / Any** choice ([Labels: all or any](filter-sharing.md#labels-all-or-any)), (1.3+) [lane filters](lane-filters.md#lane-filters), and (1.3+) [sub-column and track-state filters](sub-columns.md#filtering-by-sub-column-and-track-state). Presets are private to you, and every board role, including Viewer, can create, load, and delete their own.
 
 ## Saving a filter
 
@@ -42,7 +46,7 @@ Saving or deleting a filter syncs your other open tabs on the same board over We
 | `POST` | `/api/v1/boards/{id}/saved-filters/` | Save a new filter preset |
 | `DELETE` | `/api/v1/boards/{id}/saved-filters/{filter_id}/` | Delete a saved filter |
 
-See [`docs/api/boards.md`](../api/boards.md#saved-filters) for the full `state_json` shape and request/response fields.
+See [`docs/api/board-saved-filters.md`](../api/board-saved-filters.md#saved-filters) for the full `state_json` shape and request/response fields.
 
 ## Schema versioning
 

@@ -333,6 +333,29 @@ test.describe('board view', () => {
   // #1990 kept under #2300: dragging a header separator resizes the column to its left.
   // The saved width is a track weight in the one shared template, so the header cell
   // and every lane cell of that column change together and stay aligned.
+  // #3378: the height handle renders on a collapsed lane too, whose strip React gives no min height.
+  // The drag's preview must not stay on the strip after release.
+  test('a height drag on a collapsed lane leaves its strip at its own height (separator, #3378)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByTestId('board-header-row')).toBeVisible({ timeout: 10_000 })
+    // The lane's own collapse control is named "Collapse <lane>"; the column ones say "Collapse column".
+    await page.getByRole('button', { name: /^Collapse (?!column )/ }).first().click()
+    const strip = page.getByTestId('swimlane-collapsed-strip').first()
+    await expect(strip).toBeVisible()
+    const before = (await strip.boundingBox())!.height
+    const lane = page.locator('[data-lane-row]').filter({ has: strip })
+    const handle = lane.locator('.cursor-row-resize').first()
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + 40, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 40, box.y + 150, { steps: 6 })
+    await page.mouse.move(box.x + 40, box.y + 250, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(() => strip.evaluate((el) => (el as HTMLElement).style.minHeight)).toBe('')
+    expect(Math.abs((await strip.boundingBox())!.height - before)).toBeLessThanOrEqual(1)
+  })
+
   test('dragging a column separator resizes the column in the header and every lane (#1990, #2300)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await page.goto(`/boards/${BOARD_FULL.id}`)
@@ -388,11 +411,14 @@ test.describe('board view', () => {
     })
     expect(tplLane).toBe(tplHeader)
     // The width is saved per board, as before the shared template.
-    const saved = await page.evaluate((id) => {
-      const raw = localStorage.getItem(`board:${id}:view-prefs`)
-      return raw ? (JSON.parse(raw).columnWidths ?? {}) : {}
-    }, BOARD_FULL.id)
-    expect(saved[colId!]).toBeGreaterThan(220)
+    // The write is deferred ~250 ms after the drag (#3378), so poll for it.
+    await expect.poll(async () => {
+      const saved = await page.evaluate((id) => {
+        const raw = localStorage.getItem(`board:${id}:view-prefs`)
+        return raw ? (JSON.parse(raw).columnWidths ?? {}) : {}
+      }, BOARD_FULL.id)
+      return saved[colId!] ?? 0
+    }).toBeGreaterThan(220)
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   })

@@ -410,7 +410,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           // off a fixed panel ran past the bottom of the viewport where nothing could scroll it into view.
           className={`${menu ? "relative w-full" : `absolute ${toolbar ? "left-0 w-80" : "left-3 w-80"} top-full z-40`} mt-1 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-[599px]:fixed max-[599px]:inset-x-0 max-[599px]:bottom-0 max-[599px]:top-auto max-[599px]:left-0 max-[599px]:mt-0 max-[599px]:w-auto max-[599px]:max-w-none max-[599px]:max-h-[85dvh] max-[599px]:z-50 max-[599px]:rounded-b-none max-[599px]:p-0 max-[599px]:gap-0 max-[599px]:overflow-hidden max-[599px]:pb-[env(safe-area-inset-bottom)]`}
         >
-          <div className="flex flex-col gap-3 min-[600px]:contents max-[599px]:flex-1 max-[599px]:min-h-0 max-[599px]:overflow-y-auto max-[599px]:p-3">
+          <div className="flex flex-col gap-3 min-[600px]:contents max-[599px]:flex-1 max-[599px]:min-h-0 relative max-[599px]:overflow-y-auto max-[599px]:p-3">
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
           <div data-sheet-grab className="max-[599px]:sticky max-[599px]:top-0 max-[599px]:z-10 max-[599px]:bg-surface max-[599px]:-mx-3 max-[599px]:-mt-3 max-[599px]:px-3 max-[599px]:touch-pan-x" {...swipe}>
             {/* #3124 ux-review: a phone sheet's top is the shared PhoneSheetHeader (handle, title, 44px Close). */}
@@ -650,7 +650,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
           <button type="button" className={linkButton} onClick={() => { setQuery(""); setActive(0); }}>Clear search</button>
         </div>
       ) : (
-        <div id={`${id}-list`} role="listbox" aria-label="Sort lanes by" className="flex flex-col max-h-56 overflow-y-auto">
+        <div id={`${id}-list`} role="listbox" aria-label="Sort lanes by" className="flex flex-col max-h-56 relative overflow-y-auto">
           {groups.map(({ g, items }) => (
             <div key={g} role="group" aria-label={g}>
               <span aria-hidden="true" className="block text-xs uppercase tracking-wide text-fg-tertiary mt-1">{g}</span>

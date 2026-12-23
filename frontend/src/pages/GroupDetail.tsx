@@ -21,6 +21,7 @@ import {
 } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
 import UnavailablePage from "./UnavailablePage";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
 import type { HelpTopicKey } from "../help/topics";
 import InviteLinkPanel from "../components/Group/InviteLinkPanel";
@@ -229,6 +230,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  // Named only once this group has loaded; UnavailablePage titles itself (#3382).
+  useDocumentTitle(unavailable ? null : group && String(group.id) === id ? group.name : "Group");
   // Incremented on an invite_link.revoked/created socket event so InviteLinkPanel
   // (which owns its own link state) refetches in real time (#1051).
   const [inviteReloadKey, setInviteReloadKey] = useState(0);
@@ -1911,7 +1914,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           description="Subgroups let you organize boards and members into nested workspaces."
         />
       ) : (
-        <ul className="flex gap-3 overflow-x-auto sm:grid sm:grid-cols-2 sm:overflow-visible">
+        <ul className="relative flex gap-3 overflow-x-auto sm:grid sm:grid-cols-2 sm:overflow-visible">
           {subgroups.map((sg) => {
             // The "Not reviewed in N days" cue (#2244) is part of HealthListingPill; a
             // navigation-only row carries no due date, so it shows none (#1681).
@@ -2367,7 +2370,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         ) : undefined}
       />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 relative overflow-y-auto">
         <PageFrame heading={pageHeader}>
           {view === "history" ? (
             <OverviewLayout bare>

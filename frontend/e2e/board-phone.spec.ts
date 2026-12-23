@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from './fixtures/test'
-import { routeAuth, routeBoard, openToolbarAction } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction, openPhoneSheet } from './helpers'
 import { BOARD_FULL, BOARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
 
 
@@ -626,12 +626,25 @@ test.describe('board phone layout', () => {
     })
     // Touch route to the peek: tap opens the detail panel; closing it leaves focus on the card, where Shift+Enter opens the summary.
     await page.locator(`[data-card-id="${CARD.id}"]`).click()
+    // The sheet is a lazy chunk (#3374): an Escape before it opens closes nothing.
+    await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await page.locator(`[data-card-id="${CARD.id}"]`).focus()
     await page.keyboard.press('Shift+Enter')
     await expect(page.getByTestId('card-summary')).toBeVisible()
     await page.getByRole('button', { name: 'Move to…' }).click()
-    await page.getByTestId('card-summary-move-form').locator('select').first().selectOption({ label: 'Done' })
+    const column = page.getByTestId('card-summary-move-form').getByRole('combobox', { name: /, Column$/ })
+    // #3463: a bottom sheet at both phone widths; neither it nor its scrim counts as a press outside the peek.
+    const viewport = page.viewportSize()!
+    for (const width of [320, viewport.width]) {
+      await page.setViewportSize({ width, height: viewport.height })
+      await openPhoneSheet(page, column)
+      await page.mouse.click(width / 2, 20)
+      await expect(page.locator('[data-sheet="true"]')).toHaveCount(0)
+      await expect(page.getByTestId('card-summary-move-form')).toBeVisible()
+    }
+    await column.click()
+    await page.getByRole('option', { name: 'Done', exact: true }).click()
     await page.getByRole('button', { name: 'Move card' }).click()
     await expect.poll(() => moveBody).toMatchObject({ column_id: 2 })
     await page.keyboard.press('Escape')
@@ -677,6 +690,7 @@ test.describe('board phone layout', () => {
     })
     // Touch route to the peek: tap opens the detail panel; closing it leaves focus on the card, where Shift+Enter opens the summary.
     await page.locator('[data-card-id="2"]').click()
+    await expect(page.getByRole('dialog')).toBeVisible() // lazy sheet (#3374): Escape only once it is open
     await page.keyboard.press('Escape')
     await page.locator('[data-card-id="2"]').focus()
     await page.keyboard.press('Shift+Enter')
@@ -1022,10 +1036,13 @@ test.describe('phone card detail header (#2401)', () => {
 
 // #2436: at phone width the grouped sidebar is a "Section" select; pick a section by the start of its label.
 async function pickSettingsSection(dialog: Locator, name: string) {
-  const select = dialog.getByLabel('Section')
-  const value = await select.locator('option').filter({ hasText: new RegExp(`^${name}`) }).first().getAttribute('value')
-  await select.selectOption(value!)
-  await expect(select).toHaveValue(value!)
+  // #3459: the Section picker is a SelectDropdown phone sheet (combobox + listbox), not a native select.
+  const select = dialog.getByRole('combobox', { name: /Section/ })
+  await select.click()
+  const option = dialog.page().getByRole('listbox', { name: 'Section' }).getByRole('option', { name: new RegExp(`^${name}`) }).first()
+  const text = (await option.textContent())!.trim()
+  await option.click()
+  await expect(select).toContainText(text)
 }
 
 // #2404: every control in Board settings, on every tab, is 44px at 390px (no carve-outs).
@@ -1246,7 +1263,10 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   }],
   ['Archive card', '', { setup: (page) => routeCardDetail(page, BOARD_FULL.id, CARD) }, async (page) => {
     await page.locator(`[data-card-id="${CARD.id}"]`).tap()
-    await page.getByRole('button', { name: 'Archive card' }).dispatchEvent('click')
+    // Archive ignores a click while the card loads (aria-disabled); wait for the loaded card (#3374).
+    const archive = page.getByRole('button', { name: 'Archive card' })
+    await expect(archive).not.toHaveAttribute('aria-disabled', 'true')
+    await archive.dispatchEvent('click')
   }],
   // Add child retitles itself `Add child to <board>` once the target board resolves, so match the prefix.
   ['Add child', /^Add child/, {

@@ -2755,11 +2755,11 @@ describe('GroupDetail', () => {
       })
     })
 
-    it('refetches the group on group.label.* events (#998)', async () => {
+    it.each(['group.label.created', 'group.label.updated', 'group.label.deleted'])('refetches the group on %s (#998)', async (event) => {
       await loadGroup()
       const before = mockGetGroup.mock.calls.length
       act(() => {
-        capturedOnEvent?.({ event: 'group.label.created', data: { id: 7, name: 'Urgent', color: '#f00' } } as BoardEvent)
+        capturedOnEvent?.({ event, data: { id: 7, name: 'Urgent', color: '#f00' } } as BoardEvent)
       })
       await waitFor(() => {
         expect(mockGetGroup.mock.calls.length).toBe(before + 1)
@@ -2809,6 +2809,12 @@ describe('GroupDetail — navigation (#1374)', () => {
     } finally {
       historySpy.mockRestore()
     }
+  })
+
+  it('names the tab after the loaded group (#3382)', async () => {
+    renderGroupDetail()
+    await screen.findByText('New board')
+    await waitFor(() => expect(document.title).toBe('Engineering – Visiban'))
   })
 
   it('Escape on the closed Section picker does not leave the page (#3456)', async () => {
@@ -2881,6 +2887,33 @@ describe('GroupDetail — navigation (#1374)', () => {
       mockGetGroup.mockRejectedValue(gone)
       act(() => { capturedOnEvent?.({ event: 'group.deleted', data: { id: 1 } } as BoardEvent) })
       expect(await screen.findByRole('heading', { level: 2, name: "This group isn't available" })).toBeInTheDocument()
+      // A late frame must not put the lost group's name back on the tab (#3382).
+      mockGetGroup.mockResolvedValue({ ...fakeGroup, name: 'Renamed' })
+      act(() => { capturedOnEvent?.({ event: 'group.updated', data: { ...fakeGroup, name: 'Renamed' } } as unknown as BoardEvent) })
+      await act(async () => {})
+      expect(document.title).toBe('Not available – Visiban')
+    })
+
+    it("does not name the tab after the previous group while the next one loads (#3382)", async () => {
+      function Harness() {
+        const [go, setGo] = useState(false)
+        return (
+          <MemoryRouter initialEntries={['/groups/1']}>
+            <Routes>
+              <Route path="/groups/:id" element={<GroupDetail user={fakeUser} onLogout={vi.fn()} onUserUpdated={vi.fn()} />} />
+            </Routes>
+            {go && <Navigate to="/groups/2" />}
+            <button onClick={() => setGo(true)}>go-to-2</button>
+          </MemoryRouter>
+        )
+      }
+      setupAdmin()
+      render(<Harness />)
+      await screen.findByText('New board')
+      await waitFor(() => expect(document.title).toBe('Engineering – Visiban'))
+      mockGetGroup.mockImplementation(() => new Promise(() => {}))
+      fireEvent.click(screen.getByText('go-to-2'))
+      await waitFor(() => expect(document.title).toBe('Group – Visiban'))
     })
 
     it("the deleter's own session ignores its group.deleted echo and navigates away", async () => {

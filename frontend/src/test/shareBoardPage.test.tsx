@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import ShareBoardPage from '../pages/ShareBoardPage'
 import type { BoardPublic } from '../types'
 
@@ -62,10 +62,35 @@ function renderSharePage(token = 'valid-token-abc') {
   )
 }
 
+describe('ShareBoardPage — tab title after a board that is gone (#3382)', () => {
+  it.each([404, 500])('does not keep the previous board name when the next link answers %i', async (status) => {
+    mockGetPublicBoard.mockReset()
+    mockGetPublicBoard.mockResolvedValueOnce(fakeBoard).mockRejectedValue(Object.assign(new Error('no'), { response: { status } }))
+    render(
+      <MemoryRouter initialEntries={['/share/a']}>
+        <Link to="/share/b">next</Link>
+        <Routes>
+          <Route path="/share/:token" element={<ShareBoardPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(document.title).toBe('My Shared Board – Visiban'))
+    fireEvent.click(screen.getByText('next'))
+    await screen.findByTestId(status === 404 ? 'share-expired-page' : 'share-load-error')
+    expect(document.title).toBe('Shared board – Visiban')
+  })
+})
+
 describe('ShareBoardPage — valid token', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockGetPublicBoard.mockResolvedValue(fakeBoard)
+  })
+
+  it('names the tab after the loaded board (#3382)', async () => {
+    renderSharePage()
+    await screen.findByTestId('share-board-page')
+    expect(document.title).toBe('My Shared Board – Visiban')
   })
 
   it('renders the share board page with the board name', async () => {
@@ -195,6 +220,7 @@ describe('ShareBoardPage — expired/invalid token', () => {
   it('renders the expired page on 404', async () => {
     renderSharePage('revoked-token')
     await waitFor(() => expect(screen.getByTestId('share-expired-page')).toBeInTheDocument())
+    expect(document.title).toBe('Shared board – Visiban')
   })
 
   it('shows the correct heading on the expired page', async () => {
@@ -275,7 +301,8 @@ describe('ShareBoardPage — gated stage and tracks (#2366)', () => {
       expect(Array.from(headers).map((h) => h.textContent)).toEqual(['Doing2, 2 cards', 'Ready1, 1 card'])
       const chips = stage.querySelector('[data-testid="share-track-chips"]')!
       expect(Array.from(chips.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Technical', 'Business'])
-      fireEvent.change(screen.getByLabelText('Column'), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('combobox', { name: /Column/ }))
+      fireEvent.click(screen.getByRole('option', { name: /^Done/ }))
       expect(screen.queryByTestId('share-phone-stage')).toBeNull()
     } finally {
       window.matchMedia = original
@@ -347,17 +374,35 @@ describe('ShareBoardPage on the shared look (#2480)', () => {
     try {
       mockGetPublicBoard.mockResolvedValue(fakeBoard)
       renderSharePage()
-      const select = await screen.findByLabelText('Column')
+      const select = await screen.findByRole('combobox', { name: /Column/ })
       expect(screen.getByTestId('share-phone-board')).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Customer A' })).toHaveTextContent('Fix login bug')
+      // The open phone sheet hides the page behind it from assistive tech, so read the lanes before opening it.
+      fireEvent.click(select)
       expect(screen.getByRole('option', { name: 'Todo (1)' })).toBeInTheDocument()
       expect(screen.getByRole('option', { name: 'Done (0)' })).toBeInTheDocument()
-      expect(screen.getByRole('region', { name: 'Customer A' })).toHaveTextContent('Fix login bug')
-      fireEvent.change(select, { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('option', { name: 'Done (0)' }))
       expect(screen.getByRole('region', { name: 'Customer A' })).toHaveTextContent('No cards here')
     } finally {
       window.matchMedia = original
     }
   })
+  it('on phones keeps the summary and read-only notice on a board with no columns (#3455)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: true, media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockGetPublicBoard.mockResolvedValue({ ...fakeBoard, columns: [], cards: [] })
+      renderSharePage()
+      expect(await screen.findByTestId('share-board-summary')).toHaveTextContent('read-only snapshot')
+      expect(screen.queryByLabelText('Column')).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('a transient failure is retryable, not the revoked message', async () => {
     mockGetPublicBoard.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500 } })).mockResolvedValueOnce(fakeBoard)
     renderSharePage()
@@ -521,7 +566,11 @@ describe('ShareBoardPage — swimlane values on the share (#3224)', () => {
       expect(group).toHaveAttribute('data-testid', 'phone-lane-values')
       expect(screen.getByRole('region', { name: 'Customer A' })).toContainElement(group)
       // The column select does not filter lane-wide values.
-      fireEvent.change(screen.getByLabelText('Column'), { target: { value: '2' } })
+      // The picker is a SelectDropdown button; assert the pick took effect, or this proves nothing.
+      const picker = screen.getByRole('combobox', { name: /Column/ })
+      fireEvent.click(picker)
+      fireEvent.click(screen.getByRole('option', { name: /^Done/ }))
+      expect(screen.getByRole('combobox', { name: /Column/ })).toHaveTextContent(/Done/)
       expect(screen.getByRole('group', { name: 'Swimlane values for Customer A' })).toHaveTextContent('$450,000')
     } finally {
       restore()

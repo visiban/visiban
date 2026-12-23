@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import HelpLink from "../Common/HelpLink";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredMenuPanel from "../Common/AnchoredMenuPanel";
@@ -205,6 +206,7 @@ export default function SavedFiltersDropdown({
                 type="text"
                 value={newName}
                 onChange={(e) => { setNewName(e.target.value); setSaveError(null); }}
+                {...errorFieldProps(saveError, "saved-filter-name-error")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !isImeComposing(e)) { e.preventDefault(); void handleSave(); }
                   // Escape is handled by useEscapeStack at priority 27 (exits save mode)
@@ -215,7 +217,7 @@ export default function SavedFiltersDropdown({
                 className="w-full bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
               />
               {/* Reserve vertical space for error so the panel height is stable */}
-              <p className="text-xs h-4 mt-1">
+              <p id="saved-filter-name-error" role="alert" className="text-xs h-4 mt-1">
                 {saveError && <span className="text-danger">{saveError}</span>}
               </p>
               <div className="flex gap-2 mt-1">

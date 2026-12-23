@@ -835,7 +835,8 @@ class SwimlaneCustomFieldExtensionPointTests(SwimlaneCustomFieldTestBase):
 
     def test_the_signal_does_not_fire_on_an_echo(self):
         """A client echoing the representation it was given is not an edit."""
-        self._patch_value("EMEA")
+        resp = self._patch_value("EMEA")
+        self.assertEqual(resp.status_code, 200)
         received = []
 
         def receiver(sender, **kwargs):
@@ -843,7 +844,8 @@ class SwimlaneCustomFieldExtensionPointTests(SwimlaneCustomFieldTestBase):
 
         swimlane_custom_field_value_changed.connect(receiver)
         try:
-            self._patch_value("EMEA")
+            resp = self._patch_value("EMEA")
+            self.assertEqual(resp.status_code, 200)
         finally:
             swimlane_custom_field_value_changed.disconnect(receiver)
         self.assertEqual(received, [])
@@ -860,7 +862,8 @@ class SwimlaneCustomFieldExtensionPointTests(SwimlaneCustomFieldTestBase):
 
         custom_field_value_changed.connect(receiver)
         try:
-            self._patch_value("EMEA")
+            resp = self._patch_value("EMEA")
+            self.assertEqual(resp.status_code, 200)
         finally:
             custom_field_value_changed.disconnect(receiver)
         self.assertEqual(received, [])
@@ -1339,8 +1342,10 @@ class SwimlaneCustomFieldMultiSelectTypeTests(SwimlaneCustomFieldTestBase):
 
         swimlane_custom_field_value_changed.connect(handler)
         try:
-            self._patch_value(["APAC", "EMEA"])
-            self._patch_value(["EMEA", "APAC"])
+            resp = self._patch_value(["APAC", "EMEA"])
+            self.assertEqual(resp.status_code, 200)
+            resp = self._patch_value(["EMEA", "APAC"])
+            self.assertEqual(resp.status_code, 200)
         finally:
             swimlane_custom_field_value_changed.disconnect(handler)
         self.assertEqual(received, [("", '["EMEA","APAC"]')])
@@ -1359,7 +1364,8 @@ class SwimlaneCustomFieldMultiSelectTypeTests(SwimlaneCustomFieldTestBase):
     def test_the_broadcast_carries_the_string_value_after_commit(self):
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True) as callbacks:
-            self._patch_value(["APAC", "AMER"])
+            resp = self._patch_value(["APAC", "AMER"])
+            self.assertEqual(resp.status_code, 200)
             self.assertEqual(self.broadcast.call_count, 0)
         self.assertTrue(callbacks)
         payload = self.broadcast.call_args[0][2]

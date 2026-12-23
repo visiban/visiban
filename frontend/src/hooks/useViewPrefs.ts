@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 
 export interface ViewPrefs {
   hiddenColumnIds: number[];
@@ -101,15 +101,45 @@ export function useViewPrefs(
     return pruned;
   });
 
-  const setPrefs = useCallback(
-    (updater: ViewPrefs | ((prev: ViewPrefs) => ViewPrefs)) => {
+  // A resize drag sets the width or height on every frame (#3378). Its
+  // localStorage write is deferred and coalesced to the last value, instead of
+  // a synchronous JSON write per frame; any other write saves the latest
+  // state at once, so a toggle never leaves an older drag value behind.
+  const pendingSave = useRef<{ boardId: number; prefs: ViewPrefs; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const flushSave = useCallback(() => {
+    const p = pendingSave.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingSave.current = null;
+    save(p.boardId, p.prefs);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("pagehide", flushSave);
+    return () => {
+      window.removeEventListener("pagehide", flushSave);
+      flushSave();
+    };
+  }, [flushSave]);
+
+  const writePrefs = useCallback(
+    (updater: ViewPrefs | ((prev: ViewPrefs) => ViewPrefs), deferSave: boolean) => {
       setPrefsState((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
-        save(boardId, next);
+        if (deferSave) {
+          if (pendingSave.current) clearTimeout(pendingSave.current.timer);
+          pendingSave.current = { boardId, prefs: next, timer: setTimeout(flushSave, 250) };
+        } else {
+          if (pendingSave.current) { clearTimeout(pendingSave.current.timer); pendingSave.current = null; }
+          save(boardId, next);
+        }
         return next;
       });
     },
-    [boardId],
+    [boardId, flushSave],
+  );
+  const setPrefs = useCallback(
+    (updater: ViewPrefs | ((prev: ViewPrefs) => ViewPrefs)) => writePrefs(updater, false),
+    [writePrefs],
   );
 
   const toggleHiddenColumn = useCallback(
@@ -138,20 +168,20 @@ export function useViewPrefs(
 
   const setColumnWidth = useCallback(
     (columnId: number, width: number) =>
-      setPrefs((prev) => ({
+      writePrefs((prev) => ({
         ...prev,
         columnWidths: { ...prev.columnWidths, [columnId]: Math.max(160, Math.min(600, width)) },
-      })),
-    [setPrefs],
+      }), true),
+    [writePrefs],
   );
 
   const setSwimlaneHeight = useCallback(
     (swimlaneId: number, height: number) =>
-      setPrefs((prev) => ({
+      writePrefs((prev) => ({
         ...prev,
         swimlaneHeights: { ...prev.swimlaneHeights, [swimlaneId]: Math.max(48, Math.min(800, height)) },
-      })),
-    [setPrefs],
+      }), true),
+    [writePrefs],
   );
 
   // Expand all: clear the collapsed list so every column reverts to its default (open) state.

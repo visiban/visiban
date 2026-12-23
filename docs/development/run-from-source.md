@@ -21,7 +21,8 @@ pip install -r requirements.txt
 # what is installed, naming the package and both versions.
 
 cp ../.env.example .env
-# Set DATABASE_URL=sqlite:///db.sqlite3 for local SQLite
+# The example DATABASE_URL names the Compose-only host `db`:
+# set DATABASE_URL=sqlite:///db.sqlite3 for local SQLite
 
 python manage.py migrate
 python manage.py ensure_site_admin   # prints one-time password

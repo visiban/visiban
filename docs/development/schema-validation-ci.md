@@ -58,12 +58,9 @@ only the paths its partition's regex selects (`--include-path-regex`):
 | `boards-groups` | `/api/v1/boards/` and `/api/v1/boards/{id}/...`, plus `/api/v1/groups/...` | 85 |
 | `other` | everything else (auth, admin, notifications, health, share, media), including any new top-level prefix | 55 |
 
-The partitions live in `scripts/fuzz_partitions.py`. Before fuzzing, every shard runs its
-`check` against the schema it is about to fuzz. The check fails the job if a path matches no
-partition or more than one, if a partition selects no operation, or if the job's matrix does
-not list exactly the partitions. The matrix half of that check also runs, with the partition self-test, in the
-`fuzz-baseline-unobserved-selftest` job, which fires on a CI-file-only change that the shard
-jobs skip.
+The partitions live in `scripts/fuzz_partitions.py`. Before fuzzing, every shard runs its `check` against the schema it is about to fuzz. The check fails the job if a path matches no partition or more than one, if a partition selects no operation, or if the job's matrix does not list exactly the partitions.
+
+The matrix half of that check also runs, with the partition self-test, in the `fuzz-baseline-unobserved-selftest` job, which fires on a CI-file-only change that the shard jobs skip.
 
 **Why it matters:** an operation can never go unfuzzed, or be fuzzed twice,
 without a job turning red.
@@ -85,12 +82,9 @@ seed, token, checks, and `backend/schemathesis-baseline.json` are shared, becaus
 and the MR job both `extends:` the same hidden template (`.backend-schema-fuzz-base`).
 It gets a fresh seed each night, printed the same way.
 
-**Watch out:** It is `allow_failure: true` so a
-finding does not turn the shared Nightly pipeline red. A finding is still a real defect: when
-the fuzz itself ran and failed, the job files one tracking issue titled
-`backend-schema-fuzz-deep: nightly schema-fuzz finding`, or comments on it if it is already
-open. That needs a `FUZZ_DEEP_API_TOKEN` (or `KAIZEN_API_TOKEN`) CI variable with `api`
-scope. Without one, the job log shows what would have been filed.
+**Watch out:** It is `allow_failure: true` so a finding does not turn the shared Nightly pipeline red. A finding is still a real defect: when the fuzz itself ran and failed, the job files one tracking issue titled `backend-schema-fuzz-deep: nightly schema-fuzz finding`, or comments on it if it is already open. That needs a `FUZZ_DEEP_API_TOKEN` (or `KAIZEN_API_TOKEN`) CI variable with `api` scope.
+
+Without one, the job log shows what would have been filed.
 
 **Unobserved baseline entries (#1582).** `st run` reports only a count ("Unobserved entries: N").
 Every fuzz job also writes the JSON run report (`schemathesis-report.json`, a job artifact), and
@@ -106,13 +100,9 @@ hold a lone surrogate (U+D800..U+DFFF), so the 500 fixed in #2085 was invisible 
 the codec does not help (hypothesis still excludes surrogates), so `backend/schemathesis_surrogates.py`
 wraps the `requests` transport's JSON serializer, loaded through `schemathesis_hooks.py`.
 
-**How it works:** It runs on the
-way out, so the recorded `Case` keeps its valid body (schemathesis re-validates it after the scenario and
-a surrogate there crashes `st run`), and it acts only on cases sent as JSON: drf-spectacular declares JSON,
-form-urlencoded and multipart on nearly every serializer-bodied operation (only 2 of 80 are
-JSON-only), and a surrogate in a form body would crash the client rather than the server. For
-about one JSON case in ten it replaces the last character of one string value with a lone surrogate,
-which `requests` sends as the ASCII escape `\ud800`.
+**How it works:** It runs on the way out, so the recorded `Case` keeps its valid body (schemathesis re-validates it after the scenario and a surrogate there crashes `st run`), and it acts only on cases sent as JSON: drf-spectacular declares JSON, form-urlencoded and multipart on nearly every serializer-bodied operation (only 2 of 80 are JSON-only), and a surrogate in a form body would crash the client rather than the server.
+
+For about one JSON case in ten it replaces the last character of one string value with a lone surrogate, which `requests` sends as the ASCII escape `\ud800`.
 
 **By the numbers:** Reach on the current schema: 198 operations, 80
 with a request body, 77 declaring JSON, 62 with a string in the JSON body, so roughly 20 injections
@@ -155,16 +145,11 @@ their permission chains), its baseline, the hook, `settings.py`, `schema_hooks.p
 `accounts/serializers.py` (`created_by` nests `BoardUserSerializer`) and `seed_demo_data`. It
 never runs on a schedule; there is no deep variant.
 
-It cannot pass with nothing fuzzed. `st run` exits `0` when its include regex selects no
-operation, so a renamed route prefix or a flag that stopped mounting the app would otherwise
-leave the job green forever. Before the run, the job fails unless the served schema has at least
-one path matching `FUZZ_INCLUDE_PATH_REGEX`; after it, the job fails unless the junit report has
-at least one test case and `schema-fuzz-server.log` shows, for both lens reads
-(`GET /git-lens/connections/{board_id}/` and `GET /git-lens/board/{board_id}/`), at least one
-`2xx` and no `404`. A junit test case alone proves nothing: one is written even when every call
-answered a declared `404`, which is what happens if a renamed route parameter stops matching the
-hook's mapping. `git_lens/tests/test_fuzz_stub.py` also derives the lens paths from the generated
-schema and fails if any of them is missing from the hook's table.
+It cannot pass with nothing fuzzed.
+
+- `st run` exits `0` when its include regex selects no operation, so a renamed route prefix or a flag that stopped mounting the app would otherwise leave the job green forever.
+- Before the run, the job fails unless the served schema has at least one path matching `FUZZ_INCLUDE_PATH_REGEX`; after it, the job fails unless the junit report has at least one test case and `schema-fuzz-server.log` shows, for both lens reads (`GET /git-lens/connections/{board_id}/` and `GET /git-lens/board/{board_id}/`), at least one `2xx` and no `404`.
+- A junit test case alone proves nothing: one is written even when every call answered a declared `404`, which is what happens if a renamed route parameter stops matching the hook's mapping. `git_lens/tests/test_fuzz_stub.py` also derives the lens paths from the generated schema and fails if any of them is missing from the hook's table.
 
 **The fuzz user keeps its token for the whole run (#1607).** The seeded `demo2` account has
 no usable password (social-only). Both password-change routes
@@ -186,13 +171,9 @@ verified-email gate on password reset.
 **Watch out:** A run
 of `401`s in a fuzz job means the token stopped authenticating. It is not an API finding.
 
-**Server output is a job artifact, not job log.** All three fuzz jobs redirect `runserver` output
-(one access line per request, plus `django.request` lines for every 4xx/5xx) to
-`schema-fuzz-server.log`, kept with `when: always`. The deep run makes over 100k requests,
-and with that output in the job log it hit GitLab's 16 MB limit, which cut off schemathesis's
-summary and unobserved-baseline report (#1607). On failure, `after_script` prints the
-`Internal Server Error:` lines and a `401` count from that file. Full tracebacks are in the
-artifact.
+**Server output is a job artifact, not job log.** All three fuzz jobs redirect `runserver` output (one access line per request, plus `django.request` lines for every 4xx/5xx) to `schema-fuzz-server.log`, kept with `when: always`. The deep run makes over 100k requests, and with that output in the job log it hit GitLab's 16 MB limit, which cut off schemathesis's summary and unobserved-baseline report (#1607).
+
+On failure, `after_script` prints the `Internal Server Error:` lines and a `401` count from that file. Full tracebacks are in the artifact.
 
 **Error envelope.** Visiban's DRF `EXCEPTION_HANDLER` (`visiban.exceptions.api_exception_handler`) only adds a JSON `400` for Django's upload-limit errors and delegates to DRF's default for everything else, so authentication,
 permission, lookup, and throttling failures all render as DRF's default `{"detail": "<message>"}`.
@@ -229,13 +210,9 @@ in `DEFAULT_PARSER_CLASSES` ([#2072](https://gitlab.com/visiban/visiban/-/issues
 view that pins `parser_classes` must use those classes, not DRF's, or its oversize bodies go
 back to HTML.
 
-A JSON body holding a lone UTF-16 surrogate (`"\ud800"`, valid JSON that PostgreSQL cannot
-store) is a `400` as well ([#2085](https://gitlab.com/visiban/visiban/-/issues/2085)), from
-`StrictJSONParser` in the same `DEFAULT_PARSER_CLASSES`. For an object body it names the first
-offending top-level field, `{"<field>": ["Surrogate characters are not allowed: U+D800."]}`, the
-message a text field already gave. It answers `{"detail": "JSON parse error - ..."}` instead when
-the surrogate is in a key or in a non-object body, or when that field name is not a short plain
-identifier (a client-chosen name is never echoed unbounded).
+A JSON body holding a lone UTF-16 surrogate (`"\ud800"`, valid JSON that PostgreSQL cannot store) is a `400` as well ([#2085](https://gitlab.com/visiban/visiban/-/issues/2085)), from `StrictJSONParser` in the same `DEFAULT_PARSER_CLASSES`. For an object body it names the first offending top-level field, `{"<field>": ["Surrogate characters are not allowed: U+D800."]}`, the message a text field already gave.
+
+It answers `{"detail": "JSON parse error - ..."}` instead when the surrogate is in a key or in a non-object body, or when that field name is not a short plain identifier (a client-chosen name is never echoed unbounded).
 
 **Yes, but:** Two differences from before: only the
 first offending field is named, and a surrogate in a field the endpoint would have ignored (an
@@ -251,13 +228,9 @@ A request whose `Content-Type` declares a `charset` that Django must not decode 
 `raw-unicode-escape`, `punycode`, `idna` and `undefined`, and any non-text codec such as `hex`,
 `base64` or `rot13`.
 
-**Why it matters:** Django decodes form fields and multipart field and file names with the declared
-charset, and a codec such as `utf-7` turns plain ASCII (`+2AA-`) into a lone surrogate that PostgreSQL
-cannot store; a multipart import with such a charset used to answer `500`. Every other charset
-(ISO-8859-2, Windows-1251, Shift_JIS, GBK, KOI8-R and so on) is accepted as before, and an unknown
-charset name is ignored, as before. The check runs in Django middleware, so it applies to every
-operation Django serves (the `/mcp` mount is outside Django and never sees it); the schema hook
-documents the `400` error envelope on every operation.
+**Why it matters:** Django decodes form fields and multipart field and file names with the declared charset, and a codec such as `utf-7` turns plain ASCII (`+2AA-`) into a lone surrogate that PostgreSQL cannot store; a multipart import with such a charset used to answer `500`.
+
+Every other charset (ISO-8859-2, Windows-1251, Shift_JIS, GBK, KOI8-R and so on) is accepted as before, and an unknown charset name is ignored, as before. The check runs in Django middleware, so it applies to every operation Django serves (the `/mcp` mount is outside Django and never sees it); the schema hook documents the `400` error envelope on every operation.
 
 **Yes, but:** The same codec test does not apply to a
 multipart part's own header: a part whose RFC 2231 `filename*` names a non-text codec (`hex`,
@@ -305,15 +278,9 @@ declared `400` needs no per-operation baseline entry.
 `detail` and no `code`: a token missing a scope, a pending password or username change, a
 session CSRF failure. The declared component stays first and keeps its name.
 
-**Server-layer multipart rejections are filtered, not baselined.** When a request's
-`Content-Type` is `multipart/form-data` but the body is malformed, the ASGI server
-(Twisted, under daphne) answers a bare `400` — no body, no `Content-Type` — before Django or
-DRF runs, so the application cannot shape or document it. Fuzzing sends such bodies at every
-POST, and baselining them one operation at a time made the job's result depend on which
-operation the seed happened to pick. `schemathesis_hooks.py`'s `filter_failure` hook drops
-exactly that shape (status `400`, empty body, no response `Content-Type`, multipart request)
-and nothing else, so an application `400`/`500`, or a bare `400` to a non-multipart body, is
-still reported.
+**Server-layer multipart rejections are filtered, not baselined.** When a request's `Content-Type` is `multipart/form-data` but the body is malformed, the ASGI server (Twisted, under daphne) answers a bare `400` — no body, no `Content-Type` — before Django or DRF runs, so the application cannot shape or document it.
+
+Fuzzing sends such bodies at every POST, and baselining them one operation at a time made the job's result depend on which operation the seed happened to pick. `schemathesis_hooks.py`'s `filter_failure` hook drops exactly that shape (status `400`, empty body, no response `Content-Type`, multipart request) and nothing else, so an application `400`/`500`, or a bare `400` to a non-multipart body, is still reported.
 
 #### A red `backend-schema-fuzz` job is never a flake
 
@@ -338,67 +305,35 @@ failures are auto-retried, by the pipeline-wide `default:` block.)
    git push
    ```
 
-   MR pipelines cannot take pipeline variables, so the trailer is the supported way. The job
-   reads it from the MR head commit message, so it applies only while that commit is the
-   head (if the message holds several `Fuzz-Seed:` lines, the last one wins); push any newer commit to return to a random seed.
-   The trailer pins that seed on all three shards. The shard that owns the failing operation
-   replays its run; the other two run the same seed over their own partitions, which is
-   harmless. Compare the failing shard's log, not the others. Because the trailer is read from the MR
-   head commit, it relies on non-merged-results pipelines, which is the only kind this repo runs
-   today. The value must be a plain
-   non-negative integer (anything else fails the job with an error rather than being
-   ignored), and the job log states whether the seed came from the trailer, the
-   `FUZZ_SEED` variable (which takes precedence), or was random. To replay a deep nightly
-   run, start a pipeline on `main` (**Build → Pipelines → Run pipeline**) with
-   `FUZZ_SEED=<n>`, `FUZZ_MAX_EXAMPLES=100` and `FUZZ_MAX_TIME=2400`. That runs the
-   `backend-schema-fuzz` shards at the deep budget. The deep run is unsharded, so the
-   failing operation is fuzzed by whichever shard's partition matches its path
-   (`python3 scripts/fuzz_partitions.py regex <shard>` prints each regex). Locally, boot the app against `seed_demo_data`
-   and run `st run <url>/api/schema/ --seed <n> ...` with the flags from the job.
+   MR pipelines cannot take pipeline variables, so the trailer is the supported way.
+
+   - The job reads it from the MR head commit message, so it applies only while that commit is the head (if the message holds several `Fuzz-Seed:` lines, the last one wins); push any newer commit to return to a random seed. The trailer pins that seed on all three shards.
+   - The shard that owns the failing operation replays its run; the other two run the same seed over their own partitions, which is harmless. Compare the failing shard's log, not the others.
+   - Because the trailer is read from the MR head commit, it relies on non-merged-results pipelines, which is the only kind this repo runs today.
+   - The value must be a plain non-negative integer (anything else fails the job with an error rather than being ignored), and the job log states whether the seed came from the trailer, the `FUZZ_SEED` variable (which takes precedence), or was random.
+   - To replay a deep nightly run, start a pipeline on `main` (**Build → Pipelines → Run pipeline**) with `FUZZ_SEED=<n>`, `FUZZ_MAX_EXAMPLES=100` and `FUZZ_MAX_TIME=2400`. That runs the `backend-schema-fuzz` shards at the deep budget.
+   - The deep run is unsharded, so the failing operation is fuzzed by whichever shard's partition matches its path (`python3 scripts/fuzz_partitions.py regex <shard>` prints each regex). Locally, boot the app against `seed_demo_data` and run `st run <url>/api/schema/ --seed <n> ...` with the flags from the job.
 
    > **Warning: use a throwaway database.** `schemathesis_hooks.py` writes to the database it is loaded against ([#1570](https://gitlab.com/visiban/visiban/-/issues/1570)): it mints non-expiring, multi-use `MEMBER` join links (named "schemathesis fuzz fixture"), sets a public share token on the demo board, and creates a pool of disposable rows for DELETE operations. Replay against a scratch database, not one you keep.
 
-**Path-parameter seeding.** `backend/schemathesis_hooks.py`, loaded via the job's
-`SCHEMATHESIS_HOOKS` variable, substitutes real ids pulled from `seed_demo_data`'s board for
-`board_pk`/`id`/etc. on nested board-resource routes — otherwise a randomly-generated id
-almost never matches a seeded row, and schemathesis never exercises the operation's real
-200-path logic. [#1125](https://gitlab.com/visiban/visiban/-/issues/1125) extended
-`seed_demo_data` with one Group (owning the demo board), `CustomFieldDefinition`,
-`SavedFilter`, `CardAttachment`, `GroupInviteLink`, and `GroupLabel`, and
-`schemathesis_hooks.py` now maps their path parameters the same way, so these resource
-families are also reachable instead of always 404ing under fuzzing.
-[#1570](https://gitlab.com/visiban/visiban/-/issues/1570) added three more fixtures: the board's non-owner members are group MEMBERs (the fuzz user must belong to the group or every `/groups/{id}/...` route 404s), `schemathesis_hooks.py` mints board and group join tokens and maps the board share token and the seeded attachment's media path, and one card created by the fuzz user carries its own attachment, comment, checklist item, and relation so the authorship-gated deletes can reach their success path.
+**Path-parameter seeding.**
 
-**Enforced (`allow_failure: false`) as of [#1120](https://gitlab.com/visiban/visiban/-/issues/1120).**
-Per #1080's own phased plan, the job ran non-blocking for one release to establish a baseline.
-That baseline's findings were triaged in #1120: version-prefix fuzzing noise and an unhandled
-500 on non-numeric board-scoped path parameters were fixed outright (see the `backend-schema-fuzz`
-job comment in `.gitlab-ci.yml` for the mechanism); admin-only 403s were accepted as documented
-residual scope (only 9 operations sit behind `IsSiteAdmin`, all separately covered by
-`accounts/tests/test_admin_api.py` and friends). Seeding real ids for
-reachability (above) then surfaced the same bug class that #1108 fixed on `CardSerializer`, and
-that #1119 tracked for `Group`/`GroupDetail`, on several more serializers (`Board`, `BoardFull`,
-`BoardUser`, `CurrentUser`; filed as
-[#1123](https://gitlab.com/visiban/visiban/-/issues/1123)). It also surfaced a structural gap:
-most write endpoints' `400` validation-error response was not documented at all (filed as
-[#1124](https://gitlab.com/visiban/visiban/-/issues/1124)).
+- `backend/schemathesis_hooks.py`, loaded via the job's `SCHEMATHESIS_HOOKS` variable, substitutes real ids pulled from `seed_demo_data`'s board for `board_pk`/`id`/etc. on nested board-resource routes — otherwise a randomly-generated id almost never matches a seeded row, and schemathesis never exercises the operation's real 200-path logic.
+- [#1125](https://gitlab.com/visiban/visiban/-/issues/1125) extended `seed_demo_data` with one Group (owning the demo board), `CustomFieldDefinition`, `SavedFilter`, `CardAttachment`, `GroupInviteLink`, and `GroupLabel`, and `schemathesis_hooks.py` now maps their path parameters the same way, so these resource families are also reachable instead of always 404ing under fuzzing.
+- [#1570](https://gitlab.com/visiban/visiban/-/issues/1570) added three more fixtures: the board's non-owner members are group MEMBERs (the fuzz user must belong to the group or every `/groups/{id}/...` route 404s), `schemathesis_hooks.py` mints board and group join tokens and maps the board share token and the seeded attachment's media path, and one card created by the fuzz user carries its own attachment, comment, checklist item, and relation so the authorship-gated deletes can reach their success path.
 
-Neither blocked this flip: both were
-recorded as scoped, justified entries in `backend/schemathesis-baseline.json`
-([schemathesis's baseline mechanism](https://schemathesis.readthedocs.io/) — matched by
-operation + check + failure class, not by the random value generated, so it doesn't need
-touching on every run) alongside #1119's findings. The `400` entries were pruned
-once the generic `400` rule above landed (#1165). #1119 and #1123 closed without their
-entries being pruned; [#1170](https://gitlab.com/visiban/visiban/-/issues/1170) pruned them
-by running the job's exact `st run ... --baseline-update --baseline-prune` invocation twice,
-full-length (600s each, different seeds) against a CI-equivalent Postgres — a short run
-reports valid entries as unobserved, so only entries unobserved by *both* full runs were
-dropped. That took the baseline from 41 entries to 12.
+**Enforced (`allow_failure: false`) as of [#1120](https://gitlab.com/visiban/visiban/-/issues/1120).** Per #1080's own phased plan, the job ran non-blocking for one release to establish a baseline.
 
-An entry carries a `"reason"` field. Schemathesis's baseline format round-trips any key it
-doesn't itself define (see the `extra` dict in `schemathesis/baseline/model.py`), so this is
-a plain documentation field, not something `st run` reads. A new entry's reason should name
-an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't
-match the schema is an `@extend_schema` annotation (see
-[Adding annotations](../api/openapi.md#adding-annotations)). Read the file for the current
-entries; it may be empty.
+That baseline's findings were triaged in #1120: version-prefix fuzzing noise and an unhandled 500 on non-numeric board-scoped path parameters were fixed outright (see the `backend-schema-fuzz` job comment in `.gitlab-ci.yml` for the mechanism); admin-only 403s were accepted as documented residual scope (only 9 operations sit behind `IsSiteAdmin`, all separately covered by `accounts/tests/test_admin_api.py` and friends).
+
+Seeding real ids for reachability (above) then surfaced the same bug class that #1108 fixed on `CardSerializer`, and that #1119 tracked for `Group`/`GroupDetail`, on several more serializers (`Board`, `BoardFull`, `BoardUser`, `CurrentUser`; filed as [#1123](https://gitlab.com/visiban/visiban/-/issues/1123)). It also surfaced a structural gap: most write endpoints' `400` validation-error response was not documented at all (filed as [#1124](https://gitlab.com/visiban/visiban/-/issues/1124)).
+
+Neither blocked this flip: both were recorded as scoped, justified entries in `backend/schemathesis-baseline.json` ([schemathesis's baseline mechanism](https://schemathesis.readthedocs.io/) — matched by operation + check + failure class, not by the random value generated, so it doesn't need touching on every run) alongside #1119's findings.
+
+- The `400` entries were pruned once the generic `400` rule above landed (#1165).
+- #1119 and #1123 closed without their entries being pruned; [#1170](https://gitlab.com/visiban/visiban/-/issues/1170) pruned them by running the job's exact `st run ... --baseline-update --baseline-prune` invocation twice, full-length (600s each, different seeds) against a CI-equivalent Postgres — a short run reports valid entries as unobserved, so only entries unobserved by *both* full runs were dropped.
+- That took the baseline from 41 entries to 12.
+
+An entry carries a `"reason"` field. Schemathesis's baseline format round-trips any key it doesn't itself define (see the `extra` dict in `schemathesis/baseline/model.py`), so this is a plain documentation field, not something `st run` reads.
+
+A new entry's reason should name an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't match the schema is an `@extend_schema` annotation (see [Adding annotations](../api/openapi.md#adding-annotations)). Read the file for the current entries; it may be empty.

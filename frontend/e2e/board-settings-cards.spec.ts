@@ -49,7 +49,7 @@ test.describe('Board settings → Cards (#2891)', () => {
 test.describe('Board settings → Cards at 390px (#2891)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('the phone Section select offers Cards under Board', async ({ page }) => {
+  test('the phone Section picker offers Cards', async ({ page }) => {
     await routeAuth(page)
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
@@ -57,8 +57,8 @@ test.describe('Board settings → Cards at 390px (#2891)', () => {
     await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     const select = dialog.getByRole('combobox', { name: 'Section' })
-    await expect(select.locator('optgroup[label="Board"] option[value="cards"]')).toHaveText('Cards')
-    await select.selectOption('cards')
+    await select.click()
+    await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: 'Cards' }).click()
     await expect(dialog.getByRole('switch', { name: 'Due date' })).toBeVisible()
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(scroll).toBeLessThanOrEqual(0)

@@ -69,7 +69,8 @@ import { childrenCount, useCardChildren } from "./cardChildren";
 import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
-import { formatDateStr, formatDateTimeUser, formatRelativeTime, todayInTimezone } from "../../utils/date";
+import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
+import { fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -422,17 +423,28 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // Per attachment (#2890): a second DELETE of the same file is dropped, but a
   // removal of another file (or Replace file's delete) still goes through.
   const attachDeleteInFlight = useRef(new Set<number>());
-  const checklistDeleteInFlight = useRef(false);
+  // Per checklist item (#3367): a second toggle or delete of the same item is dropped while the
+  // first is in flight, but another item's tick still goes through.
+  const checklistDeleteInFlight = useRef(new Set<number>());
   const commentInFlight = useRef(false);
   const uploadInFlight = useRef(false);
-  const checklistToggleInFlight = useRef(false);
+  const checklistToggleInFlight = useRef(new Set<number>());
   const checklistAddInFlight = useRef(false);
   const labelCreateInFlight = useRef(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dueDateRef = useRef<HTMLInputElement>(null);
-  const dueDateEmptyRef = useRef<HTMLInputElement>(null);
+  // #3363: what the due-date input holds until blur or Enter saves it; null when it shows the card's date.
+  const [dueDraft, setDueDraft] = useState<string | null>(null);
+  // #3364: why the last title, label, assignee, due date or priority save failed; cleared by the next one that lands.
+  const [fieldSaveError, setFieldSaveError] = useState<string | null>(null);
+  // Counts failures so the alert remounts for each one: a repeat of the same message is announced again.
+  const [fieldSaveFailures, setFieldSaveFailures] = useState(0);
   const [checklist, setChecklist] = useState<CardChecklistItem[]>([]);
+  // The newest list for saves that resolve before a re-render (#3367): two overlapping toggles must
+  // each build on the other's result, never on the list their own click saw.
+  const checklistRef = useRef(checklist);
+  checklistRef.current = checklist;
   const [newItemText, setNewItemText] = useState("");
   const [showBulkAdd, setShowBulkAdd] = useState(false);
   const [bulkText, setBulkText] = useState("");
@@ -1147,7 +1159,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // turn a plain focus+blur into a PATCH that writes the old title back.
   const titleBaselineRef = useRef(card.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const { noteSent, titleChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef);
+  const { noteSent, titleChangedElsewhere, dueChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef, { draft: dueDraft, setDraft: setDueDraft });
   // Takes the server's copy after one of this component's own saves and
   // remembers its version as ours, so the reset effect does not read the bump
   // as a remote change (#1773).
@@ -1221,6 +1233,74 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       ownSavesInFlightRef.current -= 1;
     }
   };
+
+  const reportFieldSaveFailure = (what: string, err: unknown) => {
+    setFieldSaveError(`Couldn't save the ${what}. ${fieldSaveFailureReason(err)}`);
+    setFieldSaveFailures((n) => n + 1);
+  };
+  /**
+   * A field save that says why it failed (#3364). `save` has already rolled the value back; without
+   * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
+   */
+  const saveField = (patch: CardPatch, what: string) =>
+    save(patch).then(() => setFieldSaveError(null), (err: unknown) => reportFieldSaveFailure(what, err));
+
+  /**
+   * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button
+   * (or back to the input) is not leaving it, so the held draft is not saved.
+   */
+  const holdingDueDraft = (e: React.FocusEvent) => {
+    const next = e.relatedTarget as HTMLElement | null;
+    return dueChangedElsewhere && !!next && (next === dueDateRef.current || next.dataset.dueDraftAction !== undefined);
+  };
+  /** Leaving a due-date button while the draft is held against their date is leaving the field. */
+  const leaveDueAction = (e: React.FocusEvent) => {
+    const input = dueDateRef.current;
+    if (input && dueChangedElsewhere && !holdingDueDraft(e)) commitDueDate(input);
+  };
+  /** Saves the due-date input's draft (#3363): on blur or Enter, never per keystroke. */
+  const commitDueDate = (input: HTMLInputElement) => {
+    setDueDraft(null);
+    // A half-entered date reads as "" with badInput set: that is not a request to clear the date.
+    if (input.validity?.badInput) return;
+    const next = input.value || null;
+    if (next === (localCard.due_date ?? null)) return;
+    setLocalCard((c) => ({ ...c, due_date: next }));
+    void saveField({ due_date: next }, "due date");
+  };
+  // Leaving without a blur (the sheet closing for a route, card or board switch; the page hidden or
+  // unloaded) saves the picked date: unmount effects do not run on unload, so page hide flushes too.
+  // Only a whole date: a year still being typed ("0002-12-31") is dropped, not saved (#3363).
+  // Nor a draft held against a change elsewhere, which only leaving the field or Enter saves (#3465).
+  const dueDraftFlushRef = useRef<() => void>(() => {});
+  dueDraftFlushRef.current = () => {
+    if (dueChangedElsewhere || dueDraft === null || dueDraft === (localCard.due_date ?? "") || !isPlausibleDateInput(dueDraft)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dueDraftFlushRef.current = () => {};
+    setDueDraft(null);
+    setLocalCard((c) => ({ ...c, due_date: dueDraft }));
+    void saveField({ due_date: dueDraft }, "due date");
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => dueDraftFlushRef.current());
+    return () => { stop(); dueDraftFlushRef.current(); };
+  }, []);
+  // Escape in the focused due-date input puts the saved date back and keeps the sheet open, as in a
+  // custom date field and the title (priority 44, the custom fields' level): closing the sheet on
+  // Escape saved whatever the input held, a partly typed year included (#3363).
+  useEscapeStack(() => {
+    const input = dueDateRef.current;
+    // Escape from Use theirs (#3465) works as from the input (#3361).
+    const onTheirs = (document.activeElement as HTMLElement | null)?.dataset.dueDraftAction === "theirs";
+    if (!input || (document.activeElement !== input && !onTheirs)) return false;
+    // flushSync: the blur that follows must see the saved date, or it saves the draft.
+    flushSync(() => setDueDraft(null));
+    focusEnclosingDialog(input);
+  }, 44);
+  // #3368: the earliest date offered for a card with none is today where the user is, not in UTC
+  // (in the evening west of UTC the UTC date is already tomorrow). A card that has a date keeps no
+  // minimum, so an overdue date is not shown as invalid.
+  const dueDateMin = localCard.due_date ? undefined : todayInTimezone(userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   const saveWeight = async (weight: number) => {
     setWeightLimitRefused(false);
@@ -1408,7 +1488,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       // Restore if user cleared the title entirely
       setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }));
     } else if (trimmed !== titleBaselineRef.current) {
-      await save({ title: trimmed }).catch(() => {});
+      await saveField({ title: trimmed }, "title");
     }
   };
 
@@ -1425,8 +1505,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       const updated = await updateCard(board.id, localCard.id, patch);
       adoptSaved(updated);
       onUpdated(updated);
-    } catch {
+      setFieldSaveError(null);
+    } catch (err) {
       rollback(prev, patch);
+      reportFieldSaveFailure("labels", err);
     } finally {
       ownSavesInFlightRef.current -= 1;
     }
@@ -1668,23 +1750,29 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     }
   };
 
+  /** Applies a change to the newest checklist and reports the new counts to the board (#3367). */
+  const applyChecklistChange = (change: (items: CardChecklistItem[]) => CardChecklistItem[]) => {
+    const newChecklist = change(checklistRef.current);
+    checklistRef.current = newChecklist;
+    setChecklist((prev) => change(prev));
+    const done = newChecklist.filter((i) => i.is_checked).length;
+    onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) });
+  };
+
   const handleToggleChecklistItem = async (item: CardChecklistItem) => {
-    if (checklistToggleInFlight.current) return;
-    checklistToggleInFlight.current = true;
+    if (checklistToggleInFlight.current.has(item.id)) return;
+    checklistToggleInFlight.current.add(item.id);
     setChecklistError(null);
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, { is_checked: !item.is_checked });
-      // Derive the new list from the current closure snapshot of `checklist` rather
-      // than using a stale ±1 delta against localCard.checklist_done. Delta math
-      // accumulates errors when two items are toggled before a re-render occurs.
-      const newChecklist = checklist.map((i) => (i.id === item.id ? updated : i));
-      setChecklist(newChecklist);
-      const done = newChecklist.filter((i) => i.is_checked).length;
-      onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) });
+      // Built on the newest list, not this click's snapshot: a toggle of another item that resolved
+      // meanwhile must survive, and delta math against localCard.checklist_done would drift. Only the
+      // tick is taken from the reply: an assignment of this same item that landed meanwhile stays.
+      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? { ...i, is_checked: updated.is_checked } : i)));
     } catch {
       setChecklistError("Could not update item.");
     } finally {
-      checklistToggleInFlight.current = false;
+      checklistToggleInFlight.current.delete(item.id);
     }
   };
 
@@ -1692,19 +1780,16 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const assignableChecklistMembers = board.members.filter(isAssignableMember).map((m) => m.user);
 
   const handleDeleteChecklistItem = async (itemId: number) => {
-    if (checklistDeleteInFlight.current) return;
-    checklistDeleteInFlight.current = true;
+    if (checklistDeleteInFlight.current.has(itemId)) return;
+    checklistDeleteInFlight.current.add(itemId);
     setChecklistError(null);
     try {
       await deleteChecklistItem(board.id, card.id, itemId);
-      const newChecklist = checklist.filter((i) => i.id !== itemId);
-      setChecklist(newChecklist);
-      const done = newChecklist.filter((i) => i.is_checked).length;
-      onUpdated({ ...liveCardBase(), checklist_total: newChecklist.length, checklist_done: done, ...checklistFaceFields(newChecklist) });
+      applyChecklistChange((items) => items.filter((i) => i.id !== itemId));
     } catch {
       setChecklistError("Could not delete item.");
     } finally {
-      checklistDeleteInFlight.current = false;
+      checklistDeleteInFlight.current.delete(itemId);
     }
   };
 
@@ -1717,16 +1802,21 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     setChecklistError(null);
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, patch);
-      // From the closure snapshot, as handleToggleChecklistItem does.
-      const next = checklist.map((i) => (i.id === item.id ? updated : i));
-      setChecklist(next);
-      onUpdated({ ...liveCardBase(), ...checklistFaceFields(next) });
+      // Built on the newest list, as toggle and delete are (#3367), and only the keys this request
+      // changed are taken from the reply: a tick of this same item that resolved meanwhile must survive.
+      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? {
+        ...i,
+        ...("assignee_id" in patch ? { assignee: updated.assignee } : {}),
+        ...("due_date" in patch ? { due_date: updated.due_date } : {}),
+      } : i)));
+      return true;
     } catch {
       setChecklistError(
         "assignee_id" in patch
           ? "Failed to assign checklist item. Please try again."
           : "Failed to set checklist item due date. Please try again.",
       );
+      return false;
     }
   };
 
@@ -2924,6 +3014,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
         {!keyFactsInBody && keyFactsRow}
         {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
+        {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
+        {fieldSaveError && <p key={fieldSaveFailures} role="alert" data-testid="card-field-save-error" className="px-5 pt-1 text-xs text-danger break-words">{fieldSaveError}</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2972,7 +3064,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
 
         <div className="relative flex-1 overflow-hidden">
-          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
+          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
           {tab === "details" ? (
             <div className="flex flex-col gap-6">
               {keyFactsInBody && keyFactsRow && <div className="-mx-5 -mt-4">{keyFactsRow}</div>}
@@ -3082,7 +3174,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     value={String(localCard.assignee?.id ?? "")}
                     onChange={(v) => {
                       const id = v ? Number(v) : null;
-                      save({ assignee_id: id }).catch(() => {});
+                      void saveField({ assignee_id: id }, "assignee");
                     }}
                     options={[
                       { value: "", label: "Unassigned" },
@@ -3116,36 +3208,48 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                       format (e.g. mm/dd/yyyy on en-US) regardless of user settings.
                       When a date is already set, overlay an invisible native input over a
                       styled display so the user always sees their chosen format. */}
-                  {localCard.due_date ? (() => {
+                  {(() => {
+                    // #3363: one input for both states, saved on blur or Enter. Saving on every change
+                    // sent each partial year (0002, 0020, ...) and swapped the empty input for the filled
+                    // one mid-typing, which took focus away.
+                    const shownDue = dueDraft ?? localCard.due_date ?? "";
+                    const overdue = !!localCard.due_date && isOverdue(activeDueDate(localCard), !!board.columns.find((c) => c.id === localCard.column)?.is_done || !!localCard.archived_at);
                     return (
+                      <>
                       <div className="flex items-center gap-1.5">
                         {/* The transparent input sits over the styled display and receives clicks
                             directly. On Chrome/Firefox the opacity-0 input is enough; on Safari,
                             opacity:0 inputs don't trigger the native calendar, so the container
                             onClick explicitly calls showPicker() / focus() as a fallback. */}
                         <div className={`max-sm:min-h-11 relative flex-1 rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis ${canEditContent ? "cursor-pointer" : "opacity-60"}`}>
-                          <div className={`max-sm:min-h-11 text-sm border rounded-lg px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${isOverdue(activeDueDate(localCard), !!board.columns.find((c) => c.id === localCard.column)?.is_done || !!localCard.archived_at) ? "bg-danger/10 border-danger/40 text-danger-on-tint" : "bg-surface-hover border-line-strong text-fg"}`}>
-                            <span>{formatDateStr(localCard.due_date, userDateFormat)}</span>
-                            <svg className="w-4 h-4 opacity-70 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
+                          <div className={`max-sm:min-h-11 text-sm border rounded-lg px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${overdue ? "bg-danger/10 border-danger/40 text-danger-on-tint" : `bg-surface-hover border-line-strong ${shownDue ? "text-fg" : "text-fg-secondary"}`}`}>
+                            <span>{shownDue ? formatDateStr(shownDue, userDateFormat) : canEditContent ? userDateFormat.toLowerCase() : "No due date"}</span>
+                            <svg className={`w-4 h-4 ${shownDue ? "opacity-70" : "opacity-50"} shrink-0`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
                           </div>
                           <input
                             ref={dueDateRef}
                             type="date"
                             aria-label="Due date"
                             aria-describedby={localCard.planned ? duePlannedHelpId : undefined}
-                            value={localCard.due_date}
+                            value={shownDue}
                             disabled={!canEditContent}
-                            onChange={(e) => {
-                              const v = e.target.value || null;
-                              setLocalCard((c) => ({ ...c, due_date: v }));
-                              save({ due_date: v }).catch(() => {});
+                            min={dueDateMin}
+                            onChange={(e) => setDueDraft(e.target.value)}
+                            onBlur={(e) => { if (!holdingDueDraft(e)) commitDueDate(e.currentTarget); }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                e.currentTarget.blur(); // blur saves
+                              }
                             }}
                             onClick={() => openNativeDatePicker(dueDateRef.current)}
                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
                           />
                         </div>
-                        {canEditContent && <button type="button"
-                          onClick={() => { setLocalCard((c) => ({ ...c, due_date: null })); save({ due_date: null }).catch(() => {}); }}
+                        {canEditContent && localCard.due_date && <button type="button"
+                          data-due-draft-action="clear"
+                          onBlur={leaveDueAction}
+                          onClick={() => { setDueDraft(null); setLocalCard((c) => ({ ...c, due_date: null })); void saveField({ due_date: null }, "due date"); }}
                           className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                           title="Clear due date"
                           aria-label="Clear due date"
@@ -3153,31 +3257,27 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                           ✕
                         </button>}
                       </div>
+                      {/* #3465: mounted empty while a draft is held, so the notice is announced when it fills. */}
+                      {dueDraft !== null && dueDraft !== (localCard.due_date ?? "") && (
+                        <p role="status" className={dueChangedElsewhere ? "mt-1 break-words text-xs text-warning-on-tint" : "sr-only"}>
+                          {dueChangedElsewhere ? `${localCard.due_date ? `Changed elsewhere to "${formatDateStr(localCard.due_date, userDateFormat)}".` : "Cleared elsewhere."} Saving replaces it.` : ""}
+                        </p>
+                      )}
+                      {dueChangedElsewhere && canEditContent && (
+                        <button
+                          type="button"
+                          data-due-draft-action="theirs"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => { flushSync(() => setDueDraft(null)); dueDateRef.current?.focus(); }}
+                          onBlur={leaveDueAction}
+                          className={buttonClasses("quiet")}
+                        >
+                          Use theirs
+                        </button>
+                      )}
+                      </>
                     );
-                  })() : (
-                    <div className={`max-sm:min-h-11 relative rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis ${canEditContent ? "cursor-pointer" : "opacity-60"}`}>
-                      <div className="max-sm:min-h-11 text-sm bg-surface-hover border border-line-strong rounded-lg px-2.5 py-1.5 text-fg-secondary select-none flex items-center justify-between pointer-events-none">
-                        <span>{canEditContent ? userDateFormat.toLowerCase() : "No due date"}</span>
-                        <svg className="w-4 h-4 opacity-50 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
-                      </div>
-                      <input
-                        ref={dueDateEmptyRef}
-                        type="date"
-                        aria-label="Due date"
-                        aria-describedby={localCard.planned ? duePlannedHelpId : undefined}
-                        value=""
-                        disabled={!canEditContent}
-                        min={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => {
-                          const v = e.target.value || null;
-                          setLocalCard((c) => ({ ...c, due_date: v }));
-                          save({ due_date: v }).catch(() => {});
-                        }}
-                        onClick={() => openNativeDatePicker(dueDateEmptyRef.current)}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
-                      />
-                    </div>
-                  )}
+                  })()}
                   {localCard.planned && (
                     // #2549: a planned child's date is stored but inactive; say why it is not in Due soon.
                     <p id={duePlannedHelpId} data-testid="due-planned-help" className="mt-1 text-xs text-fg-tertiary">
@@ -3275,7 +3375,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                       disabled={!canEditContent}
                       aria-pressed={localCard.priority === opt.value}
                       aria-describedby={readOnlyDescribedBy}
-                      onClick={() => { setLocalCard((c) => ({ ...c, priority: opt.value })); save({ priority: opt.value }).catch(() => {}); }}
+                      onClick={() => { setLocalCard((c) => ({ ...c, priority: opt.value })); void saveField({ priority: opt.value }, "priority"); }}
                       className={`max-sm:min-h-11 text-xs px-3 py-1 rounded-full border font-medium transition disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         localCard.priority === opt.value
                           ? "border-transparent shadow-sm"
@@ -3635,7 +3735,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                         <p className="text-xs text-fg-tertiary px-1 py-0.5">{checklistDoneCount} completed hidden</p>
                       )}
                       {checklist.filter((item) => !(hideCompleted && item.is_checked)).map((item) => (
-                        <div key={item.id} className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover transition-colors motion-reduce:transition-none">
+                        <div key={item.id} className="flex items-center gap-2 has-[[data-date-notice]]:flex-wrap group px-1 py-0.5 rounded hover:bg-surface-hover transition-colors motion-reduce:transition-none">
                           {/* The <label> is the 44px touch target for the 14px checkbox at max-sm (#2377); it shrink-wraps the box on desktop. */}
                           <label className="inline-flex items-center justify-center max-sm:min-h-11 max-sm:min-w-11 shrink-0">
                           <input
@@ -3661,7 +3761,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                             className={`w-3.5 h-3.5 rounded accent-primary shrink-0 ${canComment && canModifyChecklistItem(item) ? "cursor-pointer" : "cursor-default"}`}
                           />
                           </label>
-                          <span className={`text-sm flex-1 ${item.is_checked ? "line-through text-fg-muted group-hover:text-fg-secondary" : "text-fg-secondary"}`}>
+                          <span className={`text-sm flex-1 min-w-0 break-words ${item.is_checked ? "line-through text-fg-muted group-hover:text-fg-secondary" : "text-fg-secondary"}`}>
                             {item.text}
                           </span>
                           <ChecklistItemControls
@@ -3669,7 +3769,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                             members={assignableChecklistMembers}
                             canEdit={canComment && canModifyChecklistItem(item)}
                             today={checklistToday(userTimezone)}
-                            onSave={(patch) => void handleChecklistItemFields(item, patch)}
+                            onSave={(patch) => handleChecklistItemFields(item, patch)}
                           />
                           {canComment && canModifyChecklistItem(item) && (
                             <button type="button"

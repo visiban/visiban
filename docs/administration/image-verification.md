@@ -43,7 +43,9 @@ cosign verify ghcr.io/visiban/visiban/backend:v1.2.0 \
 ```
 
 `--certificate-identity` with that exact URL also works on `cosign verify-attestation` and on
-the chart. A release that was signed later by the backfill job needs a wider identity, which
+the chart.
+
+A release that was signed later by the backfill job needs a wider identity, which
 the exact form never matches. It is described in [Older releases](#older-releases). Use that
 wider identity only for those versions, and on the GitLab registry for a release whose
 signatures were re-attached (below).
@@ -109,7 +111,9 @@ cosign verify ghcr.io/visiban/charts/visiban:<chart-version> \
 `<chart-version>` is the chart's own `version:` (for example `0.7.0`), not the Visiban
 release version. `helm show chart oci://ghcr.io/visiban/charts/visiban` prints both for the newest
 stable chart. Add `--devel` to include pre-releases, or `--version <chart-version>` to check
-one chart. The chart is only ever signed from a release tag pipeline, so its identity has no `heads/main`
+one chart.
+
+The chart is only ever signed from a release tag pipeline, so its identity has no `heads/main`
 alternative. A chart release is not published until both of that release's images have been
 signed and attested.
 
@@ -123,7 +127,11 @@ Maintainers can bring a published release up to the same bar without re-cutting 
 
 In the other direction, the tag pipeline's attest jobs skip a digest **only** if it already carries a signature or SBOM from a release tag pipeline. A backfill (`main`) signature does not satisfy them, so the tag job signs anyway. On GHCR, every release cut after this feature shipped therefore verifies with the tag-only `IDENTITY`, even if the backfill job touched those digests first.
 
-**Exception: a GitLab registry release whose signatures were re-attached.** The GitLab registry's cleanup keep-regex protects signature and attestation tags, so tag-pipeline signatures are not swept. If they are deleted anyway (for example by hand) and the backfill job re-attaches them, the new copies on `registry.gitlab.com/visiban/visiban` carry the `@refs/heads/main` identity. The tag-only `IDENTITY` and the exact-release form then **fail** for that release on that registry; use the backfill regexp below. The same release on GHCR still verifies with the tag-only identity, because GHCR never sweeps.
+**Exception: a GitLab registry release whose signatures were re-attached.** The GitLab registry's cleanup keep-regex protects signature and attestation tags, so tag-pipeline signatures are not swept.
+
+If they are deleted anyway (for example by hand) and the backfill job re-attaches them, the new copies on `registry.gitlab.com/visiban/visiban` carry the `@refs/heads/main` identity. The tag-only `IDENTITY` and the exact-release form then **fail** for that release on that registry; use the backfill regexp below.
+
+The same release on GHCR still verifies with the tag-only identity, because GHCR never sweeps.
 
 A backfilled release's certificate identity ends in `@refs/heads/main` rather than
 `@refs/tags/v…`, because a released tag cannot be re-run without moving it. The tag-only
@@ -134,7 +142,11 @@ A backfilled release's certificate identity ends in `@refs/heads/main` rather th
 IDENTITY='^https://gitlab\.com/visiban/visiban//\.gitlab-ci\.yml@refs/(tags/v[0-9][^/]*|heads/main)$'
 ```
 
-**Watch out:** backfill is **trust-on-first-use**. The job signs whatever the tag points at when it runs, not what the original release pipeline pushed, so a backfilled signature proves only that Visiban's pipeline vouched for those bytes at backfill time. Only Maintainers should run the job, and only after comparing the tag's current digests with the original release pipeline's log. `scripts/attest-image-sbom.sh --dry-run` prints the digests read-only. The wider regexp also accepts any later backfill run on `main`; accepting it for every release would widen your trust for no benefit, so it is not the default.
+**Watch out:** backfill is **trust-on-first-use**. The job signs whatever the tag points at when it runs, not what the original release pipeline pushed, so a backfilled signature proves only that Visiban's pipeline vouched for those bytes at backfill time.
+
+Only Maintainers should run the job, and only after comparing the tag's current digests with the original release pipeline's log. `scripts/attest-image-sbom.sh --dry-run` prints the digests read-only.
+
+The wider regexp also accepts any later backfill run on `main`; accepting it for every release would widen your trust for no benefit, so it is not the default.
 
 Charts published at or before `v1.2.0-alpha.2` are unsigned (#1284). See
 [Known CI failures](../maintainers/known-ci-failures.md) if verification fails for a version

@@ -54,8 +54,12 @@ On the other actions a token needs the `read` scope for `GET` and `write` for `P
 | `POST {id}/disable/` | | Turn off; `disabled_reason` becomes `manual`. Idempotent. No notice is sent. |
 | `POST {id}/reenable/` | yes | Body `{"resume_from": "cursor" \| "latest"}`, default `cursor`. |
 | `POST {id}/rotate/` | yes | New signing secret, returned once. Throttle scope `webhook_config`. |
-| `POST {id}/end-overlap/` | yes | Stop signing with the previous secret now, without a new one. Idempotent. *(since 1.3, #2118)* |
+| `POST {id}/end-overlap/` | yes | Stop signing with the previous secret now, without a new one. *(since 1.3)* |
 | `POST {id}/test/` | yes | Send a `webhook.test` event now. Throttle scope `webhook_test` (10/hour per user). |
+
+**Yes, but:**
+
+- **`POST {id}/end-overlap/`:** It is idempotent.
 
 `PUT` is not supported.
 
@@ -112,14 +116,24 @@ On the other actions a token needs the `read` scope for `GET` and `write` for `P
 
 | Field | Meaning |
 |---|---|
-| `url_display` | `host/…/last4`: the host and the URL's last four characters (just the host when there is no path). The rest is never returned after creation: for many services the path or query is the credential. |
+| `url_display` | `host/…/last4`: the host and the URL's last four characters. |
 | `event_types` | Empty list = every subscribable type, including types added in later versions. |
 | `disabled_reason` | `null` while enabled; otherwise `manual`, `failures`, `cursor_expired`, `creator_lost_access` or `secret_unavailable`. |
-| `last_delivered_event_id` | The change-feed id the webhook has delivered (or skipped by type) up to, as a position on the webhook's own feed: the events `GET /boards/{id}/events/` shows a viewer, excluding per-user events. Events no webhook receives (per-user and admin-only events) never move it, although delivery passes over them. Where every event up to this point was later removed by retention pruning, it can be lower than the last delivered id, never higher. |
-| `last_error_code` | `""`, or `connection_failed`, `tls_error`, `timeout` or `http_error`. Never the receiver's response or an exception message. |
+| `last_delivered_event_id` | The change-feed id the webhook has delivered (or skipped by type) up to. |
+| `last_error_code` | `""`, or `connection_failed`, `tls_error`, `timeout` or `http_error`. |
 | `last_status_code` | The HTTP status of the last attempt, or `null` when no response was received. |
-| `configured_by` | The owner: the account whose board-admin standing keeps the webhook delivering. Set on create, URL change, rotate and re-enable. `null` once that account is deleted, and the webhook then turns off. |
-| `created_by`, `configured_by` → `is_site_admin` | `true` when that account is a site admin. *(1.3+, #2068)* Only on these two objects in webhook responses; the user objects elsewhere in the API do not carry it. |
+| `configured_by` | The owner: the account whose board-admin standing keeps the webhook delivering. |
+| `created_by`, `configured_by` → `is_site_admin` | `true` when that account is a site admin. *(1.3+)* |
+
+**Yes, but:**
+
+- **`url_display`:** It is just the host when there is no path. The rest is never returned after creation: for many services the path or query is the credential.
+- **`last_delivered_event_id`, position:** It is a position on the webhook's own feed: the events `GET /boards/{id}/events/` shows a viewer, excluding per-user events.
+- **`last_delivered_event_id`, skipped events:** Events no webhook receives (per-user and admin-only events) never move it, although delivery passes over them.
+- **`last_delivered_event_id`, pruning:** Where every event up to this point was later removed by retention pruning, it can be lower than the last delivered id, never higher.
+- **`last_error_code`:** Never the receiver's response or an exception message.
+- **`configured_by`:** Set on create, URL change, rotate and re-enable. `null` once that account is deleted, and the webhook then turns off.
+- **`is_site_admin`:** It is only on these two objects in webhook responses; the user objects elsewhere in the API do not carry it.
 
 ### `POST /` — create
 
@@ -137,14 +151,21 @@ The `201` response is the subscription object plus `url` and `secret`, with `Cac
 
 Send only the keys you change. Changing `url` validates it again, makes the caller the owner (`configured_by`), and leaves the secret unchanged.
 
+*(1.3+)* A `PATCH` that includes `url`, even with the current value, also resets `consecutive_failures`, `failing_since`, the retry delay (`next_attempt_at`) and `last_error_code`, so the next run sends to the new URL without waiting. `last_status_code` and `last_attempt_at` still describe the last attempt made. A webhook that is turned off stays off (use `reenable`). A delivery already in flight to the old URL is not counted against the new one.
+
 ### `POST {id}/reenable/`
 
 Resets the failure state and makes the caller the owner. On a webhook that is already on it does the same (and ignores `resume_from`).
 
 | `resume_from` | Result |
 |---|---|
-| `cursor` (default) | Delivers what was missed since the webhook stopped. `409 {"code": "cursor_expired"}` if an event after `last_delivered_event_id` that this webhook would have been sent was pruned from the feed, including when every missed event was pruned and nothing newer exists. A pruned event of a type outside its current `event_types`, or one no webhook receives (per-user and admin-only events), does not count. |
+| `cursor` (default) | Delivers what was missed since the webhook stopped. |
 | `latest` | Skips to new events: delivery resumes after the board's newest event id or its highest pruned id, whichever is greater, and `last_delivered_event_id` becomes the newest such position a webhook can receive (as on create). |
+
+**Yes, but:**
+
+- **`cursor`, `409`:** `409 {"code": "cursor_expired"}` if an event after `last_delivered_event_id` that this webhook would have been sent was pruned from the feed, including when every missed event was pruned and nothing newer exists.
+- **`cursor`, what does not count:** A pruned event of a type outside its current `event_types`, or one no webhook receives (per-user and admin-only events).
 
 `409 {"code": "secret_unavailable"}` when the stored URL or secret can no longer be decrypted (the instance encryption key changed). Delete the webhook and create a new one.
 
@@ -153,7 +174,7 @@ Resets the failure state and makes the caller the owner. On a webhook that is al
 | Account | Needs | Refusals |
 |---|---|---|
 | Has a password | `"current_password"` in the body | `400 password_required`, `400 password_incorrect`; wrong passwords count against the same failed-attempt lockout as sign-in (`429`) |
-| Signs in only through an identity provider | A sign-in with that provider in this session within allauth's reauthentication window | `403 recent_login_required`: run a [provider re-authentication](authentication.md#connected-accounts-reauth) (or sign in again with the provider), then retry the request |
+| Signs in only through an identity provider | A sign-in with that provider in this session within allauth's reauthentication window | `403 recent_login_required`: run a [provider re-authentication](auth-connected-accounts.md#connected-accounts-reauth) (or sign in again with the provider), then retry the request |
 
 The password is never echoed back or logged.
 
@@ -163,7 +184,7 @@ Returns the subscription object plus a new `secret`, with `Cache-Control: no-sto
 
 | Field | Type | Notes |
 |---|---|---|
-| `overlap_seconds` | integer, optional | How long the old secret keeps signing beside the new one: `0` to `604800` (seven days). Default `0`. |
+| `overlap_seconds` | integer, optional | How long the old secret keeps signing beside the new one: `0` to `604800` (seven days), default `0`. |
 
 **With `overlap_seconds` above 0**, every delivery lists two signatures until `previous_secret_expires_at`, so a receiver holding either secret keeps working while you update it (see [Rotating without downtime](#rotating-without-downtime)). Once the time has passed the old secret never signs again and `previous_secret_expires_at` reads `null`. Its stored copy is then deleted by the next dispatcher run, by the next request a board admin makes to this board's webhook endpoints (`status` included), or by the daily `sweep_webhook_secrets` [scheduled job](../administration/scheduled-jobs.md) (since 1.3, #2119).
 
@@ -171,12 +192,14 @@ Returns the subscription object plus a new `secret`, with `Cache-Control: no-sto
 
 Only one previous secret is kept: rotating during an overlap replaces it with the secret being retired and starts a new window.
 
-**With `0`, or an empty body**, the old secret stops signing immediately and any open overlap ends: a dispatcher run that started before the rotation stops before its next delivery. A delivery already in flight may still be signed with the old secret, and it is retried with the new one if your receiver rejects it.
+**With `0`, or an empty body**, the old secret stops signing immediately and any open overlap ends: a dispatcher run that started before the rotation stops before its next delivery. A delivery already in flight may still be signed with the old secret, and it is retried with the new one if your receiver rejects it. *(1.3+)* That rejection does not count as a failure or start a retry delay (the same holds for any delivery in flight across a `url` change or `reenable`).
 
 If the current secret cannot be decrypted (or is empty), the rotation still succeeds, no overlap opens and `previous_secret_expires_at` is `null`.
 
 !!! warning "If the secret leaked, use `overlap_seconds: 0` and replace it on your receiver"
-    Visiban cannot revoke trust in a secret. Whoever holds a leaked secret can forge requests your receiver accepts until **your receiver** stops accepting that secret, whatever Visiban sends. `overlap_seconds: 0` only stops Visiban's own signatures with it. An overlap keeps those signatures going, so never use one to rotate away from a compromised secret.
+    Visiban cannot revoke trust in a secret. Whoever holds a leaked secret can forge requests your receiver accepts until **your receiver** stops accepting that secret, whatever Visiban sends.
+
+    `overlap_seconds: 0` only stops Visiban's own signatures with it. An overlap keeps those signatures going, so never use one to rotate away from a compromised secret.
 
 A value out of range, or of the wrong type, is a `400` field error keyed `overlap_seconds`.
 
@@ -184,7 +207,9 @@ Changing a webhook's `url` also ends any open overlap: the new host never held t
 
 ### `POST {id}/end-overlap/`
 
-*Since 1.3 (#2118).* Ends an open rotation overlap early, **without issuing a new secret**: once your receiver has the new secret, there is no need to wait for `previous_secret_expires_at`. No body. Returns the subscription object (`200`), with `previous_secret_expires_at: null` and no `secret`.
+*Since 1.3.* Ends an open rotation overlap early, **without issuing a new secret**: once your receiver has the new secret, there is no need to wait for `previous_secret_expires_at`.
+
+No body. Returns the subscription object (`200`), with `previous_secret_expires_at: null` and no `secret`.
 
 **How it works:** After it, every delivery carries one signature, from the current secret, which is unchanged: your receiver keeps the secret it has.
 
@@ -216,10 +241,20 @@ The refusals below carry the machine-error shape `{"detail": "...", "code": "...
 
 | `code` | When |
 |---|---|
-| `invalid_url` | The address text is unusable, with a `reason`: `creds` (it contains a user name or password), `http` (`http://` while the operator allowlist is empty, so it can never be allowed), or `format` (anything else: not `https://`/`http://`, a bad port, whitespace, longer than 2048 characters). Each is decided from the text alone, without a DNS lookup. |
-| `url_not_allowed` | The destination is not allowed: the host does not resolve (or not within the connect timeout), any of its addresses is private, local or reserved and not in `WEBHOOK_ALLOWED_PRIVATE_TARGETS`, `http` or a port below 1024 other than 443 to a destination that is not allowlisted. One code, one message ("Visiban can't send to this address. If it should be allowed, ask your Visiban operator.") and one response time for all of these: every such refusal is held until the DNS deadline (`WEBHOOK_REFUSAL_FLOOR_SECONDS`, default `WEBHOOK_CONNECT_TIMEOUT_SECONDS`), so neither the body nor the timing says which rule matched. It never names a resolved address. |
+| `invalid_url` | The address text is unusable, with a `reason`. |
+| `url_not_allowed` | The destination is not allowed. |
 | `invalid_event_types` | Not a list of distinct strings from `subscribable_event_types`. |
 | `limit_reached` | The per-board (10), per-user (25) or per-server (1000) cap. |
+
+**Yes, but:**
+
+- **`invalid_url`, `creds`:** The text contains a user name or password.
+- **`invalid_url`, `http`:** `http://` while the operator allowlist is empty, so it can never be allowed.
+- **`invalid_url`, `format`:** Anything else: not `https://`/`http://`, a bad port, whitespace, longer than 2048 characters.
+- **`invalid_url`, no lookup:** Each is decided from the text alone, without a DNS lookup.
+- **`url_not_allowed`, causes:** The host does not resolve (or not within the connect timeout), any of its addresses is private, local or reserved and not in `WEBHOOK_ALLOWED_PRIVATE_TARGETS`, or `http` or a port below 1024 other than 443 to a destination that is not allowlisted.
+- **`url_not_allowed`, one answer:** All of these give one code, one message ("Visiban can't send to this address. If it should be allowed, ask your Visiban operator.") and one response time. It never names a resolved address.
+- **`url_not_allowed`, timing:** Every such refusal is held until the DNS deadline (`WEBHOOK_REFUSAL_FLOOR_SECONDS`, default `WEBHOOK_CONNECT_TIMEOUT_SECONDS`), so neither the body nor the timing says which rule matched.
 
 ## Deliveries
 
@@ -244,11 +279,17 @@ The body is one row of the [change feed](events.md), exactly as `GET /boards/{id
 
 | Header | Meaning |
 |---|---|
-| `X-Visiban-Event` | The event type. Ignore types you do not recognize: new ones are added in minor releases. |
-| `X-Visiban-Event-Id` | The change-feed id. **Your idempotency key**: delivery is at-least-once, so the same id can arrive twice. `0` is the test event. |
+| `X-Visiban-Event` | The event type. |
+| `X-Visiban-Event-Id` | The change-feed id. **Your idempotency key**. |
 | `X-Visiban-Board-Id`, `X-Visiban-Subscription-Id` | Which board and which webhook. |
 | `X-Visiban-Timestamp` | Unix seconds when this request was signed. |
-| `X-Visiban-Signature` | One or more comma-separated signatures, each `v1=` + hex HMAC-SHA256 of `"{timestamp}.{raw body}"`. One value with the webhook's secret; during a [rotation overlap](#rotating-without-downtime), two: `v1=<new>,v1=<old>`. |
+| `X-Visiban-Signature` | One or more comma-separated signatures, each `v1=` + hex HMAC-SHA256 of `"{timestamp}.{raw body}"`. |
+
+**Yes, but:**
+
+- **`X-Visiban-Event`:** Ignore types you do not recognize: new ones are added in minor releases.
+- **`X-Visiban-Event-Id`:** Delivery is at-least-once, so the same id can arrive twice. `0` is the test event.
+- **`X-Visiban-Signature`:** One value with the webhook's secret; during a [rotation overlap](#rotating-without-downtime), two: `v1=<new>,v1=<old>`.
 
 ### Response
 
@@ -351,7 +392,9 @@ X-Visiban-Signature: v1=<signature with the new secret>,v1=<signature with the o
 Your receiver holds **one** secret and needs no second setting: it accepts the request when any listed value matches. So the order of work is: rotate with an overlap, put the new secret in your receiver, and let the window end, or end it yourself with [`POST {id}/end-overlap/`](#post-idend-overlap) once the receiver has the new secret. Outside a window the header is a single value, byte-for-byte what it has always been.
 
 !!! warning "A verifier that compares the whole header rejects every delivery during an overlap"
-    Comparing `X-Visiban-Signature` as one string fails on `v1=a,v1=b`, **whichever secret the receiver holds**. Every snippet and client published before overlaps were added does that, and an un-upgraded receiver fails closed. No stable release carried those verifiers, which is why the format could change at all, but if you built a receiver against a development build or an earlier copy of these snippets, update it (or the client package) to the check above before you use an overlap. A rotation with `overlap_seconds: 0` never sends two values.
+    Comparing `X-Visiban-Signature` as one string fails on `v1=a,v1=b`, **whichever secret the receiver holds**. Every snippet and client published before overlaps were added does that, and an un-upgraded receiver fails closed.
+
+    No stable release carried those verifiers, which is why the format could change at all, but if you built a receiver against a development build or an earlier copy of these snippets, update it (or the client package) to the check above before you use an overlap. A rotation with `overlap_seconds: 0` never sends two values.
 
 The header is not itself signed, so anything on the path could append a value. That is harmless: an appended value still has to match the HMAC of the timestamp and body under your secret.
 

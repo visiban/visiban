@@ -270,7 +270,8 @@ class ColumnApiTests(_Fixture):
                 self.assertEqual(self.patch_col(self.admin, {"staleness_threshold_days": value}).status_code, 200)
 
     def test_read_only_fields_ignore_writes(self):
-        self.patch_col(self.admin, {"effective_staleness_threshold_days": 99, "staleness_source": "column"})
+        res = self.patch_col(self.admin, {"effective_staleness_threshold_days": 99, "staleness_source": "column"})
+        self.assertEqual(res.status_code, 200)
         self.col.refresh_from_db()
         self.assertIsNone(self.col.staleness_threshold_days)
 

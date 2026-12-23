@@ -30,6 +30,8 @@ type StateName =
   | 'command palette'
   | 'filter bar expanded'
   | 'settings page'
+  | 'notifications panel'
+  | 'movement history view'
   | 'member management modal'
   | 'column settings'
   | 'column settings, edited'
@@ -145,6 +147,13 @@ async function mockCardEndpoints(page: Page): Promise<void> {
   await page.route(`${base}/relations/`, json([]))
   await page.route(`${base}/blocks/`, json([]))
 }
+
+const HISTORY_ROWS = [1, 2].map((id) => ({
+  id, card_uid: 'card-uid-1', card_title: CARD.title, movement_type: 'move',
+  from_column: 1, from_column_name: 'Waiting on the customer to sign', from_column_uid: 'c1', to_column: 2, to_column_name: 'Ready for implementation review', to_column_uid: 'c2',
+  from_swimlane: 1, from_swimlane_name: 'Northwind Traders renewal', from_swimlane_uid: 's1', to_swimlane: 1, to_swimlane_name: 'Northwind Traders renewal', to_swimlane_uid: 's1',
+  moved_by: USER, moved_at: '2026-01-02T15:30:00Z', notes: 'Signed by legal',
+}))
 
 async function openBoard(page: Page): Promise<void> {
   await routeAuth(page)
@@ -422,6 +431,28 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await page.keyboard.press('f')
     await expect(page.getByRole('button', { name: '+ Filter' })).toBeVisible()
     await scan(page, 'filter bar expanded')
+  })
+
+  test('notifications panel', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page)
+    await page.route('**/api/v1/notifications/', (route) => route.fulfill({ json: [
+      { id: 1, verb: 'commented', actor: USER, card_id: CARD.id, card_title: CARD.title, board_id: BOARD_FULL.id, read: false, created_at: '2026-01-02T00:00:00Z' },
+    ] }))
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByRole('button', { name: /^Notifications/ }).click()
+    await expect(page.getByText(CARD.title).last()).toBeVisible()
+    await scan(page, 'notifications panel')
+  })
+
+  test('movement history view', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page)
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/movements/**`, (route) => route.fulfill({ json: { count: 2, offset: 0, page_size: 50, results: HISTORY_ROWS } }))
+    await page.goto(`/boards/${BOARD_FULL.id}?view=history`)
+    await page.getByTestId('history-row').first().click()
+    await expect(page.getByRole('button', { name: 'Close panel' })).toBeVisible()
+    await scan(page, 'movement history view')
   })
 
   test('settings page', async ({ page }) => {

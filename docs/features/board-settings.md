@@ -11,14 +11,16 @@ Open **Board settings** from **Board actions ⋮** in the board header (or press
 | Group | Sections |
 |---|---|
 | Board | Display, Cards, Rules & limits |
-| Fields | Card fields, Field sets, Swimlane fields, [Swimlane values](computed-values.md) |
+| Fields | Card fields, Field sets, Swimlane fields, [Swimlane values](computed-values.md), Summary widgets |
 | Access | Members, Sharing (admins) |
 | Integrations | Webhooks (admins), Issue lens (admins, when enabled) |
 | Data | Export, Danger zone (admins) |
 
-Use the Up and Down arrow keys to move through the sidebar and Enter to open a section; Tab then moves into the section's panel. On a phone the sidebar is a **Section** menu above the panel.
+Use the Up and Down arrow keys to move through the sidebar and Enter to open a section; Tab then moves into the section's panel. On a phone the sidebar is a **Section** menu above the panel, with the sections listed under the same group headings.
 
-**Find a setting.** Type in the box at the top (for example `export`, `WIP` or `stale`). Matching settings are listed under it; press Enter or click one to open its section and highlight the control. If nothing matches, the box says so. Escape clears the search.
+**Find a setting.** Type in the box at the top (for example `export`, `WIP` or `stale`). Matching settings are listed under it; press Enter or click one to open its section and highlight the control.
+
+If nothing matches, the box says so. Escape clears the search.
 
 **Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, dimensions) on or off for the whole board; see [Card sections](board.md#card-sections).
 
@@ -30,37 +32,65 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-**Board settings → Rules & limits → Stale card threshold** holds the board default and one row per column. A card is stale once it has been in its column longer than the column's threshold. The clock counts from when a card enters a column, or from its release for a card released from planned if that is later; moving between swimlanes does not restart it. A blocked card that is [waiting until a date](blocked-cards.md#waiting-until) is not stale before that date.
+**Board settings → Rules & limits → Stale card threshold** holds the board default and one row per column. A card is stale once it has been in its column longer than the column's threshold.
 
-Each column row is tagged with where its number comes from (**Board default**, **Custom**, **Never**, or **Done column**) with a sentence such as "Stale after 14 days". **Stale now** counts the cards that are stale with the numbers on screen; while you edit a column it also says what was counted before ("was 1 at 14 days"). **Card aging** beside the board default shows where the card tint starts. On a phone each column is its own card with its days field, a **Never** checkbox and a status line. Members who cannot edit see the same tags, sentences and counts.
+- The clock counts from when a card enters a column, or from its release for a card released from planned if that is later; moving between swimlanes does not restart it.
+- A blocked card that is [waiting until a date](blocked-cards.md#waiting-until) is not stale before that date.
 
-**Always show column rules on this board** <span class="vb-version" title="Added in 1.3">1.3+</span> sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker. Board admins always see them. Members, collaborators and viewers see them only when they turn on **View → Show column rules** (saved on their account; local to the tab in the public demo), except that an entry-requirement marker with unmet cards always shows. With this box checked, everyone sees the rules on this board and the View switch shows on and can't be changed. What decides this: this board's lock if set, otherwise each person's own switch.
+Each column row is tagged with where its number comes from (**Board default**, **Custom**, **Never**, or **Done column**) with a sentence such as "Stale after 14 days".
 
-Every column header also shows its stale count to everyone, in amber, while the column holds a stale card: "1 stale card", "3 stale cards", or "3 stale cards, 1 shown" while your filters hide some (a done column never shows one). Select it to show that column's stale cards at once; a **Stale in Review** chip appears in the toolbar, and its × or Escape clears it. On a collapsed column the count takes the strip's one status glyph only when no WIP or entry glyph needs it, and is always part of the strip's accessible name.
+- **Stale now** counts the cards that are stale with the numbers on screen; while you edit a column it also says what was counted before ("was 1 at 14 days").
+- **Card aging** beside the board default shows where the card tint starts.
+- On a phone each column is its own card with its days field, a **Never** checkbox and a status line.
+- Members who cannot edit see the same tags, sentences and counts.
+
+**Always show column rules on this board** <span class="vb-version" title="Added in 1.3">1.3+</span> sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker.
+
+- Board admins always see them.
+- Members, collaborators and viewers see them only when they turn on **View → Show column rules** (saved on their account; local to the tab in the public demo), except that an entry-requirement marker with unmet cards always shows.
+- With this box checked, everyone sees the rules on this board and the View switch shows on and can't be changed.
+
+What decides this: this board's lock if set, otherwise each person's own switch.
+
+Every column header also shows its stale count to everyone, in amber, while the column holds a stale card: "1 stale card", "3 stale cards", or "3 stale cards, 1 shown" while your filters hide some (a done column never shows one).
+
+- Select it to show that column's stale cards at once; a **Stale in Review** chip appears in the toolbar, and its × or Escape clears it.
+- On a collapsed column the count takes the strip's one status glyph only when no WIP or entry glyph needs it, and is always part of the strip's accessible name.
 
 | Column | Meaning |
 |---|---|
 | Stale after | Days for this column. Empty uses the board default. |
-| Never goes stale | Cards here are never flagged. The days you typed are kept, so unchecking restores them. |
+| Never goes stale | Cards here are never flagged |
 | Uses | A tag (Board default, Custom, Never, or Done column) with a sentence saying what it means |
-| Stale now | How many cards in the column are stale with the values on screen, before you save. While an edit changes a column's days, "was N at X days" (or "was N while never stale") shows the saved count, unless both counts are zero. |
+| Stale now | How many cards in the column are stale with the values on screen, before you save |
 
-A done column has a locked row. It keeps the board default, but its cards show no Stale badge on the board and are left out of the stale digest, board health and Needs attention. (The API's `is_stale` still follows the board default there.) A new column starts on the board default.
+**Yes, but:**
+
+- **Never goes stale:** the days you typed are kept, so unchecking restores them.
+- **Stale now:** while an edit changes a column's days, "was N at X days" (or "was N while never stale") shows the saved count, unless both counts are zero.
+
+A done column has a locked row. It keeps the board default, but its cards show no Stale badge on the board and are left out of the stale digest, board health and Needs attention. (The API's `is_stale` still follows the board default there.)
+
+A new column starts on the board default.
 
 - **Save thresholds** saves the board default and the edited columns together. **Discard** drops unsaved edits. Edits also stay while you move between settings sections; closing Board settings with edits asks first (below).
-- **Live hints.** Under the Board default and each edited days field (here and in Column settings) a line reads back what it will do: "Uses board default (7 days).", "Stale after 14 days. Board default is 7 days.", and at the 36500-day cap "Stale after 36500 days. If you mean never, use Never goes stale." An invalid value shows its error instead. Spaces around a number and a pasted unit ("14 days", "14d") are trimmed when you leave the field; words like "two weeks" stay an error.
+- **Live hints.** Under the Board default and each edited days field (here and in Column settings) a line reads back what it will do: "Uses board default (7 days).", "Stale after 14 days. Board default is 7 days.", and at the 36500-day cap "Stale after 36500 days. If you mean never, use Never goes stale."
+    - An invalid value shows its error instead.
+    - Spaces around a number and a pasted unit ("14 days", "14d") are trimmed when you leave the field; words like "two weeks" stay an error.
 - **Save message.** After **Save thresholds** the status line says what changed, for example "Lead and Qualified now use 10 days. 3 custom columns kept their own."
 - **Closing with unsaved edits** asks "Discard your unsaved stale threshold changes?" first. **Cancel** or Escape keeps you in Board settings with your edits; **Discard** closes.
 - **Set all to board default** clears every column's days and never-stale switch (save to apply it).
 - **Keyboard:** Tab moves along a row; Enter or the Down arrow jumps to the next column's days field. On a phone, use the keyboard's Next key where it has one.
 - A value must be a whole number of days from 1 to 36500. An invalid value is reported under its field, and Save moves focus to the first one.
-- **Last change** shows the newest threshold change, with who made it. See the [setting-changes endpoint](../api/boards.md#get-apiv1boardsidsetting-changes).
+- **Last change** shows the newest threshold change, with who made it. See the [setting-changes endpoint](../api/board-health-events.md#get-apiv1boardsidsetting-changes).
 
 You can also set one column from its header menu: **Column settings…**, then **Stale after** in **Limits & aging**. Members and viewers see only **Column**, **Uses** and **Stale now**, as text marked **View only** (**Stale after** and **Never goes stale** are for board admins), and get **Column details** in the column menu instead.
 
 ## Board member management
 
-Admins manage board members from the board toolbar's **Members** button. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership. Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.
+Admins manage board members in **Board settings → Members**. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership.
+
+Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.
 
 ## Board sharing
 
@@ -80,7 +110,9 @@ The cache never keeps a link alive: turning sharing off, rotating the link, its 
 
 1. Open **Board Settings** and go to the **Sharing** tab.
 2. Toggle **Enable public share link** to the on position.
-3. Optionally change the **expiry** — choose 7 days, 30 days, 90 days, or **Never**. The tab pre-selects **30 days**; pick **Never** for a link that does not expire. (In 1.0 and 1.1 the pre-selected choice was no expiry. The API default is unchanged: a request without an expiry still creates a link that never expires — see the [API reference](../api/boards.md#post-apiv1boardsidshare).)
+3. Optionally change the **expiry**: choose 7 days, 30 days, 90 days, or **Never**. The tab pre-selects **30 days**; pick **Never** for a link that does not expire.
+
+    (The API default differs: a request without an expiry creates a link that never expires; see the [API reference](../api/board-members.md#post-apiv1boardsidshare).)
 4. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button. Copy it now: the link is shown only this once. Click **Done** when you have it.
 
 Share that URL with anyone — recipients do not need a Visiban account.
@@ -89,7 +121,9 @@ Share that URL with anyone — recipients do not need a Visiban account.
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-When you open the **Sharing** tab later, it shows that a public share link is active and when it expires, but not the link itself. To get a link you can copy again, choose an expiry under **New link expires in** and click **Rotate link**. Rotating creates a new link, shows it once, and stops the previous link working straight away, so send the new one to anyone who still needs it. (In 1.0 and 1.1 the tab showed the current link every time it was opened.)
+When you open the **Sharing** tab later, it shows that a public share link is active and when it expires, but not the link itself.
+
+To get a link you can copy again, choose an expiry under **New link expires in** and click **Rotate link**. Rotating creates a new link, shows it once, and stops the previous link working straight away, so send the new one to anyone who still needs it.
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
@@ -115,7 +149,9 @@ An admin who still administers the board another way (for example as its owner, 
 - The public page also checks this every time it is opened, so the link never stays usable after the admin's role ends, however that happens.
 - Another board admin can turn sharing back on, which creates a new link.
 
-A link turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) has no recorded admin, so it stops working at the upgrade to 1.2. The **Sharing** tab shows sharing as off on such a board. A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade/1.2.md).
+A link turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) has no recorded admin, so it stops working at the upgrade to 1.2. The **Sharing** tab shows sharing as off on such a board.
+
+A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade/1.2.md).
 
 ### What the public view shows
 

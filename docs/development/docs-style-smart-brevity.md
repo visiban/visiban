@@ -4,11 +4,15 @@ How to rewrite a Visiban docs page so a reader gets the one thing they need firs
 
 **Why it matters:** Most docs readers are mid-task. They need one command, one setting, or one warning, and they skim to find it. A page that opens with background makes them read the background.
 
-**The big picture:** This guide adapts Axios's *Smart Brevity* format to technical docs. It came out of the Starlight docs spike (#1271), which rewrote `docs/getting-started/` this way. Use those pages as worked examples. The follow-up issues that rewrite the rest of `docs/` link here.
+**The big picture:** This guide adapts Axios's *Smart Brevity* format to technical docs. It came out of the Starlight docs spike (#1271), which rewrote `docs/getting-started/` this way.
+
+Use those pages as worked examples. The follow-up issues that rewrite the rest of `docs/` link here.
 
 ## The one rule
 
-**Brevity cuts words, never facts.** The [long-form page rules](#long-form-pages) say what doesn't belong on a page at all: issue numbers, history, and repeated version notes. Except what those rules remove, every command, env var, default, version note, warning, and edge case on the old page must be on the new page. If a fact looks too minor to keep, move it lower on the page or into a table. Do not delete it.
+**Brevity cuts words, never facts.** The [long-form page rules](#long-form-pages) say what doesn't belong on a page at all: issue numbers, history, and repeated version notes.
+
+Except what those rules remove, every command, env var, default, version note, warning, and edge case on the old page must be on the new page. If a fact looks too minor to keep, move it lower on the page or into a table. Do not delete it.
 
 Before you call a rewrite done, diff the old and new pages for:
 
@@ -39,7 +43,9 @@ It must end with `problems 0`, apart from [removals the long-form page rules req
 
 Each page follows this order. Skip a part only if it would be empty or padded.
 
-1. **Title: say what the reader gets.** Write a plain promise, not a topic label. "Mark your Done column so analytics stay honest" beats "Board Setup". Keep it under about 60 characters. In Starlight, set a short `sidebar.label` so the nav stays scannable.
+1. **Title: say what the reader gets.** Write a plain promise, not a topic label. "Mark your Done column so analytics stay honest" beats "Board Setup".
+
+    Keep it under about 60 characters. In Starlight, set a short `sidebar.label` so the nav stays scannable.
 2. **Lede: one sentence.** Give the single thing the reader must know or do. If they stop reading here, they should still act correctly.
 3. **Why it matters:** one or two sentences on the consequence: what breaks, what it costs, or what it unlocks.
 4. **Bold-label axioms:** short, labeled blocks the reader can jump between. Use only the labels that fit:
@@ -63,7 +69,9 @@ Each page follows this order. Skip a part only if it would be empty or padded.
 
 ## Callouts
 
-**A callout keeps its callout and its severity.** Never flatten a `!!! warning` or `!!! danger` into prose, a bold label, or the lede. A reader scanning for warnings looks for the callout box, so a warning that isn't in one has been deleted as far as that reader is concerned. The lede may restate the action a warning asks for, but the callout stays. A rewrite must have at least as many callouts of each severity as the page it replaces.
+**A callout keeps its callout and its severity.** Never flatten a `!!! warning` or `!!! danger` into prose, a bold label, or the lede. A reader scanning for warnings looks for the callout box, so a warning that isn't in one has been deleted as far as that reader is concerned.
+
+The lede may restate the action a warning asks for, but the callout stays. A rewrite must have at least as many callouts of each severity as the page it replaces.
 
 Use a *new* callout only for a fact a reader could be hurt by missing, not for asides.
 
@@ -152,7 +160,9 @@ Mark a version once, with one [version badge](#version-badges) on the feature or
 ## Headings and links
 
 - **Write headings as tasks or answers.** "Retrieve the admin password" beats "Retrieving the password".
-- **Never break a published anchor.** Every `##`–`######` heading on a page that has been published is a URL someone may have bookmarked or linked, from places no grep can reach. If you rename, merge, or remove a heading, keep its old anchor resolving: leave `<a id="old-anchor"></a>` right above wherever that content now lives. mkdocs anchors are the heading lowercased, punctuation removed, and runs of spaces and hyphens collapsed to one `-`. A repeated heading gets `_1`, `_2`, and so on. `check-rewrite-facts.mjs` lists any that no longer resolve, including the duplicate-heading `_1` class.
+- **Never break a published anchor.** Every `##`–`######` heading on a page that has been published is a URL someone may have bookmarked or linked, from places no grep can reach.
+
+    If you rename, merge, or remove a heading, keep its old anchor resolving: leave `<a id="old-anchor"></a>` right above wherever that content now lives. mkdocs anchors are the heading lowercased, punctuation removed, and runs of spaces and hyphens collapsed to one `-`. A repeated heading gets `_1`, `_2`, and so on. `check-rewrite-facts.mjs` lists any that no longer resolve, including the duplicate-heading `_1` class.
 - **Link once per page, where the reader needs it.** Don't add a "Related" section that repeats links already in the body. Put new links under **Go deeper:** instead.
 
 ## Before and after

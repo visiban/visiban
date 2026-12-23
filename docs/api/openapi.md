@@ -132,7 +132,9 @@ A viewset that reads `self.kwargs`, `self.request.user`, or a URL parameter such
 
 **Watch out:** The failure prints `exception raised while getting serializer` to stderr and does not fail the build.
 
-The same guard in `get_queryset()` is what lets drf-spectacular publish a view's django-filter parameters. Its django-filter extension needs the view's model, takes it from `queryset` or else from `get_queryset()`, and publishes no filter at all when that raises. The only trace is a `Failed to obtain model through view's queryset` warning on stderr. `CardViewSet` and `CardQueryViewSet` lost every filter on `GET /boards/{id}/cards/` and `GET /cards/` this way (#1887).
+The same guard in `get_queryset()` is what lets drf-spectacular publish a view's django-filter parameters.
+
+Its django-filter extension needs the view's model, takes it from `queryset` or else from `get_queryset()`, and publishes no filter at all when that raises. The only trace is a `Failed to obtain model through view's queryset` warning on stderr. An unguarded lookup drops every filter, for example on `CardViewSet`'s `GET /boards/{id}/cards/` and `CardQueryViewSet`'s `GET /cards/`.
 
 **How it works:** Give each filter a `help_text`, which becomes the parameter's description. The project's `CodedDjangoFilterExtension` (`backend/visiban/filters.py`) publishes FilterSet parameters only on a viewset's `list` action, because that is the only action that runs `filter_queryset()`, and publishes every `BoundedIdFilter` as a 64-bit integer.
 

@@ -102,7 +102,8 @@ class _PasswordChangeTokenCases:
         client = APIClient()
         client.force_login(self.user)
 
-        client.post(self.url, self.body(), format="json")
+        res = client.post(self.url, self.body(), format="json")
+        self.assertEqual(res.status_code, 200)
 
         self.assertTrue(_authenticates(_token_client(other_key)))
 

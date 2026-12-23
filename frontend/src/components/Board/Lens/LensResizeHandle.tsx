@@ -1,10 +1,22 @@
 import { useRef, useState } from "react";
+import { commitPreview, frameCoalesced, stylePreview, useGestureAbort } from "../boardGrid";
 
 interface Props {
   /** Current width of the element whose right edge this handle sits on. */
   currentWidth: number;
-  /** Called continuously while dragging (and on each keyboard nudge) with the new width — the caller clamps. */
+  /**
+   * Called once when a drag is released, and on each keyboard nudge, with the new width; the caller
+   * clamps. During a drag the width is painted onto `previewCells` without a render (#3378).
+   */
   setWidth: (w: number) => void;
+  /**
+   * The cells whose inline `width` follow the drag, found inside the lens grid
+   * (`[data-lens-grid]`) at the press. Painted once per animation frame and handed
+   * back to React on release or unmount. Absent: the drag calls `setWidth` once per frame instead.
+   */
+  previewCells?: (grid: HTMLElement) => HTMLElement[];
+  /** The caller's clamp, so the painted width is the one `setWidth` will save. */
+  clamp?: (w: number) => number;
   /** Accessible name — describes what this handle resizes, e.g. "Resize Doing column" or "Resize swimlane label width". */
   ariaLabel: string;
   /** Keyboard nudge step in px; Shift multiplies by 4. */
@@ -31,10 +43,12 @@ interface Props {
  *   border rather than adding to the column's layout width, so header and
  *   swimlane-row cells (which read the same width value) never drift apart.
  */
-export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, step = 8 }: Props) {
+export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, step = 8, previewCells, clamp = (w) => w }: Props) {
   const [hovered, setHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
   const dragState = useRef<{ startX: number; startWidth: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const setGestureAbort = useGestureAbort();
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -42,16 +56,39 @@ export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, st
     dragState.current = { startX: e.clientX, startWidth: currentWidth };
     setDragging(true);
 
+    // #3378: the drag is painted straight onto the cells once per frame; the prefs state (a render of
+    // every row, and a localStorage write) is written once, on release.
+    const grid = ref.current?.closest<HTMLElement>("[data-lens-grid]") ?? null;
+    const cells = grid && previewCells ? previewCells(grid).map((cell) => stylePreview(cell, "width")) : null;
+    const end = () => cells?.forEach((c) => c.restore());
+    const frames = frameCoalesced<number>((w) => {
+      if (cells) cells.forEach((c) => c.paint(`${clamp(w)}px`));
+      else setWidth(w);
+    });
+    let last: number | null = null;
+
     const onMove = (ev: MouseEvent) => {
       if (!dragState.current) return;
-      setWidth(dragState.current.startWidth + (ev.clientX - dragState.current.startX));
+      last = dragState.current.startWidth + (ev.clientX - dragState.current.startX);
+      frames.push(last);
     };
-    const onUp = () => {
+    const detach = () => {
+      frames.cancel();
       dragState.current = null;
-      setDragging(false);
+      setGestureAbort(null);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
+    const onUp = () => {
+      detach();
+      setDragging(false);
+      const width = last;
+      if (width !== null) commitPreview(end, () => setWidth(width));
+    };
+    setGestureAbort(() => {
+      detach();
+      end();
+    });
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
@@ -70,6 +107,7 @@ export default function LensResizeHandle({ currentWidth, setWidth, ariaLabel, st
 
   return (
     <div
+      ref={ref}
       role="separator"
       aria-orientation="vertical"
       aria-label={ariaLabel}

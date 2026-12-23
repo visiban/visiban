@@ -259,7 +259,8 @@ class LensConnectionRBACTests(TestCase):
         )
         with patch("boards.broadcast.broadcast_board_event") as mock_bcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self._client(self.owner).delete(self.url)
+                resp = self._client(self.owner).delete(self.url)
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
         mock_bcast.assert_called_once_with(
             self.board.id,
             "lens_connection.removed",

@@ -178,7 +178,8 @@ class AddFanOutTests(_Tree):
         client.force_authenticate(self.member)
         with patch("groups.broadcast.broadcast_group_event") as send:
             with self.captureOnCommitCallbacks(execute=True):
-                client.post(f"/api/v1/groups/join/{token}/")
+                resp = client.post(f"/api/v1/groups/join/{token}/")
+                self.assertEqual(resp.status_code, 200)
         send.assert_not_called()
 
     def test_registration_grant_reaches_the_descendants(self):

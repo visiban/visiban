@@ -26,7 +26,10 @@ Add these in **Settings → CI/CD → Variables**.
 
 - **`CI_DJANGO_SECRET_KEY`** is not a production secret, and **`CI_POSTGRES_PASSWORD`** is for an ephemeral test database.
 - **`DOCS_DEPLOY_TOKEN`:** the docs deploy itself needs no token.
-- **`GITLAB_API_TOKEN`:** **required** for release tags, because every `v*` tag pipeline refuses to publish without it. Its owner needs Reporter or higher (Maintainer for `schedule-config-check`). Mark it **protected**. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard).
+- **`GITLAB_API_TOKEN`:** **required** for release tags, because every `v*` tag pipeline refuses to publish without it.
+
+    - Its owner needs Reporter or higher (Maintainer for `schedule-config-check`).
+    - Mark it **protected**. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard).
 
 ## Schema-fuzz overrides
 

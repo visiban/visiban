@@ -8,7 +8,7 @@ Group admins create a link, or email one, and whoever uses it joins the group wi
 
 **The big picture:** a group holds up to **5 active shareable links**. Emailed invites are counted separately.
 
-**Go deeper:** [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/groups.md#invite-links) covers the endpoints.
+**Go deeper:** [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/group-invites.md#invite-links) covers the endpoints.
 
 ## Create a link
 
@@ -65,7 +65,9 @@ A link works only while its creator is an active user and still an admin of the 
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-In the group's **Invite links** panel, enter an address under **Invite by email**, pick Member, Collaborator, or Viewer (never Admin), and select **Send invite**. Visiban creates a **single-use** link for that person and emails it from the instance's sender address. The email is plain text, with the group name, join link, and expiry date. There is no custom message.
+In the group's **Invite links** panel, enter an address under **Invite by email**, pick Member, Collaborator, or Viewer (never Admin), and select **Send invite**.
+
+Visiban creates a **single-use** link for that person and emails it from the instance's sender address. The email is plain text, with the group name, join link, and expiry date. There is no custom message.
 
 - **When it appears:** only when sending is possible: outbound email is [configured](../administration/email.md), `INVITE_EMAIL_ENABLED` is not `false`, and the instance is not a demo. `invite_email_available` on `GET /api/v1/auth/site-config/` reports this.
 - **Expiry:** 7 days. The API accepts 1–30, never "never".
@@ -75,7 +77,8 @@ In the group's **Invite links** panel, enter an address under **Invite by email*
 
 **Privacy and safety:**
 
-- The address is **not stored**. Only a keyed fingerprint is kept, so the link works only for an account with that address. Another account sees *"This invite was sent to a different email address…"* and the link stays unused. [Site admins](../administration/site-admins.md) covers which addresses count.
+- The address is **not stored**. Only a keyed fingerprint is kept, so the link works only for an account with that address.
+    - Another account sees *"This invite was sent to a different email address…"* and the link stays unused. [Site admins](../administration/site-admins.md) covers which addresses count.
 - Shareable links are not tied to anyone.
 - The response never reveals whether an address belongs to a member, an account, or nobody.
 - If the mail server rejects the message, the link is revoked automatically.
@@ -83,7 +86,7 @@ In the group's **Invite links** panel, enter an address under **Invite by email*
 !!! note
     Following an emailed link does **not** verify the address. A new account follows the instance's normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, it joins the group when the invited address is verified, not at sign-up; see [Site Admins](../administration/site-admins.md).
 
-**API:** `POST /api/v1/groups/{id}/invite-links/send/` answers `202` (`{"detail": "Invite sent", "sent_to": ...}`), `502` with a sanitized error `code` if the mail server rejects the message, and `403` with `code: "invite_email_disabled"` when the feature is off. `GET /api/v1/groups/{id}/invite-links/` lists them with `delivery: "email"`. See [Send an emailed invite](../api/groups.md#post-apiv1groupsidinvite-linkssend).
+**API:** `POST /api/v1/groups/{id}/invite-links/send/` answers `202` (`{"detail": "Invite sent", "sent_to": ...}`), `502` with a sanitized error `code` if the mail server rejects the message, and `403` with `code: "invite_email_disabled"` when the feature is off. `GET /api/v1/groups/{id}/invite-links/` lists them with `delivery: "email"`. See [Send an emailed invite](../api/group-invites.md#post-apiv1groupsidinvite-linkssend).
 
 ## New users on invite-only instances
 

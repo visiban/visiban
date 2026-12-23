@@ -6,7 +6,7 @@ Turn on maintenance mode to put a Visiban instance into **read-only mode** for t
 
 **Why it matters:** an operator can stop concurrent writes without stopping the instance.
 
-**Go deeper:** for the API shape, see [Maintenance mode](../api/admin.md#maintenance-mode) in the API reference.
+**Go deeper:** for the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
 
 ## When to use it
 
@@ -20,8 +20,15 @@ From **Site admin → General → Maintenance**:
 
 | Control | Effect |
 |---|---|
-| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
-| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. The notice is public, so keep internal detail out of it (see below). |
+| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable` |
+| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on |
+
+**Yes, but:**
+
+- **Maintenance mode toggle:** reads keep working.
+- **Message:**
+    - Leave it blank to use the built-in default.
+    - The notice is public, so keep internal detail out of it (see below).
 
 Turning the toggle **on** asks for inline confirmation ("Enable maintenance mode? All non-admin users will immediately lose write access."), since it is an instance-wide, immediate change. Turning it **off** does not prompt unless a window is scheduled (it then asks you to confirm, because turning it off cancels the window): only the transition that removes access is gated.
 
@@ -39,22 +46,32 @@ Set a start time under **Site admin → General → Maintenance → Schedule**, 
 | Control | Effect |
 |---|---|
 | **Start** | When writes stop. It must be in the future and within 366 days. |
-| **Expected end (optional)** | An estimate shown to people. It must be after the start and within 366 days. |
+| **Expected end (optional)** | An estimate shown to people |
 | **Schedule** (**Update schedule** once a window is set) | Saves the window. |
 | **Cancel schedule** | Removes a window that is set. |
+
+**Yes, but:**
+
+- **Expected end:** it must be after the start and within 366 days.
 
 Times are entered and shown in your [time zone preference](../features/user-settings.md), or your browser's when you have none, and stored as UTC.
 
 - **Only the start is automatic.** Changes stay paused until an admin turns maintenance off. The expected end never ends anything, so a job that overruns is not cut short.
 - **Turning maintenance mode off cancels the window**, whether it is active or still to come. The panel asks you to confirm when a window exists.
 - **During a window the toggle reads On**, although nobody switched it. The effect is the same as turning it on by hand: the same notice, the same `503`, the same exemptions.
-- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/authentication.md#get-apiv1authsite-config) as the notice.
+- **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/auth-registration.md#get-apiv1authsite-config) as the notice.
 
 **How it works:** no scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
 
 **Watch out:** schedule a window only once every backend pod runs 1.3. During a rolling upgrade from 1.2, a pod still on 1.2 does not know about the window and keeps accepting writes. Finish the rolling upgrade first: a change saved on a 1.2 pod can also take up to 60 seconds to reach 1.3 pods.
 
-**Form rules:** each date and time pair wraps on narrow screens. An expected end needs both a date and a time, or neither: a half-filled end is refused with "Enter an end date and time, or leave both blank." Once a window is scheduled the **Schedule** button reads **Update schedule**. If the window has already started, **Cancel schedule** asks first, because it also turns maintenance off ("Cancel the schedule? Maintenance is on now, so this also turns it off."). The time fields follow your browser's clock format, while the notice people see follows your time format preference.
+**Form rules:**
+
+- Each date and time pair wraps on narrow screens.
+- An expected end needs both a date and a time, or neither: a half-filled end is refused with "Enter an end date and time, or leave both blank."
+- Once a window is scheduled the **Schedule** button reads **Update schedule**.
+- If the window has already started, **Cancel schedule** asks first, because it also turns maintenance off ("Cancel the schedule? Maintenance is on now, so this also turns it off.").
+- The time fields follow your browser's clock format, while the notice people see follows your time format preference.
 
 ### What people see before it starts
 
@@ -80,6 +97,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
     Signing in, signing out, password reset, the forced password/username change flows, SSO
     login callbacks, the health probes and the whole admin API stay writable while maintenance
     mode is on. Turning it back off is always reachable, even from a signed-out browser.
+
     Self-registration, profile edits and token creation are **not** exempt — they are blocked
     like any other write. To stop new sign-ups specifically, use
     [Registration mode](admin-panel.md#registration-mode) instead.
@@ -103,7 +121,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 
 Every flip of the toggle is recorded, so an incident retrospective can answer "who put us into maintenance, and when did it end?" Each entry records the actor, the time, whether it went on or off, and the notice in force.
 
-Read it from [`GET /api/v1/admin/action-log/`](../api/admin.md#action-log):
+Read it from [`GET /api/v1/admin/action-log/`](../api/admin-action-log.md#action-log):
 
 ```bash
 curl -s https://visiban.example.com/api/v1/admin/action-log/?action=maintenance_mode.enabled \
@@ -127,7 +145,9 @@ command-line change has no signed-in user to attribute, so it is recorded with n
 
 Setting a value to the one it already holds is not recorded. The log holds real transitions only, so for maintenance turned on by hand, the gap between an `enabled` entry and the next `disabled` entry is the actual maintenance window.
 
-*(1.3+)* **A scheduled window has no `enabled` entry**, because nobody acts when it starts. Its `disabled` entry carries `scheduled_start_at` instead: the freeze ran from that time to the time of the entry (or from an earlier `enabled` entry, when an admin had already turned maintenance on). Setting, changing and canceling a window are recorded as `maintenance_window.scheduled`, `maintenance_window.changed` and `maintenance_window.canceled`, with the dates. Ending an active window writes both a `disabled` and a `canceled` entry.
+*(1.3+)* **A scheduled window has no `enabled` entry**, because nobody acts when it starts. Its `disabled` entry carries `scheduled_start_at` instead: the freeze ran from that time to the time of the entry (or from an earlier `enabled` entry, when an admin had already turned maintenance on).
+
+Setting, changing and canceling a window are recorded as `maintenance_window.scheduled`, `maintenance_window.changed` and `maintenance_window.canceled`, with the dates. Ending an active window writes both a `disabled` and a `canceled` entry.
 
 The log covers the instance-wide settings on the Site admin → General section. It does **not** yet cover user management: granting site admin, deactivating an account, or issuing an invite link leaves no entry.
 
@@ -180,9 +200,9 @@ The [Django admin](django-admin.md) is a second break-glass route: `Site setting
 
 - [Admin Panel](admin-panel.md#maintenance-mode) — the General section this control lives on, and the
   other instance-wide toggles alongside it
-- [Maintenance mode](../api/admin.md#maintenance-mode) — the API reference: request/response
+- [Maintenance mode](../api/admin-settings.md#maintenance-mode) — the API reference: request/response
   shapes, the `503` error body, and MCP behavior
-- [Action log](../api/admin.md#action-log) — the audit trail of who changed which
+- [Action log](../api/admin-action-log.md#action-log) — the audit trail of who changed which
   instance-wide setting, and when
 - [Zero-Downtime Upgrade Playbook](zero-downtime-upgrade.md#3-when-this-playbook-doesnt-apply) — when maintenance mode is the right tool versus scaling to zero
 - [Upgrading Visiban](upgrade.md#standard-upgrade-steps) — the Docker Compose upgrade sequence maintenance mode is designed to wrap

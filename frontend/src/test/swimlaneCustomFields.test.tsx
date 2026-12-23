@@ -8,6 +8,7 @@ import BoardSettingsSwimlaneFieldsTab from '../components/Board/BoardSettingsSwi
 import SwimlaneFieldEditRow from '../components/Board/SwimlaneFieldEditRow'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import type { BoardFull, CardDensity, Card, Column, Swimlane, SwimlaneCustomFieldDefinition, User } from '../types'
+import { pickOption } from "./pickOption";
 
 const fakeUser: User = {
   id: 1, username: 'admin', display_name: 'Admin', avatar_url: '',
@@ -490,7 +491,7 @@ describe('BoardSettingsSwimlaneFieldsTab — row-chip field names setting (#1418
     expect(summary.className).toContain('minmax(0,1fr)')
     expect(summary.querySelector('label[for="lane-details-cap"]')).toHaveClass('whitespace-nowrap')
     expect(screen.getByTestId('swimlane-details-counter')).toHaveClass('whitespace-nowrap')
-    expect(document.getElementById('lane-details-cap')).toHaveClass('shrink-0', 'w-16')
+    expect(document.getElementById('lane-details-cap')!.parentElement).toHaveClass('shrink-0', 'w-16')
   })
 
   it('reflects a board that has names hidden', () => {
@@ -1614,9 +1615,12 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     const onUpdateBoardSettings = vi.fn()
     const defs = Array.from({ length: 7 }, (_, i) => makeDef({ id: i + 1, name: `Field ${i}`, position: i, band_visibility: i < 2 ? 'band' : 'details' }))
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={onUpdateBoardSettings} />)
-    const select = screen.getByRole('combobox', { name: 'In lane details up to' })
-    expect(within(select).getByRole('option', { name: /^4 \(below the \d+ in Details\)$/ })).toBeDisabled()
-    await userEvent.selectOptions(select, '9')
+    const select = screen.getByRole('combobox', { name: /, In lane details up to$/ })
+    fireEvent.click(select)
+    expect(screen.getByRole('option', { name: '4' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('option', { name: '4' })).toHaveAccessibleDescription(/^below the \d+ in Details$/)
+    fireEvent.click(select)
+    pickOption(select, '9')
     expect(onUpdateBoardSettings).toHaveBeenCalledWith({ lane_details_cap: 9 })
     await userEvent.type(screen.getByPlaceholderText('Find a field'), 'Field 3')
     expect(screen.getAllByRole('radiogroup')).toHaveLength(1)
@@ -1628,10 +1632,12 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     it('reads 12 fields as 10 in details at a cap of 12, with the lower caps disabled', () => {
       render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(unset(12))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
       expect(screen.getByTestId('swimlane-details-counter')).toHaveTextContent('10 / 12')
-      const select = screen.getByRole('combobox', { name: 'In lane details up to' }) as HTMLSelectElement
-      expect(select.value).toBe('12')
-      expect(within(select).getByRole('option', { name: '9 (below the 10 in Details)' })).toBeDisabled()
-      expect(within(select).getByRole('option', { name: '16' })).not.toBeDisabled()
+      const select = screen.getByRole('combobox', { name: /, In lane details up to$/ })
+      expect(select).toHaveTextContent('12')
+      fireEvent.click(select)
+      expect(screen.getByRole('option', { name: '9' })).toHaveAccessibleDescription('below the 10 in Details')
+      expect(screen.getByRole('option', { name: '9' })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByRole('option', { name: '16' })).not.toHaveAttribute('aria-disabled')
     })
 
     it('keeps an admin cap above what the fields need', () => {

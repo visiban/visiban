@@ -607,7 +607,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
         <div
           ref={listRef}
           onScroll={onScroll}
-          className="min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5 scroll-pb-10"
+          className="min-h-0 relative overflow-y-auto px-3 py-2 flex flex-col gap-1.5 scroll-pb-10"
           // Viewport minus margins and the header, Reads-as and footer chrome
           // chrome.
           style={{

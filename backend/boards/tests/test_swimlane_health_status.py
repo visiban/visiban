@@ -156,7 +156,8 @@ class SwimlaneHealthStatusTests(TestCase):
 
     def test_lane_status_change_does_not_touch_the_board(self):
         c = self._as(self.admin)
-        c.patch(self._url(), {"health_status": "off_track"}, format="json")
+        res = c.patch(self._url(), {"health_status": "off_track"}, format="json")
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertIsNone(self.board.health_status)
         r = c.get(f"/api/v1/boards/{self.board.id}/")
@@ -164,7 +165,8 @@ class SwimlaneHealthStatusTests(TestCase):
 
         self.board.health_status = "on_track"
         self.board.save(update_fields=["health_status"])
-        c.patch(self._url(), {"health_status": None}, format="json")
+        res = c.patch(self._url(), {"health_status": None}, format="json")
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertEqual(self.board.health_status, "on_track")
 

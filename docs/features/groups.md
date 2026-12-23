@@ -51,7 +51,9 @@ Rules for the owner:
 
 ## Board roles vs group roles
 
-All four roles are valid on groups and boards. Every board in the group inherits a group role. A board admin can raise or narrow someone's role on one board with the toolbar's **Members** button, except below `admin` for someone who is an admin through the group. See [Roles & Permissions](rbac/roles.md).
+All four roles are valid on groups and boards. Every board in the group inherits a group role.
+
+A board admin can raise or narrow someone's role on one board in **Board settings → Members**, except below `admin` for someone who is an admin through the group. See [Roles & Permissions](rbac/roles.md).
 
 ## Group description
 
@@ -61,20 +63,34 @@ A group has an optional short **description**, shown under its name. Admins clic
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> **All groups** in the navigation drawer opens `/groups`: every group you can see, as one tree.
 
-- **Tree:** each row shows the group's health, boards, members, your role and a star. Names wrap and are never cut off. On a window between 1024 and 1279 pixels wide, the tree leaves out the board and member counts to make room for names; the detail panel beside it still shows them. Collapse a parent with its chevron; what you collapse is remembered on this browser. A collapsed parent says what is wrong below it, for example "1 off track · 4 at risk below" (counting statuses set on those subgroups, not inherited ones).
+- **Tree:** each row shows the group's health, boards, members, your role and a star. Names wrap and are never cut off.
+    - On a window between 1024 and 1279 pixels wide, the tree leaves out the board and member counts to make room for names; the detail panel beside it still shows them.
+    - Collapse a parent with its chevron; what you collapse is remembered on this browser. A collapsed parent says what is wrong below it, for example "1 off track · 4 at risk below" (counting statuses set on those subgroups, not inherited ones).
 - **Health shapes:** a solid shape is a status set on that group; a hollow outline of the same shape is a status inherited from a parent. A group with no status shows nothing in the Health column.
 - **Admin chip:** a solid chip means you are an admin of that group directly; a dashed chip means the admin right comes from a parent group (or from site-wide access).
 - **Navigation only:** a parent you can see only because you belong to one of its subgroups shows its name, muted, with a lock and "Navigation only". Its boards, members and health stay hidden.
 - **Search** (<kbd>/</kbd>) matches group names. Each match keeps its parent groups on screen, dimmed, so you can see where it lives.
 - **Filters:** All, Starred, I'm admin (shown only if you administer a group), At risk / Off track, Not reviewed 14d+ (groups that set their own status and have not set or confirmed it in 14 days or more), and Empty (no boards and no subgroups). Counts cover the whole tree and combine with search.
 - **Detail panel:** selecting a row shows its path, health and review cue, your role and where it comes from, members, boards and subgroups. Selecting does not leave the page; **Open group** does. Group admins also get **New subgroup**, **New board** (where they may place boards) and **Settings**; the members section has a **View all** link to the group page.
-- **Add subgroups in place:** on a row you administer, hover or focus it and press its **Add subgroup** button (or press <kbd>N</kbd> on the selected row). An input opens under the group's subgroups: <kbd>Enter</kbd> creates and stays for the next sibling, <kbd>Tab</kbd> indents under the group you just created, <kbd>Esc</kbd> finishes. New rows are tinted and tagged **Created**. At level 6 <kbd>Tab</kbd> is ignored and the row says "Level 6 of 6 · limit". If the server refuses a name, your text stays and the reason shows under the input. A group cannot be added under a row at level 6.
+- **Add subgroups in place:** on a row you administer, hover or focus it and press its **Add subgroup** button (or press <kbd>N</kbd> on the selected row).
+    - An input opens under the group's subgroups: <kbd>Enter</kbd> creates and stays for the next sibling, <kbd>Tab</kbd> indents under the group you just created, <kbd>Esc</kbd> finishes. New rows are tinted and tagged **Created**.
+    - At level 6 <kbd>Tab</kbd> is ignored and the row says "Level 6 of 6 · limit". A group cannot be added under a row at level 6.
+    - If the server refuses a name, your text stays and the reason shows under the input.
 - **Keyboard:** see [Keyboard shortcuts](keyboard-shortcuts.md#groups-page).
 - **Live updates:** while a group is selected, a rename, a health change, a new subgroup under it, a deletion or a star you make elsewhere shows up without a reload. Changes to groups you have not selected appear the next time the page loads.
 - **Command palette:** <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) finds groups too, listed above boards with their path, health and board count. Press <kbd>Tab</kbd> to show only groups.
-- **On a phone** (narrower than 640 px) the tree becomes one level at a time. Tap a row to open its detail full screen; tap the **›** at the right of a row to go into its subgroups. A path row (Groups › Acme Corp › Engineering) and the Back button climb up, and where you are is in the address, so your browser's Back button and a shared link work. Choosing a subgroup inside a group's detail opens it at its own level, and from a group's detail the Back button steps back exactly as your browser's Back does, while from a list it goes up one level. The wide layout reads the same address (`?group=` is the selected group, else `?in=`) and writes `?group=` when you pick a row, so resizing between phone and wide keeps your place. Search looks across every level and shows where each match lives. The bar at the bottom starts a **New group** at the top level, or **New subgroup in** the group you are in if you administer it. Rows are 56 px tall and every control is at least 44 px.
+- **On a phone** (narrower than 640 px) the tree becomes one level at a time.
+    - Tap a row to open its detail full screen; tap the **›** at the right of a row to go into its subgroups.
+    - A path row (Groups › Acme Corp › Engineering) and the Back button climb up, and where you are is in the address, so your browser's Back button and a shared link work.
+    - Choosing a subgroup inside a group's detail opens it at its own level, and from a group's detail the Back button steps back exactly as your browser's Back does, while from a list it goes up one level.
+    - The wide layout reads the same address (`?group=` is the selected group, else `?in=`) and writes `?group=` when you pick a row, so resizing between phone and wide keeps your place.
+    - Search looks across every level and shows where each match lives.
+    - The bar at the bottom starts a **New group** at the top level, or **New subgroup in** the group you are in if you administer it.
+    - Rows are 56 px tall and every control is at least 44 px.
 - **Read-only view:** if you administer no group, a banner says what is missing (creating subgroups, placing boards and moving groups need a group admin) and links to a group page where you can see its admins. There is no I'm admin filter, no Admin chip and no subgroup, board or settings action. **New group** stays: any signed-in user can start a top-level group.
-- **First run, loading and errors:** with no groups, the page explains what groups are and offers **Create your first group**. While loading, placeholder rows keep the tree's columns so nothing jumps. If the load fails you get **Retry** and **Back to Home**, never the empty state. A search with no match offers **Clear search**, and group admins also get **Create**.
+- **First run, loading and errors:** with no groups, the page explains what groups are and offers **Create your first group**.
+
+    While loading, placeholder rows keep the tree's columns so nothing jumps. If the load fails you get **Retry** and **Back to Home**, never the empty state. A search with no match offers **Clear search**, and group admins also get **Create**.
 
 ## The group page and Group settings
 
@@ -94,17 +110,38 @@ A board row's **⋯** menu holds **Move to another group** (group admins) and **
 
 **Group settings** is in the header and at `/groups/{id}?tab=settings`, with **Find a setting** above six sections: **Members**, **Invite links**, **Health status review**, **Board defaults**, **Shared labels**, and **Danger zone**. Each has its own address, such as `?tab=settings&section=danger-zone`. Non-admins who open one see the group page.
 
-Group admins also get page tabs: **Overview** (the content above), **Access**, **History** and **Settings**, each at its own address (`?tab=access`, `?tab=history`, `?tab=settings`). The header (name, health status, star, **Invite**, **Group settings**) and the tab strip are the same on all four tabs, so the strip does not move when you switch; the description and the member and board counts appear on Overview below the strip. Switch back from Settings with the **Overview** tab. A navigation-only group has neither Access nor History, so its admins see a strip with just **Overview** and **Settings**; switch back from Settings with **Overview** there too. Members who are not admins see only the Overview.
+Group admins also get page tabs: **Overview** (the content above), **Access**, **History** and **Settings**, each at its own address (`?tab=access`, `?tab=history`, `?tab=settings`).
+
+- The header (name, health status, star, **Invite**, **Group settings**) and the tab strip are the same on all four tabs, so the strip does not move when you switch. The description and the member and board counts appear on Overview below the strip.
+- Switch back from Settings with the **Overview** tab.
+- A navigation-only group has neither Access nor History, so its admins see a strip with just **Overview** and **Settings**; switch back from Settings with **Overview** there too.
+- Members who are not admins see only the Overview.
 
 ### History
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-**History** (`/groups/{id}?tab=history`, group admins only) lists two kinds of entries, newest first: a **move** of this group (or of a group moved into or out of it) and a **role change** of a member. A move entry records who moved it and when, the old and new parent, how many groups and boards moved, and, when the move confirmation supplied them, the counts of access lost, gained and changed and the card-assignment choice. **All**, **Moves** and **Access changes** filter the list. An open History tab picks up a new entry without a reload, and after a move or a member change (a join, an invite or confirmation grant, an ownership transfer, a removal or a role change) the **Subgroups below** list on the parent's Access tab shows each subgroup's updated **Custom (+N direct)** count. After a member change, that covers the parent of the group whose membership changed and the parent of each subgroup below it whose count changed. After a move, it covers the old and the new parent, the moved group itself, and every group further down the moved subtree that has subgroups of its own (up to 500 groups per move).
+**History** (`/groups/{id}?tab=history`, group admins only) lists two kinds of entries, newest first: a **move** of this group (or of a group moved into or out of it) and a **role change** of a member.
+
+A move entry records who moved it and when, the old and new parent, how many groups and boards moved, and, when the move confirmation supplied them, the counts of access lost, gained and changed and the card-assignment choice. **All**, **Moves** and **Access changes** filter the list.
+
+An open History tab picks up a new entry without a reload. After a move or a member change (a join, an invite or confirmation grant, an ownership transfer, a removal or a role change), the **Subgroups below** list on the parent's Access tab shows each subgroup's updated **Custom (+N direct)** count:
+
+- After a member change, that covers the parent of the group whose membership changed and the parent of each subgroup below it whose count changed.
+- After a move, it covers the old and the new parent, the moved group itself, and every group further down the moved subtree that has subgroups of its own (up to 500 groups per move).
+
 
 Entries can't be edited or deleted. They are deleted with the group and are never included in an import or export. A group you can't see, whether a parent or the group that was moved into or out of this one, is shown as "a group you can't see", never by name.
 
-**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, and only while it is still the group's latest move; other admins see the entry without an action. An undo is a new move: it is checked against your rights and the move rules again, adds its own History entry, and gives back cards the move unassigned (**Unassign these cards now**) to their previous assignee when that person can be assigned on the board again, the card is not archived, and nobody has assigned it since. Each restored card is an ordinary assignment: it shows in the card's activity and updates open boards, but the assignee is not notified, because a large move never sends a notification per card. The undo's History entry shows how many cards were restored; cards that were skipped are not counted. Share and invite links a move revoked stay revoked. An undo is itself the group's latest move, so the same person can undo it in turn within its own 10 seconds, with every check run again. The second undo moves the group back, but it does not take back cards the first undo restored; anyone who loses access shows up in Needs reassignment.
+**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, and only while it is still the group's latest move; other admins see the entry without an action.
+
+An undo is a new move: it is checked against your rights and the move rules again and adds its own History entry. It also gives back cards the move unassigned (**Unassign these cards now**) to their previous assignee when that person can be assigned on the board again, the card is not archived, and nobody has assigned it since.
+
+- Each restored card is an ordinary assignment: it shows in the card's activity and updates open boards, but the assignee is not notified, because a large move never sends a notification per card.
+- The undo's History entry shows how many cards were restored; cards that were skipped are not counted.
+- Share and invite links a move revoked stay revoked.
+
+An undo is itself the group's latest move, so the same person can undo it in turn within its own 10 seconds, with every check run again. The second undo moves the group back, but it does not take back cards the first undo restored; anyone who loses access shows up in Needs reassignment.
 
 After the 10 seconds the entry offers **Move back…** instead, to the person who can move the group: it opens the move confirmation with the old parent already chosen. When the old parent is one you can't see, or no longer exists, the entry offers no **Move back…**; use **Move to…** instead. Putting the group back is an ordinary move, checked like any other, with its own History entry.
 
@@ -132,15 +169,35 @@ The confirmation shows:
 - **Now** and **After**: the group's path before and after.
 - A line saying the group moves with its subgroups, that nothing is deleted, and that the move can be undone. The title names the new parent: Move “Infrastructure” to Backend?
 - **Moves with it**: its boards, the number of groups including this one, and its direct members. Direct (custom) access travels with the group; only access inherited from the parent chain changes. Subgroups can't be restricted, so to isolate a group, move it.
-- **Inherited access will change**: how many people lose access ("they only had it through" the old parent), gain it ("through" the new parent), change role, or stay the same. **See who** on any of those rows lists the people, up to eight names and "and N more". People with access to all content are not counted: no move changes what they can reach. Someone whose direct role is now below an admin role they inherit counts as a role change: they get the higher role. When the move would revoke invite or share links, it says how many; undo doesn't restore them.
-- **Cards assigned to people who lose access**: **Keep assignments and flag them** (the default) leaves them assigned and listed in Needs reassignment; **Unassign these cards now** unassigns them, with an entry in each card's activity and no notification. One move can unassign at most 500 cards. The count shown follows what you can see. The dialog shows the limit as a note when the count it shows is above it, and does not block **Move group** on that comparison: the server decides, and a move over the limit is refused with the reason shown in the dialog and nothing changed. You can then choose **Keep assignments and flag them**.
+- **Inherited access will change**: how many people lose access ("they only had it through" the old parent), gain it ("through" the new parent), change role, or stay the same.
+    - **See who** on any of those rows lists the people, up to eight names and "and N more".
+    - People with access to all content are not counted: no move changes what they can reach.
+    - Someone whose direct role is now below an admin role they inherit counts as a role change: they get the higher role.
+    - When the move would revoke invite or share links, it says how many; undo doesn't restore them.
+- **Cards assigned to people who lose access**: **Keep assignments and flag them** (the default) leaves them assigned and listed in Needs reassignment; **Unassign these cards now** unassigns them, with an entry in each card's activity and no notification.
+    - One move can unassign at most 500 cards. The count shown follows what you can see.
+    - The dialog shows the limit as a note when the count it shows is above it, and does not block **Move group** on that comparison: the server decides.
+    - A move over the limit is refused with the reason shown in the dialog and nothing changed. You can then choose **Keep assignments and flag them**.
 - A warning when subgroups would land on level 6 and so can't have subgroups of their own.
 
 The numbers are a preview. **Move group** checks everything again at the moment of the move, and the History entry records what actually happened. After **Keep assignments and flag them**, its card count is the cards whose assignee could be assigned before the move and can't after it, going by each board's member list, which can include cards that were not newly flagged.
 
 After the move, a toast offers **Undo** for 10 seconds, and ⌘Z (Ctrl+Z on Windows and Linux) does the same while the toast is showing, unless you are typing in a field, where the field's own undo wins. See [History](#history) for what an undo restores.
 
-**Organize mode.** On a wide screen, people who can move at least one group see **Organize** next to the filters. A banner above the tree says "Organize mode · you can create, move and restructure groups you administer". It adds a grip to each group you can move. Hold the grip for 250 ms to lift the group (a plain click does nothing, and the grip's tooltip says "Hold to move"), then drag it onto its new parent. While you drag, groups you can't drop on say why, the row under the pointer reads "Drop to move here", a collapsed group opens after you hover over it for 600 ms, the banner changes to "Moving “Name” (N levels with its subgroups) · Esc cancels", the dragged name shows "+ N levels of subgroups" when subgroups travel with it, and a dashed zone reading "Drop here to make it a top-level group" appears above the tree. Esc cancels. Dropping opens the same confirmation as **Move…**, so nothing moves until you choose **Move group**. Choose **Organize** again to hide the grips. On a phone, use **Move…** in the group's detail screen, which opens the picker as a bottom sheet.
+**Organize mode.** On a wide screen, people who can move at least one group see **Organize** next to the filters. A banner above the tree says "Organize mode · you can create, move and restructure groups you administer". It adds a grip to each group you can move.
+
+1. Hold the grip for 250 ms to lift the group (a plain click does nothing, and the grip's tooltip says "Hold to move").
+2. Drag it onto its new parent.
+3. Drop. This opens the same confirmation as **Move…**, so nothing moves until you choose **Move group**.
+
+While you drag:
+
+- Groups you can't drop on say why, and the row under the pointer reads "Drop to move here".
+- A collapsed group opens after you hover over it for 600 ms.
+- The banner changes to "Moving “Name” (N levels with its subgroups) · Esc cancels", and the dragged name shows "+ N levels of subgroups" when subgroups travel with it.
+- A dashed zone reading "Drop here to make it a top-level group" appears above the tree.
+
+Esc cancels. Choose **Organize** again to hide the grips. On a phone, use **Move…** in the group's detail screen, which opens the picker as a bottom sheet.
 
 ## Subgroups
 
@@ -175,7 +232,9 @@ You can also move a board back to your personal boards.
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-The dialog lists every group you can see. Groups you can't place boards in are disabled and marked **Group admins only**, while their usable subgroups stay reachable. A current group you can't use shows **Current group**, so you can switch back. If you can't use any group, the dialog says so.
+The dialog lists every group you can see. Groups you can't place boards in are disabled and marked **Group admins only**, while their usable subgroups stay reachable.
+
+A current group you can't use shows **Current group**, so you can switch back. If you can't use any group, the dialog says so.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> If the board is in a group you are not an admin of, **Personal (no group)** and every other group are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it. **New board** and **Import** appear on a group page only if you can place boards there.
 
@@ -243,6 +302,13 @@ The navigation drawer (header menu button or `[`) shows your groups as a tree wi
 |---|---|
 | **Name** | Required |
 | **Description** | Optional, with a character counter |
-| **Parent group** | A searchable tree with a **Top level** option. It starts on the group you selected yourself, by click or keyboard (or on Top level when you have not chosen one or cannot add under it). A group you cannot pick says why: **Not an admin here** (creating a subgroup needs admin on the parent), or **Would exceed 6 levels** (a parent at level 6 has no room). A path preview and a level pill ("Level 4 of 6") follow your choice. The server checks both rules again when you create. |
+| **Parent group** | A searchable tree with a **Top level** option. |
+
+**Yes, but:**
+
+- **Parent group:**
+    - It starts on the group you selected yourself, by click or keyboard (or on Top level when you have not chosen one or cannot add under it).
+    - A group you cannot pick says why: **Not an admin here** (creating a subgroup needs admin on the parent), or **Would exceed 6 levels** (a parent at level 6 has no room).
+    - A path preview and a level pill ("Level 4 of 6") follow your choice. The server checks both rules again when you create.
 
 After you create a group or subgroup, the modal stays open for subgroups: type a name and click **+ Add** (or press Enter) to create each at once, at any depth, then click **Done**.

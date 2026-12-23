@@ -150,6 +150,34 @@ test.describe('Issue Board Lens', () => {
     await expect(page.getByText('Read-only lens ·')).toBeVisible()
   })
 
+  // #3378: a column drag is painted live onto the header and every lane cell, and the width is
+  // saved once, after release (deferred and coalesced), not on every mousemove.
+  test('a column resize drag widens the column live and saves the width once, after release', async ({ page }) => {
+    await setup(page)
+    await openLens(page)
+    const key = `board:${BOARD_FULL.id}:lens-view-prefs`
+    const handle = page.getByRole('separator', { name: 'Resize Doing column' })
+    const header = handle.locator('xpath=..')
+    const before = (await header.boundingBox())!.width
+    const box = (await handle.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y, { steps: 6 })
+    await page.mouse.move(x + 120, y, { steps: 6 })
+    await expect.poll(async () => (await header.boundingBox())!.width).toBeGreaterThan(before + 100)
+    expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBeNull()
+    await page.mouse.up()
+    await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), key)).not.toBeNull()
+    const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key))!)
+    const widths = Object.values(saved.columnWidths as Record<string, number>)
+    expect(widths).toHaveLength(1)
+    expect(widths[0]).toBeGreaterThan(before + 100)
+    // The width stays after release: the commit renders what the drag painted.
+    expect(Math.round((await header.boundingBox())!.width)).toBe(Math.round(widths[0]))
+  })
+
   test('card-face tooltips show on hover despite the stretched open button (#2844)', async ({ page }) => {
     await setup(page)
     await openLens(page)

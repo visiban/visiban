@@ -69,7 +69,14 @@ Exit 2 and exit 3 exist so that *not looking* can never be mistaken for *looking
 
 ## Recorded exceptions
 
-Neither script carries a suppression comment in the source tree. Exceptions live in tables in the scripts themselves, the same convention `check-serializer-ts-parity.py`'s `SUPPRESSIONS` follows. Each table is **self-invalidating** unless noted below: when the condition that made an entry necessary is gone, the entry itself becomes a finding and asks to be deleted. `AGENT_REVIEWED` is only partly so; see the guard chains after the table.
+Neither script carries a suppression comment in the source tree. Exceptions live
+in tables in the scripts themselves, the same convention
+`check-serializer-ts-parity.py`'s `SUPPRESSIONS` follows.
+
+Each table is **self-invalidating** unless noted below: when the condition that
+made an entry necessary is gone, the entry itself becomes a finding and asks to
+be deleted. `AGENT_REVIEWED` is only partly so; see the guard chains after the
+table.
 
 ### `check-rbac-coverage.py`
 
@@ -85,7 +92,22 @@ Current entries:
 - **`VIEWER_PERMITTED_WRITES`:** board and group starring and the two saved-filter actions, all per-user state.
 - **`AGENT_REVIEWED`:** the invite-link join flows, where the capability token is the authorization and no role ladder applies; site-admin lens usage telemetry; and board creation, the two board imports and the group import (#2972). The first three write only to a board they create and gate group placement on group admin; the group import writes only to the group and boards it creates.
 
-**`AGENT_REVIEWED_GUARDS`** records a call chain for an `AGENT_REVIEWED` entry whose safety rests on a guard living in another function. It has five guarded entries: `import_board`, `import_trello`, `import_group` (#2972), `CardViewSet::needed` and `BoardViewSet::create`. Each chain starts inside the handler itself and ends at the guard. A link passes when its function still calls, or merely references, the next name (`import_board` only binds `self._import_json` to a local and never calls it, so that link is a reference). The script fails when a link stops doing so. `BoardViewSet::create` has no handler link: it is DRF's inherited `create`, and its serializer is a class attribute, so its chain starts at `BoardSerializer.validate_group`. The limits:
+**`AGENT_REVIEWED_GUARDS`** records a call chain for an `AGENT_REVIEWED` entry
+whose safety rests on a guard living in another function. It has five guarded
+entries: `import_board`, `import_trello`, `import_group` (#2972),
+`CardViewSet::needed` and `BoardViewSet::create`.
+
+Each chain starts inside the handler itself and ends at the guard.
+
+A link passes when its function still calls, or merely references, the next name
+(`import_board` only binds `self._import_json` to a local and never calls it, so
+that link is a reference). The script fails when a link stops doing so.
+
+`BoardViewSet::create` has no handler link: it is DRF's inherited `create`, and
+its serializer is a class attribute, so its chain starts at
+`BoardSerializer.validate_group`.
+
+The limits:
 
 - The chain proves each function still calls or references the next **by name**. It does not prove the call is unconditional, or that the callee still refuses.
 - `AGENT_REVIEWED` entries without a chain are trusted as recorded.
@@ -107,7 +129,14 @@ Current entries:
 
 ## What `rbac-coverage` checks
 
-Scope: `backend/boards/views/`, `backend/groups/views.py`, `backend/git_lens/views.py`, `backend/webhooks/views.py`. That includes plain mixins that contribute handlers to a viewset, such as `BoardImportExportMixin` and `BoardInviteLinksMixin`. A class counts as one if its name ends in `Mixin` or it carries an `@action`. Its authentication gate is the viewset's, so check 1 doesn't apply to it and checks 2 to 4 do.
+Scope: `backend/boards/views/`, `backend/groups/views.py`,
+`backend/git_lens/views.py`, `backend/webhooks/views.py`. That includes plain
+mixins that contribute handlers to a viewset, such as `BoardImportExportMixin`
+and `BoardInviteLinksMixin`.
+
+A class counts as one if its name ends in `Mixin` or it carries an `@action`.
+Its authentication gate is the viewset's, so check 1 doesn't apply to it and
+checks 2 to 4 do.
 
 `backend/accounts/views.py` is deliberately **out of scope**. It's the authentication/session surface (login throttles, password reset, email confirmation, PAT management), governed by per-view rules rather than the admin/member/viewer ladder, with several views public by design. Auth-surface review stays with `security-review` and the agent.
 
@@ -120,10 +149,39 @@ Scope: `backend/boards/views/`, `backend/groups/views.py`, `backend/git_lens/vie
     - A same-module helper never counts on its name. It is walked, so its own comparison counts and an emptied one doesn't. An imported helper off the list defers to the agent.
     - `_require_group_member` doesn't satisfy this check, because a group viewer passes it. A write whose minimum role really is any member belongs in `VIEWER_PERMITTED_WRITES`.
     - `role=` is a hand-off only on a callee in `ROLE_DELEGATION_ROOTS` (`card_services`). `BoardMembership.objects.create(role=...)` and `GroupInviteLink.generate(role=...)` write a row's role and aren't.
-    - **The comparison must be about the caller** (#2116). One side of it has to be the requesting user's role or identity: something rooted at `request.user`, the per-request role cache on `self`, a local bound from a shared resolver or gate call that was handed the caller, or a helper parameter its call site handed the caller. `member_role not in BoardMembership.Role.values` (a request-body field), `locked.role == GroupMembership.Role.ADMIN` (a target membership row) and `get_board_role(target_user, board)` (a role resolved for someone else) mention a role and decide nothing about who is asking. The same rule applies to a gate call and a `role=` hand-off: `_require_group_admin(locked.user, group)` checks the target. An operand shape the list doesn't know fails closed, as a missing gate.
+    - **The comparison must be about the caller** (#2116). One side of it has to
+      be the requesting user's role or identity: something rooted at
+      `request.user`, the per-request role cache on `self`, a local bound from a
+      shared resolver or gate call that was handed the caller, or a helper
+      parameter its call site handed the caller.
+
+        `member_role not in BoardMembership.Role.values` (a request-body field),
+        `locked.role == GroupMembership.Role.ADMIN` (a target membership row)
+        and `get_board_role(target_user, board)` (a role resolved for someone
+        else) mention a role and decide nothing about who is asking.
+
+        The same rule applies to a gate call and a `role=` hand-off:
+        `_require_group_admin(locked.user, group)` checks the target. An operand
+        shape the list doesn't know fails closed, as a missing gate.
     - **The ownership exception isn't a minimum role.** `can_modify_others_content` is reached only once the target row is someone else's, so a caller acting on their own comment, attachment or checklist item never meets it. It is a non-gate; the handler needs its own minimum-role check.
-    - **A returned denial counts only where the handler acts on it.** A helper with a role comparison and no `raise`, such as `_annotation_denied`, can only return a 403. Its comparison counts at the call site only if the result is returned, tested, or bound to a name that is later returned or tested. `denied = _annotation_denied(role)` with the `if denied is not None: return denied` deleted refuses nothing. The same applies to a predicate gate call such as `user_is_group_admin`.
-    - **A helper raises only on the branch its comparison decides** *(#2166)*. The `raise` must be a statement of the `if`/`while` branch the role comparison tests (not nested under another `if`, `elif`, loop or `try`), or be the unconditional statement straight after an `if` whose body always returns (`if role in X: return None` then `raise PermissionDenied`). Any other `raise` in the helper, such as an unrelated `if role is None: raise ValueError`, is decided by a different test, so the helper still counts as returning its denial and the caller must act on the result.
+    - **A returned denial counts only where the handler acts on it.** A helper
+      with a role comparison and no `raise`, such as `_annotation_denied`, can
+      only return a 403. Its comparison counts at the call site only if the
+      result is returned, tested, or bound to a name that is later returned or
+      tested.
+
+        `denied = _annotation_denied(role)` with the `if denied is not None:
+        return denied` deleted refuses nothing. The same applies to a predicate
+        gate call such as `user_is_group_admin`.
+    - **A helper raises only on the branch its comparison decides** *(#2166)*.
+      The `raise` must be a statement of the `if`/`while` branch the role
+      comparison tests (not nested under another `if`, `elif`, loop or `try`),
+      or be the unconditional statement straight after an `if` whose body always
+      returns (`if role in X: return None` then `raise PermissionDenied`).
+
+        Any other `raise` in the helper, such as an unrelated
+        `if role is None: raise ValueError`, is decided by a different test, so the helper still
+        counts as returning its denial and the caller must act on the result.
 4. **Cross-board isolation, mechanical slice.** A `get_object_or_404(Card, pk=pk)` on a model with a direct `board` or `card` foreign key, with no scoping keyword and no pre-filtered queryset, is a cross-board IDOR: the pk space is global, the resource isn't. The scoped-model set is derived from `backend/boards/models.py` at run time, so a new board-scoped model is covered the first time the gate runs after it lands.
 
 **Watch out:** Two traps produced a *silently clean* gate while it was being written, the exact failure class this page exists to guard against:
@@ -149,6 +207,8 @@ Scope: `backend/boards`, `backend/groups`, `backend/git_lens`, `backend/webhooks
 
 - **Routes come from the OpenAPI schema**, not a list. A new `POST`, `PUT`, `PATCH`, or `DELETE` under `/api/v1/boards/` or `/api/v1/groups/` fails `test_every_write_route_has_an_expected_outcome` by name until it has an entry in `EXPECTED`. A stale entry fails it too.
 - **Each entry is a policy** (`admin`, `mutate`, `annotate`, `any_member`, `authenticated`, `content_admin`, `owner_only`) defined in `backend/boards/tests/rbac_matrix.py`, or `skip:<reason>` for a route the harness cannot address (none today). Write the entry from the route's documented minimum role in `docs/features/rbac/roles.md` and `docs/api/`, not from what the route returns today.
+- **A 5xx from any request fails the run**, so a crashed handler is never read as "admitted".
+- **Child ids are scoped to the URL**: a second test swaps each child id for one from another board or group and requires a 404 that changes nothing. A route that validates its body before the lookup needs an entry in `SCOPING_BODIES`; one whose own-id request cannot use the default fixture needs one in `SCOPING_RESOURCES`.
 - **A denied principal must also change nothing**: row counts of the card family and of the other board and group models are compared before and after.
 - **Each request runs in a rolled-back savepoint**, so an admitted `DELETE` cannot disturb the next request.
 - **Each request has a real session** (`force_login`), because webhook create, rotate, test, and re-enable refuse anything else. Webhooks are turned on for the run.
@@ -158,4 +218,11 @@ A route with a new kind of path parameter needs a fixture row in `MatrixWorld`; 
 
 ## Not done here
 
-The `CLAUDE.md` pre-MR gate cluster still lists `rbac-check` and `broadcast-check` as agent calls. That instruction lives in the user's global `~/.claude/CLAUDE.md`, not in this repository, so no merge request against this repo can change it. #1143 also gates the change on "once both scripts are trusted". Narrow the agent invocations once these jobs have a few releases of clean runs behind them. Until then, running both is belt and braces rather than waste.
+The `CLAUDE.md` pre-MR gate cluster still lists `rbac-check` and
+`broadcast-check` as agent calls. That instruction lives in the user's global
+`~/.claude/CLAUDE.md`, not in this repository, so no merge request against this
+repo can change it.
+
+#1143 also gates the change on "once both scripts are trusted". Narrow the agent
+invocations once these jobs have a few releases of clean runs behind them. Until
+then, running both is belt and braces rather than waste.

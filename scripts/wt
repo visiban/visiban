@@ -28,7 +28,12 @@
 #                                        history was rewritten after the merge landed.
 #                                        Refuses to remove worktrees with uncommitted
 #                                        work. Clears each pruned worktree's status::wip
-#                                        lock.
+#                                        lock, then sweeps the tracker: removes status::wip
+#                                        from EVERY closed issue still carrying it (bare
+#                                        `wt claim`, a branch that closed several issues,
+#                                        a worktree removed another way). Open issues are
+#                                        never touched. A failed release is reported by
+#                                        issue number with the `wt release` retry command.
 #   scripts/wt stash [push|pop|apply|list|show|drop] [msg]
 #                                        Worktree-scoped stash. Plain `git stash` is NOT
 #                                        worktree-scoped (it's one shared stack for the
@@ -372,17 +377,21 @@ apply_lock() {
     >/dev/null || warn "could not post check-out comment to #$issue"
 }
 
+CLEAR_LOCK_RC=0   # the unlabel call's exit status, for callers that must not count a failed release
 clear_lock() {
   local issue="$1" branch="$2" ts rc=0
-  # Best-effort: a failure stays silent as before, but a timeout names the issue
-  # so the user can re-run `scripts/wt release` (the label may still be set).
   # Returns 1 only when the label removal timed out (callers must not claim a
   # release); a timed-out comment alone still returns 0 because the lock is gone.
+  # Any other unlabel failure (auth, 403) returns 0 with CLEAR_LOCK_RC set and NO
+  # comment: a "released" note would be a lie and every later prune would repeat it.
+  # Callers read CLEAR_LOCK_RC and must not report a success.
   forge_run glab issue update "$issue" --unlabel "$WT_LOCK_LABEL" >/dev/null || rc=$?
+  CLEAR_LOCK_RC="$rc"
   if (( rc == FORGE_TIMEOUT_RC )); then
     warn "release of #$issue timed out — '$WT_LOCK_LABEL' may still be set; run: scripts/wt release $issue"
     return 1
   fi
+  (( rc == 0 )) || return 0
   ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   rc=0
   forge_run glab issue note "$issue" -m "🔓 released ${ts} · branch \`${branch}\`" >/dev/null || rc=$?
@@ -748,7 +757,15 @@ cmd_remove() {
 
   local issue; issue="$(issue_from_branch "$branch")"
   if [[ -n "$issue" ]] && lock_available; then
-    if clear_lock "$issue" "$branch"; then ok "released check-out of #$issue"; fi
+    # clear_lock warns and returns non-zero on a timeout; on any other failure it
+    # returns 0 and sets CLEAR_LOCK_RC. Both must skip the success line.
+    if clear_lock "$issue" "$branch"; then
+      if (( CLEAR_LOCK_RC == 0 )); then
+        ok "released check-out of #$issue"
+      else
+        warn "could not release '$WT_LOCK_LABEL' on #$issue (check glab auth); the label is still on. Retry: scripts/wt release $issue"
+      fi
+    fi
   fi
 }
 
@@ -817,6 +834,70 @@ branch_merged_how() {
   return 0
 }
 
+# Print the numbers of CLOSED issues that still carry the lock label, one per line.
+# Returns non-zero when the listing failed, timed out or could not be parsed, so the
+# caller can warn and skip rather than read "none".
+#
+# Uses the REST API, not `glab issue list --closed --all`: on glab 1.124 `--all`
+# overrides `--closed` and returns OPEN issues, first page only. `--paginate` emits
+# one JSON array per page, concatenated, hence the raw_decode loop. State and label
+# are re-checked on every row; the server filter is not trusted.
+closed_locked_issues() {
+  local enc raw rc=0
+  enc="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$WT_LOCK_LABEL" 2>/dev/null)" || return 1
+  [[ -n "$enc" ]] || return 1
+  raw="$(cd "$REPO_ROOT" && forge_run glab api "projects/:id/issues?state=closed&labels=${enc}&per_page=100" --paginate)" || rc=$?
+  [[ "$rc" -eq 0 ]] || return 1
+  python3 -c '
+import json, sys
+text = sys.stdin.read()
+dec = json.JSONDecoder()
+i, n, rows = 0, len(text), []
+while True:
+    while i < n and text[i].isspace():
+        i += 1
+    if i >= n:
+        break
+    obj, i = dec.raw_decode(text, i)
+    if not isinstance(obj, list):
+        sys.exit(1)
+    rows.extend(obj)
+for d in rows:
+    names = [l.get("name") if isinstance(l, dict) else l for l in (d.get("labels") or [])]
+    if str(d.get("state", "")).lower() == "closed" and sys.argv[1] in names:
+        print(d.get("iid") or "")
+' "$WT_LOCK_LABEL" <<< "$raw" 2>/dev/null
+}
+
+# The tracker half of prune: releasing the lock must not depend on wt having removed
+# a worktree (a bare `wt claim` never had one). Removes the label from every CLOSED
+# issue that carries it. Posts no comment (the label event is the record; one note
+# per issue would be a notification each). Open issues are never touched.
+# Sets SWEPT_RELEASED for the summary line.
+SWEPT_RELEASED=0
+prune_sweep_tracker() {
+  SWEPT_RELEASED=0
+  lock_available || { dim "  no forge CLI — skipped the sweep of closed issues still labelled '$WT_LOCK_LABEL'"; return 0; }
+  local listed n rc=0
+  listed="$(closed_locked_issues)" || rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    warn "  could not list closed issues labelled '$WT_LOCK_LABEL' (forge unreachable, timed out or unparseable) — sweep skipped; run: scripts/wt release <issue>"
+    return 0
+  fi
+  while IFS= read -r n; do
+    [[ "$n" =~ ^[0-9]+$ ]] || continue
+    rc=0
+    forge_run glab issue update "$n" --unlabel "$WT_LOCK_LABEL" >/dev/null || rc=$?
+    if [[ "$rc" -eq 0 ]]; then
+      ok "  #$n: closed — released '$WT_LOCK_LABEL'"
+      SWEPT_RELEASED=$((SWEPT_RELEASED + 1))
+    else
+      warn "  #$n: closed but could not release '$WT_LOCK_LABEL'; run: scripts/wt release $n"
+    fi
+  done <<< "$listed"
+  return 0
+}
+
 cmd_prune() {
   local force="${1:-}"
   say "Fetching origin with --prune to discover deleted remote branches…"
@@ -867,12 +948,20 @@ cmd_prune() {
 
     local issue; issue="$(issue_from_branch "$branch")"
     if [[ -n "$issue" ]] && lock_available; then
-      if clear_lock "$issue" "$branch"; then dim "    released check-out of #$issue"; fi
+      if clear_lock "$issue" "$branch"; then
+        if (( CLEAR_LOCK_RC == 0 )); then
+          dim "    released check-out of #$issue"
+        else
+          warn "  #$issue: could not release '$WT_LOCK_LABEL'; run: scripts/wt release $issue"
+        fi
+      fi
     fi
   done < <(git -C "$REPO_ROOT" worktree list --porcelain | awk '/^worktree /{print substr($0, 10)}')
 
+  prune_sweep_tracker
+
   say ""
-  say "Pruned: $pruned. Skipped (had local work): $skipped. Kept: $kept."
+  say "Pruned: $pruned. Skipped (had local work): $skipped. Kept: $kept. Locks released on closed issues: $SWEPT_RELEASED."
 }
 
 cmd_claim() {
@@ -900,6 +989,11 @@ cmd_release() {
   [[ "$issue" =~ ^[0-9]+$ ]] || die "release needs a numeric issue number"
   lock_available || die "glab not available (or origin isn't GitLab-hosted) — cannot release #$issue"
   clear_lock "$issue" "(manual release)" || exit 1
+  # A non-timeout failure (auth, 403) returns 0 from clear_lock with the label still on.
+  if (( CLEAR_LOCK_RC != 0 )); then
+    warn "could not release '$WT_LOCK_LABEL' on #$issue (check glab auth); the label is still on"
+    exit 1
+  fi
   ok "released check-out of #$issue"
 }
 

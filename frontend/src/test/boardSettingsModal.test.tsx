@@ -492,6 +492,46 @@ describe('BoardSettingsModal — Members tab', () => {
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   })
 
+  it('toasts when a rules toggle save is refused instead of reverting silently (#3365)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(new Error('refused'))
+    render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>,
+    )
+    await user.click(screen.getByRole('switch', { name: 'Enforce WIP limits' }))
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title: 'Setting not saved' })))
+  })
+
+  it('toasts when the swimlane-fields tab row-chip toggle is refused (#3365)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(new Error('refused'))
+    render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>,
+    )
+    await user.click(screen.getByRole('switch', { name: 'Show field names on row chips' }))
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title: 'Setting not saved' })))
+  })
+
+  it('raises no toast when a rules toggle save succeeds (#3365)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(null)
+    render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>,
+    )
+    await user.click(screen.getByRole('switch', { name: 'Enforce WIP limits' }))
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled())
+    expect(notify).not.toHaveBeenCalled()
+  })
+
   it('switching hard mode off sends enforce_wip_hard: false without a prompt (#2503)', async () => {
     const user = userEvent.setup()
     const onUpdate = vi.fn()
@@ -4472,10 +4512,23 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       const user = userEvent.setup()
       mount()
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-      const select = screen.getByLabelText('Section')
-      await user.selectOptions(select, 'export')
-      expect(select).toHaveValue('export')
+      const select = screen.getByRole('combobox', { name: /Section/ })
+      await user.click(select)
+      await user.click(screen.getByRole('option', { name: 'Export' }))
+      expect(select).toHaveTextContent('Export')
       expect(screen.getByRole('button', { name: /^Export (JSON|CSV)$/ })).toBeInTheDocument()
+    })
+
+    it('lists the Section options under the sidebar group headings (#3462)', async () => {
+      phone.on = true
+      const user = userEvent.setup()
+      mount()
+      await user.click(screen.getByRole('combobox', { name: /Section/ }))
+      const groups = within(screen.getByRole('listbox', { name: 'Section' })).getAllByRole('group')
+      expect(groups.map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent))
+        .toEqual(['Board', 'Fields', 'Access', 'Integrations', 'Data'])
+      expect(within(screen.getByRole('group', { name: 'Data' })).getAllByRole('option').map((o) => o.textContent))
+        .toEqual(['Export', 'Danger zone'])
     })
 
     it('names the panel a region for its section, not a tabpanel pointing at a missing tab', async () => {
@@ -4484,7 +4537,8 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       mount()
       expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
       expect(screen.getByRole('region', { name: 'Members (2)' })).not.toHaveAttribute('aria-labelledby')
-      await user.selectOptions(screen.getByLabelText('Section'), 'export')
+      await user.click(screen.getByRole('combobox', { name: /Section/ }))
+      await user.click(screen.getByRole('option', { name: 'Export' }))
       expect(screen.getByRole('region', { name: 'Export' })).toBeInTheDocument()
     })
   })
@@ -4525,12 +4579,13 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       const user = userEvent.setup()
       mount({ initialTab: 'webhooks' })
       await armSecret(user)
-      const select = screen.getByLabelText('Section')
-      await user.selectOptions(select, 'export')
-      expect(select).toHaveValue('webhooks')
+      const select = screen.getByRole('combobox', { name: /Section/ })
+      await user.click(select)
+      await user.click(screen.getByRole('option', { name: 'Export' }))
+      expect(select).toHaveTextContent(/Webhooks/)
       expect(screen.getByTestId('webhook-secret-reveal')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Confirm: close without storing the secret' }))
-      expect(select).toHaveValue('export')
+      expect(select).toHaveTextContent('Export')
       expect(screen.getByRole('button', { name: /^Export (JSON|CSV)$/ })).toBeInTheDocument()
     })
   })

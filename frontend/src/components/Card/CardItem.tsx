@@ -48,7 +48,9 @@ import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../../utils/cardAttention";
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
-import { useContentWidth } from "../../hooks/useContentWidth";
+import { contentWidth, useContentWidth } from "../../hooks/useContentWidth";
+import { useRowDropPlan } from "../../hooks/useRowDropPlan";
+import { DENSE_ORDER, type RowDropId } from "./rowDrop";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { BlockedFilledIcon, CheckIcon } from "../Common/StatusIcons";
 
@@ -261,6 +263,16 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 // #3317: the Compact row's vertical padding per density, so the card is 36 / 30 / 26 px with its 1 px borders.
 const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
+// #3329: a dropped callout or glyph goes after everything that stays, onto the row's clipped second line.
+const DENSE_DROPPED: readonly (readonly [RowDropId, string])[] = [
+  ["callout", "[&>[data-drop-id=callout]]:order-[10]"],
+  ["sec-overdue", "[&>[data-drop-id=sec-overdue]]:order-[10]"],
+  ["sec-due-soon", "[&>[data-drop-id=sec-due-soon]]:order-[10]"],
+  ["sec-stale", "[&>[data-drop-id=sec-stale]]:order-[10]"],
+  ["sec-entry", "[&>[data-drop-id=sec-entry]]:order-[10]"],
+];
+// #3329: the field or `+1` that is not drawn: out of flow, unseen, unfocusable, still measurable.
+const DENSE_ALT_CLASS = " absolute left-0 top-0 invisible";
 
 /** What the card root takes from dnd-kit's `useDraggable`, handed down by `CardItem`. */
 type Draggable = ReturnType<typeof useDraggable>;
@@ -599,22 +611,30 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // and entry spans are `min-w-0 truncate` and give way first. Their measured width (plus the flex gaps) is the same
   // whether or not the slot is drawn; 0 = unknown (jsdom, first paint).
   const [denseOthersPx, setDenseOthersPx] = useState(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list on purpose: it only sets state when the measured number changed (see the end of the effect)
-  useLayoutEffect(() => {
-    if (!denseRow || !hasPinnedValue) return;
+  const denseOthersRef = useRef(0);
+  const denseRowRef = useRef<HTMLDivElement>(null);
+  /** Reads that width from the DOM, keeps the state in step and returns it; null when there is no row to read. */
+  const syncDenseOthers = (): number | null => {
+    if (!denseRow || !hasPinnedValue) return null;
     const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
     const wrap = row?.parentElement;
-    if (!row || !wrap) return;
-    const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.testid !== "card-dense-field" && el.dataset.testid !== "card-dense-field-more" && !el.classList.contains("sr-only"));
+    if (!row || !wrap) return null;
+    const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.dropId !== "v1" && el.dataset.dropId !== "more" && !el.classList.contains("sr-only"));
     const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
     const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
     const next = sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
-    setDenseOthersPx((prev) => (prev === next ? prev : next));
-    // No dependency list on purpose: what the row draws also depends on the card sections, the weight limit, the
-    // done column and the clock-driven lead, none of which are props of this effect. It only sets state when the
-    // measured number changed, so a stable row settles after one extra pass and never loops.
-  });
+    // Compared against a ref: a setter called with the current value right after an update still costs a commit (#3329).
+    if (denseOthersRef.current !== next) {
+      denseOthersRef.current = next;
+      setDenseOthersPx(next);
+    }
+    return next;
+  };
+  // No dependency list on purpose: what the row draws also depends on the card sections, the weight limit, the
+  // done column and the clock-driven lead, none of which are props of this effect. It only sets state when the
+  // measured number changed, so a stable row settles after one extra pass and never loops.
+  useLayoutEffect(() => { syncDenseOthers(); });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right, shown on hover or focus at fine pointers. At coarse pointers, where both are always shown, the title always clears them.
@@ -799,6 +819,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const statusNode = status ? (
     <span
       data-testid="card-status-line"
+      data-drop-fixed={denseRow ? "" : undefined}
       data-status-kind={status.kind}
       className={`inline-flex items-center gap-1 text-xs font-semibold max-w-full ${denseRow ? DENSE_ITEM_CLASS : "min-w-0 break-words"} ${statusToneClass}`}
       title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
@@ -816,6 +837,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   ) : planned ? (
     <span
       data-testid="card-status-line"
+      data-drop-fixed={denseRow ? "" : undefined}
       data-status-kind={planned.kind}
       // A column name is user text of any length: the line truncates and carries the full text in `title`, and
       // Dense shows the short form (#2371 ux-review).
@@ -829,6 +851,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const entryNode = showEntry ? (
     <span
       data-testid="card-entry-unmet"
+      data-drop-fixed={denseRow ? "" : undefined}
       data-overridden={card.entry_override_at ? "true" : undefined}
       className={`min-w-0 ${oneRow ? "truncate" : "break-words"} text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
       title={entryFaceText(entryUnmet, !!card.entry_override_at, false)}
@@ -851,6 +874,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       aria-label={blockedLabel}
       title={blockedLabel}
       data-testid="card-blocked-indicator"
+      data-drop-fixed={denseRow ? "" : undefined}
       className={`inline-flex gap-1 text-xs font-semibold ${lead.kind === "waiting" ? "text-fg-secondary" : "text-danger"} ${denseRow ? `items-center ${DENSE_ITEM_CLASS}` : "items-start min-w-0 break-words"}`}
     >
       <BlockedFilledIcon size={12} className="mt-0.5" />
@@ -862,6 +886,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const calloutNode = callout ? (
     <span
       data-testid="card-stale-callout"
+      data-drop-id={denseRow ? "callout" : undefined}
       className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 whitespace-nowrap ${staleBadgeToneClass(aging.stage)}`}
       title={agingTooltip ?? callout.text}
     >
@@ -886,7 +911,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     const sig = attention.secondary.find((x) => x.kind === kind);
     if (!sig) return null;
     return (
-      <span key={`sec-${kind}`} className="inline-flex items-center shrink-0" data-testid={`card-secondary-${kind}`} title={kind === "stale" ? agingTooltip ?? undefined : undefined}>
+      <span key={`sec-${kind}`} className="inline-flex items-center shrink-0" data-drop-id={denseRow ? `sec-${kind}` : undefined} data-testid={`card-secondary-${kind}`} title={kind === "stale" ? agingTooltip ?? undefined : undefined}>
         {kind === "entry" ? <LockGlyph /> : <UrgencyGlyph kind={kind === "overdue" ? "overdue" : kind === "due-soon" ? "due-soon-flag" : "stale"} className={`w-3 h-3 shrink-0 ${kind === "overdue" ? urgencyBadgeToneClass("danger", aging.stage) : ""}`} />}
         {withSr && <span className="sr-only">{secondaryLabel(sig)}</span>}
       </span>
@@ -969,8 +994,8 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // #2910: the value-width reservation. A chip whose value cannot render whole (in the row; at Dense,
   // in the 30% field slot) is dropped into +N (Dense: into the row's spoken words), never clipped to
   // a fragment. The name gives way first, by layout: the value span never shrinks.
-  const pinnedValueFits = (def: CustomFieldDefinition): boolean => {
-    if (fitWidth <= 0) return true;
+  const pinnedValueFits = (def: CustomFieldDefinition, width = fitWidth, othersPx = denseOthersPx): boolean => {
+    if (width <= 0) return true;
     const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
     if (!entry || entry.value === "") return true; // a ghost's value is "—"
     const value = entry.value;
@@ -980,7 +1005,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     if (valid && def.field_type === "url") {
       const normalized = normalizeUrl(value);
       const hostText = normalized.ok && isHttpUrl(normalized.url) ? urlDisplayHostname(normalized.url) : value;
-      return chipValueFits(measureTextPx(hostText, 400), 0, denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth);
+      return chipValueFits(measureTextPx(hostText, 400), 0, denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width);
     }
     if (valid && def.field_type === "multi_select") {
       const entries = parseMultiSelect(value);
@@ -988,7 +1013,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       const hidden = entries.length - shown.length;
       // Each entry is a chip (px-1.5 = 12) with gap-1 (4) between items; the cap is the chip's own 14rem.
       const entriesPx = shown.reduce((n, e) => n + measureTextPx(e, 400) + 12, 0) + (shown.length - 1) * 4 + (hidden > 0 ? measureTextPx(`+${hidden}`, 400) + 4 : 0);
-      const cap = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+      const cap = denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width;
       return chipValueFits(entriesPx, 0, Math.min(cap, 224));
     }
     const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
@@ -998,7 +1023,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     // A dropdown adds a dot or its badge padding (12 px either way); a threshold adds the mark and a gap.
     const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdLevel(def, value, new Date(), userTimezone) !== "none" ? 16 : 0);
     // Dense: the smaller of the 30% share and what the right-hand wrapper (60% of the row) has left.
-    const available = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+    const available = denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width;
     return chipValueFits(measureTextPx(faceText), extra, available);
   };
 const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
@@ -1169,50 +1194,29 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 };
   const denseField = denseFieldId === null ? null : pinnedFields.find((d) => d.id === denseFieldId) ?? null;
   const denseFieldFits = !!denseField && pinnedValueFits(denseField);
-  // #3314: the fit measure above reserves the slot's share of the row, but the title keeps its 8ch minimum and the
-  // Reassign chip takes its width too, so a value that "fits" can still wrap onto the row's clipped second line and
-  // vanish with no mark. When the drawn slot is measured wrapped away, the face shows the visible `+1` instead (the
-  // #2924 ruling). Reset whenever the width or the value changes; it then re-measures, so it never latches.
-  const [denseFieldWrapped, setDenseFieldWrapped] = useState(false);
-  // #3314: the `+1` outranks the age and the secondary glyphs: when it is itself wrapped away, it moves to just after
-  // the lead (`denseMoreFirst`), so the stale callout and the glyphs are the items that wrap off instead, and the `+1`
-  // is the last thing to drop before the lead's word. They stay in the DOM, so their sr-only words are still spoken.
-  const [denseMoreFirst, setDenseMoreFirst] = useState(false);
-  // Bumped when the Dense row's width changes. The fit width above is observed only for a populated value, but an
-  // unset field ("—") and the +1 wrap too when the card narrows, so the wrap measure needs its own resize signal.
-  const [denseRowEpoch, setDenseRowEpoch] = useState(0);
-  const denseMeasured = denseRow && !!denseField;
-  useLayoutEffect(() => {
-    const row = denseMeasured ? bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-dense-row"]') : null;
-    if (!row || typeof ResizeObserver === "undefined") return;
-    let last = row.clientWidth;
-    const ro = new ResizeObserver(() => {
-      const w = row.clientWidth;
-      if (w !== last) { last = w; setDenseRowEpoch((n) => n + 1); }
-    });
-    ro.observe(row);
-    return () => ro.disconnect();
-  }, [denseMeasured]);
-  // Reset on anything that changes what fits; the measure below then runs again, so neither state ever latches.
-  useLayoutEffect(() => { setDenseFieldWrapped(false); setDenseMoreFirst(false); }, [fitWidth, denseOthersPx, denseRowEpoch, card.custom_field_values, denseFieldId, reassignReason]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list on purpose: reads layout after every render, sets state only on change
-  useLayoutEffect(() => {
-    if (!denseMeasured) return;
-    const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
-    const items = Array.from(row?.children ?? []).filter((el): el is HTMLElement => el instanceof HTMLElement && !el.classList.contains("sr-only") && el.offsetWidth > 0);
-    const first = items[0];
-    // The first item is always on the first line; an item whose top is at or below that line's bottom was wrapped
-    // onto the row's clipped second line. 0 height = not laid out (jsdom, first paint): measure nothing.
-    if (!first || first.offsetHeight === 0) return;
-    const wrapped = (el: HTMLElement | undefined) => !!el && el !== first && el.offsetTop >= first.offsetTop + first.offsetHeight;
-    if (!denseFieldWrapped && wrapped(items.find((el) => el.dataset.testid === "card-dense-field"))) setDenseFieldWrapped(true);
-    else if (!denseMoreFirst && wrapped(items.find((el) => el.dataset.testid === "card-dense-field-more"))) setDenseMoreFirst(true);
+  // #3314/#3329: the fit measure above reserves the slot's share of the row, but the title keeps its 8ch minimum and
+  // the Reassign chip takes its width too, so a value that "fits" can still have no room. The row's drop plan then
+  // shows the visible `+1` instead (the #2924 ruling), and puts the age and the glyphs after it (they drop first).
+  const densePlan = useRowDropPlan(denseRowRef, {
+    enabled: denseRow && !!denseField,
+    order: DENSE_ORDER,
+    titleFloorPx: 0,
+    gapPx: 4,
+    alwaysHidden: 0,
+    itemsSelector: '[data-testid="card-metadata-row"]',
+    // Asked at the row's width now: a resize that flips the fit is planned in the same commit (#3329).
+    v1Fits: () => {
+      const row = denseRowRef.current;
+      if (!row || !denseField) return true;
+      return pinnedValueFits(denseField, contentWidth(row), syncDenseOthers() ?? denseOthersPx);
+    },
   });
+  const denseDroppedClasses = DENSE_DROPPED.filter(([id]) => densePlan && !densePlan.shown.includes(id)).map(([, c]) => ` ${c}`).join("");
   // The row's height follows the drawn slot: one chip line (22 px at 16 px root, in rem so it scales with the root size)
   // and the 44 px touch target only when the chip is actually drawn. Otherwise the row is at most one text line, the
   // same box as before #3314, so a plain Dense card keeps its height. The row gap is larger than the row, so the
   // second (wrapped) line is never in view.
-  const denseSlotDrawn = !!denseField && denseFieldFits && !denseFieldWrapped;
+  const denseSlotDrawn = !!denseField && denseFieldFits && (densePlan?.shown.includes("v1") ?? true);
   // #3314: the title keeps 8ch while the row has room for it next to the owner and, when shown, the weight and the
   // Reassign chip's short form (owner decision: the chip never drops at Dense). Only in a row narrower than that (a
   // sub-column card under about 125 px, or about 160 px with the chip) does the title yield, last of all, so the owner
@@ -1653,7 +1657,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             owner={compactOwner}
           />
         ) : (
-        <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row" } : {})}>
+        <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row", ref: denseRowRef } : {})}>
         <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           // #3314: at Dense the row's own `pr-11` (selectionPad) already clears the 44 px ⋯ at coarse pointers, and the
           // Reassign chip, weight and owner sit right of the title, so a title reserve would only push the owner out.
@@ -1711,7 +1715,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             data-testid="card-metadata-row"
             // #3314: a dropped (wrapped-away) pinned chip is still focusable; the browser would scroll this clipped row to show it and hide the lead.
             onScroll={denseRow ? (e) => { if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0; } : undefined}
-            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? (denseRow ? " flex-auto" : " flex-1") : ""}${denseRow ? ` flex-wrap content-start gap-y-2 ${denseSlotDrawn ? "h-[1.375rem] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:gap-y-11" : "max-h-4"}${denseMoreFirst ? " [&>[data-testid=card-stale-callout]]:order-1 [&>[data-testid^=card-secondary-]]:order-1" : ""}` : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
+            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? (denseRow ? " flex-auto" : " flex-1") : ""}${denseRow ? ` flex-wrap content-start gap-y-2 ${denseSlotDrawn ? "h-[1.375rem] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:gap-y-11" : "max-h-4"}${denseDroppedClasses}` : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
           >
             {/* Blocked indicator (#449) — FIRST in the row, and deliberately
                 outside the `!compact` branch and every density gate.
@@ -1756,24 +1760,28 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
               <>
                 {leadNode(true)}
                 {secondaryGlyphs}
-                {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container). */}
-                {denseRow && denseField && (denseSlotDrawn ? (
-                  <span data-testid="card-dense-field" className="flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden">
-                    {renderPinnedChip(denseField)}
-                  </span>
-                ) : (
-                  // #2910/#2924: the value does not fit the slot whole, so the face drops it and shows the same
-                  // `+N` as the other tiers (N is 1: the one Dense field), with the full `Name: value` in the title.
-                  // The visible `+1` is aria-hidden and the sr-only twin speaks `Name: value`, so a screen reader
-                  // hears the field once, in full, and never "plus one". The title is mouse-only; at coarse pointers
-                  // the summary carries the full text. Excluded from the width measurement like the slot itself.
-                  // With denseMoreFirst (#3314) the row orders the age and the glyphs after it (`order-1`), so the `+1`
-                  // sits right after the lead and they wrap away before it does.
-                  <span className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
-                    <span aria-hidden="true">+1</span>
-                    <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
-                  </span>
-                ))}
+                {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container).
+                    #2910/#2924: a value that does not fit is not drawn; the face shows the same `+N` as the other
+                    tiers (N is 1: the one Dense field), with the full `Name: value` in the title. The visible `+1` is
+                    aria-hidden and the sr-only twin speaks `Name: value`, so a screen reader hears the field once, in
+                    full, and never "plus one". The title is mouse-only; at coarse pointers the summary carries it.
+                    Whichever of the two is not drawn stays out of flow and invisible (not focusable, not spoken), so
+                    the row's drop plan can measure both (#3329). */}
+                {denseRow && denseField && (
+                  <>
+                    <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}>
+                      {renderPinnedChip(denseField)}
+                    </span>
+                    {denseSlotDrawn ? (
+                      <span data-drop-id="more" data-drop-alt="" aria-hidden="true" className={`text-xs shrink-0 whitespace-nowrap before:content-['+1']${DENSE_ALT_CLASS}`} />
+                    ) : (
+                      <span data-drop-id="more" className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
+                        <span aria-hidden="true">+1</span>
+                        <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                      </span>
+                    )}
+                  </>
+                )}
               </>
             )}
 

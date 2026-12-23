@@ -1015,11 +1015,9 @@ function AccessTokensTab({ user, isSiteAdmin = false, onUnsavedChange }: { user?
               </p>
             )}
           </fieldset>
-          <p className="text-xs min-h-4" role={createError ? "alert" : undefined}>
-            {createError
-              ? <span className="text-danger">{createError}</span>
-              : <span className="text-fg-secondary">Leave expiry blank for a non-expiring token (max 1 year if set).</span>
-            }
+          <p className="text-xs min-h-4">
+            <span role="alert">{createError && <span className="text-danger">{createError}</span>}</span>
+            {!createError && <span className="text-fg-secondary">Leave expiry blank for a non-expiring token (max 1 year if set).</span>}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             {/* aria-disabled, not `disabled`: at the limit the reason below must stay reachable (#2477). */}
@@ -1044,13 +1042,14 @@ function AccessTokensTab({ user, isSiteAdmin = false, onUnsavedChange }: { user?
 
       {/* Token list */}
       <SettingsCard title="Your tokens" headingAs="h4">
+      <p role="alert" className={!loading && loadError ? "text-sm text-danger" : "sr-only"} data-testid={!loading && loadError ? "tokens-load-error" : undefined}>
+        {!loading && loadError}
+      </p>
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
-      ) : loadError ? (
-        <p className="text-sm text-danger" data-testid="tokens-load-error">{loadError}</p>
-      ) : tokens.length === 0 ? (
+      ) : loadError ? null : tokens.length === 0 ? (
         <p className="text-sm text-fg-secondary" data-testid="no-tokens-message">No access tokens yet.</p>
       ) : (
         // A real table from `sm` (column headers for assistive tech too); on phones each row is a
@@ -1495,7 +1494,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     <div className="h-full bg-sunken flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Settings" }]} />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 relative overflow-y-auto">
         {/* h2 under the app shell, whose header owns the h1 (#2473). */}
         <SettingsLayout
           title={

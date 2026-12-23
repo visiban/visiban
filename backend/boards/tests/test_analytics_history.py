@@ -504,7 +504,8 @@ class TestArchiveUnarchiveMovements(AnalyticsHistorySetup):
         ).count()
 
         c = self._client_for(self.admin)
-        c.post(self._archive_url())
+        res = c.post(self._archive_url())
+        self.assertEqual(res.status_code, 200)
 
         final_count = CardMovement.objects.filter(
             card=self.card, movement_type=CardMovement.MovementType.ARCHIVED
@@ -537,7 +538,8 @@ class TestArchiveUnarchiveMovements(AnalyticsHistorySetup):
         ).count()
 
         c = self._client_for(self.admin)
-        c.post(self._unarchive_url())
+        res = c.post(self._unarchive_url())
+        self.assertEqual(res.status_code, 200)
 
         final_count = CardMovement.objects.filter(
             card=self.card, movement_type=CardMovement.MovementType.UNARCHIVED

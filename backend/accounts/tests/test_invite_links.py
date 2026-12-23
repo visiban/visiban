@@ -273,7 +273,8 @@ class AdminInviteLinkCreateTests(TestCase):
         self.assertTrue(data["raw_token"].startswith("vbnl_"))
 
     def test_raw_token_absent_on_subsequent_list(self):
-        self.client.post("/api/v1/admin/invite-links/", {})
+        res = self.client.post("/api/v1/admin/invite-links/", {})
+        self.assertEqual(res.status_code, 201)
         r = self.client.get("/api/v1/admin/invite-links/")
         for item in r.json():
             self.assertNotIn("raw_token", item)
@@ -472,7 +473,8 @@ class InviteRegisterInviteOnlyTests(TestCase):
         self.assertIn("invite_token", r.json())
 
     def test_no_user_created_when_token_missing(self):
-        self._register("missing2@example.com")
+        res = self._register("missing2@example.com")
+        self.assertEqual(res.status_code, 400)
         self.assertFalse(User.objects.filter(email="missing2@example.com").exists())
 
     # --- invalid / nonexistent token ---
@@ -483,7 +485,8 @@ class InviteRegisterInviteOnlyTests(TestCase):
         self.assertIn("invite_token", r.json())
 
     def test_no_user_created_when_token_invalid(self):
-        self._register("invalid2@example.com", invite_token="vbnl_notarealtoken")
+        res = self._register("invalid2@example.com", invite_token="vbnl_notarealtoken")
+        self.assertEqual(res.status_code, 400)
         self.assertFalse(User.objects.filter(email="invalid2@example.com").exists())
 
     # --- expired token ---
@@ -496,7 +499,8 @@ class InviteRegisterInviteOnlyTests(TestCase):
 
     def test_no_user_created_when_token_expired(self):
         _, raw = self._make_link(expires_at=timezone.now() - timedelta(seconds=1))
-        self._register("expired2@example.com", invite_token=raw)
+        res = self._register("expired2@example.com", invite_token=raw)
+        self.assertEqual(res.status_code, 400)
         self.assertFalse(User.objects.filter(email="expired2@example.com").exists())
 
     # --- revoked token ---
@@ -512,7 +516,8 @@ class InviteRegisterInviteOnlyTests(TestCase):
         link, raw = self._make_link()
         link.revoked_at = timezone.now()
         link.save(update_fields=["revoked_at"])
-        self._register("revoked2@example.com", invite_token=raw)
+        res = self._register("revoked2@example.com", invite_token=raw)
+        self.assertEqual(res.status_code, 400)
         self.assertFalse(User.objects.filter(email="revoked2@example.com").exists())
 
     # --- single-use: happy path ---
@@ -551,7 +556,8 @@ class InviteRegisterInviteOnlyTests(TestCase):
 
     def test_multi_use_token_not_stamped_after_registration(self):
         link, raw = self._make_link(single_use=False)
-        self._register("multiuse@example.com", invite_token=raw)
+        res = self._register("multiuse@example.com", invite_token=raw)
+        self.assertEqual(res.status_code, 201)
         link.refresh_from_db()
         self.assertIsNone(link.used_at)
 

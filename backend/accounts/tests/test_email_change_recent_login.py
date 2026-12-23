@@ -203,7 +203,8 @@ class ManageEmailPageRecentLoginTests(TestCase):
 
     def test_stale_provider_sign_in_is_refused(self):
         sign_in_through_provider(self.client, self.user, seconds_ago=301)
-        self.client.post("/accounts/email/", {"email": NEW, "action_add": ""})
+        res = self.client.post("/accounts/email/", {"email": NEW, "action_add": ""})
+        self.assertEqual(res.status_code, 302)
         self.assertFalse(EmailAddress.objects.filter(user=self.user, email=NEW).exists())
 
     def test_recent_provider_sign_in_allows_add_and_make_primary(self):

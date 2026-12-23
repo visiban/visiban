@@ -1,0 +1,1 @@
+- `scripts/wt prune` now ends by removing `status::wip` from every closed issue that still carries it, not only from worktrees it removed itself, and `wt release`, `wt remove` and `wt prune` no longer report a release (or post a "released" comment) when the label removal failed (#3457).

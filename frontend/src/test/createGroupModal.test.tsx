@@ -401,4 +401,50 @@ describe('CreateGroupModal', () => {
     render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
     expect(screen.getByRole('button', { name: /create/i })).toBeInTheDocument()
   })
+
+  // #3454: below 640px the dialog is the shared bottom sheet, in both steps. The placement classes
+  // are max-sm only, so jsdom asserts the marker and classes; the geometry is in Playwright.
+  it('is a phone bottom sheet whose body scrolls between a header and footer', () => {
+    render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-placement', 'bottom')
+    const body = screen.getByLabelText('Name').closest('.overflow-y-auto')
+    expect(body).toHaveClass('min-h-0')
+    expect(screen.getByRole('dialog').className).toContain('max-h-[calc(100dvh-2rem')
+    expect(body).not.toContainElement(screen.getByRole('button', { name: 'Create group' }))
+  })
+
+  it('stays a bottom sheet after creating, with Done below the scrolling body', async () => {
+    mockCreateGroup.mockResolvedValue(makeGroup({ name: 'Infra' }))
+    render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
+    await userEvent.setup().type(screen.getByLabelText('Name'), 'Infra{Enter}')
+    const done = await screen.findByRole('button', { name: 'Done' })
+    expect(screen.getByRole('dialog', { name: 'Infra created' })).toHaveAttribute('data-placement', 'bottom')
+    const body = screen.getByRole('textbox', { name: 'Add Subgroups' }).closest('.overflow-y-auto')
+    expect(body).toHaveClass('min-h-0')
+    expect(body).not.toContainElement(done)
+  })
+})
+
+// #3460
+describe('CreateGroupModal short screens and focus (#3460)', () => {
+  it('keeps focus in the labeled, read-only subgroup input while "+ Add" saves, and submits once', async () => {
+    const user = userEvent.setup()
+    let finish: (g: unknown) => void = () => {}
+    vi.mocked(createGroup)
+      .mockReset()
+      .mockResolvedValueOnce({ id: 1, name: 'Parent', parent: null } as never)
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }) as never)
+    render(<CreateGroupModal onCreated={() => {}} onClose={() => {}} />)
+    await user.type(screen.getByLabelText('Name'), 'Parent{Enter}')
+    const sub = await screen.findByRole('textbox', { name: 'Add Subgroups' })
+    await user.type(sub, 'Child')
+    await user.click(screen.getByRole('button', { name: '+ Add' }))
+    expect(sub).toHaveFocus()
+    expect(sub).toHaveAttribute('readonly')
+    await user.keyboard('{Enter}')
+    expect(createGroup).toHaveBeenCalledTimes(2)
+    finish({ id: 2, name: 'Child', parent: 1 })
+    await waitFor(() => expect(sub).toHaveValue(''))
+    expect(sub).toHaveFocus()
+  })
 })
