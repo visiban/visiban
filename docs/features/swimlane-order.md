@@ -2,7 +2,7 @@
 
 Board admins set the order every member sees, by hand or by saving a sort.
 
-**Why it matters:** the board order is the shared priority of the lanes.
+**Why it matters:** every member sees the lanes in this order unless they sort their own view.
 
 ## Reorder lanes by hand
 
@@ -25,7 +25,7 @@ Board admins change the board order, for every member, with the reorder handle a
     - If another admin changed the board order after your move, Undo does not overwrite it: the board shows their order and the toast says "Undo did not apply: *Name* changed the board order since."
 - If the save fails, the lane goes back and an alert says "Failed to save lane order. Please try again. Partner API is back in 3rd place."
 - Each move is listed in Activity as "*Name* changed the board order: 2 lanes moved.", and teammates watching the board see the same notice.
-- On a phone, **Move *Lane* up** / **down** in the Lane order popover's **Reorder lanes** list and **Move earlier** / **Move later** in a lane's actions save the same way: the same toast and **Undo**, the same Activity entry, and if another admin changed the board order first, the same failed-save alert with the board showing their order.
+- On a phone, **Move *Lane* up** / **down** in the [Lane order popover](swimlane-sorting.md#sort-swimlanes)'s **Reorder lanes** list and **Move earlier** / **Move later** in a lane's actions save the same way: the same toast and **Undo**, the same Activity entry, and if another admin changed the board order first, the same failed-save alert with the board showing their order.
 - **Save as board order…** *(1.3+, board admins, while a sort is on)* makes the order you are looking at the board order for everyone. A confirmation, "Save this as the board order?", says how many members it affects and previews the new order: each lane says how it moves ("Stays 2nd", "Up 1", "Down 1") and notes **Pinned**, **Hidden by filter** or **No *field***. Every lane is saved, including lanes your lane filters are hiding (the dialog says how many), and pinned lanes are saved at the top.
     - **What is saved is the order on screen.** When **Card count** or **Sum of** counts only the cards your card filters show, the dialog names those filters above the preview ("Card count is counting only cards that match your filters: Label: Renewal."), and the saved order is that filtered snapshot. Activity records the filters too, except that a **Parent** filter on one card reads "Parent: a specific card" and a **Parent lane** filter reads "Parent lane: a specific lane", because everyone on the board can read that entry.
     - After **Save board order**, your sort turns off and the lanes stay where they are.

@@ -1,5 +1,7 @@
 # Filter and refresh the Issue Board Lens
 
+<span class="vb-version" title="Added in 1.2">1.2+</span>
+
 Narrow the lens, show closed issues, refresh its data, and set the toolbar and view options.
 
 **Why it matters:** the pivot answers your question only once it shows the right issues.
@@ -28,7 +30,7 @@ A chevron at the right end of the row (**Hide filter bar**) closes it and return
 - **Label:** labels combine with **and**, so an issue must carry *every* ticked label to appear.
 - **Assignee:** one at a time: GitHub and GitLab cannot filter by several assignees in one request.
 
-State, milestone, label, and assignee are applied **at the provider**, before issues are fetched. On a large repository that matters: filtering to a milestone or label reaches issues beyond the issue cap, so a filtered board can show work an unfiltered one can't. The title/number box only narrows the issues already loaded.
+State, milestone, label, and assignee are applied **at the provider**, before issues are fetched. On a large repository that matters: filtering to a milestone or label reaches issues beyond the [issue cap](issue-board-lens-operators.md#large-repositories), so a filtered board can show work an unfiltered one can't. The title/number box only narrows the issues already loaded.
 
 ## Closed issues
 

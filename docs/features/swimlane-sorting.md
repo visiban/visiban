@@ -73,7 +73,7 @@ The filter strip's lane filter trigger is named **Lane filters**, so it is never
 - **Go to lane** (`J` / `K`): a **Find a lane** box and the lanes in the order the board draws them, each with its color and card count. See [Go to a lane](swimlanes.md#go-to-a-lane).
 - **Filter by lane…** opens the **Filters** panel at the lane filters. The lane filter itself stays in Filters.
 - **Sort lanes by**: the [lane sort](#sort-swimlanes) picker. "Everyone on this board sees this order. Choose a field to sort lanes for yourself."
-    - Board admins also read "Admins can save a sort as the board order."
+    - Board admins also read "Admins can [save a sort as the board order](swimlane-order.md#reorder-lanes-by-hand)."
     - While a sort of your own is on, the menu's button reads, for example, **Lanes (only you): Sorted by Priority ↓**, and the [Your view](filter-reference.md#your-view) line with **Clear sort** shows under the toolbar.
 - **All lanes** (`E`): **Collapse all** and **Expand all**. `C` collapses the lane under the pointer.
 - **Hide lanes with no matching cards**, the same setting as in the lane filters.

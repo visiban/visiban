@@ -1,5 +1,7 @@
 # See every parent's children on the board
 
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
 Children mode shows child cards across the whole board.
 
 **Why it matters:** you can compare progress across parents in one place.
@@ -19,14 +21,14 @@ On a board where cards can have children, you enter Children mode in one of thes
 Your choice is remembered per board in your browser. A shared board link has no Show as.
 
 
-- **Ways in.** In Cards mode, every lane band has a **Children** action beside Focus ("Children 12 in progress", for everyone; on hover and focus, always on touch, and a button at the bottom of the band on phones) that opens Children mode at that lane: the lane is open and scrolled into view, with focus on its name, and every other lane collapsed. A parent card's **Children** tab ends with "All children in Acme Corp (12 in progress)", which does the same for the parent's lane.
+- **Ways in.** In Cards mode, every lane band has a **Children** action beside Focus ("Children 12 in progress", for everyone; on hover and focus, always on touch, and a button at the bottom of the band on phones) that opens Children mode at that lane: the lane is open and scrolled into view, with focus on its name, and every other lane collapsed. A parent card's [**Children** tab](children-tab.md) ends with "All children in Acme Corp (12 in progress)", which does the same for the parent's lane.
 - **Linking a lane.** `?show=children&lane=<lane id>` opens Children mode with that lane expanded and the others collapsed; a collapsed lane loads its parents when opened.
     - Each lane band has **Focus** (show only this lane, press again for every lane; separate from the link), **Copy link** ("Couldn't copy the link" shows if the browser refuses), and a `⋮` menu with **Focus lane** (or **Exit focus**) and **Copy link** for every role; admins also get Edit swimlane… and Change field order….
     - A lane you can't see, or that no longer exists, is simply absent: the link opens Children mode for every lane.
 - **Lane band.** The lane name, "5 parents · 2 child boards", the total ("12 in progress of 16"), a bar of done, doing, blocked and to do, "⊘ 3 blocked" (or "none blocked"), and "+4 on a board you can't open".
     - A collapsed band shows the name, "5 parents" and the totals, and "Work idle 9d" in the warning color when nothing in the lane has moved for the board's stale threshold.
     - While the lane is open, **Focus** and **Copy link** appear beside the `⋮` menu when you point at the band or focus into it (always on touch).
-    - In progress means not done and not planned: a lane with planned children reads "2 in progress · 2 planned". Totals count only children you can open; children on a board you can't open, and archived children, never enter the done, doing or blocked counts.
+    - In progress means not done and not planned: a lane with [planned children](planned-children.md) reads "2 in progress · 2 planned". Totals count only children you can open; children on a board you can't open, and archived children, never enter the done, doing or blocked counts.
 - **Rows.** Each child board gets its own heading ("Parent · column on Pipeline", then "Children on Delivery") and columns, with counts against the whole column ("3 of 4 on Delivery · limit 5") and, where the column has a limit, a meter.
     - A parent row shows the parent (opens its card), column, owner, a bar with one segment per child and "1/6 done" (or "No work started"), plus "3 blocked" when some are.
     - Children sit in their columns, blocked ones with "⊘ 4d". The Done column is a count ("3 done · Show"); Show turns on Show done cards and keeps focus in that cell.

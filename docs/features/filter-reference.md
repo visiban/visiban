@@ -6,7 +6,7 @@ The filter bar, the values each filter takes, and the line that says how your vi
 
 ## Filtering
 
-Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then turn on its **Filter bar** switch for the full bar. Press `f` to toggle the bar directly, or `/` to open it with the search input focused. Filters apply client-side (no round-trip) and stack: all conditions must match.
+Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then turn on its **Filter bar** switch for the full bar. Press `f` to toggle the bar directly, or `/` to open it with the search input focused. Filters apply client-side (no round-trip) and stack: all conditions must match by default (see [Match all or any](filter-sharing.md#match-all-or-any)).
 
 | Filter | Options |
 |---|---|
@@ -16,6 +16,8 @@ Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then tu
 | Labels | One or more labels (card must have all selected) |
 | Priority | One or more of low / medium / high / urgent |
 | Due date | None set · Overdue · Due today · Due this week · **Custom range** (1.3+) |
+
+Other filters are documented with their features: [Blocked](blocked-cards.md#show-blocked-only), [Planned](planned-children.md#planned-children), [Parent and Parent lane](children-tab.md#children-tab-parent-side), [custom fields](custom-fields.md#filtering-by-custom-fields), [Entry requirements](entry-requirements.md#on-the-board), and [Sub-column and Track state](sub-columns.md#filtering-by-sub-column-and-track-state).
 
 **My cards and Assignee** (yes, but):
 

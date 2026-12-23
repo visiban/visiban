@@ -16,6 +16,8 @@ Cards can be linked parent to child across boards, and the hierarchy is two-tier
 - A board with that setting off is an ordinary board that can *hold* children. It is a child board only once it holds children, or when another board names it as its default child board.
 - A card is never both a parent and a child, so each card stays within two tiers.
 
+To add a child, open the parent card's **Children** tab and select **Add child** ([details](#default-child-board-and-add-child)).
+
 To back up or move boards with the links between their cards, [export their group](export-import.md#export-a-group-of-boards) (1.3+); a single board's export has no links. To decide between a child card and a checklist item, see [Breaking work down: which tool?](breaking-work-down.md).
 
 

@@ -19,7 +19,7 @@ Set `GIT_LENS_ENABLED=true`, then pick a provider and `owner/repo` in **Board Se
 
 ## Prerequisites
 
-- **Operator:** sets `GIT_LENS_ENABLED=true`. When it is absent or `false`, there is no Lens tab, no Lens settings, and no related API surface.
+- **Operator:** sets `GIT_LENS_ENABLED=true`. When it is absent or `false`, there is no Lens tab, no Lens settings, and no related API surface. See [Enabling the lens](issue-board-lens-operators.md#enabling-the-lens-operators).
 - **Board admin configuring the lens:** needs a linked GitHub account (GitHub repositories) or a Visiban login (GitLab public repositories are read anonymously, or with the operator's optional [instance token](issue-board-lens-operators.md#gitlab-rate-limits-and-the-instance-token)).
 - **Repository:** only **public repositories** are supported in this release. Private repositories are not accessible.
 

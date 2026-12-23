@@ -1,8 +1,10 @@
 # Follow children from the parent card
 
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
 The Children tab on a parent card lists its children and lets you act on them.
 
-**Why it matters:** you can follow the work without opening each child board.
+**Why it matters:** you can follow the work without opening the child board.
 
 ## Children tab (parent side)
 

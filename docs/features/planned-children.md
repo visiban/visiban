@@ -1,6 +1,8 @@
 # Plan child cards before the work starts
 
-A planned child holds a place for work that has not started yet.
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A planned child holds a place for work the parent needs at a later stage.
 
 **Why it matters:** the parent shows the whole scope early.
 
@@ -10,13 +12,13 @@ A planned child holds a place for work that has not started yet.
 
 A child can be work you already know the parent will need at a **later stage**, for example a workshop needed once the parent reaches Proposal. Such a child is a real card in the child board's first column (To do), but it is **planned**: it waits quietly until it is needed.
 
-- **Needed.** Add child accepts an optional **Needed** value: **Now** (the default) or a column on the parent's board after the one the parent is in. Through the API this is `needed_at_column` on `POST .../children/`.
+- **Needed.** [Add child](child-cards.md#default-child-board-and-add-child) accepts an optional **Needed** value: **Now** (the default) or a column on the parent's board after the one the parent is in. Through the API this is `needed_at_column` on `POST .../children/`.
     - Add child also takes an optional **Due date**; while Needed is a later column it reads "Inactive while planned", because the date counts only once the work is pulled or the parent reaches that column.
     - With a later column chosen, a hint suggests splitting work with a lead time into its own task needed one column earlier (for example "Book Proposal workshop" at Qualify, "Proposal workshop" at Proposal).
     - On a phone the Needed choices open as a bottom sheet.
 - **Inactive date.** A planned child's due date is saved but does not count: the card is left out of Overdue, Due soon and Stale until released, everywhere the server works these out (board and card reads, the stale digest, the due-soon notification, lane health, Analytics' **Needs attention** list, a public share link's Stale flag) and in the board view itself. Export and MCP carry the date but no Stale or Overdue value. Every other card, To do included, keeps its date as before.
 - **Public share link.** The share page shows a card's plain due date and never works out Overdue, so a planned child cannot look overdue there. The share link carries no planned field.
-- **On the parent's Children tab.** A planned child's row reads "Planned for a later stage" (with "Dec 4, counts once needed" when it has a date), or "Dec 4 passed while planned" in warning text once the date has passed, never Overdue.
+- **On the parent's [Children tab](children-tab.md).** A planned child's row reads "Planned for a later stage" (with "Dec 4, counts once needed" when it has a date), or "Dec 4 passed while planned" in warning text once the date has passed, never Overdue.
 - **Planned filter.** On a board with planned children, the filter panel has a **Planned** row after Due date: Any, **Hide planned** or **Only planned**.
 
     An active row adds a removable chip ("Planned: hidden" or "Planned: only"), and the value is kept in saved filters like any other filter. Nothing is hidden by default, and column counts and WIP meters still count the whole column. The row stays while its value is not Any, even when no planned card is left.

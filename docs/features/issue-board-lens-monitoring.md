@@ -1,5 +1,7 @@
 # Monitor the lens's outbound API calls
 
+<span class="vb-version" title="Added in 1.2">1.2+</span>
+
 The usage report and log lines show what the lens asks of GitHub and GitLab.
 
 <a id="issue-board-lens-usage"></a>

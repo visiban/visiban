@@ -1,5 +1,7 @@
 # Operate the Issue Board Lens
 
+<span class="vb-version" title="Added in 1.2">1.2+</span>
+
 Turn the lens on, connect the providers, and stay inside their rate limits.
 
 **Why it matters:** every board on the instance shares the same GitLab rate limit.
