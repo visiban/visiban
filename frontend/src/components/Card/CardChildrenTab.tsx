@@ -1081,8 +1081,8 @@ function ChildCardFace({ child, userTimezone, userDateFormat }: { child: CardChi
       )}
       {child.blocked_until && isWaiting(child) && <span className="text-fg-secondary">{waitingShort(child.blocked_until)}</span>}
       {labels.slice(0, 2).map((l) => (
-        <span key={l.id} className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none" style={colorChipStyle(l.color)} title={l.name}>
-          {l.name.length > 12 ? `${l.name.slice(0, 11)}…` : l.name}
+        <span key={l.id} className="cf-choice-badge min-w-0 max-w-full break-words border text-xs font-semibold px-1 py-0.5 rounded leading-tight" style={colorChipStyle(l.color)}>
+          {l.name}
         </span>
       ))}
       {labels.length > 2 && <span className="text-fg-tertiary" title={labels.slice(2).map((l) => l.name).join(", ")}>+{labels.length - 2}<span className="sr-only"> more labels</span></span>}

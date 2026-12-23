@@ -123,6 +123,8 @@ const WRAPPED: Record<string, string[]> = {
   'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   // The opened card's Pinned strip (#2905): a pinned item's name and source wrap inside the chip.
   'components/Card/CardPinnedStrip.tsx': ['{itemTitle(item)}', '{metaSource(item)}'],
+  // A child row's label chips (#2747): they were cut at 12 characters with the full name only in `title`.
+  'components/Card/CardChildrenTab.tsx': ['{l.name}'],
   'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'components/Board/PhoneBoard.tsx': ['{sub.name}'],
   'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}', '{b.description}'],
