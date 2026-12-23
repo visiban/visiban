@@ -24,6 +24,7 @@ import {
   type SettingsSection,
 } from "./boardSettingsSections";
 import { useToast } from "../../contexts/useToast";
+import { failureReason } from "../../utils/moveFailure";
 import { canDeleteBoard } from "../../utils/canDeleteBoard";
 import { POPOVER_VIEWPORT_MARGIN, useInputAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import SelectDropdown from "../Common/SelectDropdown";
@@ -292,14 +293,14 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
   const [childCardsError, setChildCardsError] = useState<string | null>(null);
   const flipChildCards = async (value: boolean) => {
     setChildCardsError(null);
-    const err = await onUpdateBoardSettings?.({ cards_can_have_children: value });
+    const err = await updateBoardSettingsRaw?.({ cards_can_have_children: value });
     if (!err) return;
     const data = (err as { response?: { status?: number; data?: { cards_can_have_children?: unknown; detail?: unknown } } })?.response?.data;
     const fieldMsg = Array.isArray(data?.cards_can_have_children) ? data?.cards_can_have_children[0] : undefined;
@@ -466,6 +467,19 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const deletingRef = useRef(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const { notify } = useToast();
+  // #3365: updateBoardSettings reloads the board and resolves with the error
+  // when the server refuses a write, so a toggle reverted with no word. Say
+  // why. The Child cards and parent-name controls read the raw result
+  // themselves (they show an inline error), so they call the raw prop.
+  const onUpdateBoardSettings = updateBoardSettingsRaw
+    ? async (patch: Record<string, unknown>) => {
+        const err = await updateBoardSettingsRaw(patch);
+        if (err) {
+          notify({ key: "board-settings-failed", variant: "danger", title: "Setting not saved", message: `${failureReason(err).replace(/^./, (c) => c.toUpperCase())}. The board was refreshed.` });
+        }
+        return err;
+      }
+    : undefined;
   // #1373 — role/moderator/remove mutations used to have no catch at all (not
   // just an unsurfaced error — a genuine unhandled promise rejection). Shared
   // across the three Members-tab row actions since they all mutate the same
@@ -1491,7 +1505,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               board={board}
               isAdmin={isAdmin}
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
-              onUpdateBoardSettings={onUpdateBoardSettings}
+              onUpdateBoardSettings={updateBoardSettingsRaw}
               bandSlots={bandSlots}
             />
             </DemoInert>
@@ -2275,7 +2289,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               <section aria-labelledby="child-cards-heading" tabIndex={-1} className="rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="child-cards-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Child cards</h3><HelpLink topic="child-cards" /></div>
                 {isAdmin ? (
-                  <ChildCardsSettings board={board} error={childCardsError} onShowChildCards={onShowChildCards} onUpdate={async (patch) => { if (typeof patch.cards_can_have_children === "boolean") { /* awaited so the turn-off confirm (#2446) stays open, Escape swallowed, until the save settles */ await flipChildCards(patch.cards_can_have_children); return null; } /* ParentNameSettings awaits this result to roll back and show the error */ return await onUpdateBoardSettings?.(patch); }} />
+                  <ChildCardsSettings board={board} error={childCardsError} onShowChildCards={onShowChildCards} onUpdate={async (patch) => { if (typeof patch.cards_can_have_children === "boolean") { /* awaited so the turn-off confirm (#2446) stays open, Escape swallowed, until the save settles */ await flipChildCards(patch.cards_can_have_children); return null; } /* ParentNameSettings awaits this result to roll back and show the error */ return await updateBoardSettingsRaw?.(patch); }} />
                 ) : (
                   <p className="text-sm text-fg-secondary">
                     {board.cards_can_have_children ? "Cards on this board can have child cards on another board." : "Cards on this board can't get new child cards. Cards that already have children keep them."}
@@ -2732,7 +2746,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               <CardSectionsSettings
                 board={board}
                 isAdmin={isAdmin}
-                onUpdate={onUpdateBoardSettings ? (patch) => onUpdateBoardSettings(patch) : undefined}
+                onUpdate={updateBoardSettingsRaw ? (patch) => updateBoardSettingsRaw(patch) : undefined}
                 onOpenChildCards={() => selectTab("rules", () => setFocusChildCards(true))}
                 onMergeBoardFields={onMergeBoardFields}
               />
