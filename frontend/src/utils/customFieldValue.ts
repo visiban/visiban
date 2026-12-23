@@ -209,6 +209,38 @@ export function withCustomFieldValue(
   return next;
 }
 
+/** A number's value as digits and exponent ("1.50" and "1.5" both give "15e-1"), or null when it is not one. */
+function canonicalDecimal(text: string): string | null {
+  const m = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(text.replace(/_/g, ""));
+  if (!m || (m[2] === "" && !m[3])) return null;
+  const fraction = m[3] ?? "";
+  let digits = (m[2] + fraction).replace(/^0+/, "");
+  if (digits === "") return "0";
+  let exponent = (m[4] ? parseInt(m[4], 10) : 0) - fraction.length;
+  const kept = digits.replace(/0+$/, "");
+  exponent += digits.length - kept.length;
+  digits = kept;
+  return `${m[1] === "-" ? "-" : ""}${digits}e${exponent}`;
+}
+
+/**
+ * Whether two custom field values are the same once the server has stored them (#3445): it strips
+ * surrounding space from every type (`_normalize_custom_field_value`), and stores a number typed with
+ * digit-group underscores without them (`canonical_number_text`: `"1_000"` comes back as `"1000"`; a
+ * plain ASCII number such as `"1.50"` is kept as typed). Numbers are matched by value, so `"1.50"`
+ * also matches `"1.5"`: defensive, in case a later server stores another written form.
+ * Compared exactly, the echo of our own `"hello "` read as `"hello"` changed elsewhere.
+ */
+export function sameStoredValue(fieldType: string, a: string, b: string): boolean {
+  if (a === b) return true;
+  const x = a.trim();
+  const y = b.trim();
+  if (x === y) return true;
+  if (fieldType !== "number") return false;
+  const cx = canonicalDecimal(x);
+  return cx !== null && cx === canonicalDecimal(y);
+}
+
 /** Server-side cap on any stored custom field value (`MAX_VALUE_LENGTH`). */
 export const CUSTOM_FIELD_VALUE_MAX = 500;
 
