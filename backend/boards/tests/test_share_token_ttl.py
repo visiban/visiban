@@ -177,11 +177,12 @@ class ShareTokenExpiresAtSerializerTests(TestCase):
         self.client_member = APIClient()
         self.client_member.force_authenticate(self.member)
 
-        self.client_admin.post(
+        res = self.client_admin.post(
             f"/api/v1/boards/{self.board.id}/share/",
             data={"expires_in_days": 7},
             format="json",
         )
+        self.assertEqual(res.status_code, 200)
 
     def test_admin_sees_expires_at(self):
         r = self.client_admin.get(f"/api/v1/boards/{self.board.id}/full/")

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, renderHook, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { filledAlerts } from './findAlert'
 import userEvent from '@testing-library/user-event'
 import ChildrenModeView from '../components/Board/ChildrenModeView'
 import FilterPanel from '../components/Board/FilterPanel'
@@ -76,7 +77,7 @@ describe('Children mode ways in and band (#2370 items 1, 2, 3, 8, 10)', () => {
     render(<ChildrenModeView {...base} laneId={3} />)
     await screen.findByRole('region', { name: 'Globex lane' })
     expect(screen.getByRole('region', { name: 'Acme Corp lane' })).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(filledAlerts()).toHaveLength(0)
     expect(getChildrenView).toHaveBeenLastCalledWith(4, { lane: null, done: false }, expect.anything())
   })
 

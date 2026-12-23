@@ -83,7 +83,9 @@ Visiban moves a sample's dates so the board looks current. The CSV files are the
 !!! note "Changed in 1.2"
     Before #1949, only the in-app gallery moved a sample's dates. A sample file chosen from disk or downloaded with `curl` kept the dates it was generated with (around March 2026).
 
-**How it works:** The samples are generated around a fixed day, and each sample file records that day as its `date_anchor`. On import, Visiban moves every date in the board forward by the number of days between that anchor and today, keeping their spacing. That covers due dates, date custom fields, card creation, comments (including when they were edited), moves, and history. It happens however the JSON reaches Visiban: the gallery, **Import** with a downloaded file, or an API upload.
+**How it works:** The samples are generated around a fixed day, and each sample file records that day as its `date_anchor`. On import, Visiban moves every date in the board forward by the number of days between that anchor and today, keeping their spacing.
+
+That covers due dates, date custom fields, card creation, comments (including when they were edited), moves, and history. It happens however the JSON reaches Visiban: the gallery, **Import** with a downloaded file, or an API upload.
 
 **Yes, but:**
 
@@ -93,14 +95,20 @@ Visiban moves a sample's dates so the board looks current. The CSV files are the
 **In the Import Board dialog,** the **Dates** section appears when the file carries an anchor:
 
 - **Move dates to today** is on by default. Untick it to import the dates exactly as written.
-- **Adjust dates** opens a date field set to today. Pick an earlier day to date the board around it instead, for example to match a demo you ran last week. A day after today is refused, so imported history never lands after the import. The dialog sends the day only when you change it; otherwise the server uses today (UTC).
+- **Adjust dates** opens a date field set to today. Pick an earlier day to date the board around it instead, for example to match a demo you ran last week.
 
-**From the API,** the same choices are the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/boards.md#date-shifting).
+    A day after today is refused, so imported history never lands after the import. The dialog sends the day only when you change it; otherwise the server uses today (UTC).
+
+**From the API,** the same choices are the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/board-import.md#date-shifting).
 
 !!! tip "Who did what"
     The samples name placeholder users from `demo1` to `demo3` as assignees and as the people behind each move and history entry.
 
-    - **Assignees** link to an account with one of those usernames only if it's visible to you. That means you, people who share a board or group with you, or members of the group you import into. Site administrators and users with all-content access see all active accounts. Inactive accounts are never linked. Otherwise cards are imported unassigned. The import notice does not list these unmatched assignees for a sample, because unassigned is the expected result. (Importing your own file does report them.)
+    - **Assignees** link to an account with one of those usernames only if it's visible to you. That means you, people who share a board or group with you, or members of the group you import into.
+
+        Site administrators and users with all-content access see all active accounts. Inactive accounts are never linked. Otherwise cards are imported unassigned.
+
+        The import notice does not list these unmatched assignees for a sample, because unassigned is the expected result. (Importing your own file does report them.)
     - **Moves and history entries** are always recorded under you, the importing user, with the sample's name kept beside yours ("imported, originally demo1"). See [Imported history](../features/card-history.md#imported-history).
     - **Comments** are always imported as written by you, with the sample's name kept beside yours the same way.
 
@@ -114,15 +122,26 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 
 ## What each template includes
 
-- **Typed custom fields on cards.** Six to eleven per template. Together the templates use every field type: number (with `$`, `%`, or unit formatting), dropdown and multi-select (with choice colors), date, URL, checkbox, and text. Sales Overlay uses all of them on one board. Two per template are pinned to the card face.
+- **Typed custom fields on cards.** Six to eleven per template. Together the templates use every field type: number (with `$`, `%`, or unit formatting), dropdown and multi-select (with choice colors), date, URL, checkbox, and text.
+
+    Sales Overlay uses all of them on one board. Two per template are pinned to the card face.
 - **Swimlane fields.** Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.
 - **Column limits.** WIP and weight limits on the busy columns. On each template one column is deliberately just over its limit, so you can see how that's flagged.
 - **A full audit trail on every card.** Creation, assignments and reassignments, labels added and removed, priority escalations, due-date changes, renames, description edits, checklist items added, checked, unchecked, and deleted, and comments. Each entry has the user and time it happened, written in the same form the app writes it. So every label, assignee, and checked item on a card traces back to the entry that set it.
 - **Block history on Simple Kanban.** Blocked and unblocked entries in the activity trail, two cards with a closed block, and one card that is still blocked.
 - **Card relations.** *(1.3+)* Every template has one card that blocks another, both still in progress, so the card face shows an open dependency, and a pair of related cards. They travel in the JSON file's `relations` list and are restored on import.
-- **Movement history.** Cards move through the workflow, sometimes skipping a stage or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first. The heatmap and dwell-time charts are populated as soon as you import. *(1.3+)* Each card's last move is spread across about a month, so the **Dwell time** board overlay shows cells on several of its steps (1, 3, 5 and 8 days) right after an import instead of one uniform shade. The same ages drive the staleness and aging cues, so a freshly imported sample shows a mix of fresh and stale cards.
+- **Movement history.** Cards move through the workflow, sometimes skipping a stage or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first.
+
+    The heatmap and dwell-time charts are populated as soon as you import. *(1.3+)* Each card's last move is spread across about a month, so the **Dwell time** board overlay shows cells on several of its steps (1, 3, 5 and 8 days) right after an import instead of one uniform shade. The same ages drive the staleness and aging cues, so a freshly imported sample shows a mix of fresh and stale cards.
 - **Archived cards.** Some finished cards are archived, the way a team clears its Done column.
-- **Analytics history.** *(1.3+, [#2759](https://gitlab.com/visiban/visiban/-/issues/2759))* Behind the cards on the board, each sample carries about 180 days of finished, archived work: 20 cards in each of its first six swimlanes (14 of them finished in the last 90 days, spread evenly) and 8 in each swimlane after that. That is enough for the **Swimlanes** tab of Analytics, on its default 90-day view, to give the first six lanes a verdict and a trend. The lanes differ on purpose: one runs slower than the board, one faster, one improves over the period and one gets worse, and blocked time ranges from none to about a fifth of a lane's in-progress time. The cards are titled "*lane* -- finished item *nn*" and only appear in the **Archived** tab; they are not in the CSV files, and the card counts above leave them out. The JSON files are about 0.8 to 1.2 MB each.
+- **Analytics history.** *(1.3+)* Behind the cards on the board, each sample carries about 180 days of finished, archived work:
+
+    - 20 cards in each of its first six swimlanes (14 of them finished in the last 90 days, spread evenly)
+    - 8 in each swimlane after that
+
+    That is enough for the **Swimlanes** tab of Analytics, on its default 90-day view, to give the first six lanes a verdict and a trend. The lanes differ on purpose: one runs slower than the board, one faster, one improves over the period and one gets worse, and blocked time ranges from none to about a fifth of a lane's in-progress time.
+
+    The cards are titled "*lane* -- finished item *nn*" and only appear in the **Archived** tab; they are not in the CSV files, and the card counts above leave them out. The JSON files are about 0.8 to 1.2 MB each.
 - **Merge request and issue links.** The engineering boards link cards to fictional GitLab and GitHub URLs.
 - **Done columns marked with `is_done`,** so analytics treat finished work correctly.
 
@@ -136,9 +155,14 @@ Every sample is also a board on the hosted demo (#2774). The demo board definiti
 
 | File | Contains |
 |------|----------|
-| `backend/boards/management/commands/_demo_site_gallery.py` | Every sample's board definition: its `gallery` entry (id, order, title, summary, highlights), columns, lanes, cards, fields, checklists and links. Sales Overlay is `SALES_OVERLAY` |
-| `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner (#2759): lane profiles, finish dates, blocks and gate passes. `_analytics_history.py` writes its plans on every demo board, so the samples and the demo share one history path |
+| `backend/boards/management/commands/_demo_site_gallery.py` | Every sample's board definition |
+| `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner |
 | `backend/boards/management/commands/_sample_export.py` | Seeds each sample's board, exports it, and builds the JSON, CSV, manifest and sample tables |
+
+**Yes, but:**
+
+- **`_demo_site_gallery.py`:** each definition is its `gallery` entry (id, order, title, summary, highlights), columns, lanes, cards, fields, checklists and links. Sales Overlay is `SALES_OVERLAY`.
+- **`_analytics_plan.py`:** it plans lane profiles, finish dates, blocks and gate passes. `_analytics_history.py` writes its plans on every demo board, so the samples and the demo share one history path.
 
 ```bash
 # From backend/, against a migrated database (the seeded boards are rolled back; nothing is kept)

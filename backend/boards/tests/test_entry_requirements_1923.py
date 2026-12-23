@@ -238,7 +238,9 @@ class EnforcementTests(_Fixture):
         Board.objects.filter(pk=self.board.pk).update(enforce_wip_limits=True)
         Column.objects.filter(pk=self.dst.pk).update(wip_limit=1)
         Card.objects.create(board=self.board, column=self.dst, swimlane=self.lane, title="F", created_by=self.admin)
-        self.assertNotIn("also", self._move(self.member).json())
+        resp = self._move(self.member)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertNotIn("also", resp.json())
 
     def test_create_is_checked_and_values_written_first_count(self):
         self._require("block")
@@ -404,7 +406,7 @@ class CallerBehaviorTests(_Fixture):
 class QueryBudgetTests(_Fixture):
     def _count_move(self, card):
         with CaptureQueriesContext(connection) as ctx:
-            self.assertIn(self._move(self.member, card=card).status_code, (200, 409))
+            self.assertEqual(self._move(self.member, card=card).status_code, 200)
         return len(ctx.captured_queries)
 
     def _fresh_card(self, title):
@@ -557,10 +559,11 @@ class ReplaceAllWriteTests(_Fixture):
 
     def test_column_patch_cannot_write_the_mode(self):
         with patch(PATCH_BROADCAST):
-            self._client(self.admin).patch(
+            res = self._client(self.admin).patch(
                 f"/api/v1/boards/{self.board.pk}/columns/{self.dst.pk}/",
                 {"entry_enforcement": "hard"}, format="json",
             )
+            self.assertEqual(res.status_code, 200)
         self.dst.refresh_from_db()
         self.assertIsNone(self.dst.entry_enforcement)
 

@@ -28,7 +28,9 @@ In a browser, session-based login is used automatically; no token needed.
 3. Use the **New token** form above the token list.
 4. Enter a descriptive name, for example `deploy-script` or `ci-pipeline`.
 5. Optionally set an expiry date (see [Expiry](#expiry) below).
-6. Choose the token's [scopes](#scopes). `read` and `write` are pre-checked, so leaving them alone gives the default token. Tick `mcp:read` (and `mcp:write` for write tools) to make a token an MCP client can use, or untick `read` and `write` if the token is only for MCP. At least one scope is required. `admin` is offered to site administrators only.
+6. Choose the token's [scopes](#scopes). `read` and `write` are pre-checked, so leaving them alone gives the default token.
+    - Tick `mcp:read` (and `mcp:write` for write tools) to make a token an MCP client can use, or untick `read` and `write` if the token is only for MCP.
+    - At least one scope is required. `admin` is offered to site administrators only.
 7. Click **Generate token**.
 
 The token list shows each token's scopes; tokens created before 1.2 are labeled "Legacy: full REST access". You can also set scopes through the API with `POST /api/v1/auth/tokens/` and a `scopes` list; see [Scopes](#scopes).
@@ -69,7 +71,11 @@ This is the most important thing to know about them, and it is deliberate:
 !!! warning "No scope implies any other"
     `admin` does **not** grant `read` or `write`. `write` does **not** grant `read`. Neither `read` nor `write` grants `mcp:read`, and `mcp:read` does not grant `mcp:write`.
 
-    A token must carry **every** scope its request needs. A token that reads the admin API needs both `admin` **and** `read`. A token that writes a card needs `write`. An agent that reads boards over MCP needs `mcp:read` — being able to read them over REST isn't enough.
+    A token must carry **every** scope its request needs.
+
+    - A token that reads the admin API needs both `admin` **and** `read`.
+    - A token that writes a card needs `write`.
+    - An agent that reads boards over MCP needs `mcp:read`; being able to read them over REST isn't enough.
 
 **Why it's non-hierarchical:** a hierarchy would quietly turn a narrow credential back into a broad one. If `admin` implied `write`, a token issued only to read the settings page could modify every board on the instance. Listing each grant explicitly keeps the token's authority exactly what you see on the token list, with nothing inherited.
 
@@ -86,7 +92,7 @@ The MCP server refuses them: an agent credential has to be issued deliberately, 
 Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated (#1571):
 
 - Every REST response to one carries a `Deprecation: @1793404800` header and a `Link` to this section, and the server logs each token's use once an hour, by token and user id.
-- A site administrator can list the remaining ones, with their owners, in **Admin → People → Legacy tokens** (see the [admin panel guide](../administration/admin-panel.md#legacy-tokens-section)) or through [`GET /api/v1/admin/legacy-tokens/`](../api/admin.md#get-apiv1adminlegacy-tokens), and revoke one (from the tab, or) with [`DELETE /api/v1/admin/legacy-tokens/{id}/`](../api/admin.md#delete-apiv1adminlegacy-tokensid) if the owner cannot be reached. The revoke is recorded in the admin action log.
+- A site administrator can list the remaining ones, with their owners, in **Admin → People → Legacy tokens** (see the [admin panel guide](../administration/admin-panel.md#legacy-tokens-section)) or through [`GET /api/v1/admin/legacy-tokens/`](../api/admin-users.md#get-apiv1adminlegacy-tokens), and revoke one (from the tab, or) with [`DELETE /api/v1/admin/legacy-tokens/{id}/`](../api/admin-users.md#delete-apiv1adminlegacy-tokensid) if the owner cannot be reached. The revoke is recorded in the admin action log.
 - An operator can refuse them now by setting `PAT_REFUSE_LEGACY_TOKENS=true` (Helm: `backend.settings.patRefuseLegacyTokens`). A refused token gets `401 Unauthorized` on the REST API, the MCP server and an open WebSocket.
 
 The switch is off in 1.3. **It is planned to turn on by default in 1.4.0**; setting `PAT_REFUSE_LEGACY_TOKENS=false` will keep legacy tokens working until 2.0, when the option goes away. To check whether a token is affected, look for the "Legacy: full REST access" label in Settings > Access tokens.
@@ -175,4 +181,4 @@ Revoked tokens are deleted immediately. Requests using them get `401 Unauthorize
 
 ## Full API reference
 
-For endpoint paths, request/response shapes, and error codes, see [API Authentication](../api/authentication.md).
+For endpoint paths, request/response shapes, and error codes, see [API Authentication](../api/auth-tokens.md#personal-access-tokens).

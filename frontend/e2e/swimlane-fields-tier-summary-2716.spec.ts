@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { openPhoneSheet, routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
 // #2716: the tier summary's cap row (label, select, counter) must stay on one line inside its
@@ -50,4 +50,12 @@ test('tier summary cap row stays on one line within its column at desktop width 
   expect(r.counter.right).toBeLessThanOrEqual(r.search.left)
   // One line: the row is no taller than the select.
   expect(r.counter.height).toBeLessThanOrEqual(r.select.height)
+
+  // #3463: at phone widths the cap opens as a bottom sheet, pinned to the viewport from inside the settings modal.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    await openPhoneSheet(page, page.getByRole('combobox', { name: /, In lane details up to$/ }))
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-sheet="true"]')).toHaveCount(0)
+  }
 })

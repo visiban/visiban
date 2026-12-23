@@ -169,7 +169,8 @@ class BoardSwimlaneRollupFieldTests(TestCase):
     def test_deleting_the_rollup_field_broadcasts_board_updated_on_commit(self):
         # Without this frame every open client keeps the stale id, and the
         # settings dialog reads it as a field retyped away from number.
-        self._patch({"swimlane_rollup_field": self.amount.pk})
+        resp = self._patch({"swimlane_rollup_field": self.amount.pk})
+        self.assertEqual(resp.status_code, 200)
         with patch(PATCH_BROADCAST) as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
                 r = self.client.delete(f"/api/v1/boards/{self.board.pk}/custom-fields/{self.amount.pk}/")
@@ -284,7 +285,8 @@ class BoardSwimlaneRollupFieldTests(TestCase):
         group = Group.objects.create(name="Rollup group", owner=self.owner)
         self.board.group = group
         self.board.save(update_fields=["group"])
-        self._patch({"swimlane_rollup_field": self.amount.pk})
+        resp = self._patch({"swimlane_rollup_field": self.amount.pk})
+        self.assertEqual(resp.status_code, 200)
         with patch(PATCH_BROADCAST), patch("groups.broadcast.broadcast_group_event") as group_send:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
                 r = self.client.delete(f"/api/v1/boards/{self.board.pk}/custom-fields/{self.amount.pk}/")
@@ -299,7 +301,8 @@ class BoardSwimlaneRollupFieldTests(TestCase):
         self.assertIsNone(args[2]["swimlane_rollup_field"])
 
     def test_public_share_payload_does_not_carry_it(self):
-        self._patch({"swimlane_rollup_field": self.amount.pk})
+        res = self._patch({"swimlane_rollup_field": self.amount.pk})
+        self.assertEqual(res.status_code, 200)
         self.board.refresh_from_db()
         self.assertNotIn("swimlane_rollup_field", PublicBoardSerializer(self.board).data)
 

@@ -46,11 +46,13 @@ Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password re
 
     [Outbound webhooks](../features/webhooks.md) store their URL and signing secret
     encrypted under a key derived from `SECRET_KEY` (unless
-    `VISIBAN_SECRET_ENCRYPTION_KEY` is set). After a rotation, each webhook turns off at
-    its next delivery with the reason *stored secret could not be decrypted*, the board's
-    admins are notified, and nothing is sent unsigned. A webhook in that state cannot be
-    re-enabled: board admins delete it and create a new one, then update the receiver's
-    secret. Set `VISIBAN_SECRET_ENCRYPTION_KEY` before webhooks are in use to avoid this.
+    `VISIBAN_SECRET_ENCRYPTION_KEY` is set). Set `VISIBAN_SECRET_ENCRYPTION_KEY` before webhooks
+    are in use to avoid what follows.
+
+    After a rotation, each webhook turns off at its next delivery with the reason *stored secret
+    could not be decrypted*, the board's admins are notified, and nothing is sent unsigned. A
+    webhook in that state cannot be re-enabled: board admins delete it and create a new one, then
+    update the receiver's secret.
 
 ### When to rotate
 
@@ -207,9 +209,13 @@ Change the password in the database first, then give the pods the new one. Betwe
 
     | Where the password comes from | What to do |
     |---|---|
-    | `postgresql.auth.password` (or `externalDatabase.password`) | Set the new value in `values.secret.yaml`, then run the `helm upgrade` from [the Helm steps above](#secret-key-helm). It replaces the backend and webhook dispatcher pods |
+    | `postgresql.auth.password` (or `externalDatabase.password`) | Set the new value in `values.secret.yaml`, then run the `helm upgrade` from [the Helm steps above](#secret-key-helm) |
     | `postgresql.auth.existingSecret` | Change the `password` key of that Secret, then restart the pods (step 3) |
     | `secret.existingSecret` | Change its `database-url` key (URL-encode the password), then restart the pods (step 3) |
+
+    **Yes, but:**
+
+    - **`postgresql.auth.password` (or `externalDatabase.password`):** that `helm upgrade` replaces the backend and webhook dispatcher pods.
 
     If both `secret.existingSecret` and `postgresql.auth.existingSecret` are set, change both Secrets.
 
@@ -257,7 +263,9 @@ Change the password in the database first, then give the pods the new one. Betwe
     docker compose -f docker-compose.prod.yml up -d
     ```
 
-**Kubernetes (Helm):** set `backend.settings.corsAllowedOrigins` in your values file and run `helm upgrade` with the installed chart version. With `--set`, escape the commas (`a\,b`). The pods are replaced because their environment changed. The chart has no value for `CSRF_TRUSTED_ORIGINS`, so it follows the CORS list.
+**Kubernetes (Helm):** set `backend.settings.corsAllowedOrigins` in your values file and run `helm upgrade` with the installed chart version. With `--set`, escape the commas (`a\,b`).
+
+The pods are replaced because their environment changed. The chart has no value for `CSRF_TRUSTED_ORIGINS`, so it follows the CORS list.
 
 **Yes, but:** no user action is required. CORS policy is enforced per-request, not per-session.
 
@@ -328,7 +336,9 @@ beyond loopback. The chart uses the one value in two places:
     Because one `adminAllowedIPs` value feeds both, list the ingress controller's range
     (for Nginx) as well as the client addresses (for Django).
 
-Both layers accept CIDR ranges (e.g. `10.0.0.0/8`) as well as single IPs. The backend middleware parses each entry with `ipaddress.ip_network()`, so a range that passes the Nginx allowlist matches in Django too. An entry with host bits set (e.g. `10.0.0.5/24`) is normalized to its network address, and an unusually broad range (`/0` most of all) is logged as a warning at startup. Both still take effect, for parity with Nginx.
+Both layers accept CIDR ranges (e.g. `10.0.0.0/8`) as well as single IPs. The backend middleware parses each entry with `ipaddress.ip_network()`, so a range that passes the Nginx allowlist matches in Django too.
+
+An entry with host bits set (e.g. `10.0.0.5/24`) is normalized to its network address, and an unusually broad range (`/0` most of all) is logged as a warning at startup. Both still take effect, for parity with Nginx.
 
 !!! warning
     Operators upgrading from a release prior to the v1.0 security hardening must apply the Nginx `/admin/` block manually if they manage the Nginx config outside of the bundled template. Add the following to the `/admin/` location block:

@@ -33,14 +33,14 @@ Every password must be at least **12 characters** long and pass Django's standar
 - the Django admin
 - the interactive `createsuperuser` / `changepassword` management commands (`createsuperuser` still offers its own "bypass validation" prompt)
 
-Creating an account with `createsuperuser` and a password, or through the admin users API, is recorded in the [admin action log](../api/admin.md).
+Creating an account with `createsuperuser` and a password, or through the admin users API, is recorded in the [admin action log](../api/admin-action-log.md#action-log).
 
 **Yes, but:** the policy is checked only when a password is set. Accounts created before 1.2, when some of these paths accepted 8 characters, keep working and are asked for a 12-character password the next time they change it.
 
 **What a password change does:** changing a password, through either `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`:
 
 - requires the current password (except for OAuth-only accounts setting their first one, which needs an interactive session: a request authenticated with a token alone is refused)
-- revokes all of the user's [personal access tokens](../features/personal-access-tokens.md) and the API token issued at login (a caller that authenticated with that token receives a replacement in the response; see [API token on password change](../api/authentication.md#api-token-on-password-change))
+- revokes all of the user's [personal access tokens](../features/personal-access-tokens.md) and the API token issued at login (a caller that authenticated with that token receives a replacement in the response; see [API token on password change](../api/auth-login.md#api-token-on-password-change))
 - clears a pending "must change password" flag set by an administrator
 - leaves the browser session signed in
 
@@ -69,15 +69,17 @@ Nothing changes for SSO sign-in or the reset email sent from the app.
 
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 
-**Watch out: SMTP requirement.** Password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Email](email.md). If email is not configured, reset emails are silently dropped (no error is shown to the user). In that case, administrators can reset passwords manually:
+**Watch out: SMTP requirement.** Password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Email](email.md).
+
+If email is not configured, reset emails are silently dropped (no error is shown to the user). In that case, administrators can reset passwords manually:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python manage.py changepassword <username>
 ```
 
-This revokes the account's personal access tokens and API auth token, so credentials issued under the old password stop working. It does not change whether the account must choose a new password.
+This revokes the account's personal access tokens and API auth token, so credentials issued under the old password stop working. It also withdraws an email change that was never confirmed (changed in 1.3). It does not change whether the account must choose a new password.
 
-For API details, see [Authentication API — Forgot password](../api/authentication.md#forgot-password).
+For API details, see [Authentication API — Forgot password](../api/auth-login.md#forgot-password).
 
 ## OAuth (Google, GitHub, GitLab)
 
@@ -100,7 +102,15 @@ Users manage providers in **Settings → Security → Connected accounts**: conn
 
 > **Added in 1.2**
 
-A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. In the app this takes three steps on unbranded pages served by the backend: confirm the password, click **Continue** on the next page, then go through the provider a second time. No second **Connect** click in Settings is needed. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once. A user without a password isn't asked; their primary email address receives a notice that a sign-in provider was connected. Signing in with a provider is not affected.
+A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once.
+
+In the app this takes three steps on unbranded pages served by the backend:
+
+1. Confirm the password.
+2. Click **Continue** on the next page.
+3. Go through the provider a second time. No second **Connect** click in Settings is needed.
+
+A user without a password isn't asked; their primary email address receives a notice that a sign-in provider was connected. Signing in with a provider is not affected.
 
 > **Changed in 1.2** (#1260)
 

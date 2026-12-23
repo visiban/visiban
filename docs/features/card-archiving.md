@@ -21,12 +21,18 @@ Click **Archive card** in the card detail panel to hide a card from the board. I
 | Action | How | Result |
 |---|---|---|
 | Archive | Open the card, click **Archive card** in the footer, confirm | Card is immediately hidden from the board |
-| View | Press <kbd>Y</kbd>, or open **View** in the board toolbar and choose **Show archived cards** *(1.3+: opens the **Archived** tab of the Activity drawer, which you can also open from **Activity** in the board header; earlier versions open a separate panel)* | The tab lists each archived card's title, its column and swimlane, and the date archived |
+| View | Press <kbd>Y</kbd>, or open **View** in the board toolbar and choose **Show archived cards** | The tab lists each archived card's title, its column and swimlane, and the date archived |
 | Unarchive | Click **Unarchive** next to a card in that list | Card returns to its original column and swimlane, at its original position when that slot is still free, otherwise at the end of the cell |
+
+**Yes, but:**
+
+- **View:** *(1.3+: opens the **Archived** tab of the Activity drawer, which you can also open from **Activity** in the board header; earlier versions open a separate panel)*
 
 **Permission:** member role or higher, for both archiving and unarchiving. Viewers and collaborators cannot.
 
-**An archived card takes no new content.** You cannot add comments, attachments, checklist items, relations or links (the Links and files section) to an archived card, edit its comments, attachments, checklist or links, link it to a parent or change its Needed; restore it first. You can still remove them: delete a comment, an attachment, a checklist item, a relation or a link, or unlink its parent or a child, with the same permissions as on an active card. *Changed in 1.3 (#1957).* The web app never offers these actions on an archived card, so only direct API clients notice.
+**An archived card takes no new content.** You cannot add comments, attachments, checklist items, relations or links (the Links and files section) to an archived card, edit its comments, attachments, checklist or links, link it to a parent or change its Needed; restore it first.
+
+You can still remove them: delete a comment, an attachment, a checklist item, a relation or a link, or unlink its parent or a child, with the same permissions as on an active card. *Changed in 1.3.* The web app never offers these actions on an archived card, so only direct API clients notice.
 
 ## Real-time sync
 

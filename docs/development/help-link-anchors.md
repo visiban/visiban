@@ -22,7 +22,9 @@ FAIL: help topic 'webhooks.verify': anchor '#verifying-signatures' not found in 
 
 ## How anchors are resolved
 
-The check is offline. It reads the markdown in `docs/` and does not run `mkdocs build`. Heading slugs follow the `toc` extension that mkdocs uses by default: lowercase, punctuation removed, spaces become `-`, and a repeated heading gets `_1`, `_2`. Headings inside code fences do not count.
+The check is offline. It reads the markdown in `docs/` and does not run `mkdocs build`.
+
+Heading slugs follow the `toc` extension that mkdocs uses by default: lowercase, punctuation removed, spaces become `-`, and a repeated heading gets `_1`, `_2`. Headings inside code fences do not count.
 
 Prefer an explicit `<a id>` for any anchor the app links to. A heading rename then cannot break the link.
 

@@ -160,7 +160,7 @@ export default function TrelloReviewStep({
           <p className="text-xs text-fg-muted italic">This export has no lists.</p>
         ) : (
           <div
-            className="rounded-lg border border-line overflow-x-auto overflow-y-auto max-h-56 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+            className="rounded-lg border border-line overflow-x-auto relative overflow-y-auto max-h-56 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
             tabIndex={0}
             role="group"
             aria-label="Trello lists"
@@ -230,7 +230,7 @@ export default function TrelloReviewStep({
         ) : (
           <>
             <ul
-              className="rounded-lg border border-line divide-y divide-line max-h-56 overflow-y-auto focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+              className="rounded-lg border border-line divide-y divide-line max-h-56 relative overflow-y-auto focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
               tabIndex={0}
               aria-label="Trello labels"
             >
@@ -318,7 +318,7 @@ export default function TrelloReviewStep({
               <div>
                 <p className="text-xs text-fg-muted mb-1">Not matched ({members.unmatched.length})</p>
                 <ul
-                  className="max-h-32 overflow-y-auto divide-y divide-line rounded border border-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+                  className="max-h-32 relative overflow-y-auto divide-y divide-line rounded border border-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
                   tabIndex={0}
                   aria-label="Unmatched Trello members"
                 >

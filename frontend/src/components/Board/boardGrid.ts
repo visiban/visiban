@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { BAND_DEFAULT_COUNT, BAND_MAX_COUNT } from "../../utils/laneBand";
 
 /**
@@ -79,8 +80,11 @@ function trackSize(track: BoardTrack): string {
   return frTrack(trackFr(track));
 }
 
-/** A track's fr weight in the template; 0 for a fixed-px stub. */
-function trackFr(track: BoardTrack): number {
+/**
+ * A track's fr weight in the template; 0 for a fixed-px stub. BoardView publishes
+ * these on the grid as `data-track-weights`, unrounded, for `columnResizePreview`.
+ */
+export function trackFr(track: BoardTrack): number {
   if (track === "narrow") return 0;
   if (track === "split") return 2;
   if (track === "column") return 1;
@@ -126,18 +130,27 @@ export function boardGridTemplate(tracks: readonly BoardTrack[]): string {
  */
 export function boardGridMinWidth(tracks: readonly BoardTrack[]): number {
   if (tracks.length === 0) return BOARD_GRID_MIN_WIDTH;
-  let fixed = BOARD_GRID_GUTTER * 2 + BOARD_GRID_GAP * (tracks.length - 1);
+  return gridMinWidthOf(tracks.map((t) => trackFloor(t)), tracks.map((t) => trackFr(t)));
+}
+
+/**
+ * `boardGridMinWidth` from each column's floor and fr weight (0 for a fixed stub).
+ * The drag preview computes the grid's min width with this from the grid's
+ * published floors and weights, so the preview and the commit use one formula.
+ */
+function gridMinWidthOf(floors: readonly number[], weights: readonly number[]): number {
+  let fixed = BOARD_GRID_GUTTER * 2 + BOARD_GRID_GAP * (floors.length - 1);
   let frSum = 0;
   let floorPerFr = 0;
-  for (const t of tracks) {
-    const fr = trackFr(t);
+  floors.forEach((floor, i) => {
+    const fr = weights[i];
     if (fr === 0) {
-      fixed += trackFloor(t);
+      fixed += floor;
     } else {
       frSum += fr;
-      floorPerFr = Math.max(floorPerFr, trackFloor(t) / fr);
+      floorPerFr = Math.max(floorPerFr, floor / fr);
     }
-  }
+  });
   // Rounded up so float weights (230 / 220) never leave a column a hair under its floor.
   return Math.max(BOARD_GRID_MIN_WIDTH, Math.ceil(fixed + frSum * floorPerFr - 1e-6));
 }
@@ -152,35 +165,300 @@ export function separatorTrackLine(sepIndex: number): number {
   return sepIndex * 2 + 1;
 }
 
+/**
+ * Coalesces a stream of values (mousemove) to at most one `fn` call per
+ * animation frame, with the newest value (#3378). `flush` applies a pending
+ * value at once (mouseup, so the drag's final position is never lost);
+ * `cancel` drops it.
+ */
+export function frameCoalesced<T>(fn: (v: T) => void): { push: (v: T) => void; flush: () => void; cancel: () => void } {
+  let pending: { v: T } | null = null;
+  let raf = 0;
+  const run = () => {
+    raf = 0;
+    if (!pending) return;
+    const { v } = pending;
+    pending = null;
+    fn(v);
+  };
+  return {
+    push: (v) => {
+      pending = { v };
+      if (!raf) raf = requestAnimationFrame(run);
+    },
+    flush: () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      run();
+    },
+    cancel: () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      pending = null;
+    },
+  };
+}
+
 const INSERT_DRAG_THRESHOLD = 4; // px: movement beyond this is a drag, not a click
+
+/** A separator drag's halves (#3378): `preview` paints the drag live, `commit` saves it, `end` hands the DOM back. */
+export interface InsertGestureDrag {
+  /** Per animation frame during the drag, with the pointer's x offset. Touches the DOM only, never React state. */
+  preview: (deltaPx: number) => void;
+  /** Once, on release after a drag, with the final x offset. The one place the view prefs state is written. */
+  commit: (deltaPx: number) => void;
+  /**
+   * Undo every inline style `preview` wrote. Runs on release (before `commit`) and when
+   * the gesture is aborted (the component unmounts mid-drag), so no path leaves a preview
+   * value behind that React does not know about.
+   */
+  end?: () => void;
+}
 
 /**
  * The column separators' gesture, shared by the header's ColumnSeparator and the
  * lane cells' separators so both behave alike. A release without more than 4px of
- * movement is a click: it inserts a column. Past 4px it is a drag: `onDrag` (when
- * given) gets the pointer's x offset from the press on every move, and nothing is
- * inserted on release.
+ * movement is a click: it inserts a column. Past 4px it is a drag: `drag.preview`
+ * (when given) runs at most once per animation frame with the pointer's x offset
+ * from the press, `drag.commit` runs once on release, and nothing is inserted.
+ * The board therefore re-renders once per drag, not once per frame (#3378).
+ *
+ * Returns an abort for the gesture: it removes the listeners and undoes the
+ * preview without committing. Components hand it to `useGestureAbort`, which runs it on unmount.
  */
 export function startInsertGesture(
   e: { clientX: number; preventDefault(): void },
   onInsert: () => void,
-  onDrag?: (deltaPx: number) => void,
-): void {
+  drag?: InsertGestureDrag,
+): () => void {
   e.preventDefault();
   const startX = e.clientX;
   let dragged = false;
+  let last = 0;
+  const frames = drag ? frameCoalesced(drag.preview) : null;
   const onMove = (ev: MouseEvent) => {
     const delta = ev.clientX - startX;
     if (!dragged && Math.abs(delta) > INSERT_DRAG_THRESHOLD) dragged = true;
-    if (dragged && onDrag) onDrag(delta);
+    if (dragged) {
+      last = delta;
+      frames?.push(delta);
+    }
   };
-  const onUp = () => {
+  const detach = () => {
     window.removeEventListener("mousemove", onMove);
     window.removeEventListener("mouseup", onUp);
+    frames?.cancel();
+  };
+  const onUp = () => {
+    detach();
+    if (dragged && drag) commitPreview(drag.end, () => drag.commit(last));
+    else drag?.end?.();
     if (!dragged) onInsert();
   };
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
+  return () => {
+    detach();
+    drag?.end?.();
+  };
+}
+
+/**
+ * Ends a drag preview and commits it (#3378). The preview is undone first, so
+ * the DOM holds React's own values again, and the commit's render runs
+ * synchronously (`flushSync`) so the restored values are never painted: React
+ * writes the new ones in the same task. When the commit changes nothing React
+ * renders (a release at the start width, a collapsed lane), the restored value
+ * is the right one, which is why the preview is undone rather than left in
+ * place for React to overwrite.
+ */
+export function commitPreview(end: (() => void) | undefined, commit: () => void): void {
+  end?.();
+  flushSync(commit);
+}
+
+/**
+ * Holds the abort of a drag that is under way and runs it if the component
+ * unmounts first (#3378): the window listeners go, and the preview's inline
+ * styles on rows that outlive the component (the board grid, other lanes) are
+ * undone.
+ */
+export function useGestureAbort(): (abort: (() => void) | null) => void {
+  const ref = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    ref.current?.();
+    ref.current = null;
+  }, []);
+  return useCallback((abort: (() => void) | null) => {
+    ref.current = abort;
+  }, []);
+}
+
+type PreviewProp = "gridTemplateColumns" | "minHeight" | "minWidth" | "width";
+
+/** One element's inline style property under a drag preview. */
+export interface StylePreview {
+  /** The value React owns now (re-read, so a render mid-drag replaces the one seen at the press). */
+  base: () => string;
+  /** Paint a preview value over it. */
+  paint: (value: string) => void;
+  /** Put React's value back; a no-op when nothing was painted. */
+  restore: () => void;
+}
+
+/**
+ * A drag preview over an inline style React owns (#3378). React writes a style
+ * property only when its prop changes, comparing against its previous prop, not
+ * the DOM; a value painted behind its back therefore stays until that prop
+ * changes, which for an unchanged prop is never. This tracks the value React
+ * last wrote (any value that is not the one painted here) and puts it back on
+ * `restore`, so the preview can always be undone.
+ */
+export function stylePreview(node: HTMLElement, prop: PreviewProp): StylePreview {
+  let base = node.style[prop];
+  let painted: string | null = null;
+  const sync = () => {
+    const now = node.style[prop];
+    if (painted === null || now !== painted) base = now;
+    return base;
+  };
+  return {
+    base: sync,
+    paint: (value) => {
+      sync();
+      node.style[prop] = value;
+      painted = node.style[prop];
+    },
+    restore: () => {
+      if (painted === null) return;
+      sync();
+      node.style[prop] = base;
+      painted = null;
+    },
+  };
+}
+
+const TEMPLATE_TRACK = /minmax\(\s*0(?:px)?\s*,\s*([\d.]+)fr\s*\)|[\d.]+px/g;
+
+function templateTokens(template: string): string[] {
+  return Array.from(template.matchAll(TEMPLATE_TRACK), (m) => m[0]);
+}
+
+function datasetNumbers(value: string | undefined): number[] {
+  return (value ?? "").split(/\s+/).filter(Boolean).map(Number);
+}
+
+function trackFloors(wrapper: HTMLElement): number[] {
+  return datasetNumbers(wrapper.dataset.trackFloors);
+}
+
+/** A live column-resize preview: `paint` per frame, `end` to undo it. */
+export interface ColumnResizePreview {
+  paint: (width: number) => void;
+  end: () => void;
+}
+
+/**
+ * Live preview of a column resize without a React render (#3378). Captured at the
+ * press, it rewrites the dragged track's fr weight in every row template under the
+ * board grid (header, lanes, row separators) and the grid's min width, the same
+ * strings `boardGridTemplate` / `boardGridMinWidth` produce for the committed
+ * width, so the single commit on release changes nothing visible.
+ *
+ * Only the dragged track's weight is kept from the press. Each paint re-reads
+ * every row's current template and the grid's floors, so a render in the middle
+ * of the drag (a column added or collapsed over the socket) is painted from, not
+ * painted over; a row whose track count changed, or whose dragged track is no
+ * longer a column, is handed back to React rather than painted. `end` undoes
+ * every write. Returns null when it cannot be done (no board grid around `el`).
+ */
+export function columnResizePreview(el: HTMLElement | null, sepIndex: number, startWidth: number): ColumnResizePreview | null {
+  if (!el || sepIndex < 1) return null;
+  const wrapper = el.closest<HTMLElement>("[data-track-floors]");
+  if (!wrapper) return null;
+  const t = columnTrackLine(sepIndex - 1) - 1;
+  const col = sepIndex - 1;
+  const base = clampColumnWidth(startWidth);
+  const pressFloors = trackFloors(wrapper);
+  const rows: { style: StylePreview; count: number }[] = [];
+  let pressFr: number | null = null;
+  wrapper.querySelectorAll<HTMLElement>('[style*="grid-template-columns"]').forEach((node) => {
+    const tokens = templateTokens(node.style.gridTemplateColumns);
+    const fr = tokens[t] ? frWeight(tokens[t]) : null;
+    if (fr !== null && tokens.length === pressFloors.length * 2 + 1) {
+      rows.push({ style: stylePreview(node, "gridTemplateColumns"), count: tokens.length });
+      pressFr ??= fr;
+    }
+  });
+  if (rows.length === 0 || pressFr === null) return null;
+  // Sub-columns of the dragged stage (1 for a plain column): its weight is subs * width / 220,
+  // computed as `trackFr` does, so the painted token is the one the commit renders.
+  const subs = Math.max(1, Math.round((pressFr * DEFAULT_COLUMN_WIDTH) / base));
+  const minWidthStyle = stylePreview(wrapper, "minWidth");
+  const end = () => {
+    rows.forEach(({ style }) => style.restore());
+    minWidthStyle.restore();
+  };
+  return {
+    end,
+    paint: (width) => {
+      const fr = subs * (clampColumnWidth(width) / DEFAULT_COLUMN_WIDTH);
+      const token = frTrack(fr);
+      let painted: string[] | undefined;
+      rows.forEach(({ style, count }) => {
+        const tokens = templateTokens(style.base());
+        // A render mid-drag changed this row's tracks: hand it back to React rather than paint stale ones.
+        if (tokens.length !== count || !tokens[t] || frWeight(tokens[t]) === null) {
+          style.restore();
+          return;
+        }
+        tokens[t] = token;
+        style.paint(tokens.join(" "));
+        painted ??= tokens;
+      });
+      // The min width from the grid's current floors and unrounded weights (re-read: a render
+      // mid-drag may have changed them), with the dragged column's new weight.
+      const floors = trackFloors(wrapper);
+      const weights = wrapper.dataset.trackWeights !== undefined
+        ? datasetNumbers(wrapper.dataset.trackWeights)
+        : (painted ?? []).filter((_tok, i) => i % 2 === 1).map((tok) => frWeight(tok) ?? 0);
+      if (!painted || floors.length !== pressFloors.length || weights.length !== floors.length) {
+        minWidthStyle.restore();
+        return;
+      }
+      weights[col] = fr;
+      minWidthStyle.paint(`${gridMinWidthOf(floors, weights)}px`);
+    },
+  };
+}
+
+/** A template token's fr weight, `null` for a px track. */
+function frWeight(token: string): number | null {
+  const m = /^minmax\(\s*0(?:px)?\s*,\s*([\d.]+)fr\s*\)$/.exec(token);
+  return m ? Number(m[1]) : null;
+}
+
+/** Clamp a swimlane height to the bounds `setSwimlaneHeight` (useViewPrefs) applies. */
+export function clampLaneHeight(height: number): number {
+  return Math.max(48, Math.min(800, height));
+}
+
+/**
+ * Selector for an expanded lane's grid row, the one a height drag paints. A
+ * collapsed strip carries `data-swimlane-grid="collapsed"`: React does not render
+ * its min height, so a height painted on it would never be cleared (#3378).
+ */
+export const EXPANDED_LANE_GRID = '[data-swimlane-grid="expanded"]';
+
+/**
+ * Live preview of a swimlane height drag (#3378): `paint` writes the clamped
+ * height onto the lane's grid row, `end` undoes it. A null row (a collapsed
+ * lane, or none found) paints nothing.
+ */
+export function laneHeightPreview(row: HTMLElement | null): { paint: (height: number) => void; end: () => void } {
+  const style = row ? stylePreview(row, "minHeight") : null;
+  return {
+    paint: (height) => style?.paint(`${clampLaneHeight(height)}px`),
+    end: () => style?.restore(),
+  };
 }
 
 /** What a separator drag needs to know about the layout, measured once at the press. */

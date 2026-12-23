@@ -40,6 +40,16 @@ data:
         ""      "same-origin";
     }
 
+    # The scheme the client used (#3347). This nginx listens on plain HTTP, so
+    # $scheme is always http; behind an ingress or load balancer that terminates
+    # TLS, the real one is in the X-Forwarded-Proto that proxy sets. Django reads
+    # the header to build https:// links and OAuth callbacks and to send HSTS.
+    # Only https is taken from it (the first entry, as Django reads a list).
+    map $http_x_forwarded_proto $visiban_forwarded_proto {
+        default              $scheme;
+        "~*^https *(,|$)"    https;
+    }
+
     map $http_upgrade $connection_upgrade {
         default upgrade;
         ''      close;
@@ -142,7 +152,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             proxy_next_upstream error;
             proxy_next_upstream_timeout 2s;
         }
@@ -157,7 +167,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             proxy_read_timeout 300s;
         }
 
@@ -167,7 +177,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
         # django-allauth browser-based OAuth callbacks (e.g. /accounts/google/login/callback/)
@@ -176,7 +186,21 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+        }
+
+        # Django's static files (the admin's CSS and JS, DRF's browsable API),
+        # served by the backend (#3352). Without this block /static/ fell
+        # through to the SPA catch-all, which answered every stylesheet with
+        # index.html and left the Django admin unstyled. Mirrors the Compose
+        # template's /static/ block (nginx/app.conf.template). No HSTS handling
+        # here: the chart's nginx adds none, Django supplies it.
+        location /static/ {
+            proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
         # Attachment downloads — proxied through Django for auth and
@@ -189,7 +213,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             # Disable Nginx buffering so attachment downloads stream rather
             # than spool to disk first.
             proxy_buffering off;
@@ -216,7 +240,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
         # WebSocket (Django Channels)
@@ -233,7 +257,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             proxy_set_header Connection "";
             proxy_buffering off;
             proxy_cache off;
@@ -248,7 +272,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             proxy_read_timeout 86400s;
         }
 

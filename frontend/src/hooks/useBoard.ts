@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 import { getBoardFull, patchBoard as apiPatchBoard, reorderColumns as apiReorderColumns, reorderSwimlanes as apiReorderSwimlanes, deleteSwimlane as apiDeleteSwimlane, deleteColumn as apiDeleteColumn } from "../api/boards";
 import { moveCard as apiMoveCard, getArchivedCards } from "../api/cards";
 import { failureReason } from "../utils/moveFailure";
+import { useToast } from "../contexts/useToast";
 import { alsoSentences } from "../components/Board/moveBlockedMessages";
 import { endsWeightLimitsSwitch, placementVerdict, pruneLaneLimitColumn, trippedLimitSentence } from "../utils/placementLimits";
 import { dropUnknownLabels } from "../utils/cardLabels";
@@ -708,6 +709,24 @@ export function reorderWithinCellOptimistically(
 export function useBoard() {
   const { id } = useParams<{ id: string }>();
   const boardId = Number(id);
+  // The board the hook is on right now. A request's response is applied only
+  // while this still equals the boardId the request was made for (#3369):
+  // useBoard persists across /boards/:id, so a late response would otherwise
+  // land on the next board.
+  const boardIdRef = useRef(boardId);
+  boardIdRef.current = boardId;
+  const { notify: notifyToast } = useToast();
+  // A refused structural write otherwise rolls back with no word (#3365).
+  // `forBoardId` is the board the write was made on: when the user has since
+  // switched boards, the board on screen was not touched, so the toast names the
+  // one that was ("Nothing changed on Board A") rather than saying "the board was restored".
+  const failed = useCallback((title: string, err: unknown, forBoardId: number, forBoardName: string | undefined) => {
+    const reason = failureReason(err);
+    const tail = boardIdRef.current === forBoardId
+      ? "The board was restored."
+      : forBoardName ? `Nothing changed on ${forBoardName}.` : "Nothing changed on the board you left.";
+    notifyToast({ key: "board-write-failed", variant: "danger", title, message: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}. ${tail}` });
+  }, [notifyToast]);
   const [board, setBoard] = useState<BoardFull | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1364,16 +1383,19 @@ export function useBoard() {
     // supersedes any fetch this was recorded for, so the write is never
     // replayed over a snapshot when the server refused it.
     writeBoard((b) => withoutColumn(b, columnId));
+    // Named in a failure toast that settles after a board switch (#3365).
+    const boardName = boardRef.current?.name;
     try {
       await apiDeleteColumn(boardId, columnId);
-    } catch {
-      // Re-fetch on failure so the column and its cards reappear.
-      load();
+    } catch (err) {
+      // Re-fetch on failure so the column and its cards reappear, and say why (#3365).
+      failed("Column not deleted", err, boardId, boardName);
+      if (boardIdRef.current === boardId) load();
       return;
     }
     // Do not rely on the socket echo to correct the archived count (#1637).
     refreshArchivedCount();
-  }, [boardId, load, refreshArchivedCount, writeBoard]);
+  }, [failed, boardId, load, refreshArchivedCount, writeBoard]);
 
   const addSwimlane = useCallback((swimlane: Swimlane) => {
     // Shaped to the role of the board it is applied to, live or replayed over
@@ -1648,12 +1670,18 @@ export function useBoard() {
     // while the request is in flight. Restoring a saved list would drop or revert those.
     const prevOrder = boardRef.current.columns.map((c) => c.id);
     const retract = writeBoard((b) => ({ ...b, columns: orderByIds(b.columns, orderedIds) }));
+    // Named in a failure toast that settles after a board switch (#3365).
+    const boardName = boardRef.current?.name;
     try {
       // An HTTP response is not ordered against frames: applied as what it
       // changed (listChange), it cannot drop a column created meanwhile.
-      writeColumnList(await apiReorderColumns(boardId, orderedIds));
+      const saved = await apiReorderColumns(boardId, orderedIds);
+      if (boardIdRef.current !== boardId) return true;
+      writeColumnList(saved);
       return true;
-    } catch {
+    } catch (err) {
+      failed("Columns not reordered", err, boardId, boardName);
+      if (boardIdRef.current !== boardId) return false;
       // This failure rolls back without a reload, so the optimistic order
       // must not be replayed over an in-flight fetch's snapshot (#2130),
       // which holds the order the server kept.
@@ -1662,7 +1690,7 @@ export function useBoard() {
       setBoard((b) => b ? { ...b, columns: orderByIds(b.columns, prevOrder) } : b);
       return false;
     }
-  }, [boardId, writeBoard, writeColumnList]);
+  }, [failed, boardId, writeBoard, writeColumnList]);
 
 
   const reorderSwimlanes = useCallback(async (orderedIds: number[]) => {
@@ -1670,15 +1698,21 @@ export function useBoard() {
     // Recorded although optimistic: a failure reloads (below), superseding
     // any fetch this was recorded for (#2130).
     writeBoard((b) => ({ ...b, swimlanes: orderByIds(b.swimlanes, orderedIds) }));
+    // Named in a failure toast that settles after a board switch (#3365).
+    const boardName = boardRef.current?.name;
     try {
-      writeSwimlaneList(await apiReorderSwimlanes(boardId, orderedIds));
-    } catch {
+      const saved = await apiReorderSwimlanes(boardId, orderedIds);
+      if (boardIdRef.current !== boardId) return;
+      writeSwimlaneList(saved);
+    } catch (err) {
+      failed("Swimlanes not reordered", err, boardId, boardName);
+      if (boardIdRef.current !== boardId) return;
       // Re-fetch on failure rather than rolling back to a stale snapshot.
       // A stale snapshot (captured before addSwimlane ran) would drop any
       // swimlane added in the same batch, even though it was persisted.
       load();
     }
-  }, [boardId, load, writeBoard, writeSwimlaneList]);
+  }, [failed, boardId, load, writeBoard, writeSwimlaneList]);
 
   /**
    * Replace one swimlane wholesale. Callers handling a `swimlane.updated`
@@ -1705,14 +1739,18 @@ export function useBoard() {
     // Recorded although optimistic: a failure reloads, superseding any fetch
     // this was recorded for (#2130), as in removeColumn.
     writeBoard((b) => withoutSwimlane(b, swimlaneId));
+    // Named in a failure toast that settles after a board switch (#3365).
+    const boardName = boardRef.current?.name;
     try {
       await apiDeleteSwimlane(boardId, swimlaneId);
-    } catch {
+    } catch (err) {
+      failed("Swimlane not deleted", err, boardId, boardName);
+      if (boardIdRef.current !== boardId) return;
       load();
       return;
     }
     refreshArchivedCount();
-  }, [boardId, load, refreshArchivedCount, writeBoard]);
+  }, [failed, boardId, load, refreshArchivedCount, writeBoard]);
 
   // Pure state-only helpers for WebSocket receive path — these update local
   // state without firing API calls, preventing redundant round-trips when
@@ -1856,8 +1894,9 @@ export function useBoard() {
       await apiPatchBoard(boardId, patch);
       return null;
     } catch (err) {
-      // Reload fresh state on failure
-      load();
+      // Reload fresh state on failure. The settings modal toasts the returned
+      // error (#3365); callers that show their own inline error do not.
+      if (boardIdRef.current === boardId) load();
       return err;
     }
   }, [boardId, load, writeBoard]);

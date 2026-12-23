@@ -76,8 +76,10 @@ for (const width of [320, 390]) {
     await setup(page, width)
     await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
-    const select = dialog.getByLabel('Section')
-    const pick = async (section: RegExp) => select.selectOption((await select.locator('option').filter({ hasText: section }).getAttribute('value'))!)
+    const pick = async (section: RegExp) => {
+      await dialog.getByRole('combobox', { name: /Section/ }).click()
+      await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: section }).click()
+    }
     for (const section of [/^Card fields/, /^Swimlane fields/]) {
       await pick(section)
       const name = dialog.locator(`span.flex-1[title="${LONG}"]`).first()
@@ -94,8 +96,8 @@ for (const width of [320, 390]) {
     await setup(page, width)
     await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
-    const select = dialog.getByLabel('Section')
-    await select.selectOption((await select.locator('option').filter({ hasText: /^Members/ }).getAttribute('value'))!)
+    await dialog.getByRole('combobox', { name: /Section/ }).click()
+    await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: /^Members/ }).click()
     const name = dialog.locator('p.break-words').filter({ hasText: LONG })
     await expect(dialog.getByText('Full access', { exact: true })).toBeVisible()
     await expectRowFits(name.locator('xpath=../../..'), name)

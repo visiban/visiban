@@ -44,6 +44,7 @@ import {
   deleteSetPrompt, apiErrorMessage, FIELD_SET_CONFIRM_ESCAPE_PRIORITY, fieldOrderWith, insertByPosition, sortByPosition,
 } from "../utils/fieldSetSettings";
 import { findFilledAlert } from './findAlert'
+import { optionTexts, pickOption } from "./pickOption";
 
 const def = (id: number, name: string, field_type: CustomFieldDefinition["field_type"] = "text", extra: Partial<CustomFieldDefinition> = {}): CustomFieldDefinition => ({
   id, uid: `u${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false, help_text: "",
@@ -274,14 +275,14 @@ describe("BoardSettingsFieldSetsSection", () => {
     vi.mocked(api.copyFieldSet).mockResolvedValue(fset(21, "Qual", [5]));
     render(<BoardSettingsFieldSetsSection board={board} isAdmin onFieldSetsUpdated={vi.fn()} onFieldsUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Copy from another board" }));
-    await screen.findByRole("option", { name: "Source" });
-    fireEvent.change(screen.getByLabelText("Board"), { target: { value: "9" } });
-    await screen.findByRole("option", { name: "Qual" });
-    fireEvent.change(screen.getByLabelText("Field set"), { target: { value: "20" } });
+    await act(async () => {});
+    pickOption(screen.getByLabelText(/, Board$/), "Source");
+    await act(async () => {});
+    pickOption(screen.getByLabelText(/, Field set$/), "Qual");
     fireEvent.click(screen.getByRole("button", { name: "Copy field set" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Qual was copied, but its fields could not be loaded."));
     expect(screen.queryByText("Could not copy the field set.")).toBeNull();
-    expect(screen.queryByLabelText("Board")).toBeNull();
+    expect(screen.queryByLabelText(/, Board$/)).toBeNull();
   });
 
   it("closes the open row without a discard prompt when its set is deleted elsewhere", () => {
@@ -306,9 +307,9 @@ describe("BoardSettingsFieldSetsSection", () => {
     const onCopied = vi.fn();
     render(<CopyFieldSetDialog board={board} onClose={vi.fn()} onCopied={onCopied} />);
     await act(async () => {});
-    fireEvent.change(screen.getByLabelText("Board"), { target: { value: "9" } });
+    pickOption(screen.getByLabelText(/, Board$/), "Source");
     await act(async () => {});
-    fireEvent.change(screen.getByLabelText("Field set"), { target: { value: "20" } });
+    pickOption(screen.getByLabelText(/, Field set$/), "MEDDIC");
     expect(screen.getByLabelText("Name")).toHaveValue("MEDDIC (copy)");
     expect(screen.getByText("— Uses existing field")).toBeInTheDocument();
     expect(screen.getByText("— Creates a copy of Metrics")).toBeInTheDocument();
@@ -579,16 +580,16 @@ describe("Field sets settings focus, guard and errors (#2570)", () => {
     expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     fireEvent.click(trigger);
     expect(screen.getByRole("dialog", { name: "Copy a field set" })).toHaveAttribute("aria-modal", "true");
-    const select = screen.getByLabelText("Board");
+    const select = screen.getByLabelText(/, Board$/);
     expect(select).toHaveFocus();
-    await screen.findByRole("option", { name: "Slow" });
-    fireEvent.change(select, { target: { value: "8" } });
-    expect(screen.getByRole("option", { name: "Loading…" })).toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "9" } });
-    await screen.findByRole("option", { name: "Right" });
+    await waitFor(() => expect(optionTexts(select)).toContain("Slow"));
+    pickOption(select, "Slow");
+    expect(screen.getByLabelText(/, Field set$/)).toHaveTextContent("Loading…");
+    pickOption(select, "Source");
+    await act(async () => {});
     await act(async () => { releaseSlow([fset(21, "Wrong", [])]); });
-    expect(screen.queryByRole("option", { name: "Wrong" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Field set"), { target: { value: "20" } });
+    expect(optionTexts(screen.getByLabelText(/, Field set$/))).not.toContain("Wrong");
+    pickOption(screen.getByLabelText(/, Field set$/), "Right");
     const copy = screen.getByRole("button", { name: "Copy field set" });
     fireEvent.click(copy);
     fireEvent.click(copy);

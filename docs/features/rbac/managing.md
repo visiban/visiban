@@ -35,7 +35,12 @@ To add someone who isn't on Visiban yet — or whose account you can't find — 
 - An **Existing accounts only** tag means a new person couldn't create an account from that invite on this site right now (see [Site admins](../../administration/site-admins.md)).
 
 !!! note "An explicit board role replaces a group role"
-    A direct board membership **overrides** the role someone inherits from the board's group — it does not add to it. That is why redeeming an invite never touches an existing board membership and never lowers anyone: a group admin who follows a viewer invite stays an admin. Invites only create a membership for someone with no access, or whose inherited role is lower than the invite's. The same applies when you set roles by hand: giving a group member a direct **Viewer** role on a board makes them a viewer there. *(1.3+)* A direct role can't be set below **Admin** for someone who is an admin through the group. The exception is a site admin: a direct role added by a caller who is not a site admin never gives a site admin less than the access they already have on the board.
+    A direct board membership **overrides** the role someone inherits from the board's group; it does not add to it.
+
+    - That is why redeeming an invite never touches an existing board membership and never lowers anyone: a group admin who follows a viewer invite stays an admin. Invites only create a membership for someone with no access, or whose inherited role is lower than the invite's.
+    - The same applies when you set roles by hand: giving a group member a direct **Viewer** role on a board makes them a viewer there.
+    - *(1.3+)* A direct role can't be set below **Admin** for someone who is an admin through the group.
+    - The exception is a site admin: a direct role added by a caller who is not a site admin never gives a site admin less than the access they already have on the board.
 
 ### Sharing an invite link
 
@@ -52,7 +57,7 @@ To invite several people at once — or anyone you can reach in a chat channel �
 - Whether a newcomer can create an account from an invite link depends on the site. On an open site they sign up and then join; on an invite-only or closed site only people who already have an account can use it, and the form tells you so.
 - A board invite never adds the person to the board's group.
 - *(1.3+)* The list shows every pending invite and only the most recent used, expired, or revoked ones. When older ones are left out, a note above the list says so: "Older used, expired, or revoked invites are not shown. N invites in total."
-- The emailed invite needs working outbound email (`INVITE_EMAIL_ENABLED`); the API is documented in [Boards API — Board invites](../../api/boards.md#board-invites).
+- The emailed invite needs working outbound email (`INVITE_EMAIL_ENABLED`); the API is documented in [Boards API — Board invites](../../api/board-members.md#board-invites).
 
 ## Group membership
 

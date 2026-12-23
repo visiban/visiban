@@ -166,6 +166,29 @@ class StorageBudgetHelperTests(TestCase):
             self.assertIsNone(storage_budget_refusal(self.board.pk, 10))
             self.assertIsNone(storage_budget_refusal(self.board.pk, 0))
 
+    def _attach(self, card, size):
+        return CardAttachment.objects.create(card=card, file="attachments/x", filename="x", size=size,
+                                             uploaded_by=self.user)
+
+    def test_board_is_new_leaves_the_boards_own_rows_out_of_both_sums(self):
+        """#3355: the import inserts its rows first, then checks with the same bytes as incoming."""
+        _second_board(self)
+        self._attach(self.card, 60)  # another board's file: still counted against the site
+        self._attach(self.board2.cards.get(), 100)  # the new board's own, already inserted
+        with override_settings(ATTACHMENT_MAX_BYTES_PER_BOARD=100, ATTACHMENT_MAX_BYTES_PER_INSTANCE=160):
+            with transaction.atomic():
+                self.assertIsNone(storage_budget_refusal(self.board2.pk, 100, board_is_new=True))
+                # Without the flag the board's own rows are counted twice.
+                self.assertEqual(storage_budget_refusal(self.board2.pk, 100).code, BOARD_STORAGE_QUOTA_EXCEEDED)
+        with override_settings(ATTACHMENT_MAX_BYTES_PER_INSTANCE=159), transaction.atomic():
+            self.assertEqual(
+                storage_budget_refusal(self.board2.pk, 100, board_is_new=True).code, INSTANCE_STORAGE_QUOTA_EXCEEDED,
+            )
+        with override_settings(ATTACHMENT_MAX_BYTES_PER_BOARD=99), transaction.atomic():
+            self.assertEqual(
+                storage_budget_refusal(self.board2.pk, 100, board_is_new=True).code, BOARD_STORAGE_QUOTA_EXCEEDED,
+            )
+
     def test_board_lock_key_folds_into_int4(self):
         for board_id in (1, 2**31 - 1, 2**31, 2**40, 2**63 - 1):
             ns, objid = storage_budget._board_lock_key(board_id)

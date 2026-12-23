@@ -350,7 +350,8 @@ class MoveActionTests(_Tree, TestCase):
     def test_broadcasts_group_updated_on_commit(self):
         with mock.patch("groups.broadcast.broadcast_group_event") as sent:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                self.move(self.backend.pk)
+                resp = self.move(self.backend.pk)
+                self.assertEqual(resp.status_code, 200)
             self.assertEqual(sent.call_count, 0)
             for cb in callbacks:
                 cb()
@@ -463,7 +464,7 @@ class MoveAuthorityTests(_Tree, TestCase):
         people = self._people(self.team_admin, parent=self.backend.pk, change="lost")
         move = self.move(self.backend.pk, user=self.team_admin)
         for r in (preview, people, move):
-            self.assertIn(r.status_code, (400, 403), r.content)
+            self.assertEqual(r.status_code, 403, r.content)
         self.team.refresh_from_db()
         self.assertEqual(self.team.parent_id, self.platform.pk)
         self.assertFalse(GroupHistoryEntry.objects.exists())

@@ -183,7 +183,8 @@ class ParentEventScopingTests(_ParentFixture, TestCase):
 
     def test_unchanged_title_does_not_ping(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(self.pbase, {"description": "more", "title": self.parent.title}, format="json")
+            res = self.client.patch(self.pbase, {"description": "more", "title": self.parent.title}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._all_pings(), [])
 
     def test_column_and_lane_moves_ping_and_reorder_does_not(self):
@@ -213,9 +214,11 @@ class ParentEventScopingTests(_ParentFixture, TestCase):
     def test_child_tier_writes_never_ping(self):
         base = f"/api/v1/boards/{self.cboard.pk}/cards/{self.child.pk}/"
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(base, {"title": "child renamed"}, format="json")
+            res = self.client.patch(base, {"title": "child renamed"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(f"{base}archive/")
+            res = self.client.post(f"{base}archive/")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(self._all_pings(), [])
 
     def test_rolled_back_write_sends_nothing(self):

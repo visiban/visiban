@@ -134,7 +134,9 @@ https://<your-domain>/accounts/oidc/oidc/login/callback/
     ```
 
     The `oidc/oidc/` pattern is correct and expected for the default configuration.
-    It is not a misconfiguration. Keycloak, Okta, Authentik, and Dex all accept
+    It is not a misconfiguration.
+
+    Keycloak, Okta, Authentik, and Dex all accept
     this URL without issue. `OIDC_PROVIDER_NAME` changes only the button label, not this path.
 
     If you configure a custom `provider_id` (e.g. `keycloak`) via the Django admin,

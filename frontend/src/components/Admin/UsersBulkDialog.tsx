@@ -93,7 +93,7 @@ export default function UsersBulkDialog({
         <div className="flex flex-col gap-3 text-sm text-fg-secondary">
           {n > 0 && <p>{CONFIRM_BODY[action]}</p>}
           {n > 0 && NAMES_EVERY_ACCOUNT[action] && (
-            <ul aria-label="Accounts that will change" className="max-h-48 overflow-y-auto divide-y divide-line border border-line rounded text-sm">
+            <ul aria-label="Accounts that will change" className="max-h-48 relative overflow-y-auto divide-y divide-line border border-line rounded text-sm">
               {eligible.map((u) => (
                 <li key={u.id} className="px-3 py-1.5 flex items-baseline gap-2 min-w-0">
                   <span className="text-fg min-w-[8ch] break-words">{nameOf(u)}</span>
@@ -108,7 +108,7 @@ export default function UsersBulkDialog({
                 <WarningIcon aria-hidden="true" className="w-4 h-4 shrink-0" />
                 {preSkipped.length} will be skipped
               </p>
-              <ul className="mt-1 max-h-32 overflow-y-auto flex flex-col gap-0.5 text-xs">
+              <ul className="mt-1 max-h-32 relative overflow-y-auto flex flex-col gap-0.5 text-xs">
                 {preSkipped.map((r) => (
                   <li key={r.user.id}><span className="font-medium">{nameOf(r.user)}</span>: {r.reason}</li>
                 ))}
@@ -165,7 +165,7 @@ export default function UsersBulkDialog({
           </h3>
           {halted && <p role="alert" className="text-danger">{HALTED_REASON}</p>}
           {results.some((r) => r.outcome !== "ok") && (
-            <ul aria-label="Accounts not changed" className="max-h-64 overflow-y-auto divide-y divide-line border border-line rounded">
+            <ul aria-label="Accounts not changed" className="max-h-64 relative overflow-y-auto divide-y divide-line border border-line rounded">
               {results.filter((r) => r.outcome !== "ok").map((r) => (
                 <li key={r.user.id} className="px-3 py-1.5">
                   <span className="text-fg">{nameOf(r.user)}</span>

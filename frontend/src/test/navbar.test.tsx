@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import Navbar from '../components/Layout/Navbar'
@@ -491,5 +491,43 @@ describe('Navbar menu button and breadcrumb (#2473)', () => {
     fireEvent.keyDown(inside, { key: 'g' })
     fireEvent.keyDown(inside, { key: 'u' })
     expect(screen.queryByRole('menu', { name: 'Account menu' })).toBeNull()
+  })
+
+  describe('notification polling and tab visibility (#3377)', () => {
+    const setHidden = (hidden: boolean) => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    }
+    beforeEach(() => { vi.clearAllMocks(); mockGetUnreadCount.mockResolvedValue(0) })
+    afterEach(() => { vi.useRealTimers(); setHidden(false) })
+
+    it('skips the 30 s poll while the tab is hidden and fetches once on return', async () => {
+      vi.useFakeTimers()
+      renderNavbar()
+      await act(async () => { await Promise.resolve() })
+      expect(mockGetUnreadCount).toHaveBeenCalledTimes(1)
+
+      setHidden(true)
+      await act(async () => { vi.advanceTimersByTime(90_000) })
+      expect(mockGetUnreadCount).toHaveBeenCalledTimes(1)
+
+      setHidden(false)
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(mockGetUnreadCount).toHaveBeenCalledTimes(2)
+
+      await act(async () => { vi.advanceTimersByTime(30_000) })
+      expect(mockGetUnreadCount).toHaveBeenCalledTimes(3)
+    })
+
+    it('does not fetch when the tab becomes hidden, and stops listening on unmount', async () => {
+      const { unmount } = renderNavbar()
+      await waitFor(() => expect(mockGetUnreadCount).toHaveBeenCalledTimes(1))
+      setHidden(true)
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(mockGetUnreadCount).toHaveBeenCalledTimes(1)
+      unmount()
+      setHidden(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(mockGetUnreadCount).toHaveBeenCalledTimes(1)
+    })
   })
 })

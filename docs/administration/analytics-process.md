@@ -30,7 +30,9 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
 
 - **Helm defaults:** `requests: 50m / 192Mi`, `limits: 500m / 1Gi` for the `analytics` container, on top of the backend container's `100m / 256Mi` and `500m / 1Gi`. A pod requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`. Check namespace quotas before you upgrade.
 - **Compose:** plan host memory for two idle baselines (about 115 MB each) plus the Analytics peaks, which now land in `backend-analytics`.
-- **Measured peaks:** one Overview on a 12k-card board peaked at 551 MB, and one on a 2.4k-card board with three years of history at 1.1 GB. The largest process peak measured was 1,956 MB. The tiers and the evidence are in [Sizing](sizing.md#backend-memory-and-cpu-sizing). Apply them to `backend.analyticsProcess.resources.limits.memory`.
+- **Measured peaks:** apply these to `backend.analyticsProcess.resources.limits.memory`. The tiers and the evidence are in [Sizing](sizing.md#backend-memory-and-cpu-sizing).
+    - One Overview on a 12k-card board peaked at 551 MB, and one on a 2.4k-card board with three years of history at 1.1 GB.
+    - The largest process peak measured was 1,956 MB.
 - **Memory is not given back:** the process keeps its high-water mark after a burst, so leave headroom above the peak, not just above idle.
 - **Concurrency:** each process admits `ANALYTICS_MAX_CONCURRENT` analytics requests at once. See [Sizing analytics for your pod](limits.md#sizing-analytics-for-your-pod).
 - **Not measured:** the drill-down day and the other routed actions beyond the Overview and full Analytics response have no separate sizing table here. Measure your own instance before relying on them.
@@ -39,13 +41,21 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
 
 - **Health check:** both platforms probe `GET /api/health/liveness/` on the process. Compose's `backend-analytics` healthcheck sends your `DOMAIN` as the Host header, and reports healthy while the process is turned off. Helm has a liveness probe (and a startup probe when enabled) on the `analytics` container and, on purpose, **no readiness probe**: a slow analytics process never takes the pod out of the Service.
 - **Restarts:** on Helm, a restart of the `analytics` container (crash, out-of-memory kill, failed liveness probe) takes the pod out of the Service for both ports until it runs again. With `backendReplicaCount: 1` the whole API answers `502` for that time. On Compose, analytics requests fail while `backend-analytics` is down and the rest of the API is unaffected.
-- **Logs:** each analytics computation writes one `analytics.replay` line, with `outcome=ok|busy|too_large|timeout|disconnected|error`. Compose: `docker compose -f docker-compose.prod.yml logs backend-analytics`. Helm: `kubectl logs <backend pod> -c analytics`. See [The analytics log line](limits.md#the-analytics-log-line).
+- **Logs:** each analytics computation writes one `analytics.replay` line, with `outcome=ok|busy|too_large|timeout|disconnected|error`. See [The analytics log line](limits.md#the-analytics-log-line).
+    - Compose: `docker compose -f docker-compose.prod.yml logs backend-analytics`.
+    - Helm: `kubectl logs <backend pod> -c analytics`.
 - **Watch:** container memory against its limit, container restarts, and the counts of `busy`, `too_large` and `timeout` outcomes.
 - **No metrics endpoint:** Visiban ships no Prometheus endpoint for this process. Use your platform's container metrics (memory, CPU, restarts) and the log line above.
 
 ## Database pooling and PgBouncer
 
-With `DATABASE_POOL=true` each server process holds its own pool, so the analytics process doubles the connections the backend can open: `DATABASE_POOL_MAX_SIZE x 2 x replicas`, plus the scheduler and one-off commands. Keep that below PostgreSQL's `max_connections`. Behind PgBouncer keep session pooling (`pool_mode = session`). A request waiting for an analytics slot holds a database connection, so keep `ANALYTICS_MAX_CONCURRENT` + 4 well under `DATABASE_POOL_MAX_SIZE`. Details: [Database connection pool](sizing.md#database-connection-pool).
+With `DATABASE_POOL=true` each server process holds its own pool, so the analytics process doubles the connections the backend can open: `DATABASE_POOL_MAX_SIZE x 2 x replicas`, plus the scheduler and one-off commands.
+
+- Keep that below PostgreSQL's `max_connections`.
+- Behind PgBouncer keep session pooling (`pool_mode = session`).
+- A request waiting for an analytics slot holds a database connection, so keep `ANALYTICS_MAX_CONCURRENT` + 4 well under `DATABASE_POOL_MAX_SIZE`.
+
+Details: [Database connection pool](sizing.md#database-connection-pool).
 
 ## Turn it off
 

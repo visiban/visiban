@@ -2,12 +2,14 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { useRef } from 'react'
 import { useContentWidth } from '../hooks/useContentWidth'
+import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObserver'
 
 // #2910: the two measurements behind the pinned-chip value reservation.
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.resetModules()
+  resetSharedResizeObserverForTests()
 })
 
 describe('measureTextPx (#2910)', () => {
@@ -50,7 +52,15 @@ describe('useContentWidth (#2910)', () => {
 
   it('reads the content box (client width minus padding) and follows resizes', () => {
     let fire: () => void = () => {}
-    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { fire = cb } observe() {} disconnect() {} })
+    resetSharedResizeObserverForTests()
+    vi.stubGlobal('ResizeObserver', class {
+      el?: Element
+      cb: (entries: unknown[]) => void
+      constructor(cb: (entries: unknown[]) => void) { this.cb = cb; fire = () => cb([{ target: this.el, contentRect: { width: 0 } }]) }
+      observe(el: Element) { this.el = el }
+      unobserve() {}
+      disconnect() {}
+    })
     let cw = 137
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => cw)
     render(<Probe enabled />)

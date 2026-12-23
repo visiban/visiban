@@ -96,7 +96,9 @@ Each release pushes `<tag>-amd64` and `<tag>-arm64` to both registries so `manif
 
 !!! warning "A GHCR \"delete untagged versions\" workflow would break multi-arch releases"
     The common recipe (`actions/delete-package-versions` with
-    `delete-only-untagged-versions: true`) treats an untagged version as garbage. Today the
+    `delete-only-untagged-versions: true`) treats an untagged version as garbage.
+
+    Today the
     per-arch tags are what keep each platform manifest tagged. Moving them off with a
     throwaway manifest, or copying the index from the GitLab registry by digest
     (`crane copy` copies platform manifests without tags), leaves those manifests untagged.
@@ -138,7 +140,9 @@ If you add a GHCR retention workflow, record its keep-rule here: whether it prot
 
 !!! warning "Re-running an old stable tag moves `:latest` backward"
     For any stable (not pre-release) tag, the manifest jobs also write `latest` and
-    `MAJOR.MINOR`, without checking that it is the newest release. Re-running an old stable
+    `MAJOR.MINOR`, without checking that it is the newest release.
+
+    Re-running an old stable
     release moves both back to it, on both registries. Confirm that is intended, or restore
     the tag another way (for example, re-push the digest if the other registry still has it).
     A pre-release tag recreates only its own `:<tag>`.

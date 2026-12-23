@@ -281,7 +281,7 @@ def _restore_unassigned_cards(entry, actor, framed_board_ids=None):
     """Give back the cards ``entry``'s move unassigned ("Unassign now"), where still safe.
 
     Compare-and-set, the same write the "Reassign" flow's per-card assign
-    makes (``boards.views.reassignment._assign_one``): a card is restored only
+    makes (``boards.views.reassignment._assign_on_board``): a card is restored only
     while it is still unassigned and not archived (someone may have assigned or
     archived it since), only to a previous assignee who is assignable on that
     board again after the undo, and only where the actor may assign there. The

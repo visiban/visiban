@@ -2,23 +2,25 @@ import { flushSync } from "react-dom";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { formatDateStr } from "../../utils/date";
+import { formatDateStr, isPlausibleDateInput, onPageHide } from "../../utils/date";
 import type { FieldDefinitionShape } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ToggleField } from "../Common/Toggle";
-import { CUSTOM_FIELD_VALUE_MAX, URL_ERROR_COPY, isFormattedNumberField, isValidForType, normalizeUrl } from "../../utils/customFieldValue";
+import { CUSTOM_FIELD_VALUE_MAX, URL_ERROR_COPY, isFormattedNumberField, isValidForType, normalizeUrl, sameStoredValue } from "../../utils/customFieldValue";
 import GroupedNumberInput from "../Common/GroupedNumberInput";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectValueInput from "./MultiSelectValueInput";
 import { isImeComposing } from "../../utils/imeComposition";
+import { buttonClasses } from "../Page/buttonClasses";
 
 interface Props {
   definition: FieldDefinitionShape;
   value: string | undefined;
   /**
    * "" clears. The component owns its own commit timing per type — text and
-   * number debounce 600ms (mirrors `CardDetail`'s Weight field), date /
-   * dropdown / checkbox commit immediately (mirrors the priority / label
+   * number debounce 600ms (mirrors `CardDetail`'s Weight field), date
+   * commits on blur / Enter (#3363, like the card's due date), dropdown /
+   * checkbox commit immediately (mirrors the priority / label
    * pattern), url commits only on blur / Enter and only a valid address
    * (#1390) — so every call site gets consistent behavior without
    * reimplementing a timer. The caller is responsible for turning this into
@@ -94,22 +96,146 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
 
+  // Values handed to onCommit whose echo (`value` coming back as that value) has not arrived yet.
+  const [sent, setSent] = useState<string[]>([]);
+  // #3445: `value` changed elsewhere while the input held an unsaved draft.
+  const [conflict, setConflict] = useState(false);
+  const inputId = useId();
+
   // Re-sync local state if the value changes from outside (e.g. a WS update
-  // replaced the whole card) while this input isn't mid-edit. Done during
-  // render, not in a useEffect: an effect also runs once after mount, and an
-  // edit landing between the mount commit and that effect was overwritten by
-  // it (#1319).
+  // replaced the whole card). Done during render, not in a useEffect: an
+  // effect also runs once after mount, and an edit landing between the mount
+  // commit and that effect was overwritten by it (#1319).
+  //
+  // #3445: an unsaved draft (typed text not yet sent, or typed since the last
+  // send) is never replaced. The echo of one of our own sends is recognized by
+  // its value and leaves the draft alone; anyone else's change keeps the draft,
+  // stops its pending save, and says so ("changed elsewhere", as the title and
+  // next action do, #3361). With no draft the new value is simply shown.
+  //
+  // Values are compared as the server stores them, not as typed: it strips the
+  // space around every type and stores a number typed with `_` without it ("1_000" as "1000";
+  // `sameStoredValue` matches other written forms too, defensively). An
+  // exact match took the echo of "hello " (stored "hello") for someone else's
+  // change while "hello w" was being typed, and cancelled its save.
+  const same = (a: string, b: string) => sameStoredValue(definition.field_type, a, b);
   const [syncedValue, setSyncedValue] = useState(value);
   if (value !== syncedValue) {
+    const next = value ?? "";
+    const hasDraft = !same(local, syncedValue ?? "") && local !== sent[sent.length - 1];
+    // A change arriving while one of our saves is unanswered is that save's echo only if it matches.
+    const own = sent.findIndex((s) => same(s, next));
     setSyncedValue(value);
+    setPasteError(null);
+    setLastCommitted(next);
+    setSent(own !== -1 ? sent.slice(own + 1) : []);
+    if (hasDraft && !same(local, next)) {
+      if (own === -1) {
+        // Their value must not be overwritten by the timer of a draft typed before it arrived.
+        if (debounceTimer.current) clearTimeout(debounceTimer.current);
+        debounceTimer.current = null;
+        setConflict(true);
+      }
+    } else {
+      // Our own value back in the server's form ("hello " as "hello") leaves the text being typed alone.
+      // The echo of an older send is not shown: we sent "a" then "ab", and the field holds "ab" (no
+      // draft, it is the newest send), so showing "a" would wind it back and the next keystroke would
+      // save "ac". Only someone else's value, or the echo of our newest send, is shown.
+      if (!same(local, next) && (own === -1 || own === sent.length - 1)) setLocal(next);
+      setUrlError(null);
+      setConflict(false);
+    }
+  }
+  const changedElsewhere = conflict && !same(local, value ?? "");
+  // Taking theirs (typing it, or Use theirs) ends the conflict, so a later edit is not flagged.
+  if (conflict && !changedElsewhere) setConflict(false);
+
+  /** Hands `next` to onCommit, remembering it so its echo is not taken for a change elsewhere. */
+  const send = (next: string) => {
+    setSent((prev) => [...prev.slice(-9), next]);
+    setConflict(false);
+    return onCommit(next);
+  };
+
+  /** Drops the draft for the value saved elsewhere (#3445), and returns focus to the field. */
+  const useTheirs = () => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = null;
     setLocal(value ?? "");
     setUrlError(null);
-    setPasteError(null);
-    setLastCommitted(value ?? "");
-  }
+    setConflict(false);
+    document.getElementById(inputId)?.focus();
+  };
 
-  useEffect(() => () => {
-    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+  /**
+   * True when focus moves to this field's own Use theirs button (or back to the field): no save then.
+   * A date's Clear button counts too: it sits between the input and Use theirs, so a keyboard user
+   * on their way to Use theirs would otherwise save their own date by passing it.
+   */
+  const stayingInField = (e: React.FocusEvent) => {
+    const next = e.relatedTarget as HTMLElement | null;
+    return !!next && (next.id === inputId || next.dataset.customFieldTheirs === inputId || next.dataset.customFieldClear === inputId);
+  };
+
+  /** Text and number in conflict: the draft is saved only on leaving the field or Enter (#3445). */
+  const saveConflictedDraft = (e?: React.FocusEvent) => {
+    if (!changedElsewhere || (e && stayingInField(e))) return;
+    void send(local);
+  };
+
+  const formatShown = (raw: string) => (definition.field_type === "date" && raw ? formatDateStr(raw, userDateFormat) : raw);
+  // The status region mounts as soon as the field holds a draft, before any notice fills it (a region
+  // that mounts with its text is not reliably read), and not at all otherwise, so a field nobody is
+  // editing adds no empty status to the dialog around it.
+  const renderChangedElsewhere = (onLeave?: (e: React.FocusEvent) => void) => same(local, value ?? "") ? null : (
+    <>
+      <p role="status" className={changedElsewhere ? "mt-1 break-words text-xs text-warning-on-tint" : "sr-only"}>
+        {changedElsewhere ? `${value ? `Changed elsewhere to "${formatShown(value)}".` : "Cleared elsewhere."} Saving replaces it.` : ""}
+      </p>
+      {changedElsewhere && (
+        <button
+          type="button"
+          data-custom-field-theirs={inputId}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={useTheirs}
+          onBlur={(e) => onLeave?.(e)}
+          className={buttonClasses("quiet")}
+        >
+          Use theirs
+        </button>
+      )}
+    </>
+  );
+
+  // The last date input this field rendered, kept past unmount (React clears `dateInputRef` first).
+  const dateElRef = useRef<HTMLInputElement | null>(null);
+  /**
+   * Date (#3363): saves the picked date on leaving the field. A half-entered date reads as "" with
+   * badInput set: not a request to clear it, so the shown value goes back to the saved one.
+   */
+  const commitDateDraft = () => {
+    if (dateElRef.current?.validity?.badInput) { setLocal(value ?? ""); setConflict(false); return; }
+    if (local !== (value ?? "")) void send(local);
+  };
+  // Leaving without a blur (the sheet closing for a route, card or board switch; the page hidden or
+  // unloaded, where unmount effects do not run) saves the picked date, as the card's due date does.
+  // Not a draft held against a change elsewhere, which only leaving says to save, and only a whole
+  // date: a year still being typed ("0002-12-31") is dropped (#3363).
+  const dateUnmountFlushRef = useRef<() => void>(() => {});
+  dateUnmountFlushRef.current = () => {
+    if (definition.field_type !== "date" || changedElsewhere || dateElRef.current?.validity?.badInput) return;
+    if (same(local, value ?? "") || local === sent[sent.length - 1] || !isPlausibleDateInput(local)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dateUnmountFlushRef.current = () => {};
+    void send(local);
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => dateUnmountFlushRef.current());
+    return () => {
+      stop();
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+      dateUnmountFlushRef.current();
+    };
   }, []);
 
   // Text and URL inputs (#2036): Escape reverts the edit and moves focus to the
@@ -121,7 +247,10 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   const focusedEditRef = useRef<HTMLInputElement | null>(null);
   const cancelEditRef = useRef<(() => void) | null>(null);
   useEscapeStack(() => {
-    const el = focusedEditRef.current;
+    // Escape from this field's Use theirs button (#3445) works as from the field (#3361).
+    const active = document.activeElement as HTMLElement | null;
+    const onTheirs = active?.dataset?.customFieldTheirs === inputId;
+    const el = onTheirs ? active : focusedEditRef.current;
     if (!el || document.activeElement !== el) return false;
     // flushSync: a URL input commits on blur from its render-time closure, which must see the
     // reverted text or it would save the half-typed value.
@@ -132,8 +261,11 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   const debouncedCommit = (next: string) => {
     setLocal(next);
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    if (debounceMs === 0) { void onCommit(next); return; }
-    debounceTimer.current = setTimeout(() => onCommit(next), debounceMs);
+    debounceTimer.current = null;
+    // #3445: while their value is shown in the notice, typing does not save over it on a timer.
+    if (conflict && next !== (value ?? "")) return;
+    if (debounceMs === 0) { void send(next); return; }
+    debounceTimer.current = setTimeout(() => { debounceTimer.current = null; void send(next); }, debounceMs);
   };
 
   const dashed = dashedWhenEmpty && !local ? "border-dashed" : "";
@@ -160,7 +292,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       if (local.trim() === "") {
         setError(null);
         setLocal("");
-        if (lastCommitted !== "") { setLastCommitted(""); void onCommit(""); }
+        if (lastCommitted !== "") { setLastCommitted(""); void send(""); }
         return true;
       }
       const result = normalizeUrl(local);
@@ -171,10 +303,10 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       }
       setError(null);
       setLocal(result.url);
-      if (result.url !== lastCommitted) { setLastCommitted(result.url); void onCommit(result.url); }
+      if (result.url !== lastCommitted) { setLastCommitted(result.url); void send(result.url); }
       return true;
     };
-    cancelEditRef.current = () => { setLocal(value ?? ""); setError(null); };
+    cancelEditRef.current = () => { setLocal(value ?? ""); setError(null); setConflict(false); };
     const shownError = urlError ?? (serverError && local === lastCommitted ? serverError : null);
     // The invalid state keeps a danger indicator while focused: the base
     // classes' focus:border-transparent + primary ring would otherwise hide it
@@ -191,6 +323,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     return (
       <div>
         <input
+          id={inputId}
           type="url"
           inputMode="url"
           autoComplete="off"
@@ -208,7 +341,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           aria-describedby={[shownError ? slotId : null, ariaDescribedBy].filter(Boolean).join(" ") || undefined}
           onChange={(e) => setLocal(e.target.value)}
           onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
-          onBlur={() => { focusedEditRef.current = null; commitUrl(); }}
+          onBlur={(e) => { focusedEditRef.current = null; if (!stayingInField(e)) commitUrl(); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !isImeComposing(e)) {
               // An invalid value must not submit an enclosing form either —
@@ -229,6 +362,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
             showHelper ? <CustomFieldLink value={value!} variant="action" /> : null
           )}
         </p>
+        {renderChangedElsewhere(() => commitUrl())}
       </div>
     );
   };
@@ -285,23 +419,31 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       cancelEditRef.current = () => {
         if (debounceTimer.current) clearTimeout(debounceTimer.current);
         setLocal(value ?? "");
+        setConflict(false);
       };
       return (
-        <input
-          type="text"
-          className={`${inputClasses} w-full`}
-          aria-label={definition.name}
-          aria-describedby={ariaDescribedBy}
-          value={local}
-          disabled={disabled}
-          autoFocus={autoFocus}
-          onChange={(e) => debouncedCommit(e.target.value)}
-          onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
-          onBlur={() => { focusedEditRef.current = null; }}
-        />
+        <div>
+          <input
+            id={inputId}
+            type="text"
+            className={`${inputClasses} w-full`}
+            aria-label={definition.name}
+            aria-describedby={ariaDescribedBy}
+            value={local}
+            disabled={disabled}
+            autoFocus={autoFocus}
+            onChange={(e) => debouncedCommit(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) saveConflictedDraft(); }}
+            onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
+            onBlur={(e) => { focusedEditRef.current = null; saveConflictedDraft(e); }}
+          />
+          {renderChangedElsewhere(saveConflictedDraft)}
+        </div>
       );
 
     case "number": {
+      // Escape from Use theirs takes theirs, as it does from a text field (#3361).
+      cancelEditRef.current = () => { setLocal(value ?? ""); setConflict(false); };
       // #1391: a prefix/suffix renders as a non-editable adornment beside the
       // raw numeric input — the value typed and stored is still the plain
       // number. Without either, the input renders exactly as before.
@@ -314,6 +456,9 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         value: local,
         onValueChange: debouncedCommit,
         onPasteError: setPasteError,
+        id: inputId,
+        onBlur: (e: React.FocusEvent<HTMLInputElement>) => saveConflictedDraft(e),
+        onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") saveConflictedDraft(); },
         "aria-describedby": [ariaDescribedBy, pasteError ? pasteErrorId : ""].filter(Boolean).join(" ") || undefined,
         disabled,
         autoFocus,
@@ -322,6 +467,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         <div className={fullWidthOnPhone ? "max-sm:w-full" : undefined}>
           {control}
           <p className="text-xs min-h-4 mt-1 text-danger">{pasteError && <span id={pasteErrorId} role="alert">{pasteError}</span>}</p>
+          {renderChangedElsewhere(saveConflictedDraft)}
         </div>
       );
       if (prefix !== "" || suffix !== "") {
@@ -354,6 +500,9 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     }
 
     case "date": {
+      // Escape in the field puts the saved date back (#2036), as in text and URL fields; the blur
+      // that follows then has nothing to save.
+      cancelEditRef.current = () => { setLocal(value ?? ""); setConflict(false); };
       // Exact parity with CardDetail's due-date pattern: a transparent native
       // <input type=date> sits over a styled display div so the user always
       // sees their configured date format rather than the browser's locale
@@ -373,6 +522,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         el.focus();
       };
       return (
+        <div>
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1 cursor-pointer rounded focus-within:ring-2 focus-within:ring-primary-emphasis">
             <div className={`${dashed} text-sm border rounded px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${local ? "bg-surface-hover border-line-strong text-fg" : "bg-surface-hover border-line-strong text-fg-secondary"}`}>
@@ -381,19 +531,36 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
             </div>
             <input
               ref={dateInputRef}
+              id={inputId}
               type="date"
               aria-label={definition.name}
               aria-describedby={ariaDescribedBy}
               value={local}
               disabled={disabled}
-              onChange={(e) => onCommit(e.target.value)}
+              // #3363: saved on blur or Enter, as the card's due date is. Saving on change sent
+              // each partial year while the user typed one (0002, 0020, ...).
+              onChange={(e) => { dateElRef.current = e.currentTarget; setLocal(e.target.value); }}
+              onFocus={(e) => { dateElRef.current = e.currentTarget; focusedEditRef.current = e.currentTarget; }}
+              onBlur={(e) => {
+                focusedEditRef.current = null;
+                if (!stayingInField(e)) commitDateDraft();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
               onClick={openPicker}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
           </div>
           {local && !disabled && (
             <button type="button"
-              onClick={() => onCommit("")}
+              data-custom-field-clear={inputId}
+              onClick={() => { setLocal(""); void send(""); }}
+              // Leaving the field from Clear saves the picked date, as leaving the input does.
+              onBlur={(e) => { if (!stayingInField(e)) commitDateDraft(); }}
               className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
               title="Clear date"
               aria-label="Clear date"
@@ -401,6 +568,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
               ✕
             </button>
           )}
+        </div>
+        {renderChangedElsewhere((e) => { if (!stayingInField(e)) commitDateDraft(); })}
         </div>
       );
     }
@@ -419,7 +588,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           label="— No value —"
           options={options}
           selected={local || null}
-          onChange={(v) => { const next = v ?? ""; setLocal(next); void onCommit(next); }}
+          onChange={(v) => { const next = v ?? ""; setLocal(next); void send(next); }}
           className={size === "md" ? `w-full justify-between ${dashed}` : dashed || undefined}
           escapePriority={escapePriority}
           ariaLabel={definition.name}
@@ -442,7 +611,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       return (
         <ToggleField
           checked={local === "true"}
-          onChange={(checked) => { const next = checked ? "true" : "false"; setLocal(next); void onCommit(next); }}
+          onChange={(checked) => { const next = checked ? "true" : "false"; setLocal(next); void send(next); }}
           label={definition.name}
           description={definition.help_text || undefined}
           aria-describedby={ariaDescribedBy}

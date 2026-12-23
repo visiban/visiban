@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import RoleInfoTooltip from '../components/Common/RoleInfoTooltip'
 
 describe('RoleInfoTooltip', () => {
@@ -24,12 +24,12 @@ describe('RoleInfoTooltip', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
   })
 
-  it('hides the tooltip on mouseleave', () => {
+  it('hides the tooltip on mouseleave', async () => {
     render(<RoleInfoTooltip>tooltip content</RoleInfoTooltip>)
     const btn = screen.getByRole('button', { name: 'Role information' })
     fireEvent.mouseEnter(btn)
     fireEvent.mouseLeave(btn)
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
   })
 
   it('shows the tooltip on focus', () => {

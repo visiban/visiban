@@ -105,9 +105,28 @@ Once connected, Claude Desktop shows Visiban as an active MCP server with a gree
 | `unblock_card` | Clear a card's manual block, with an optional resolution (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 | `set_dimension_plan` | Set a card's plan for one dimension: owner, next action, target date (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 
-**Moves follow the board's rules.** `move_card` and `create_card` are checked against the same WIP limits, weight limits and entry requirements as a move in the web app or through the REST API. A WIP or weight limit applies only when the board's **Enforce WIP limits** or **Enforce weight limits** setting is on, the same as in the web app. Entry requirements follow each column's own mode. A tool call can't override: there is no `force`, so a limit an admin could override in the web app acts as hard, and an entry-requirements column in **Block** acts as **Hard**. A refused call returns a structured error (`wip_limit_exceeded`, `wip_hard_blocked`, `weight_limit_exceeded`, their `swimlane_` forms, or `entry_requirements_unmet`) and the card does not move.
+**Moves follow the board's rules.** `move_card` and `create_card` are checked against the same WIP limits, weight limits and entry requirements as a move in the web app or through the REST API.
 
-The three flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric decision record](../adr/0014-flow-metric-definitions.md)). `board_flow_metrics` cycle time and throughput equal the REST `metrics/cycle-time` and `metrics/throughput` endpoints for the same `days` and swimlane (both default to 90), and its `lead_time` (*new in 1.3*, #2756) equals that endpoint's `lead_time` without the per-card samples; WIP and blocked time come from the same service with no REST twin for per-column WIP. `blocked` is the `/analytics/` shape (rounded days by column name, reasons ranked by block count); `blocked_summary` (*new in 1.3*) is the REST `metrics/blocked` response, reasons ranked by blocked time as on the Analytics page. `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap, and each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` for a stage's last sub-column; null outside a gated stage, *1.3*, #2751) rather than a second dwell comparison per sub-column. It follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*, #2755). `needs_attention` (*1.3*, #2789) is the REST `metrics/attention` response, the Analytics page's Needs attention list, for the same days and filters. All three take two optional filters, `swimlane_id` and `label_id` (*1.3*, #2789), which match the Analytics page's **Swimlane** and **Label** filters; they take no `parent_id`. `board_flow_metrics` and `needs_attention` take `window_days` (default 90) for a rolling window, or `from_date` and `to_date` (`YYYY-MM-DD`, at most 366 days, *1.3*, #2789) for a date range like the Analytics page's, never both; `aging_cards` has a fixed 90-day history and takes no range but takes `percentile` (default 85). A percentile is `null` when there are too few samples (p50 needs 5, p85 7, p95 20), and throughput counts whole Monday-to-Sunday weeks only, so a window under 35 days always has a `null` weekly median. `null` means "not enough data", never zero. Block reasons and card titles in the results are free text written by board members.
+- A WIP or weight limit applies only when the board's **Enforce WIP limits** or **Enforce weight limits** setting is on, the same as in the web app. Entry requirements follow each column's own mode.
+- A tool call can't override: there is no `force`, so a limit an admin could override in the web app acts as hard, and an entry-requirements column in **Block** acts as **Hard**.
+- A refused call returns a structured error (`wip_limit_exceeded`, `wip_hard_blocked`, `weight_limit_exceeded`, their `swimlane_` forms, or `entry_requirements_unmet`) and the card does not move.
+
+The three flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric decision record](../adr/0014-flow-metric-definitions.md)).
+
+**What each tool returns:**
+
+- `board_flow_metrics` cycle time and throughput equal the REST `metrics/cycle-time` and `metrics/throughput` endpoints for the same `days` and swimlane (both default to 90), and its `lead_time` (*new in 1.3*) equals that endpoint's `lead_time` without the per-card samples; WIP and blocked time come from the same service with no REST twin for per-column WIP.
+- `blocked` is the `/analytics/` shape (rounded days by column name, reasons ranked by block count); `blocked_summary` (*new in 1.3*) is the REST `metrics/blocked` response, reasons ranked by blocked time as on the Analytics page.
+- `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap, and each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` for a stage's last sub-column; null outside a gated stage, *1.3*) rather than a second dwell comparison per sub-column. It follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*).
+- `needs_attention` (*1.3*) is the REST `metrics/attention` response, the Analytics page's Needs attention list, for the same days and filters.
+
+**Filters and date ranges:**
+
+- All three take two optional filters, `swimlane_id` and `label_id` (*1.3*), which match the Analytics page's **Swimlane** and **Label** filters; they take no `parent_id`.
+- `board_flow_metrics` and `needs_attention` take `window_days` (default 90) for a rolling window, or `from_date` and `to_date` (`YYYY-MM-DD`, at most 366 days, *1.3*) for a date range like the Analytics page's, never both.
+- `aging_cards` has a fixed 90-day history and takes no range but takes `percentile` (default 85).
+
+**Reading the results:** a percentile is `null` when there are too few samples (p50 needs 5, p85 7, p95 20), and throughput counts whole Monday-to-Sunday weeks only, so a window under 35 days always has a `null` weekly median. `null` means "not enough data", never zero. Block reasons and card titles in the results are free text written by board members.
 
 `collaborator` and `viewer` roles can read but not write. A write tool called with either role returns a structured `permission_denied` error, not a `500`. Full argument/return shapes and error codes are in [API Reference — MCP Server — Tools](../api/mcp.md#tools).
 
@@ -115,10 +134,17 @@ The three flow tools answer "how is work moving?" from the flow service behind t
 
 | Resource | URI | Description |
 |---|---|---|
-| Board snapshot | `board://{board_id}` | Read-only board snapshot: metadata, columns, swimlanes, up to 200 active cards, and labels — one round trip instead of three `list_*` calls. `cards_total` and `cards_truncated` flag a board with more than 200 active cards. Any board role. |
-| Card detail | `card://{card_id}` | Card detail plus audit history (movements, activities, comments, checklist items; since 1.3 the 200 newest movements, activities and comments, with a truncation flag each). Requires board membership, any role. |
+| Board snapshot | `board://{board_id}` | Read-only board snapshot: metadata, columns, swimlanes, up to 200 active cards, and labels. |
+| Card detail | `card://{card_id}` | Card detail plus audit history (movements, activities, comments, checklist items). |
 
-Both resources are read-only and require only the `mcp:read` scope. See [API Reference — MCP Server — Resources](../api/mcp.md#resources) for the exact response shape.
+**Yes, but:**
+
+- **Board snapshot:** one round trip instead of three `list_*` calls. `cards_total` and `cards_truncated` flag a board with more than 200 active cards. Any board role.
+- **Card detail:**
+    - Since 1.3 the history holds the 200 newest movements, activities and comments, with a truncation flag each.
+    - Requires board membership, any role.
+
+Both resources are read-only and require only the `mcp:read` scope. See [API Reference — MCP Server — Resources](../api/mcp-resources.md#resources) for the exact response shape.
 
 ## Rate limiting
 

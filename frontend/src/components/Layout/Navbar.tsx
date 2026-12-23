@@ -54,9 +54,17 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   const [showBell, setShowBell] = useState(false);
   // A failed fetch must never read as "No notifications" (#3380).
   const [bellLoad, setBellLoad] = useState<"loading" | "error" | "ready">("loading");
+  // #3448: a live region announces only text set after it is mounted. This sr-only region is mounted with the bell
+  // (empty), and the loading line is written into it a tick after the panel opens, so the first open is announced.
+  const [loadingAnnounce, setLoadingAnnounce] = useState("");
   const bellLoadGen = useRef(0);
   const bellButtonRef = useRef<HTMLButtonElement>(null);
   const bellPanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!(showBell && bellLoad === "loading" && notifications.length === 0)) { setLoadingAnnounce(""); return; }
+    const t = setTimeout(() => setLoadingAnnounce("Loading notifications…"), 50);
+    return () => clearTimeout(t);
+  }, [showBell, bellLoad, notifications.length]);
   useDropdownEscape(showBell, () => setShowBell(false), bellButtonRef);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -86,8 +94,15 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     // fetchCount's own .catch() above already swallows the rejection, so the
     // returned promise can never reject — safe to fire without awaiting.
     void fetchCount();
-    const interval = setInterval(fetchCount, 30_000);
-    return () => clearInterval(interval);
+    // #3377: a hidden tab skips its tick, and one fetch on the way back
+    // brings the count up to date without waiting for the next interval.
+    const interval = setInterval(() => { if (!document.hidden) void fetchCount(); }, 30_000);
+    const onVisibility = () => { if (!document.hidden) void fetchCount(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const loadNotifications = async () => {
@@ -330,6 +345,7 @@ drawer && (
             </button>
             {/* Phones (#2333): anchored to the header, not the bell, so the panel spans the
                 header's width minus 1rem each side and opens just below it, whatever sits above. */}
+            <div role="status" className="sr-only" data-testid="notifications-loading-status">{loadingAnnounce}</div>
             {showBell && (
               <div
                 ref={bellPanelRef}
@@ -358,10 +374,10 @@ drawer && (
                   <div className="h-px bg-sunken" />
                   <div className="h-px bg-surface-active/50" />
                 </div>
-                <div className="max-h-80 overflow-y-auto">
+                <div className="max-h-80 relative overflow-y-auto">
                   <div role="status">
                     {bellLoad === "loading" && notifications.length === 0 && (
-                      <p className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>
+                      <p aria-hidden="true" className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>
                     )}
                     {bellLoad === "error" && (
                       <p className="text-xs text-danger text-center pt-6 px-3">Couldn't load notifications.</p>

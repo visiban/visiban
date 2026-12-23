@@ -175,7 +175,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
                 className="w-full h-9 max-[599px]:h-11 [@media(pointer:coarse)]:min-h-11 px-3 text-sm rounded-md bg-sunken border border-line-strong text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
             </div>
-            <div id={listId} role="listbox" aria-label="Boards" className="flex-1 overflow-y-auto py-1">
+            <div id={listId} role="listbox" aria-label="Boards" className="flex-1 relative overflow-y-auto py-1">
               {sections.map((s, si) => (
                 <div key={s.title} role="group" aria-label={s.ariaLabel ?? s.title}>
                   <div role="presentation" className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">

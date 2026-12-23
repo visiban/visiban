@@ -170,15 +170,23 @@ timeouts (30s client timeout, never hit). The endpoint gets progressively slower
 | Jira Software (Cloud) | Board/backlog/timeline views cap at 5,000 work items (Premium "Plans" raises this to 30,000); not configurable on standard plans | Official | [issue limits](https://support.atlassian.com/jira-software-cloud/docs/issue-limits-in-company-managed-projects/) |
 | Jira Software (Cloud) | Multiple community threads describe teams hitting the 5,000-item cap in practice and being told to split boards/filters | Anecdotal (corroborates the official cap) | [community thread](https://community.atlassian.com/forums/Jira-questions/Need-suggestion-over-5k-Issue-limit-in-JIRA-Board/qaq-p/2489053) |
 | monday.com | 10,000 items/board (no tier breakdown stated on this page); separately, 100,000 linked items/board and a 20,000-item cap across boards feeding one dashboard widget | Official | [developer limits](https://developer.monday.com/apps/docs/limits) |
-| monday.com | A separate support article reportedly states tiered item limits (10k standard / 100k Enterprise / up to 1M CRM Enterprise, beta) — direct fetch of this page returned a 403, so this is via search-engine synopsis, not a page read directly, and disagrees with the developer-limits page above without reconciling | Official, unverified by direct read | [support article](https://support.monday.com/hc/en-us/articles/4404058746642-Item-and-subitem-limits-per-board) |
+| monday.com | A separate support article reportedly states tiered item limits (10k standard / 100k Enterprise / up to 1M CRM Enterprise, beta) | Official, unverified by direct read | [support article](https://support.monday.com/hc/en-us/articles/4404058746642-Item-and-subitem-limits-per-board) |
 | Linear | Only rate limits are documented (2,500-5,000 req/hour depending on auth); no published item-count ceiling and no anecdotal degradation report found | Official (rate limits only) / gap on scale ceiling | [rate limiting](https://linear.app/developers/rate-limiting) |
 | Asana | Only rate limits are documented (150-1,500 req/minute by plan); no specific task-count-to-slowdown threshold found in official docs or community threads | Official (rate limits only) / gap on scale ceiling | [rate limits](https://developers.asana.com/docs/rate-limits) |
+
+**Yes, but:**
+
+- **monday.com (support article):**
+    - Direct fetch of this page returned a 403, so this is via search-engine synopsis, not a page read directly.
+    - It disagrees with the developer-limits page above without reconciling.
 
 ### Reading this against Visiban's own numbers
 
 Visiban's `board_full` has no hard cap and never errored at any scale tested (up to 24,052 cards). It just gets slow, crossing a self-imposed 3x-budget line somewhere around 8,500-14,500 cards. In scale terms that compares favorably to Trello's hard 5,000-card wall and Jira's 5,000-item view cap: Visiban remains functional (if slow) well past where those products stop serving a board at all.
 
-**Yes, but:** The comparison has real limits. It's a single-user, single-process backend number against hosted multi-tenant products under real concurrent load, which is the harder problem (see the 10-concurrent-user finding above). Don't read it as "Visiban outperforms Trello." Read it as "Visiban's failure mode at scale is graceful degradation rather than a hard wall, and that's worth knowing," full stop.
+**Yes, but:** The comparison has real limits. It's a single-user, single-process backend number against hosted multi-tenant products under real concurrent load, which is the harder problem (see the 10-concurrent-user finding above).
+
+Don't read it as "Visiban outperforms Trello." Read it as "Visiban's failure mode at scale is graceful degradation rather than a hard wall, and that's worth knowing," full stop.
 
 ## Open follow-ups
 

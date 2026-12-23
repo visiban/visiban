@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
-  startInsertGesture, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
+  startInsertGesture, columnResizePreview, laneHeightPreview, stylePreview, frameCoalesced, trackFloor, trackFr, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
 
 // #2300: one grid template shared by the header row, every lane and every row separator.
@@ -251,28 +251,199 @@ describe('measureTrackLeftOf', () => {
 
 describe('startInsertGesture', () => {
   const press = { clientX: 100, preventDefault: () => {} }
+  const drag = () => ({ preview: vi.fn(), commit: vi.fn(), end: vi.fn() })
 
   it('inserts on a release within 4px and never reports a drag', () => {
     const onInsert = vi.fn()
-    const onDrag = vi.fn()
-    startInsertGesture(press, onInsert, onDrag)
+    const d = drag()
+    startInsertGesture(press, onInsert, d)
     fireEvent.mouseMove(window, { clientX: 104 })
     fireEvent.mouseUp(window)
     expect(onInsert).toHaveBeenCalledTimes(1)
-    expect(onDrag).not.toHaveBeenCalled()
+    expect(d.preview).not.toHaveBeenCalled()
+    expect(d.commit).not.toHaveBeenCalled()
   })
 
-  it('reports the offset past 4px and does not insert', () => {
+  it('commits the final offset once past 4px and does not insert (#3378)', () => {
     const onInsert = vi.fn()
-    const onDrag = vi.fn()
-    startInsertGesture(press, onInsert, onDrag)
+    const d = drag()
+    startInsertGesture(press, onInsert, d)
     fireEvent.mouseMove(window, { clientX: 130 })
     fireEvent.mouseMove(window, { clientX: 90 })
+    expect(d.commit).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
-    expect(onDrag.mock.calls).toEqual([[30], [-10]])
+    expect(d.commit.mock.calls).toEqual([[-10]])
+    // The preview is undone before the commit renders, so React's own values are what it diffs against.
+    expect(d.end.mock.invocationCallOrder[0]).toBeLessThan(d.commit.mock.invocationCallOrder[0])
     expect(onInsert).not.toHaveBeenCalled()
     fireEvent.mouseMove(window, { clientX: 300 })
-    expect(onDrag).toHaveBeenCalledTimes(2)
+    expect(d.commit).toHaveBeenCalledTimes(1)
+  })
+
+  it('previews at most once per animation frame and never commits mid-drag (#3378)', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    const d = drag()
+    startInsertGesture(press, vi.fn(), d)
+    fireEvent.mouseMove(window, { clientX: 120 })
+    fireEvent.mouseMove(window, { clientX: 140 })
+    fireEvent.mouseMove(window, { clientX: 160 })
+    expect(d.preview).not.toHaveBeenCalled()
+    expect(frames).toHaveLength(1)
+    frames[0](0)
+    expect(d.preview.mock.calls).toEqual([[60]])
+    expect(d.commit).not.toHaveBeenCalled()
+    fireEvent.mouseUp(window)
+    expect(d.commit).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
+})
+
+describe('startInsertGesture abort (#3378)', () => {
+  it('removes its listeners and undoes the preview without committing', () => {
+    const d = { preview: vi.fn(), commit: vi.fn(), end: vi.fn() }
+    const onInsert = vi.fn()
+    const abort = startInsertGesture({ clientX: 100, preventDefault: () => {} }, onInsert, d)
+    fireEvent.mouseMove(window, { clientX: 150 })
+    abort()
+    expect(d.end).toHaveBeenCalledTimes(1)
+    fireEvent.mouseUp(window)
+    expect(d.commit).not.toHaveBeenCalled()
+    expect(onInsert).not.toHaveBeenCalled()
+  })
+})
+
+// The board grid as BoardView renders it: floors and unrounded weights on the wrapper,
+// one template on the header and on a lane.
+function Grid({ tracks }: { tracks: BoardTrack[] }) {
+  const tpl = boardGridTemplate(tracks)
+  return (
+    <div data-testid="grid" data-track-floors={tracks.map((t) => trackFloor(t)).join(' ')} data-track-weights={tracks.map((t) => trackFr(t)).join(' ')} style={{ minWidth: boardGridMinWidth(tracks) }}>
+      <div data-testid="header" style={{ gridTemplateColumns: tpl }}><i data-testid="sep" /></div>
+      <div data-testid="lane" style={{ gridTemplateColumns: tpl }} />
+    </div>
+  )
+}
+const q = (c: HTMLElement, id: string) => c.querySelector(`[data-testid=${id}]`) as HTMLElement
+
+describe('columnResizePreview (#3378)', () => {
+  // A narrow stub, a split stage, a column already resized to a weight that does not
+  // print exactly (230 / 220), a plain column and a three-way split resized to 300.
+  const mixed: BoardTrack[] = ['narrow', 'split', { kind: 'column', width: 230 }, 'column', { kind: 'split', width: 300, subs: 3 }]
+
+  it.each([
+    ['the resized column', 2, 230, (w: number) => columnTrack(w)],
+    ['the three-way split', 4, 300, (w: number) => columnTrack(w, 3)],
+    ['the two-way split', 1, 220, (w: number) => columnTrack(w, 2)],
+  ])('paints exactly what the commit renders, for %s', (_n, idx, start, track) => {
+    const { container } = render(<Grid tracks={mixed} />)
+    const preview = columnResizePreview(q(container, 'sep'), idx + 1, start)!
+    for (const w of [160, 199.5, 230, 455, 600, 900]) {
+      preview.paint(w)
+      const next = mixed.slice()
+      next[idx] = track(w)
+      expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate(next))
+      expect(q(container, 'lane').style.gridTemplateColumns).toBe(boardGridTemplate(next))
+      expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth(next)}px`)
+    }
+  })
+
+  it('hands every value back on end, so a release at the start width leaves React\'s template', () => {
+    const { container } = render(<Grid tracks={mixed} />)
+    const before = q(container, 'header').style.gridTemplateColumns
+    const minBefore = q(container, 'grid').style.minWidth
+    const preview = columnResizePreview(q(container, 'sep'), 3, 230)!
+    preview.paint(500)
+    expect(q(container, 'header').style.gridTemplateColumns).not.toBe(before)
+    preview.end()
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(before)
+    expect(q(container, 'lane').style.gridTemplateColumns).toBe(before)
+    expect(q(container, 'grid').style.minWidth).toBe(minBefore)
+  })
+
+  it('paints from the current template when React re-renders mid-drag, and leaves React\'s on end', () => {
+    const start: BoardTrack[] = ['column', 'column', 'column']
+    const { container, rerender } = render(<Grid tracks={start} />)
+    const preview = columnResizePreview(q(container, 'sep'), 1, 220)!
+    preview.paint(440)
+    // Over the socket: the third column collapses to a stub (same track count).
+    const collapsed: BoardTrack[] = ['column', 'column', 'narrow']
+    rerender(<Grid tracks={collapsed} />)
+    preview.paint(440)
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate([columnTrack(440), 'column', 'narrow']))
+    expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth([columnTrack(440), 'column', 'narrow'])}px`)
+    preview.end()
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate(collapsed))
+    expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth(collapsed)}px`)
+  })
+
+  it('does not paint a row whose track count changed mid-drag (a column added)', () => {
+    const { container, rerender } = render(<Grid tracks={['column', 'column']} />)
+    const preview = columnResizePreview(q(container, 'sep'), 1, 220)!
+    preview.paint(440)
+    const added: BoardTrack[] = ['column', 'column', 'column']
+    rerender(<Grid tracks={added} />)
+    preview.paint(500)
+    expect(q(container, 'header').style.gridTemplateColumns).toBe(boardGridTemplate(added))
+    expect(q(container, 'grid').style.minWidth).toBe(`${boardGridMinWidth(added)}px`)
+    preview.end()
+    expect(q(container, 'lane').style.gridTemplateColumns).toBe(boardGridTemplate(added))
+  })
+
+  it('is null without a board grid or on the first separator', () => {
+    const { container } = render(<Grid tracks={['column', 'column']} />)
+    expect(columnResizePreview(q(container, 'sep'), 0, 220)).toBeNull()
+    const lone = document.createElement('div')
+    expect(columnResizePreview(lone, 1, 220)).toBeNull()
+  })
+})
+
+describe('stylePreview / laneHeightPreview (#3378)', () => {
+  it('restores the value React wrote last, including one written mid-drag', () => {
+    const node = document.createElement('div')
+    node.style.minHeight = '100px'
+    const p = stylePreview(node, 'minHeight')
+    p.paint('300px')
+    node.style.minHeight = '120px' // a render mid-drag
+    p.paint('310px')
+    p.restore()
+    expect(node.style.minHeight).toBe('120px')
+    p.restore() // nothing painted since: a no-op
+    expect(node.style.minHeight).toBe('120px')
+  })
+
+  it('clamps the lane height like the prefs setter and clears it on end', () => {
+    const row = document.createElement('div')
+    const p = laneHeightPreview(row)
+    p.paint(10)
+    expect(row.style.minHeight).toBe('48px')
+    p.paint(5000)
+    expect(row.style.minHeight).toBe('800px')
+    p.end()
+    expect(row.style.minHeight).toBe('')
+    const none = laneHeightPreview(null)
+    none.paint(100)
+    none.end()
+  })
+})
+
+describe('frameCoalesced (#3378)', () => {
+  it('keeps the newest value per frame, flushes a pending one, and cancels', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const fn = vi.fn()
+    const c = frameCoalesced<number>(fn)
+    c.push(1); c.push(2)
+    c.flush()
+    expect(fn.mock.calls).toEqual([[2]])
+    c.flush()
+    expect(fn).toHaveBeenCalledTimes(1)
+    c.push(3)
+    c.cancel()
+    frames[frames.length - 1](0)
+    expect(fn).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
   })
 })
 

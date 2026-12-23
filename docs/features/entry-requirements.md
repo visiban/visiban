@@ -60,9 +60,12 @@ then moves the card:
 On a phone a refused move shows no notice. A sheet opens from the bottom of
 the screen instead: "Can't move to {column}", what the card needs (and any
 WIP limit it also hits), then **Fill in and move**, **Move anyway** when you
-can override, and **Cancel**. **Fill in and move** opens the form as a sheet
-too, with **Save and move** above **Cancel**. **Move anyway** asks for the
-reason; canceling the reason takes you back to the first sheet.
+can override, and **Cancel**.
+
+- **Fill in and move** opens the form as a sheet too, with **Save and move**
+  above **Cancel**.
+- **Move anyway** asks for the reason; canceling the reason takes you back to
+  the first sheet.
 
 Viewers and collaborators can't edit a card's fields, so they get no actions.
 
@@ -70,6 +73,7 @@ On a **Block** column, a board admin also sees **Move anyway (admin
 override)**, and the card's assignee sees **Move anyway (assignee override)**
 when the board allows it and someone else assigned the card to them. A member
 who assigned the card to themselves is told a board admin needs to move it.
+
 Moving anyway asks for a reason (required, at most 500 characters), which is
 visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
@@ -88,10 +92,11 @@ the same form, with **Save** only.
 
 Under the column name, the card says "1 entry requirement for Proposal not
 met", or "Moved in anyway · 2 not met" after an override. Each field the
-column still needs is marked "Required to enter Proposal". A field set that
-holds one opens to at least its summary, which names the fields, so a
-collapsed set never hides the reason; you can still collapse it again. With no
-field sets, the Custom fields section opens for the same reason.
+column still needs is marked "Required to enter Proposal".
+
+A field set that holds one opens to at least its summary, which names the
+fields, so a collapsed set never hides the reason; you can still collapse it
+again. With no field sets, the Custom fields section opens for the same reason.
 
 **Bulk moves never override.** Cards a column's requirements refuse stay where
 they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
@@ -109,7 +114,7 @@ same column, moves between sub-columns of a stage, or changes weight. A card
 already in the column is not affected when a requirement is added, and
 clearing a required field later is allowed.
 
-These checks are the same in the web app, the [REST API](../api/cards.md#entry-requirements-since-13-1923)
+These checks are the same in the web app, the [REST API](../api/card-moves.md#entry-requirements-since-13-1923)
 and [MCP](mcp-server.md): an API client or an AI agent can't move a card
 past a column's requirements or WIP limits that a person in the web app
 couldn't. Over MCP no override is possible (see above).
@@ -121,11 +126,14 @@ not checked.
 
 A board export carries each column's requirements and mode, naming fields and
 field sets by name rather than by id. Importing the file restores them on the
-new board. A requirement whose field or field set name matches nothing in the
-file is skipped, and so is one the field's type can't take (for example a
-"has at least N choices" condition on a number field, or a count below 1);
-each skip is listed in `import_summary.warnings`. A column left with no
-requirements imports with the mode off. Override history is not exported.
+new board.
+
+- A requirement whose field or field set name matches nothing in the file is
+  skipped, and so is one the field's type can't take (for example a
+  "has at least N choices" condition on a number field, or a count below 1);
+  each skip is listed in `import_summary.warnings`.
+- A column left with no requirements imports with the mode off.
+- Override history is not exported.
 
 ## Which swimlanes a requirement applies to
 
@@ -140,10 +148,21 @@ you save.
 
 *Added in 1.3* (#2656). The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
 
-- **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead. The override counts for the current visit to its column only: a card that leaves the column and comes back in without an override shows the plain unmet line again. The dense layout shows "2 unmet". Clearing a required value after a card entered the column is allowed and shows the same line. The line goes away once the card meets every requirement, or leaves the column.
-- **Column header.** The header stays one stats line, with a marker when cards do not meet the rules. Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market"; no swimlane names when a rule covers every swimlane, "· 3 lanes" beyond two) and "3 cards don't meet them". Screen readers hear the same detail. A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on; without the glyph, its stale-card count can take the slot. For everyone else the tooltip and screen-reader detail follow the same rule (1.3+).
+- **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. The dense layout shows "2 unmet".
+    - A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead.
+    - The override counts for the current visit to its column only: a card that leaves the column and comes back in without an override shows the plain unmet line again.
+    - Clearing a required value after a card entered the column is allowed and shows the same line.
+    - The line goes away once the card meets every requirement, or leaves the column.
+- **Column header.** The header stays one stats line, with a marker when cards do not meet the rules.
+    - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market"; no swimlane names when a rule covers every swimlane, "· 3 lanes" beyond two) and "3 cards don't meet them". Screen readers hear the same detail.
+    - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on; without the glyph, its stale-card count can take the slot.
+    - For everyone else the tooltip and screen-reader detail follow the same rule (1.3+).
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
-- **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop, and screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column). That verdict replaces the column's policy "Entry: …" message and its confirm, since the move would be refused first. A Warn column shows no verdict; screen readers hear that the move will be flagged. From the moment you pick the card up, every cell such a column would refuse is already marked with a light amber fill and a short warning icon and "Will refuse: needs Design link" (or "Will refuse: 2 unmet" when more than one field is missing; a Block rule you could override reads "Will refuse unless overridden: needs Design link" or "2 unmet, can override") (see [Drag and drop](cards.md#drag-and-drop)), before you hover over it.
+- **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.
+    - Screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column).
+    - That verdict replaces the column's policy "Entry: …" message and its confirm, since the move would be refused first.
+    - A Warn column shows no verdict; screen readers hear that the move will be flagged.
+    - From the moment you pick the card up, before you hover over it, every cell such a column would refuse is already marked with a light amber fill and a short warning icon and "Will refuse: needs Design link" (or "Will refuse: 2 unmet" when more than one field is missing). A Block rule you could override reads "Will refuse unless overridden: needs Design link" or "2 unmet, can override". See [Drag and drop](cards.md#drag-and-drop).
 
 Unmet is shown in amber, never red: a card that doesn't meet a requirement is not in error. Share links show none of this.
 
@@ -159,51 +178,61 @@ for "entry requirements" to jump there.
 2. Add conditions with **+ Field condition** (choose a field, then *is filled*,
    *is more than*, *is at least*, *is less than*, *is at most*, *has at least
    N choices* or *is satisfied*, depending on the field's type) or **+ Whole
-   field set complete**. A number condition's value box shows the field's
-   format, such as `%` or `$`; type the number only. Every condition must hold. Checkbox fields can't be required yet. A column can
-   have up to 10 conditions.
+   field set complete**.
+
+    A number condition's value box shows the field's format, such as `%` or
+    `$`; type the number only.
+
+    Every condition must hold. Checkbox fields
+    can't be required yet. A column can have up to 10 conditions.
 3. Choose what happens when a card doesn't meet them: **Warn** (let it in and
    flag it; the default), **Block** (board admins, and assignees when the board
    allows it, can move it anyway with a reason) or **Hard** (no override).
 4. Select **Save requirements**. The "Applies to" line under the conditions
    shows which swimlanes they cover; it follows the field sets, so it is not
-   chosen here. When it names swimlanes, a note below says "Set by the field
-   set's lanes. Change them in Field sets.", and **Field sets** opens that
-   section of Board settings.
+   chosen here.
+
+    When it names swimlanes, a note below says "Set by the field set's lanes.
+    Change them in Field sets.", and **Field sets** opens that section of
+    Board settings.
 
 While you edit, a line by **Save requirements** counts the cards in the
 column just before this one that don't meet the conditions as written, for
-example "12 cards in Discovery do not meet these requirements today." When a
-save would newly stop some of those cards from moving in (a Block or Hard
-save that is stricter than what is saved now), it asks first: "Save and block
-entry? 12 cards in Discovery don't meet these requirements, so they won't be
-able to move into Proposal." **Save and block entry** saves; Cancel or Escape
-goes back to the editor. Cards already in the column are not moved or
+example "12 cards in Discovery do not meet these requirements today."
+
+When a save would newly stop some of those cards from moving in (a Block or
+Hard save that is stricter than what is saved now), it asks first: "Save and
+block entry? 12 cards in Discovery don't meet these requirements, so they won't
+be able to move into Proposal."
+
+**Save and block entry** saves; Cancel or
+Escape goes back to the editor. Cards already in the column are not moved or
 changed by a save.
 
 Turning **Requirements on** off keeps the saved conditions but stops checking
-them. A column with **Requirements on** and no conditions saves as off, and
-the editor says "Add at least one condition to turn requirements on." If the
-board has no card fields yet, the editor says "Add card fields first (Board
-settings > Card fields)." and hides **+ Field condition**. Switching columns
-with unsaved edits shows an inline Discard/Cancel prompt; Escape cancels it.
-Everyone else on the board reads one sentence per column and the note
-"Only board admins can change entry requirements."
+them.
+
+- A column with **Requirements on** and no conditions saves as off, and the
+  editor says "Add at least one condition to turn requirements on."
+- If the board has no card fields yet, the editor says "Add card fields first
+  (Board settings > Card fields)." and hides **+ Field condition**.
+- Switching columns with unsaved edits shows an inline Discard/Cancel prompt;
+  Escape cancels it.
+- Everyone else on the board reads one sentence per column and the note "Only
+  board admins can change entry requirements."
 
 When a move is refused, the notice reads "Can't move to {column}" and lists
 what the card needs. An override always asks for a reason, which everyone on
-the board can see. After a Warn move, a notice says how many requirements are
-not met, with **Fill in**, which opens the form with **Save** only. Screen readers hear the
-refusal as a count (for example "2 entry requirements unmet"); the "Needs:"
-list is in the visible body only.
+the board can see.
+
+After a Warn move, a notice says how many requirements are not met, with **Fill
+in**, which opens the form with **Save** only. Screen readers hear the refusal
+as a count (for example "2 entry requirements unmet"); the "Needs:" list is in
+the visible body only.
 
 Warn is announced after a move, including a move forced past a WIP limit.
 Creating or restoring a card into a Warn column records the unmet list on the
 movement and returns `entry_unmet`, but shows no toast yet.
-
-Two aids are not built yet: a save-time confirm of how many cards would be
-blocked, and a footer showing how many cards don't meet the requirements
-today. They are tracked in #2649.
 
 Deleting a field set, saving a set so a field leaves a lane-limited set, or
 changing a set's scope from swimlanes to all lists the requirements that would then apply in every swimlane before it goes
@@ -211,5 +240,5 @@ ahead.
 
 ## API
 
-See [`PUT .../columns/{id}/entry-requirements/`](../api/boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
-and the [`entry_requirements_unmet` error](../api/cards.md#entry-requirements-since-13-1923).
+See [`PUT .../columns/{id}/entry-requirements/`](../api/board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
+and the [`entry_requirements_unmet` error](../api/card-moves.md#entry-requirements-since-13-1923).

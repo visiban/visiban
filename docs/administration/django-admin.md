@@ -21,13 +21,19 @@ u.save()
 "
 ```
 
-**Watch out:** an account with a forced password or username change pending (`must_change_password` or `must_change_username`) cannot use the Django admin until it completes the change in the web app. `/admin/` redirects it to the app and refuses form submissions. Only **Log out** stays available. The account created by `ensure_site_admin` starts with `must_change_password` set, so it changes its password in the web app before it can use the Django admin.
+**Watch out:** an account with a forced password or username change pending (`must_change_password` or `must_change_username`) cannot use the Django admin until it completes the change in the web app. `/admin/` redirects it to the app and refuses form submissions. Only **Log out** stays available.
+
+The account created by `ensure_site_admin` starts with `must_change_password` set, so it changes its password in the web app before it can use the Django admin.
 
 ## Passwords
 
 - **Your own password:** the admin's **Change password** link opens the web app, where you change it like any other user.
-- **Another user's password** (the user's **Password** form at `/admin/accounts/user/<id>/password/`): saving a new password, or disabling password sign-in, deletes that user's Personal Access Tokens and API token and ends their sessions. If a new password was set, the user must change it the next time they sign in. The action is recorded in the [admin action log](../api/admin.md) with who made the change and which account it applied to; the password itself is never recorded.
-- **Passwords set from the command line:** `createsuperuser` (when a password is set), `ensure_site_admin` (the generated one-time password), `changepassword` and `provision_fuzz_token --set-random-password` write the same admin action log entry with source `cli` and no actor. The entry and the password change save together, so the password changes only if the entry saves. Accounts created through the site-admin panel's API (`POST /api/v1/admin/users/`) are recorded the same way, with source `admin_api` and who created them. The demo seed writes no entry: it runs only with `DEMO_MODE=true`, and the demo's hourly reset empties the log.
+- **Another user's password** (the user's **Password** form at `/admin/accounts/user/<id>/password/`): saving a new password, or disabling password sign-in, deletes that user's Personal Access Tokens and API token and ends their sessions. If a new password was set, the user must change it the next time they sign in. The action is recorded in the [admin action log](../api/admin-action-log.md#action-log) with who made the change and which account it applied to; the password itself is never recorded.
+- **Passwords set from the command line:** `createsuperuser` (when a password is set), `ensure_site_admin` (the generated one-time password), `changepassword` and `provision_fuzz_token --set-random-password` write the same admin action log entry with source `cli` and no actor.
+
+    The entry and the password change save together, so the password changes only if the entry saves.
+
+    Accounts created through the site-admin panel's API (`POST /api/v1/admin/users/`) are recorded the same way, with source `admin_api` and who created them. The demo seed writes no entry: it runs only with `DEMO_MODE=true`, and the demo's hourly reset empties the log.
 - **Adding a user:** a user created here with a password must choose their own password the first time they sign in, the same as one created from the site-admin panel. Adding a user with a password is recorded in the admin action log; the password itself is not. A user created with password sign-in disabled is not asked to create one.
 
 ## Deactivating users
@@ -36,11 +42,26 @@ Clearing **Active** on a user deletes their Personal Access Tokens and API token
 
 ## What you can manage
 
-- **Users** — view/edit user accounts, activate or deactivate accounts, and (superusers only) set `is_staff`, `is_superuser`, groups and permissions. The form does not carry `is_site_admin` or `must_change_password`; use the site-admin panel or `set_site_admin` for those. Removing `is_superuser` also removes the account's site-admin and all-content access; site admin can then be granted again explicitly. *(1.3+)* Turning `is_superuser` on or off records each flag it changes in the [admin action log](../api/admin.md#action-log), with you as the actor.
+- **Users** — view/edit user accounts, activate or deactivate accounts, and (superusers only) set `is_staff`, `is_superuser`, groups and permissions.
+
+    The form does not carry `is_site_admin` or `must_change_password`; use the site-admin panel or `set_site_admin` for those. Removing `is_superuser` also removes the account's site-admin and all-content access; site admin can then be granted again explicitly. *(1.3+)* Turning `is_superuser` on or off records each flag it changes in the [admin action log](../api/admin-action-log.md#action-log), with you as the actor.
   - For staff who are not superusers, `is_staff`, `is_superuser`, groups and permissions are read-only, `email`, `username`, `first_name`, `last_name` and `is_active` are read-only on staff, superuser, site-admin and *(1.3+)* all-content accounts other than their own, superuser accounts are not listed, and the **Password** form is refused for those accounts. Changing or deleting another account of those kinds is left to superusers.
   - For every user, superusers included, the form applies the same guards as the site-admin panel: you cannot deactivate your own account, a user who owns boards without transferring them, or the last active site admin, and you cannot remove your own superuser status, the last active superuser's status, or the last active site admin's access. The shell and management commands are the only routes without these guards.
-  - Deleting a user, from the user's delete page or the **Delete selected users** action, applies the same guards: you cannot delete your own account, a user who owns boards (transfer the boards first), a user who owns groups (transfer the groups first, see [Transferring a group's ownership](#transferring-a-groups-ownership); deactivating the account remains available), the last active site admin, the last active superuser, or *(1.2+)* the last active admin of a group (make another active member an admin of the group first; a deactivated admin does not count, so a group whose only other admin is its deactivated owner needs a new admin or an [ownership transfer](#transferring-a-groups-ownership)); staff accounts that are not superusers cannot delete another staff, superuser, site-admin or *(1.3+)* all-content account. A bulk delete is all-or-nothing: if any selected user is refused, none are deleted and each reason is shown. *(1.3+)* Boards and group pages open in the web app update live when a user is deleted: the user's cards show no creator or assignee, comments, attachments and checklist items they added no longer name them, and the user leaves the member lists, without a reload (#1635).
-  - Changing a user's **Email address** here mails the user's previous address a short notice that the account's email was changed (it does not include the new address), the same as when users change it themselves.
+  - Deleting a user, from the user's delete page or the **Delete selected users** action, applies the same guards. You cannot delete:
+
+      - your own account
+      - a user who owns boards (transfer the boards first)
+      - a user who owns groups (transfer the groups first, see [Transferring a group's ownership](#transferring-a-groups-ownership); deactivating the account remains available)
+      - the last active site admin
+      - the last active superuser
+      - *(1.2+)* the last active admin of a group (make another active member an admin of the group first; a deactivated admin does not count, so a group whose only other admin is its deactivated owner needs a new admin or an [ownership transfer](#transferring-a-groups-ownership))
+
+      Staff accounts that are not superusers cannot delete another staff, superuser, site-admin or *(1.3+)* all-content account.
+
+      A bulk delete is all-or-nothing: if any selected user is refused, none are deleted and each reason is shown.
+
+      *(1.3+)* Boards and group pages open in the web app update live when a user is deleted: the user's cards show no creator or assignee, comments, attachments and checklist items they added no longer name them, and the user leaves the member lists, without a reload.
+  - Changing a user's **Email address** here mails the user's previous address a short notice that the account's email was changed (it does not include the new address), the same as when users change it themselves. *(Changed in 1.3)* The previous address is also removed from the account, and the new one is unconfirmed unless the account had already confirmed it. With `EMAIL_VERIFICATION=mandatory` the user must confirm it before the next sign-in, so do not clear the field in that mode.
   - Marking an email address as verified (the **Email addresses** admin's verify action) on an account that has no password mails the account's current email a short notice that an address was confirmed on the account, the same as when users confirm one themselves.
   - A save is refused with a reload message if the account changed after you opened its form.
 - **Groups** (workspace groups, under the **Groups** app) — visible to superusers only and read-only: fields cannot be edited and groups cannot be deleted here. The one write is the **Transfer ownership of the selected group** action, intended for a group whose owner is deactivated or gone; it works on any group (see [Transferring a group's ownership](#transferring-a-groups-ownership)).

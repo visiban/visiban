@@ -244,7 +244,7 @@ export default function TrelloImportModal({ groupId, groupName, onCancel, onImpo
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => e.preventDefault()}
       >
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
+        <div className="flex-1 min-h-0 relative overflow-y-auto px-6 py-5 space-y-5">
           <div className="flex items-center gap-2 min-w-0">
             <h3
               ref={headingRef}

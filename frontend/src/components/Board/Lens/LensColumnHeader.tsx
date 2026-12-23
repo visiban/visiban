@@ -1,11 +1,12 @@
 import type { LensAxis } from "../../../types";
 import LensResizeHandle from "./LensResizeHandle";
+import { clampLensColWidth } from "./lensDims";
 
 interface Props {
   column: LensAxis;
   count: number;
   width: number;
-  /** Called continuously while the trailing resize handle is dragged (#1065). */
+  /** Called when a drag of the trailing resize handle is released, and per keyboard nudge (#1065, #3378). */
   onResize: (width: number) => void;
 }
 
@@ -21,6 +22,7 @@ export default function LensColumnHeader({ column, count, width, onResize }: Pro
     <div
       className="relative shrink-0 bg-surface px-3 py-2 flex flex-col gap-0.5 border-r border-line-subtle"
       style={{ width }}
+      data-lens-col={column.key}
     >
       <span className="text-sm font-medium text-fg break-words min-w-0" title={column.label}>
         {column.label}
@@ -32,7 +34,14 @@ export default function LensColumnHeader({ column, count, width, onResize }: Pro
         currentWidth={width}
         setWidth={onResize}
         ariaLabel={`Resize ${column.label} column`}
+        previewCells={(grid) => lensColumnCells(grid, column.key)}
+        clamp={clampLensColWidth}
       />
     </div>
   );
+}
+
+/** The header cell and every lane cell of one lens column, painted during its resize drag (#3378). */
+function lensColumnCells(grid: HTMLElement, key: string): HTMLElement[] {
+  return Array.from(grid.querySelectorAll<HTMLElement>("[data-lens-col]")).filter((cell) => cell.dataset.lensCol === key);
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Navbar from "../components/Layout/Navbar";
@@ -97,11 +98,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   // the heading if its opener is already gone at close).
   const savedRef = useRef(false);
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Needs reassignment – Visiban";
-    return () => { document.title = previous; };
-  }, []);
+  useDocumentTitle("Needs reassignment");
 
   useEffect(() => {
     let live = true;
@@ -251,7 +248,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   return (
     <div className="h-full bg-page flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Needs reassignment" }]} />
-      <main className="flex-1 min-h-0 overflow-y-auto">
+      <main className="flex-1 min-h-0 relative overflow-y-auto">
         <div className="mx-auto w-full flex flex-col gap-4 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
           {/* The actions take their own full-width line on phones instead of squeezing the title. */}
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
@@ -295,7 +292,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
             </div>
           ) : loading && !data ? (
             <div role="status" aria-busy="true" aria-label="Loading cards" className="flex flex-col gap-1 rounded-[10px] border border-line bg-canvas p-1">
-              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse" />)}
+              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
             </div>
           ) : rows.length === 0 ? (
             <EmptyState
@@ -472,7 +469,7 @@ export function AssigneePickerDialog({ target, restoreFocusTo, onClose, onPick }
                 : "No one else can be assigned on this board."}
             </p>
           )}
-          <ul aria-label="People" className="flex flex-col max-h-80 overflow-y-auto">
+          <ul aria-label="People" className="flex flex-col max-h-80 relative overflow-y-auto">
             {people.map((p) => (
               <li key={p.id}>
                 <button

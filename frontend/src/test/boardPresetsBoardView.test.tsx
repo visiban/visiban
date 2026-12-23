@@ -570,17 +570,17 @@ describe('BoardView — board presets (#1146)', () => {
   })
 
   describe('upgrade from 1.2: a member\'s own settings are not a preset', () => {
-    function densitySource(): unknown {
+    async function densitySource(): Promise<unknown> {
       act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
-      return JSON.parse(screen.getByTestId('settings-modal').getAttribute('data-density-source') ?? 'null')
+      return JSON.parse((await screen.findByTestId('settings-modal')).getAttribute('data-density-source') ?? 'null')
     }
 
-    it('own density and overlay that match Default are not reported as Default', () => {
+    it('own density and overlay that match Default are not reported as Default', async () => {
       localStorage.setItem(DENSITY_KEY, 'standard')
       localStorage.setItem(OVERLAY_KEY, 'none')
       renderBoard()
       expect(presetTrigger()).toHaveAccessibleName('Preset')
-      expect(densitySource()).toBeNull()
+      expect(await densitySource()).toBeNull()
       expect(localStorage.getItem(MARKER_KEY)).toBeNull()
     })
 
@@ -599,23 +599,23 @@ describe('BoardView — board presets (#1146)', () => {
       expect(localStorage.getItem(OVERLAY_KEY)).toBe('card-count')
     })
 
-    it('own density equal to the board default preset is the member\'s, not set by the preset', () => {
+    it('own density equal to the board default preset is the member\'s, not set by the preset', async () => {
       localStorage.setItem(DENSITY_KEY, 'standard')
       renderBoard(makeBoard({ default_preset: 'default' }))
       expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
-      expect(densitySource()).toBeNull()
+      expect(await densitySource()).toBeNull()
     })
 
-    it('a board default preset with no member key is named as the density source', () => {
+    it('a board default preset with no member key is named as the density source', async () => {
       renderBoard(makeBoard({ default_preset: 'default' }))
-      expect(densitySource()).toEqual({ presetName: 'Default', via: 'board-default' })
+      expect(await densitySource()).toEqual({ presetName: 'Default', via: 'board-default' })
     })
 
     it('a preset the member applied is named as the writer of their key', async () => {
       const user = userEvent.setup()
       renderBoard()
       await choosePreset(user, 'Default')
-      expect(densitySource()).toEqual({ presetName: 'Default', via: 'own-key', offChangesDensity: true, offFallsBackTo: 'board' })
+      expect(await densitySource()).toEqual({ presetName: 'Default', via: 'own-key', offChangesDensity: true, offFallsBackTo: 'board' })
     })
 
     it('ignores a stale marker', () => {

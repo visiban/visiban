@@ -6,6 +6,7 @@ import { isCardSheetKey } from '../utils/keyboard'
 import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card } from '../types'
 import { findFilledAlert } from './findAlert'
+import { pickOption, optionTexts } from './pickOption'
 
 const updateCard = vi.fn()
 vi.mock('../api/cards', () => ({
@@ -166,13 +167,13 @@ describe('CardSummary', () => {
   it('opening the Move form moves focus to its Column field, since the button unmounts (#2892)', async () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    expect(screen.getByLabelText('Column')).toHaveFocus()
+    expect(screen.getByLabelText(/, Column$/)).toHaveFocus()
   })
 
   it('Move reuses the move action, appends to the cell, and closes on success', async () => {
     const p = setup()
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), '3')
+    pickOption(screen.getByLabelText(/, Column$/), 'Discovery')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     expect(p.onMoveCard).toHaveBeenCalledWith(9, 3, 5, 9999)
     await waitFor(() => expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument())
@@ -192,10 +193,10 @@ describe('CardSummary', () => {
   it('shows a refused or thrown move inline', async () => {
     const p = setup({ onMoveCard: vi.fn().mockResolvedValueOnce({ ok: false, error: new Error('limit') }).mockRejectedValueOnce(new Error('boom')) })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Swimlane'), '6')
+    pickOption(screen.getByLabelText(/, Swimlane$/), 'APAC')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
+    pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
@@ -245,7 +246,7 @@ describe('CardSummary', () => {
     let answer!: (r: { ok: false; error: unknown }) => void
     const p = setup({ onMoveCard: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve })) })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), '3')
+    pickOption(screen.getByLabelText(/, Column$/), 'Discovery')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     const submit = screen.getByRole('button', { name: 'Moving...' })
     expect(submit).toHaveAttribute('aria-disabled', 'true')
@@ -266,14 +267,14 @@ describe('CardSummary', () => {
     ] } as unknown as BoardFull
     setup({ board: ruled })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    const select = screen.getByRole('combobox', { name: 'Column' })
+    const select = screen.getByRole('combobox', { name: /, Column$/ })
     // The card's own column first; a column with nothing set still has a line.
     expect(screen.getByTestId('summary-move-rules')).toHaveTextContent('No rules')
-    await userEvent.selectOptions(select, screen.getByRole('option', { name: 'Discovery' }))
+    pickOption(select, 'Discovery')
     expect(screen.getByTestId('summary-move-rules')).toHaveTextContent(/^WIP limit 4$/)
     expect(select).toHaveAccessibleDescription(expect.stringContaining('WIP limit 4'))
     // The option text stays the column name: a phone's native picker clips long options.
-    expect(screen.getByRole('option', { name: 'Discovery' })).toHaveTextContent(/^Discovery$/)
+    expect(optionTexts(select)).toContain('Discovery')
     expect(screen.getByTestId('summary-move-rules')).toHaveClass('break-words')
   })
 
@@ -299,7 +300,7 @@ describe('CardSummary', () => {
     expect(move).toHaveAttribute('aria-disabled', 'true')
     expect(move).toHaveAccessibleDescription('Moves are paused while the board is offline.')
     await userEvent.click(move)
-    expect(screen.queryByLabelText('Column')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/, Column$/)).not.toBeInTheDocument()
     for (const name of ['Move earlier', 'Move later']) {
       const step = screen.getByRole('button', { name })
       expect(step).toHaveAttribute('aria-disabled', 'true')
@@ -417,7 +418,7 @@ describe('CardSummary', () => {
     it('hands focus to Move after a successful move', async () => {
       setup()
       await open()
-      await userEvent.selectOptions(screen.getByLabelText('Column'), '3')
+      pickOption(screen.getByLabelText(/, Column$/), 'Discovery')
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       await expectMoveFocused()
     })
@@ -426,7 +427,7 @@ describe('CardSummary', () => {
       let answer: (r: { ok: true }) => void = () => {}
       setup({ onMoveCard: vi.fn(() => new Promise<{ ok: true }>((resolve) => { answer = resolve })) })
       await open()
-      await userEvent.selectOptions(screen.getByLabelText('Column'), '3')
+      pickOption(screen.getByLabelText(/, Column$/), 'Discovery')
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       screen.getByRole('button', { name: 'Open card' }).focus()
       await act(async () => { answer({ ok: true }) })
@@ -443,7 +444,7 @@ describe('CardSummary', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
       await expectMoveFocused()
       await open()
-      screen.getByLabelText('Column').focus()
+      screen.getByLabelText(/, Column$/).focus()
       await userEvent.keyboard('{Escape}')
       await expectMoveFocused()
     })
@@ -462,7 +463,7 @@ describe('CardSummary', () => {
         ...over,
       })
       await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-      await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
+      pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       await findFilledAlert()
       return p
@@ -595,7 +596,7 @@ describe('CardSummary', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
       await waitFor(() => expect(onForceMoveCard).toHaveBeenCalled())
       expect(screen.getByLabelText('Reason (required)')).toHaveValue('Ship it')
-      await userEvent.selectOptions(screen.getByLabelText('Swimlane'), screen.getByLabelText<HTMLSelectElement>('Swimlane').value)
+      pickOption(screen.getByLabelText(/, Swimlane$/), screen.getByLabelText(/, Swimlane$/).textContent!)
       expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument()
     })
 
@@ -671,11 +672,11 @@ describe('CardSummary on a gated stage (#2278)', () => {
   it('offers every sub-column as a Move stop and sends the sub-column (G9)', async () => {
     const p = setup({ board: gatedBoard, card: gatedCard })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    const select = screen.getByLabelText('Column')
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Prospect', 'Qualified: Doing', 'Qualified: Ready', 'Discovery'])
-    expect(select).toHaveDisplayValue('Qualified: Doing')
+    const select = screen.getByLabelText(/, Column$/)
+    expect(optionTexts(select)).toEqual(['Prospect', 'Qualified: Doing', 'Qualified: Ready', 'Discovery'])
+    expect(select).toHaveTextContent('Qualified: Doing')
     // Only the sub-column changes: that is a move, never a silent close.
-    await userEvent.selectOptions(select, 'Qualified: Ready')
+    pickOption(select, 'Qualified: Ready')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 1)
   })
@@ -745,7 +746,7 @@ describe('CardSummary — forced move focus (#2608)', () => {
       onForceMoveCard: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve })),
     })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
+    pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await userEvent.click(await screen.findByRole('button', { name: /Move anyway/ }))
     answer({ ok: true })
@@ -771,7 +772,7 @@ describe('CardSummary — hard refusal focus (#2608)', () => {
       onForceMoveCard: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve })),
     })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
+    pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Move anyway (assignee override)' }))
     await userEvent.type(screen.getByLabelText('Reason (required)'), 'Ship it')
@@ -916,6 +917,9 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await userEvent.click(screen.getByTestId(`summary-edit-${id}`))
     const pop = await screen.findByTestId('custom-field-quick-edit-popover')
     const input = (role ? within(pop).getByRole(role) : pop.querySelector('input[type="date"]')) as HTMLInputElement
+    // Focused first, as picking or typing a date does: a date is handed over on leaving the field (#3363),
+    // which the click on Save does.
+    input.focus()
     fireEvent.change(input, { target: { value: typed } })
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: id, value: typed }]) }))
@@ -1072,7 +1076,7 @@ describe("CardSummary — a colleague's card", () => {
     const error = { response: { status: 409, data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Proposal', mode: 'block', unmet: [], also: [] } } }
     setup({ board: memberBoard, card: owned, currentUserId: 99, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error }) })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
+    pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await findFilledAlert()
     expect(screen.queryByRole('button', { name: 'Fill in' })).toBeNull()

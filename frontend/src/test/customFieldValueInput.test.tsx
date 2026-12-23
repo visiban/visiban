@@ -138,19 +138,42 @@ describe('CustomFieldValueInput', () => {
     })
   })
 
-  describe('date — commits immediately, no debounce', () => {
-    it('calls onCommit synchronously on change, with no timer involved', () => {
+  describe('date — commits on blur or Enter, no debounce (#3363)', () => {
+    it('does not commit while a year is being typed, and commits the whole date on blur', () => {
       vi.useFakeTimers()
       const onCommit = vi.fn()
       const { container } = render(<CustomFieldValueInput definition={dateDef()} value="" onCommit={onCommit} />)
       const input = container.querySelector('input[type="date"]')!
-      act(() => {
-        fireEvent.change(input, { target: { value: '2026-10-01' } })
-      })
-      // No advanceTimersByTime call at all — if this were debounced, it would
-      // still be pending here.
+      // What a browser reports after each typed year digit: real dates, but partial years.
+      for (const v of ['0002-12-31', '0020-12-31', '0202-12-31', '2026-12-31']) {
+        act(() => { fireEvent.change(input, { target: { value: v } }) })
+      }
+      expect(onCommit).not.toHaveBeenCalled()
+      // One input throughout: focus stays on the element the user is typing into.
+      expect(container.querySelector('input[type="date"]')).toBe(input)
+      act(() => { fireEvent.blur(input) })
       expect(onCommit).toHaveBeenCalledTimes(1)
+      expect(onCommit).toHaveBeenCalledWith('2026-12-31')
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('Enter commits; an unchanged blur and a half-entered date do not', () => {
+      const onCommit = vi.fn()
+      const { container } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = container.querySelector('input[type="date"]') as HTMLInputElement
+      fireEvent.blur(input)
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.change(input, { target: { value: '2026-10-01' } })
+      input.focus()
+      fireEvent.keyDown(input, { key: 'Enter' })
       expect(onCommit).toHaveBeenCalledWith('2026-10-01')
+      // A browser reports "" with badInput while a segment is incomplete: that never clears the field.
+      onCommit.mockClear()
+      Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
+      fireEvent.change(input, { target: { value: '' } })
+      fireEvent.blur(input)
+      expect(onCommit).not.toHaveBeenCalled()
+      expect(input).toHaveValue('2026-01-01')
     })
 
     // #1993 — the visible text follows the user's date_format; the native
@@ -232,6 +255,346 @@ describe('CustomFieldValueInput', () => {
       expect(onCommit).toHaveBeenLastCalledWith('true')
       // No timer needed — the commit already happened synchronously.
       expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('a change elsewhere never replaces or is overwritten by a draft (#3445)', () => {
+    const notice = () => screen.queryByText(/elsewhere/)
+
+    it('text: keeps the typed draft, says so, and its pending save does not fire over theirs', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="original" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="theirs" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('mine')
+      expect(notice()).toHaveTextContent('Changed elsewhere to "theirs". Saving replaces it.')
+      expect(notice()).toHaveAttribute('role', 'status')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+      // Typing on does not start a timer either; leaving the field saves the draft, on purpose.
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine!' } })
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.blur(screen.getByRole('textbox'))
+      expect(onCommit).toHaveBeenCalledTimes(1)
+      expect(onCommit).toHaveBeenCalledWith('mine!')
+      expect(notice()).toBeNull()
+    })
+
+    it('text: the echo of our own save is not a change elsewhere, and newer typing survives it', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'abc' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('abc')
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'abcd' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="abc" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('abcd')
+      expect(notice()).toBeNull()
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('abcd')
+      // The server stored our value in its own form: shown, with no notice.
+      rerender(<CustomFieldValueInput definition={textDef()} value="ABCD" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('ABCD')
+      expect(notice()).toBeNull()
+    })
+
+    it('Use theirs drops the draft without saving and returns focus to the field', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="theirs" onCommit={onCommit} />)
+      const theirs = screen.getByRole('button', { name: 'Use theirs' })
+      // Moving focus to the button does not save the draft first.
+      fireEvent.blur(screen.getByRole('textbox'), { relatedTarget: theirs })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.click(theirs)
+      expect(screen.getByRole('textbox')).toHaveValue('theirs')
+      expect(screen.getByRole('textbox')).toHaveFocus()
+      expect(notice()).toBeNull()
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+
+    it('url: a typed address is kept with a notice, and Cleared elsewhere reads as such', () => {
+      const onCommit = vi.fn()
+      const def = { name: 'Link', field_type: 'url' as const, choices: [], help_text: '' }
+      const { rerender } = render(<CustomFieldValueInput definition={def} value="https://a.example" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://mine.example' } })
+      rerender(<CustomFieldValueInput definition={def} value="" onCommit={onCommit} />)
+      expect(screen.getByRole('textbox')).toHaveValue('https://mine.example')
+      expect(notice()).toHaveTextContent('Cleared elsewhere. Saving replaces it.')
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      expect(onCommit).toHaveBeenCalledWith('https://mine.example')
+    })
+
+    it('number: the draft waits for Enter instead of the timer', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={numberDef()} value="1" onCommit={onCommit} />)
+      const input = screen.getByRole('textbox', { name: 'Score' })
+      fireEvent.change(input, { target: { value: '5' } })
+      rerender(<CustomFieldValueInput definition={numberDef()} value="9" onCommit={onCommit} />)
+      expect(input).toHaveValue('5')
+      expect(notice()).toHaveTextContent('Changed elsewhere to "9".')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(onCommit).toHaveBeenCalledWith('5')
+    })
+
+    it('date: a picked, unsaved date is kept and the notice uses the user\'s format', () => {
+      const onCommit = vi.fn()
+      const { container, rerender } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = container.querySelector('input[type="date"]')!
+      fireEvent.change(input, { target: { value: '2026-02-02' } })
+      rerender(<CustomFieldValueInput definition={dateDef()} value="2026-03-03" onCommit={onCommit} />)
+      expect(input).toHaveValue('2026-02-02')
+      expect(notice()).toHaveTextContent('Changed elsewhere to "03/03/2026".')
+      fireEvent.blur(input)
+      expect(onCommit).toHaveBeenCalledWith('2026-02-02')
+    })
+
+    it('text: our own save echoed back stripped is not a change elsewhere, and the newer draft still saves', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello ' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('hello ')
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello w' } })
+      // The server stores "hello " as "hello".
+      rerender(<CustomFieldValueInput definition={textDef()} value="hello" onCommit={onCommit} />)
+      expect(notice()).toBeNull()
+      expect(screen.getByRole('textbox')).toHaveValue('hello w')
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('hello w')
+      expect(onCommit).toHaveBeenCalledTimes(2)
+    })
+
+    it('text: the stripped echo leaves the typed trailing space alone when nothing newer was typed', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello ' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      rerender(<CustomFieldValueInput definition={textDef()} value="hello" onCommit={onCommit} />)
+      // Typing on after the echo must not lose the space ("hellow").
+      expect(screen.getByRole('textbox')).toHaveValue('hello ')
+      expect(notice()).toBeNull()
+    })
+
+    // The server keeps an ASCII number as typed and rewrites only `_` and non-ASCII digits; matching
+    // "1.50" to "1.5" is defensive, in case a later server stores another written form.
+    it('number: our "1.50" echoed back as "1.5" is not a change elsewhere (defensive)', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={numberDef()} value="1" onCommit={onCommit} />)
+      const input = screen.getByRole('textbox', { name: 'Score' })
+      fireEvent.change(input, { target: { value: '1.50' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('1.50')
+      fireEvent.change(input, { target: { value: '1.505' } })
+      rerender(<CustomFieldValueInput definition={numberDef()} value="1.5" onCommit={onCommit} />)
+      expect(notice()).toBeNull()
+      expect(input).toHaveValue('1.505')
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('1.505')
+    })
+
+    it('text: the echo of an older send does not wind the field back, and the next keystroke builds on the newest', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'a' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      fireEvent.change(input, { target: { value: 'ab' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit.mock.calls.map((c) => c[0])).toEqual(['a', 'ab'])
+      // The reply to "a" arrives; "ab" is still unanswered.
+      rerender(<CustomFieldValueInput definition={textDef()} value="a" onCommit={onCommit} />)
+      expect(input).toHaveValue('ab')
+      expect(notice()).toBeNull()
+      fireEvent.change(input, { target: { value: 'abc' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(onCommit).toHaveBeenLastCalledWith('abc')
+      // The reply to "ab", then to "abc": the field keeps the newest, and the last echo is shown.
+      rerender(<CustomFieldValueInput definition={textDef()} value="ab" onCommit={onCommit} />)
+      expect(input).toHaveValue('abc')
+      rerender(<CustomFieldValueInput definition={textDef()} value="abc" onCommit={onCommit} />)
+      expect(input).toHaveValue('abc')
+      expect(notice()).toBeNull()
+      // With nothing outstanding, someone else's value is shown as before.
+      rerender(<CustomFieldValueInput definition={textDef()} value="theirs" onCommit={onCommit} />)
+      expect(input).toHaveValue('theirs')
+    })
+
+    it('a different value arriving while our save is unanswered is still a change elsewhere', () => {
+      vi.useFakeTimers()
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="" onCommit={onCommit} />)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello ' } })
+      act(() => { vi.advanceTimersByTime(600) })
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello w' } })
+      rerender(<CustomFieldValueInput definition={textDef()} value="goodbye" onCommit={onCommit} />)
+      expect(notice()).toHaveTextContent('Changed elsewhere to "goodbye".')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(onCommit).toHaveBeenCalledTimes(1)
+    })
+
+    it('the status region mounts empty when a draft begins and is filled only when theirs arrives', () => {
+      const onCommit = vi.fn()
+      const { rerender } = render(<CustomFieldValueInput definition={textDef()} value="a" onCommit={onCommit} />)
+      expect(screen.queryByRole('status')).toBeNull()
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ab' } })
+      const region = screen.getByRole('status')
+      expect(region).toBeEmptyDOMElement()
+      rerender(<CustomFieldValueInput definition={textDef()} value="theirs" onCommit={onCommit} />)
+      // The same node, now holding the notice: a region that mounts with its text is not reliably read.
+      expect(screen.getByRole('status')).toBe(region)
+      expect(region).toHaveTextContent('Changed elsewhere to "theirs".')
+    })
+
+    it('date: Tab from the field through Clear to Use theirs saves nothing, and Use theirs takes theirs', () => {
+      const onCommit = vi.fn()
+      const { container, rerender } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = container.querySelector('input[type="date"]') as HTMLInputElement
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: '2026-02-02' } })
+      rerender(<CustomFieldValueInput definition={dateDef()} value="2026-03-03" onCommit={onCommit} />)
+      const clear = screen.getByRole('button', { name: 'Clear date' })
+      const theirs = screen.getByRole('button', { name: 'Use theirs' })
+      // DOM order is input, Clear, Use theirs: each Tab stays inside the field.
+      expect(clear.compareDocumentPosition(theirs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      fireEvent.blur(input, { relatedTarget: clear })
+      fireEvent.blur(clear, { relatedTarget: theirs })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.click(theirs)
+      expect(input).toHaveValue('2026-03-03')
+      expect(notice()).toBeNull()
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+
+    it('date: leaving the field from Clear saves the picked date', () => {
+      const onCommit = vi.fn()
+      const { container } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = container.querySelector('input[type="date"]') as HTMLInputElement
+      fireEvent.change(input, { target: { value: '2026-02-02' } })
+      const clear = screen.getByRole('button', { name: 'Clear date' })
+      fireEvent.blur(input, { relatedTarget: clear })
+      expect(onCommit).not.toHaveBeenCalled()
+      fireEvent.blur(clear, { relatedTarget: document.body })
+      expect(onCommit).toHaveBeenCalledWith('2026-02-02')
+    })
+  })
+
+  describe('date: closing without a blur (#3363)', () => {
+    it('unmounting with a picked, unsaved date saves it', () => {
+      const onCommit = vi.fn()
+      const { container, unmount } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '2026-02-02' } })
+      unmount()
+      expect(onCommit).toHaveBeenCalledTimes(1)
+      expect(onCommit).toHaveBeenCalledWith('2026-02-02')
+    })
+
+    it('unmounting saves nothing for an untouched, already-saved or half-entered date', () => {
+      const onCommit = vi.fn()
+      const first = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      first.unmount()
+      const second = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const input = second.container.querySelector('input[type="date"]') as HTMLInputElement
+      fireEvent.change(input, { target: { value: '2026-02-02' } })
+      fireEvent.blur(input)
+      expect(onCommit).toHaveBeenCalledTimes(1)
+      second.unmount()
+      expect(onCommit).toHaveBeenCalledTimes(1)
+      const third = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      const half = third.container.querySelector('input[type="date"]') as HTMLInputElement
+      Object.defineProperty(half, 'validity', { configurable: true, value: { badInput: true } })
+      fireEvent.change(half, { target: { value: '' } })
+      third.unmount()
+      expect(onCommit).toHaveBeenCalledTimes(1)
+    })
+
+    it('unmounting mid-year saves nothing: a partly typed year is not a date', () => {
+      const onCommit = vi.fn()
+      const { container, unmount } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+      fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '0002-12-31' } })
+      unmount()
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+
+    describe('hiding or leaving the page', () => {
+      const setVisibility = (v: 'hidden' | 'visible') => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
+      afterEach(() => { setVisibility('visible') })
+
+      it('the tab going hidden saves a picked date once; pagehide and unmount after it do not save it again', () => {
+        const onCommit = vi.fn()
+        const { container, unmount } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+        fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '2026-02-02' } })
+        setVisibility('hidden')
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(onCommit).toHaveBeenCalledTimes(1)
+        expect(onCommit).toHaveBeenCalledWith('2026-02-02')
+        unmount()
+        expect(onCommit).toHaveBeenCalledTimes(1)
+      })
+
+      it('pagehide saves a whole date but not a partial year, a visible change is not a hide, and the listeners go on unmount', () => {
+        const onCommit = vi.fn()
+        const { container, unmount } = render(<CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />)
+        const input = container.querySelector('input[type="date"]')!
+        fireEvent.change(input, { target: { value: '0020-02-02' } })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(onCommit).not.toHaveBeenCalled()
+        fireEvent.change(input, { target: { value: '2026-02-02' } })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        expect(onCommit).not.toHaveBeenCalled()
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(onCommit).toHaveBeenCalledTimes(1)
+        fireEvent.change(input, { target: { value: '2026-03-03' } })
+        unmount()
+        expect(onCommit).toHaveBeenCalledTimes(2)
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(onCommit).toHaveBeenCalledTimes(2)
+      })
+
+      it('a text field does nothing on hide', () => {
+        const onCommit = vi.fn()
+        render(<CustomFieldValueInput definition={textDef()} value="x" onCommit={onCommit} />)
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'y' } })
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+        expect(onCommit).not.toHaveBeenCalled()
+      })
+    })
+
+    it('Escape in the focused field puts the saved date back and leaves the host open', () => {
+      const onCommit = vi.fn()
+      const onClose = vi.fn()
+      function Host() {
+        useEscapeStack(onClose, 30)
+        return (
+          <div role="dialog" aria-label="Panel" tabIndex={-1}>
+            <CustomFieldValueInput definition={dateDef()} value="2026-01-01" onCommit={onCommit} />
+          </div>
+        )
+      }
+      const { container, unmount } = render(<Host />)
+      const input = container.querySelector('input[type="date"]') as HTMLInputElement
+      input.focus()
+      fireEvent.change(input, { target: { value: '2026-02-02' } })
+      fireEvent.keyDown(input, { key: 'Escape' })
+      expect(input).toHaveValue('2026-01-01')
+      expect(onClose).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(screen.getByRole('dialog'))
+      unmount()
+      expect(onCommit).not.toHaveBeenCalled()
     })
   })
 

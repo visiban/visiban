@@ -423,7 +423,8 @@ class BlockBroadcastTests(_BlockTestBase):
 
     def test_block_broadcasts_card_updated_after_commit_with_fields(self):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            self._block(reason="Hold")
+            resp = self._block(reason="Hold")
+            self.assertEqual(resp.status_code, 200)
             # Deferred: nothing is published until the transaction commits.
             self.broadcast.assert_not_called()
         for cb in callbacks:
@@ -459,10 +460,12 @@ class BlockBroadcastTests(_BlockTestBase):
         self.assertIsNone(payload["blocked_at"])
 
     def test_refused_block_broadcasts_nothing(self):
-        self._block()
+        resp = self._block()
+        self.assertEqual(resp.status_code, 200)
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
-            self._block(reason="again")
+            resp = self._block(reason="again")
+            self.assertEqual(resp.status_code, 409)
         self.broadcast.assert_not_called()
 
     def test_block_fires_card_updated_hook(self):

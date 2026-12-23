@@ -31,4 +31,6 @@ Work through these five steps after your first successful login:
 2. **Configure registration mode.** Go to **Site admin → General** and pick Open, Invite-only, or Closed. Invite-only is the right choice for most teams. See [Inviting your team](first-boot.md#inviting-your-team).
 3. **Mark your Done column(s).** On each column where work finishes, open the header's **`⋮`** menu → **Column settings…** → **Completion** → check **Count as completed** → **Save**. Without this, the analytics heatmap counts finished work and dwell times are wrong. See [Marking the Done column](board-setup.md#marking-the-done-column).
 4. **Invite your team.** In Invite-only mode, go to **Site admin → Invite links** to create links and share them. See [Inviting your team](first-boot.md#inviting-your-team).
-5. **Import a sample board.** Samples cover sales (including enterprise overlay coverage), support, hiring, and more. Each comes with custom fields, movement history, and analytics data already filled in. The backend image ships the JSON files; the CSVs are only in the repository. See [where to get the files](sample-boards.md#where-to-get-the-files).
+5. **Import a sample board.** Samples cover sales (including enterprise overlay coverage), support, hiring, and more. Each comes with custom fields, movement history, and analytics data already filled in.
+
+    The backend image ships the JSON files; the CSVs are only in the repository. See [where to get the files](sample-boards.md#where-to-get-the-files).

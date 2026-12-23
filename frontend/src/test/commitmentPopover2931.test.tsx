@@ -98,7 +98,7 @@ describe('ColumnHeader — commitment glyph button (#2931)', () => {
     await user.hover(glyph())
     expect(await screen.findByText(TOOLTIP)).toBeInTheDocument()
     await user.unhover(glyph())
-    expect(screen.queryByText(TOOLTIP)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(TOOLTIP)).not.toBeInTheDocument())
     act(() => glyph().focus())
     expect(await screen.findByText(TOOLTIP)).toBeInTheDocument()
     expect(glyph()).toHaveAttribute('aria-describedby', screen.getByText(TOOLTIP).id)

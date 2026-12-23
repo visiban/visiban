@@ -280,7 +280,8 @@ class InviteLinkListConsumedVisibilityTests(TestCase):
         link.save(update_fields=["used_at"])
 
         revoke_url = f"/api/v1/groups/{self.group.id}/invite-links/{link.id}/"
-        self.client.delete(revoke_url)  # rejected
+        res = self.client.delete(revoke_url)  # rejected
+        self.assertEqual(res.status_code, 400)
 
         link.refresh_from_db()
         self.assertTrue(link.is_active)
@@ -382,7 +383,8 @@ class JoinGroupSingleUseTests(TestCase):
         _, raw = GroupInviteLink.generate(
             group=self.group, created_by=self.admin, single_use=True
         )
-        self.client.post(self._join_url(raw))
+        res = self.client.post(self._join_url(raw))
+        self.assertEqual(res.status_code, 201)
         r = self.client.get(self._join_url(raw))
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertIs(r.json()["can_register"], False)
@@ -391,7 +393,8 @@ class JoinGroupSingleUseTests(TestCase):
         link, raw = GroupInviteLink.generate(
             group=self.group, created_by=self.admin, single_use=False
         )
-        self.client.post(self._join_url(raw))
+        res = self.client.post(self._join_url(raw))
+        self.assertEqual(res.status_code, 201)
         link.refresh_from_db()
         self.assertIsNone(link.used_at)
 
@@ -410,11 +413,13 @@ class JoinGroupSingleUseTests(TestCase):
         link, raw = GroupInviteLink.generate(
             group=self.group, created_by=self.admin, single_use=True
         )
-        self.client.post(self._join_url(raw))
+        res = self.client.post(self._join_url(raw))
+        self.assertEqual(res.status_code, 201)
         second = User.objects.create_user(username="second", password="pass")
         second_client = APIClient()
         second_client.force_authenticate(second)
-        second_client.post(self._join_url(raw))
+        res = second_client.post(self._join_url(raw))
+        self.assertEqual(res.status_code, 410)
         # second user must NOT be a member
         self.assertFalse(
             GroupMembership.objects.filter(group=self.group, user=second).exists()

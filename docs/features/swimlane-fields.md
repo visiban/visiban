@@ -12,7 +12,7 @@ Swimlane fields are a separate per-board schema from [card fields](custom-fields
 
 **By the numbers:** up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane band ([as many as fit](#band-fit)).
 
-**Filtering:** every type can hide lanes, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer [**contains**, **does not contain** and **matches wildcard**](filtering.md#text-operators-and-wildcards). Only board admins can filter on admin-only fields.
+**Filtering:** every type can hide lanes, whatever its Show setting; see [Lane filters](lane-filters.md#lane-filters) (1.3+). Text and URL fields offer [**contains**, **does not contain** and **matches wildcard**](lane-filters.md#text-operators-and-wildcards). Only board admins can filter on admin-only fields.
 
 **Yes, but:** `is_required` is deprecated and never enforced, with no entry-requirement equivalent; see [Limitations](custom-fields.md#limitations-in-this-release).
 
@@ -51,7 +51,9 @@ Each field's **Show** control has three options:
 
 A full tier is disabled on other rows. The tab also has tier counters, **Find a field** and a band **Preview**. Dragging sets the order within a tier.
 
-*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them. When the Details fields would not fit the details limit, it grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. It is never lowered. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
+*Changed in 1.3:* on a board whose fields have no [Show setting](../api/board-swimlanes.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them.
+
+When the Details fields would not fit the details limit, it grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. It is never lowered. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
 
 <a id="band-fit"></a>
 
@@ -93,7 +95,9 @@ A number or date swimlane field takes the same [thresholds](custom-fields.md#thr
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-The band shows names before values (`AD Diane Foster`). A board admin can turn off **Show field names on row chips** in **Board Settings → Swimlane fields**, for everyone, live. The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and for screen readers. **Checkbox fields always show their name**, and card chips are unaffected.
+The band shows names before values (`AD Diane Foster`). A board admin can turn off **Show field names on row chips** in **Board Settings → Swimlane fields**, for everyone, live.
+
+The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and for screen readers. **Checkbox fields always show their name**, and card chips are unaffected.
 
 !!! tip
     Hidden names suit values that are recognizable on their own, such as a person or region. If two fields can hold similar values, keep names on: touch and screenshot viewers can't hover.
@@ -123,7 +127,9 @@ Board admins create, rename, reorder and delete up to **10** sets (also via **Ma
 | **Fields** | The card fields in the set |
 
 - **Fields:** choose them in **+ Add field**, then **Done**. A field is in at most one set, so adding it moves it.
-- **Ordering:** drag sets or fields (arrow buttons on a phone). Set order saves at once. Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**. That tab also shows each field's set.
+- **Ordering:** drag sets or fields (arrow buttons on a phone).
+    - Set order saves at once.
+    - Field order is the board's field order, so **Card fields** shows it too; it saves with **Save field set**. That tab also shows each field's set.
 - **Unsaved changes:** leaving the section or closing Board settings asks before discarding them.
 - **Deleting a set** moves its fields to **Other fields**; no value is deleted.
 
@@ -144,11 +150,11 @@ Field sets travel with JSON export and import.
 
 ## API and real-time events
 
-- **Swimlane field definitions:** [Swimlane custom fields API](../api/boards.md#swimlane-custom-fields-since-12)
-- **Swimlane values** (`custom_field_values`): [Swimlanes API](../api/boards.md#swimlanes)
+- **Swimlane field definitions:** [Swimlane custom fields API](../api/board-swimlanes.md#swimlane-custom-fields-since-12)
+- **Swimlane values** (`custom_field_values`): [Swimlanes API](../api/board-swimlanes.md#swimlanes)
 - **Swimlane field events:** [WebSockets](../api/websockets.md#swimlane-field-events-since-12)
-- **Field sets:** [Field sets API](../api/boards.md#field-sets-since-13) and [field set events](../api/websockets.md#field-set-events-since-13)
-- **Export and import:** [Export & Import API](../api/boards.md#export-import)
+- **Field sets:** [Field sets API](../api/board-custom-fields.md#field-sets-since-13) and [field set events](../api/websockets.md#field-set-events-since-13)
+- **Export and import:** [Export & Import API](../api/board-export.md#export-import), [JSON and ZIP export](../api/board-export-json.md#get-apiv1boardsidexportformatjson), [import](../api/board-import.md#post-apiv1boardsimport)
 
 ## Where lane fields show on the board
 

@@ -39,6 +39,7 @@ from visiban.request_shape import (
     optional_text,
     parse_offset,
     query_text,
+    optional_bool,
     require_json_object,
 )
 
@@ -1075,7 +1076,7 @@ class BoardViewSet(
 
         from .. import broadcast as _broadcast
         from ..serializers import ColumnSerializer, entry_requirements_prefetch
-        from .swimlanes import _refetch_swimlane
+        from .swimlanes import _refetch_swimlanes
 
         if columns:
             prefetch_related_objects(columns, "board", "sub_columns", "stage_tracks__field_definition", entry_requirements_prefetch())
@@ -1083,9 +1084,10 @@ class BoardViewSet(
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_COLUMN_UPDATED, ColumnSerializer(column).data, actor_id=self.request.user.id,
             )
-        for lane in lanes:
+        # One pass for every lane (#3359): this runs under the board row lock.
+        for lane in _refetch_swimlanes(lanes):
             _broadcast.record_board_event(
-                board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(_refetch_swimlane(lane)).data,
+                board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(lane).data,
                 actor_id=self.request.user.id,
             )
 
@@ -2480,15 +2482,9 @@ class BoardViewSet(
             and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
         ):
             return _group_admin_floor_refusal()
-        raw_mod = body.get("is_moderator")
-        # Normalize: None means "not provided", else coerce to bool.
-        # Multipart forms send "false"/"true" as strings.
-        if raw_mod is None:
-            is_moderator = None
-        elif isinstance(raw_mod, str):
-            is_moderator = raw_mod.lower() not in ("false", "0", "")
-        else:
-            is_moderator = bool(raw_mod)
+        # None means "not provided". Multipart forms send "false"/"true" as
+        # strings. Anything unparseable is a 400, never a grant (#3421).
+        is_moderator = optional_bool(body, "is_moderator")
         if is_moderator and member_role in (
             BoardMembership.Role.COLLABORATOR,
             BoardMembership.Role.VIEWER,

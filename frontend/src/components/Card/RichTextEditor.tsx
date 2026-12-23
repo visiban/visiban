@@ -834,9 +834,16 @@ export default function RichTextEditor({
   editorRef.current = editor;
   useRemovedImageSync(editor, removedIds, knownRef);
 
-  // Keep editor content in sync when the value prop changes externally
+  // Keep editor content in sync when the value prop changes externally.
+  //
+  // #3374: every effect below that touches the editor first skips a destroyed one. useEditor creates
+  // the editor during render and tiptap destroys it 1 ms later unless the component has committed by
+  // then. A render React time-slices (the card sheet's first render after its lazy chunk arrives is a
+  // Suspense retry, which yields) commits later than that, so this commit's effects receive an editor
+  // that is already destroyed (its commandManager is null and `editor.commands` throws). Tiptap then
+  // creates a fresh one and re-renders, and these effects run again with it.
   useEffect(() => {
-    if (!editor || isEditing) return;
+    if (!editor || editor.isDestroyed || isEditing) return;
     const current = editor.storage.markdown?.getMarkdown() ?? "";
     if (current !== value) {
       editor.commands.setContent(value);
@@ -909,7 +916,7 @@ export default function RichTextEditor({
   );
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     const track = () => { latestDraftRef.current = editor.storage.markdown?.getMarkdown() ?? ""; };
     editor.on("update", track);
     return () => { editor.off("update", track); };
@@ -956,7 +963,8 @@ export default function RichTextEditor({
   // ...and restore it the next time this editor opens, in edit mode, unfocused, with a note.
   const restoreCheckedRef = useRef(false);
   useEffect(() => {
-    if (!draftKey || !editor || readOnly || restoreCheckedRef.current) return;
+    // A destroyed editor must not use up the one restore check: the live one that replaces it restores.
+    if (!draftKey || !editor || editor.isDestroyed || readOnly || restoreCheckedRef.current) return;
     restoreCheckedRef.current = true;
     let raw: string | null = null;
     try {
@@ -1026,6 +1034,8 @@ export default function RichTextEditor({
   const [changedElsewhere, setChangedElsewhere] = useState(false);
   const seenValueRef = useRef(value);
   useEffect(() => {
+    // Before seenValueRef moves: the live editor that replaces a destroyed one must still see this value as new.
+    if (editor?.isDestroyed) return;
     const unchanged = value === seenValueRef.current;
     seenValueRef.current = value;
     if (!editor || !isEditing) { setChangedElsewhere(false); return; }
@@ -1241,7 +1251,7 @@ export default function RichTextEditor({
           "w-full text-sm bg-sunken border border-info rounded-b-lg px-3 py-2",
           "outline-none",
           minHeight,
-          "overflow-y-auto resize-y",
+          "relative overflow-y-auto resize-y",
           // Base text color on the root tiptap element — prevents browser-default
           // black text from showing against the dark bg-sunken background
           "[&_.tiptap]:outline-none",

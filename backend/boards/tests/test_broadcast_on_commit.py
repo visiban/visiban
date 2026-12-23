@@ -5,12 +5,12 @@ to connected WebSocket clients.
 """
 from unittest.mock import patch
 
-from django.db import transaction
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 from rest_framework import status
 
 from accounts.models import User
+from boards import broadcast
 from boards.models import Board, BoardMembership, Column, Swimlane, Card
 
 
@@ -46,10 +46,11 @@ class CardCreatedBroadcastOnCommitTests(TestCase):
         """Broadcast must not have fired before on_commit callbacks execute."""
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(
+                resp = self.client.post(
                     f"/api/v1/boards/{self.board.pk}/cards/",
                     {"title": "New card", "column": self.col.pk, "swimlane": self.swim.pk},
                 )
+                self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
                 # on_commit callbacks have not run yet
                 mock_broadcast.assert_not_called()
 
@@ -89,11 +90,12 @@ class CardMovedBroadcastOnCommitTests(TestCase):
         """Broadcast must not have fired before on_commit callbacks execute."""
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(self._move_url(), {
+                resp = self.client.post(self._move_url(), {
                     "column_id": self.col_b.pk,
                     "swimlane_id": self.swim.pk,
                     "position": 0,
                 })
+                self.assertEqual(resp.status_code, status.HTTP_200_OK)
                 mock_broadcast.assert_not_called()
 
     def test_pure_reorder_broadcasts_card_moved(self):
@@ -133,23 +135,29 @@ class CardMoveBroadcastRollbackTests(TransactionTestCase):
         )
 
     def test_broadcast_suppressed_on_rollback(self):
-        """on_commit callback must not fire if the enclosing transaction rolls back."""
-        broadcast_calls = []
+        """A move that fails after queueing its broadcast rolls back and publishes nothing."""
+        real_record = broadcast.record_board_event
+        queued = []
 
-        def capture_broadcast(*args, **kwargs):
-            broadcast_calls.append(args)
+        def record_then_fail(*args, **kwargs):
+            real_record(*args, **kwargs)
+            queued.append(args[1])
+            raise RuntimeError("forced rollback")
 
-        with patch("boards.broadcast.broadcast_board_event", side_effect=capture_broadcast):
-            try:
-                with transaction.atomic():
-                    # Manually queue an on_commit callback the same way the view does.
-                    transaction.on_commit(lambda: capture_broadcast("should_not_fire"))
-                    raise Exception("forced rollback")
-            except Exception:
-                pass
+        client = APIClient()
+        client.force_authenticate(self.user)
+        with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
+            with patch("boards.broadcast.record_board_event", side_effect=record_then_fail):
+                with self.assertRaisesMessage(RuntimeError, "forced rollback"):
+                    client.post(
+                        f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/move/",
+                        {"column_id": self.col_b.pk, "swimlane_id": self.swim.pk, "position": 0},
+                    )
 
-        # The on_commit callback should NOT have fired because the transaction rolled back.
-        self.assertEqual(broadcast_calls, [])
+        self.assertEqual(queued, ["card.moved"])
+        mock_broadcast.assert_not_called()
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.column_id, self.col_a.pk)
 
 
 class HardWipBroadcastTests(TestCase):

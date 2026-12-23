@@ -139,11 +139,9 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
         </button>
 
         <p className="text-xs h-4">
-          {status && (
-            <span className={status.type === "success" ? "text-success" : "text-danger"}>
-              {status.text}
-            </span>
-          )}
+          {/* Always-mounted failure slot (#2232). */}
+          <span role="alert" className="text-danger">{status?.type === "error" && status.text}</span>
+          {status?.type === "success" && <span className="text-success">{status.text}</span>}
         </p>
       </div>
     </ModalWrapper>

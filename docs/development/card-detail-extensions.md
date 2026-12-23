@@ -50,19 +50,12 @@ CARD_DETAIL_EXTENSIONS.append(ContractSection())
 
 ## Contract
 
-- **`min_role`** decides who the section is computed for. **Missing, `None` or
-  invalid means `admin`** (fail closed). OSS filters on the caller's board role
-  before calling `section()`, so an extension above the caller's role is never
-  invoked (Security Invariants Rule 12). You may narrow further by inspecting
-  `user` or `role`.
-- **`group`** (optional, since 1.3, #2905) chooses which Card-tab section the
-  record renders in, last in that section: `about`, `progress` or `connected`.
-  Missing or `None` means `about`. Any other value (a typo, another case, a
-  non-string) drops the section and `section()` is never called; the log names
-  the reason `group`, never the value. A `group` key inside the returned dict
-  is ignored: the attribute decides. The name is reserved: an extension class
-  that already had an unrelated `group` attribute (say `group = "Sales"`) had it
-  ignored before 1.3 and now has its section dropped, so rename that attribute.
+- **`min_role`** decides who the section is computed for.
+    - **Missing, `None` or invalid means `admin`** (fail closed). OSS filters on the caller's board role before calling `section()`, so an extension above the caller's role is never invoked (Security Invariants Rule 12).
+    - You may narrow further by inspecting `user` or `role`.
+- **`group`** (optional, since 1.3, #2905) chooses which Card-tab section the record renders in, last in that section: `about`, `progress` or `connected`.
+    - Missing or `None` means `about`. Any other value (a typo, another case, a non-string) drops the section and `section()` is never called; the log names the reason `group`, never the value.
+    - A `group` key inside the returned dict is ignored: the attribute decides. The name is reserved: an extension class that already had an unrelated `group` attribute (say `group = "Sales"`) had it ignored before 1.3 and now has its section dropped, so rename that attribute.
 - **`section(card, user, role)`** returns one section or `None`. It is called on
   every card the viewer opens, on every board; return `None` quickly when the
   card is not yours (for example check `card.board.cards_can_have_children`).
@@ -84,7 +77,7 @@ CARD_DETAIL_EXTENSIONS.append(ContractSection())
 ## Validation and failure isolation
 
 The wire shape and its limits are in the
-[API reference](../api/cards.md). OSS
+[API reference](../api/card-relations.md#get-apiv1boardsboard_idcardsidextensions). OSS
 validates every section on the server and again in the browser:
 
 - Field types are closed: `text`, `number`, `date`, `choice`. HTML, Markdown,

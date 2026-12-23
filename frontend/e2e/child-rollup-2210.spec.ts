@@ -111,7 +111,8 @@ test.describe('child rollup footer at 390px', () => {
     await expect(f).toHaveAttribute('aria-label', /work moved 1 day ago/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     const card = f.locator('xpath=ancestor::*[@data-card-id][1]')
-    if (await card.count()) expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect(card).toHaveCount(1)
+    expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   })
 })
 

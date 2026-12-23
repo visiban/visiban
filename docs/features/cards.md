@@ -21,9 +21,14 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 | Tier | Best for | What appears on the card face |
 |---|---|---|
-| **Comfortable** *(default for new boards)* | Sam-style occasional users; teams who want a clean glanceable board | One status line under the title, a chip row (priority at High and Urgent, pinned fields and labels, at most 3 chips, then `+N`) and a footer: one paperclip count for links and files, checklist progress, weight (only under an active weight limit), due date and assignee avatar |
+| **Comfortable** *(default for new boards)* | Sam-style occasional users; teams who want a clean glanceable board | One status line under the title, a chip row and a footer |
 | **Standard** | Mid-density boards | The same footer at a tighter budget: title on up to two lines, up to 2 chips + `+N` and 2 counts, no subtitle; due date, weight (only under an active weight limit) and assignee stay |
 | **Dense** *(default for boards upgraded from 1.0)* | Power users who use every field every day | A single row: title, a short status (*Overdue*, *Due soon* or *39d*), the first pinned field with a value (at most 30% of the row) and the assignee avatar |
+
+**Yes, but, at Comfortable:**
+
+- The chip row holds priority (at High and Urgent), pinned fields and labels, at most 3 chips, then `+N`.
+- The footer holds one paperclip count for links and files, checklist progress, weight (only under an active weight limit), due date and assignee avatar.
 
 **Yes, but, at Dense:**
 
@@ -41,7 +46,11 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 - The card list's `?overdue=` API filter applies only the date part, so combine it with the column and archive filters for the full rule.
 - The due-soon notification skips cards in a done column too.
 
-**Pinned fields never show a cut-off value.** In a narrow column the field's name shortens first. If the value itself does not fit (a long text, or a value that would read as a wrong number, such as `$4` for $4,250), the field moves into the `+N` after the chips; hover `+N` to read every hidden field in full (screen readers hear them too). At Dense, a field with no room shows as `+1` after the status; hover it to read the full `Name: value`. In a narrow column the `+1` drops too, so a narrow Dense card can show no field mark at all; the value is still in the card's name for screen readers, and in the card summary and detail panel.
+**Pinned fields never show a cut-off value.** In a narrow column the field's name shortens first.
+
+- If the value itself does not fit (a long text, or a value that would read as a wrong number, such as `$4` for $4,250), the field moves into the `+N` after the chips. Hover `+N` to read every hidden field in full (screen readers hear them too).
+- At Dense, a field with no room shows as `+1` after the status; hover it to read the full `Name: value`.
+- In a narrow column the `+1` drops too, so a narrow Dense card can show no field mark at all. The value is still in the card's name for screen readers, and in the card summary and detail panel.
 
 **Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card [waiting until a date](blocked-cards.md#waiting-until) is not stale until that date, unless an active blocking relation blocks it, and shows a neutral **Waiting until Nov 3** line instead. A card that is on track has none.
 
@@ -103,7 +112,12 @@ Top to bottom it shows:
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
 - **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card).
 
-The open card is marked on the board with the same ring as the detail panel. Click or Shift+click another card to swap the summary to it. An empty part of the board, **Escape** or **Close** closes it, and focus returns to the card. Only one of the summary, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time. While the detail panel is open, a click or Shift+click on another card switches the panel. Opening a card from a link, the command palette or a relation opens the detail panel directly.
+The open card is marked on the board with the same ring as the detail panel.
+
+- Click or Shift+click another card to swap the summary to it.
+- An empty part of the board, **Escape** or **Close** closes it, and focus returns to the card.
+- Only one of the summary, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time. While the detail panel is open, a click or Shift+click on another card switches the panel.
+- Opening a card from a link, the command palette or a relation opens the detail panel directly.
 
 ### Card detail panel
 
@@ -111,7 +125,10 @@ The open card is marked on the board with the same ring as the detail panel. Cli
 
 Click a card to open its **detail panel** (from the summary, click **Open card**; focus lands on that button when the summary opens). Where it opens depends on the window width.
 
-- **1280 px and wider:** the panel opens next to the card's column (on a stage with sub-columns, next to its sub-column), to its right if there is room, otherwise to its left. A small tail on the panel's outer edge points at the card, which gets a thick blue border and ring while it is open. The board is not dimmed. If neither side has room, the card's column is scrolled off to the side, or the card isn't on the board (filtered out, or its swimlane collapsed), the panel opens at the right edge instead. A card scrolled out of view keeps the panel next to its column; the tail becomes a wedge near the panel's top or bottom corner.
+- **1280 px and wider:** the panel opens next to the card's column (on a stage with sub-columns, next to its sub-column), to its right if there is room, otherwise to its left.
+    - A small tail on the panel's outer edge points at the card, which gets a thick blue border and ring while it is open. The board is not dimmed.
+    - If neither side has room, the card's column is scrolled off to the side, or the card isn't on the board (filtered out, or its swimlane collapsed), the panel opens at the right edge instead.
+    - A card scrolled out of view keeps the panel next to its column; the tail becomes a wedge near the panel's top or bottom corner.
 - **641 to 1279 px:** the panel opens at the right edge, over a lightly dimmed board.
 - **640 px and narrower:** the panel fills the screen, with a **‹ Board** button to go back.
 
@@ -133,9 +150,19 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - **The column** is the **Review ▾** button (named "Move card: in Review") for people who can move the card, and plain text for others.
 - **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel shows the facts as 48 px rows instead (see Card panel on a phone below).
 
-**Card panel on a phone** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** the full-screen card panel is laid out for a thumb. A row of tabs under the title is always visible: **Card**, **Children** (when the card has children) and **Comments and history** with its count. The section chips (**About**, **Progress**, **Links and files**, **Connected**) appear only when the **Card** tab is taller than the screen, and jump to each section. On the **Card** tab the key facts are 48 px rows that are easy to tap, and they scroll with the card. A bar at the bottom holds **Move**, **Add** and **Comment**: **Move** opens the move menu, **Add** offers Checklist, Link, File or image and Related card for the sections that are still empty (on the public demo only Checklist), and **Comment** puts the cursor in the comment box. If you can't act on the card there is no bar, and on **Comments and history** there is none either (the comment box is already there). On the **Children** and **Comments and history** tabs the key facts stay compact chips. On the **Comments and history** tab, **Comments**, **Moves** and **Field changes** toggles choose which kinds of history show; at least one stays on, and they keep their setting when you switch tabs and come back. If your role can read but not edit, a line at the top of the **Card** tab says so: **View only: you can read**, or **You can read and comment on this card** if you can comment (you can then still add a checklist, link or file).
+**Card panel on a phone** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** the full-screen card panel is laid out for a thumb.
 
-**Pinned strip <span class="vb-version" title="Added in 1.3">1.3+</span>:** below Next action, up to two items you pinned in **Links and files** show as compact chips with their title and source (for example "Google Sheets"). Click one to open it in a new tab. If more are pinned, **+N more in Links and files** scrolls to that section. The strip appears only when something is pinned, and it reads the same list as the section, so pinning or unpinning there updates it at once.
+- A row of tabs under the title is always visible: **Card**, **Children** (when the card has children) and **Comments and history** with its count.
+- The section chips (**About**, **Progress**, **Links and files**, **Connected**) appear only when the **Card** tab is taller than the screen, and jump to each section.
+- On the **Card** tab the key facts are 48 px rows that are easy to tap, and they scroll with the card. On the **Children** and **Comments and history** tabs the key facts stay compact chips.
+- A bar at the bottom holds **Move**, **Add** and **Comment**. **Move** opens the move menu, and **Comment** puts the cursor in the comment box. **Add** offers Checklist, Link, File or image and Related card for the sections that are still empty (on the public demo only Checklist).
+- If you can't act on the card there is no bar, and on **Comments and history** there is none either (the comment box is already there).
+- On the **Comments and history** tab, **Comments**, **Moves** and **Field changes** toggles choose which kinds of history show. At least one stays on, and they keep their setting when you switch tabs and come back.
+- If your role can read but not edit, a line at the top of the **Card** tab says so: **View only: you can read**, or **You can read and comment on this card** if you can comment (you can then still add a checklist, link or file).
+
+**Pinned strip <span class="vb-version" title="Added in 1.3">1.3+</span>:** below Next action, up to two items you pinned in **Links and files** show as compact chips with their title and source (for example "Google Sheets"). Click one to open it in a new tab.
+
+If more are pinned, **+N more in Links and files** scrolls to that section. The strip appears only when something is pinned, and it reads the same list as the section, so pinning or unpinning there updates it at once.
 
 **Collapsible sections <span class="vb-version" title="Added in 1.3">1.3+</span>:** below the top of the **Card** tab (parent, blocker, next action, Pinned strip, assignee and due date), the details are grouped into **About**, **Progress**, **Links and files** and **Connected**. **About** starts expanded and the other three collapsed.
 
@@ -144,7 +171,9 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - Jumping to something inside a collapsed section (a key fact, a section chip, or **Why is this stale?**) opens it for that card without changing what you chose.
 - A section with something to act on (a field the column still requires, a failed save or load) opens by itself on that card and says it "Stays open while something here needs attention". Once resolved, it stays open until you collapse it.
 
-**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both. After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips step aside, as do key facts that are fixed under the title.
+**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both.
+
+After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips step aside, as do key facts that are fixed under the title.
 
 **Rich comments <span class="vb-version" title="Added in 1.3">1.3+</span>:** the comment box and **Edit** on your own comment use a rich editor.
 
@@ -168,14 +197,24 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 **Moving from the Card tab** <span class="vb-version" title="Added in 1.3">1.3+</span>: the first key fact is a bordered button with the card's column, for example **Review ▾** (larger on touch screens). Click it, or press <kbd>V</kbd> anywhere on the open card, to open a **Move to** popover: choose the destination swimlane and column from the dropdowns, then click **Move**.
 
 - **Rules:** under every column the list shows its rules in one line, for example "Needs Design link · Stale after 14 days", even where a column's rules are otherwise hidden. The board's **Move to…** menu, the selection toolbar's **Move to...** and the command palette's **Move card to…** show the same line. The summary's **Move to…** picker shows the chosen column's rules under it; the **Children** tab's Move dialog, and the one in the board's Children mode, show it under each column of the child board.
-- **Limits** are enforced as for drag-and-drop. A blocked move's popover names the column and shows the limit's numbers. For a soft WIP or weight limit, board admins also get **Move anyway (admin override)** there; the card's assignee gets **Move anyway (assignee override)**, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves. Hard WIP limits have no override.
-- **Who can't:** Collaborators and Viewers see the column as plain text. A Member sees plain text on a card assigned to someone else that they did not create, with the reason, for example "Assigned to Jordan. Ask Jordan or a board admin to move it." That card's **Move to…** menu on the board shows the same sentence instead of the column list.
+- **Limits** are enforced as for drag-and-drop. A blocked move's popover names the column and shows the limit's numbers.
+
+    For a soft WIP or weight limit, board admins also get **Move anyway (admin override)** there; the card's assignee gets **Move anyway (assignee override)**, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves. Hard WIP limits have no override.
+- **Who can't:** Collaborators and Viewers see the column as plain text.
+
+    A Member sees plain text on a card assigned to someone else that they did not create, with the reason, for example "Assigned to Jordan. Ask Jordan or a board admin to move it." That card's **Move to…** menu on the board shows the same sentence instead of the column list.
 
 **Hidden on this board <span class="vb-version" title="Added in 1.3">1.3+</span>:** when the board has [card sections](board.md#card-sections) switched off and this card still holds values in them, one line lists them, for example "Hidden on this board: Weight 3 · Priority High". The values stay saved. Board admins get **Turn back on**, which opens **Board settings → Cards**; everyone else reads the line only.
 
-**Section chips <span class="vb-version" title="Added in 1.3">1.3+</span>:** on a **Card** tab taller than the panel, a chip row stays at the top of the body (a card that fits has none): **About**, **Progress** (checklist done and total), **Links and files** (item count) and **Connected** (relation count). Click a chip to scroll to its section, opening it if collapsed; the section you are reading is highlighted. The row is one Tab stop: <kbd>←</kbd> and <kbd>→</kbd> move between chips (wrapping), <kbd>Home</kbd> and <kbd>End</kbd> go to the first or last. A loading count shows no number. A section with nothing in it has no chip (see below).
+**Section chips <span class="vb-version" title="Added in 1.3">1.3+</span>:** on a **Card** tab taller than the panel, a chip row stays at the top of the body (a card that fits has none): **About**, **Progress** (checklist done and total), **Links and files** (item count) and **Connected** (relation count).
 
-**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** lists every stay of the card in a column, oldest first, with how long it lasted and when, under one bar split in proportion. The current stay is in bold and marked **(current)**. If the card comes back to a column, each return says which visit it is and the total time in that column. The total is left out when any stay in that column was not measured.
+- Click a chip to scroll to its section, opening it if collapsed; the section you are reading is highlighted.
+- The row is one Tab stop: <kbd>←</kbd> and <kbd>→</kbd> move between chips (wrapping), <kbd>Home</kbd> and <kbd>End</kbd> go to the first or last.
+- A loading count shows no number. A section with nothing in it has no chip (see below).
+
+**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** lists every stay of the card in a column, oldest first, with how long it lasted and when, under one bar split in proportion.
+
+The current stay is in bold and marked **(current)**. If the card comes back to a column, each return says which visit it is and the total time in that column. The total is left out when any stay in that column was not measured.
 
 - **Lanes:** a move to another swimlane in the same column is its own line, **Lane change: East to West**, marked on the bar by a thin line instead of a gap.
 - **Blocked time:** each block is listed under the stay it happened in, and drawn in red under the bar.
@@ -185,9 +224,13 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 
 It updates when the card moves, is archived or is blocked, including by someone else. If it fails to load it says so, with **Retry**. Who made each move is on the **Comments and history** tab.
 
-Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items. If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
+Section headings show item counts, for example **Attachments 2** and **Relations 0** (a zero is shown; a loading or failed count shows no number). The counts update as you add and remove items.
 
-While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card. Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
+If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
+
+While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card.
+
+Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
 
 The panel contains all editable fields in two tabs (three on a card that can have children, which adds **Children** after **Card**):
 
@@ -195,24 +238,32 @@ The panel contains all editable fields in two tabs (three on a card that can hav
     - <span class="vb-version" title="Added in 1.3">1.3+</span> An empty checklist, **Links and files** or **Connected** shows no heading; one **Add to this card** row has a button for each (**Checklist**, **Link**, **File or image**, **Related card**) that shows the section ready to add to. You only see buttons for what you can add (a viewer sees no row; the public demo shows only **Checklist**). A section still loading or failed to load keeps its heading, and one you emptied stays until you open another card.
 - **Comments and history** — the card's discussion thread, then the movement and activity timeline under it. See [Card History](card-history.md).
 
-**Edits by other people:** the open card follows their changes to the title, description, priority, assignee, due date, Next action and pull or merge request link. If you are editing one of the title, description, Next action or link when it changes, your text is kept and a note says it changed elsewhere: saving replaces it, **Use theirs** (title, Next action), **Escape** (title, Next action), or **Cancel** (description, link), takes theirs.
+**Edits by other people:** the open card follows their changes to the title, description, priority, assignee, due date, Next action and pull or merge request link. If you are editing one of the title, description, due date, Next action, link or a text, number, URL or date custom field when it changes, your text is kept and a note says it changed elsewhere: saving replaces it (for the due date or a custom field, on leaving the field or pressing Enter, never on its own), **Use theirs** (title, due date, Next action, custom fields), **Escape** (title, due date, Next action), or **Cancel** (description, link), takes theirs.
 
-**Who can edit:** members can edit the content of cards they created: title, typed Next action, due date, description, priority, labels, custom fields, dimensions and their plans, weight, and the pull or merge request link. On someone else's card these are read-only and a note says "Only the card's creator or an admin can edit this card's details." Board owners, admins and moderators can edit any card. Moving, commenting and the checklist have their own [role rules](rbac/roles.md).
+**When a change can't be saved:** if a change to the title, labels, assignee, due date or priority is refused or never reaches the server, the field goes back to its saved value (a typed title stays in its field to retry) and a message under the card's header says why, for example "Couldn't save the due date. Check your connection and try again." The message uses the server's reason when it gives one and stays until your next change saves.
+
+**Who can edit:** members can edit the content of cards they created: title, typed Next action, due date, description, priority, labels, custom fields, dimensions and their plans, weight, and the pull or merge request link.
+
+On someone else's card these are read-only and a note says "Only the card's creator or an admin can edit this card's details." Board owners, admins and moderators can edit any card. Moving, commenting and the checklist have their own [role rules](rbac/roles.md).
 
 Each card belongs to exactly one column and one swimlane. Cards have:
 
 | Field | Description |
 |---|---|
 | Title | Required |
-| Description | Rich text with a toolbar (bold, italic, code, lists, heading, blockquote); stored as markdown. See [Card Descriptions](card-descriptions.md). |
+| Description | Rich text with a toolbar (bold, italic, code, lists, heading, blockquote). |
 | Priority | `low` / `medium` / `high` / `urgent`; only High and Urgent draw a chip, at Comfortable and Standard |
 | Assignee | Any board member |
 | Labels | Board-scoped, multi-select; displayed on the card as a neutral chip with the label's color as a dot and the full name |
-| Due date | Optional; past dates are disabled in the picker; shown in the footer at Comfortable and Standard (words, with a flag icon when overdue) and in the status line when it applies |
+| Due date | Optional; saved when you leave the field or press Enter, so a date typed digit by digit is saved once, whole (a date you picked is also saved if the card closes or you leave or hide the page first, but a year still being typed is not); **Escape** puts the saved date back; on a card with no date, days before today (in your time zone) are disabled in the picker; shown in the footer at Comfortable and Standard (words, with a flag icon when overdue) and in the status line when it applies |
 | Weight | Numeric effort estimate (default 1); on the card face only while the board has an active weight limit |
-| Checklist | Sub-tasks with checked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle |
+| Checklist | Sub-tasks with checked state, an optional assignee and due date per item (an item's date is saved when you leave the field or press Enter, or if the card closes or you leave or hide the page first, unless the year is still being typed; **Escape** discards it; if someone else changes it while you are picking, a note shows theirs with **Use theirs**, and only leaving the field saves over it), and a progress bar with a session-only **Hide completed** toggle |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
 | Comments | Threaded, visible to all board members |
+
+**Yes, but:**
+
+- **Description:** it is stored as markdown. See [Card Descriptions](card-descriptions.md).
 
 **Yes, but:**
 
@@ -223,7 +274,9 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 
 #### Next action
 
-*Added in 1.3.* The card panel shows a **Next action**: what happens next on this card. Anyone who can edit the card can type one (up to 200 characters); it shows as plain text and every change is in the card's history. When nobody has typed one, the panel shows, first match wins:
+*Added in 1.3.* The card panel shows a **Next action**: what happens next on this card. Anyone who can edit the card can type one (up to 200 characters); it shows as plain text and every change is in the card's history.
+
+When nobody has typed one, the panel shows, first match wins:
 
 1. the first open checklist item, items assigned to the card's owner first, then by due date;
 2. the first open child card, on this board or a child board, by due date (only on a board whose cards can have children, or a card that already has some; elsewhere the rule text under the value leaves this step out).
@@ -255,7 +308,11 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 | Mode | Description |
 |---|---|
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
-| **Compact** | One-line cards, as many across in each cell as the column fits at the density's card width (sub-columns use their own width). See [Card aging tint](card-history.md#card-aging-tint) |
+| **Compact** | One-line cards, as many across in each cell as the column fits at the density's card width |
+
+**Yes, but:**
+
+- **Compact:** sub-columns use their own width. See [Card aging tint](card-history.md#card-aging-tint).
 
 **Compact line, left to right:** the most urgent signal as a glyph (filled flag overdue, outlined flag due soon, bars stale, or the blocked glyph; a waiting card never shows the stale bars until its date, unless a blocking relation blocks it), the title, a short word ("Overdue", "Due soon", "41d", "3d"), **⇄ Reassign** when the card needs a new owner (just **⇄** when narrow), up to two values (pinned fields with a value, then labels), **+N** for the rest, and the owner's avatar.
 
@@ -263,7 +320,9 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 - With a mouse or trackpad, a card 320 px wide or more with at most one mark always keeps both values (the word after the title gives way first). On touch, **⇄ Reassign** keeps its word ahead of the values, so a narrow card needing a new owner may show one value.
 - Compact cards have no colored border, aging tint or shadow: the glyph carries the state.
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> The first time you see Compact cards with a mark, a one-time note on the **View** button says: "Marks on compact cards: a filled flag is overdue, an outlined flag is due soon, bars are stale, and ⇄ means the card needs a new owner. Press and hold, or hover, a card for details." It takes no focus; **Got it** or Esc closes it, and it is not shown again on your account. A dragged Compact card leaves a dashed, title-only outline in the cell, and the card under your pointer keeps its width. Hovering shows the **⋯** menu button left of the avatar.
+<span class="vb-version" title="Added in 1.3">1.3+</span> The first time you see Compact cards with a mark, a one-time note on the **View** button says: "Marks on compact cards: a filled flag is overdue, an outlined flag is due soon, bars are stale, and ⇄ means the card needs a new owner. Press and hold, or hover, a card for details." It takes no focus; **Got it** or Esc closes it, and it is not shown again on your account.
+
+A dragged Compact card leaves a dashed, title-only outline in the cell, and the card under your pointer keeps its width. Hovering shows the **⋯** menu button left of the avatar.
 
 The preference is stored per user in `localStorage` under the key `user:prefs:card-layout` and persists across boards and sessions.
 
@@ -271,7 +330,9 @@ The preference is stored per user in `localStorage` under the key `user:prefs:ca
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Experimental. An installed extension (for example an Enterprise module) can add a read-only section to a card's **Card** tab: last in **About** (after Weight) unless the extension asks for **Progress** or **Connected** instead. Each section has its own heading and shows plain label and value rows. Without an extension nothing is shown, and the tab looks as it always has.
+Experimental. An installed extension (for example an Enterprise module) can add a read-only section to a card's **Card** tab: last in **About** (after Weight) unless the extension asks for **Progress** or **Connected** instead.
+
+Each section has its own heading and shows plain label and value rows. Without an extension nothing is shown, and the tab looks as it always has.
 
 ## Drag and drop
 
@@ -332,7 +393,9 @@ At this width the header is two lines and the toolbar has labeled **Filters**, *
 
 ### Board panning
 
-Hold **Space** and drag to pan the board in any direction. This helps on dense boards where the visible area is smaller than the full grid. Release Space to return to normal drag-to-move mode. Space on a focused card opens the card instead of panning, and Space inside a dialog, card or popover presses the focused control; otherwise Space pans.
+Hold **Space** and drag to pan the board in any direction. This helps on dense boards where the visible area is smaller than the full grid. Release Space to return to normal drag-to-move mode.
+
+Space on a focused card opens the card instead of panning, and Space inside a dialog, card or popover presses the focused control; otherwise Space pans.
 
 ## Bulk card operations
 
@@ -356,7 +419,9 @@ On the shared demo, the toolbar's **Archive** and **Delete** are dimmed with the
 - **Only some can:** the action runs on the rest (for **Delete**, the confirmation says how many will be skipped), and the message counts the skipped cards as failed with the same reason. The selection stays.
 - The card right-click menu and command palette give the same reasons.
 
-Press **Escape** or click the **×** button to clear the selection. Selection is also cleared when starting a drag or opening a card detail panel. Bulk operations are available only to users with the **member** role or above. On a phone-width screen the toolbar wraps onto more than one row and the **×** button stays in its top-right corner; on touch devices its buttons and menu items are at least 44px tall.
+Press **Escape** or click the **×** button to clear the selection. Selection is also cleared when starting a drag or opening a card detail panel.
+
+Bulk operations are available only to users with the **member** role or above. On a phone-width screen the toolbar wraps onto more than one row and the **×** button stays in its top-right corner; on touch devices its buttons and menu items are at least 44px tall.
 
 **Yes, but:** each bulk action calls the existing individual card API endpoints, so each card succeeds or fails on its own.
 
@@ -407,7 +472,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | Item | One card | Several cards |
 |---|---|---|
 | **Open card** | Opens the card detail panel | Select one card |
-| **Why is this stale?** *(1.3+)* | Opens a dialog for that card (a bottom sheet on a phone) with its exact age in the column, for example *This card has been in Review for 14.2 days. Cards in Review are marked stale after 14 days. Moving it to another swimlane or sub-column doesn't restart the clock.* It names the source as *set on this column* or *board default*, never a person. Board admins see *14.2 days in Review, stale after 14 days (set on this column)* and a **Change** link that opens Board settings > Rules & limits with that column's days field focused. A card released from planned counts from its release date and says so. Listed only on a stale or near-stale card | Not shown |
+| **Why is this stale?** *(1.3+)* | Opens a dialog for that card (a bottom sheet on a phone) with its exact age in the column | Not shown |
 | **Copy link to card** | Copies a link that opens this card | Select one card |
 | **Move to… ▸** | Moves to a column (the card keeps its swimlane), or one place earlier or later in its cell | Moves each card to a column |
 | **Assign to… ▸** | Sets or clears the assignee | Same, for each card |
@@ -415,6 +480,15 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | **Block card…** / **Unblock card** | Opens the card with the [block form](blocked-cards.md) ready | Select one card |
 | **Archive card** | Archives the card | Same, for each card |
 | **Delete card…** | Asks first, then deletes | Same, for each card |
+
+**Yes, but:**
+
+- **Why is this stale?:**
+    - The dialog reads, for example, *This card has been in Review for 14.2 days. Cards in Review are marked stale after 14 days. Moving it to another swimlane or sub-column doesn't restart the clock.*
+    - It names the source as *set on this column* or *board default*, never a person.
+    - Board admins see *14.2 days in Review, stale after 14 days (set on this column)* and a **Change** link that opens Board settings > Rules & limits with that column's days field focused.
+    - A card released from planned counts from its release date and says so.
+    - Listed only on a stale or near-stale card.
 
 - Items you cannot use stay in the menu, dimmed, with the reason underneath (for example *Viewers can't block cards*, *Select one card*, or the maintenance or shared-demo notice). **Why is this stale?** is the exception: it is left out unless you act on one stale or near-stale card. On the shared demo, **Block card…**, **Archive card** and **Delete card…** are dimmed, and the detail panel does not offer them at all.
 - Copy link and Delete confirm with a notification. Move, Assign and Priority are only announced to screen readers on the board; from the Summary, History, Analytics or Lens views they notify too. Archive shows "Card archived".
@@ -426,7 +500,10 @@ Right-click a card to act on it without opening it: open its editable summary (*
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> A comment can hold links with link text, @mentions and images. Every comment written before 1.3 looks exactly as it did: its text is shown as typed, with @mentions highlighted, and characters like `*`, `#` or `1.` are not turned into formatting.
 
-- **Images** are files in the card's [Links and files](links-and-files.md). An image in a comment shows at most 360 px wide, with its name and "also in Links and files" under it; select it to open it in the image viewer (Escape closes it; the viewer has Download and Open in new tab; Ctrl/Cmd-click or middle-click opens the file in a new tab). An image only ever shows on its own card: copied to another card it shows **Removed image**. If the file is removed from Links and files, the comment shows **Removed image** in its place, and a comment imported from a board file shows **File not included**, because a JSON import brings no files.
+- **Images** are files in the card's [Links and files](links-and-files.md).
+    - An image in a comment shows at most 360 px wide, with its name and "also in Links and files" under it; select it to open it in the image viewer (Escape closes it; the viewer has Download and Open in new tab; Ctrl/Cmd-click or middle-click opens the file in a new tab).
+    - An image only ever shows on its own card: copied to another card it shows **Removed image**.
+    - If the file is removed from Links and files, the comment shows **Removed image** in its place, and a comment imported from a board file shows **File not included**, because a JSON import brings no files.
 - **Links** open in a new tab. Only `http`, `https` and `mailto` links are links; anything else shows as plain text.
 - **Mentions** notify the same way as in a plain comment. A username is read whole, so `@ana.lee` notifies `ana.lee` ([mention rules](notifications.md#mention-notifications)).
 - **Writing one:** use the card's comment box (see [Rich comments](#card-detail-panel) above) or the [API](../api/cards.md#rich-comments).
