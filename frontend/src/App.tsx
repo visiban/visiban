@@ -150,9 +150,15 @@ export default function App() {
 
   // #3341: remember a link opened while signed out, so sign-in (password, MFA, OAuth return)
   // comes back to it with its query params instead of the default board.
+  // Only a link opened before anyone signed in on this page load: a sign-out or an expired session
+  // leaves the previous user's page in the URL for a moment, and remembering it would send the next
+  // sign-in (maybe a different account on a shared browser) there. logout() and the expiry handler
+  // clear returnTo, so this must not write it back.
   const location = useLocation();
+  const hasBeenSignedInRef = useRef(false);
   useEffect(() => {
-    if (!authLoading && !user) rememberSignedOutPath(location);
+    if (user) hasBeenSignedInRef.current = true;
+    else if (!authLoading && !hasBeenSignedInRef.current) rememberSignedOutPath(location);
   }, [authLoading, user, location]);
 
   const handleLogin = (loggedInUser: User) => {

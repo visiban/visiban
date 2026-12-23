@@ -438,6 +438,24 @@ describe('App', () => {
       expect(sessionStorage.getItem('returnTo')).toBeNull()
     })
 
+    // A sign-out (or an expired session) clears returnTo, then user turns null while the URL still
+    // shows the previous user's page: it must not be written back for the next sign-in.
+    it.each(['/boards/5?sort=due', '/admin', '/settings'])('does not remember %s when the session ends there', (path) => {
+      const authState: { user: User | null } = { user: fakeUser }
+      mockUseAuth.mockImplementation(() => ({ user: authState.user, loading: false, logout: vi.fn(), updateUser: vi.fn() }))
+      const { rerender } = render(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+      authState.user = null
+      rerender(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>)
+      expect(sessionStorage.getItem('returnTo')).toBeNull()
+    })
+
+    it('remembers a link opened signed out before any sign-in', () => {
+      mockUseAuth.mockReturnValue({ user: null, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+      render(<MemoryRouter initialEntries={['/boards/5?sort=due']}><App /></MemoryRouter>)
+      expect(sessionStorage.getItem('returnTo')).toBe('/boards/5?sort=due')
+    })
+
     it('never follows an off-site returnTo', async () => {
       sessionStorage.setItem('returnTo', '//evil.example/x')
       mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
