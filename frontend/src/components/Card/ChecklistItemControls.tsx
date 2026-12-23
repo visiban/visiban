@@ -5,6 +5,8 @@ import Avatar from "../Common/Avatar";
 import { avatarVisibleText } from "../Common/avatarText";
 import SelectedCheck from "../Common/SelectedCheck";
 import { userDisplayName } from "../../types";
+import { isPlausibleDateInput, onPageHide } from "../../utils/date";
+import { buttonClasses } from "../Page/buttonClasses";
 
 /** The two always-visible trailing controls on a checklist row (#445, design § 5).
  *
@@ -56,6 +58,10 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
   // Escape unmounts the date input, and some browsers fire blur on unmount;
   // the flag keeps that blur from saving the value the user just abandoned.
   const dateCancelledRef = useRef(false);
+  const [dateDraft, setDateDraft] = useState<string | null>(null);
+  const [dateBase, setDateBase] = useState("");
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const theirsRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -99,11 +105,47 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     if (!dateOpen) return false;
     dateCancelledRef.current = true;
     setDateOpen(false);
+    setDateDraft(null);
   }, 34.6);
   const choose = (id: number | null) => {
     closePicker();
     if (id !== (assignee?.id ?? null)) onSave({ assignee_id: id });
   };
+
+  // #3466: the date being edited, and the saved date when the edit began. A value changed elsewhere under
+  // an edit is announced; leaving the field still saves, the unmount and page-hide flush does not.
+  const saved = item.due_date ?? "";
+  const changedElsewhere = dateOpen && dateDraft !== null && saved !== dateBase && dateDraft !== saved;
+  const closeDate = () => {
+    setDateOpen(false);
+    setDateDraft(null);
+  };
+  /** Leaving the field: saves what was picked, never per keystroke. */
+  const commitDate = () => {
+    const cancelled = dateCancelledRef.current;
+    dateCancelledRef.current = false;
+    // A half-entered date reads as "" with badInput set: not a request to clear the date.
+    const partial = dateInputRef.current?.validity?.badInput;
+    closeDate();
+    if (!cancelled && !partial && dateDraft !== null && dateDraft !== saved) onSave({ due_date: dateDraft || null });
+  };
+  // Leaving without a blur (the card closing; the page hidden or unloaded, where unmount effects do not
+  // run) saves the picked date, as the card's due date does (#3363). Only a whole date.
+  const dateFlushRef = useRef<() => void>(() => {});
+  dateFlushRef.current = () => {
+    if (!dateOpen || !canEdit || dateCancelledRef.current || changedElsewhere) return;
+    if (dateDraft === null || dateDraft === saved || !isPlausibleDateInput(dateDraft)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dateFlushRef.current = () => {};
+    // Removing a focused input can blur it: that blur must not send the same date again.
+    dateCancelledRef.current = true;
+    closeDate();
+    onSave({ due_date: dateDraft });
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => dateFlushRef.current());
+    return () => { stop(); dateFlushRef.current(); };
+  }, []);
 
   const dueContent = item.due_date ? (
     <span>{overdue && <span aria-hidden="true">⚑ </span>}{formatChecklistDue(item.due_date)}</span>
@@ -201,28 +243,49 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
         )}
       </div>
       {dateOpen ? (
-        <input
-          type="date"
-          autoFocus
-          aria-label={dueLabel}
-          defaultValue={item.due_date ?? ""}
-          className="shrink-0 text-xs bg-surface border border-line rounded px-1 h-6 max-sm:h-11 text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
-          onBlur={(e) => {
-            setDateOpen(false);
-            if (dateCancelledRef.current) {
-              dateCancelledRef.current = false;
-              return;
-            }
-            const next = e.target.value || null;
-            if (next !== item.due_date) onSave({ due_date: next });
-          }}
-        />
+        <>
+          <input
+            ref={dateInputRef}
+            type="date"
+            autoFocus
+            aria-label={dueLabel}
+            value={dateDraft ?? saved}
+            className="shrink-0 text-xs bg-surface border border-line rounded px-1 h-6 max-sm:h-11 text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            onChange={(e) => {
+              if (dateDraft === null) setDateBase(saved);
+              setDateDraft(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            // With their date in the notice, moving to Use theirs is not leaving the field.
+            onBlur={(e) => { if (!(changedElsewhere && e.relatedTarget && e.relatedTarget === theirsRef.current)) commitDate(); }}
+          />
+          {/* Its own line under the row (the row wraps while this shows). */}
+          <div
+            data-date-notice={changedElsewhere ? "" : undefined}
+            className={changedElsewhere ? "order-last basis-full flex flex-wrap items-center justify-end gap-2" : "sr-only"}
+          >
+            <p role="status" className="break-words text-xs text-warning-on-tint">
+              {changedElsewhere ? `${item.due_date ? `Changed elsewhere to "${formatChecklistDue(item.due_date, true)}".` : "Cleared elsewhere."} Saving replaces it.` : ""}
+            </p>
+            {changedElsewhere && (
+              <button
+                ref={theirsRef}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { setDateDraft(null); dateInputRef.current?.focus(); }}
+                onBlur={(e) => { if (e.relatedTarget !== dateInputRef.current) commitDate(); }}
+                className={buttonClasses("quiet")}
+              >
+                Use theirs
+              </button>
+            )}
+          </div>
+        </>
       ) : (
         <button
           type="button"
@@ -231,6 +294,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
           title={dueLabel}
           onClick={() => {
             dateCancelledRef.current = false;
+            setDateDraft(null);
             setDateOpen(true);
           }}
         >
