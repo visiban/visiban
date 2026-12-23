@@ -14,6 +14,7 @@ vi.mock('../api/boards', () => ({
 }))
 import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition } from '../api/boards'
 import userEvent from '@testing-library/user-event'
+import { pickOption } from "./pickOption";
 const mockCreate = createCustomFieldDefinition as ReturnType<typeof vi.fn>
 const mockSave = saveColumnStage as ReturnType<typeof vi.fn>
 const mockRename = updateCustomFieldDefinition as ReturnType<typeof vi.fn>
@@ -197,10 +198,10 @@ describe('StageSettingsPanel (#2278)', () => {
     const { onSaved } = renderPanel()
     fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Business' } })
     fireEvent.keyDown(screen.getByLabelText('New track name'), { key: 'Enter' })
-    fireEvent.change(screen.getByLabelText('Existing track field'), { target: { value: '43' } })
+    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    fireEvent.change(screen.getByLabelText('Exception swimlane'), { target: { value: '4' } })
-    fireEvent.change(screen.getByLabelText('Exception track'), { target: { value: screen.getByRole('option', { name: 'Business' }).getAttribute('value') } })
+    pickOption(screen.getByLabelText(/, Exception swimlane$/), 'EMEA')
+    pickOption(screen.getByLabelText(/, Exception track$/), 'Business')
     fireEvent.click(screen.getByRole('button', { name: 'Add swimlane exception' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove exception APAC: Technical' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
@@ -381,7 +382,7 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     mockCreate.mockResolvedValue({ id: 50 })
     mockSave.mockResolvedValue({ column, remapped: [] })
     const { onSaved } = renderPanel()
-    fireEvent.change(screen.getByLabelText('Existing track field'), { target: { value: '43' } })
+    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Busines' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
@@ -403,7 +404,7 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     // Region is a card field on the board: a track can't take its name.
     fireEvent.change(input, { target: { value: 'region' } })
     expect(input).toHaveAccessibleDescription("Track names must be different from each other and from the board's other fields.")
-    fireEvent.change(screen.getByLabelText('Existing track field'), { target: { value: '43' } })
+    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.change(input, { target: { value: 'Legal' } })
     expect(input).toHaveAttribute('aria-invalid', 'true')

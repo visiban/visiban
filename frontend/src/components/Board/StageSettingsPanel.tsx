@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import SelectDropdown from "../Common/SelectDropdown";
 import { createPortal } from "react-dom";
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../../types";
 import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition, type ColumnConfigurationStage, type ColumnConfigurationTrackField, type StageSettingsBody, type StageSubColumnCardCount } from "../../api/boards";
@@ -579,10 +580,14 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           </p>
           {unboundDimensions.length > 0 && (
             <div className="mt-2 flex items-center gap-2">
-              <select aria-label="Existing track field" value={existingPick} onChange={(e) => setExistingPick(e.target.value)} className={INPUT}>
-                <option value="">Use an existing track field…</option>
-                {unboundDimensions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              <SelectDropdown
+                phoneSheet
+                ariaLabel="Existing track field"
+                className="w-full min-w-0 [&>button]:w-full"
+                value={existingPick}
+                onChange={setExistingPick}
+                options={[{ value: "", label: "Use an existing track field…" }, ...unboundDimensions.map((d) => ({ value: String(d.id), label: d.name }))]}
+              />
               <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!existingPick} onClick={addExistingTrack}>Add</button>
             </div>
           )}
@@ -608,14 +613,23 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               ))}
             </ul>
             <div className="mt-2 grid grid-cols-[1fr_1fr] sm:grid-cols-[1fr_1fr_auto] items-center gap-2">
-              <select aria-label="Exception swimlane" data-focus-key="ex-lane" value={exLane} onChange={(e) => setExLane(e.target.value)} className={INPUT}>
-                <option value="">Swimlane…</option>
-                {swimlanes.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-              <select aria-label="Exception track" value={exTrack} onChange={(e) => setExTrack(e.target.value)} className={INPUT}>
-                <option value="">Track…</option>
-                {tracks.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
-              </select>
+              <SelectDropdown
+                phoneSheet
+                focusKey="ex-lane"
+                ariaLabel="Exception swimlane"
+                className="w-full min-w-0 [&>button]:w-full"
+                value={exLane}
+                onChange={setExLane}
+                options={[{ value: "", label: "Swimlane…" }, ...swimlanes.map((l) => ({ value: String(l.id), label: l.name }))]}
+              />
+              <SelectDropdown
+                phoneSheet
+                ariaLabel="Exception track"
+                className="w-full min-w-0 [&>button]:w-full"
+                value={exTrack}
+                onChange={setExTrack}
+                options={[{ value: "", label: "Track…" }, ...tracks.map((t) => ({ value: String(t.key), label: t.name }))]}
+              />
               <button type="button" className={`${LINK_BUTTON} max-sm:col-span-2 justify-self-start`} disabled={!exLane || !exTrack} onClick={addException}>Add swimlane exception</button>
             </div>
           </section>
