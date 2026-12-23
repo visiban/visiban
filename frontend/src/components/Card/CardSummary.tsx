@@ -167,8 +167,13 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // #3211: the column option's second line carries the refusal forecast, so the chosen column's rules show under the select.
   const moveRules = useMemo(() => columnRulesById(board), [board]);
   const ownStop = currentStopIndex(card, board.columns, stops);
-  const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
-    s ? (s.gatesPassed === undefined ? String(s.columnId) : `${s.columnId}:${s.gatesPassed}`) : String(card.column);
+  // A sub-column is keyed by its id, not its index: removing an earlier one must not retarget the pick (#3471).
+  const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) => {
+    if (!s) return String(card.column);
+    if (s.gatesPassed === undefined) return String(s.columnId);
+    const col = board.columns.find((c) => c.id === s.columnId);
+    return `${s.columnId}:${col ? stageSubColumns(col)[s.gatesPassed]?.id : s.gatesPassed}`;
+  };
   const ownKey = stopKey(stops[ownStop]);
   // #3480: null until the person picks, meaning "the card's own place", so an untouched picker follows a card
   // someone else moves while the form is open instead of sending it back.
@@ -454,6 +459,20 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   useEffect(() => {
     if (!moveOpen) setReasonOpen(false);
   }, [moveOpen]);
+
+  // #3471: the picked column, sub-column or swimlane was removed while the form is open. The picker goes back
+  // to the card's own place, as a fresh form, and any refusal (with its override) for the old pick goes too:
+  // nothing may move the card somewhere the person did not pick. Set during render, so no frame shows it stale.
+  const staleTarget = targetKey !== ownKey && !target;
+  const staleSwimlane = targetSwimlane !== card.swimlane && !board.swimlanes.some((s) => s.id === targetSwimlane);
+  if (moveOpen && (staleTarget || staleSwimlane)) {
+    if (staleTarget) setTargetKey(ownKey);
+    if (staleSwimlane) setTargetSwimlane(card.swimlane);
+    setMoveError(null);
+    setMoveRefusalState(null);
+    setMoveEntryRefusal(null);
+    setReasonOpen(false);
+  }
 
   // After an await, focus moves only if it is still in the form or was lost: never from where the user went
   // meanwhile (Open card, Escape, a toast).

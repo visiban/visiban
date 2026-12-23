@@ -345,6 +345,10 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
                 options={[
                   { value: "", label: `Detect automatically (${browserTimezone()})` },
                   ...TIMEZONE_OPTIONS.map(({ value, label }) => ({ value, label: `${label} — ${value}` })),
+                  // A stored zone outside the short list still reads as itself (#3471).
+                  ...(form.timezone && !TIMEZONE_OPTIONS.some((o) => o.value === form.timezone)
+                    ? [{ value: form.timezone, label: form.timezone }]
+                    : []),
                 ]}
                 className="w-full"
               />

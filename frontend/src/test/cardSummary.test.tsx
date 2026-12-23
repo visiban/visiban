@@ -1185,3 +1185,68 @@ describe("CardSummary — a colleague's card", () => {
     expect(screen.queryByRole('button', { name: 'Fill in' })).toBeNull()
   })
 })
+
+// #3471: a Move pick whose column, sub-column or swimlane is removed while the form is open.
+describe('CardSummary stale Move pick (#3471)', () => {
+  const gated = { id: 3, name: 'Discovery', position: 2, sub_columns: [
+    { id: 31, position: 0, name: 'Doing' }, { id: 32, position: 1, name: 'Ready' }, { id: 33, position: 2, name: 'Review' },
+  ], tracks: [] }
+  const withGate = { ...board, columns: [...board.columns.slice(0, 2), gated] } as unknown as BoardFull
+
+  async function open(over: Partial<Parameters<typeof CardSummary>[0]> = {}, b: BoardFull = board) {
+    const props = { card, board: b, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }), ...over }
+    const view = render(<CardSummary {...props} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    const swap = (next: BoardFull) => view.rerender(<CardSummary {...props} board={next} />)
+    return { props, swap }
+  }
+  const column = () => screen.getByLabelText(/, Column$/)
+  const lane = () => screen.getByLabelText(/, Swimlane$/)
+  const submit = () => userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+
+  it('falls back to the current column when the picked one is removed, and moves nothing', async () => {
+    const { props, swap } = await open()
+    pickOption(column(), 'Prospect')
+    swap({ ...board, columns: board.columns.slice(1) } as unknown as BoardFull)
+    expect(column()).toHaveTextContent('Qualified')
+    await submit()
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the current swimlane when the picked one is removed', async () => {
+    const { props, swap } = await open()
+    pickOption(lane(), 'APAC')
+    swap({ ...board, swimlanes: [board.swimlanes[0]] } as unknown as BoardFull)
+    expect(lane()).toHaveTextContent('North America')
+    await submit()
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it.each([[31, 'an earlier sub-column'], [32, 'the picked sub-column']])('never retargets when %s (%s) is removed', async (gone) => {
+    const { props, swap } = await open({}, withGate)
+    pickOption(column(), 'Discovery: Ready')
+    swap({ ...withGate, columns: [...board.columns.slice(0, 2), { ...gated, sub_columns: gated.sub_columns.filter((s) => s.id !== gone) }] } as unknown as BoardFull)
+    expect(column()).toHaveTextContent(gone === 31 ? 'Discovery: Ready' : 'Qualified')
+    await submit()
+    if (gone === 31) expect(props.onMoveCard).toHaveBeenCalledWith(9, 3, 5, 9999, 0)
+    else expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('drops the refusal and its override with the removed target', async () => {
+    const refused = new AxiosError('conflict', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 409, data: { code: 'wip_limit_exceeded', column_name: 'Prospect', wip_limit: 2, current_count: 2 },
+    } as never)
+    const onForceMoveCard = vi.fn()
+    const { swap } = await open(
+      { onForceMoveCard, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: refused }) },
+      { ...board, current_user_role: 'admin' } as unknown as BoardFull,
+    )
+    pickOption(column(), 'Prospect')
+    await submit()
+    await findFilledAlert()
+    expect(screen.getByRole('button', { name: /anyway/i })).toBeInTheDocument()
+    swap({ ...board, current_user_role: 'admin', columns: board.columns.slice(1) } as unknown as BoardFull)
+    expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

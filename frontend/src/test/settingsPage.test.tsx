@@ -1644,3 +1644,11 @@ describe('SettingsPage docs links (#2593)', () => {
     expect(screen.getByRole('link', { name: /Learn more about the MCP server, opens docs/ })).toHaveAttribute('href', docsUrl('mcp'))
   })
 })
+
+// #3471: a stored zone outside the short list still reads as itself, never as the picker's empty fallback.
+describe('SettingsPage time zone outside the list (#3471)', () => {
+  it('shows the stored zone', () => {
+    renderSettings({ ...fakeUser, timezone: 'Asia/Kathmandu' } as User)
+    expect(screen.getAllByRole('combobox').some((c) => c.textContent === 'Asia/Kathmandu')).toBe(true)
+  })
+})

@@ -1205,3 +1205,21 @@ describe('SelectDropdown anchored menu host (#3073)', () => {
     expect(screen.getByRole('dialog', { name: 'Host' })).not.toContainElement(screen.getByRole('listbox'))
   })
 })
+
+// #3471: a value whose option was removed is an internal key, never text for a person.
+describe('SelectDropdown with an unmatched value (#3471)', () => {
+  it('shows a neutral fallback, names the trigger with it, and still opens on the first option', async () => {
+    render(<SelectDropdown value="12:1" onChange={() => undefined} options={options} ariaLabel="Column" />)
+    const trigger = screen.getByRole('combobox', { name: 'Choose an option, Column' })
+    expect(trigger).toHaveTextContent('Choose an option')
+    expect(screen.queryByText('12:1')).toBeNull()
+    await userEvent.click(trigger)
+    const first = screen.getByRole('option', { name: 'Option A' })
+    expect(trigger).toHaveAttribute('aria-activedescendant', first.id)
+  })
+
+  it('prefers the placeholder', () => {
+    render(<SelectDropdown value="gone" placeholder="Choose a field" onChange={() => undefined} options={options} />)
+    expect(screen.getByRole('combobox')).toHaveTextContent('Choose a field')
+  })
+})
