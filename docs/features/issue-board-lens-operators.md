@@ -2,7 +2,7 @@
 
 Turn the lens on, connect the providers, and stay inside their rate limits.
 
-**Why it matters:** every board on the instance shares the same provider limits.
+**Why it matters:** every board on the instance shares the same GitLab rate limit.
 
 ## Enabling the lens (operators)
 

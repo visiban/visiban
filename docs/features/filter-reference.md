@@ -55,6 +55,17 @@ Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then tu
 - With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board.md#board-states).
 - The filter row is a search landmark named **Board filters**. A status line shows "2 lanes hidden" when lane rules hide lanes; screen readers also hear "5 cards hidden", while the visible count ("5 of 61 cards") sits beside **Filters**.
 
+### When Advanced opens
+
+These are the filters under [**Advanced**](filtering.md#advanced) in the Filter panel.
+
+- **It opens by itself** whenever one of those filters is active, including **Matching any** and a filter from a saved preset or a shared link. Collapsed with a filter active, the heading reads "1 active" and a short summary under it names what is filtering ("Priority: High"). An active filter is also listed under **Active** when you open the panel.
+- **It is remembered on your account** (1.3+), so it follows you across browsers and devices. The choice is saved once per time you open the panel, when you close it with Advanced in a different state than it started; filters that open it on their own do not change it. In the public demo the choice is kept for the page only.
+- **Advanced can open by itself the first time you use one of its fields.** While you have not chosen (new accounts and accounts that never opened or closed Advanced), a board load re-checks: Advanced opens once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced.
+    - This is not limited to the day you upgrade; it can happen months later if you have never toggled Advanced.
+    - A board without one does not decide it for the rest; opening or closing Advanced yourself ends the check.
+    - The check happens once for your account, not once per browser: after Advanced opened by itself, or after you opened or closed it yourself, no other browser or device opens it again.
+
 ### Your view
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -73,32 +84,3 @@ When your board differs from the one everyone shares, a line under the toolbar s
 **On a phone** the line also ends with the number of matching cards ("24 of 61 cards") while a card filter is on, and its button reads **Clear**. If another message is newer, that message shows and this line opens from **1 more**.
 
 Differences that come from permissions, such as a board you cannot open, are not listed: they are not yours to change.
-
-### Text operators and wildcards
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
-Text and URL swimlane fields, and the built-in **Lane name** and **Contact email**, offer five operators in a lane filter:
-
-| Operator | Matches a lane when its value... |
-|---|---|
-| **is** / **is not** | equals the value you pick, exactly |
-| **contains** | has your text anywhere inside it. `*` and `?` are ordinary characters here |
-| **does not contain** | does not have your text inside it (the opposite of **contains**) |
-| **matches wildcard** | has a part that matches your pattern, where `*` stands for any run of characters (including none) and `?` for exactly one character |
-
-All of them ignore case and leading or trailing spaces. A **contains**, **does not contain**, or **matches wildcard** filter with a blank box is incomplete and is ignored.
-
-With **matches wildcard** the pattern may match any part of the value, just as **contains** does, so a `*` at either end is unnecessary: `ethan` and `*ethan*` behave the same. A lone `*` matches any lane that has a value. There is no "starts with" or "ends with" yet.
-
-| You type | Matches | Doesn't match |
-|---|---|---|
-| `e*ross` | Ethan Ross, Eve Gross | Ross Ethan |
-| `j?n` | Jan, Jon, Jan Smith | Jean, Jn |
-| `ethan` | Ethan Ross, Seth Ethan | Eth |
-| `a*c` | abc, xxabbcxx | cba |
-
-- **Email domains:** **Contact email** is matched on the whole stored address. Because a wildcard can match any part of it, `*@acme.com` also matches `pat@acme.com.example`; to narrow by domain, **contains** `@acme.com` is the simpler rule, with the same caveat.
-- **A literal `*` or `?`:** use **contains**, where they are plain characters.
-- **Lanes with no value** fail **matches wildcard** and **contains**, and pass **does not contain** (as they pass **is not**).
-- Wildcard patterns are never treated as regular expressions, so no other character has a special meaning.

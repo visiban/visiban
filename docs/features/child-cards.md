@@ -114,7 +114,7 @@ It is a preference, not a link, so setting, changing or clearing it never moves 
 [Plan child cards before the work starts](planned-children.md): add planned children and start them later.
 
 <a id="children-tab-parent-side"></a>
-[Follow children from the parent card](children-tab.md): see and manage one parent's children.
+[Follow children from the parent card](children-tab.md): add, link, move and unlink children.
 
 <a id="children-mode"></a>
 [See every parent's children on the board](children-mode.md): compare children across every parent on the board.

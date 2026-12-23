@@ -6,6 +6,8 @@ Choose whether cards match all or any filters, save the set, and share it in a l
 
 ## Saved filters
 
+Go deeper: [Save a filter once, reuse it in one click](saved-filters.md).
+
 Save the current filter combination under a name and restore it later in one click. Saved filters are stored server-side, so they persist across devices and browsers.
 
 **Saving a filter:**

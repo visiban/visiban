@@ -78,14 +78,8 @@ The **Lane filters** row closes the panel and opens the lane filter rules.
 - The panel and the filter bar edit the same filters, so a change in one shows in the other and in saved filters. Most also show in the page address, including (1.3+) **Sub-column** and **Track state** (see [Sub-columns and tracks](sub-columns.md#filtering-by-sub-column-and-track-state)).
 - While the filter bar is shown, a chevron at its right end (**Hide filter bar**) closes it and returns focus to **Filters**. Hidden filters keep applying, and the button keeps its count.
 
-<a id="advanced"></a>**Advanced.** Everything not up front sits under an **Advanced** heading at the end of the list (Enter or Space toggles it), in this order: **Match filters with: And / Or** (once two filters are active), **Priority**, **Parent** and **Parent lane**, your custom fields, **Entry requirements**, **Sub-column**, **Track state**, then **Lane filters**.
+<a id="advanced"></a>**Advanced.** Everything not up front sits under an **Advanced** heading at the end of the list (Enter or Space toggles it), in this order: **Match filters with: And / Or** (once two filters are active), **Priority**, **Parent** and **Parent lane**, your custom fields, **Entry requirements**, **Sub-column**, **Track state**, then **Lane filters**. See [when Advanced opens](filter-reference.md#when-advanced-opens).
 
-- **It opens by itself** whenever one of those filters is active, including **Matching any** and a filter from a saved preset or a shared link. Collapsed with a filter active, the heading reads "1 active" and a short summary under it names what is filtering ("Priority: High"). An active filter is also listed under **Active** when you open the panel.
-- **It is remembered on your account** (1.3+), so it follows you across browsers and devices. The choice is saved once per time you open the panel, when you close it with Advanced in a different state than it started; filters that open it on their own do not change it. In the public demo the choice is kept for the page only.
-- **Advanced can open by itself the first time you use one of its fields.** While you have not chosen (new accounts and accounts that never opened or closed Advanced), a board load re-checks: Advanced opens once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced.
-    - This is not limited to the day you upgrade; it can happen months later if you have never toggled Advanced.
-    - A board without one does not decide it for the rest; opening or closing Advanced yourself ends the check.
-    - The check happens once for your account, not once per browser: after Advanced opened by itself, or after you opened or closed it yourself, no other browser or device opens it again.
 - **Typing a field's name** in the panel search opens Advanced; press **Enter** on the matching field and the search clears, Advanced is open and that field's choices are open with focus on them.
 - The toolbar **Filters** badge and the filter bar count and chip Advanced filters like any other. Page-address parameters and saved filters are unchanged.
 
@@ -101,10 +95,10 @@ The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are describe
 
 <a id="filtering"></a>
 <a id="your-view"></a>
-<a id="text-operators-and-wildcards"></a>
 [Look up what each filter matches](filter-reference.md): see what each filter matches, work the filter bar, and reset your view.
 
 <a id="lane-filters"></a>
+<a id="text-operators-and-wildcards"></a>
 [Hide swimlanes with lane filters](lane-filters.md): show only the swimlanes that match your rules.
 
 <a id="url-serialized-filter-state"></a>

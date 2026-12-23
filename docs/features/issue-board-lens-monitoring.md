@@ -2,8 +2,6 @@
 
 The usage report and log lines show what the lens asks of GitHub and GitLab.
 
-**Why it matters:** you can see how close the instance is to a provider limit.
-
 <a id="issue-board-lens-usage"></a>
 
 ## Monitoring outbound API usage

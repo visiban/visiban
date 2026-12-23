@@ -1,8 +1,8 @@
-# Read two dimensions as a matrix
+# Read dimension fields as a matrix
 
-The dimension matrix lays cards out by two dimension fields at once.
+The dimension matrix shows one row per card and one column per dimension field.
 
-**Why it matters:** you can compare lanes across a second axis without changing the board.
+**Why it matters:** you can see which dimensions are open, stuck or unassigned across cards.
 
 ## Dimension matrix
 

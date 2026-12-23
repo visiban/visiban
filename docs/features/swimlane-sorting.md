@@ -1,6 +1,6 @@
 # Sort your swimlanes
 
-Sort lanes for yourself from the column headers or the Lanes menu, without changing the board for anyone else.
+Sort lanes for yourself from the Lanes menu, without changing the board for anyone else.
 
 **Why it matters:** the lanes that need you can sit at the top.
 
@@ -50,6 +50,20 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
     - *(1.3+)* Pressing a lane's reorder handle while a sort is on opens "Lanes are sorted by Priority, so they can't be dragged. To move Partner API:" with **Pin to the top** and **Turn off the sort and reorder** ("Turning off the sort shows the board order. Dragging there changes it for everyone.").
     - Nothing changes for anyone until you choose.
     - <kbd>P</kbd> on a focused handle pins or unpins the lane.
+
+- **Keep sorted as things change** *(1.3+, in the Lane order popover, on by default)*. With a sort on, other people's changes (cards added or moved, field values edited, a new board order) can change where lanes belong.
+    - Lanes never move under you: a change from someone else is held while you are dragging, typing, have a card or a menu open, or moved the pointer or pressed a key in the last 2 seconds.
+    - The values on the lane band update at once; only the positions wait, and the lane that changed is tagged **Changed** with "Partner API changed. Lanes will re-sort when you pause." and **Re-sort now**.
+    - When you pause, lanes glide to their new places in 200 ms (no motion with reduced motion), and the lane under your pointer or focus stays put on screen.
+        - "Lanes re-sorted: Partner API moved up 2." (or "3 lanes moved.") is announced once per batch, and each moved lane carries a **Moved up 3** tag and an outline for 6 seconds.
+        - The message waits while you hover or focus it, and **Dismiss** clears it.
+        - Your own changes apply at once.
+    - Turn the toggle off to freeze the order: the control shows the time ("Sorted by Card count ↓ · 10:42 AM"), lanes that would move are tagged **Would move up 2**, and "1 lane has changed since 10:42 AM." offers **Sort again**.
+    - When a teammate changes the board order while your sort is on, your sort stays: "Dana Okafor changed the board order. Your sort is still on." with **Reset to board order** and **Dismiss**.
+        - With no sort on, the new board order arrives under the same hold and glide, with "Dana Okafor changed the board order: 2 lanes moved."
+        - When the change does not name its author (a lane dragged by hand), the message reads "The board order was changed."
+
+The filter strip's lane filter trigger is named **Lane filters**, so it is never confused with this control.
 
 ## The Lanes menu
 

@@ -11,7 +11,7 @@ A card on a parent board has a **Children** tab between **Card** and **Comments 
 - **Summary:** "2 of 5 done", the number blocked, "Work moved 1d ago" (the newest move among the children), and a bar split into done, doing, blocked, to do and planned.
     - Planned is a dashed segment, counted "N planned" beside the summary and read "N planned for later columns" by screen readers. A child planned for a later parent column counts as planned, not to do, exactly as in the card footer; blocked and done beat planned, which beats to do.
     - A child in a done column counts as done unless it is blocked; a blocked child is one with a manual block or an open blocking relation.
-- **Add child** and **Link existing** (member on both boards). Add child opens the dialog above.
+- **Add child** and **Link existing** (member on both boards). Add child opens the [Add child dialog](child-cards.md#default-child-board-and-add-child).
     - Link existing searches the child board's cards; a card already a child of another parent is listed but disabled, naming that parent only when you can open its board.
     - With no children and no default child board, it offers the boards Add child would plus those whose first column doesn't allow new cards, since linking creates nothing. Boards with no columns or no swimlanes are not offered.
     - Both lists stop at 100 boards; when cut, a line reads "This list may be incomplete. Boards you can link from may be missing."

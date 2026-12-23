@@ -31,7 +31,7 @@ On a board with many swimlanes (one per account, say), **Lane filters** in the f
     - **Number** and **Date** fields: **between** two values. Leave either end as **Any** for "or more" / "up to" (numbers) or "on or after" / "on or before" (dates). Both ends are inclusive.
     - **Text** and **URL** fields: **is** or **is not** one of the values your lanes already carry for that field (listed alphabetically), or one of three operators that take text you type (up to 500 characters): **contains**, **does not contain**, and **matches wildcard**.
         - Examples: *AE is Ethan Ross*, *AE contains ross*, or *AE matches wildcard Ethan\**.
-        - Matching ignores case and leading or trailing spaces. See [Text operators and wildcards](filter-reference.md#text-operators-and-wildcards).
+        - Matching ignores case and leading or trailing spaces. See [Text operators and wildcards](#text-operators-and-wildcards).
         - A value no lane carries any more (from a saved filter or a shared link) stays in the list, marked "(no lane has this)", until you change it.
         - An empty text box is an incomplete filter.
 3. Add more filters, or **+ Add group** to bracket several together. Between every two filters or groups, an **And / Or** toggle sets how they combine. **And** binds tighter than **Or**, the way it does in arithmetic, and groups go one level deep.
@@ -58,3 +58,32 @@ Rules apply as soon as they are complete; **Done** just closes the builder. A fi
 - **When a lane stops matching** because its values changed while you were working in it (you edited it, your keyboard focus was in it, or its card is open in the detail panel), it hides at once and a notice says so, with **Edit lane filters** and a dismiss button. A lane a teammate changes elsewhere hides without a notice; the status count still updates.
 
 Lane filters are saved with the rest of the filter state in your browser, in the URL (`f_lanes`), and in [saved filters](saved-filters.md).
+
+### Text operators and wildcards
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Text and URL swimlane fields, and the built-in **Lane name** and **Contact email**, offer five operators in a lane filter:
+
+| Operator | Matches a lane when its value... |
+|---|---|
+| **is** / **is not** | equals the value you pick, exactly |
+| **contains** | has your text anywhere inside it. `*` and `?` are ordinary characters here |
+| **does not contain** | does not have your text inside it (the opposite of **contains**) |
+| **matches wildcard** | has a part that matches your pattern, where `*` stands for any run of characters (including none) and `?` for exactly one character |
+
+All of them ignore case and leading or trailing spaces. A **contains**, **does not contain**, or **matches wildcard** filter with a blank box is incomplete and is ignored.
+
+With **matches wildcard** the pattern may match any part of the value, just as **contains** does, so a `*` at either end is unnecessary: `ethan` and `*ethan*` behave the same. A lone `*` matches any lane that has a value. There is no "starts with" or "ends with" yet.
+
+| You type | Matches | Doesn't match |
+|---|---|---|
+| `e*ross` | Ethan Ross, Eve Gross | Ross Ethan |
+| `j?n` | Jan, Jon, Jan Smith | Jean, Jn |
+| `ethan` | Ethan Ross, Seth Ethan | Eth |
+| `a*c` | abc, xxabbcxx | cba |
+
+- **Email domains:** **Contact email** is matched on the whole stored address. Because a wildcard can match any part of it, `*@acme.com` also matches `pat@acme.com.example`; to narrow by domain, **contains** `@acme.com` is the simpler rule, with the same caveat.
+- **A literal `*` or `?`:** use **contains**, where they are plain characters.
+- **Lanes with no value** fail **matches wildcard** and **contains**, and pass **does not contain** (as they pass **is not**).
+- Wildcard patterns are never treated as regular expressions, so no other character has a special meaning.

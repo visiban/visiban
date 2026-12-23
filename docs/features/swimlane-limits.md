@@ -2,7 +2,7 @@
 
 Cap the work in a lane, give it a default team, and total a number field on its band.
 
-**Why it matters:** each lane carries its own limit and owners.
+**Why it matters:** each lane carries its own limit and team.
 
 ## Swimlane limits
 
