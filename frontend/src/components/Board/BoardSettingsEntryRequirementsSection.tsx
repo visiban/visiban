@@ -421,6 +421,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                   ) : (
                     <SelectDropdown
                       phoneSheet
+                      size="xs"
                       ariaLabel={`Condition ${n} operator`}
                       value={r.operator}
                       disabled={ops.length === 0}

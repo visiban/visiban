@@ -60,7 +60,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   const subgroupInputRef = useRef<HTMLInputElement>(null);
 
   const handleCreate = async () => {
-    if (!name.trim() || description.length > DESCRIPTION_MAX) return;
+    if (!name.trim() || saving || description.length > DESCRIPTION_MAX) return;
     setSaving(true);
     setError(null);
     setNameInvalid(false);
@@ -141,7 +141,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
         noPadding
         panelClassName={PANEL_CAP}
       >
-        <div className="flex flex-col gap-3 px-6 relative min-h-0 overflow-y-auto max-sm:px-4">
+        <div className="flex flex-col gap-3 px-6 pb-4 relative min-h-0 overflow-y-auto max-sm:px-4">
           {breadcrumbParts.length > 1 && (
             <nav aria-label="Group breadcrumb" className="flex flex-wrap items-center">
               {breadcrumbParts.map((part, i) => (
@@ -176,7 +176,8 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
                 }}
                 placeholder="Subgroup name"
                 readOnly={subgroupSaving}
-                className="flex-1 min-w-0 bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted transition read-only:opacity-40"
+                aria-disabled={subgroupSaving || undefined}
+                className="flex-1 min-w-0 bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted transition read-only:text-fg-muted"
               />
               <button
                 onClick={handleAddSubgroup}
@@ -187,7 +188,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
               </button>
             </div>
           </div>
-          <p id="create-subgroup-error" role="alert" className="text-xs h-4">
+          <p id="create-subgroup-error" role="alert" className="text-xs min-h-4 break-words">
             {subgroupError && <span className="text-danger">{subgroupError}</span>}
           </p>
           {createdSubgroups.length > 0 && (
@@ -204,7 +205,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             </div>
           )}
         </div>
-        <div className="flex items-center justify-end gap-3 px-6 pt-5 pb-6 max-sm:px-4 max-sm:pt-3 max-sm:border-t max-sm:border-line">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 max-sm:px-4 border-t border-line">
           <button
             onClick={onClose}
             className="text-sm font-medium bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"

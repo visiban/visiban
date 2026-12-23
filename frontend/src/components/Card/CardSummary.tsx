@@ -825,7 +825,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               />
             </div>
             {/* #3211: the chosen column's rules (`columnRulesLine`), the select's description. A line under the
-                select rather than in the option text: iOS and Android pickers clip long options, and the
+                select rather than in the option text: the
                 rules matter for the column being chosen, which is the selected one. Wraps, never truncates. */}
             <p id={`${refusalId}-rules`} data-testid="summary-move-rules" className="-mt-1 text-xs text-fg-tertiary break-words">{moveRules.get(targetColumn)}</p>
             <div className="text-sm font-medium text-fg-secondary">
