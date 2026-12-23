@@ -80,7 +80,8 @@ class DeactivateOwnerTransferBroadcastTests(TestCase):
         with patch("boards.broadcast.broadcast_board_event") as board_send, \
              patch("groups.broadcast.broadcast_group_event") as group_send, \
              self.captureOnCommitCallbacks(execute=False):
-            self._deactivate(self._transfers())
+            resp = self._deactivate(self._transfers())
+            self.assertEqual(resp.status_code, 200)
         board_send.assert_not_called()
         group_send.assert_not_called()
 

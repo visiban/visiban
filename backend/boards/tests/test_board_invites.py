@@ -294,7 +294,8 @@ class BoardInviteSendTests(_BoardFixture, TestCase):
     def test_created_and_revoked_events_broadcast_on_commit(self):
         with mock.patch("boards.broadcast.broadcast_board_event") as bcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self._send()
+                resp = self._send()
+                self.assertEqual(resp.status_code, 202)
         link = BoardInviteLink.objects.get(board=self.board)
         bcast.assert_called_once()
         self.assertEqual(bcast.call_args.args[:3], (self.board.pk, board_broadcast.EVT_INVITE_LINK_CREATED, {"id": link.pk}))
@@ -303,7 +304,8 @@ class BoardInviteSendTests(_BoardFixture, TestCase):
                 mock.patch("django.core.mail.backends.locmem.EmailBackend.send_messages",
                            side_effect=ConnectionRefusedError()):
             with self.captureOnCommitCallbacks(execute=True):
-                self._send()
+                resp = self._send()
+                self.assertEqual(resp.status_code, 502)
         events = [c.args[1] for c in bcast.call_args_list]
         self.assertEqual(events, [board_broadcast.EVT_INVITE_LINK_CREATED, board_broadcast.EVT_INVITE_LINK_REVOKED])
 
@@ -1080,7 +1082,8 @@ class BoardShareableLinkCreateTests(_BoardFixture, TestCase):
     def test_refused_create_broadcasts_nothing(self):
         with mock.patch("boards.broadcast.broadcast_board_event") as bcast:
             with self.captureOnCommitCallbacks(execute=True):
-                self._create(expiry_days=2)
+                resp = self._create(expiry_days=2)
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, resp.content)
         bcast.assert_not_called()
 
     def test_can_register_on_link_follows_mode(self):

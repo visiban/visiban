@@ -206,11 +206,13 @@ class ReferencePermissionTests(_Base):
                 self.assertEqual(client.get(self.url).status_code, 200)
             return len(ctx.captured_queries)
 
-        self.add()
+        res = self.add()
+        self.assertEqual(res.status_code, 201)
         count()  # warm per-process caches
         one = count()
         for user in (self.owner, self.collab2, self.collab):
-            self.add(user=user)
+            res = self.add(user=user)
+            self.assertEqual(res.status_code, 201)
         self.assertEqual(count(), one)
 
 

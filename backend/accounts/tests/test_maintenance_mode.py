@@ -430,7 +430,7 @@ class ExemptPathTests(MaintenanceModeBaseTest):
     def test_no_slash_login_is_reachable_during_maintenance(self):
         _set_maintenance(True)
         r = self.client.post("/api/v1/auth/login", {"username": "nobody", "password": "x"}, format="json")
-        self.assertNotEqual(r.status_code, 503)
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_admin_prefix_trailing_slash_is_not_satisfied_by_a_lookalike_path(self):
         """Guards the exact regression the trailing-slash comment in middleware.py calls out.
@@ -446,7 +446,7 @@ class ExemptPathTests(MaintenanceModeBaseTest):
         _set_maintenance(True)
         self.client.force_authenticate(self.member)
         r = self.client.post("/api/v1/auth/logout/")
-        self.assertNotEqual(r.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
 
 
 class AllauthPathTests(MaintenanceModeBaseTest):
@@ -476,7 +476,7 @@ class AllauthPathTests(MaintenanceModeBaseTest):
                 )
 
     def test_signup_creates_no_user(self):
-        self.client.post(
+        res = self.client.post(
             "/accounts/signup/",
             {
                 "username": "sneaky",
@@ -485,6 +485,7 @@ class AllauthPathTests(MaintenanceModeBaseTest):
                 "password2": PASSWORD,
             },
         )
+        self.assertEqual(res.status_code, 503)
         self.assertFalse(User.objects.filter(username="sneaky").exists())
 
     def test_sso_login_paths_stay_exempt(self):

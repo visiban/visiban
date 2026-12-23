@@ -474,9 +474,9 @@ export function Field({ label, hint, labelAccessory, id, hintTone, error, inputR
         aria-describedby={describedBy}
         aria-invalid={hasError ? true : input["aria-invalid"]}
       />
-      {hasError ? (
-        <p id={errorId} className="mt-1 text-xs text-danger">{error}</p>
-      ) : (
+      {/* Mounted while empty so a message that arrives later is read (#2232). */}
+      <p id={errorId} role="alert" className={hasError ? "mt-1 text-xs text-danger" : "sr-only"}>{hasError ? error : null}</p>
+      {!hasError && (
         hint && <p id={hintId} className={`mt-1 text-xs ${hintTone === "danger" ? "text-danger" : "text-fg-tertiary"}`}>{hint}</p>
       )}
     </div>

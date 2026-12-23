@@ -366,14 +366,14 @@ With no board default (the default for existing and new boards) and no link, the
 
 ## Views
 
-The toolbar provides four views for the same board data:
+The tab row provides these views of the same board data:
 
 | View | Description |
 |---|---|
 | **Board** | Default kanban grid with drag-and-drop |
 | **Summary** | Table of swimlanes with card counts, stage distribution, and cards finished in the last 7 and 30 days |
 | **Analytics** | Heatmap of average dwell time per stage, outlier detection, stalled card list, CSV export |
-| **History** | Chronological log of all card movements across the board, filterable by swimlane, column, assignee, and date range |
+| **Lens** | Issues from the connected repository; shown only on a board with an [issue lens](issue-board-lens.md) |
 
 See [Analytics](analytics.md) for details on the Summary and Analytics views.
 
@@ -384,6 +384,8 @@ The active view is kept in the page address (`?view=`), so you can bookmark and 
 **Full history** shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page. Open it with the **Full history** button at the bottom of the **Activity** drawer, the **Full history** item in the board header's **Board actions ⋮** menu, or <kbd>H</kbd>. Its address is still `/boards/<id>?view=history`, so older bookmarks and links keep working. While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> History is not a tab of its own; before 1.3 it was.
 
 When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
+
+When a movement export backend is installed (enterprise), the filter row has **Export CSV**. It downloads every movement matching the current filters, not only the page on screen, and follows the board's export role and rate limit. By default the file leaves out the rows of permanently deleted cards, although the table still shows them; an export backend has to opt in to include them. If the export is refused, the reason shows under the button. Without a backend there is no button.
 
 #### Filters
 
@@ -409,6 +411,7 @@ The table is keyboard-friendly:
 - The rows form a single <kbd>Tab</kbd> stop. Once focus is on the table (or nothing is focused), <kbd>↑</kbd> / <kbd>↓</kbd> move between rows, and <kbd>Enter</kbd> opens the detail panel for the focused row.
 - Arrow keys leave the filter controls and the panel's buttons alone, and <kbd>Enter</kbd> only opens a row while that row has focus.
 - <kbd>Esc</kbd> closes an open filter menu first, then the detail panel (focus returns to its row), and only then leaves the History view for the board.
+- <span class="vb-version" title="Changed in 1.3">1.3+</span> On a screen narrower than 640 pixels the movement detail covers the whole screen instead of sitting beside the table. **Close panel** or <kbd>Esc</kbd> takes you back to the list.
 
 #### Archive and restore events
 

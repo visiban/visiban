@@ -32,9 +32,9 @@ Each user can enable or disable individual notification triggers in **Settings �
 | Trigger | In-app default | Email available | Email default |
 |---|---|---|---|
 | Card assigned to me | On | Yes | Off |
-| I am @mentioned | On | Yes | Off |
+| Someone @mentions me | On | Yes | Off |
 | Due date approaching | Off | Yes | Off |
-| Card moved | Off | Yes | Off |
+| Card I'm watching is moved | Off | Yes | Off |
 | Comment on a watched card | Off | Yes | Off |
 | Card has gone stale | Off | No | — |
 | Board invites | On | No | — |

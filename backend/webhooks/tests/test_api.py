@@ -409,6 +409,48 @@ class UpdateTests(WebhookApiBase):
 
 
 @ENABLED
+class UrlChangeFailureStateTests(WebhookApiBase):
+    """A new URL starts with a clean failure state (#3351)."""
+
+    def failing(self, **fields):
+        return make_subscription(
+            self.board,
+            self.admin,
+            consecutive_failures=19,
+            failing_since=timezone.now() - timedelta(hours=23),
+            next_attempt_at=timezone.now() + timedelta(hours=1),
+            last_error_code="http_error",
+            **fields,
+        )
+
+    def patch_sub(self, sub, body):
+        with resolving():
+            r = self.client.patch(_url(self.board.pk, f"{sub.pk}/"), body, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        sub.refresh_from_db()
+        return (sub.consecutive_failures, sub.failing_since, sub.next_attempt_at, sub.last_error_code)
+
+    def test_new_url_resets_the_failure_state(self):
+        sub = self.failing()
+        self.assertEqual(self.patch_sub(sub, {"url": "https://new.example.com/h"}), (0, None, None, ""))
+
+    def test_resending_the_same_url_resets_too(self):
+        sub = self.failing()
+        self.assertEqual(self.patch_sub(sub, {"url": sub.get_url()}), (0, None, None, ""))
+
+    def test_url_change_does_not_turn_a_disabled_webhook_on(self):
+        sub = self.failing(enabled=False, disabled_reason="failures")
+        self.patch_sub(sub, {"url": "https://new.example.com/h"})
+        self.assertEqual((sub.enabled, sub.disabled_reason), (False, "failures"))
+
+    def test_patch_without_url_keeps_the_failure_state(self):
+        sub = self.failing()
+        state = self.patch_sub(sub, {"name": "Renamed"})
+        self.assertEqual((state[0], state[3]), (19, "http_error"))
+        self.assertIsNotNone(state[2])
+
+
+@ENABLED
 class RotateReenableTestActionTests(WebhookApiBase):
     def test_rotate_returns_new_secret_once_and_invalidates_old(self):
         sub = make_subscription(self.board, self.admin, secret="whsec_old")

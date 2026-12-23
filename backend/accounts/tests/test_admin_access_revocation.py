@@ -76,7 +76,8 @@ class DjangoAdminRevocationTests(TestCase):
         self.assertEqual(api.get("/api/v1/auth/user/").status_code, 401)
 
     def test_unrelated_user_untouched(self):
-        self._post(self.target, is_active="")
+        res = self._post(self.target, is_active="")
+        self.assertEqual(res.status_code, 302)
         self.assertEqual(self.other.personal_access_tokens.count(), 1)
         self.assertTrue(
             InviteLink.objects.filter(created_by=self.other, revoked_at__isnull=True).exists()

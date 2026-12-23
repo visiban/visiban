@@ -9,7 +9,7 @@ import django_filters
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, F, Prefetch, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from rest_framework.generics import get_object_or_404
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -1567,19 +1567,29 @@ class CardViewSet(viewsets.ModelViewSet):
         (write operations) are restricted to member+.
         """
         board = self._board()
-        qs = _card_queryset(Card.objects.filter(board=board, archived_at__isnull=False)).order_by("-archived_at")
+        archived = Card.objects.filter(board=board, archived_at__isnull=False)
         offset = parse_offset(request)
+        # Page over bare ids, then hydrate only those (#3356): _card_queryset's
+        # per-card subqueries would otherwise run for every row OFFSET skips.
+        # The order is card_board_archived_idx's, with id breaking ties between
+        # cards archived at the same instant so pages never repeat or drop one.
+        #
         # No window count on the page query (#2239, as #1961 did for the
         # movements history): it read the board's whole archived history to
         # serve 50 rows. A short page carries the total; a full one runs a
-        # bare COUNT(*) on the archived_at index.
-        page_qs, total = fetch_page_and_total(qs, offset, self._ARCHIVED_PAGE_SIZE)
+        # bare COUNT(*).
+        page_ids, total = fetch_page_and_total(
+            archived.order_by("-archived_at", "-id").values_list("pk", flat=True), offset, self._ARCHIVED_PAGE_SIZE,
+        )
         # Pre-compute shared context values so CardSerializer does not call
         # _get_effective_member_ids() once per card instance (O(n) queries).
         member_ids = _get_effective_member_ids(board)
         assignable_ids = _get_assignable_member_ids(board)
         board_labels_qs = Label.objects.filter(board=board)
-        page = list(page_qs)
+        # Still filtered to archived cards of this board: one restored between
+        # the two reads is left out rather than listed as archived.
+        by_id = {c.pk: c for c in _card_queryset(archived.filter(pk__in=page_ids))} if page_ids else {}
+        page = [by_id[pk] for pk in page_ids if pk in by_id]
         serializer = CardSerializer(page, many=True, context=_with_parents({
             "request": request,
             "board": board,
@@ -2146,13 +2156,12 @@ class CardViewSet(viewsets.ModelViewSet):
                 if group in self._TIMELINE_ACTIVITY_GROUPS:
                     activity_event_types.extend(self._TIMELINE_ACTIVITY_GROUPS[group])
 
-        # --- Build raw entry lists ---
-        # Use unsliced querysets for accurate total counts, then cap each at
-        # offset+limit rows before iterating. Both querysets are ordered newest-
-        # first, so the top (offset+limit) rows from each source are guaranteed
-        # to contain every row that could appear on the requested page.
-        raw_entries: list[dict] = []
-
+        # --- Find the page ---
+        # Each source is ordered newest-first, so its top (offset+limit) rows
+        # are guaranteed to contain every row that could appear on the requested
+        # page. Only their (timestamp, id) keys are read and merged; the rows
+        # themselves are loaded for the page alone (#3359), so a deep page does
+        # not load every full row before it.
         fetch_cap = offset + limit
 
         # Each source is read plain from row 0 to fetch_cap; a short read is
@@ -2160,44 +2169,67 @@ class CardViewSet(viewsets.ModelViewSet):
         # (#2239). The Window(Count) these replaced read the card's whole
         # history on every page (#798's round-trip saving cost more than it saved).
         if include_moves:
-            movements_qs = (
+            move_keys, move_count = fetch_page_and_total(
                 CardMovement.objects.filter(card=card)
-                .select_related("moved_by")
                 # Tie-broken (#2400): each page re-reads rows 0..fetch_cap, so
                 # same-instant rows must come back in the same order every time.
                 .order_by("-moved_at", "-id")
+                .values_list("moved_at", "id"),
+                0, fetch_cap,
             )
-            capped_movements, move_count = fetch_page_and_total(movements_qs, 0, fetch_cap)
         else:
             move_count = 0
-            capped_movements = []
+            move_keys = []
 
         if activity_event_types:
-            activities_qs = (
+            activity_keys, activity_count = fetch_page_and_total(
                 CardActivity.objects.filter(card=card, event_type__in=activity_event_types)
-                # assigned_by (#2594) is joined, not fetched per row.
-                .select_related("actor", "assigned_by")
                 .order_by("-created_at", "-id")
+                .values_list("created_at", "id"),
+                0, fetch_cap,
             )
-            capped_activities, activity_count = fetch_page_and_total(activities_qs, 0, fetch_cap)
         else:
             activity_count = 0
-            capped_activities = []
+            activity_keys = []
 
         if include_gates:
-            gates_qs = (
+            gate_keys, gate_count = fetch_page_and_total(
                 CardGateTransition.objects.filter(card=card, movement__isnull=True)
-                .select_related("actor")
                 .order_by("-created_at", "-id")
+                .values_list("created_at", "id"),
+                0, fetch_cap,
             )
-            capped_gates, gate_count = fetch_page_and_total(gates_qs, 0, fetch_cap)
         else:
             gate_count = 0
-            capped_gates = []
+            gate_keys = []
 
         total_count = move_count + activity_count + gate_count
 
-        for m in capped_movements:
+        # Merged newest-first. The sort is stable, so entries of one instant stay
+        # in this source order (move, gate, activity) and then newest id first.
+        keys = [
+            (ts, kind, pk)
+            for kind, source in (("move", move_keys), ("gate", gate_keys), ("activity", activity_keys))
+            for ts, pk in source
+        ]
+        keys.sort(key=lambda k: k[0], reverse=True)
+        page_rank = {(kind, pk): rank for rank, (_, kind, pk) in enumerate(keys[offset: offset + limit])}
+
+        def _page_rows(kind, queryset):
+            ids = [pk for k, pk in page_rank if k == kind]
+            return list(queryset.filter(pk__in=ids)) if ids else []
+
+        page_movements = _page_rows("move", CardMovement.objects.filter(card=card).select_related("moved_by"))
+        page_gates = _page_rows("gate", CardGateTransition.objects.filter(card=card).select_related("actor"))
+        # assigned_by (#2594) is joined, not fetched per row.
+        page_activities = _page_rows(
+            "activity", CardActivity.objects.filter(card=card).select_related("actor", "assigned_by"),
+        )
+
+        # --- Build the page's entries ---
+        raw_entries: list[dict] = []
+
+        for m in page_movements:
             actor_obj = m.moved_by
             raw_entries.append({
                 "id": m.id,
@@ -2233,8 +2265,8 @@ class CardViewSet(viewsets.ModelViewSet):
         # Gate entries (#2365): ``data`` is the CardGateTransition REST shape
         # (security invariant Rule 10), serialized in one pass over rows whose
         # actor was select_related, so the page adds no per-row query.
-        gate_data = CardGateTransitionSerializer(capped_gates, many=True).data if capped_gates else []
-        for g, g_data in zip(capped_gates, gate_data):
+        gate_data = CardGateTransitionSerializer(page_gates, many=True).data if page_gates else []
+        for g, g_data in zip(page_gates, gate_data):
             raw_entries.append({
                 "id": g.id,
                 "kind": "gate",
@@ -2251,7 +2283,7 @@ class CardViewSet(viewsets.ModelViewSet):
         # before the activity's time. One query over this card's closed
         # blocks, only when the page has an unblocked entry.
         block_spans = []
-        if any(a.event_type == CardActivity.EventType.UNBLOCKED for a in capped_activities):
+        if any(a.event_type == CardActivity.EventType.UNBLOCKED for a in page_activities):
             block_spans = list(
                 card.blocks.filter(unblocked_at__isnull=False)
                 .order_by("unblocked_at")
@@ -2268,7 +2300,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 return None
             return max(0, int((match[1] - match[0]).total_seconds()))
 
-        for a in capped_activities:
+        for a in page_activities:
             actor_obj = a.actor
             data = {
                 "event_type": a.event_type,
@@ -2307,11 +2339,8 @@ class CardViewSet(viewsets.ModelViewSet):
                 "data": data,
             })
 
-        # --- Sort merged list newest-first ---
-        raw_entries.sort(key=lambda e: e["ts"], reverse=True)
-
-        # --- Slice for pagination ---
-        page = raw_entries[offset: offset + limit]
+        # --- Back into the merged order ---
+        page = sorted(raw_entries, key=lambda e: page_rank[e["kind"], e["id"]])
 
         # --- Build next/previous URLs ---
         base_url = request.build_absolute_uri(request.path)
@@ -3163,21 +3192,11 @@ class CardViewSet(viewsets.ModelViewSet):
     def checklist(self, request, board_pk=None, pk=None):
         """List checklist items on a card or add a new one."""
         board, role = self._board_and_role()
-        # select_related("created_by") inside the prefetch avoids an N+1: the
-        # GET path serializes each item with CardChecklistSerializer, whose
-        # ``created_by`` is a nested user serializer (#995 follow-up).
-        card = get_object_or_404(
-            Card.objects.prefetch_related(
-                Prefetch(
-                    "checklist_items",
-                    queryset=CardChecklist.objects.select_related("created_by", "assignee"),
-                )
-            ),
-            pk=pk,
-            board=board,
-        )
+        card = get_object_or_404(Card, pk=pk, board=board)
         if request.method == "GET":
-            items = card.checklist_items.all()
+            # select_related avoids an N+1: CardChecklistSerializer nests a
+            # user serializer for ``created_by`` (#995 follow-up).
+            items = card.checklist_items.select_related("created_by", "assignee")
             return Response(CardChecklistSerializer(items, many=True).data)
         # Allow-list: collaborator, member, admin, and site_admin may add
         # checklist items; only viewers are blocked. Using an allow-list rather
@@ -3190,16 +3209,11 @@ class CardViewSet(viewsets.ModelViewSet):
         # (#445, IDOR); without it the serializer rejects every assignee id.
         serializer = CardChecklistSerializer(data=request.data, context={"board": board})
         serializer.is_valid(raise_exception=True)
-        # Read from the prefetch cache populated by the get_object_or_404
-        # call above (#995).  ``.count()`` always issues a fresh COUNT(*)
-        # and would defeat the prefetch that was the entire point of the fetch.
-        position = len(card.checklist_items.all())
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
             # An archived card takes no new checklist item (#1957).
             card_services.lock_card_for_annotation_write(card.pk)
-            # Counted under the card lock, before the insert (#2376); not the
-            # prefetched ``position`` above, which was read before the lock.
+            # Counted under the card lock, before the insert (#2376).
             refused = _per_card_cap_error(
                 CardChecklist.objects.filter(card_id=card.pk), "CHECKLIST_MAX_ITEMS_PER_CARD",
                 CHECKLIST_QUOTA_EXCEEDED,
@@ -3207,6 +3221,11 @@ class CardViewSet(viewsets.ModelViewSet):
             )
             if refused is not None:
                 return refused
+            # Highest position + 1, read under the card lock (#3418). A count
+            # repeats a position once an earlier item was deleted, and a read
+            # before the lock gives two concurrent adds the same one.
+            highest = CardChecklist.objects.filter(card_id=card.pk).aggregate(m=Max("position"))["m"]
+            position = 0 if highest is None else highest + 1
             item = serializer.save(card=card, position=position, created_by=request.user)
             CardActivity.objects.create(
                 card=card, event_type=CardActivity.EventType.CHECKLIST_ITEM_ADDED,
@@ -3376,7 +3395,7 @@ class CardViewSet(viewsets.ModelViewSet):
             # nests a user serializer per item (#995 follow-up), same as the GET
             # path above in the `checklist` action.
             items_data = CardChecklistSerializer(
-                card.checklist_items.select_related("created_by", "assignee").order_by("position"), many=True
+                card.checklist_items.select_related("created_by", "assignee").order_by("position", "id"), many=True
             ).data
             card_data = self._refetch_card_data(card)
             board_id = board.id

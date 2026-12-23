@@ -385,10 +385,11 @@ class BoardMembersTests(TestCase):
     def test_board_invite_notification_not_created_on_role_update(self, _):
         # Pre-existing membership — should not re-notify on role change.
         BoardMembership.objects.create(board=self.board, user=self.target, role=BoardMembership.Role.VIEWER)
-        self.client.post(
+        res = self.client.post(
             f"/api/v1/boards/{self.board.id}/members/",
             {"user_id": self.target.id, "role": "member"},
         )
+        self.assertEqual(res.status_code, 200, res.content)
         self.assertFalse(
             Notification.objects.filter(
                 recipient=self.target,
@@ -400,10 +401,11 @@ class BoardMembersTests(TestCase):
     def test_board_invite_notification_suppressed_when_opted_out(self, _):
         self.target.notif_board_invite = False
         self.target.save()
-        self.client.post(
+        res = self.client.post(
             f"/api/v1/boards/{self.board.id}/members/",
             {"user_id": self.target.id, "role": "member"},
         )
+        self.assertEqual(res.status_code, 201, res.content)
         self.assertFalse(
             Notification.objects.filter(
                 recipient=self.target,

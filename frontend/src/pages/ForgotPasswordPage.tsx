@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { errorFieldProps } from "../utils/fieldError";
 import { useNavigate } from "react-router-dom";
 import { requestPasswordReset } from "../api/auth";
 import { Button, CenteredHeader, CenteredLayout, Field, StatusCard, buttonClasses } from "../components/Page";
@@ -56,9 +57,9 @@ export default function ForgotPasswordPage() {
               required
               autoFocus
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value)} {...errorFieldProps(error, "password-form-error")}
             />
-            {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+            <p id="password-form-error" className={error ? "text-xs text-danger" : "sr-only"} role="alert">{error}</p>
             <button type="submit" disabled={submitting} className={buttonClasses("primary", { size: "lg", fullWidth: true })}>
               {submitting ? "Sending…" : "Send reset link"}
             </button>

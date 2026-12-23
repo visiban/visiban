@@ -187,11 +187,12 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
         Moving <span className="font-medium text-fg">"{board.name}"</span> to:
       </p>
 
+      <p role="alert" className={!loading && loadError ? "text-sm text-danger py-4 text-center" : "sr-only"}>
+        {!loading && loadError ? "Could not load groups. Please try again." : null}
+      </p>
       {loading ? (
         <p className="text-sm text-fg-muted py-4 text-center">Loading groups…</p>
-      ) : loadError ? (
-        <p className="text-sm text-danger py-4 text-center">Could not load groups. Please try again.</p>
-      ) : (
+      ) : loadError ? null : (
         <div ref={groupRef} role="radiogroup" aria-label="Destination group" onKeyDown={handleGroupKeyDown} className="flex flex-col max-h-72 relative overflow-y-auto -mx-2 px-2">
           <PickerRow
             label="Personal (no group)"

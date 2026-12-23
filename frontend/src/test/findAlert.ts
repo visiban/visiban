@@ -8,10 +8,15 @@ import { expect } from "vitest";
  */
 export const findAlert = (text: string | RegExp) => screen.findByText(text, { selector: '[role="alert"]' });
 
+/** The alerts that say something; an empty mounted slot is not one. */
+export const filledAlerts = () => screen.queryAllByRole("alert").filter((el) => /\S/.test(el.textContent ?? ""));
+
+/** The one alert on screen that says anything. */
+export const filledAlert = () => {
+  const filled = filledAlerts();
+  expect(filled).toHaveLength(1);
+  return filled[0];
+};
+
 /** The one alert on screen, once it says anything: for a test that reads the text afterwards. */
-export const findFilledAlert = () =>
-  waitFor(() => {
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent(/\S/);
-    return alert;
-  });
+export const findFilledAlert = () => waitFor(filledAlert);

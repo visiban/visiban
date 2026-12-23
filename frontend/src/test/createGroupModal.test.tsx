@@ -401,4 +401,23 @@ describe('CreateGroupModal', () => {
     render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
     expect(screen.getByRole('button', { name: /create/i })).toBeInTheDocument()
   })
+
+  // #3454: below 640px the dialog is the shared bottom sheet, in both steps. The placement classes
+  // are max-sm only, so jsdom asserts the marker and classes; the geometry is in Playwright.
+  it('is a phone bottom sheet whose body scrolls between a header and footer', () => {
+    render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-placement', 'bottom')
+    const body = screen.getByLabelText('Name').closest('.overflow-y-auto')
+    expect(body).toHaveClass('max-sm:min-h-0', 'max-sm:max-h-none', 'max-h-[70dvh]')
+    expect(body).not.toContainElement(screen.getByRole('button', { name: 'Create group' }))
+  })
+
+  it('stays a bottom sheet after creating, with Done pinned to the bottom of the sheet', async () => {
+    mockCreateGroup.mockResolvedValue(makeGroup({ name: 'Infra' }))
+    render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
+    await userEvent.setup().type(screen.getByLabelText('Name'), 'Infra{Enter}')
+    const done = await screen.findByRole('button', { name: 'Done' })
+    expect(screen.getByRole('dialog', { name: 'Infra created' })).toHaveAttribute('data-placement', 'bottom')
+    expect(done.parentElement).toHaveClass('max-sm:sticky', 'max-sm:bg-surface')
+  })
 })

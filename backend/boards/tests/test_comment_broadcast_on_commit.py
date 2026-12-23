@@ -48,6 +48,7 @@ class CommentCreatedBroadcastOnCommitTests(TestCase):
         """Broadcast must not have fired before on_commit callbacks execute."""
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.post(self._comments_url(), {"body": "Hello!"})
+                resp = self.client.post(self._comments_url(), {"body": "Hello!"})
+                self.assertEqual(resp.status_code, 201)
                 # on_commit callbacks have not run yet
                 mock_broadcast.assert_not_called()

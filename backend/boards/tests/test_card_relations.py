@@ -477,6 +477,7 @@ class CardRelationIdorTests(_RelationTestBase):
 
     def test_rejection_does_not_leak_the_other_card_title(self):
         r = self._link(self.card_a, self.other_card)
+        self.assertEqual(r.status_code, 400)
         self.assertNotIn("Secret Card", json.dumps(r.data))
 
     def test_cannot_operate_on_a_card_from_another_board(self):
@@ -508,11 +509,13 @@ class CardRelationBlockerCountTests(_RelationTestBase):
 
     def test_blocking_card_is_not_itself_blocked(self):
         """Only the `to_card` end counts — direction is the whole point."""
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         self.assertEqual(self._card_face(self.card_a)["blocker_count"], 0)
 
     def test_relates_to_never_counts_as_a_blocker(self):
-        self._link(self.card_a, self.card_b, "relates_to")
+        res = self._link(self.card_a, self.card_b, "relates_to")
+        self.assertEqual(res.status_code, 201)
         self.assertEqual(self._card_face(self.card_b)["blocker_count"], 0)
 
     def test_multiple_blockers_counted(self):
@@ -522,7 +525,8 @@ class CardRelationBlockerCountTests(_RelationTestBase):
 
     def test_archived_blocker_does_not_count(self):
         """A card must not render as blocked by a card that is off the board."""
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         self.card_a.archived_at = timezone.now()
         self.card_a.save(update_fields=["archived_at"])
         self.assertEqual(self._card_face(self.card_b)["blocker_count"], 0)
@@ -554,7 +558,8 @@ class CardRelationBlockerCountTests(_RelationTestBase):
         self.assertEqual(by_id[self.card_a.id]["blocker_count"], 0)
 
     def test_blocker_count_present_on_the_cross_board_card_query(self):
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         r = self.client.get("/api/v1/cards/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertIn("blocker_count", r.data["results"][0])
@@ -562,17 +567,22 @@ class CardRelationBlockerCountTests(_RelationTestBase):
 
 class CardRelationCascadeTests(_RelationTestBase):
     def test_deleting_the_blocking_card_removes_the_relation(self):
-        self._link(self.card_a, self.card_b)
-        self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_a.id}/")
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_a.id}/")
+        self.assertEqual(res.status_code, 204)
         self.assertEqual(CardRelation.objects.count(), 0)
 
     def test_deleting_the_blocked_card_removes_the_relation(self):
-        self._link(self.card_a, self.card_b)
-        self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_b.id}/")
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
+        res = self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.card_b.id}/")
+        self.assertEqual(res.status_code, 204)
         self.assertEqual(CardRelation.objects.count(), 0)
 
     def test_deleting_the_board_removes_relations(self):
-        self._link(self.card_a, self.card_b)
+        res = self._link(self.card_a, self.card_b)
+        self.assertEqual(res.status_code, 201)
         self.board.delete()
         self.assertEqual(CardRelation.objects.count(), 0)
 
@@ -600,7 +610,8 @@ class CardRelationBroadcastTests(_RelationTestBase):
 
     def test_create_broadcasts_card_updated_for_both_ends(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self.card_a, self.card_b)
+            resp = self._link(self.card_a, self.card_b)
+            self.assertEqual(resp.status_code, 201)
         self.assertEqual(self.broadcast.call_count, 2)
         events = {c.args[1] for c in self.broadcast.call_args_list}
         self.assertEqual(events, {"card.updated"})
@@ -611,7 +622,8 @@ class CardRelationBroadcastTests(_RelationTestBase):
         relation_id = self._link(self.card_a, self.card_b).data["id"]
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.delete(self._url(self.card_a, relation_id))
+            resp = self.client.delete(self._url(self.card_a, relation_id))
+            self.assertEqual(resp.status_code, 204)
         self.assertEqual(self.broadcast.call_count, 2)
         card_ids = {c.args[2]["id"] for c in self.broadcast.call_args_list}
         self.assertEqual(card_ids, {self.card_a.id, self.card_b.id})
@@ -634,7 +646,8 @@ class CardRelationBroadcastTests(_RelationTestBase):
 
     def test_rejected_relation_broadcasts_nothing(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self.card_a, self.card_a)
+            resp = self._link(self.card_a, self.card_a)
+            self.assertEqual(resp.status_code, 400)
         self.assertEqual(self.broadcast.call_count, 0)
 
 
@@ -654,7 +667,8 @@ class CardRelationPeerBroadcastTests(_RelationTestBase):
         self.addCleanup(patch.stopall)
         # card_a blocks card_b.
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self.card_a, self.card_b)
+            res = self._link(self.card_a, self.card_b)
+            self.assertEqual(res.status_code, 201)
         self.broadcast.reset_mock()
 
     def _payload_for(self, card_id):
@@ -694,18 +708,20 @@ class CardRelationPeerBroadcastTests(_RelationTestBase):
 
     def test_archiving_an_unrelated_card_broadcasts_no_peer_updates(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            resp = self.client.post(
                 f"/api/v1/boards/{self.board.id}/cards/{self.card_c.id}/archive/"
             )
+            self.assertEqual(resp.status_code, 200)
         updates = [c for c in self.broadcast.call_args_list if c.args[1] == "card.updated"]
         self.assertEqual(updates, [])
 
     def test_archiving_the_blocked_card_does_not_broadcast_for_its_blocker(self):
         """Direction matters: card_b blocks nothing, so nothing follows it."""
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            res = self.client.post(
                 f"/api/v1/boards/{self.board.id}/cards/{self.card_b.id}/archive/"
             )
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertIsNone(self._payload_for(self.card_a.id))
 
 

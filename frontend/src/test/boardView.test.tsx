@@ -510,6 +510,9 @@ function openOverflowMenu(): HTMLElement {
 function overflowItem(name: RegExp): HTMLElement {
   return within(openOverflowMenu()).getByRole('menuitem', { name })
 }
+function queryOverflowItem(name: RegExp): HTMLElement | null {
+  return within(openOverflowMenu()).queryByRole('menuitem', { name })
+}
 // #3122: Export and Settings are Board actions items now (the toolbar buttons #2435 added are gone).
 function settingsBtn(): HTMLElement {
   return overflowItem(/^Board settings/)
@@ -830,14 +833,14 @@ describe('BoardView', () => {
   it('hides Export when the viewer cannot export, and Settings from non-admins', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'member' }) })
     render(<BoardView {...defaultProps()} />)
-    expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(queryOverflowItem(/^Export board/)).not.toBeInTheDocument()
+    expect(queryOverflowItem(/^Board settings/)).not.toBeInTheDocument()
   })
 
-  it('hides Settings gear icon for viewer', () => {
+  it('hides Board settings from a viewer', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer' }) })
     render(<BoardView {...defaultProps()} />)
-    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(queryOverflowItem(/^Board settings/)).not.toBeInTheDocument()
   })
 
   it('renders column headers', () => {
@@ -4420,14 +4423,9 @@ describe('BoardView', () => {
   describe('⌘⇧E shortcut (#853)', () => {
     it('opens the Export modal', () => {
       render(<BoardView {...defaultProps()} />)
+      expect(screen.queryByRole('dialog', { name: /Export board/i })).not.toBeInTheDocument()
       fireEvent.keyDown(document, { key: 'E', metaKey: true, shiftKey: true })
-      // BoardExportModal is not mocked; looking for its rendered content
-      // would be brittle. Instead, check that the Export affordance has its
-      // dot dismissed, which only happens as a side-effect of the shortcut.
-      const exportBtn = screen.queryByRole('button', { name: 'Export' })
-      if (exportBtn) {
-        expect(exportBtn.querySelector('.bg-primary-emphasis')).toBeNull()
-      }
+      expect(screen.getByRole('dialog', { name: /Export board/i })).toBeInTheDocument()
     })
 
     it('treats an unrecognized export_min_role as admin-only (#1725)', () => {
@@ -4436,7 +4434,7 @@ describe('BoardView', () => {
         board: makeBoard({ current_user_role: 'member', export_min_role: unknown }),
       })
       const { unmount } = render(<BoardView {...defaultProps()} />)
-      expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
+      expect(queryOverflowItem(/^Export board/)).not.toBeInTheDocument()
       unmount()
       mockBoardContextValue = defaultContext({
         board: makeBoard({ current_user_role: 'admin', export_min_role: unknown }),
@@ -4458,10 +4456,8 @@ describe('BoardView', () => {
         board: makeBoard({ current_user_role: 'viewer', export_min_role: 'member' }),
       })
       render(<BoardView {...defaultProps()} />)
-      // No assertion target — just verify the shortcut does not throw and
-      // does not silently render an Export UI that the viewer can't act on.
       fireEvent.keyDown(document, { key: 'E', metaKey: true, shiftKey: true })
-      expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: /Export board/i })).not.toBeInTheDocument()
     })
   })
 
@@ -5312,11 +5308,11 @@ describe('BoardView card actions (#2059)', () => {
     // Card menu: no enabled write, and choosing one anyway calls nothing.
     fireEvent.click(screen.getByTestId('open-menu-2'))
     const menu = screen.getByRole('menu', { name: 'Card actions: Second card' })
-    for (const item of within(menu).queryAllByRole('menuitem')) {
-      if (/Move|Assign|Priority|Block|Archive|Delete/.test(item.textContent ?? '')) expect(item).toHaveAttribute('aria-disabled', 'true')
-    }
-    const archiveItem = within(menu).queryByRole('menuitem', { name: 'Archive card' })
-    if (archiveItem) fireEvent.click(archiveItem)
+    const writeItems = within(menu).getAllByRole('menuitem')
+      .filter(item => /Move|Assign|Priority|Block|Archive|Delete/.test(item.textContent ?? ''))
+    expect(writeItems.length).toBeGreaterThan(0)
+    for (const item of writeItems) expect(item).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /^Archive/ }))
     fireEvent.keyDown(document.body, { key: 'Escape' })
 
     // Palette / keyboard actions dispatched straight at the board are refused.

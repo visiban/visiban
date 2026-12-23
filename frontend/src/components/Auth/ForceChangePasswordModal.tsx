@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { useState } from "react";
 import { changePassword } from "../../api/auth";
 import type { User } from "../../types";
@@ -13,18 +14,23 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
+  // Which field the message is about; a generic failure marks none (#3381).
+  const [errorField, setErrorField] = useState<"current" | "next" | "confirm" | null>(null);
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setErrorField(null);
 
     if (next !== confirm) {
       setError("Passwords do not match.");
+      setErrorField("confirm");
       return;
     }
     if (next.length < 12) {
       setError("New password must be at least 12 characters.");
+      setErrorField("next");
       return;
     }
 
@@ -39,6 +45,9 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
           ? "Too many attempts. Please wait before trying again."
           : response?.data?.detail ?? "Failed to change password.",
       );
+      // A 400 detail is about the current password when it says so, otherwise the new one.
+      const detail = response?.status === 400 ? response.data?.detail : undefined;
+      if (detail) setErrorField(/current password/i.test(detail) ? "current" : "next");
     } finally {
       setSaving(false);
     }
@@ -65,6 +74,7 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
             type="password"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
+            {...errorFieldProps(errorField === "current" ? error : null, "fcp-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             required
             autoFocus
@@ -77,6 +87,7 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
             type="password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
+            {...errorFieldProps(errorField === "next" ? error : null, "fcp-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             required
           />
@@ -88,12 +99,13 @@ export default function ForceChangePasswordModal({ user, onChanged }: Props) {
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
+            {...errorFieldProps(errorField === "confirm" ? error : null, "fcp-error")}
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             required
           />
         </div>
 
-        <p className="text-xs h-4">
+        <p id="fcp-error" role="alert" className="text-xs h-4">
           {error && <span className="text-danger">{error}</span>}
         </p>
 

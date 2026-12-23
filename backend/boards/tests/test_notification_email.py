@@ -383,13 +383,15 @@ class EmailOptOutTests(TestCase):
 
     def test_email_preference_off_sends_nothing(self):
         user = self._member(notif_card_assigned=True, email_notif_card_assigned=False)
-        self._assign(user)
+        resp = self._assign(user)
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(mail.outbox, [])
 
     def test_in_app_preference_off_means_no_notification_and_no_email(self):
         """Email rides on the row, so the in-app toggle gates both."""
         user = self._member(notif_card_assigned=False, email_notif_card_assigned=True)
-        self._assign(user)
+        resp = self._assign(user)
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(Notification.objects.filter(recipient=user).count(), 0)
         self.assertEqual(mail.outbox, [])
 
@@ -398,20 +400,23 @@ class EmailOptOutTests(TestCase):
             notif_card_assigned=True, email_notif_card_assigned=False,
             notif_mentioned=True, email_notif_mentioned=True,
         )
-        self._assign(user)
+        resp = self._assign(user)
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(mail.outbox, [])
         client = APIClient()
         client.force_authenticate(self.actor)
         with self.captureOnCommitCallbacks(execute=True):
-            client.post(
+            resp = client.post(
                 f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/comments/",
                 {"body": f"hi @{user.username}"}, format="json",
             )
+            self.assertEqual(resp.status_code, 201)
         self.assertEqual(len(mail.outbox), 1)
 
     def test_recipient_with_no_email_address_is_skipped(self):
         user = self._member(email="", notif_card_assigned=True, email_notif_card_assigned=True)
-        self._assign(user)
+        resp = self._assign(user)
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(mail.outbox, [])
 
     def test_deactivated_recipient_is_skipped(self):
@@ -436,7 +441,8 @@ class EmailOptOutTests(TestCase):
     @override_settings(NOTIFICATION_EMAIL_ENABLED=False)
     def test_operator_kill_switch_stops_delivery_but_not_notifications(self):
         user = self._member(notif_card_assigned=True, email_notif_card_assigned=True)
-        self._assign(user)
+        resp = self._assign(user)
+        self.assertEqual(resp.status_code, 200)
         self.assertEqual(Notification.objects.filter(recipient=user).count(), 1)
         self.assertEqual(mail.outbox, [])
 
@@ -444,7 +450,8 @@ class EmailOptOutTests(TestCase):
         """What keeps seed_demo_data from mailing hundreds of demo addresses."""
         user = self._member(notif_card_assigned=True, email_notif_card_assigned=True)
         with suppress_notification_email():
-            self._assign(user)
+            resp = self._assign(user)
+            self.assertEqual(resp.status_code, 200)
         self.assertEqual(mail.outbox, [])
         # And restores itself afterwards.
         mail.outbox = []
@@ -461,7 +468,7 @@ class EmailOptOutTests(TestCase):
     def test_unverified_address_is_skipped_when_verification_is_mandatory(self):
         """Mailing board content to an unproven address is a disclosure."""
         user = self._member(notif_card_assigned=True, email_notif_card_assigned=True)
-        self._assign(user)
+        self.assertEqual(self._assign(user).status_code, 200)
         self.assertEqual(mail.outbox, [])
 
     @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")

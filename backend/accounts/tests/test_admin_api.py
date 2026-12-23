@@ -701,7 +701,8 @@ class AdminUserDeactivateViewTests(TestCase):
     def test_user_not_deactivated_after_409(self):
         owner = self._make_user("boardowner3")
         self._make_board(owner)
-        self._deactivate(owner.pk)
+        res = self._deactivate(owner.pk)
+        self.assertEqual(res.status_code, 409)
         owner.refresh_from_db()
         self.assertTrue(owner.is_active)
 
@@ -776,7 +777,8 @@ class AdminUserDeactivateViewTests(TestCase):
         owner = self._make_user("nonmemberowner2")
         outsider = self._make_user("outsider2")
         board = self._make_board(owner)
-        self._deactivate(owner.pk, {"transfers": [{"board_id": board.pk, "transfer_to": outsider.pk}]})
+        res = self._deactivate(owner.pk, {"transfers": [{"board_id": board.pk, "transfer_to": outsider.pk}]})
+        self.assertEqual(res.status_code, 400)
         owner.refresh_from_db()
         self.assertTrue(owner.is_active)
 
@@ -827,7 +829,8 @@ class AdminUserDeactivateViewTests(TestCase):
         link.used_at = timezone.now()
         link.save(update_fields=["used_at"])
 
-        self._deactivate(target.pk)
+        res = self._deactivate(target.pk)
+        self.assertEqual(res.status_code, 200)
 
         # used_at links are not pending — revoked_at should stay null.
         link.refresh_from_db()
@@ -841,7 +844,8 @@ class AdminUserDeactivateViewTests(TestCase):
         link.revoked_at = original_revoked
         link.save(update_fields=["revoked_at"])
 
-        self._deactivate(target.pk)
+        res = self._deactivate(target.pk)
+        self.assertEqual(res.status_code, 200)
 
         link.refresh_from_db()
         # The timestamp should not be updated — the bulk update only touches
@@ -860,7 +864,8 @@ class AdminUserDeactivateViewTests(TestCase):
         self.assertIn("cannot deactivate", r.json()["detail"].lower())
 
     def test_self_remains_active_after_rejected_attempt(self):
-        self._deactivate(self.admin.pk)
+        res = self._deactivate(self.admin.pk)
+        self.assertEqual(res.status_code, 400)
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_active)
 
@@ -924,7 +929,8 @@ class AdminPatchUserBoardOwner409Tests(TestCase):
         owner = make_user(username="patchboardowner3")
         self.Board.objects.create(name="Safe Board", owner=owner)
 
-        self.client.patch(f"/api/v1/admin/users/{owner.pk}/", {"is_active": False})
+        res = self.client.patch(f"/api/v1/admin/users/{owner.pk}/", {"is_active": False})
+        self.assertEqual(res.status_code, 409)
         owner.refresh_from_db()
         self.assertTrue(owner.is_active)
 
@@ -1091,7 +1097,8 @@ class AdminCreateUserPasswordValidatorTests(TestCase):
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_common_password_user_not_created(self):
-        self._create("123456789012")
+        res = self._create("123456789012")
+        self.assertEqual(res.status_code, 400)
         self.assertFalse(User.objects.filter(username="newcreateuser").exists())
 
     # ------------------------------------------------------------------
@@ -1216,7 +1223,8 @@ class AdminDeactivatePATRevocationTests(TestCase):
         bystander = make_user(username="patdeact_bystander")
         self.PersonalAccessToken.generate(bystander, "safe-token")
 
-        self._deactivate(target.pk)
+        res = self._deactivate(target.pk)
+        self.assertEqual(res.status_code, 200)
 
         self.assertEqual(
             self.PersonalAccessToken.objects.filter(user=bystander).count(),

@@ -715,7 +715,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               }`}
             />
             {/* Always mounted, so a message never shifts the form (frontend/CLAUDE.md #1437). */}
-            <p id={nameErrorId} className="text-xs text-danger mt-0.5 min-h-4">{nameError}</p>
+            <p id={nameErrorId} role="alert" className="text-xs text-danger mt-0.5 min-h-4">{nameError}</p>
           </div>
 
           {/* A group export is imported whole: what is in it stands where Include would be (#2972). */}

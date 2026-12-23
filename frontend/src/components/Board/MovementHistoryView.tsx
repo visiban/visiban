@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getBoardMovements } from "../../api/boards";
+import { exportBoardMovementsCsv, getBoardMovements } from "../../api/boards";
 import type { BoardFull, CardMovement, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { formatDateTimeUser } from "../../utils/date";
 import { shouldIgnoreShortcut } from "../../utils/keyboard";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { movementGateNote } from "../../utils/stages";
 import { movementEntryNote } from "../../utils/cardTimelineLabels";
 import { importedNote } from "../../utils/importedHistory";
@@ -59,6 +61,28 @@ function hasFilters(f: HistoryFilters): boolean {
   );
 }
 
+// FileReader rather than Blob.text(), which older Safari (and jsdom) lack.
+const readBlob = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+
+// A refused blob request carries its JSON error body as a Blob too.
+async function exportErrorMessage(err: unknown): Promise<string> {
+  const fallback = "Couldn't export the movement history. Try again.";
+  const body = (err as { response?: { data?: unknown } } | null)?.response?.data;
+  if (!(body instanceof Blob)) return fallback;
+  try {
+    const detail = (JSON.parse(await readBlob(body)) as { detail?: unknown }).detail;
+    return typeof detail === "string" ? detail : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Slide-in detail panel
 // ---------------------------------------------------------------------------
@@ -94,10 +118,23 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
 
   const formatTs = (iso: string) => formatDateTimeUser(iso, user);
 
+  // #3384: below `sm` a column beside the table leaves neither readable, so the
+  // detail covers the screen as a modal sheet; from `sm` up it stays a column.
+  const isPhone = useIsPhoneViewport();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, isPhone);
+
   return (
     <div
-      className="w-80 shrink-0 bg-surface border-l border-line flex flex-col overflow-hidden"
-      role="complementary"
+      ref={panelRef}
+      className={`bg-surface flex flex-col ${
+        isPhone
+          ? "fixed inset-0 z-40 overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+          : "w-80 shrink-0 border-l border-line overflow-hidden"
+      }`}
+      role={isPhone ? "dialog" : "complementary"}
+      aria-modal={isPhone || undefined}
+      tabIndex={isPhone ? -1 : undefined}
       aria-label="Movement detail"
     >
       {/* Header */}
@@ -108,7 +145,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
         <button type="button"
           ref={closeRef}
           onClick={onClose}
-          className="text-fg-tertiary hover:text-fg hover:bg-surface-hover rounded p-0.5 shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="text-fg-tertiary hover:text-fg hover:bg-surface-hover rounded p-0.5 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           aria-label="Close panel"
         >
           <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -152,7 +189,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
 
       {/* Other movements for the same card on this page */}
       {relatedMovements.length > 1 && (
-        <div className="px-4 py-3 flex-1 relative overflow-y-auto">
+        <div className={isPhone ? "px-4 py-3" : "px-4 py-3 flex-1 relative overflow-y-auto"}>
           <p className="text-xs text-fg-muted uppercase tracking-wide font-medium mb-2">
             Other movements on this page
           </p>
@@ -210,6 +247,9 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
   const [seenMovers, setSeenMovers] = useState<Map<number, NonNullable<CardMovement["moved_by"]>>>(() => new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [selectedMovement, setSelectedMovement] = useState<CardMovement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
@@ -230,12 +270,44 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
       .catch(() => { if (!cancelled) setError(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [board.id, filters, page]);
+  }, [board.id, filters, page, attempt]);
+
+  useEffect(() => {
+    if (!retrying || loading) return;
+    setRetrying(false);
+    if (!error) viewRef.current?.focus();
+  }, [retrying, loading, error]);
+
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const runExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      // Every filtered row, not just the page on screen.
+      const params = filtersToParams(filters, 1);
+      delete params.offset;
+      const { blob, filename } = await exportBoardMovementsCsv(board.id, params);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportError(await exportErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Reset to page 1 and clear selection when filters change.
   const applyFilters = useCallback((next: HistoryFilters) => {
     setFilters(next);
     setPage(1);
+    setExportError("");
     setSelectedMovement(null);
     // A dismissed Parent filter must leave the URL too (rule R-G): BoardView's setView keeps existing
     // params, so a stale `parent` would bring the removed filter back on reload or History -> Board -> History.
@@ -253,7 +325,8 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
   // BoardView's history-to-board handler (15), so one keypress closes only the
   // slide-in, and below every open menu or dropdown (25) so a menu that is open
   // at the same time (filter dropdown, user menu) takes Escape first. The panel
-  // has no backdrop or focus trap, which is why it must not outrank them.
+  // is a column with no backdrop from `sm` up, so it must not outrank them; the phone
+  // sheet covers their triggers, so none can be open over it.
   // Returning false when nothing is open lets Escape fall through.
   useEscapeStack(() => {
     if (selectedMovement === null) return false;
@@ -361,7 +434,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
 
 
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden" data-testid="movement-history-view">
+    <div ref={viewRef} tabIndex={-1} className="flex flex-1 min-h-0 overflow-hidden focus:outline-none" data-testid="movement-history-view">
       {/* ── Main panel ── */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
 
@@ -418,26 +491,48 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
           {hasFilters(filters) && (
             <button
               onClick={() => applyFilters(EMPTY_FILTERS)}
-              className="text-xs text-fg-muted hover:text-fg-secondary underline shrink-0 transition"
+              className="text-xs text-fg-muted hover:text-fg-secondary underline shrink-0 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Clear filters
             </button>
           )}
           {board.capabilities?.movement_export && (
-            <button className="ml-auto px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-              Export
+            <button
+              type="button"
+              onClick={() => void runExport()}
+              aria-disabled={exporting}
+              className="ml-auto max-sm:min-h-11 px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40"
+            >
+              {exporting ? "Exporting…" : "Export CSV"}
             </button>
+          )}
+          {board.capabilities?.movement_export && (
+            <p role="alert" className={exportError ? "w-full text-xs text-danger text-right" : "sr-only"}>{exportError}</p>
           )}
         </div>
 
         {/* Body */}
-        {loading ? (
+        {loading && !retrying ? (
           <div className="flex items-center justify-center flex-1 py-16">
             <span className="w-6 h-6 border-2 border-primary-emphasis border-t-transparent rounded-full animate-spin" aria-label="Loading" />
           </div>
-        ) : error ? (
-          <div className="flex items-center justify-center flex-1 py-16">
-            <p className="text-sm text-fg-tertiary">Failed to load movement history.</p>
+        ) : error || retrying ? (
+          <div className="flex flex-col items-center justify-center gap-3 flex-1 py-16">
+            <p role="alert" className="text-sm text-fg-tertiary">Failed to load movement history.</p>
+            <button
+              type="button"
+              aria-disabled={retrying}
+              onClick={() => {
+                if (retrying) return;
+                // Set together so the button never unmounts between the click and the fetch.
+                setRetrying(true);
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
+              className="px-3 py-1.5 max-sm:min-h-11 text-sm rounded bg-surface border border-line-strong text-fg hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              Retry
+            </button>
           </div>
         ) : !data || data.count === 0 ? (
           <div className="flex items-center justify-center flex-1 py-16">

@@ -8,6 +8,7 @@ import { putLensConnection, deleteLensConnection } from "../../api/gitLens";
 import type { LensConnection, LensProvider } from "../../types";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ChevronDownIcon } from "../Layout/shellIcons";
+import { errorFieldProps } from "../../utils/fieldError";
 
 interface Props {
   boardId: number;
@@ -54,6 +55,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
   const removeTriggerRef = useConfirmFocusReturn(confirmingRemove ? "remove" : null);
   useConfirmAnnouncement(confirmingRemove ? "Remove this connection?" : null);
   const [error, setError] = useState<string | null>(null);
+  const [slugInvalid, setSlugInvalid] = useState(false);
 
   const trimmedSlug = repoSlug.trim().replace(/^\/+|\/+$/g, "");
   // Client-side mirror of the backend slug check (owner/repo, no spaces).
@@ -63,6 +65,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
     if (!slugValid || saving) return;
     setSaving(true);
     setError(null);
+    setSlugInvalid(false);
     try {
       const saved = await putLensConnection(boardId, {
         provider,
@@ -80,6 +83,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
         const first = body.repo_slug ?? body.provider ?? body.detail ?? body.column_dim ?? body.swimlane_dim;
         if (Array.isArray(first) && typeof first[0] === "string") message = first[0];
         else if (typeof first === "string") message = first;
+        setSlugInvalid(Boolean(body.repo_slug));
       }
       setError(message);
     } finally {
@@ -120,6 +124,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
             id="lens-repo-slug"
             type="text"
             value={repoSlug}
+            {...errorFieldProps(slugInvalid && error, "lens-error")}
             onChange={(e) => setRepoSlug(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e) && slugValid) { e.preventDefault(); void handleSubmit(); } }}
             placeholder="owner/repo"
@@ -159,7 +164,7 @@ export default function LensConnectionModal({ boardId, connection, onSaved, onRe
         </div>
 
         {/* Reserve vertical space unconditionally so the footer doesn't jump. */}
-        <p className="text-xs h-4">
+        <p id="lens-error" role="alert" className="text-xs h-4">
           {error && <span className="text-danger">{error}</span>}
         </p>
 

@@ -90,8 +90,10 @@ class GroupMovedSignalTests(TestCase):
     def test_refused_or_unchanged_move_sends_nothing(self):
         with _Receiver(group_moved) as rx, self.captureOnCommitCallbacks(execute=True):
             with patch.object(hooks, "GROUP_MOVE_GUARDS", [lambda g, p, a: "No."]):
-                self.client.patch(f"/api/v1/groups/{self.group.pk}/", {"parent": self.target.pk}, format="json")
-            self.client.patch(f"/api/v1/groups/{self.group.pk}/", {"parent": self.root.pk}, format="json")
+                res = self.client.patch(f"/api/v1/groups/{self.group.pk}/", {"parent": self.target.pk}, format="json")
+                self.assertEqual(res.status_code, 403, res.content)
+            res = self.client.patch(f"/api/v1/groups/{self.group.pk}/", {"parent": self.root.pk}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(rx.calls, [])
 
     def test_failing_receiver_is_logged_without_payload_and_others_still_run(self):

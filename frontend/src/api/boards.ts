@@ -346,6 +346,22 @@ export const getBoardAnalytics = (
 export const getBoardMovements = (boardId: number, params: Record<string, string> = {}) =>
   client.get<{ results: CardMovement[]; count: number; offset: number; page_size: number }>(`/api/v1/boards/${boardId}/movements/`, { params }).then((r) => r.data);
 
+/**
+ * The movement-history CSV for the current History filters. Served only when an
+ * enterprise export backend is registered (`capabilities.movement_export`); the
+ * caller must not offer it otherwise, since OSS answers with the JSON page.
+ * Fetched as a blob, not opened in a new tab, so a refusal can be shown.
+ */
+export const exportBoardMovementsCsv = (boardId: number, params: Record<string, string> = {}) =>
+  client
+    .get<Blob>(`/api/v1/boards/${boardId}/movements/`, { params: { ...params, export: "csv" }, responseType: "blob" })
+    .then((r) => ({
+      blob: r.data,
+      filename:
+        /filename="?([^";]+)"?/i.exec(String(r.headers["content-disposition"] ?? ""))?.[1] ??
+        `board-${boardId}-movement-history.csv`,
+    }));
+
 // Export
 export const exportBoardCsv = (boardId: number) => {
   window.open(`${client.defaults.baseURL}/api/v1/boards/${boardId}/export/`, '_blank');

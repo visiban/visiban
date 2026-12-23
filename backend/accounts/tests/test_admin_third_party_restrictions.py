@@ -85,26 +85,31 @@ class ThirdPartyAdminRestrictionTests(TestCase):
     def test_non_superuser_cannot_attach_credentials_to_another_user(self):
         self.client.force_login(self.staff)
         before = (EmailAddress.objects.count(), SocialAccount.objects.count(), Token.objects.count())
-        self.client.post(reverse("admin:account_emailaddress_add"), {
+        res = self.client.post(reverse("admin:account_emailaddress_add"), {
             "user": self.root.pk, "email": "evil@example.com", "verified": "on", "primary": "on",
         })
-        self.client.post(reverse("admin:socialaccount_socialaccount_add"), {
+        self.assertEqual(res.status_code, 403)
+        res = self.client.post(reverse("admin:socialaccount_socialaccount_add"), {
             "user": self.root.pk, "provider": "github", "uid": "99", "extra_data": "{}",
         })
-        self.client.post(reverse("admin:authtoken_tokenproxy_add"), {"user": self.root.pk})
+        self.assertEqual(res.status_code, 403)
+        res = self.client.post(reverse("admin:authtoken_tokenproxy_add"), {"user": self.root.pk})
+        self.assertEqual(res.status_code, 403)
         after = (EmailAddress.objects.count(), SocialAccount.objects.count(), Token.objects.count())
         self.assertEqual(before, after)
         self.assertFalse(EmailAddress.objects.filter(email="evil@example.com").exists())
 
     def test_non_superuser_cannot_edit_or_delete_existing_rows(self):
         self.client.force_login(self.staff)
-        self.client.post(
+        res = self.client.post(
             reverse("admin:account_emailaddress_change", args=[self.email.pk]),
             {"user": self.root.pk, "email": "changed@example.com"},
         )
-        self.client.post(
+        self.assertEqual(res.status_code, 403)
+        res = self.client.post(
             reverse("admin:authtoken_tokenproxy_delete", args=[TokenProxy.objects.get(key=self.token.key).pk]), {"post": "yes"}
         )
+        self.assertEqual(res.status_code, 403)
         self.email.refresh_from_db()
         self.assertEqual(self.email.email, "v@example.com")
         self.assertTrue(Token.objects.filter(pk=self.token.pk).exists())

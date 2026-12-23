@@ -261,6 +261,8 @@ class SampleImportDateShiftTests(TestCase):
             with self.subTest(card):
                 plain = self._post_raw(self._base(**card), shift=False).status_code
                 shifted = self._post_raw(self._base(**card)).status_code
+                # Equal answers prove nothing unless the importer gave them.
+                self.assertIn(plain, (201, 400))
                 self.assertEqual(shifted, plain)
 
     def test_overflowing_due_date_imports_unchanged_with_the_shift(self):
@@ -273,6 +275,7 @@ class SampleImportDateShiftTests(TestCase):
         for patch in ({"custom_fields": 5}, {"swimlane_custom_fields": 7}):
             with self.subTest(patch):
                 shifted = self._post_raw({**self._base(), **patch}).status_code
+                self.assertEqual(shifted, 400)
                 plain = self._post_raw({**self._base(), **patch}, shift=False).status_code
                 self.assertEqual(shifted, plain)
 

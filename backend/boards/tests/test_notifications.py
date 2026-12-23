@@ -449,10 +449,11 @@ class CardAssignmentNotificationTests(TestCase):
 
     @patch("boards.broadcast.broadcast_board_event")
     def test_self_assignment_does_not_notify(self, _mock_broadcast):
-        self.client.patch(
+        res = self.client.patch(
             f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/",
             {"assignee_id": self.owner.pk},
         )
+        self.assertEqual(res.status_code, 200, res.content)
 
         self.assertEqual(
             Notification.objects.filter(recipient=self.owner, card=self.card).count(), 0
@@ -494,10 +495,11 @@ class CardAssignmentNotificationTests(TestCase):
         self.addCleanup(post_notification_created.disconnect, dispatch_uid="test_member_scope_move")
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            resp = self.client.post(
                 f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/move/",
                 {"column_id": col_b.pk, "swimlane_id": self.swim.pk, "position": 0},
             )
+            self.assertEqual(resp.status_code, 200)
 
         self.assertFalse(Notification.objects.filter(recipient=outsider).exists())
         self.assertFalse(any(n.recipient_id == outsider.pk for n in received))
@@ -507,10 +509,11 @@ class CardAssignmentNotificationTests(TestCase):
         self.card.assignee = user
         self.card.save()
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            res = self.client.post(
                 f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/move/",
                 {"column_id": col_b.pk, "swimlane_id": self.swim.pk, "position": 0},
             )
+            self.assertEqual(res.status_code, 200, res.content)
 
     @patch("boards.broadcast.broadcast_board_event")
     def test_card_move_skips_inactive_member_assignee(self, _mock_broadcast):
@@ -561,10 +564,11 @@ class CardAssignmentNotificationTests(TestCase):
         self.card.assignee = self.owner
         self.card.save()
 
-        self.client.post(
+        res = self.client.post(
             f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/move/",
             {"column_id": col_b.pk, "swimlane_id": self.swim.pk, "position": 0},
         )
+        self.assertEqual(res.status_code, 200, res.content)
 
         self.assertEqual(
             Notification.objects.filter(recipient=self.owner, card=self.card).count(), 0
@@ -816,10 +820,11 @@ class BoardInviteNotificationTests(TestCase):
             username="optedout", password="pass", notif_board_invite=False
         )
 
-        self.client.post(
+        res = self.client.post(
             f"/api/v1/boards/{self.board.pk}/members/",
             {"user_id": opted_out.pk, "role": "member"},
         )
+        self.assertEqual(res.status_code, 201, res.content)
 
         self.assertEqual(
             Notification.objects.filter(

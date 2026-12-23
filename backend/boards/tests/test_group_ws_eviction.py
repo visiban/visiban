@@ -97,8 +97,8 @@ class GroupMemberRemovalWsEvictionTests(TestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 # member has no GroupMembership — deletion is a no-op
                 resp = self.client.delete(self._remove_url())
-            # The endpoint returns 204 even when no row existed (idempotent delete)
-            self.assertIn(resp.status_code, [status.HTTP_204_NO_CONTENT, status.HTTP_404_NOT_FOUND])
+            # No membership row to delete: the endpoint answers 404, not an idempotent 204.
+            self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
             remove_calls = [
                 c for c in mock_broadcast.call_args_list
                 if c[0][1] == "member.removed"
@@ -140,7 +140,8 @@ class GroupMemberRemovalWsEvictionTests(TestCase):
         )
         with patch("boards.broadcast.broadcast_board_event") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False):
-                self.client.delete(self._remove_url())
+                resp = self.client.delete(self._remove_url())
+                self.assertEqual(resp.status_code, 204)
                 # on_commit has not run yet — no broadcast should have fired
                 mock_broadcast.assert_not_called()
 

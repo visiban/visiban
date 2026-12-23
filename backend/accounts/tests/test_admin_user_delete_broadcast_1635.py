@@ -95,7 +95,8 @@ class UserDeleteBroadcastTests(TestCase):
         with patch("boards.broadcast.broadcast_board_event") as board_send, \
              patch("groups.broadcast.broadcast_group_event") as group_send:
             with self.captureOnCommitCallbacks(execute=True):
-                post()
+                resp = post()
+        self.assertEqual(resp.status_code, 302)
         board_frames = [(c.args[0], c.args[1], c.args[2]) for c in board_send.call_args_list]
         group_frames = [(c.args[0], c.args[1], c.args[2]) for c in group_send.call_args_list]
         for call in board_send.call_args_list + group_send.call_args_list:
