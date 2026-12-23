@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { pickOption } from './pickOption'
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import GroupDetail from '../pages/GroupDetail'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -117,7 +118,7 @@ vi.mock('../api/auth', () => ({
   }),
 }))
 
-import { getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel } from '../api/groups'
+import { transferGroupOwnership, getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel } from '../api/groups'
 import { importBoard } from '../api/boards'
 import { getSiteConfig } from '../api/auth'
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
@@ -3261,5 +3262,32 @@ describe('GroupDetail — health status (#1133)', () => {
     await user.click(screen.getByRole('switch'))
     await user.click((await screen.findByText('Nested row')).closest('[data-subgroup-board-id]') as HTMLElement)
     expect(mockNavigate).toHaveBeenLastCalledWith('/boards/42')
+  })
+})
+
+// #3471: a picked new owner who leaves the group while the form is open counts as not picked.
+describe('GroupDetail ownership transfer, stale pick (#3471)', () => {
+  it('turns Transfer off again when the picked admin leaves', async () => {
+    const admin = (id: number, name: string) => ({ id, user: { ...fakeUser, id, username: name, display_name: name }, role: 'admin', joined_at: '' })
+    const me = { id: 1, user: fakeUser, role: 'admin', joined_at: '' }
+    mockGetGroup.mockResolvedValue(fakeGroup)
+    mockGetGroupMembers.mockResolvedValue([me, admin(2, 'Ana'), admin(3, 'Bo')])
+    mockGetSubgroups.mockResolvedValue([])
+    mockGetGroupBoards.mockResolvedValue([])
+    renderGroupDetail()
+    await openGroupSettings('Danger zone')
+    await userEvent.click(await screen.findByRole('button', { name: 'Transfer ownership' }))
+    const panel = screen.getByRole('group', { name: 'Transfer ownership details' })
+    const owner = within(panel).getByRole('combobox')
+    pickOption(owner, 'Ana')
+    await userEvent.type(within(panel).getByRole('textbox'), 'Engineering')
+    const submit = within(panel).getByRole('button', { name: 'Transfer ownership' })
+    expect(submit).not.toHaveAttribute('aria-disabled')
+    mockGetGroupMembers.mockResolvedValue([me, admin(3, 'Bo')])
+    act(() => { capturedOnEvent?.({ event: 'member.removed', data: { user_id: 2 } } as BoardEvent) })
+    await waitFor(() => expect(owner).toHaveTextContent('Select an admin…'))
+    expect(submit).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(submit)
+    expect(vi.mocked(transferGroupOwnership)).not.toHaveBeenCalled()
   })
 })

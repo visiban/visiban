@@ -49,7 +49,7 @@ import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, add
 import type { AttachmentUploadOptions } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
-import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "../../utils/stages";
+import { cardSubColumnIndex, currentStopIndex, isGatedStage, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { createLabel } from "../../api/boards";
 import { PALETTE_COLORS, PRIORITY_COLORS, readableTextOn } from "../../constants/colors";
 import ColorSwatchPicker from "../Common/ColorSwatchPicker";
@@ -756,10 +756,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // The Move button's viewport position when the popover was anchored, so a
   // scroll dismisses only when it actually displaced the anchor (#1171).
   const moveAnchorRectRef = useRef<{ top: number; left: number } | null>(null);
-  const [moveTargetColumn, setMoveTargetColumn] = useState<number | null>(null);
+  // The picked stop, by moveStopKey (#3471): a plain column, or one sub-column of a split stage (#1102).
+  const [moveTargetKey, setMoveTargetKey] = useState<string | null>(null);
+  const moveStopList = useMemo(() => moveStops(board.columns), [board.columns]);
+  const ownStop = moveStopList[currentStopIndex(localCard, board.columns, moveStopList)];
+  const ownMoveKey = ownStop ? moveStopKey(board.columns, ownStop) : String(localCard.column);
+  const moveTarget = moveStopList.find((s) => moveStopKey(board.columns, s) === moveTargetKey);
+  const moveTargetColumn = moveTargetKey === null ? null : moveTarget?.columnId ?? localCard.column;
+  // Undefined for a plain column.
+  const moveTargetGates = moveTarget?.gatesPassed;
   const [moveTargetSwimlane, setMoveTargetSwimlane] = useState<number | null>(null);
-  // The chosen sub-column stop of a split stage (#1102); undefined for a plain column.
-  const [moveTargetGates, setMoveTargetGates] = useState<number | undefined>(undefined);
   // #2956: the columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open popover pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -1340,14 +1346,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     return `Card could not be moved — ${reason}.`;
   };
 
-  // The card's own sub-column, when its column is a split stage.
-  const ownSubColumn = (() => {
-    const col = board.columns.find((c) => c.id === localCard.column);
-    return col && isGatedStage(col) ? cardSubColumnIndex(localCard, col) : undefined;
-  })();
   // A change of sub-column alone is a move, never a silent close (frontend/CLAUDE.md § Gated stages and tracks).
-  const moveIsNoop = moveTargetColumn === localCard.column && moveTargetSwimlane === localCard.swimlane
-    && (moveTargetGates === undefined || moveTargetGates === ownSubColumn);
+  const moveIsNoop = moveTargetKey === ownMoveKey && moveTargetSwimlane === localCard.swimlane;
 
   const handleMoveSubmit = async () => {
     if (!onMoveCard || moveTargetColumn === null || moveTargetSwimlane === null) return;
@@ -1410,6 +1410,18 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setMoveRefusalFrom(null);
     setOverrideReasonOpen(false);
   };
+
+  // #3471: the picked column, sub-column or swimlane was removed while the popover is open. Back to the card's own
+  // place, with any refusal for the old pick (and its override) gone, as in CardSummary. Set during render, so no
+  // frame offers a move the person did not pick.
+  const staleMoveTarget = moveTargetKey !== null && moveTargetKey !== ownMoveKey && !moveTarget;
+  const staleMoveSwimlane = moveTargetSwimlane !== null && moveTargetSwimlane !== localCard.swimlane
+    && !board.swimlanes.some((s) => s.id === moveTargetSwimlane);
+  if (showMovePopover && (staleMoveTarget || staleMoveSwimlane)) {
+    if (staleMoveTarget) setMoveTargetKey(ownMoveKey);
+    if (staleMoveSwimlane) setMoveTargetSwimlane(localCard.swimlane);
+    clearMoveFailure();
+  }
 
   // Admin override from the popover (#1772): force the popover's own target,
   // never the toast's shared pendingMove. Success closes the popover silently
@@ -2095,9 +2107,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const left = Math.max(8, window.innerWidth - (window.innerWidth - rect.right) - popoverWidth);
       setMovePopoverAnchor({ top: rect.bottom + 4, left });
     }
-    setMoveTargetColumn(localCard.column);
+    setMoveTargetKey(ownMoveKey);
     setMoveTargetSwimlane(localCard.swimlane);
-    setMoveTargetGates(ownSubColumn);
     setMovePopoverError(null);
     setMoveRefusalFrom(null);
     setMoveNotice("");
@@ -4380,8 +4391,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 onChange={(v) => {
                   const t = parseMoveChoice(v);
                   if (!t) return;
-                  setMoveTargetColumn(t.columnId);
-                  setMoveTargetGates(t.gatesPassed);
+                  setMoveTargetKey(moveStopKey(board.columns, t));
                   clearMoveFailure();
                 }}
                 disabled={moveForcing}

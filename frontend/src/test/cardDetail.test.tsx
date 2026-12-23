@@ -173,6 +173,7 @@ async function removeAndCommit(title: string) {
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { announced } from './confirmAnnouncer'
+import { pickOption } from './pickOption'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
 
@@ -6929,5 +6930,89 @@ describe('CardDetail — child cards pointer (#3492)', () => {
     await mount({ childCardsPointer: pointer() })
     fireEvent.click(screen.getByRole('button', { name: /^Checklist/, expanded: true }))
     expect(line()).toBeNull()
+  })
+})
+
+// #3471: a Move pick whose column, sub-column or swimlane is removed while the popover is open, as in CardSummary.
+describe('CardDetail stale Move pick (#3471)', () => {
+  const base = makeBoard()
+  const col = (id: number, name: string, position: number, sub_columns: object[] = []) =>
+    ({ ...base.columns[0], id, uid: `coluid0000${id}`, name, position, sub_columns }) as BoardFull['columns'][number]
+  const subs = [{ id: 31, position: 0, name: 'Doing' }, { id: 32, position: 1, name: 'Ready' }, { id: 33, position: 2, name: 'Review' }]
+  const disc = (gone?: number) => col(13, 'Disc', 3, subs.filter((s) => s.id !== gone))
+  const lanes = [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }]
+  const columns = [col(10, 'To Do', 0), col(11, 'In Progress', 1), disc()]
+  const full = makeBoard({ columns, swimlanes: lanes })
+
+  async function open(over: Partial<React.ComponentProps<typeof CardDetail>> = {}, board = full) {
+    const props = { ...defaultProps(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }), ...over }
+    const view = render(<CardDetail {...props} board={board} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const popover = view.container.querySelector<HTMLElement>('[data-move-popover]')!
+    const [lane, column] = within(popover).getAllByRole('combobox')
+    const swap = (next: Partial<BoardFull>) => view.rerender(<CardDetail {...props} board={{ ...board, ...next }} />)
+    return { props, popover, lane, column, swap, move: screen.getByRole('button', { name: 'Move' }) }
+  }
+
+  it('falls back to the current column when the picked one is removed, and moves nothing', async () => {
+    const { props, column, swap, move } = await open()
+    pickOption(column, 'In Progress')
+    expect(move).toBeEnabled()
+    swap({ columns: [columns[0], columns[2]] })
+    expect(column).toHaveTextContent('To Do')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the current swimlane when the picked one is removed', async () => {
+    const { props, lane, swap, move } = await open()
+    pickOption(lane, 'Customer B')
+    expect(move).toBeEnabled()
+    swap({ swimlanes: [lanes[0]] })
+    expect(lane).toHaveTextContent('Customer A')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('keeps the picked sub-column when an earlier one is removed', async () => {
+    const { props, column, swap, move } = await open()
+    pickOption(column, 'Disc: Ready')
+    swap({ columns: [columns[0], columns[1], disc(31)] })
+    expect(column).toHaveTextContent('Disc: Ready')
+    await userEvent.click(move)
+    expect(props.onMoveCard).toHaveBeenCalledWith(1, 13, 20, 9999, 0)
+  })
+
+  it('falls back when the picked sub-column is removed', async () => {
+    const { props, column, swap, move } = await open()
+    pickOption(column, 'Disc: Ready')
+    swap({ columns: [columns[0], columns[1], disc(32)] })
+    expect(column).toHaveTextContent('To Do')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('drops the refusal, its override and the open reason box with the removed target', async () => {
+    const me = { id: 7, username: 'ada', display_name: 'Ada', avatar_url: '' }
+    const error = Object.assign(new Error('conflict'), {
+      isAxiosError: true, response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
+    })
+    const onForceMoveCard = vi.fn()
+    const { popover, column, swap, move } = await open(
+      { card: makeCard({ assignee: me, assigned_by: 9 }), currentUser: me as never, onForceMoveCard, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error }) },
+      { ...full, current_user_role: 'member', allow_assignee_override: true },
+    )
+    pickOption(column, 'In Progress')
+    await userEvent.click(move)
+    await userEvent.click(await screen.findByRole('button', { name: 'Move anyway (assignee override)' }))
+    expect(within(popover).getAllByRole('textbox')).toHaveLength(1)
+    swap({ columns: [columns[0], columns[2]] })
+    expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
+    expect(within(popover).queryByRole('textbox')).toBeNull()
+    expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()
+    expect(onForceMoveCard).not.toHaveBeenCalled()
   })
 })

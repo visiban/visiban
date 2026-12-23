@@ -1645,10 +1645,12 @@ describe('SettingsPage docs links (#2593)', () => {
   })
 })
 
-// #3471: a stored zone outside the short list still reads as itself, never as the picker's empty fallback.
-describe('SettingsPage time zone outside the list (#3471)', () => {
-  it('shows the stored zone', () => {
-    renderSettings({ ...fakeUser, timezone: 'Asia/Kathmandu' } as User)
-    expect(screen.getAllByRole('combobox').some((c) => c.textContent === 'Asia/Kathmandu')).toBe(true)
+// #3471: a stored value outside the short list still reads as itself, never as the picker's empty fallback.
+describe('SettingsPage stored value outside the list (#3471)', () => {
+  it.each([
+    ['timezone', 'Asia/Kathmandu'], ['date_format', 'DD.MM.YYYY'], ['time_format', 'HH:mm:ss'], ['number_locale', 'en-GB'],
+  ])('shows a stored %s of %s', (key, value) => {
+    renderSettings({ ...fakeUser, [key]: value } as User)
+    expect(screen.getAllByRole('combobox').some((c) => c.textContent === value)).toBe(true)
   })
 })

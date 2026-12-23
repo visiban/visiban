@@ -1,6 +1,6 @@
 import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
-import { cardSubColumnIndex, currentStopIndex, moveStops, stageSubColumns } from "../../utils/stages";
+import { cardSubColumnIndex, currentStopIndex, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -167,13 +167,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // #3211: the column option's second line carries the refusal forecast, so the chosen column's rules show under the select.
   const moveRules = useMemo(() => columnRulesById(board), [board]);
   const ownStop = currentStopIndex(card, board.columns, stops);
-  // A sub-column is keyed by its id, not its index: removing an earlier one must not retarget the pick (#3471).
-  const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) => {
-    if (!s) return String(card.column);
-    if (s.gatesPassed === undefined) return String(s.columnId);
-    const col = board.columns.find((c) => c.id === s.columnId);
-    return `${s.columnId}:${col ? stageSubColumns(col)[s.gatesPassed]?.id : s.gatesPassed}`;
-  };
+  const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
+    s ? moveStopKey(board.columns, s) : String(card.column);
   const ownKey = stopKey(stops[ownStop]);
   // #3480: null until the person picks, meaning "the card's own place", so an untouched picker follows a card
   // someone else moves while the form is open instead of sending it back.

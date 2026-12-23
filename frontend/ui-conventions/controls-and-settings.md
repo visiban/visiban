@@ -231,7 +231,7 @@ A click handler never goes on a non-interactive element (`div`, `span`, `p`, `h1
 
 **Allowed shapes that are not a real button:**
 - `CardItem` forwards the dnd-kit `listeners.onKeyDown` explicitly. This is the one sanctioned bare `onKeyDown` on a `div`: the div already has `role="group"` and `tabIndex` from dnd-kit `attributes`, and the restatement only makes the handler visible to static analysis.
-- **A `SelectDropdown` never shows its raw value (#3471).** A value with no matching option reads as the `placeholder`, else "Choose an option". A caller holding a pick that can be removed treats a stale one as not picked (Add disabled, a move form back on the card's own place), and one whose stored value can be outside its list adds that value as an option.
+- **A `SelectDropdown` never shows its raw value (#3471).** A value with no matching option reads as the `placeholder`, else "Choose an option". A caller holding a pick that can be removed resolves it against its options during render, so a stale one counts as not picked (Add, Save or Transfer disabled, Needed back on Now, an open Move form back on the card's own place with any refusal cleared). A Move form keys a sub-column by id, never by index (`moveStopKey`). A caller whose stored value can be outside its list adds that value as an option (`withStored` in `SettingsPage`).
 - `SelectDropdown` options use the `aria-activedescendant` shape: the combobox trigger owns keyboard selection, and each `role="option"` gets `tabIndex={-1}` plus an Enter/Space handler for parity.
 
 Otherwise never add a bare `onKeyDown` to a `div` just to silence the rule; if the element is operable it should be a real control.
