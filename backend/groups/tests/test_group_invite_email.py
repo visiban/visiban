@@ -373,7 +373,8 @@ class GroupInviteEmailTests(TestCase):
     def test_created_event_broadcast_on_commit(self):
         with mock.patch("groups.broadcast.broadcast_group_event") as bcast:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                self._send()
+                resp = self._send()
+                self.assertEqual(resp.status_code, 202)
             bcast.assert_not_called()
             for cb in callbacks:
                 cb()
@@ -388,7 +389,8 @@ class GroupInviteEmailTests(TestCase):
                 side_effect=ConnectionRefusedError(),
             ):
                 with self.captureOnCommitCallbacks(execute=True):
-                    self._send()
+                    resp = self._send()
+                    self.assertEqual(resp.status_code, 502)
         events = [c.args[1] for c in bcast.call_args_list]
         self.assertEqual(events, ["invite_link.created", "invite_link.revoked"])
 

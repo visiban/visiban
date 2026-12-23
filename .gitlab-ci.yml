@@ -3809,6 +3809,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-path.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-sweep.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/refresh_test_durations.test.sh
     # Upgrade-drill and PG-matrix helpers (#2463).

@@ -85,7 +85,8 @@ class DimensionDeleteBroadcastTests(TestCase):
     def test_nothing_is_sent_before_commit(self):
         url = f"/api/v1/boards/{self.board.pk}/custom-fields/{self.docs.pk}/"
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            self.client.delete(url)
+            resp = self.client.delete(url)
+            self.assertEqual(resp.status_code, 204)
         self.broadcast.assert_not_called()
         self.assertTrue(callbacks)
 

@@ -954,7 +954,7 @@ export default function FilterPanel({
         ) : button}
         {isSwitch && <span id={`${id}-blocked-count`} className="sr-only">{blockedCount === 1 ? "1 blocked card" : `${blockedCount} blocked cards`}</span>}
         {isOpen && (
-          <div data-fp-editor={row.id} onKeyDown={onEditorKeyDown} className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto"><FilterRowEditor board={board} rowId={row.id} filters={filters} onChange={onChange} idPrefix={id} /></div>
+          <div data-fp-editor={row.id} onKeyDown={onEditorKeyDown} className="pl-2 pr-1 pb-1 max-h-48 relative overflow-y-auto"><FilterRowEditor board={board} rowId={row.id} filters={filters} onChange={onChange} idPrefix={id} /></div>
         )}
       </li>
     );
@@ -1101,7 +1101,7 @@ export default function FilterPanel({
           </div>
         )}
       </div>
-      <div id={`${id}-results`} data-testid="filter-panel-body" className="flex-1 min-h-24 overflow-y-auto px-3 py-2 space-y-2">
+      <div id={`${id}-results`} data-testid="filter-panel-body" className="flex-1 min-h-24 relative overflow-y-auto px-3 py-2 space-y-2">
       {showValues && valueHits.length > 0 && (
         <>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Values matching &ldquo;{result.shorthand ? result.shorthand.value : query.trim()}&rdquo;</h3>

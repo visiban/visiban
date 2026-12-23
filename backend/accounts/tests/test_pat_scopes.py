@@ -806,7 +806,8 @@ class ScopeAuditTrailTests(APITestCase):
 
     def test_a_denied_request_does_not_record_a_scope_it_did_not_have(self):
         pat, raw = PersonalAccessToken.generate(self.user, "a", scopes=[SCOPE_READ])
-        self.client.post("/api/v1/boards/", {"name": "B"}, **auth(raw))
+        res = self.client.post("/api/v1/boards/", {"name": "B"}, **auth(raw))
+        self.assertEqual(res.status_code, 403)
         pat.refresh_from_db()
         self.assertIsNone(pat.last_used_scope)
 

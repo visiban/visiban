@@ -382,7 +382,8 @@ describe('AccessTokensTab', () => {
     await switchToAccessTokensTab()
     await userEvent.click(await screen.findByRole('button', { name: `Revoke ${token1.name}` }))
     // The failure slot is mounted, empty, with the prompt; the same element then takes the text (#2232).
-    const slot = screen.getByRole('alert')
+    const prompt = screen.getByTestId(`confirm-revoke-${token1.id}`).closest('tr')!
+    const slot = within(prompt).getByRole('alert')
     expect(slot).toHaveTextContent('')
     await userEvent.click(screen.getByTestId(`confirm-revoke-${token1.id}`))
     expect(await screen.findByText('Failed to revoke token. Please try again.')).toBe(slot)

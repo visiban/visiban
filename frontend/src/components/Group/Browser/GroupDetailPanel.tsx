@@ -93,7 +93,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
       : group.current_user_role_source ? `Access comes from ${group.current_user_role_source.name}` : "You're a direct member";
 
   return (
-    <aside aria-label={`${group.name} details`} className={phone ? "flex flex-col gap-4" : "w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto"}>
+    <aside aria-label={`${group.name} details`} className={phone ? "flex flex-col gap-4" : "w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg relative overflow-y-auto"}>
       <div className="flex flex-col gap-1">
         {path.length > 0 && (
           <nav aria-label="Group path" className="text-xs text-fg-tertiary">

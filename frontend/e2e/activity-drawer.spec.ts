@@ -172,7 +172,7 @@ test.describe('board activity drawer', () => {
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await page.getByRole('button', { name: 'Activity', exact: true }).click({ timeout: 10_000 })
-    const drawer = page.getByRole('complementary', { name: 'Activity' })
+    const drawer = page.getByRole('dialog', { name: 'Activity' })
     await expect(drawer).toBeVisible()
     const box = await drawer.boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(0)

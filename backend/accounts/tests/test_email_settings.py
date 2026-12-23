@@ -407,8 +407,10 @@ class AdminEmailSettingsAPITests(TestCase):
     def test_blank_password_clears_it(self):
         # Blank and absent must stay distinct, or editing the host would either
         # require re-typing the password or silently wipe it.
-        self.client.patch(SETTINGS_URL, {"password": "hunter2"}, format="json")
-        self.client.patch(SETTINGS_URL, {"password": ""}, format="json")
+        res = self.client.patch(SETTINGS_URL, {"password": "hunter2"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        res = self.client.patch(SETTINGS_URL, {"password": ""}, format="json")
+        self.assertEqual(res.status_code, 200)
         self.assertFalse(SiteEmailSetting.get().password_set)
 
     # --- audit trail ----------------------------------------------------
@@ -438,9 +440,11 @@ class AdminEmailSettingsAPITests(TestCase):
     def test_unchanged_value_writes_no_audit_row(self):
         # "Only real transitions are recorded" — a log padded with non-events
         # makes a retrospective unreadable.
-        self.client.patch(SETTINGS_URL, {"host": "smtp.visiban.test"}, format="json")
+        res = self.client.patch(SETTINGS_URL, {"host": "smtp.visiban.test"}, format="json")
+        self.assertEqual(res.status_code, 200)
         AdminActionLog.objects.all().delete()
-        self.client.patch(SETTINGS_URL, {"host": "smtp.visiban.test"}, format="json")
+        res = self.client.patch(SETTINGS_URL, {"host": "smtp.visiban.test"}, format="json")
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(AdminActionLog.objects.count(), 0)
 
     def test_source_change_is_audited(self):
@@ -895,14 +899,15 @@ class EmailSettingsSuperuserOnlyTests(TestCase):
         with mock.patch("accounts.admin_views.build_smtp_backend") as build:
             build.return_value.send_messages.return_value = 1
             response = self.client.post(TEST_URL)
-        self.assertNotEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_test_send_takes_no_overrides_and_uses_stored_config(self):
         """The test-send route changes nothing: it ignores any host in the body."""
         self.client.force_authenticate(self.site_admin)
         with mock.patch("accounts.admin_views.build_smtp_backend") as build:
             build.return_value.send_messages.return_value = 1
-            self.client.post(TEST_URL, {"host": "smtp.other.test", "to": "x@y.test"}, format="json")
+            res = self.client.post(TEST_URL, {"host": "smtp.other.test", "to": "x@y.test"}, format="json")
+            self.assertEqual(res.status_code, 200)
         self.assertEqual(SiteEmailSetting.get().host, "")
         for call in build.call_args_list:
             self.assertNotIn("smtp.other.test", repr(call))

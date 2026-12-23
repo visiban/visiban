@@ -162,8 +162,10 @@ class BlockUntilWriteTests(_UntilBase):
         self.assertEqual(self._changes()[-1], (_day(-2).isoformat(), "", "Window happened"))
 
     def test_unblocking_an_undated_block_writes_no_date_row(self):
-        self._block()
-        self._unblock()
+        res = self._block()
+        self.assertEqual(res.status_code, 200)
+        res = self._unblock()
+        self.assertEqual(res.status_code, 200)
         self.assertEqual(self._changes(), [])
 
     def test_repeating_the_date_writes_nothing(self):

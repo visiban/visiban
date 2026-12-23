@@ -501,7 +501,7 @@ export default function CommandPalette({
         )}
 
         {/* Results */}
-        <div ref={listRef} id="palette-results" className="overflow-y-auto flex-1 py-1" role="listbox" aria-label="Results">
+        <div ref={listRef} id="palette-results" className="relative overflow-y-auto flex-1 py-1" role="listbox" aria-label="Results">
           {loadingBoards && !drill && !sub && results.length === 0 && (
             <p className="px-3 py-2 text-xs text-fg-muted italic">Loading…</p>
           )}

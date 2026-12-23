@@ -272,7 +272,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
             </button>
           </span>
         )}
-        {error && <span className="block text-danger mt-1" data-testid="children-error">{error}</span>}
+        <span role="alert" className={error ? "block text-danger mt-1" : "sr-only"} data-testid={error ? "children-error" : undefined}>{error}</span>
       </p>
 
       {confirmingOff && (

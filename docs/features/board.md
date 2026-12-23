@@ -363,6 +363,8 @@ Board state updates automatically when other users move cards or make changes. S
 
 A right-hand panel that streams the most recent board events — card moves, creations, and membership changes — as they happen. Open and close it with **⌘\\** (Ctrl+\\ on Linux/Windows) or the **Activity** button in the board header.
 
+<span class="vb-version" title="Changed in 1.3">1.3+</span> In windows narrower than 1024 pixels the drawer covers the right side of the board and works as a dialog: the board behind it is dimmed, <kbd>Tab</kbd> stays in the drawer, and selecting the dimmed area, **Close** or <kbd>Esc</kbd> closes it. In wider windows it floats over the board, which stays usable.
+
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 The first time you open the drawer on a board, the **Recent** tab loads the board's saved card moves and creations from the last 7 days, newest first, and then adds new board events as they happen.

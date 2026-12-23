@@ -496,6 +496,8 @@ While it is open, the tab row shows **History** after the tabs to mark where you
 
 When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
 
+When a movement export backend is installed (enterprise), the filter row has **Export CSV**. It downloads every movement matching the current filters, not only the page on screen, and follows the board's export role and rate limit. By default the file leaves out the rows of permanently deleted cards, although the table still shows them; an export backend has to opt in to include them. If the export is refused, the reason shows under the button. Without a backend there is no button.
+
 #### Filters
 
 All filters are URL-synced and persist across page reloads.
@@ -524,6 +526,7 @@ The table is keyboard-friendly:
 - The rows form a single <kbd>Tab</kbd> stop. Once focus is on the table (or nothing is focused), <kbd>↑</kbd> / <kbd>↓</kbd> move between rows, and <kbd>Enter</kbd> opens the detail panel for the focused row.
 - Arrow keys leave the filter controls and the panel's buttons alone, and <kbd>Enter</kbd> only opens a row while that row has focus.
 - <kbd>Esc</kbd> closes an open filter menu first, then the detail panel (focus returns to its row), and only then leaves the History view for the board.
+- <span class="vb-version" title="Changed in 1.3">1.3+</span> On a screen narrower than 640 pixels the movement detail covers the whole screen instead of sitting beside the table. **Close panel** or <kbd>Esc</kbd> takes you back to the list.
 
 #### Archive and restore events
 

@@ -63,7 +63,7 @@ export function PreviewAsDialog({
       maxWidth="max-w-md"
       placement="bottom"
     >
-      <ul className="-mx-3 max-h-[60dvh] overflow-y-auto" aria-label="Who to preview" aria-busy={pending != null}>
+      <ul className="-mx-3 max-h-[60dvh] relative overflow-y-auto" aria-label="Who to preview" aria-busy={pending != null}>
         <li>
           <button type="button" className={rowClass} aria-disabled={pending != null} onClick={() => void start("default")}>
             <span className="font-medium">A member with default settings</span>

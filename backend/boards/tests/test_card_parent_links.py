@@ -592,7 +592,8 @@ class LinkEventScopingTests(_LinkFixture, TestCase):
 
     def test_webhook_reader_sees_no_other_board_text(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self._link(self._client(self.member))
+            res = self._link(self._client(self.member))
+            self.assertEqual(res.status_code, 201)
         for board, foreign in ((self.pboard, "SECRET-C"), (self.cboard, "SECRET-P")):
             rows = list(feed_queryset(board.pk, role="viewer", reader_id=None).order_by("id"))
             rendered = json.dumps(serialize_feed_rows(board.pk, rows, role="viewer", reader_id=None))

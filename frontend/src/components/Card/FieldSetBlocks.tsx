@@ -509,7 +509,7 @@ function FieldSetMaximized({ layerRef: ref, anchor, blocks, index, cardTitle, va
       </div>
       <div className="relative flex-1 min-h-0">
         <div role="region" tabIndex={0} aria-label={`${block.name} fields`} data-testid="field-set-max-region"
-          className="h-full overflow-y-auto scroll-pb-8 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          className="h-full relative overflow-y-auto scroll-pb-8 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
           <FieldGrid block={block} values={values} props={props}
             gridClass="grid grid-cols-1 sm:grid-cols-2 gap-3 p-5" cellClass="rounded-[10px] border border-line bg-sunken p-3" />
         </div>

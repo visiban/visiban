@@ -672,7 +672,7 @@ export default function HealthStatusPopover({
                 role="region"
                 aria-label="Status history"
                 tabIndex={0}
-                className="max-h-56 overflow-y-auto px-3 pb-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+                className="max-h-56 relative overflow-y-auto px-3 pb-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
               >
                 {(history.status === "loading" || history.status === "idle") && (
                   <p role="status" className="text-xs text-fg-tertiary py-2">Loading history…</p>

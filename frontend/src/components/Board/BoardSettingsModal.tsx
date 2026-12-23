@@ -1,3 +1,4 @@
+import { errorFieldProps } from "../../utils/fieldError";
 import { buttonClasses } from "../Page/buttonClasses";
 import HelpLink from "../Common/HelpLink";
 import { InfoIcon } from "../Common/StatusIcons";
@@ -1382,7 +1383,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         )}
         <div className="flex flex-1 min-h-0">
         {!isPhone && (
-        <div className="w-[232px] shrink-0 border-r border-line overflow-y-auto py-3 px-3">
+        <div className="w-[232px] shrink-0 border-r border-line relative overflow-y-auto py-3 px-3">
           <div role="tablist" aria-orientation="vertical" aria-label="Settings sections" onKeyDown={onSidebarKeyDown} className="flex flex-col gap-0.5">
             {/* #863: Webhooks is omitted from the DOM in demo mode and for non-admins, never DemoInert. */}
             {SECTION_GROUPS.map((g) => {
@@ -1448,7 +1449,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
         {/* Content */}
         {/* Phone: no tab is rendered, so the panel is a region named for its section, not a tabpanel pointing at a missing tab. */}
-        <div ref={panelRef} role={isPhone ? "region" : "tabpanel"} id="board-settings-panel" aria-labelledby={isPhone ? undefined : `board-settings-tab-${tab}`} aria-label={isPhone ? sectionLabel(tab) : undefined} tabIndex={0} className="overflow-y-auto flex-1 px-6 py-4 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11">
+        <div ref={panelRef} role={isPhone ? "region" : "tabpanel"} id="board-settings-panel" aria-labelledby={isPhone ? undefined : `board-settings-tab-${tab}`} aria-label={isPhone ? sectionLabel(tab) : undefined} tabIndex={0} className="relative overflow-y-auto flex-1 px-6 py-4 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11">
           {/* Hosted demo (#1179): ONE shared notice for the whole modal. Every
               admin control below sits in a DemoInert region that points its
               aria-describedby here, rather than repeating the reason per
@@ -2196,6 +2197,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           value={stalenessWarningPct}
                           onChange={(e) => setStalenessWarningPct(Number(e.target.value))}
                           onBlur={handleStalenessWarningPctBlur}
+                          {...errorFieldProps(cardAgingError, "card-aging-error")}
                           className="bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
                         />
                         <span className="text-sm text-fg-tertiary">% warning</span>
@@ -2204,7 +2206,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         Warning tint appears when a card has used this percentage of the threshold. Example: 14 days threshold, 50% warning → warning tint after 7 days, stale tint at 14 days. Set 0 to turn the warning tint off.
                       </p>
                     </div>
-                    <p className="text-xs h-4">
+                    <p id="card-aging-error" role="alert" className="text-xs h-4">
                       {cardAgingError && <span className="text-danger">{cardAgingError}</span>}
                     </p>
                   </div>
@@ -2301,7 +2303,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       aria-describedby={HEALTH_AUTO_DESCRIPTION_ID}
                       description="Each night, lanes are rated from their open cards: overdue, stale, or blocked. The board shows the worst lane. A status you set by hand always wins."
                     />
-                    {healthAutoError && <p role="alert" className="text-danger text-xs">{healthAutoError}</p>}
+                    <p role="alert" className={healthAutoError ? "text-danger text-xs" : "sr-only"}>{healthAutoError}</p>
                     <div className="pl-6 flex flex-col gap-2">
                       <HealthOffTrackInput
                         value={board.health_off_track_cards}
@@ -2569,7 +2571,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         { value: "admin", label: "Admins only" },
                       ]}
                     />
-                    <p className="text-xs h-4 mt-1">
+                    <p role="alert" className="text-xs h-4 mt-1">
                       {exportRoleError && <span className="text-danger">{exportRoleError}</span>}
                     </p>
                   </DemoInert>
@@ -2592,7 +2594,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       Loading export history…
                     </div>
                   )}
-                  <p className="text-sm h-5 mt-1">
+                  <p role="alert" className="text-sm h-5 mt-1">
                     {exportHistoryError && <span className="text-danger">{exportHistoryError}</span>}
                   </p>
                   {!exportHistoryLoading && !exportHistoryError && exportHistory && exportHistory.length === 0 && (
@@ -2673,9 +2675,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
                 <section className="border-t border-line pt-5">
                   <h3 className="text-xs font-semibold text-danger uppercase tracking-wide mb-3">Danger zone</h3>
-                  {deleteError && (
-                    <p role="alert" className="text-xs text-danger mb-2">{deleteError}</p>
-                  )}
+                  <p role="alert" className={deleteError ? "text-xs text-danger mb-2" : "sr-only"}>{deleteError}</p>
                   {!userCanDeleteBoard ? (
                     <p ref={deleteNoteRef} tabIndex={-1} className="text-sm text-fg-tertiary focus:outline-none">
                       Only the board owner ({board.owner?.display_name || board.owner?.username || "unknown"}) or a user with access to all content can delete this board.

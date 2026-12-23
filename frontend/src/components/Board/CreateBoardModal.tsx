@@ -5,6 +5,7 @@ import ModalWrapper from "../shared/ModalWrapper";
 import Spinner from "../Common/Spinner";
 import { isImeComposing } from "../../utils/imeComposition";
 import SelectedCheck from "../Common/SelectedCheck";
+import { errorFieldProps } from "../../utils/fieldError";
 
 // ---------------------------------------------------------------------------
 // Static icon map — SVG paths kept inline to avoid adding a dependency.
@@ -112,6 +113,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
   const [setAsDefault, setSetAsDefault] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [nameInvalid, setNameInvalid] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const swimlaneRef = useRef<HTMLInputElement>(null);
 
@@ -167,6 +169,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
       const data = (err as { response?: { data?: { name?: string[]; detail?: string } } }).response?.data;
       const msg = data?.name?.[0] ?? data?.detail ?? "Something went wrong. Please try again.";
       setSubmitError(msg);
+      setNameInvalid(Boolean(data?.name?.[0]));
     } finally {
       setSubmitting(false);
     }
@@ -186,7 +189,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
       headerBorder
     >
         {/* Body — scrollable */}
-        <div className="overflow-y-auto flex-1 px-6 py-5 space-y-5">
+        <div className="relative overflow-y-auto flex-1 px-6 py-5 space-y-5">
 
           {/* Board name */}
           <div>
@@ -196,6 +199,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
             <input
               ref={nameRef}
               value={name}
+              {...errorFieldProps(nameInvalid && submitError, "create-board-error")}
               onChange={(e) => { setName(e.target.value); setSubmitError(null); }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isImeComposing(e)) void handleSubmit(); // handleSubmit manages its own submitting/error state and never rejects
@@ -210,15 +214,14 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
             <legend className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-2">
               Template
             </legend>
+            <p role="alert" className={!templatesLoading && templatesError ? "text-danger text-sm py-4 text-center" : "sr-only"}>
+              {!templatesLoading && templatesError ? "Could not load templates. You can still create a blank board." : null}
+            </p>
             {templatesLoading ? (
               <div className="py-8">
                 <Spinner />
               </div>
-            ) : templatesError ? (
-              <p className="text-danger text-sm py-4 text-center">
-                Could not load templates. You can still create a blank board.
-              </p>
-            ) : (() => {
+            ) : templatesError ? null : (() => {
               const namedTemplates = templates.filter((t) => t.slug !== "blank");
               const blankTemplate = templates.find((t) => t.slug === "blank") ?? null;
               return (
@@ -394,7 +397,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-line flex items-center gap-3">
-          <p className="text-xs h-4 flex-1"><span className="text-danger">{submitError}</span></p>
+          <p id="create-board-error" role="alert" className="text-xs h-4 flex-1"><span className="text-danger">{submitError}</span></p>
           <button
             onClick={onCancel}
             className="text-fg-secondary text-sm hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"

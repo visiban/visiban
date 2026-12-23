@@ -172,7 +172,7 @@ export default function GroupExportModal({ group, onClose }: Props) {
               <ul
                 tabIndex={0}
                 aria-label="Boards in this group"
-                className="max-h-60 overflow-y-auto bg-sunken border border-line rounded-lg divide-y divide-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+                className="max-h-60 relative overflow-y-auto bg-sunken border border-line rounded-lg divide-y divide-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
               >
                 {included.map((b) => (
                   <li key={b.id} className="px-3 py-2 text-sm">

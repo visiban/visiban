@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import ShareBoardPage from '../pages/ShareBoardPage'
 import type { BoardPublic } from '../types'
 
@@ -62,10 +62,35 @@ function renderSharePage(token = 'valid-token-abc') {
   )
 }
 
+describe('ShareBoardPage — tab title after a board that is gone (#3382)', () => {
+  it.each([404, 500])('does not keep the previous board name when the next link answers %i', async (status) => {
+    mockGetPublicBoard.mockReset()
+    mockGetPublicBoard.mockResolvedValueOnce(fakeBoard).mockRejectedValue(Object.assign(new Error('no'), { response: { status } }))
+    render(
+      <MemoryRouter initialEntries={['/share/a']}>
+        <Link to="/share/b">next</Link>
+        <Routes>
+          <Route path="/share/:token" element={<ShareBoardPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(document.title).toBe('My Shared Board – Visiban'))
+    fireEvent.click(screen.getByText('next'))
+    await screen.findByTestId(status === 404 ? 'share-expired-page' : 'share-load-error')
+    expect(document.title).toBe('Shared board – Visiban')
+  })
+})
+
 describe('ShareBoardPage — valid token', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockGetPublicBoard.mockResolvedValue(fakeBoard)
+  })
+
+  it('names the tab after the loaded board (#3382)', async () => {
+    renderSharePage()
+    await screen.findByTestId('share-board-page')
+    expect(document.title).toBe('My Shared Board – Visiban')
   })
 
   it('renders the share board page with the board name', async () => {
@@ -195,6 +220,7 @@ describe('ShareBoardPage — expired/invalid token', () => {
   it('renders the expired page on 404', async () => {
     renderSharePage('revoked-token')
     await waitFor(() => expect(screen.getByTestId('share-expired-page')).toBeInTheDocument())
+    expect(document.title).toBe('Shared board – Visiban')
   })
 
   it('shows the correct heading on the expired page', async () => {
@@ -358,6 +384,22 @@ describe('ShareBoardPage on the shared look (#2480)', () => {
       window.matchMedia = original
     }
   })
+  it('on phones keeps the summary and read-only notice on a board with no columns (#3455)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: true, media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockGetPublicBoard.mockResolvedValue({ ...fakeBoard, columns: [], cards: [] })
+      renderSharePage()
+      expect(await screen.findByTestId('share-board-summary')).toHaveTextContent('read-only snapshot')
+      expect(screen.queryByLabelText('Column')).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('a transient failure is retryable, not the revoked message', async () => {
     mockGetPublicBoard.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500 } })).mockResolvedValueOnce(fakeBoard)
     renderSharePage()

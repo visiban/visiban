@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { filledAlert } from './findAlert'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ResetPasswordPage from '../pages/ResetPasswordPage'
@@ -60,7 +61,7 @@ describe('ResetPasswordPage', () => {
     await user.type(screen.getByLabelText('Confirm new password'), 'Different123')
     await user.click(screen.getByRole('button', { name: 'Set new password' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match')
+    expect(filledAlert()).toHaveTextContent('Passwords do not match')
     expect(mockConfirm).not.toHaveBeenCalled()
   })
 
@@ -73,7 +74,7 @@ describe('ResetPasswordPage', () => {
     await user.type(screen.getByLabelText('Confirm new password'), 'Password123')
     await user.click(screen.getByRole('button', { name: 'Set new password' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('at least 12 characters')
+    expect(filledAlert()).toHaveTextContent('at least 12 characters')
     expect(mockConfirm).not.toHaveBeenCalled()
   })
 
@@ -180,7 +181,7 @@ describe('ResetPasswordPage', () => {
     await user.click(screen.getByRole('button', { name: 'Set new password' }))
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+      expect(filledAlert()).toHaveTextContent('Something went wrong')
     })
     // Form remains interactive — no token-invalid state
     expect(screen.queryByText('Link expired or invalid')).not.toBeInTheDocument()
@@ -205,7 +206,7 @@ describe('ResetPasswordPage', () => {
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'NewPassword9876' } })
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'NewPassword9876' } })
     fireEvent.click(screen.getByRole('button', { name: 'Set new password' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Something went wrong'))
     expect(screen.queryByText('Link expired or invalid')).not.toBeInTheDocument()
     expect(screen.getByLabelText('New password')).toBeInTheDocument()
   })

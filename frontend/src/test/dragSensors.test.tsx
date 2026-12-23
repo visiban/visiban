@@ -1,8 +1,9 @@
 /**
  * useDragSensors (#1287) against the real @dnd-kit DndContext — no mocking of
- * the dnd library. Complements cardDragDrop.test.tsx, which covers collision
- * and onDragEnd wiring with the *default* sensors; this file covers the
- * activation constraints that decide whether a gesture is a drag at all.
+ * the dnd library. This file covers the activation constraints that decide
+ * whether a gesture is a drag at all, and that a drag reports its drop target.
+ * A card moving between columns in the real board is covered end to end in
+ * e2e/board.spec.ts.
  *
  * jsdom notes:
  *   - TouchSensor attaches touchmove/touchend to the touched element itself

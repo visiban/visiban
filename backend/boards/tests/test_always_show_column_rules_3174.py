@@ -147,7 +147,8 @@ class AlwaysShowColumnRulesTests(TestCase):
         self.assertEqual(rows, [("false", "true", self.admin.pk), ("true", "false", self.admin.pk)])
 
     def test_unchanged_value_writes_no_audit_row(self):
-        self._patch(self.admin, {FIELD: False})
+        res = self._patch(self.admin, {FIELD: False})
+        self.assertEqual(res.status_code, 200)
         self.assertFalse(BoardSettingChange.objects.filter(setting=FIELD).exists())
 
     def test_create_with_it_on_records_it(self):
