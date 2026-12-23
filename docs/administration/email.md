@@ -142,7 +142,7 @@ Changes take effect on the next email sent: there is no restart and no cache to 
     It is a site-admin-only capability with real network reach, so grant
     `is_site_admin` accordingly. The action is limited to 5 attempts per hour per admin,
     always delivers to the requesting admin's own address, and every server change is
-    recorded in the [admin action log](../api/admin.md#action-log).
+    recorded in the [admin action log](../api/admin-action-log.md#action-log).
 
 !!! note "Notification email is off per user, not per instance"
     Configuring SMTP does not start notification email. Every per-user email preference

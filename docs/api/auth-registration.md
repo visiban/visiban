@@ -45,9 +45,9 @@ Returns site-level configuration. This endpoint is public — no authentication 
 | `demo_next_reset_at` | string or null | ISO 8601 UTC / `null` | The next reset instant, computed server-side from the schedule so clients need no cron parser. |
 | `invite_email_available` | boolean | `true` / `false` | Whether admins can email invite links. |
 | `git_lens_enabled` | boolean | `true` / `false` | Whether the [Issue Board Lens](../features/issue-board-lens.md) is enabled (`GIT_LENS_ENABLED`). |
-| `maintenance_mode` | boolean | `true` / `false` | Whether the instance is in read-only [maintenance mode](admin.md#maintenance-mode). Added in 1.2. |
+| `maintenance_mode` | boolean | `true` / `false` | Whether the instance is in read-only [maintenance mode](admin-settings.md#maintenance-mode). Added in 1.2. |
 | `maintenance_message` | string | text / `""` | The maintenance notice. |
-| `maintenance_window` | object or null | `{"starts_at", "expected_end_at"}` / `null` | The [scheduled maintenance window](admin.md#scheduled-window), upcoming or active. |
+| `maintenance_window` | object or null | `{"starts_at", "expected_end_at"}` / `null` | The [scheduled maintenance window](admin-settings.md#scheduled-window), upcoming or active. |
 | `instance_timezone` | string | IANA zone, e.g. `"UTC"` | The [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone) setting: the zone whose date decides when a card turns overdue. |
 | `docs_base_url` | string or null | `http(s)` URL / `null` | Where the in-app help links point. |
 | `board_import_max_bytes` | integer | bytes, e.g. `26214400` | The largest file [`POST /api/v1/boards/import/`](boards.md#post-apiv1boardsimport) accepts. |

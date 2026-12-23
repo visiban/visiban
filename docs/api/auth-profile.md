@@ -80,7 +80,7 @@ Returns the authenticated user's profile.
     - When `false`, the SPA hides the Lens tab, board settings, and related API surface entirely. Read-only. Added in 1.2.
     - Also on [`site-config`](auth-registration.md#get-apiv1authsite-config); not deprecated here.
 - **`maintenance_mode`:**
-    - When `true`, non-admin writes return `503` — see [Maintenance mode](admin.md#maintenance-mode). Read-only. Added in 1.2.
+    - When `true`, non-admin writes return `503` — see [Maintenance mode](admin-settings.md#maintenance-mode). Read-only. Added in 1.2.
     - **Deprecated:** read it from [`site-config`](auth-registration.md#get-apiv1authsite-config).
 - **`maintenance_message`:**
     - Always non-empty in that case (the server substitutes a built-in default for a blank operator message), and `""` otherwise.

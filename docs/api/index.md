@@ -275,7 +275,7 @@ Lists that always return a fixed order (for example computed values) ignore the 
 
 > **Added in 1.2**
 
-While a site admin has [maintenance mode](admin.md#maintenance-mode) turned on, **any**
+While a site admin has [maintenance mode](admin-settings.md#maintenance-mode) turned on, **any**
 non-safe-method request (anything other than `GET`, `HEAD`, `OPTIONS`, `TRACE`) from a non-site-admin
 caller — on any endpoint documented in this reference — is rejected with `503 Service Unavailable`:
 
@@ -290,7 +290,7 @@ authenticate (session cookie or personal access token).
 
 A small set of endpoints stay writable even during maintenance — mainly login, logout, the
 password-reset/forced-change flows, the admin API itself, and the health probes. See
-[Maintenance mode → endpoints that stay writable](admin.md#maintenance-mode) for the exact list.
+[Maintenance mode → endpoints that stay writable](admin-settings.md#maintenance-mode) for the exact list.
 MCP write tools (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) return an equivalent
 `{"error": {"code": "maintenance_mode", "detail": "..."}}` result instead of a 503 — see
 [MCP Server](mcp.md#tool-errors).

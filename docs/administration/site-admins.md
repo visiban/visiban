@@ -62,7 +62,7 @@ To let a user (e.g. a support engineer) see all boards **without** admin panel a
 
 A site admin who is not a superuser doesn't see **Grant all-content**, and the API refuses the grant with `400`, on their own account and on any other. They can still revoke the flag from an account that is not a superuser.
 
-Every grant and revoke of either flag is recorded in the [admin action log](../api/admin.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
+Every grant and revoke of either flag is recorded in the [admin action log](../api/admin-action-log.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
 
 **If your instance has no superuser.** Anyone who can run `manage.py` still has a route:
 

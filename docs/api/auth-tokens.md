@@ -92,7 +92,7 @@ Since 1.2, a body that is not a JSON object, a non-string `name`, and an `expire
 
 - **`expires_at`:**
     - Must be in the future and at most 1 year from now. Omit for a non-expiring token.
-    - *(1.3+)* when a site admin sets a maximum token lifetime of N days ([`pat_max_lifetime_days`](admin.md#get-apiv1adminsettings)), it is required and must fall on or before the UTC date N days from now. A date-only value such as `2026-12-31` is midnight UTC.
+    - *(1.3+)* when a site admin sets a maximum token lifetime of N days ([`pat_max_lifetime_days`](admin-settings.md#get-apiv1adminsettings)), it is required and must fall on or before the UTC date N days from now. A date-only value such as `2026-12-31` is midnight UTC.
     - Read the limits from [`GET /api/v1/auth/tokens/policy/`](#get-apiv1authtokenspolicy).
 - **`scopes`:** must be a non-empty subset of `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Defaults to `["read", "write"]` when omitted. Added in 1.2.
 
@@ -227,7 +227,7 @@ The token lifetime policy that [`POST /api/v1/auth/tokens/`](#post-apiv1authtoke
 - **`max_lifetime_days`:** `null` (the default) means no site maximum: `expires_at` may be omitted.
 - **`default_lifetime_days`:** `null` means none. The API never applies it: it is a form default only.
 
-Site admins set the policy with [`PATCH /api/v1/admin/settings/`](admin.md#patch-apiv1adminsettings).
+Site admins set the policy with [`PATCH /api/v1/admin/settings/`](admin-settings.md#patch-apiv1adminsettings).
 
 ### `DELETE /api/v1/auth/tokens/{id}/`
 
@@ -347,7 +347,7 @@ An expired legacy token, or one whose owner is inactive, keeps its own `401` mes
 
 - The switch is off in 1.3.
 - It is planned to turn on by default in 1.4.0, and setting it to `false` will keep legacy tokens working until 2.0.
-- Site admins can list the remaining legacy tokens in **Admin → People → Legacy tokens** ([guide](../administration/admin-panel.md#legacy-tokens-section)) or with [`GET /api/v1/admin/legacy-tokens/`](admin.md#get-apiv1adminlegacy-tokens).
+- Site admins can list the remaining legacy tokens in **Admin → People → Legacy tokens** ([guide](../administration/admin-panel.md#legacy-tokens-section)) or with [`GET /api/v1/admin/legacy-tokens/`](admin-users.md#get-apiv1adminlegacy-tokens).
 
 ### Scopes never widen access
 
