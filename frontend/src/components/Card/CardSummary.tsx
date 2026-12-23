@@ -164,7 +164,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   useLayoutEffect(() => { if (moveOpen) moveFirstRef.current?.focus(); }, [moveOpen]);
   // Move targets are stops (#2278): a plain column, or one sub-column of a gated stage.
   const stops = useMemo(() => moveStops(board.columns), [board.columns]);
-  // #3211: a native <option> cannot hold a second line, so the chosen column's rules show under the select.
+  // #3211: the column option's second line carries the refusal forecast, so the chosen column's rules show under the select.
   const moveRules = useMemo(() => columnRulesById(board), [board]);
   const ownStop = currentStopIndex(card, board.columns, stops);
   const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>

@@ -245,6 +245,8 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     const rest = tracks.filter((t) => t.key !== key);
     setTracks(rest);
     setExceptions((prev) => prev.filter((e) => e.fieldKey !== key));
+    // The picker would otherwise show the removed row's key, with Add still enabled.
+    if (exTrack === key) setExTrack("");
     const neighbor = rest[i] ?? rest[i - 1];
     setFocusTarget(neighbor ? `track-remove-${neighbor.key}` : "track-new");
   };

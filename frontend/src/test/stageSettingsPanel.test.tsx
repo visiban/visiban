@@ -224,6 +224,25 @@ describe('StageSettingsPanel (#2278)', () => {
     expect(screen.queryByText('APAC: Technical is not applicable')).not.toBeInTheDocument()
   })
 
+  it('clears the picked exception track when that track is removed', () => {
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Sign-off' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
+    pickOption(screen.getByLabelText(/, Exception swimlane$/), 'APAC')
+    pickOption(screen.getByLabelText(/, Exception track$/), 'Sign-off')
+    const add = screen.getByRole('button', { name: 'Add swimlane exception' })
+    expect(add).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Sign-off' }))
+    expect(screen.getByLabelText(/, Exception track$/)).toHaveTextContent('Track…')
+    expect(add).toBeDisabled()
+  })
+
+  it('returns focus to the exception swimlane picker after the last exception is removed', () => {
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove exception APAC: Technical' }))
+    expect(screen.getByLabelText(/, Exception swimlane$/)).toHaveFocus()
+  })
+
   it('shows the server refusal and keeps the panel open', async () => {
     mockSave.mockRejectedValue({ response: { status: 400, data: { sub_columns: ['A stage can have at most 4 sub-columns.'] } } })
     const { onSaved, onCancel } = renderPanel()
