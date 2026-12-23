@@ -322,6 +322,7 @@ describe('BoardView — card.bulk_updated (#2234)', () => {
     act(() => { getOnEvent.dispatch({ event: 'card.bulk_updated', data: { card_ids: [], reload: true } }) })
     expect(screen.queryByTestId('card-detail')).toBeNull()
     act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 7 } })) })
+    await screen.findByTestId('card-detail')
     const signal = () => screen.getByTestId('card-detail').getAttribute('data-refresh-signal')
     expect(signal()).toBe('0')
     await act(async () => { getOnEvent.dispatch({ event: 'card.bulk_updated', data: { card_ids: [], reload: true } }) })
