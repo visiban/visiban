@@ -70,6 +70,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, todayInTimezone } from "../../utils/date";
+import { fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -435,6 +436,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const dueDateRef = useRef<HTMLInputElement>(null);
   // #3363: what the due-date input holds until blur or Enter saves it; null when it shows the card's date.
   const [dueDraft, setDueDraft] = useState<string | null>(null);
+  // #3364: why the last title, label, assignee, due date or priority save failed; cleared by the next one that lands.
+  const [fieldSaveError, setFieldSaveError] = useState<string | null>(null);
   const [checklist, setChecklist] = useState<CardChecklistItem[]>([]);
   // The newest list for saves that resolve before a re-render (#3367): two overlapping toggles must
   // each build on the other's result, never on the list their own click saw.
@@ -1229,6 +1232,15 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     }
   };
 
+  const reportFieldSaveFailure = (what: string, err: unknown) =>
+    setFieldSaveError(`Couldn't save the ${what}. ${fieldSaveFailureReason(err)}`);
+  /**
+   * A field save that says why it failed (#3364). `save` has already rolled the value back; without
+   * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
+   */
+  const saveField = (patch: CardPatch, what: string) =>
+    save(patch).then(() => setFieldSaveError(null), (err: unknown) => reportFieldSaveFailure(what, err));
+
   /** Saves the due-date input's draft (#3363): on blur or Enter, never per keystroke. */
   const commitDueDate = (input: HTMLInputElement) => {
     setDueDraft(null);
@@ -1237,14 +1249,14 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     const next = input.value || null;
     if (next === (localCard.due_date ?? null)) return;
     setLocalCard((c) => ({ ...c, due_date: next }));
-    save({ due_date: next }).catch(() => {});
+    void saveField({ due_date: next }, "due date");
   };
   // Closing the sheet with Escape unmounts the input without a blur: save what it holds then.
   const dueDraftFlushRef = useRef<() => void>(() => {});
   dueDraftFlushRef.current = () => {
     if (dueDraft === null || dueDraft === (localCard.due_date ?? "") || !dueDraft) return;
     setLocalCard((c) => ({ ...c, due_date: dueDraft }));
-    save({ due_date: dueDraft }).catch(() => {});
+    void saveField({ due_date: dueDraft }, "due date");
   };
   useEffect(() => () => dueDraftFlushRef.current(), []);
   // #3368: the earliest date offered for a card with none is today where the user is, not in UTC
@@ -1438,7 +1450,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       // Restore if user cleared the title entirely
       setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }));
     } else if (trimmed !== titleBaselineRef.current) {
-      await save({ title: trimmed }).catch(() => {});
+      await saveField({ title: trimmed }, "title");
     }
   };
 
@@ -1455,8 +1467,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       const updated = await updateCard(board.id, localCard.id, patch);
       adoptSaved(updated);
       onUpdated(updated);
-    } catch {
+      setFieldSaveError(null);
+    } catch (err) {
       rollback(prev, patch);
+      reportFieldSaveFailure("labels", err);
     } finally {
       ownSavesInFlightRef.current -= 1;
     }
@@ -2956,6 +2970,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
         {!keyFactsInBody && keyFactsRow}
         {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
+        {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
+        {fieldSaveError && <p role="alert" data-testid="card-field-save-error" className="px-5 pt-1 text-xs text-danger break-words">{fieldSaveError}</p>}
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -3114,7 +3130,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     value={String(localCard.assignee?.id ?? "")}
                     onChange={(v) => {
                       const id = v ? Number(v) : null;
-                      save({ assignee_id: id }).catch(() => {});
+                      void saveField({ assignee_id: id }, "assignee");
                     }}
                     options={[
                       { value: "", label: "Unassigned" },
@@ -3186,7 +3202,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                           />
                         </div>
                         {canEditContent && localCard.due_date && <button type="button"
-                          onClick={() => { setDueDraft(null); setLocalCard((c) => ({ ...c, due_date: null })); save({ due_date: null }).catch(() => {}); }}
+                          onClick={() => { setDueDraft(null); setLocalCard((c) => ({ ...c, due_date: null })); void saveField({ due_date: null }, "due date"); }}
                           className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                           title="Clear due date"
                           aria-label="Clear due date"
@@ -3293,7 +3309,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                       disabled={!canEditContent}
                       aria-pressed={localCard.priority === opt.value}
                       aria-describedby={readOnlyDescribedBy}
-                      onClick={() => { setLocalCard((c) => ({ ...c, priority: opt.value })); save({ priority: opt.value }).catch(() => {}); }}
+                      onClick={() => { setLocalCard((c) => ({ ...c, priority: opt.value })); void saveField({ priority: opt.value }, "priority"); }}
                       className={`max-sm:min-h-11 text-xs px-3 py-1 rounded-full border font-medium transition disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         localCard.priority === opt.value
                           ? "border-transparent shadow-sm"

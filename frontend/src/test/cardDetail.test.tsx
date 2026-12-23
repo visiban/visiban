@@ -1505,6 +1505,47 @@ describe('CardDetail', () => {
     })
   })
 
+  describe('a failed field save says why (#3364)', () => {
+    const httpError = (status: number, data: unknown = {}) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data } })
+    const alert = () => screen.findByTestId('card-field-save-error')
+
+    it('priority: a 403 reverts the value and shows the server reason; the next save clears it', async () => {
+      mockUpdateCard.mockRejectedValueOnce(httpError(403, { detail: 'Only the card creator can edit this card.' }))
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'High' }))
+      expect(await alert()).toHaveTextContent("Couldn't save the priority. Only the card creator can edit this card.")
+      expect(screen.getByRole('button', { name: 'High' })).toHaveAttribute('aria-pressed', 'false')
+      expect(await alert()).toHaveAttribute('role', 'alert')
+      mockUpdateCard.mockResolvedValueOnce(makeCard({ version: 2, priority: 'low' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Low' }))
+      await waitFor(() => expect(screen.queryByTestId('card-field-save-error')).toBeNull())
+    })
+
+    it('due date offline: says to check the connection', async () => {
+      mockUpdateCard.mockRejectedValueOnce(new Error('Network Error'))
+      render(<CardDetail {...defaultProps()} />)
+      const input = screen.getByLabelText('Due date', { selector: 'input' })
+      fireEvent.change(input, { target: { value: '2030-01-02' } })
+      fireEvent.blur(input)
+      expect(await alert()).toHaveTextContent("Couldn't save the due date. Check your connection and try again.")
+      expect(input).toHaveValue('')
+    })
+
+    it('title and labels: a 429 without a body says to wait', async () => {
+      const keep = { id: 101, uid: 'lbluid000002', name: 'Keep', color: '#10B981' }
+      mockUpdateCard.mockRejectedValue(httpError(429))
+      render(<CardDetail {...defaultProps()} board={makeBoard({ labels: [keep] })} card={makeCard({ labels: [keep] })} />)
+      fireEvent.click(screen.getByText('Keep'))
+      expect(await alert()).toHaveTextContent("Couldn't save the labels. Too many changes at once. Wait a moment and try again.")
+      const title = screen.getByDisplayValue('Test Card')
+      fireEvent.change(title, { target: { value: 'New title' } })
+      fireEvent.blur(title)
+      await waitFor(() => expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the title."))
+      // The typed title stays in its field to retry.
+      expect(screen.getByDisplayValue('New title')).toBeInTheDocument()
+    })
+  })
+
   describe('due date saves on blur or Enter (#3363)', () => {
     const dueInput = () => screen.getByLabelText('Due date', { selector: 'input' }) as HTMLInputElement
 
