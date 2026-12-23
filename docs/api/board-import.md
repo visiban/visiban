@@ -378,10 +378,13 @@ export writes, so card and swimlane field values survive a CSV round trip.
   absent when the option was not `true`).
 
 - <a id="csv-formula-escaping"></a>**Formula escaping is undone.** <span class="vb-version" title="Changed in 1.3">1.3+</span>
-  This applies to every cell, not only custom fields. After trimming surrounding whitespace,
-  a cell that starts with one or more apostrophes followed by `=`, `+`, `-`, `@`, a tab or a
-  carriage return loses one apostrophe: `'-5` imports as `-5`, and `''=x` as `'=x`. Every
-  other cell is read as written, so `'hello` and `-5` stay as they are. This reverses the
+  This applies to every cell, not only custom fields. A cell whose first character is an
+  apostrophe, where one or more apostrophes are followed by `=`, `+`, `-`, `@`, a tab or a
+  carriage return, loses one apostrophe: `'-5` imports as `-5`, and `''=x` as `'=x`. Every
+  other cell keeps its apostrophes, so `'hello` and `-5` stay as they are. Surrounding
+  whitespace is trimmed, except a tab or carriage return that followed the removed
+  apostrophe. A cell with whitespace in front of the apostrophe is not unescaped: ` '-5`
+  imports as `'-5`. This reverses the
   [export's escaping](board-export.md#csv-formula-escaping).
     - A CSV carries no version marker, so the same rule applies to hand-written files and to
       files from other tools. To keep a literal apostrophe in front of a formula character,

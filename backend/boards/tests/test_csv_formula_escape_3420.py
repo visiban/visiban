@@ -34,6 +34,7 @@ VALUES = [
     *(f"''{c}x" for c in TRIGGERS),
     "\t=x", "\r\t@x", "-5 degrees", "- item one", "@bob please",
     "'", "''", "'hello", "' =x", "a'-b", " =x", "plain", "",
+    " '-5", "\n'=x", "\t'=x", "  ''@x", "-x  ", "'-x\n",
 ]
 
 
@@ -42,6 +43,10 @@ class EscapeRuleTests(SimpleTestCase):
         for value in VALUES:
             with self.subTest(value=value):
                 self.assertEqual(_unescape_csv_field(_sanitize_csv_field(value)), value)
+                # The importer trims, but never a tab or CR the export escaped.
+                escaped = _sanitize_csv_field(value) != value
+                expected = value.rstrip() if escaped else value.strip()
+                self.assertEqual(_cell({"T": _sanitize_csv_field(value)}, "T"), expected)
 
     def test_exported_cell_never_starts_with_a_formula_character(self):
         for value in VALUES:
@@ -54,8 +59,10 @@ class EscapeRuleTests(SimpleTestCase):
         for row in ({}, {"Title": None}, {"Title": "  "}):
             self.assertEqual(_cell(row, "Title"), "")
 
-    def test_cell_strips_outer_whitespace_before_unescaping(self):
-        self.assertEqual(_cell({"T": "  '-5  "}, "T"), "-5")
+    def test_cell_unescapes_only_at_the_start_of_the_raw_cell(self):
+        self.assertEqual(_cell({"T": "'-5  "}, "T"), "-5")
+        self.assertEqual(_cell({"T": "  '-5  "}, "T"), "'-5")
+        self.assertEqual(_cell({"T": "\n'=x"}, "T"), "'=x")
         self.assertEqual(_cell({"T": "'\t=x"}, "T"), "\t=x")
 
 

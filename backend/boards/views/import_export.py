@@ -235,14 +235,19 @@ def _cell(row, name):
     """Return a stripped, unescaped CSV cell, treating a missing cell as empty.
 
     Every cell the importer reads comes through here, so the export's formula
-    escaping (#3420) is undone in one place. Stripping comes first: the escaped
-    value may itself start with a tab or CR, which must survive.
+    escaping (#3420) is undone in one place. The escape is recognized only at
+    the start of the raw cell, which is the only place the export writes it: a
+    value such as ``" '-5"`` is exported unchanged and must keep its apostrophe.
+    An escaped cell is not left-stripped after unescaping, because the value
+    may itself start with a tab or CR, which must survive.
 
     ``csv.DictReader`` fills the trailing cells of a row shorter than the
     header with ``None`` (not an absent key), so ``row.get(name, "")`` returns
     ``None`` and ``.strip()`` raises (#1496).
     """
-    return _unescape_csv_field((row.get(name) or "").strip())
+    raw = row.get(name) or ""
+    value = _unescape_csv_field(raw)
+    return value.strip() if value == raw else value.rstrip()
 
 
 def _imported_board_name(source_name, user, group):
