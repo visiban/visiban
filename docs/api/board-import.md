@@ -136,7 +136,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `archive_checksum_mismatch` | A file's bytes do not match its SHA-256 name or its manifest size. |
 | `archive_invalid` | Not a readable zip, or not a board archive (`manifest.json` or `board.json` missing or invalid). |
 | `archive_file_refused` | A file the attachment upload would refuse (content that does not match its type, per-card quota) |
-| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage quota](../administration/limits.md). |
+| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance is used up |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
 
