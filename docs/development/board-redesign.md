@@ -452,7 +452,7 @@ All additive.
 
 - **No Classic fallback.** The owner ruled on 2026-11-14 that, with no installed users to protect, the redesigned board is the only board in 1.3. The preset ids stay valid because they are stored in `Board.default_preset` and in `?preset=` links; Classic stops having its own rendering (#2279).
 - **Presets** keep bundling pinned fields, density, overlay and default filter. The picker moves into the View menu.
-- **History** is not a tab: #2763 removed it (see § Board navigation). Archived cards move from the toolbar to the Activity drawer.
+- **History** is not a tab: #2763 removed it (see § Toolbar and header). Archived cards move from the toolbar to the Activity drawer.
 - **Swimlane label panel** and its popover are replaced by the lane band.
 - **#871** is implemented as drawn here.
 
