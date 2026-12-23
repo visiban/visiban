@@ -316,7 +316,7 @@ describe('BoardView card peek (#2273)', () => {
   it('a plain click opens the detail sheet, not the peek', async () => {
     render(<BoardView />)
     await plainClick('open Card 1')
-    expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 1')
+    expect((await screen.findByTestId('card-detail'))).toHaveTextContent('Card 1')
     expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 

@@ -107,7 +107,7 @@ A **Preset** choice comes first:
 | **Percent** | Decimals | Suffix `%`; `25` (stored as `25`, not `0.25`) shows `25%` |
 | **Currency (USD)** | *Whole dollars* or *Dollars and cents* | Prefix `$`, 0 or 2 decimals |
 
-Switching presets never rescales stored values. A field set up before presets opens as **Number**. The API name is `number_style` (`plain`, `percent` or `currency`); see [Number format presets](../api/boards.md#number-format-presets-since-13).
+Switching presets never rescales stored values. A field set up before presets opens as **Number**. The API name is `number_style` (`plain`, `percent` or `currency`); see [Number format presets](../api/board-custom-fields.md#number-format-presets-since-13).
 
 - **Prefix and Suffix:** up to 10 characters each, spaces kept.
 - **Decimals:** 0–10. Set, the value is rounded to exactly that many places.
@@ -247,10 +247,10 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 
 ## API and real-time events
 
-- **Field definitions:** [Custom fields API](../api/boards.md#custom-fields-since-12)
-- **Card values** (`custom_field_values`): [Cards API](../api/cards.md)
+- **Field definitions:** [Custom fields API](../api/board-custom-fields.md#custom-fields-since-12)
+- **Card values** (`custom_field_values`): [Cards API](../api/card-crud.md#custom-field-values-since-12)
 - **Real-time updates:** [custom field events](../api/websockets.md#custom-field-events-since-12)
-- **Export and import:** [Export & Import API](../api/boards.md#export-import)
+- **Export and import:** [Export & Import API](../api/board-export.md#export-import), [JSON and ZIP export](../api/board-export-json.md#get-apiv1boardsidexportformatjson), [import](../api/board-import.md#post-apiv1boardsimport)
 - **Swimlane fields and field sets:** [their API links](swimlane-fields.md#api-and-real-time-events)
 
 ## Limitations in this release

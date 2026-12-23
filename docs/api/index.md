@@ -124,9 +124,9 @@ Not every error has a `code`; each endpoint's page documents its error bodies. V
 
 This covers:
 
-- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter)
+- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
 - `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`:
-    - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter) (*added in 1.3*)
+    - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter) (*added in 1.3*)
     - `period` on `throughput` and `overview`
     - `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*)
     - `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
@@ -225,15 +225,15 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 
 | Endpoint | Shape |
 |---|---|
-| `GET /cards/` | Cursor pagination: `{results, next_cursor}`. See [Cards API](cards.md) |
-| `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](cards.md#get-apiv1cardsmine) |
-| `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. See [Cards API](cards.md) |
+| `GET /cards/` | Cursor pagination: `{results, next_cursor}`. See [Cards API](card-query.md#get-apiv1cards) |
+| `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](card-query.md#get-apiv1cardsmine) |
+| `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. See [Cards API](card-crud.md#get-apiv1boardsboard_idcards) |
 | `GET /boards/{id}/movements/` and `GET /boards/{id}/cards/archived/` | The standard envelope, but the page size is fixed at `50` and `page_size` is ignored; only `offset` pages |
-| `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](cards.md) |
+| `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](card-history.md#timeline) |
 | `GET /boards/{id}/events/` | `{results, next_cursor}` cursor feed. See [Change Feed](events.md) |
 | `GET /groups/{id}/descendant-boards/` | Bare JSON array, not paginated and **not bounded** |
 | `GET /groups/{id}/members/`, `GET /groups/{id}/subgroups/`, `GET /groups/{id}/boards/` | Bare JSON array, not paginated and **not bounded**. See [Groups API](groups.md) |
-| `GET /boards/{id}/cards/{card_id}/movements/`, `activities/`, `comments/`, `attachments/` | Bare JSON array of every row by default. See [Cards API](cards.md#paging-a-cards-history-lists) |
+| `GET /boards/{id}/cards/{card_id}/movements/`, `activities/`, `comments/`, `attachments/` | Bare JSON array of every row by default. See [Cards API](card-history.md#paging-a-cards-history-lists) |
 | `GET /boards/{id}/cards/{card_id}/references/` | Bare JSON array, unpaginated. Since 1.3 |
 | `GET /boards/{id}/invite-links/`, `GET /admin/invite-links/` | Bare JSON array: every pending invite plus at most the 50 most recent past ones |
 | `GET /groups/{id}/invite-links/` and `GET /groups/{id}/labels/` | Bare JSON array, not paginated and not capped |
@@ -261,7 +261,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 
 The standard list endpoints accept `?ordering=<field>`, with a leading `-` for descending: `GET /api/v1/boards/` and `/groups/`, and the lists under `/api/v1/boards/{id}/` for `columns`, `swimlanes`, `labels`, `custom-fields`, `field-sets` and `swimlane-custom-fields`.
 
-- Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [Cards](cards.md).
+- Each endpoint's accepted fields are listed with it. Cards have their own parameter, documented under [board cards](card-crud.md#get-apiv1boardsboard_idcards) and [cross-board cards](card-query.md#get-apiv1cards).
 - A value that is not listed (or not a field) is ignored, not an error, and the endpoint's default order applies.
 - Several fields can be comma-separated (`?ordering=color,-name`).
 
@@ -331,12 +331,12 @@ A page of the web app loaded during the outage keeps retrying until the cache an
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 The Analytics endpoints (`summary`, `analytics` and every `metrics/*` except
-[`metrics/parents`](boards.md#get-apiv1boardsidmetricsparents), see
-[Boards](boards.md#flow-metrics)) are admitted through an operator-configurable
+[`metrics/parents`](board-flow-metrics.md#get-apiv1boardsidmetricsparents), see
+[Boards](board-flow-metrics.md#flow-metrics)) are admitted through an operator-configurable
 concurrency limit and size limit ([Analytics limits](../administration/limits.md#analytics-limits)).
 These codes and settings follow the 1.0+ compatibility rules.
 
-A card's [`stage-history/`](cards.md#get-apiv1boardsboard_idcardsidstage-history) takes no slot, so it
+A card's [`stage-history/`](card-history.md#get-apiv1boardsboard_idcardsidstage-history) takes no slot, so it
 is never refused `analytics_busy`, but the size and time limits apply to the one card's history.
 
 When no slot comes free within a few seconds (or the server already has its

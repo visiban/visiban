@@ -411,7 +411,7 @@ describe('BoardView — commitment glyph button wiring (#2931)', () => {
     renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
     await user.click(screen.getByRole('button', { name: GLYPH }))
     await user.click(screen.getByRole('button', { name: 'Change in board settings' }))
-    const modal = screen.getByTestId('settings-modal')
+    const modal = (await screen.findByTestId('settings-modal'))
     expect(modal).toHaveAttribute('data-initial-tab', 'rules')
     expect(modal).toHaveAttribute('data-initial-setting', 'Cycle time starts at')
   })

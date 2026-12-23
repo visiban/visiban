@@ -108,4 +108,4 @@ Adding, changing, or removing a link updates the card on everyone's board immedi
 
 ## API
 
-See the [Cards API](../api/cards.md#external-ref-since-12) for the link fields.
+See the [Cards API](../api/card-crud.md#external-ref-since-12) for the link fields.

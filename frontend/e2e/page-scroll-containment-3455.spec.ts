@@ -90,7 +90,10 @@ async function atEveryWidth(page: Page, path: string, ready: () => Promise<unkno
   }
 }
 
+// Admin, Groups and the board are fetched on first use (#3374), and the shell's <main> and header are there
+// before them, so each page waits on something its own code renders.
 const main = (page: Page) => () => expect(page.locator('main main, main').last()).toBeVisible()
+const pageHeading = (page: Page, level: number) => () => expect(page.locator('main').getByRole('heading', { level }).first()).toBeVisible()
 
 async function adminMocks(page: Page) {
   await routeAuth(page)
@@ -119,7 +122,7 @@ test.describe('page scroll containment (#3455)', () => {
   for (const tab of ['general', 'email', 'users', 'invite_links', 'board_invites', 'legacy_tokens']) {
     test(`Site admin ${tab}`, async ({ page }) => {
       await adminMocks(page)
-      await atEveryWidth(page, `/admin?tab=${tab}`, main(page))
+      await atEveryWidth(page, `/admin?tab=${tab}`, pageHeading(page, 2))
     })
   }
 
@@ -154,7 +157,7 @@ test.describe('page scroll containment (#3455)', () => {
     await page.route(/\/api\/v1\/groups\/11\/history\/(\?.*)?$/, (r) => r.fulfill(json({ results: [], has_more: false })))
     await page.route(/\/api\/v1\/needs-reassignment\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, page: 1, page_size: 50, results: [], boards: [] })))
 
-    await atEveryWidth(page, '/groups', main(page))
+    await atEveryWidth(page, '/groups', pageHeading(page, 1))
     const title = () => expect(page.getByRole('heading', { name: 'Infrastructure', level: 1 })).toBeVisible()
     for (const query of ['', '?tab=access', '?tab=history', '?tab=settings', '?tab=settings&section=invite-links', '?tab=settings&section=danger-zone']) {
       await atEveryWidth(page, `/groups/11${query}`, title)
@@ -186,7 +189,11 @@ test.describe('page scroll containment (#3455)', () => {
           to_swimlane: null, to_swimlane_name: '', to_swimlane_uid: '', moved_by: null, moved_at: '2026-12-01T00:00:00Z', notes: '',
         }],
       })))
-      const shown = view === 'history' ? page.getByRole('table', { name: 'Movement history' }) : page.getByRole('banner')
+      const shown = {
+        board: page.getByText(CARD.title).first(),
+        summary: page.getByRole('group', { name: 'Swimlane summary table' }),
+        history: page.getByRole('table', { name: 'Movement history' }),
+      }[view]!
       await atEveryWidth(page, `/boards/${BOARD_FULL.id}?view=${view}`, () => expect(shown).toBeVisible())
     })
   }

@@ -47,8 +47,8 @@ The summary response includes an `extension_panels` field (always an empty list 
 
 **Panels on the Summary tab <span class="vb-version" title="Added in 1.2">1.2+</span>.** The Summary tab renders `stats`, `table` and (1.3+) `series` line-chart panels below the swimlane table.
 
-A chart has a text summary and a Chart | Table switch; on narrow screens its series are named in the legend under it rather than beside the lines. See the [extension panel payload](../api/boards.md#extension-panel-payload) for the shape. With no extensions registered, the tab shows no panels.
+A chart has a text summary and a Chart | Table switch; on narrow screens its series are named in the legend under it rather than beside the lines. See the [extension panel payload](../api/board-analytics.md#extension-panel-payload) for the shape. With no extensions registered, the tab shows no panels.
 
-> **Changed in 1.2** — each panel declares the lowest board role that may see it. A member below that role does not get the panel, and a panel that declares nothing is shown to board admins only. See [panel visibility by role](../api/boards.md#panel-visibility-by-role).
+> **Changed in 1.2** — each panel declares the lowest board role that may see it. A member below that role does not get the panel, and a panel that declares nothing is shown to board admins only. See [panel visibility by role](../api/board-analytics.md#panel-visibility-by-role).
 
 **Go deeper:** [Flow metrics](flow-metrics.md) for how a card counts as finished, and the [Analytics view](analytics.md).
