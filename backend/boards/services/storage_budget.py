@@ -137,7 +137,7 @@ def storage_budget_refusal(board_id, incoming_bytes, *, board_is_new=False):
     same transaction and has already inserted its file rows (the import with
     files, #3355): those rows are the ``incoming_bytes``, so the board's own
     rows are left out of both sums instead of being counted twice. Caveat
-    (#ISSUE): the caller charges deduplicated stored bytes (each SHA once)
+    (#3464): the caller charges deduplicated stored bytes (each SHA once)
     while later checks sum ``CardAttachment.size`` per row, so one file
     attached to many cards is checked as one copy but counts as many
     afterward. Nothing
