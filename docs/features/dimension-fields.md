@@ -21,7 +21,7 @@ Board admins set this up in **Board Settings → Card fields**:
 
 While **Dimension** is on, the field's type cannot be changed.
 
-You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/boards.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
+You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/board-custom-fields.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
 - **Pins:** turning **Dimension** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
 - **Choices:** renaming one keeps its done/open setting but does not rewrite card values, so cards with the old name read as open. Removing one drops its setting.

@@ -32,7 +32,7 @@ Every limit on this page has a default that works out of the box; change one onl
 Other native import caps:
 
 - A CSV import also caps distinct label names at 1,000, distinct `Assignee` names at 1,000 and its header line at 100 columns (1.3+).
-- A JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/boards.md#post-apiv1boardsimport).
+- A JSON import also caps labels, per-card child lists and distinct usernames; see [Import limits in the API reference](../api/board-import.md#post-apiv1boardsimport).
 
 Since 1.3 a native JSON import, including the `board.json` in an [import with files](#import-with-files), is also refused before it is parsed when any of these applies. All three answer `limit_exceeded`.
 

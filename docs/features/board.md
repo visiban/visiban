@@ -19,7 +19,7 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Th
 
 Pick a template in the **Create Board** modal. Ten are available (Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, and Infrastructure & DevOps), each with a tailored column layout. The modal also asks for the first swimlane, using the template's label (for example "Account" for Sales Pipeline).
 
-Check **Set as my default board** to have the new board open when you log in.
+Check **Set as my default board** to have the new board open when you log in, unless you signed in from a board link, which opens instead.
 
 No template fit? Select **Blank Board**. It creates no columns at all, so you build the layout yourself.
 

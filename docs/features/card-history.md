@@ -168,6 +168,6 @@ The board's **Full history** (in the Activity drawer, the **Board actions ⋮** 
 
 <a id="api"></a>
 
-The [board movements endpoint](../api/boards.md#get-apiv1boardsidmovements) (`GET /api/v1/boards/{id}/movements/`) filters by swimlane, column, user, parent card (1.3+), date range, and movement type, 50 per page.
+The [board movements endpoint](../api/board-analytics.md#get-apiv1boardsidmovements) (`GET /api/v1/boards/{id}/movements/`) filters by swimlane, column, user, parent card (1.3+), date range, and movement type, 50 per page.
 
 *Changed in 1.3:* its dates are days in the board's time zone.
