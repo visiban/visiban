@@ -23,11 +23,16 @@ python3 scripts/kaizen_fastpath_proposal.py --self-test
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--state FILE` | `.claude/kaizen-yield-state.json` | Yield state from the watch. Use the nightly job's `kaizen-yield-state.json` artifact for the newest data. A file that doesn't exist exits 2 (it would otherwise read as "no candidates"). |
+| `--state FILE` | `.claude/kaizen-yield-state.json` | Yield state from the watch. |
 | `--declined FILE` | `.claude/kaizen-declined.json` | Gates declined as `<gate>:fast-path-candidate` aren't proposed. |
 | `--table FILE` | search repo `CLAUDE.md` files | The file holding the table. Read only. |
-| `--evidence-out FILE` | stderr | Where the `## Fast-path evidence` section goes. Must not be the table file, or a hard link to it. |
+| `--evidence-out FILE` | stderr | Where the `## Fast-path evidence` section goes. |
 | `--now ISO` | the current time | Reference time for the staleness check; for tests. |
+
+**Yes, but:**
+
+- **`--state FILE`:** use the nightly job's `kaizen-yield-state.json` artifact for the newest data. A file that doesn't exist exits 2 (it would otherwise read as "no candidates").
+- **`--evidence-out FILE`:** it must not be the table file, or a hard link to it.
 
 **Output:**
 

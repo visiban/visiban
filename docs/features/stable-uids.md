@@ -51,7 +51,9 @@ When a card is moved, `CardMovement` captures the UID of the source and destinat
 These values survive the deletion or renaming of the referenced column or swimlane. After a column is deleted, its `id` FK becomes `null` in the movement record, but the `_uid` field keeps the original value. That makes it the right identifier for reconciling movement history against an external system.
 
 !!! tip
-    Building an integration that tracks where cards have been? Use the `*_uid` fields, not `*_id` or `*_name`. Names change. IDs go null after deletion. UIDs are permanent.
+    Building an integration that tracks where cards have been? Use the `*_uid` fields, not `*_id` or `*_name`.
+
+    Names change. IDs go null after deletion. UIDs are permanent.
 
 ## Using UIDs in integrations
 
@@ -104,7 +106,9 @@ Importing a board via `POST /api/v1/boards/import/` assigns **every object a bra
 You can't use UIDs to correlate an imported board with its export source. To track which records came from a specific import, use the board name or a naming convention, then delete those boards explicitly after use.
 
 !!! warning "Imported test data is indistinguishable from real data"
-    Records created via import carry no provenance marker. An imported test card looks identical to a real card — same UID format, same `archived_at` behavior, same appearance in movement history. Clean up test imports explicitly; there's no automated way to find and remove them after the fact. See [Demo Data](../administration/demo-data.md) for cleanup guidance.
+    Records created via import carry no provenance marker. An imported test card looks identical to a real card — same UID format, same `archived_at` behavior, same appearance in movement history.
+
+    Clean up test imports explicitly; there's no automated way to find and remove them after the fact. See [Demo Data](../administration/demo-data.md) for cleanup guidance.
 
 ## API response examples
 

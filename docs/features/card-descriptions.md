@@ -6,7 +6,9 @@ Click a card's description to edit it, using the toolbar or typed markdown. Sele
 
 **Why it matters:** Nothing is sent to the server until you select **Save**, and no way out of the card (Escape, closing it, switching tabs, opening another card, reloading) drops a changed draft without asking.
 
-**How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name. Admins can edit any card; members can edit cards they created (moderators any card). Viewers and collaborators can only read.
+**How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name.
+
+Admins can edit any card; members can edit cards they created (moderators any card). Viewers and collaborators can only read.
 
 ## Editing a description
 
@@ -24,14 +26,29 @@ Every exit that can ask asks first; the few that cannot are listed at the end of
 
 | What you do | What happens |
 |---|---|
-| **Escape** | Asks **Discard unsaved changes?** in the editor. **Discard** restores the saved text and leaves edit mode; the card stays open. |
-| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, **‹ parent** (a Ctrl-, ⌘-, Shift- or Alt-click, or a middle-click, opens it in a new tab and does not ask), or Enter in the title when "close on Enter" is on | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open. |
-| Pressing outside the card, on the board or on another control (a toolbar or navigation link) | Asks the same question, and that press does nothing else. **Discard** closes the card; press the control again if you still want it. |
-| The **Comments and history** or **Children** tab, or the parent chip that opens **Children** | Asks the same question. **Discard** switches tabs. |
-| Opening the Activity drawer (**Ctrl+\\** or **⌘\\**), the **View in Archived** action on the "Card archived" notice, the Archived shortcut, or the command palette's **Open full history** | Asks the same question. **Discard** closes the card and then does what you asked. **Keep editing** keeps the card open and does nothing else. |
-| Another card: **Previous** / **Next**, Alt+↑ / Alt+↓, clicking a card on the board, a card opened from Analytics, the **Parent** link in the card's details, a related card, the command palette (including open, why stale, block and unblock on a search result), or a link to another card on this board, such as a notification opened with the keyboard | Asks the same question. **Discard** opens the other card. |
-| Reload, close the browser tab, or leave the site | The browser asks whether to leave the page. |
-| Anything that leaves without a chance to ask: the browser's Back and Forward buttons, a link that goes straight to another board (such as a notification for a card on another board, opened with the keyboard), **Archive** and **Delete** from the card (each has its own confirmation, which does not mention the draft), and the card closing because it was deleted or archived elsewhere | Your draft is kept for this browser tab. The next time you open the card, its description opens in edit mode with your draft and the note **Unsaved changes restored**. **Save** keeps it; **Cancel** drops it. If someone changed the description after your draft began, the note adds **This description changed elsewhere since; Save replaces that change.** Your draft stays in the editor until you choose. |
+| **Escape** | Asks **Discard unsaved changes?** in the editor |
+| Close (**×**), the phone **‹ Board** button, a breadcrumb name, **‹ parent**, or Enter in the title | Asks the same question |
+| Pressing outside the card, on the board or on another control (a toolbar or navigation link) | Asks the same question |
+| The **Comments and history** or **Children** tab, or the parent chip that opens **Children** | Asks the same question |
+| Activity drawer, Archived view or **Open full history** | Asks the same question |
+| Another card | Asks the same question |
+| Reload, close the browser tab, or leave the site | The browser asks whether to leave the page |
+| Anything that leaves without a chance to ask | Your draft is kept for this browser tab |
+
+**Yes, but:**
+
+- **Escape:** **Discard** restores the saved text and leaves edit mode; the card stays open.
+- **Close and related:** this row covers the swimlane or column name in the breadcrumb, and Enter in the title when "close on Enter" is on. A Ctrl-, ⌘-, Shift- or Alt-click, or a middle-click, on **‹ parent** opens it in a new tab and does not ask.
+
+    **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open.
+- **Pressing outside the card:** that press does nothing else. **Discard** closes the card; press the control again if you still want it.
+- **Tabs:** **Discard** switches tabs.
+- **Activity drawer, Archived view or Open full history:** this row means opening the Activity drawer (**Ctrl+\\** or **⌘\\**), the **View in Archived** action on the "Card archived" notice, the Archived shortcut, or the command palette's **Open full history**. **Discard** closes the card and then does what you asked. **Keep editing** keeps the card open and does nothing else.
+- **Another card:** this row means **Previous** / **Next**, Alt+↑ / Alt+↓, clicking a card on the board, a card opened from Analytics, the **Parent** link in the card's details, a related card, the command palette (including open, why stale, block and unblock on a search result), or a link to another card on this board, such as a notification opened with the keyboard. **Discard** opens the other card.
+- **Leaving without a chance to ask:** this row means the browser's Back and Forward buttons, a link that goes straight to another board (such as a notification for a card on another board, opened with the keyboard), **Archive** and **Delete** from the card (each has its own confirmation, which does not mention the draft), and the card closing because it was deleted or archived elsewhere.
+- **The kept draft:** the next time you open the card, its description opens in edit mode with your draft and the note **Unsaved changes restored**. **Save** keeps it; **Cancel** drops it.
+
+    If someone changed the description after your draft began, the note adds **This description changed elsewhere since; Save replaces that change.** Your draft stays in the editor until you choose.
 
 While the question is showing, trying another way out moves you back to it rather than asking twice, and **Discard** then does the last thing you tried.
 
@@ -66,10 +83,16 @@ Active formatting is highlighted. Clicking an active button removes the formatti
 The **A** button opens a picker with nine preset colors (Default reset, White, Red, Orange, Yellow, Green, Blue, Purple, Pink) and *(1.3+)* a tenth **Custom** swatch.
 
 - **Apply:** select text, then click a swatch. The button shows an underline in the active color.
-- **Custom color** *(1.3+)*: click **Custom** to open a color square and hue slider with hex and R/G/B fields. The color is applied to the text you had selected when you opened it, only when you click **Apply**. **Cancel** or Escape closes the panel and puts your selection back. Pressing outside the editor discards the unapplied color. A color you chose that is not one of the presets shows as the filled, ringed **Custom** swatch.
+- **Custom color** *(1.3+)*: click **Custom** to open a color square and hue slider with hex and R/G/B fields.
+    - The color is applied to the text you had selected when you opened it, only when you click **Apply**.
+    - **Cancel** or Escape closes the panel and puts your selection back. Pressing outside the editor discards the unapplied color.
+    - A color you chose that is not one of the presets shows as the filled, ringed **Custom** swatch.
 - **Keyboard:** the **A** button, the swatches and the panel's controls are all reachable with Tab and activated with Enter or Space.
 - **Remove:** select the colored text and click the **Default** swatch.
-- **Legibility:** the color you pick is stored as chosen, but the read-only view and the editing view both adjust it per theme to stay readable. A pale color is darkened on the light theme, and a dark color is lightened on the dark theme, so colors applied in the editor now show in the read-only view (they were previously dropped) and stay legible, for example White on the light theme. The adjustment is display only, so switching themes while editing re-adjusts the text immediately and the saved color is unchanged.
+- **Legibility:** the color you pick is stored as chosen, but the read-only view and the editing view both adjust it per theme to stay readable.
+    - A pale color is darkened on the light theme, and a dark color is lightened on the dark theme.
+    - So colors applied in the editor show in the read-only view and stay legible, for example White on the light theme.
+    - The adjustment is display only, so switching themes while editing re-adjusts the text immediately and the saved color is unchanged.
 - **Storage:** colors are inline HTML spans inside the markdown. They render in both the editor and the read-only view.
 
 ## Supported markdown syntax

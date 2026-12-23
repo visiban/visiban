@@ -12,8 +12,17 @@ Site admins flip a toggle at **/admin → Settings → Features**. It takes effe
 
 | Toggle | Default | Effect |
 |---|---|---|
-| **File uploads** | On | When off, all users, including board admins, receive `403 Forbidden` when attempting to upload an attachment. Existing attachments are preserved and remain viewable and downloadable. |
-| **Registration mode** (`registration_mode`) | Open (`open`) | Controls who can create an account. **Open** (`open`): anyone can sign up. **Invite-only** (`invite_only`): only someone with a valid invite link can sign up, with a password or through a configured OAuth/OIDC provider. **Closed** (`closed`): all self-registration is off, and site admins create accounts. Only new sign-ups are gated: existing users keep logging in, by password or OAuth, in every mode. |
+| **File uploads** | On | When off, all users receive `403 Forbidden` when attempting to upload an attachment |
+| **Registration mode** (`registration_mode`) | Open (`open`) | Controls who can create an account |
+
+**Yes, but:**
+
+- **File uploads:** off blocks board admins too. Existing attachments are preserved and remain viewable and downloadable.
+- **Registration mode:**
+    - **Open** (`open`): anyone can sign up.
+    - **Invite-only** (`invite_only`): only someone with a valid invite link can sign up, with a password or through a configured OAuth/OIDC provider.
+    - **Closed** (`closed`): all self-registration is off, and site admins create accounts.
+    - Only new sign-ups are gated: existing users keep logging in, by password or OAuth, in every mode.
 
 **Registration mode** has three settings rather than on and off, so it sits under
 **/admin → Settings → Registration mode** instead of **Features**, and a change to it

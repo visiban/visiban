@@ -26,7 +26,9 @@ SMTP builds on the system store, not on certifi, and that doesn't change: the se
 
 Hostname verification is unchanged everywhere. For webhooks, so are the other protections in [Webhooks](../features/webhooks.md): the destination address check, the connection pinned to the checked address, and no redirects.
 
-This setting is for **transparent** inspection: a GRE or IPsec tunnel, a cloud connector, or a transparent gateway that intercepts traffic without the client knowing. To send webhooks through an **explicit** proxy, set `WEBHOOK_EGRESS_PROXY` as well (added in 1.3; `HTTPS_PROXY` is not read for webhooks). If that proxy also inspects TLS, it needs this setting too. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
+This setting is for **transparent** inspection: a GRE or IPsec tunnel, a cloud connector, or a transparent gateway that intercepts traffic without the client knowing.
+
+To send webhooks through an **explicit** proxy, set `WEBHOOK_EGRESS_PROXY` as well (added in 1.3; `HTTPS_PROXY` is not read for webhooks). If that proxy also inspects TLS, it needs this setting too. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 
 ## Prepare the bundle
 
@@ -87,7 +89,9 @@ backend:
 | `backend.outboundTls.extraCA.existingSecret` | `""` | Secret holding the bundle (use one of the two) |
 | `backend.outboundTls.extraCA.key` | `ca-bundle.pem` | Key in the ConfigMap or Secret |
 
-The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `analytics` container and `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job. It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
+The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `analytics` container and `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job.
+
+It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
 
 Changing the ConfigMap or Secret doesn't restart anything. After you replace the bundle, run `kubectl rollout restart` on the backend Deployment and, if it's on, the webhook dispatcher's (`kubectl get deployments` lists them; they're `<fullname>-backend` and `<fullname>-webhook-dispatcher`, where `<fullname>` is the release name if it contains `visiban` and `<release>-visiban` otherwise). CronJobs pick it up on their next run.
 

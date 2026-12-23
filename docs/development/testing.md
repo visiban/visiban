@@ -29,17 +29,31 @@ Use Django's `TestCase` for anything that touches the database. If a test spawns
 
 ### Process-global state is reset after every test *(#2815)*
 
-An autouse fixture in `backend/conftest.py` reseeds the global `random` module from OS entropy and empties every built `InMemoryChannelLayer` at the end of each test, so it protects the test after the one that leaked (the first test of a class that seeds `random` in `setUpTestData` still sees that seed). Two leaks combined to fail `groups/tests/test_group_consumer_access_recheck.py` in full runs only. `seed_demo_data` calls `random.seed(42)` on the module-level generator and always makes the same draws, so every in-process run leaves `random` in the same state, and Channels names in-memory channels with `random.choice`: sockets opened after one run and sockets opened after the next get the same channel names. `accounts/tests/test_ws_credential_revocation_e2e.py` ends on server-side closes it never answers with a disconnect, so those channels stay joined to their `board_<id>` groups; the reset-database seed in `SeedResetDatabaseTests` restarts the id sequences and broadcasts `board_event` to the reused board ids, queueing frames for the dead channels; and a recheck `GroupConsumer` handed one of their names received the frame and died with `No handler for message type board_event`. The fixture docstring names the four node ids that reproduce it with the reset off. Either reset alone breaks that chain; both stay because each closes a separate leak. A test that needs a deterministic stream seeds `random` itself; a test that needs layer state sets it up inside the test. `boards/tests/test_suite_isolation_2815.py` proves both resets and that the fixture calls them at teardown.
+An autouse fixture in `backend/conftest.py` reseeds the global `random` module from OS entropy and empties every built `InMemoryChannelLayer` at the end of each test, so it protects the test after the one that leaked (the first test of a class that seeds `random` in `setUpTestData` still sees that seed).
+
+- Two leaks combined to fail `groups/tests/test_group_consumer_access_recheck.py` in full runs only. `seed_demo_data` calls `random.seed(42)` on the module-level generator and always makes the same draws, so every in-process run leaves `random` in the same state, and Channels names in-memory channels with `random.choice`: sockets opened after one run and sockets opened after the next get the same channel names.
+- `accounts/tests/test_ws_credential_revocation_e2e.py` ends on server-side closes it never answers with a disconnect, so those channels stay joined to their `board_<id>` groups. The reset-database seed in `SeedResetDatabaseTests` restarts the id sequences and broadcasts `board_event` to the reused board ids, queueing frames for the dead channels.
+- And a recheck `GroupConsumer` handed one of their names received the frame and died with `No handler for message type board_event`. The fixture docstring names the four node ids that reproduce it with the reset off.
+- Either reset alone breaks that chain; both stay because each closes a separate leak. A test that needs a deterministic stream seeds `random` itself; a test that needs layer state sets it up inside the test.
+- `boards/tests/test_suite_isolation_2815.py` proves both resets and that the fixture calls them at teardown.
 
 ### Query counts around a write request: warm the maintenance read *(#2982)*
 
-`MaintenanceModeMiddleware` reads `get_maintenance_state()` on every non-SAFE request. The value is a 60 s entry in the process-wide `LocMemCache`, backed by `SiteSetting.get()` (`get_or_create(pk=1)`), and with `--nomigrations` no `site_settings` row exists until a test creates one, which its transaction then rolls back. So whether a measured POST, PATCH or DELETE pays for that read depends on what ran earlier in the shard: nothing on a warm entry, one `SELECT` on a miss with the row present, four (`SELECT`, `SAVEPOINT`, `INSERT`, `RELEASE SAVEPOINT`) on a miss without it. A bare `get_maintenance_state()` in `setUp` does not fix this: on an entry an earlier test left warm it neither creates the row nor restarts the TTL. That is how `DELETE relations/{id}/` measured 24 against a budget of 22 in one main pipeline and passed on the retry. Any test that counts queries across a write request calls `warm_maintenance_state()` from `boards/tests/query_budget.py` in `setUp`, or just before the capture. It creates the row in the test's transaction and stores a fresh entry. `CardMutationQueryCountTests.test_relation_delete_budget_holds_when_the_maintenance_entry_lapses_mid_test` replays the failure.
+`MaintenanceModeMiddleware` reads `get_maintenance_state()` on every non-SAFE request.
+
+- The value is a 60 s entry in the process-wide `LocMemCache`, backed by `SiteSetting.get()` (`get_or_create(pk=1)`), and with `--nomigrations` no `site_settings` row exists until a test creates one, which its transaction then rolls back.
+- So whether a measured POST, PATCH or DELETE pays for that read depends on what ran earlier in the shard: nothing on a warm entry, one `SELECT` on a miss with the row present, four (`SELECT`, `SAVEPOINT`, `INSERT`, `RELEASE SAVEPOINT`) on a miss without it.
+- A bare `get_maintenance_state()` in `setUp` does not fix this: on an entry an earlier test left warm it neither creates the row nor restarts the TTL. That is how `DELETE relations/{id}/` measured 24 against a budget of 22 in one main pipeline and passed on the retry.
+- Any test that counts queries across a write request calls `warm_maintenance_state()` from `boards/tests/query_budget.py` in `setUp`, or just before the capture. It creates the row in the test's transaction and stores a fresh entry.
+- `CardMutationQueryCountTests.test_relation_delete_budget_holds_when_the_maintenance_entry_lapses_mid_test` replays the failure.
 
 ### Fast test password hasher *(#2488)*
 
 Under `pytest`, `backend/conftest.py` makes MD5 the preferred password hasher instead of the production PBKDF2 (about 1M iterations; PBKDF2 stays second in the list so a stored production hash still verifies), so `create_user()` and `set_password()` cost microseconds instead of about 100 ms each. The swap lives in the conftest and not in `visiban/settings.py`, so a production process can never pick it up; `accounts/tests/test_test_hasher_scope_2488.py` proves that.
 
-A test that asserts real hashing behavior (a `pbkdf2_sha256$` hash format, `must_update` rehash on login) opts back in with `@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.PBKDF2PasswordHasher", ...])`, as `accounts/tests/test_credential_row_lock.py` does. CI test jobs also run their Postgres service with `fsync=off` (the `.pg-ci-fast-flags` anchor in `.gitlab-ci.yml`); the database is discarded with the job, so durability is not needed. The `backend-test` shards, `backend-test-migrations`, `backend-test-slow`, `backend-test-pg-matrix` and `backend-test-pg-matrix-nightly` add `autovacuum=off` (the `.pg-ci-test-flags` anchor, which also repeats the `fsync=off` flags): a test's rows sit in a transaction that is rolled back, so an autovacuum `ANALYZE` that fires mid-test records the tables as empty and the planner picks slow plans for the rest of the job.
+A test that asserts real hashing behavior (a `pbkdf2_sha256$` hash format, `must_update` rehash on login) opts back in with `@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.PBKDF2PasswordHasher", ...])`, as `accounts/tests/test_credential_row_lock.py` does. CI test jobs also run their Postgres service with `fsync=off` (the `.pg-ci-fast-flags` anchor in `.gitlab-ci.yml`); the database is discarded with the job, so durability is not needed.
+
+The `backend-test` shards, `backend-test-migrations`, `backend-test-slow`, `backend-test-pg-matrix` and `backend-test-pg-matrix-nightly` add `autovacuum=off` (the `.pg-ci-test-flags` anchor, which also repeats the `fsync=off` flags): a test's rows sit in a transaction that is rolled back, so an autovacuum `ANALYZE` that fires mid-test records the tables as empty and the planner picks slow plans for the rest of the job.
 
 ### Migrations in tests *(#2490)*
 
@@ -54,16 +68,43 @@ The full migration graph is still applied from scratch on an empty Postgres data
 
 ### Slow tests *(#2524)*
 
-A test marked `@pytest.mark.slow` (registered in `backend/setup.cfg`) leaves the `backend-test` shards. The CI pytest commands pass `--strict-markers` explicitly, because the `addopts` entry in `setup.cfg` was observed to only warn on a typo'd mark; `accounts/tests/test_strict_markers_guard_2524.py` pins that. Not every test that costs 10 s or more on Postgres CI is marked. After the #2816 refresh, 77 unmarked tests in `test_seed_demo_data.py` recorded 10 to 62 s each (about 1,715 s) and nine in `test_load_test_fixtures_2430.py` 12 to 41 s. Most of that was not the tests: they belong to `setUpTestData` classes that `least_duration` spread over up to eight shards, so every shard re-ran the class's seed and recorded it on the first of its tests it ran (#2818). `backend-test` now splits by `duration_based_chunks` (see [CI](#ci)), so there each class seeds once per job, or twice if a chunk boundary falls inside it; a class with both `slow` and unmarked tests, such as `DemoSiteDoesNotPerturbDefaultSeedTests` (one test marked), seeds in `backend-test` and again in `backend-test-slow`, and eight `SeedDemoSiteTests` tests and three `DemoSiteActivityVocabularyTests` tests that only read one `--demo-site` seed now share one in `SeedDemoSiteContentTests`. #2818 moved no test to `slow`, but #3307 did: the demo-seed classes, the 2430, 2745, 2858 and 3054 load-test fixture classes, the 2425 flow-range test and `DemoSiteAnchorTests` are `slow` now, because their seeds ran in every per-push PostgreSQL matrix leg and overran its timeout. These stay on the shards at 10 s or more on purpose: the first test of each seeded class (it carries the class's seed); the tests that must seed for themselves because they change settings, seed twice or create rows first (in `SeedDemoSiteTests`, `SeedResetDatabaseTests`, `SeedIdempotencyTests`, `SeedDeterminismTests`, `SeedDueDateAnchorTests`, `SeedExtraBoardsTests`, `SeedGroupCustomFieldAndSubResourceTests`, `SeedScaleTests` and `SeedWipeGuardTests`, 10 to 44 s each, about 350 s in all); one in `test_flow_overview_2426` (39 s) and one in `test_flow_range_narrowing_2425` (30 s); the fixture classes have no other such test. Today the marked tests are in the seed and sample command suites (`test_seed_demo_data.py`, the 2430/2745/2858/3054 fixture files, `test_demo_site_anchor_2774.py`, `test_sample_boards.py`, `test_seed_analytics_history_2759.py`, one wipe test in `test_container_delete_vs_card_entry_lock.py`, and the gallery exporter's `test_sample_export_2774.py`, its export tests and the `SampleBoardDriftTests` drift check). A demo-site seed is dominated by the gallery boards (#2774), so a test whose assertions touch none of them seeds under `_demo_site_without_gallery()` from `test_seed_demo_data.py`, which can keep named gallery boards (#3168). A test that loops over every board keeps the full seed. The unmarked demo-site classes use it too (#3169), because `backend-test` shard 5 of 8 timed out once the gallery boards doubled every full seed; the tests that read every board or every row of a table (the board count, the stage, entry-requirement and parent-link reads, the largest-board and codename checks) moved to `SeedDemoSiteContentTests`, which keeps the full seed, and `DemoSiteHistoryReconciliationTests` also keeps it because it walks every board. The scale-3 title-corpus test (22.5 s) is deliberately not marked, so it stays on MRs.
+A test marked `@pytest.mark.slow` (registered in `backend/setup.cfg`) leaves the `backend-test` shards.
 
-- **Where they run.** `backend-test` runs `-m "not migrations and not slow"`. The `backend-test-slow` job runs `-m "slow and not migrations"` as 4 parallel `pytest-split` shards (`parallel: 4`, #3157, `duration_based_chunks` over `backend/.test_durations`, #2816, #3307), instrumented like the `backend-test` shards. Each shard writes its own `.coverage.slow-<n>` data file and `junit-slow-<n>.xml` report. It runs on the Nightly schedule (`FUZZ_DEEP == "true"`), on every default-branch push, and on MRs that change the seed or sample commands and their data and fixture modules, the committed gallery samples the `export_sample_boards --check` drift test compares (`backend/boards/sample_boards/**`, `sample-boards/**` including its `README.md`, and `docs/getting-started/sample-boards.md`; the drift test is marked `slow` so it runs here, #2774), any `models.py`, migrations, `backend/setup.cfg`, `conftest.py`, `.coveragerc`, requirements or `.gitlab-ci.yml`, plus the slow test files (including the `test_load_test_fixtures_2430/2745/2858/3054.py` fixture files and `test_demo_site_anchor_2774.py`, #3307), `boards/tests/history_reconciliation.py` and the board import code the sample tests POST to (`boards/views/import_export.py`, `boards/views/analytics.py` (for the slow flow-range equivalence test), `boards/import_schemas.py`, `boards/import_errors.py`, `boards/services/date_shift.py`). Tag pipelines match no rule, so on a tag `backend-test-coverage` combines without the `.coverage.slow-*` data. Every other schedule skips it, and there `backend-test-coverage` combines without it (measured impact about 5 of 31,449 statements, about 0.016%, #2489). `test_seed_demo_data_demo_site_wipe` (the demo-site wipe lock guard) therefore runs only on main and nightly, while its two sibling wipe tests stay on MRs. Locally a plain `pytest` still runs everything.
+- The CI pytest commands pass `--strict-markers` explicitly, because the `addopts` entry in `setup.cfg` was observed to only warn on a typo'd mark; `accounts/tests/test_strict_markers_guard_2524.py` pins that. Not every test that costs 10 s or more on Postgres CI is marked.
+- After the #2816 refresh, 77 unmarked tests in `test_seed_demo_data.py` recorded 10 to 62 s each (about 1,715 s) and nine in `test_load_test_fixtures_2430.py` 12 to 41 s.
+- Most of that was not the tests: they belong to `setUpTestData` classes that `least_duration` spread over up to eight shards, so every shard re-ran the class's seed and recorded it on the first of its tests it ran (#2818).
+- `backend-test` now splits by `duration_based_chunks` (see [CI](#ci)), so there each class seeds once per job, or twice if a chunk boundary falls inside it.
+- A class with both `slow` and unmarked tests, such as `DemoSiteDoesNotPerturbDefaultSeedTests` (one test marked), seeds in `backend-test` and again in `backend-test-slow`, and eight `SeedDemoSiteTests` tests and three `DemoSiteActivityVocabularyTests` tests that only read one `--demo-site` seed now share one in `SeedDemoSiteContentTests`.
+- #2818 moved no test to `slow`, but #3307 did: the demo-seed classes, the 2430, 2745, 2858 and 3054 load-test fixture classes, the 2425 flow-range test and `DemoSiteAnchorTests` are `slow` now, because their seeds ran in every per-push PostgreSQL matrix leg and overran its timeout.
+- These stay on the shards at 10 s or more on purpose:
+    - The first test of each seeded class (it carries the class's seed).
+    - The tests that must seed for themselves because they change settings, seed twice or create rows first (in `SeedDemoSiteTests`, `SeedResetDatabaseTests`, `SeedIdempotencyTests`, `SeedDeterminismTests`, `SeedDueDateAnchorTests`, `SeedExtraBoardsTests`, `SeedGroupCustomFieldAndSubResourceTests`, `SeedScaleTests` and `SeedWipeGuardTests`, 10 to 44 s each, about 350 s in all).
+    - One in `test_flow_overview_2426` (39 s) and one in `test_flow_range_narrowing_2425` (30 s).
+- The fixture classes have no other such test. Today the marked tests are in the seed and sample command suites (`test_seed_demo_data.py`, the 2430/2745/2858/3054 fixture files, `test_demo_site_anchor_2774.py`, `test_sample_boards.py`, `test_seed_analytics_history_2759.py`, one wipe test in `test_container_delete_vs_card_entry_lock.py`, and the gallery exporter's `test_sample_export_2774.py`, its export tests and the `SampleBoardDriftTests` drift check).
+- A demo-site seed is dominated by the gallery boards (#2774), so a test whose assertions touch none of them seeds under `_demo_site_without_gallery()` from `test_seed_demo_data.py`, which can keep named gallery boards (#3168). A test that loops over every board keeps the full seed.
+- The unmarked demo-site classes use it too (#3169), because `backend-test` shard 5 of 8 timed out once the gallery boards doubled every full seed.
+- The tests that read every board or every row of a table (the board count, the stage, entry-requirement and parent-link reads, the largest-board and codename checks) moved to `SeedDemoSiteContentTests`, which keeps the full seed, and `DemoSiteHistoryReconciliationTests` also keeps it because it walks every board. The scale-3 title-corpus test (22.5 s) is deliberately not marked, so it stays on MRs.
+
+- **Where they run.**
+    - `backend-test` runs `-m "not migrations and not slow"`. The `backend-test-slow` job runs `-m "slow and not migrations"` as 4 parallel `pytest-split` shards (`parallel: 4`, #3157, `duration_based_chunks` over `backend/.test_durations`, #2816, #3307), instrumented like the `backend-test` shards.
+    - Each shard writes its own `.coverage.slow-<n>` data file and `junit-slow-<n>.xml` report.
+    - It runs on the Nightly schedule (`FUZZ_DEEP == "true"`), on every default-branch push, and on MRs that change any of the files below.
+        - The seed or sample commands and their data and fixture modules, the committed gallery samples the `export_sample_boards --check` drift test compares (`backend/boards/sample_boards/**`, `sample-boards/**` including its `README.md`, and `docs/getting-started/sample-boards.md`; the drift test is marked `slow` so it runs here, #2774).
+        - Any `models.py`, migrations, `backend/setup.cfg`, `conftest.py`, `.coveragerc`, requirements or `.gitlab-ci.yml`.
+        - Plus the slow test files (including the `test_load_test_fixtures_2430/2745/2858/3054.py` fixture files and `test_demo_site_anchor_2774.py`, #3307), `boards/tests/history_reconciliation.py` and the board import code the sample tests POST to (`boards/views/import_export.py`, `boards/views/analytics.py` (for the slow flow-range equivalence test), `boards/import_schemas.py`, `boards/import_errors.py`, `boards/services/date_shift.py`).
+    - Tag pipelines match no rule, so on a tag `backend-test-coverage` combines without the `.coverage.slow-*` data. Every other schedule skips it, and there `backend-test-coverage` combines without it (measured impact about 5 of 31,449 statements, about 0.016%, #2489).
+    - `test_seed_demo_data_demo_site_wipe` (the demo-site wipe lock guard) therefore runs only on main and nightly, while its two sibling wipe tests stay on MRs. Locally a plain `pytest` still runs everything.
 - **Coverage.** `backend-test-coverage` lists `backend-test-slow` with `needs: optional: true`, so an MR pipeline that did not create the job still combines the other data and keeps the 90% aggregate and 80% diff gates. When the job is present, the combine waits for all four shards.
 - **Marking a test.** Mark a test (or its class) only when the class's seed costs about 10 s or more on Postgres CI, read from the JUnit time of its first test (`setUpTestData` is paid by whichever test runs first; `backend/.test_durations` can understate or omit it), and prefer a cheaper test that proves the same thing (the title-corpus test runs at scale 3 instead of 20 for that reason). Slow tests must not be the only coverage of a rule an MR can break outside the paths above.
 - **Release guard.** `backend-test-slow` is in `ALWAYS_REQUIRED` in `scripts/wait-for-main-pipeline.py`, so a release tag needs all four shards green on the tagged main commit.
 
 ### Serializer fallback guard *(1.3+, #1731)*
 
-Several serializer method fields (`BoardSerializer` and `GroupSerializer` counts and `is_starred`, `BoardFullSerializer.archived_card_count`, `AdminUserSerializer.owned_boards`, `GroupInviteLinkSerializer.created_by_username`, `GroupDetailSerializer.ancestors`) read an annotation or prefetch from the endpoint's queryset and fall back to a live query without it. On a list that fallback is one query per row. The test suite runs with `SERIALIZER_FALLBACK_GUARD = "raise"` (`visiban/settings.py`), so rendering such a list from an unannotated queryset raises `visiban.query_fallbacks.UnannotatedFallback`, naming the field. Fix the caller: fetch through the annotated queryset the field's comment names (for example `annotate_board_counts`, or `GroupViewSet.get_queryset()`). A single-object response is not reported, since one fallback query is what the fallback is for. The one exception is `GroupDetailSerializer.ancestors`: it also raises on a single object whose parent chain is not loaded, because its only caller (`retrieve`) uses the annotated queryset and a bare instance costs up to 6 queries. Under `DEBUG` the guard logs a warning instead, and in production it is off and changes nothing.
+Several serializer method fields (`BoardSerializer` and `GroupSerializer` counts and `is_starred`, `BoardFullSerializer.archived_card_count`, `AdminUserSerializer.owned_boards`, `GroupInviteLinkSerializer.created_by_username`, `GroupDetailSerializer.ancestors`) read an annotation or prefetch from the endpoint's queryset and fall back to a live query without it.
+
+- On a list that fallback is one query per row. The test suite runs with `SERIALIZER_FALLBACK_GUARD = "raise"` (`visiban/settings.py`), so rendering such a list from an unannotated queryset raises `visiban.query_fallbacks.UnannotatedFallback`, naming the field.
+- Fix the caller: fetch through the annotated queryset the field's comment names (for example `annotate_board_counts`, or `GroupViewSet.get_queryset()`). A single-object response is not reported, since one fallback query is what the fallback is for.
+- The one exception is `GroupDetailSerializer.ancestors`: it also raises on a single object whose parent chain is not loaded, because its only caller (`retrieve`) uses the annotated queryset and a bare instance costs up to 6 queries. Under `DEBUG` the guard logs a warning instead, and in production it is off and changes nothing.
 
 ## Frontend unit tests
 
@@ -172,7 +213,9 @@ frontend/e2e/
 
 All regression-suite fixtures live in `frontend/e2e/fixtures/board.ts`. Every test imports the shared `USER`, `BOARD_FULL`, `CARD`, `SITE_CONFIG`, etc. — never inline a bespoke payload unless the test is specifically exercising a variant shape.
 
-The one exception is the opt-in marketing-screenshot suite in `frontend/e2e/marketing/`. The default `playwright.config.ts` ignores it (`testIgnore`), so `npx playwright test` never runs it; it has its own config (`npm run shots:marketing`) and writes PNGs instead of asserting behavior. It keeps its own typed fixtures in `e2e/marketing/fixtures.ts` because `e2e/helpers.ts` hard-codes the test `USER` and `BOARD_LIST_ITEM`, and the shots need a realistic multi-customer dataset. See [`frontend/e2e/marketing/README.md`](https://gitlab.com/visiban/visiban/-/blob/main/frontend/e2e/marketing/README.md) for how to run it and add a shot.
+The one exception is the opt-in marketing-screenshot suite in `frontend/e2e/marketing/`. The default `playwright.config.ts` ignores it (`testIgnore`), so `npx playwright test` never runs it; it has its own config (`npm run shots:marketing`) and writes PNGs instead of asserting behavior. It keeps its own typed fixtures in `e2e/marketing/fixtures.ts` because `e2e/helpers.ts` hard-codes the test `USER` and `BOARD_LIST_ITEM`, and the shots need a realistic multi-customer dataset.
+
+See [`frontend/e2e/marketing/README.md`](https://gitlab.com/visiban/visiban/-/blob/main/frontend/e2e/marketing/README.md) for how to run it and add a shot.
 
 When a test needs a variant (e.g. a viewer with stricter export permissions), spread the base fixture and override only the differing fields:
 
@@ -196,7 +239,12 @@ import { test, expect, type Page } from './fixtures/test'
 
 Any `/api/` request that no mock answers fails the spec, with the method and URL in the message. Without this, such a request left the page: CI has nothing listening on the API port, but with the local Docker stack up it reached the dev API, got a 401, and the app signed the test user out (#2533). A Vitest scan (`src/test/e2eApiGuardImport2533.test.ts`) fails when a spec imports `test` from `@playwright/test`.
 
-The fix for a failure is a `page.route()` mock for the URL. There is no read allowlist (#2882): an unmocked GET fails a spec like a write, except for the reads the fixture answers empty. `fixtures/emptyReads.ts` lists them (the boards list, templates, samples, a board's sub-reads such as `columns/`, `movements/`, `children-view/` and `delete-impact/`, and the card sheet's sub-reads); the fixture installs them for every spec before the spec body runs. They are context routes, so any `page.route()` wins over them, registered before or after `routeAuth()` / `routeBoard()`, in a spec that calls those helpers or one that mocks the board itself. `routeBoard()` adds one more context route, the GET of a card in `board.cards`; a card it does not hold gets a 404. Among the page routes the helpers register (the `/full/` read, the cards list, extensions), the latest registration wins, so a spec overriding one of those registers its route after the helper call. Add a read to `emptyReads.ts` only when nearly every spec reaches it without caring about its rows; a read one spec needs is mocked in that spec. The guard does not cover WebSockets (use `routeWebSocket`) or a route that calls `route.continue()`.
+The fix for a failure is a `page.route()` mock for the URL.
+
+- There is no read allowlist (#2882): an unmocked GET fails a spec like a write, except for the reads the fixture answers empty. `fixtures/emptyReads.ts` lists them (the boards list, templates, samples, a board's sub-reads such as `columns/`, `movements/`, `children-view/` and `delete-impact/`, and the card sheet's sub-reads); the fixture installs them for every spec before the spec body runs.
+- They are context routes, so any `page.route()` wins over them, registered before or after `routeAuth()` / `routeBoard()`, in a spec that calls those helpers or one that mocks the board itself. `routeBoard()` adds one more context route, the GET of a card in `board.cards`; a card it does not hold gets a 404.
+- Among the page routes the helpers register (the `/full/` read, the cards list, extensions), the latest registration wins, so a spec overriding one of those registers its route after the helper call. Add a read to `emptyReads.ts` only when nearly every spec reaches it without caring about its rows; a read one spec needs is mocked in that spec.
+- The guard does not cover WebSockets (use `routeWebSocket`) or a route that calls `route.continue()`.
 
 ### Route mocking
 
@@ -265,7 +313,9 @@ Avoid class-based selectors (`page.locator('.btn-primary')`) — they break on e
 
 ### Moving the caret to the end of a line
 
-Use `END_OF_LINE` from `./helpers` (`page.keyboard.press(END_OF_LINE)`), never a bare `'End'` or `'Home'`. On a macOS host, Playwright's Chromium driver maps those keys to the native editing commands `scrollToEndOfDocument:` and `scrollToBeginningOfDocument:`, which smooth-scroll the nearest scroll container without moving the caret. On Linux (CI) the same keys move the caret, so a spec that uses them behaves differently on a developer's Mac than in the pipeline (#1475). `END_OF_LINE` is `Meta+ArrowRight` on macOS and `End` elsewhere.
+Use `END_OF_LINE` from `./helpers` (`page.keyboard.press(END_OF_LINE)`), never a bare `'End'` or `'Home'`. On a macOS host, Playwright's Chromium driver maps those keys to the native editing commands `scrollToEndOfDocument:` and `scrollToBeginningOfDocument:`, which smooth-scroll the nearest scroll container without moving the caret. On Linux (CI) the same keys move the caret, so a spec that uses them behaves differently on a developer's Mac than in the pipeline (#1475).
+
+`END_OF_LINE` is `Meta+ArrowRight` on macOS and `End` elsewhere.
 
 ### Mobile viewports
 
@@ -323,8 +373,12 @@ Before committing a new spec:
 - [ ] No race between a `page.route()` registration and a `page.goto()` that triggers the request — register first
 - [ ] Assertions are keyed on role + name, not class names
 - [ ] Fixtures are imported from `fixtures/board.ts`, not inlined per-test
-- [ ] A before/after layout check (a `boundingBox()` read after a click or view switch) first waits on a signal that only the new state has, such as `aria-current` on the new tab or a control that only the new view renders. A role query's `name` is a substring match, so `name: 'Filters'` also finds the old view's "Filters and view options" button and passes before the switch happens. Under CPU load the "after" box is then read from the outgoing view. Playwright's own click can also scroll a partly clipped target into view by a pixel first, which a real press does not do (#2486, `e2e/lens-toolbar.spec.ts`)
-- [ ] A spec that scrolls content to a position (a sticky band pinned at the top, a section scrolled to its start) gives that content more height than the scroller at the spec's viewport, with margin. The browser clamps `scrollTop` at `scrollHeight - clientHeight`, so a last section shorter than the scroller can never reach the top, and the spec silently depends on the scroller's height: a chrome change that adds a few pixels of view height fails it with no product change. Size the fixture so each section the spec scrolls to is taller than the view, and say so in a comment beside the sizing constant (`e2e/children-mode-sticky-band-2935.spec.ts`: with 10 rows per lane, `scrollTop` could pass the last lane's start by only 24px at 1440x700, and the one-row toolbar of #3123 gave the view 37px more height, so the lane no longer reached the top; the !2418 branch raised the fixture to 12 rows)
+- [ ] A before/after layout check (a `boundingBox()` read after a click or view switch) first waits on a signal that only the new state has, such as `aria-current` on the new tab or a control that only the new view renders.
+    - A role query's `name` is a substring match, so `name: 'Filters'` also finds the old view's "Filters and view options" button and passes before the switch happens. Under CPU load the "after" box is then read from the outgoing view.
+    - Playwright's own click can also scroll a partly clipped target into view by a pixel first, which a real press does not do (#2486, `e2e/lens-toolbar.spec.ts`)
+- [ ] A spec that scrolls content to a position (a sticky band pinned at the top, a section scrolled to its start) gives that content more height than the scroller at the spec's viewport, with margin.
+    - The browser clamps `scrollTop` at `scrollHeight - clientHeight`, so a last section shorter than the scroller can never reach the top, and the spec silently depends on the scroller's height: a chrome change that adds a few pixels of view height fails it with no product change.
+    - Size the fixture so each section the spec scrolls to is taller than the view, and say so in a comment beside the sizing constant (`e2e/children-mode-sticky-band-2935.spec.ts`: with 10 rows per lane, `scrollTop` could pass the last lane's start by only 24px at 1440x700, and the one-row toolbar of #3123 gave the view 37px more height, so the lane no longer reached the top; the !2418 branch raised the fixture to 12 rows)
 
 ### Flake-resistance checklist (Vitest unit tests)
 
@@ -333,45 +387,32 @@ far was a real defect that a loaded CI runner exposed, not test noise: a compone
 #1304, #1305, #1319 and #2608 (focus left on `<body>`), and in #2608 also two test defects (a
 wait on nothing, and page-wide queries too slow for the timeout):
 
-- [ ] **Act only on a settled page.** Finding the first element a fetch renders doesn't mean the
-  page is idle: the commit that shows it can still have mount effects and further fetches queued,
-  and on a slow runner `waitFor` returns inside that window. Before firing events, wait for the
-  last thing the page loads. `renderAdminPageSettled()` in `src/test/adminPage.test.tsx` is the
-  pattern: it waits for `EmailSettingsSection`'s `Host` field, the last section to load.
+- [ ] **Act only on a settled page.**
+    - Finding the first element a fetch renders doesn't mean the page is idle: the commit that shows it can still have mount effects and further fetches queued, and on a slow runner `waitFor` returns inside that window. Before firing events, wait for the last thing the page loads.
+    - `renderAdminPageSettled()` in `src/test/adminPage.test.tsx` is the pattern: it waits for `EmailSettingsSection`'s `Host` field, the last section to load.
 - [ ] **Re-query after an event** (`screen.getByLabelText(...)`) instead of asserting on a node
   captured before it, so a remount can't leave the assertion reading a detached element.
-- [ ] **Test the commit-to-effect window when a component holds a local input buffer.** Mount it
-  from a resolved promise (outside `act()`), call `stallEventLoopAfterWaitFor()` from
-  `src/test/eventLoopStall.ts` inside the `waitFor` that finds the input, assert the mount effects
-  haven't run yet, then type. `customFieldValueInput.test.tsx` and `lensFilterBar.test.tsx` show
-  it. The component rule this protects is in `frontend/ui-conventions/controls-and-settings.md` § Local input buffers and timers.
-- [ ] **No timer that can outlive its component.** Hold a delayed timer's id in a ref, clear it
-  on unmount, and add a test that unmounts with the timer pending. ESLint `no-restricted-syntax`
-  catches only a call whose id is visibly discarded (a whole statement, an arrow's expression
-  body such as `.then(() => setTimeout(...))`, or `void setTimeout(...)`) with a delay other
-  than a literal `0`. It doesn't catch a stored id that's never cleared, so review still has
-  to look for the cleanup.
-- [ ] **No interaction loop that can outlive its test (#2177).** Vitest does not cancel a
-  timed-out test's body: a `for` loop of `await user.tab()` (or any `user.*` call) keeps
-  dispatching keys on `document.activeElement` after the timeout, into whatever test runs
-  next, and that test fails on both attempts because the retry's loop leaks too. Stop such a
-  loop on its own goal *and* on its test's teardown: `panel.isConnected` in the loop condition
-  ends it once cleanup unmounts the panel (see the focus-trap Move-popover test in
-  `cardDetail.test.tsx`). The victim is usually a later test whose portaled menu closes on
-  Tab, not the loop's own test.
+- [ ] **Test the commit-to-effect window when a component holds a local input buffer.**
+    - Mount it from a resolved promise (outside `act()`), call `stallEventLoopAfterWaitFor()` from `src/test/eventLoopStall.ts` inside the `waitFor` that finds the input, assert the mount effects haven't run yet, then type. `customFieldValueInput.test.tsx` and `lensFilterBar.test.tsx` show it.
+    - The component rule this protects is in `frontend/ui-conventions/controls-and-settings.md` § Local input buffers and timers.
+- [ ] **No timer that can outlive its component.**
+    - Hold a delayed timer's id in a ref, clear it on unmount, and add a test that unmounts with the timer pending. ESLint `no-restricted-syntax` catches only a call whose id is visibly discarded (a whole statement, an arrow's expression body such as `.then(() => setTimeout(...))`, or `void setTimeout(...)`) with a delay other than a literal `0`.
+    - It doesn't catch a stored id that's never cleared, so review still has to look for the cleanup.
+- [ ] **No interaction loop that can outlive its test (#2177).**
+    - Vitest does not cancel a timed-out test's body: a `for` loop of `await user.tab()` (or any `user.*` call) keeps dispatching keys on `document.activeElement` after the timeout, into whatever test runs next, and that test fails on both attempts because the retry's loop leaks too.
+    - Stop such a loop on its own goal *and* on its test's teardown: `panel.isConnected` in the loop condition ends it once cleanup unmounts the panel (see the focus-trap Move-popover test in `cardDetail.test.tsx`). The victim is usually a later test whose portaled menu closes on Tab, not the loop's own test.
 - [ ] **Wait for what the next line asserts (#2608).** A `findBy*` for text the first render already
   shows (a column name in a status strip) waits on nothing; the lines after it race the fetch.
   Wait for the fetched state itself (`No history yet.`), as `cardSummary.test.tsx` does.
-- [ ] **Keep a large fixture cheap (#2608).** A page-wide `getByRole` or `getByLabelText` walks the
-  whole document, and every extra row is also rendered on each update; a test on a 50-row Users
-  page can pass locally and exceed the 5 s timeout on a loaded runner. Query `within()` the form
-  or row (the `addUser` and `rowOf` helpers in `adminUsersFilters2501.test.tsx`), and where the
-  server sets the page size and the size is not what is under test, serve a small page. Measure a
-  slow test per step before raising its timeout.
+- [ ] **Keep a large fixture cheap (#2608).**
+    - A page-wide `getByRole` or `getByLabelText` walks the whole document, and every extra row is also rendered on each update; a test on a 50-row Users page can pass locally and exceed the 5 s timeout on a loaded runner.
+    - Query `within()` the form or row (the `addUser` and `rowOf` helpers in `adminUsersFilters2501.test.tsx`), and where the server sets the page size and the size is not what is under test, serve a small page. Measure a slow test per step before raising its timeout.
 
 ## Writing tests that catch mutations
 
-A test that only checks `status_code == 200` or `assertTrue(result)` passes when the code under it is wrong. The [mutation baseline](mutation-testing.md) shows what kills mutants instead. Four patterns account for nearly all of it. The examples are real excerpts from `backend/boards/tests/`.
+A test that only checks `status_code == 200` or `assertTrue(result)` passes when the code under it is wrong. The [mutation baseline](mutation-testing.md) shows what kills mutants instead. Four patterns account for nearly all of it.
+
+The examples are real excerpts from `backend/boards/tests/`.
 
 ### 1. Exact values over truthiness
 
@@ -446,9 +487,13 @@ SQLite has no row locks, so a `select_for_update()` can be deleted without faili
 2. Start a second request only once the first is paused.
 3. Assert both that the second couldn't finish before the pause ended and that the final state is consistent (distinct positions, caps respected).
 
-Decorate the class with `@skipUnless(connection.vendor == "postgresql", ...)` and use `TransactionTestCase`. Every thread that touches the ORM must call `connections.close_all()` in a `finally`. Prove the test is meaningful by temporarily removing the lock and confirming it fails on PostgreSQL. See `backend/boards/tests/test_concurrent_moves.py` (`ConcurrentMoveLockTests`) and `backend/boards/tests/test_concurrent_lock_sites.py`.
+Decorate the class with `@skipUnless(connection.vendor == "postgresql", ...)` and use `TransactionTestCase`. Every thread that touches the ORM must call `connections.close_all()` in a `finally`. Prove the test is meaningful by temporarily removing the lock and confirming it fails on PostgreSQL.
 
-**Lock order** needs a different harness: the pattern above pauses after every lock is held, so it can't see the order they were taken in. Two requests that run the same lock statement can't reliably show it either: they usually lock in the same order even without `order_by("pk")`. They can still differ if the sort column changes between their reads (a card move changes `position`), so pk order is still needed. Instead, force the opposite order from the test (#1556):
+See `backend/boards/tests/test_concurrent_moves.py` (`ConcurrentMoveLockTests`) and `backend/boards/tests/test_concurrent_lock_sites.py`.
+
+**Lock order** needs a different harness: the pattern above pauses after every lock is held, so it can't see the order they were taken in. Two requests that run the same lock statement can't reliably show it either: they usually lock in the same order even without `order_by("pk")`.
+
+They can still differ if the sort column changes between their reads (a card move changes `position`), so pk order is still needed. Instead, force the opposite order from the test (#1556):
 
 1. In the main thread, inside `transaction.atomic()`, lock the lower-pk row with `select_for_update(no_key=True)`, and use the same mode in step 3. A plain `FOR UPDATE` also blocks the `FOR KEY SHARE` that a foreign-key check takes, so a request that inserts a row referencing the locked one would wait even with its own lock removed, and the test would still pass.
 2. Start the request in a thread and call `assert_blocked_on_lock` from `boards.tests.lock_wait`.
@@ -458,7 +503,9 @@ Set up the rows so the order the query falls back to without `order_by("pk")` (f
 
 ### Successful writes assert persisted state, not just a status *(#1404)*
 
-The mirror of pattern 4: a success-path test must show the write landed correctly. Use the helpers in `backend/boards/tests/conftest.py`: `assert_response_matches_row(testcase, data, instance, fields)` compares response fields to the row re-read from the database, `last_board_event_id()` and `board_event_names(board, since_id)` check the change-feed rows the request produced. Also assert scope (board, column, swimlane), authorship, and the `CardMovement` or `CardActivity` row the endpoint owes. `backend/boards/tests/test_write_persistence_1404.py` is the reference for card, comment, checklist, attachment, column, swimlane, and label writes. Members edit only cards they created, so build the fixture card with `created_by=<the acting member>`.
+The mirror of pattern 4: a success-path test must show the write landed correctly. Use the helpers in `backend/boards/tests/conftest.py`: `assert_response_matches_row(testcase, data, instance, fields)` compares response fields to the row re-read from the database, `last_board_event_id()` and `board_event_names(board, since_id)` check the change-feed rows the request produced. Also assert scope (board, column, swimlane), authorship, and the `CardMovement` or `CardActivity` row the endpoint owes.
+
+`backend/boards/tests/test_write_persistence_1404.py` is the reference for card, comment, checklist, attachment, column, swimlane, and label writes. Members edit only cards they created, so build the fixture card with `created_by=<the acting member>`.
 
 ### Property-based tests (Hypothesis) *(#1424)*
 
@@ -466,9 +513,13 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
 
 - **CI profile:** `max_examples=40`, 16 steps, `derandomize=True`, `deadline=None`. The same examples run every time, so a red run is a real defect, not a flake. Roughly 10 to 30 seconds.
 - **Deeper local or nightly run:** `HYPOTHESIS_PROFILE=deep` (300 examples, 30 steps).
-- **Reading a failure:** Hypothesis prints the shrunk call sequence as `state.create(col=0, lane=0)`, `state.move(data=...)`, ... followed by the failing invariant. The position invariants also print a `steps:` line (every create and move with the position the API returned) and the live `(id, column, swimlane, position)` rows. Replay those steps by hand against the API to reproduce. Shrinking a deep sequence can take a minute or two; the first failing example is already enough to see which invariant broke.
+- **Reading a failure:** Hypothesis prints the shrunk call sequence as `state.create(col=0, lane=0)`, `state.move(data=...)`, ... followed by the failing invariant.
+    - The position invariants also print a `steps:` line (every create and move with the position the API returned) and the live `(id, column, swimlane, position)` rows. Replay those steps by hand against the API to reproduce.
+    - Shrinking a deep sequence can take a minute or two; the first failing example is already enough to see which invariant broke.
 - **Verified by mutation:** removing the target-cell shift in `move_card` (`F("position") + 1` becomes `+ 0`) fails the machine within seconds with `positions in (1, 1) are not contiguous from 0: [0, 0]`.
-- **Both position defects it found are fixed and generated.** The machine found a create after a same-cell reorder (`create_card` used the cell's row count as the next slot, #2562, now one past the highest slot) and an unarchive after a move out of the cell (the restored card returned to a slot a live card now held, #2563, now appended when the slot is taken). The pinned tests in `backend/boards/tests/test_position_collisions_2562_2563.py` are the regression guard for #2562 and #2563 (the `ci` profile's 40 examples stayed green with either fix reverted); the machine generates same-cell reorders and unarchive as broader coverage.
+- **Both position defects it found are fixed and generated.**
+    - The machine found a create after a same-cell reorder (`create_card` used the cell's row count as the next slot, #2562, now one past the highest slot) and an unarchive after a move out of the cell (the restored card returned to a slot a live card now held, #2563, now appended when the slot is taken).
+    - The pinned tests in `backend/boards/tests/test_position_collisions_2562_2563.py` are the regression guard for #2562 and #2563 (the `ci` profile's 40 examples stayed green with either fix reverted); the machine generates same-cell reorders and unarchive as broader coverage.
 - **Not asserted:** contiguity after a same-cell reorder (`position` is a raw slot, #2277) or after an archive (an archived card keeps its slot).
 
 ### What not to do
@@ -481,9 +532,16 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
 ## CI
 
 - Backend tests run in the `backend-test` job (8 parallel shards) on every MR that touches `backend/**/*` or `requirements*.txt`. The `backend-test-slow` job runs the `slow`-marked tests (see [Slow tests](#slow-tests-2524)). The companion `backend-test-migrations` job (blocking) runs `-m migrations` against a database built by applying the real migration graph; start there when a migration test is red
-  - Shards are time-balanced by `pytest-split` from the committed `backend/.test_durations` file. `backend-test` uses the `duration_based_chunks` algorithm, so each shard runs one contiguous run of the collected tests and a test class stays on one shard, or two when a chunk boundary falls inside it (#2818). Under `least_duration` the tests of one `setUpTestData` class were spread over up to eight shards, and each shard re-ran the class's setup: a seed-command class paid up to 8 seeds of 20 to 60 s each per pipeline. JUnit times cover setup, so a class's `setUpTestData` cost is recorded on the first of its tests that a shard runs. `backend-test-slow` uses `duration_based_chunks` too (#3307): a class's `setUpTestData` seed is paid on every shard the class lands on, and under `least_duration` the heavy seed classes of the slow set landed on every shard. The PostgreSQL matrix (`scripts/pg-matrix-check.sh`) also keeps `least_duration`, on purpose: a pipeline runs only one of its 8 groups, and modeled with chunks, groups 4, 5 and 6 are almost all `test_seed_demo_data.py` tests, so 3 pipelines in 8 would check their PostgreSQL major against little but the seed command. Shards never write `.test_durations` (concurrent shards would overwrite each other's slice). A stale file only degrades balance, never correctness. Tests missing from it get the average duration.
+  - Shards are time-balanced by `pytest-split` from the committed `backend/.test_durations` file.
+      - `backend-test` uses the `duration_based_chunks` algorithm, so each shard runs one contiguous run of the collected tests and a test class stays on one shard, or two when a chunk boundary falls inside it (#2818).
+      - Under `least_duration` the tests of one `setUpTestData` class were spread over up to eight shards, and each shard re-ran the class's setup: a seed-command class paid up to 8 seeds of 20 to 60 s each per pipeline. JUnit times cover setup, so a class's `setUpTestData` cost is recorded on the first of its tests that a shard runs.
+      - `backend-test-slow` uses `duration_based_chunks` too (#3307): a class's `setUpTestData` seed is paid on every shard the class lands on, and under `least_duration` the heavy seed classes of the slow set landed on every shard.
+      - The PostgreSQL matrix (`scripts/pg-matrix-check.sh`) also keeps `least_duration`, on purpose: a pipeline runs only one of its 8 groups, and modeled with chunks, groups 4, 5 and 6 are almost all `test_seed_demo_data.py` tests, so 3 pipelines in 8 would check their PostgreSQL major against little but the seed command. Shards never write `.test_durations` (concurrent shards would overwrite each other's slice).
+      - A stale file only degrades balance, never correctness. Tests missing from it get the average duration.
   - **Refresh it from CI's own timings** at each dot-release close (a `/release` pre-flight item) or after a large batch of new tests (#2422). From the repo root, with `glab` authenticated and `backend/.venv` set up, run `python3 scripts/refresh_test_durations.py --pipeline latest --collect --output backend/.test_durations`, then commit the file on a `chore/` branch.
-    - **What it does:** reads the newest green `main` push pipeline's test report, which holds every shard's JUnit per-test times, and maps each row to a pytest node id from a local `pytest --collect-only -q`. It drops rows whose test no longer collects. It leaves out collected tests with no CI timing, so pytest-split gives them the average. Repeated rows for one node id (reruns, subtests) are summed.
+    - **What it does:** reads the newest green `main` push pipeline's test report, which holds every shard's JUnit per-test times, and maps each row to a pytest node id from a local `pytest --collect-only -q`.
+        - It drops rows whose test no longer collects. It leaves out collected tests with no CI timing, so pytest-split gives them the average.
+        - Repeated rows for one node id (reruns, subtests) are summed.
     - **Why not `pytest --store-durations`:** that needs a full single-process run, and local SQLite timings do not match CI's Postgres runners. The file it left behind in 2026 covered 6,314 tests and 12.7 minutes, against ~11,800 tests and ~105 CI job-minutes, so shard estimates were off ~5x.
     - **Expiry:** the JUnit reports expire with the shards' artifacts after 1 day, so use a recent pipeline. `--pipeline <id>` picks a specific one. `--test-report <file>` (from `glab api projects/:id/pipelines/<id>/test_report`), `--junit junit-*.xml` and `--collected <file>` work offline.
     - **Test:** `bash scripts/tests/refresh_test_durations.test.sh` (in the `script-tests` job).
@@ -499,8 +557,11 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
     - **Why manual:** the same `benchmark --fail-on-budget` already runs on Postgres inside `backend-test` on every backend MR via `BenchmarkCommandCiGateTests.test_within_budget_passes_with_fail_on_budget`, so an automatic job would be near-redundant and cost a Postgres + Valkey pair per MR. Run on demand it adds `DEBUG` taken from the environment, a run outside a `TestCase` transaction, and a fresh `migrate`.
     - **Latency:** regressions that keep the query count identical are covered by `nightly-load-test` ([nightly-load-test.md](nightly-load-test.md)).
     - **First measured** on Postgres in #1341: cards 9, `full/` 17 (budgets at the time were 12, 20 and 10; the current shared values are in the Budgets bullet below), `summary/` 4 (budget 10).
-    - **Linked and parent-tier rows** (#2424, #2210): the command also seeds the nightly load test's linked fixture (`seed_linked_boards`) and measures `/full/` and the card list on the 500-card child board (`FULL_LINKED_BUDGET`, `CARD_LIST_LINKED_BUDGET`) and on a parent board whose reads add `children_rollup` (`FULL_ROLLUP_BUDGET` = 37, `CARD_LIST_ROLLUP_BUDGET` = 20; 27 and 18 measured on Postgres, 2026-11-25, before #2089's `event_cursor` added 8 constant `/full/` queries, inside a transaction, to `FULL_ROLLUP_BUDGET`; a group-inherited reader costs one more, which the group budget in `test_query_counts.py` covers with +9). These budgets are not shared with `test_query_counts.py`; the flat query-count tests stay as they are. Latency budgets for the linked board are separate and still pending a NUC run (see [Pending budgets](nightly-load-test.md#pending-budgets)).
-    - **Budgets** are shared constants (`CARD_LIST_BUDGET` = 14, `FULL_BUDGET` = 32, `SUMMARY_BUDGET` = 10) defined in `backend/boards/management/commands/benchmark.py`. `backend/boards/tests/test_query_counts.py` asserts that each equals its `BUDGET` there, and `test_benchmark_command_shares_these_budgets` fails if they drift. The benchmark's cards check serializes `_card_queryset` directly (a subset of the endpoint), so it's a coarser check, not a replacement. When a budget legitimately changes, update both the `benchmark.py` constant and the matching `BUDGET` in `test_query_counts.py` (the test only asserts they are equal, it does not import one from the other), then follow [perf-bench.md section 6](https://gitlab.com/visiban/visiban/-/blob/main/.claude/agents/perf-bench.md).
+    - **Linked and parent-tier rows** (#2424, #2210): the command also seeds the nightly load test's linked fixture (`seed_linked_boards`) and measures `/full/` and the card list on the 500-card child board (`FULL_LINKED_BUDGET`, `CARD_LIST_LINKED_BUDGET`) and on a parent board whose reads add `children_rollup` (`FULL_ROLLUP_BUDGET` = 37, `CARD_LIST_ROLLUP_BUDGET` = 20; 27 and 18 measured on Postgres, 2026-11-25, before #2089's `event_cursor` added 8 constant `/full/` queries, inside a transaction, to `FULL_ROLLUP_BUDGET`; a group-inherited reader costs one more, which the group budget in `test_query_counts.py` covers with +9).
+        - These budgets are not shared with `test_query_counts.py`; the flat query-count tests stay as they are. Latency budgets for the linked board are separate and still pending a NUC run (see [Pending budgets](nightly-load-test.md#pending-budgets)).
+    - **Budgets** are shared constants (`CARD_LIST_BUDGET` = 14, `FULL_BUDGET` = 32, `SUMMARY_BUDGET` = 10) defined in `backend/boards/management/commands/benchmark.py`.
+        - `backend/boards/tests/test_query_counts.py` asserts that each equals its `BUDGET` there, and `test_benchmark_command_shares_these_budgets` fails if they drift. The benchmark's cards check serializes `_card_queryset` directly (a subset of the endpoint), so it's a coarser check, not a replacement.
+        - When a budget legitimately changes, update both the `benchmark.py` constant and the matching `BUDGET` in `test_query_counts.py` (the test only asserts they are equal, it does not import one from the other), then follow [perf-bench.md section 6](https://gitlab.com/visiban/visiban/-/blob/main/.claude/agents/perf-bench.md).
 - Frontend unit tests run in `frontend-test`. Unlike `backend-schema-fuzz` below, a single failed test retries once automatically under CI (`vitest.config.ts`'s `test.retry`, gated on `process.env.CI` so local runs stay strict) before failing the job.
     - The retry only absorbs a one-off scheduler hiccup.
     - Every occurrence that has been root-caused was a component defect that failed on both attempts: a leaked post-save timer (#1319 occurrence 3) and an effect-seeded input buffer racing the first edit (occurrence 4; occurrence 1 was most likely the same race).
@@ -540,13 +601,25 @@ Test code, migrations, repo tooling, and seed/factory modules are removed from t
 
 ### Mutation score (#1384)
 
-Coverage says a line ran. A **mutation score** says whether the tests would notice if the line were wrong. The weekly `backend-mutation` job makes one small change at a time to the code (flip `==` to `!=`, change a constant, replace a value with `None`), re-runs that code's tests, and counts the change as **killed** if a test fails or **survived** if every test still passes. It covers `boards/permissions.py`, `boards/services/cards.py`, the `CardMovement` class in `boards/models.py` and `boards/views/import_export.py`; the list and each target's test files are `TARGETS` in `backend/mutmut_config.py`.
+Coverage says a line ran. A **mutation score** says whether the tests would notice if the line were wrong.
 
-- **What the number means:** 92% means that of every 100 small, plausible bugs introduced into the code, the tests caught 92. The other 8 are *survivors*: changes the tests couldn't tell apart from the real code. A survivor is either a missing assertion (worth a test) or an equivalent mutant (a change no production input could observe). It isn't a measure of correctness, and a high score in these modules says nothing about code outside them.
-- **Score:** the **adjusted** score is `(killed + timeout) / (killed + timeout + survived + suspicious)`; mutants on other shards' lines (`skipped`) aren't counted. Mutants excluded with `# pragma: no mutate -- <reason>` are left out of it. The **raw** score also counts them (as not detected), so exclusions stay visible; both are printed and written to the artifact. A timeout counts as killed because the change hung the suite.
+The weekly `backend-mutation` job makes one small change at a time to the code (flip `==` to `!=`, change a constant, replace a value with `None`), re-runs that code's tests, and counts the change as **killed** if a test fails or **survived** if every test still passes.
+
+It covers `boards/permissions.py`, `boards/services/cards.py`, the `CardMovement` class in `boards/models.py` and `boards/views/import_export.py`; the list and each target's test files are `TARGETS` in `backend/mutmut_config.py`.
+
+- **What the number means:** 92% means that of every 100 small, plausible bugs introduced into the code, the tests caught 92.
+    - The other 8 are *survivors*: changes the tests couldn't tell apart from the real code. A survivor is either a missing assertion (worth a test) or an equivalent mutant (a change no production input could observe).
+    - It isn't a measure of correctness, and a high score in these modules says nothing about code outside them.
+- **Score:** the **adjusted** score is `(killed + timeout) / (killed + timeout + survived + suspicious)`; mutants on other shards' lines (`skipped`) aren't counted.
+    - Mutants excluded with `# pragma: no mutate -- <reason>` are left out of it. The **raw** score also counts them (as not detected), so exclusions stay visible; both are printed and written to the artifact.
+    - A timeout counts as killed because the change hung the suite.
 - **Where to read it:** the `backend-mutation-report` job log prints one line per target and then the merged counts and score. The `mutmut-cicd-stats.json` artifact (kept 30 days) holds the merged numbers at the top level and each target under `targets`. It runs on the Weekly mutation testing schedule only (Sundays, 06:00 ET), never on an MR.
-- **Floor:** `MUTATION_MIN=0.90` gates the **merged adjusted** score over all targets (exit 1 below it). A target under 90% on its own is named in the log but doesn't fail the job by itself. `backend-mutation-report` is blocking (`allow_failure: false`, #1384), so a score under the floor turns the Weekly mutation testing pipeline red; the shard jobs stay `allow_failure: true` because the report judges them. The floor is a fraction (`0.90`, never `90`); `0` or a value outside (0, 1] is rejected (exit 2).
-- **Red can also mean not measured** (exit 2): a shard or a whole target's stats files didn't arrive (a shard timed out or failed before writing its file), a file is malformed, a target's shards aren't one consistent run (their `total` mutant counts differ, or their non-skipped mutants don't add up to that total), a run finished with untested mutants, or nothing was scoreable. The export step also exits 2 if mutmut isn't importable or if a source file has pragmas that change no mutant count. The artifact is still written and carries a `not_measured` key with the reason; read the log to tell this from a low score. An invalid `MUTATION_MIN` fails before any stats are read, so that run has no artifact; fix the variable. Treat not measured as a broken job, not a score.
+- **Floor:** `MUTATION_MIN=0.90` gates the **merged adjusted** score over all targets (exit 1 below it).
+    - A target under 90% on its own is named in the log but doesn't fail the job by itself. `backend-mutation-report` is blocking (`allow_failure: false`, #1384), so a score under the floor turns the Weekly mutation testing pipeline red; the shard jobs stay `allow_failure: true` because the report judges them.
+    - The floor is a fraction (`0.90`, never `90`); `0` or a value outside (0, 1] is rejected (exit 2).
+- **Red can also mean not measured** (exit 2): a shard or a whole target's stats files didn't arrive (a shard timed out or failed before writing its file), a file is malformed, a target's shards aren't one consistent run (their `total` mutant counts differ, or their non-skipped mutants don't add up to that total), a run finished with untested mutants, or nothing was scoreable.
+    - The export step also exits 2 if mutmut isn't importable or if a source file has pragmas that change no mutant count. The artifact is still written and carries a `not_measured` key with the reason; read the log to tell this from a low score.
+    - An invalid `MUTATION_MIN` fails before any stats are read, so that run has no artifact; fix the variable. Treat not measured as a broken job, not a score.
 - **Reading survivors:** survivors aren't in the artifact. Reproduce the target locally in a throwaway copy of `backend/` (see [Mutation Testing Baseline](mutation-testing.md#how-to-reproduce)), then `mutmut results` lists them and `mutmut show <id>` prints the diff of one. For each survivor ask, in order:
     1. Could any production input observe this change? If not, it's an **equivalent mutant**: mark it with a reasoned `# pragma: no mutate`.
     2. Does any test in the target's list reach the line? If not, it's **untested code**.
@@ -576,7 +649,9 @@ Three different numbers apply. They measure different things; see
 
 `backend/.coveragerc` sets `core = sysmon` under `[run]`, so it applies to every coverage run of the backend suite, in CI and locally, with no per-job variable to drift. The setting lives in `.coveragerc`, not `backend/setup.cfg`: coverage.py reads `.coveragerc` first and ignores `setup.cfg` when it exists.
 
-**Yes, but:** On Python 3.12 and 3.13, `sysmon` has no branch coverage and no dynamic contexts. The backend config sets neither `branch` nor `dynamic_context`. Don't add `branch = true` without moving off `sysmon` (or to Python 3.14+, the first version where `sysmon` supports branch measurement). To compare against the old core locally, run with `COVERAGE_CORE=ctrace`, which overrides the config.
+**Yes, but:** On Python 3.12 and 3.13, `sysmon` has no branch coverage and no dynamic contexts. The backend config sets neither `branch` nor `dynamic_context`. Don't add `branch = true` without moving off `sysmon` (or to Python 3.14+, the first version where `sysmon` supports branch measurement).
+
+To compare against the old core locally, run with `COVERAGE_CORE=ctrace`, which overrides the config.
 
 If `sysmon` can't be used (Python older than 3.12, `branch = true`, or dynamic contexts), coverage.py warns `Can't use core=sysmon` and falls back to the C tracer, so a run there loses the speedup but still measures correctly.
 
@@ -613,7 +688,9 @@ An MR can legitimately fail this gate without meaning "add more tests": a pure r
 
 ### Added-file coverage guard (#1091)
 
-**Why it matters:** `diff-cover` has an inverted blind spot. A **brand-new** source file with zero tests never appears in `coverage.xml` / `cobertura-coverage.xml` at all, so `diff-cover` finds no rows for it and reports **100%** for that file. A file with *some* tests gets scrutinized; a file with *none* sails through. (The aggregate-coverage version of this same bug, an uninstrumented CI job reading as 0%, is #1090.)
+**Why it matters:** `diff-cover` has an inverted blind spot. A **brand-new** source file with zero tests never appears in `coverage.xml` / `cobertura-coverage.xml` at all, so `diff-cover` finds no rows for it and reports **100%** for that file. A file with *some* tests gets scrutinized; a file with *none* sails through.
+
+(The aggregate-coverage version of this same bug, an uninstrumented CI job reading as 0%, is #1090.)
 
 `added-files-coverage-check` closes this gap. It reuses the same `coverage.xml` / `cobertura-coverage.xml` artifacts as the diff-coverage jobs above (no test re-run). For every file *added* (not modified) since the MR's merge-base, it checks:
 
@@ -628,7 +705,9 @@ The script (`scripts/check-added-files-covered.mjs`) ships a `--self-test` mode,
 
 **Cause:** backend tests run against the venv in `backend/.venv`, which every `scripts/wt` worktree shares by symlink, and `backend/requirements.txt` moved since the venv was last synced.
 
-**Fix:** run `scripts/wt doctor` (also run by `scripts/wt new`). It warns, per drifted `==` pin, `<package>: requires X, installed Y`. Then run `backend/.venv/bin/pip install -r backend/requirements.txt`. The check is covered by `scripts/tests/wt-doctor-drift.test.sh`.
+**Fix:** run `scripts/wt doctor` (also run by `scripts/wt new`). It warns, per drifted `==` pin, `<package>: requires X, installed Y`. Then run `backend/.venv/bin/pip install -r backend/requirements.txt`.
+
+The check is covered by `scripts/tests/wt-doctor-drift.test.sh`.
 
 Every `glab`/`gh` call in `scripts/wt` is bounded by `WT_FORGE_TIMEOUT` (a positive integer, default 20 seconds). A stalled call degrades to a warning instead of hanging, and `scripts/wt release <issue>` clears a lock left behind. `scripts/tests/wt-forge-timeout.test.sh` covers this.
 
@@ -671,6 +750,13 @@ The `pre-commit` hook runs `scripts/gitleaks-precommit.sh`, blocking a commit th
 - It no-ops with a warning if `gitleaks` isn't installed locally. The merge-blocking `gitleaks-scan` CI job is the hard gate; this hook is just the earliest possible local catch.
 - Install gitleaks with `brew install gitleaks` (or see [gitleaks releases](https://github.com/gitleaks/gitleaks/releases)).
 
-`setup-hooks.sh` is idempotent and never clobbers a hook it doesn't manage (e.g. a hand-written lint hook) for any of the three. It prints the line to add manually so they can be chained instead. Run `scripts/setup-hooks.sh --check` to verify, with no side effects, that all three hooks are installed and managed: it exits 1 naming each missing, unmanaged, or non-executable hook (a legacy frontend-lint-only `pre-push` is called out with replace/chain advice; a legacy hook that already invokes the managed script on a non-comment line counts as chained and passes), and when `core.hooksPath` points git at a different directory than the one the hooks were installed in, and `scripts/wt new` and `scripts/wt doctor` run it, installing any missing managed hook and warning (never failing) if one is still missing. Run `scripts/check-issue-collision.sh --self-test` to exercise the issue-collision check offline against stubbed forge responses.
+`setup-hooks.sh` is idempotent and never clobbers a hook it doesn't manage (e.g. a hand-written lint hook) for any of the three.
+
+- It prints the line to add manually so they can be chained instead.
+- Run `scripts/setup-hooks.sh --check` to verify, with no side effects, that all three hooks are installed and managed.
+    - It exits 1 naming each missing, unmanaged, or non-executable hook (a legacy frontend-lint-only `pre-push` is called out with replace/chain advice; a legacy hook that already invokes the managed script on a non-comment line counts as chained and passes).
+    - It also exits 1 when `core.hooksPath` points git at a different directory than the one the hooks were installed in.
+    - `scripts/wt new` and `scripts/wt doctor` run it, installing any missing managed hook and warning (never failing) if one is still missing.
+- Run `scripts/check-issue-collision.sh --self-test` to exercise the issue-collision check offline against stubbed forge responses.
 
 **Yes, but:** These hooks are local, best-effort checks. `gitleaks-scan` is the CI job that blocks a merge; `check-issue-collision.sh` has no CI counterpart (see [CI gate self-tests](ci-gates.md#known-gaps-and-deferred-work)).

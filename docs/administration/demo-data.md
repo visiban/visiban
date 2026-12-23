@@ -112,7 +112,12 @@ The seed command creates five user accounts with unusable passwords (they cannot
 python manage.py seed_demo_data --force --wipe --demo-site
 ```
 
-`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. A board is deleted only if its name matches one of these and the demo `admin` account owns it, so another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it. Any board with one of these names that `admin` owns is deleted, whoever created its content. The command also wipes the main demo board by name, as it does without `--demo-site`. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
+`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded.
+
+- A board is deleted only if its name matches one of these and the demo `admin` account owns it. Another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it.
+- Any board with one of these names that `admin` owns is deleted, whoever created its content.
+- The command also wipes the main demo board by name, as it does without `--demo-site`.
+- Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
 
 The flag also seeds an "Acme Co" group tree (four subgroups that hold the showcase boards; see [Group tree](../maintainers/demo-site-content.md#group-tree)). `--wipe` deletes that tree too, but only the one the demo `admin` owns; another user's group of the same name is kept.
 
@@ -144,7 +149,26 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 | **Infrastructure & DevOps** | system; also the gallery's Infrastructure & DevOps sample |
 | **Product Roadmap** | product area; also the gallery's Product Roadmap sample |
 
-- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12, Rollout Waves id 13, Software Development id 14, Legal & Compliance id 15, Team Board id 16, then Sales Pipeline 17, Customer Support 18, Customer Success 19, Project Delivery 20, Content Production 21, Hiring & Recruiting 22, Infrastructure & DevOps 23 and Product Roadmap 24. Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
+- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`.
+
+    | Board | id |
+    |---|---|
+    | Customer Implementation | 11 |
+    | Platform Program | 12 |
+    | Rollout Waves | 13 |
+    | Software Development | 14 |
+    | Legal & Compliance | 15 |
+    | Team Board | 16 |
+    | Sales Pipeline | 17 |
+    | Customer Support | 18 |
+    | Customer Success | 19 |
+    | Project Delivery | 20 |
+    | Content Production | 21 |
+    | Hiring & Recruiting | 22 |
+    | Infrastructure & DevOps | 23 |
+    | Product Roadmap | 24 |
+
+    Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
 - **List order:** Sales Territory (Overlay) is listed first.
 - **Content:** [What `--demo-site` seeds](../maintainers/demo-site-content.md) lists what each board shows, and the visitor's saved filters and notifications.
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.

@@ -4,7 +4,12 @@ The admin panel at `/admin` is where site admins manage users, registration, inv
 
 **Why it matters:** Most day-to-day admin work (adding a user, closing sign-ups, revoking a leaked invite, turning on maintenance mode) happens here without a shell.
 
-**The big picture:** The panel has two groups of sections. **Instance** holds **General** and **Email**; **People** holds **Users**, **Invite links**, **Board invites**, and **Legacy tokens**. Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General. It is accessible to site admins only.
+**The big picture:** The panel has two groups of sections, and it is accessible to site admins only.
+
+- **Instance** holds **General** and **Email**.
+- **People** holds **Users**, **Invite links**, **Board invites**, and **Legacy tokens**.
+
+Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General.
 
 **Go deeper:** Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](site-admins.md).
 
@@ -28,7 +33,13 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 
 | Toggle | Default | Effect |
 |---|---|---|
-| **File uploads** | On | When turned off, all users (including board admins) receive `403 Forbidden` when attempting to upload an attachment. Existing attachments are preserved and can still be viewed and downloaded. |
+| **File uploads** | On | When turned off, attachment uploads get `403 Forbidden`. |
+
+**Yes, but:**
+
+- **File uploads:**
+    - Turning it off applies to all users, including board admins.
+    - Existing attachments are preserved and can still be viewed and downloaded.
 
 **By the numbers:** feature changes take effect within about 60 seconds because of server-side caching. Toggling a feature never deletes or alters existing data.
 
@@ -52,9 +63,15 @@ Put the whole instance into **read-only mode** during an upgrade or migration. I
 
 | Control | Effect |
 |---|---|
-| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
-| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. |
-| **Schedule** *(1.3+)* | A start time at which maintenance begins by itself, and an optional expected end shown to people. Only an admin ends it. See [Scheduling a window in advance](maintenance-mode.md#scheduling-a-window-in-advance). |
+| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. |
+| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. |
+| **Schedule** *(1.3+)* | A start time at which maintenance begins by itself, and an optional expected end shown to people. |
+
+**Yes, but:**
+
+- **Maintenance mode** toggle: reads keep working.
+- **Message:** leave it blank to use the built-in default.
+- **Schedule:** only an admin ends it. See [Scheduling a window in advance](maintenance-mode.md#scheduling-a-window-in-advance).
 
 **How it works:** site admins are exempt and keep full read/write access (signed in through the browser or using a personal access token), but still see the notice. The setting lives in the database, so it survives a restart, and it takes effect immediately for every worker.
 
@@ -66,12 +83,14 @@ Set how long the [personal access tokens](../features/personal-access-tokens.md)
 
 | Field | Effect |
 |---|---|
-| **Maximum lifetime** (days, 1-365) | When set, every new token must have an expiry date no more than this many days from today. A token with no expiry, or a later one, is refused. Leave blank for no site maximum: people may then create tokens that never expire, and any expiry they set is still capped at one year. |
-| **Default expiry** (days, 1-365) | The expiry date the token form pre-fills, this many days from today. People can still change it. It cannot be longer than the maximum lifetime. Leave blank to pre-fill nothing. |
+| **Maximum lifetime** (days, 1-365) | When set, every new token must have an expiry date no more than this many days from today. |
+| **Default expiry** (days, 1-365) | The expiry date the token form pre-fills, this many days from today. |
 
 **Yes, but:**
 
 - The policy applies to token **creation** only. Tokens that already exist keep the expiry they were created with, including tokens that never expire, and stay valid until they expire or are revoked. To end older long-lived tokens, ask their owners to revoke them; a password change also revokes all of an account's tokens.
+- **Maximum lifetime:** a token with no expiry, or a later one, is refused. Leave the field blank for no site maximum: people may then create tokens that never expire, and any expiry they set is still capped at one year.
+- **Default expiry:** people can still change it. It cannot be longer than the maximum lifetime. Leave it blank to pre-fill nothing.
 - It covers tokens created in the app and through `POST /api/v1/auth/tokens/`. The `provision_fuzz_token` management command, which an operator runs from a shell for CI, is not subject to it.
 - The default is a form pre-fill only: an API request that leaves out `expires_at` is not given the default. With a maximum set, such a request is refused.
 - Turning on a maximum changes what API clients must send: a script that creates tokens without `expires_at` starts getting `400 Bad Request`.
@@ -84,15 +103,20 @@ Changes to either field are recorded in [Change history](#change-history) (`pat_
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Choose where the app's "?" and "Learn more" links open. By default they open `docs.visiban.com` at the docs for your version. Set **Docs address** to send them to your own copy of the docs instead, for example an internal mirror on an air-gapped network. The field saves when you leave it, and leaving it blank clears it.
+Choose where the app's "?" and "Learn more" links open. By default they open `docs.visiban.com` at the docs for your version.
+
+Set **Docs address** to send them to your own copy of the docs instead, for example an internal mirror on an air-gapped network. The field saves when you leave it, and leaving it blank clears it.
 
 | Field | Effect |
 |---|---|
-| **Docs address** | An `http://` or `https://` address, such as `https://docs.example.internal/visiban`. Links use it as given (a trailing slash is ignored) and add the page path, with no version added, so the address should serve one doc set. Blank uses the `VITE_DOCS_BASE_URL` address the image was built with, else `docs.visiban.com`. |
+| **Docs address** | An `http://` or `https://` address, such as `https://docs.example.internal/visiban`. |
 
 **Yes, but:**
 
 - Anyone who can reach the instance can read this address, signed in or not: it is in every help link and in the public [site configuration](../api/authentication.md#site-configuration). So it can't contain a user name or password, and it can't have a `?` or `#` part.
+- **Docs address:**
+    - Links use it as given (a trailing slash is ignored) and add the page path, with no version added, so the address should serve one doc set.
+    - Blank uses the `VITE_DOCS_BASE_URL` address the image was built with, else `docs.visiban.com`.
 - Open tabs pick up a change the next time they reload site settings: on a page reload, after signing in, or when someone returns to the tab.
 - Changes to this field are recorded in [Change history](#change-history) (`docs_base_url.changed`).
 
@@ -102,7 +126,11 @@ See [In-app help links](configuration.md#in-app-help-links) for the build-time a
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The **Backups** card at the end of the General section is a reminder, and nothing in it needs a response: Visiban keeps no backups of its own, so taking them and keeping copies off the host is the operator's job. The **How to back up this instance** link opens [Back up and restore](backup-and-restore.md#cadence-and-off-host-copies) (the `scripts/backup.sh` script, the Compose `backup` service and the Helm CronJob). Only site admins see it. It does not show when the last backup ran, because the backup jobs do not report back to the app.
+The **Backups** card at the end of the General section is a reminder, and nothing in it needs a response: Visiban keeps no backups of its own, so taking them and keeping copies off the host is the operator's job.
+
+The **How to back up this instance** link opens [Back up and restore](backup-and-restore.md#cadence-and-off-host-copies) (the `scripts/backup.sh` script, the Compose `backup` service and the Helm CronJob).
+
+Only site admins see the card. It does not show when the last backup ran, because the backup jobs do not report back to the app.
 
 ### Change history
 
@@ -114,7 +142,15 @@ Changes to the toggles in General (registration mode, file uploads, and maintena
 
 ## Users section
 
-Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below. Use the search box to filter by username, display name, or email address. *(1.3+)* The **All**, **Active**, **Inactive**, **Deactivated** and **Admins** filters below it narrow the list further, each with the number of matching accounts; on a phone they are a dropdown instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**. The counts follow the search, so with a search typed they count only the matching accounts, and a row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there. A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them. **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
+Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below.
+
+- **Search.** Use the search box to filter by username, display name, or email address.
+- **Filters** *(1.3+)*. **All**, **Active**, **Inactive**, **Deactivated** and **Admins** below the search box narrow the list further, each with the number of matching accounts; on a phone they are a dropdown instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**.
+- **Counts.** They follow the search, so with a search typed they count only the matching accounts.
+- **Rows leaving the list.** A row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there.
+- **Added users.** A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them.
+
+**Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
 
 ### Last sign-in and activity
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -138,7 +174,9 @@ The **Inactive** filter lists active accounts with **no sign-in and no personal 
 ### Act on several accounts at once
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Tick the box at the start of each row, or **Select all on this page**, to act on several accounts together. A bar appears at the bottom of the screen with **N selected** and four actions: **Deactivate**, **Reactivate**, **Make admin** and **Demote admin**. A number after an action, such as **Deactivate (3)**, is how many of the selected accounts it would change. An action that would change none of them is dimmed, and clicking it says why.
+Tick the box at the start of each row, or **Select all on this page**, to act on several accounts together. A bar appears at the bottom of the screen with **N selected** and four actions: **Deactivate**, **Reactivate**, **Make admin** and **Demote admin**.
+
+A number after an action, such as **Deactivate (3)**, is how many of the selected accounts it would change. An action that would change none of them is dimmed, and clicking it says why.
 
 You can't tick your own row. You also can't tick a superuser's row unless you are a superuser, because no action could change those accounts.
 
@@ -148,7 +186,9 @@ Choosing an action opens a confirmation:
 - Accounts the action will skip are listed separately with the reason. For example, a user who owns boards is never deactivated in bulk: use **Deactivate** on their row to transfer their boards first.
 - **Cancel** changes nothing and keeps your selection.
 
-After you confirm, the accounts are changed one at a time, exactly as if you had used each row's own action. Every rule above still applies to each one, such as the last active site admin, and each change gets its own entry in [Change history](#change-history). A progress bar shows how far it has got. **Stop after this one** stops once the account in progress is done. Closing or reloading the tab while it runs asks you to confirm first.
+After you confirm, the accounts are changed one at a time, exactly as if you had used each row's own action. Every rule above still applies to each one, such as the last active site admin, and each change gets its own entry in [Change history](#change-history).
+
+A progress bar shows how far it has got. **Stop after this one** stops once the account in progress is done. Closing or reloading the tab while it runs asks you to confirm first.
 
 When it finishes, a summary such as **10 deactivated, 2 skipped** lists every account that was not changed and why. If your own access changes partway through (for example, another admin demotes you), it stops and says so. After you close the summary:
 
@@ -164,10 +204,14 @@ On a phone the bar sits across the bottom of the screen with the actions two to 
 | Badge | Meaning |
 |---|---|
 | **Admin** | User has site admin privileges (`is_site_admin`) |
-| **Superuser** | User is a Django superuser (`is_superuser`). Only another superuser can change a superuser's access or sign-in, so a site admin who is not a superuser sees a note instead of those actions |
+| **Superuser** | User is a Django superuser (`is_superuser`) |
 | **All content** | User can read and write every board and group on the instance (`can_access_all_content`) |
 | **Reset req.** | User will be prompted to set a new password on next login |
 | **Deactivated** (status pill) | Account is deactivated — user cannot log in. Active accounts show an **Active** pill |
+
+**Yes, but:**
+
+- **Superuser:** only another superuser can change a superuser's access or sign-in, so a site admin who is not a superuser sees a note instead of those actions.
 
 ### Actions per user
 
@@ -184,7 +228,9 @@ The lower-frequency actions live behind the **More actions** (`⋮`) button at t
 
 Deactivating, making or removing an admin, revoking all-content access, and clearing a lockout each open a confirmation under the row. A user who owns boards gets "`<name>` owns N boards. Choose a new owner for each before deactivating." and a **Transfer boards…** button instead.
 
-On a phone the row has only the **More actions** button, which opens a sheet from the bottom of the screen with the user's name and every row action, including **Deactivate** and **Make admin**, then **Cancel**. A confirmation replaces the list inside the sheet; its **Cancel** (or Esc) goes back to the list. For a user who owns boards the item reads **Transfer boards and deactivate…**, with "Choose a new owner for each of their N boards first" under it, and opens the transfer dialog full screen. <span class="vb-version" title="Added in 1.3">1.3+</span>
+On a phone the row has only the **More actions** button, which opens a sheet from the bottom of the screen with the user's name and every row action, including **Deactivate** and **Make admin**, then **Cancel**. A confirmation replaces the list inside the sheet; its **Cancel** (or Esc) goes back to the list.
+
+For a user who owns boards the item reads **Transfer boards and deactivate…**, with "Choose a new owner for each of their N boards first" under it, and opens the transfer dialog full screen. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 In the transfer dialog, Esc, clicking outside it and its close button ask **Discard unsaved changes?** once you have typed a search or picked a new owner; **Discard** closes the dialog and **Cancel** keeps your picks. The dialog's own **Cancel** button closes without asking. While the deactivation request is running the dialog cannot be closed. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -252,7 +298,9 @@ Controls the `can_access_all_content` flag independently of admin status (for ac
 
 #### Force password reset
 
-Sets `must_change_password = true` on the user. At their next login, they get a password-change dialog before accessing the application. Use it after a suspected credential compromise. On a superuser account it is available to, and shown to, superusers only.
+Sets `must_change_password = true` on the user. At their next login, they get a password-change dialog before accessing the application.
+
+Use it after a suspected credential compromise. On a superuser account it is available to, and shown to, superusers only.
 
 #### Restart onboarding tour
 
@@ -316,7 +364,9 @@ Under **Users**, select **Invite people**, enter an address and select **Send in
 
 Emailed links count toward their own limit of 200 pending, not the 50 shareable links, and can be revoked like any other link. See [Site Admins](site-admins.md) for the API and rate-limit details.
 
-**Yes, but:** when emailing isn't possible, the form is replaced by a note. It points to **Site admin → Email** (select it to open the Email section) and reminds you that email invites must be enabled (`INVITE_EMAIL_ENABLED`, see [Configuration](configuration.md)). On a demo site the note just says email invites are disabled. You can still create shareable links as usual.
+**Yes, but:** when emailing isn't possible, the form is replaced by a note. It points to **Site admin → Email** (select it to open the Email section) and reminds you that email invites must be enabled (`INVITE_EMAIL_ENABLED`, see [Configuration](configuration.md)).
+
+On a demo site the note just says email invites are disabled. You can still create shareable links as usual.
 
 ### Revoking a link
 
@@ -341,15 +391,21 @@ Pick a **Status** (Pending, the default; Used; Expired; Revoked; or All). Each r
 
 An **Existing accounts only** tag means a new person couldn't create an account from the invite on this site right now (always so for a shareable link on an invite-only site). The list shows 50 invites per page.
 
-To stop an invite immediately, select **Revoke** on a pending invite and then **Revoke invite** in the confirmation that opens under it. Anyone with the board open sees it leave their invite list. Used invites can't be revoked. The API is documented in [Admin API — Board invites](../api/admin.md#board-invites).
+To stop an invite immediately, select **Revoke** on a pending invite and then **Revoke invite** in the confirmation that opens under it. Anyone with the board open sees it leave their invite list.
 
-**Yes, but:** the tab shows each invite's **stored** status and, unlike the board's own list, does not check whether the creator is still a board admin. An invite whose creator was demoted can show **Pending** here while the board's list shows it revoked and nobody can join with it. Revoke it here to make that permanent. The **Existing accounts only** tag is a best-effort hint; registration re-checks everything.
+Used invites can't be revoked. The API is documented in [Admin API — Board invites](../api/admin.md#board-invites).
+
+**Yes, but:** the tab shows each invite's **stored** status and, unlike the board's own list, does not check whether the creator is still a board admin. An invite whose creator was demoted can show **Pending** here while the board's list shows it revoked and nobody can join with it.
+
+Revoke it here to make that permanent. The **Existing accounts only** tag is a best-effort hint; registration re-checks everything.
 
 ## Legacy tokens section
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`. The **Legacy tokens** entry in the section list shows how many remain, and shows no number once there are none. Each row shows:
+Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`.
+
+The **Legacy tokens** entry in the section list shows how many remain, and shows no number once there are none. Each row shows:
 
 - the owner's username (never their email address)
 - the token's name and its short prefix, the same one the owner sees in **Settings > Access tokens**
@@ -359,7 +415,13 @@ Find the [personal access tokens created before 1.2](../features/personal-access
 
 The list shows 50 tokens per page, most recently used first. An empty list means every token on the instance has scopes.
 
-To revoke a token the owner can't be reached to replace, select **Revoke** on its row and then **Revoke token** in the confirmation that opens under it. The token stops working immediately, so any integration using it breaks, and this can't be undone. The owner is not notified, and their other tokens are unaffected. The revoke is recorded in the [action log](../api/admin.md#action-log) as `legacy_token.revoked`. The API is documented in [Admin API — Legacy tokens](../api/admin.md#legacy-tokens).
+To revoke a token the owner can't be reached to replace, select **Revoke** on its row and then **Revoke token** in the confirmation that opens under it.
+
+- The token stops working immediately, so any integration using it breaks, and this can't be undone.
+- The owner is not notified, and their other tokens are unaffected.
+- The revoke is recorded in the [action log](../api/admin.md#action-log) as `legacy_token.revoked`.
+
+The API is documented in [Admin API — Legacy tokens](../api/admin.md#legacy-tokens).
 
 ## CLI alternatives
 
