@@ -1504,7 +1504,7 @@ def handshake_consults_shared_gates(app, route_kwargs) -> tuple[bool, str]:
     async def run():
         communicator = WebsocketCommunicator(injected, "/ws/probe/")
         try:
-            connected, _ = await handshake(communicator, timeout=2)
+            connected, _ = await handshake(communicator)
             if connected:
                 await communicator.disconnect()
         except Exception as exc:  # noqa: BLE001 — any crash means the gate did not decide

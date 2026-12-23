@@ -37,7 +37,7 @@ def bound_scope(user, session_key=None):
     return {WS_CREDENTIAL_SCOPE_KEY: _bind(session_credential(key), user)}
 
 
-async def handshake(communicator, timeout=1):
+async def handshake(communicator, timeout=5):
     """Connect *communicator*; return ``(admitted, close_code)`` as a client sees it.
 
     The board and group consumers refuse a handshake by accepting and closing
@@ -61,6 +61,12 @@ async def handshake(communicator, timeout=1):
     So a consumer that sends anything before its close reads as admitted,
     and a refusal test asserting ``(False, code)`` fails on it: a refused
     socket must carry no frame, and this never reports one as refused.
+
+    *timeout* defaults to 5 s because an admitted handshake runs the whole
+    ASGI stack (session load, the middlewares, the consumer's
+    ``database_sync_to_async`` lookups) and 1 s flaked on a loaded CI runner
+    (#3476). A refusal returns the moment its close arrives, so a generous
+    bound costs nothing there; the 0.1 s admission probe below is unchanged.
     """
     connected, detail = await communicator.connect(timeout=timeout)
     if not connected:
