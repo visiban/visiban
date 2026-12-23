@@ -2,7 +2,9 @@
 
 List the sign-in providers, reset or change a password, and choose a new username.
 
-**Why it matters:** a client needs these to get a user signed in and to clear a forced password or username change.
+**Why it matters:** a client needs these to show the right sign-in buttons, recover an account and clear a forced password or username change. To log in with a password, see [Obtain a token](authentication.md#1-obtain-a-token).
+
+**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
 
 ---
 
@@ -57,7 +59,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
     - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a missing email and for a collision with a deactivated account (never revealed as such).
 - **`account_exists`:**
     - Emails are compared ignoring case only. The redirect also carries `provider=<id>`, the provider that was tried.
-    - The user signs in normally, then is offered to connect `provider` (see `pending_connect_provider`).
+    - The user signs in normally, then is offered to connect `provider` (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
     - Takes priority over the `invite_*` codes and over closed registration.
 - **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
 

@@ -4,6 +4,8 @@ Create an account, confirm its email address, and read the public settings a cli
 
 **Why it matters:** what registration accepts depends on how the instance is configured.
 
+**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
+
 ---
 
 ## Site configuration

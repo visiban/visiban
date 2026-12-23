@@ -4,6 +4,8 @@ List, connect, re-authenticate and disconnect the sign-in providers on your own 
 
 **Why it matters:** disconnecting the wrong provider can cost you a way to sign in.
 
+**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [Common errors](authentication.md#common-errors).
+
 ---
 
 <a id="connected-accounts"></a>

@@ -4,6 +4,8 @@ Create, list and revoke Personal Access Tokens, and limit what each one may do w
 
 **Why it matters:** scripts and CI should use a token that can do only what they need.
 
+**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [Common errors](authentication.md#common-errors).
+
 ---
 
 ## Personal Access Tokens

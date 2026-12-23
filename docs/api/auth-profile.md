@@ -1,8 +1,10 @@
-# Read and update user profiles
+# Read and update your profile, and search users
 
 Read and update the signed-in user's profile and preferences, and search for other users.
 
 **Why it matters:** clients build their account settings and user pickers on these endpoints.
+
+**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
 
 ---
 

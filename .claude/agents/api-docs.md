@@ -16,7 +16,7 @@ You are ensuring the API documentation in `docs/api/` is up to date with code ch
 
 ```
 docs/api/
-├── authentication.md   — index and setup: token auth, session auth, common errors
+├── authentication.md   — index and setup: login, logout, token auth, session auth, common errors
 ├── auth-tokens.md      — Personal Access Tokens, WebSocket tickets, scopes
 ├── auth-login.md       — OAuth providers, password reset and change, choose username
 ├── auth-registration.md — site config, registration, email confirmation

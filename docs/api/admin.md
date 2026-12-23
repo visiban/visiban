@@ -9,14 +9,12 @@ curl -X PATCH -H "Authorization: Token $ADMIN_TOKEN" -H "Content-Type: applicati
 
 Changes take effect within about 60 seconds, with no restart.
 
-**Why it matters:** every endpoint here changes the whole instance, so a non-admin call fails with `403 Forbidden`.
+**Why it matters:** these endpoints act on the whole instance, so all of them require **site admin** authentication and a non-admin call fails with `403 Forbidden`.
 
 **Go deeper:** [Site settings](admin-settings.md#site-settings), [Action log](admin-action-log.md#action-log), [Email settings](admin-settings.md#email-settings), [Maintenance mode](admin-settings.md#maintenance-mode), [Users](admin-users.md#users), [Invite links](admin-invites.md#invite-links), [Board invites](admin-invites.md#board-invites), [Legacy tokens](admin-users.md#legacy-tokens).
 
 **The big picture:** site-wide settings, the action log, email configuration, maintenance mode, users, invite
 links, and board invites — administrative endpoints, restricted to site admins.
-
-All admin endpoints require **site admin** authentication; non-admin users receive `403 Forbidden`.
 
 See [Admin Panel](../administration/admin-panel.md) for the equivalent UI and [Site Admins](../administration/site-admins.md) for first-boot setup.
 
