@@ -2022,136 +2022,147 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                 const isYou = u.id === currentUser.id;
                 const selectRefusal = bulkSelectRefusal(u, currentUser);
                 const signIn = formatLastSignIn(u.last_login);
+                const statusPill = u.is_active ? <StatusPill tone="on_track" label="Active" /> : <StatusPill tone="at_risk" label="Deactivated" />;
+                const superuserNote = isSuperuserOnlyRow(u) && (
+                  <span id={`superuser-row-note-${u.id}`} className="text-xs text-fg-secondary max-w-xs">
+                    Only a superuser can change this account's access or sign-in.
+                  </span>
+                );
                 return (
                   <li key={u.id}>
                     <ListRow as="div">
-                      <label className="inline-flex items-center justify-center min-h-11 min-w-11 -ml-2 shrink-0" title={selectRefusal ?? undefined}>
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.has(u.id)}
-                          disabled={selectRefusal !== null}
-                          onChange={() => toggleSelected(u.id)}
-                          aria-label={`Select ${nameOf(u)}`}
-                          aria-describedby={selectRefusal ? `select-refusal-${u.id}` : undefined}
-                          className="h-4 w-4 accent-primary rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed"
-                        />
-                        {selectRefusal && <span id={`select-refusal-${u.id}`} className="sr-only">{selectRefusal}</span>}
-                      </label>
-                      <Avatar user={u} size="sm" />
-                      <div className="min-w-0 flex-1 flex flex-col md:flex-row md:items-center md:gap-4">
-                        <div className="min-w-0 md:w-72">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-fg font-medium">
-                              {u.display_name || u.first_name || u.username}
+                      {/* #3326: md: measures the viewport, not this row (the settings nav takes part of it). The
+                          pill and actions wrap below the identity when the row is narrow, and have fixed widths so
+                          every row wraps alike and the columns line up. Phones keep one line. */}
+                      <div className="min-w-0 flex-1 flex items-center gap-3 md:flex-wrap md:gap-y-1">
+                        <div className="min-w-0 flex-1 flex items-center gap-3 md:basis-[21rem]">
+                          <label className="inline-flex items-center justify-center min-h-11 min-w-11 -ml-2 shrink-0" title={selectRefusal ?? undefined}>
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(u.id)}
+                              disabled={selectRefusal !== null}
+                              onChange={() => toggleSelected(u.id)}
+                              aria-label={`Select ${nameOf(u)}`}
+                              aria-describedby={selectRefusal ? `select-refusal-${u.id}` : undefined}
+                              className="h-4 w-4 accent-primary rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed"
+                            />
+                            {selectRefusal && <span id={`select-refusal-${u.id}`} className="sr-only">{selectRefusal}</span>}
+                          </label>
+                          <Avatar user={u} size="sm" />
+                          <div className="min-w-0 flex-1 flex flex-col md:flex-row md:flex-wrap md:items-center md:gap-x-4">
+                            <div className="min-w-0 md:flex-1 md:basis-72">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="min-w-0 break-words text-fg font-medium">
+                                  {u.display_name || u.first_name || u.username}
+                                </span>
+                                {isYou && (
+                                  <span className="px-2 py-0.5 text-xs rounded-full bg-surface-hover text-fg-secondary">You</span>
+                                )}
+                                {u.is_site_admin && (
+                                  <span className="px-2 py-0.5 text-xs rounded-full bg-primary-emphasis/20 text-info-on-tint">
+                                    Admin
+                                  </span>
+                                )}
+                                {u.is_superuser && (
+                                  <span className="px-1.5 py-0.5 text-xs rounded-full bg-surface-hover text-fg-secondary">
+                                    Superuser
+                                  </span>
+                                )}
+                                {u.can_access_all_content && (
+                                  <span className="px-1.5 py-0.5 text-xs rounded-full bg-accent-violet/20 text-accent-violet">
+                                    All content
+                                  </span>
+                                )}
+                                {u.must_change_password && (
+                                  <span title="Password reset required" className="px-1.5 py-0.5 text-xs rounded-full bg-warning/20 text-warning-on-tint">
+                                    <span aria-hidden="true">Reset req.</span>
+                                    <span className="sr-only">Password reset required</span>
+                                  </span>
+                                )}
+                              </div>
+                              <span className="block text-xs text-fg-secondary break-words">@{u.username}</span>
+                              <span className="block break-all text-fg-secondary" title={u.email}>{u.email}</span>
+                            </div>
+                            <span className="text-xs text-fg-secondary md:w-48 md:shrink-0 flex flex-col">
+                              <span>Joined {formatDate(u.date_joined)}</span>
+                              {signIn.absolute ? (
+                                <span title={signIn.absolute}>
+                                  Last sign-in {signIn.relative}
+                                  <span className="sr-only">, {signIn.absolute}</span>
+                                </span>
+                              ) : (
+                                <span className="text-fg-muted">Last sign-in: never</span>
+                              )}
                             </span>
-                            {isYou && (
-                              <span className="px-2 py-0.5 text-xs rounded-full bg-surface-hover text-fg-secondary">You</span>
+                            {/* Phone: the pill and the superuser note go under the identity, so they do not take the email's width. */}
+                            {isPhone && <span className="mt-1 self-start">{statusPill}</span>}
+                            {isPhone && superuserNote}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 md:ml-auto">
+                          {!isPhone && <span className="shrink-0 md:w-24">{statusPill}</span>}
+                          <div className="flex items-center gap-1 md:w-64 md:justify-end">
+                            {!isPhone && (
+                              <>
+                                {/* Deactivate / Reactivate and Make / Demote admin stay on the row (#1291). */}
+                                {canToggleActive(u) && (
+                                  u.is_active ? (
+                                    <Button variant="quiet" aria-label={`Deactivate ${nameOf(u)}`} onClick={() => handleDeactivate(u)}>
+                                      Deactivate
+                                    </Button>
+                                  ) : (
+                                    <Button variant="quiet" aria-label={`Reactivate ${nameOf(u)}`} onClick={() => void applyPatch(u.id, { is_active: true })}>
+                                      Reactivate
+                                    </Button>
+                                  )
+                                )}
+                                {canToggleAdmin(u) && (
+                                  u.is_site_admin ? (
+                                    <Button variant="quiet" aria-label={`Demote admin ${nameOf(u)}`} onClick={() => handleDemote(u)}>
+                                      Demote admin
+                                    </Button>
+                                  ) : (
+                                    <Button variant="quiet" aria-label={`Make admin ${nameOf(u)}`} onClick={() => handleMakeAdmin(u)}>
+                                      Make admin
+                                    </Button>
+                                  )
+                                )}
+                              </>
                             )}
-                            {u.is_site_admin && (
-                              <span className="px-2 py-0.5 text-xs rounded-full bg-primary-emphasis/20 text-info-on-tint">
-                                Admin
-                              </span>
-                            )}
-                            {u.is_superuser && (
-                              <span className="px-1.5 py-0.5 text-xs rounded-full bg-surface-hover text-fg-secondary">
-                                Superuser
-                              </span>
-                            )}
-                            {u.can_access_all_content && (
-                              <span className="px-1.5 py-0.5 text-xs rounded-full bg-accent-violet/20 text-accent-violet">
-                                All content
-                              </span>
-                            )}
-                            {u.must_change_password && (
-                              <span title="Password reset required" className="px-1.5 py-0.5 text-xs rounded-full bg-warning/20 text-warning-on-tint">
-                                <span aria-hidden="true">Reset req.</span>
-                                <span className="sr-only">Password reset required</span>
-                              </span>
+                            {!isPhone && superuserNote}
+                            {/* The support actions live behind this menu (#1291). OverflowMenu renders
+                                nothing when a row has no applicable actions (#1644). */}
+                            {isPhone ? (
+                              // Phone (#2476): ⋯ opens the row's bottom sheet with every action. No
+                              // trigger when the row has none, as OverflowMenu renders nothing (#1644).
+                              (buildPrimaryActions(u).length > 0 || buildOverflowItems(u).length > 0) && (
+                                <button
+                                  type="button"
+                                  aria-label={`More actions for ${nameOf(u)}`}
+                                  aria-haspopup="dialog"
+                                  aria-expanded={sheetUserId === u.id}
+                                  aria-describedby={isSuperuserOnlyRow(u) ? `superuser-row-note-${u.id}` : undefined}
+                                  onClick={(e) => openSheet(u, e.currentTarget)}
+                                  className="inline-flex items-center justify-center min-h-11 min-w-11 rounded transition shrink-0 text-fg-tertiary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                                >
+                                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <circle cx="12" cy="5" r="1.75" />
+                                    <circle cx="12" cy="12" r="1.75" />
+                                    <circle cx="12" cy="19" r="1.75" />
+                                  </svg>
+                                </button>
+                              )
+                            ) : (
+                              <OverflowMenu
+                                items={buildOverflowItems(u)}
+                                ariaLabel={`More actions for ${nameOf(u)}`}
+                                triggerDescribedBy={
+                                  isSuperuserOnlyRow(u) ? `superuser-row-note-${u.id}` : undefined
+                                }
+                              />
                             )}
                           </div>
-                          <span className="text-xs text-fg-secondary">@{u.username}</span>
                         </div>
-                        <span className="min-w-0 break-all text-fg-secondary md:flex-1" title={u.email}>{u.email}</span>
-                        <span className="text-xs text-fg-secondary md:w-48 flex flex-col">
-                          <span>Joined {formatDate(u.date_joined)}</span>
-                          {signIn.absolute ? (
-                            <span title={signIn.absolute}>
-                              Last sign-in {signIn.relative}
-                              <span className="sr-only">, {signIn.absolute}</span>
-                            </span>
-                          ) : (
-                            <span className="text-fg-muted">Last sign-in: never</span>
-                          )}
-                        </span>
-                      </div>
-                      {u.is_active ? <StatusPill tone="on_track" label="Active" /> : <StatusPill tone="at_risk" label="Deactivated" />}
-                      <div className="flex items-center gap-1">
-                        {!isPhone && (
-                          <>
-                            {/* Deactivate / Reactivate and Make / Demote admin stay on the row (#1291). */}
-                            {canToggleActive(u) && (
-                              u.is_active ? (
-                                <Button variant="quiet" aria-label={`Deactivate ${nameOf(u)}`} onClick={() => handleDeactivate(u)}>
-                                  Deactivate
-                                </Button>
-                              ) : (
-                                <Button variant="quiet" aria-label={`Reactivate ${nameOf(u)}`} onClick={() => void applyPatch(u.id, { is_active: true })}>
-                                  Reactivate
-                                </Button>
-                              )
-                            )}
-                            {canToggleAdmin(u) && (
-                              u.is_site_admin ? (
-                                <Button variant="quiet" aria-label={`Demote admin ${nameOf(u)}`} onClick={() => handleDemote(u)}>
-                                  Demote admin
-                                </Button>
-                              ) : (
-                                <Button variant="quiet" aria-label={`Make admin ${nameOf(u)}`} onClick={() => handleMakeAdmin(u)}>
-                                  Make admin
-                                </Button>
-                              )
-                            )}
-                          </>
-                        )}
-                        {isSuperuserOnlyRow(u) && (
-                          <span
-                            id={`superuser-row-note-${u.id}`}
-                            className="text-xs text-fg-secondary max-w-xs"
-                          >
-                            Only a superuser can change this account's access or sign-in.
-                          </span>
-                        )}
-                        {/* The support actions live behind this menu (#1291). OverflowMenu renders
-                            nothing when a row has no applicable actions (#1644). */}
-                        {isPhone ? (
-                          // Phone (#2476): ⋯ opens the row's bottom sheet with every action. No
-                          // trigger when the row has none, as OverflowMenu renders nothing (#1644).
-                          (buildPrimaryActions(u).length > 0 || buildOverflowItems(u).length > 0) && (
-                            <button
-                              type="button"
-                              aria-label={`More actions for ${nameOf(u)}`}
-                              aria-haspopup="dialog"
-                              aria-expanded={sheetUserId === u.id}
-                              aria-describedby={isSuperuserOnlyRow(u) ? `superuser-row-note-${u.id}` : undefined}
-                              onClick={(e) => openSheet(u, e.currentTarget)}
-                              className="inline-flex items-center justify-center min-h-11 min-w-11 rounded transition shrink-0 text-fg-tertiary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                            >
-                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                <circle cx="12" cy="5" r="1.75" />
-                                <circle cx="12" cy="12" r="1.75" />
-                                <circle cx="12" cy="19" r="1.75" />
-                              </svg>
-                            </button>
-                          )
-                        ) : (
-                          <OverflowMenu
-                            items={buildOverflowItems(u)}
-                            ariaLabel={`More actions for ${nameOf(u)}`}
-                            triggerDescribedBy={
-                              isSuperuserOnlyRow(u) ? `superuser-row-note-${u.id}` : undefined
-                            }
-                          />
-                        )}
                       </div>
                     </ListRow>
                     {confirm?.userId === u.id && sheetUser?.id !== u.id && (
