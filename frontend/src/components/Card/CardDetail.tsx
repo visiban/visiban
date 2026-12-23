@@ -422,10 +422,12 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   // Per attachment (#2890): a second DELETE of the same file is dropped, but a
   // removal of another file (or Replace file's delete) still goes through.
   const attachDeleteInFlight = useRef(new Set<number>());
-  const checklistDeleteInFlight = useRef(false);
+  // Per checklist item (#3367): a second toggle or delete of the same item is dropped while the
+  // first is in flight, but another item's tick still goes through.
+  const checklistDeleteInFlight = useRef(new Set<number>());
   const commentInFlight = useRef(false);
   const uploadInFlight = useRef(false);
-  const checklistToggleInFlight = useRef(false);
+  const checklistToggleInFlight = useRef(new Set<number>());
   const checklistAddInFlight = useRef(false);
   const labelCreateInFlight = useRef(false);
   const [commentError, setCommentError] = useState<string | null>(null);
@@ -433,6 +435,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const dueDateRef = useRef<HTMLInputElement>(null);
   const dueDateEmptyRef = useRef<HTMLInputElement>(null);
   const [checklist, setChecklist] = useState<CardChecklistItem[]>([]);
+  // The newest list for saves that resolve before a re-render (#3367): two overlapping toggles must
+  // each build on the other's result, never on the list their own click saw.
+  const checklistRef = useRef(checklist);
+  checklistRef.current = checklist;
   const [newItemText, setNewItemText] = useState("");
   const [showBulkAdd, setShowBulkAdd] = useState(false);
   const [bulkText, setBulkText] = useState("");
@@ -1668,23 +1674,28 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     }
   };
 
+  /** Applies a change to the newest checklist and reports the new counts to the board (#3367). */
+  const applyChecklistChange = (change: (items: CardChecklistItem[]) => CardChecklistItem[]) => {
+    const newChecklist = change(checklistRef.current);
+    checklistRef.current = newChecklist;
+    setChecklist((prev) => change(prev));
+    const done = newChecklist.filter((i) => i.is_checked).length;
+    onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) });
+  };
+
   const handleToggleChecklistItem = async (item: CardChecklistItem) => {
-    if (checklistToggleInFlight.current) return;
-    checklistToggleInFlight.current = true;
+    if (checklistToggleInFlight.current.has(item.id)) return;
+    checklistToggleInFlight.current.add(item.id);
     setChecklistError(null);
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, { is_checked: !item.is_checked });
-      // Derive the new list from the current closure snapshot of `checklist` rather
-      // than using a stale ±1 delta against localCard.checklist_done. Delta math
-      // accumulates errors when two items are toggled before a re-render occurs.
-      const newChecklist = checklist.map((i) => (i.id === item.id ? updated : i));
-      setChecklist(newChecklist);
-      const done = newChecklist.filter((i) => i.is_checked).length;
-      onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) });
+      // Built on the newest list, not this click's snapshot: a toggle of another item that resolved
+      // meanwhile must survive, and delta math against localCard.checklist_done would drift.
+      applyChecklistChange((items) => items.map((i) => (i.id === item.id ? updated : i)));
     } catch {
       setChecklistError("Could not update item.");
     } finally {
-      checklistToggleInFlight.current = false;
+      checklistToggleInFlight.current.delete(item.id);
     }
   };
 
@@ -1692,19 +1703,16 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const assignableChecklistMembers = board.members.filter(isAssignableMember).map((m) => m.user);
 
   const handleDeleteChecklistItem = async (itemId: number) => {
-    if (checklistDeleteInFlight.current) return;
-    checklistDeleteInFlight.current = true;
+    if (checklistDeleteInFlight.current.has(itemId)) return;
+    checklistDeleteInFlight.current.add(itemId);
     setChecklistError(null);
     try {
       await deleteChecklistItem(board.id, card.id, itemId);
-      const newChecklist = checklist.filter((i) => i.id !== itemId);
-      setChecklist(newChecklist);
-      const done = newChecklist.filter((i) => i.is_checked).length;
-      onUpdated({ ...liveCardBase(), checklist_total: newChecklist.length, checklist_done: done, ...checklistFaceFields(newChecklist) });
+      applyChecklistChange((items) => items.filter((i) => i.id !== itemId));
     } catch {
       setChecklistError("Could not delete item.");
     } finally {
-      checklistDeleteInFlight.current = false;
+      checklistDeleteInFlight.current.delete(itemId);
     }
   };
 

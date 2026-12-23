@@ -2118,6 +2118,63 @@ describe('CardDetail', () => {
       })
     })
 
+    it('a second tick while the first is still saving goes through, and both stay checked (#3367)', async () => {
+      const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
+      mockGetChecklist.mockResolvedValue([
+        { id: 1, text: 'Item 1', is_checked: false, position: 0 },
+        { id: 2, text: 'Item 2', is_checked: false, position: 1 },
+      ])
+      // Deferred: the first save is still pending when the second tick lands, so the calls overlap.
+      let resolveFirst!: (v: unknown) => void
+      let resolveSecond!: (v: unknown) => void
+      mockUpdateChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+        .mockImplementationOnce(() => new Promise((r) => { resolveSecond = r }))
+      const props = defaultProps()
+      render(<CardDetail {...props} />)
+      await waitFor(() => expect(screen.getByText('Item 2')).toBeInTheDocument())
+      const checkboxes = screen.getAllByRole('checkbox')
+      fireEvent.click(checkboxes[0])
+      fireEvent.click(checkboxes[1])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      expect(mockUpdateChecklistItem).toHaveBeenNthCalledWith(2, props.board.id, props.card.id, 2, { is_checked: true })
+      // A repeat tick of an item whose save is in flight is still dropped.
+      fireEvent.click(checkboxes[0])
+      expect(mockUpdateChecklistItem).toHaveBeenCalledTimes(2)
+      // Resolve out of order: the later answer must not undo the earlier item.
+      await act(async () => { resolveSecond({ id: 2, text: 'Item 2', is_checked: true, position: 1 }) })
+      await act(async () => { resolveFirst({ id: 1, text: 'Item 1', is_checked: true, position: 0 }) })
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 2, checklist_total: 2 })
+      await waitFor(() => screen.getAllByRole('checkbox').slice(0, 2).forEach((c) => expect(c).toBeChecked()))
+    })
+
+    it('deleting one item while another is being deleted removes both (#3367)', async () => {
+      const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
+      mockGetChecklist.mockResolvedValue([
+        { id: 1, text: 'Item 1', is_checked: true, position: 0 },
+        { id: 2, text: 'Item 2', is_checked: false, position: 1 },
+        { id: 3, text: 'Item 3', is_checked: false, position: 2 },
+      ])
+      let resolveFirst!: (v: unknown) => void
+      mockDeleteChecklistItem
+        .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+        .mockResolvedValueOnce(undefined)
+      const props = defaultProps()
+      render(<CardDetail {...props} />)
+      await waitFor(() => expect(screen.getByText('Item 3')).toBeInTheDocument())
+      const deleteButtons = screen.getAllByTitle('Remove item')
+      fireEvent.click(deleteButtons[0])
+      fireEvent.click(deleteButtons[1])
+      expect(mockDeleteChecklistItem).toHaveBeenCalledTimes(2)
+      await waitFor(() => expect(screen.queryByText('Item 2')).toBeNull())
+      await act(async () => { resolveFirst(undefined) })
+      expect(screen.queryByText('Item 1')).toBeNull()
+      expect(screen.getByText('Item 3')).toBeInTheDocument()
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect(calls[calls.length - 1][0]).toMatchObject({ checklist_done: 0, checklist_total: 1 })
+    })
+
     it('deleting a checked item calls onUpdated with correct counts', async () => {
       const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
       mockGetChecklist.mockResolvedValue([
