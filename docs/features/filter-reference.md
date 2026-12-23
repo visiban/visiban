@@ -61,7 +61,7 @@ Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then tu
 
 When your board differs from the one everyone shares, a line under the toolbar says so and why: "Your view: sorted by Seats total, high to low · 2 filters · 1 lane rule". It appears on the Board tab, in Cards and Matrix, and only for things you control:
 
-- your own [lane sort](swimlanes.md#sort-swimlanes)
+- your own [lane sort](swimlane-sorting.md#sort-swimlanes)
 - card filters, or the name of the saved filter you applied, followed by "(changed)" once you edit it. A saved filter with lane rules shows its name and the rule count together ("High only · 1 lane rule")
 - lane filter rules
 - the [quick filters](filtering.md#quick-filters-in-the-board-toolbar) and a column's stale-cards filter (in Cards; Matrix does not use them)

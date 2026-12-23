@@ -80,6 +80,10 @@ export const sidebar = [
         items: pages('features', [
           ['board', 'Board Layout'],
           ['swimlanes', 'Swimlanes'],
+          ['swimlane-sorting', 'Swimlanes: Sorting'],
+          ['swimlane-order', 'Swimlanes: Board Order'],
+          ['swimlane-limits', 'Swimlanes: Limits & Teams'],
+          ['dimension-matrix', 'Dimension Matrix'],
           ['cards', 'Cards & Drag'],
           ['child-cards', 'Child Cards'],
           ['sub-columns', 'Sub-columns & Tracks'],
