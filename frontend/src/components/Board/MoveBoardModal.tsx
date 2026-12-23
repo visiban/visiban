@@ -193,7 +193,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
       {loading ? (
         <p className="text-sm text-fg-muted py-4 text-center">Loading groups…</p>
       ) : loadError ? null : (
-        <div ref={groupRef} role="radiogroup" aria-label="Destination group" onKeyDown={handleGroupKeyDown} className="flex flex-col max-h-72 overflow-y-auto -mx-2 px-2">
+        <div ref={groupRef} role="radiogroup" aria-label="Destination group" onKeyDown={handleGroupKeyDown} className="flex flex-col max-h-72 relative overflow-y-auto -mx-2 px-2">
           <PickerRow
             label="Personal (no group)"
             icon={"\u{1F3E0}"}

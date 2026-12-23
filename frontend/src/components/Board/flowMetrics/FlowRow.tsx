@@ -82,7 +82,7 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
   const bottleneckIndex = columns.findIndex((c) => c.bottleneck);
   const rate = doneRate(cumulative);
   return (
-    <div className="overflow-x-auto min-w-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset" data-testid="flow-row" role="region" aria-label="How work flows" tabIndex={0}>
+    <div className="relative overflow-x-auto min-w-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset" data-testid="flow-row" role="region" aria-label="How work flows" tabIndex={0}>
       <div className="flex items-stretch min-w-[1040px] py-1">
         {columns.map((column, index) => {
           const over = column.limit !== null ? Math.max(0, column.count - column.limit) : 0;

@@ -256,7 +256,7 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
         tabIndex={0}
         role="region"
         aria-label="Shortcut list"
-        className="min-h-0 flex-1 overflow-y-auto scroll-pb-8 px-6 pb-6 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        className="min-h-0 flex-1 relative overflow-y-auto scroll-pb-8 px-6 pb-6 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
       <div className="flex flex-col gap-4">
         {sections.map(({ heading, rows, note }) => (

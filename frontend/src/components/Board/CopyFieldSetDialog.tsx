@@ -97,7 +97,7 @@ export default function CopyFieldSetDialog({ board, onClose, onCopied }: { board
           {/* Bounded: up to 30 rows must not push the footer off screen. */}
           <div className="relative">
             <div ref={previewRef} onScroll={onScroll} role="region" tabIndex={0} aria-label="Field preview"
-              className="max-h-48 overflow-y-auto scroll-pb-8 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+              className="max-h-48 relative overflow-y-auto scroll-pb-8 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
               <ul className="flex flex-col gap-0.5 text-sm" aria-label="Preview">
                 {preview.map(({ d, text }) => <li key={d.id}>{d.name} <span className="text-xs text-fg-muted">— {text}</span></li>)}
               </ul>

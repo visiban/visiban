@@ -186,7 +186,7 @@ export function FilterPill({ label, count, selected, onClick }: { label: string;
 /** A list or table on the page ground, like a board cell. Wide tables scroll inside the well. */
 export function ListWell({ children, label, as: Tag = "div" }: { children: ReactNode; label?: string; as?: "div" | "ul" }) {
   return (
-    <Tag aria-label={label} className="bg-canvas border border-line rounded-[10px] p-1 overflow-x-auto flex flex-col gap-0.5">
+    <Tag aria-label={label} className="bg-canvas border border-line rounded-[10px] p-1 relative overflow-x-auto flex flex-col gap-0.5">
       {children}
     </Tag>
   );

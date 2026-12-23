@@ -186,7 +186,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
   }
 
   return (
-    <div ref={regionRef} tabIndex={-1} className="flex-1 overflow-auto p-4 bg-sunken focus:outline-none">
+    <div ref={regionRef} tabIndex={-1} className="flex-1 relative overflow-auto p-4 bg-sunken focus:outline-none">
       {before}
       {body}
     </div>

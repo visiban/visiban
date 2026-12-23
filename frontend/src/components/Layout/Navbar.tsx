@@ -358,7 +358,7 @@ drawer && (
                   <div className="h-px bg-sunken" />
                   <div className="h-px bg-surface-active/50" />
                 </div>
-                <div className="max-h-80 overflow-y-auto">
+                <div className="max-h-80 relative overflow-y-auto">
                   <div role="status">
                     {bellLoad === "loading" && notifications.length === 0 && (
                       <p className="text-xs text-fg-tertiary text-center py-6">Loading notifications…</p>

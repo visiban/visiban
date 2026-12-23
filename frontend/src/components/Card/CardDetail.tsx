@@ -2972,7 +2972,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
 
         <div className="relative flex-1 overflow-hidden">
-          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
+          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
           {tab === "details" ? (
             <div className="flex flex-col gap-6">
               {keyFactsInBody && keyFactsRow && <div className="-mx-5 -mt-4">{keyFactsRow}</div>}

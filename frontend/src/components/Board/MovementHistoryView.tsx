@@ -189,7 +189,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
 
       {/* Other movements for the same card on this page */}
       {relatedMovements.length > 1 && (
-        <div className={isPhone ? "px-4 py-3" : "px-4 py-3 flex-1 overflow-y-auto"}>
+        <div className={isPhone ? "px-4 py-3" : "px-4 py-3 flex-1 relative overflow-y-auto"}>
           <p className="text-xs text-fg-muted uppercase tracking-wide font-medium mb-2">
             Other movements on this page
           </p>
@@ -545,7 +545,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
         ) : (
           <>
             {/* Scrollable table */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 relative overflow-y-auto">
               <table className="w-full text-sm border-collapse" aria-label="Movement history">
                 <thead className="sticky top-0 bg-sunken z-10">
                   <tr>

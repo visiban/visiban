@@ -154,7 +154,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
             className={`w-full ${tall ? "h-11" : "h-8 max-sm:h-11"} px-2.5 text-sm rounded border border-line bg-surface text-fg placeholder:text-fg-tertiary ${focusRing}`}
           />
         </div>
-        <ul id={listId} role="listbox" aria-label="Lanes" className={inline ? "max-h-48 overflow-y-auto py-1" : "flex-1 overflow-y-auto py-1"}>
+        <ul id={listId} role="listbox" aria-label="Lanes" className={inline ? "max-h-48 relative overflow-y-auto py-1" : "flex-1 relative overflow-y-auto py-1"}>
           {shown.map((entry) => {
             const active = entry.id === activeId;
             return (

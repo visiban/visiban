@@ -1383,7 +1383,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         )}
         <div className="flex flex-1 min-h-0">
         {!isPhone && (
-        <div className="w-[232px] shrink-0 border-r border-line overflow-y-auto py-3 px-3">
+        <div className="w-[232px] shrink-0 border-r border-line relative overflow-y-auto py-3 px-3">
           <div role="tablist" aria-orientation="vertical" aria-label="Settings sections" onKeyDown={onSidebarKeyDown} className="flex flex-col gap-0.5">
             {/* #863: Webhooks is omitted from the DOM in demo mode and for non-admins, never DemoInert. */}
             {SECTION_GROUPS.map((g) => {
@@ -1449,7 +1449,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
         {/* Content */}
         {/* Phone: no tab is rendered, so the panel is a region named for its section, not a tabpanel pointing at a missing tab. */}
-        <div ref={panelRef} role={isPhone ? "region" : "tabpanel"} id="board-settings-panel" aria-labelledby={isPhone ? undefined : `board-settings-tab-${tab}`} aria-label={isPhone ? sectionLabel(tab) : undefined} tabIndex={0} className="overflow-y-auto flex-1 px-6 py-4 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11">
+        <div ref={panelRef} role={isPhone ? "region" : "tabpanel"} id="board-settings-panel" aria-labelledby={isPhone ? undefined : `board-settings-tab-${tab}`} aria-label={isPhone ? sectionLabel(tab) : undefined} tabIndex={0} className="relative overflow-y-auto flex-1 px-6 py-4 focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11">
           {/* Hosted demo (#1179): ONE shared notice for the whole modal. Every
               admin control below sits in a DemoInert region that points its
               aria-describedby here, rather than repeating the reason per

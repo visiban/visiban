@@ -906,7 +906,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
   const focused = dims.find((d) => d.id === focusId) ?? dims[0];
   let lastGroup: string | null = null;
   return (
-    <div data-testid="matrix-phone" className="flex-1 min-h-0 overflow-y-auto">
+    <div data-testid="matrix-phone" className="flex-1 min-h-0 relative overflow-y-auto">
       <div role="group" aria-label="Dimension in focus" className="flex gap-2 overflow-x-auto px-4 py-2">
         {dims.map((d) => (
           <button
