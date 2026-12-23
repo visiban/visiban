@@ -9,7 +9,7 @@ Sort lanes for yourself from the column headers or the Lanes menu, without chang
 Swimlanes appear in one shared **board order** for everyone. To see them another way without changing the board for your team, sort your own view with the **Lanes** control in the row above the board.
 
 - The control always says what you are looking at: **Lanes (shared): Board order**, or for example **Lanes (only you): Sorted by Priority ↓** or **Lanes (only you): Sorted by Name A→Z**.
-    - While a sort is on, the control is tinted and the [Your view](filtering.md#your-view) line under the toolbar names it, for example "Your view: sorted by Priority, Critical to Low", with **Clear sort** to go back to the board order.
+    - While a sort is on, the control is tinted and the [Your view](filter-reference.md#your-view) line under the toolbar names it, for example "Your view: sorted by Priority, Critical to Low", with **Clear sort** to go back to the board order.
     - When extra rules apply (a tie-breaker, pinned lanes, or lanes with no value shown first), the summary ends with **+N**; hover it, or listen to its name with a screen reader, for the full rule.
 - **Applying, changing or clearing a sort never changes the board order.** Nothing is saved to the server or to your browser. The sort is part of the board's address, so it survives a reload and switching between Board, Summary and History, and a copied link opens the same sorted view for whoever opens it, still personal to them. Opening the board from the board list starts on the board order.
 - **Sort lanes by** offers the lane's **Name** and **Health**, the board's swimlane fields (text, number, date, single select, multi-select and checkbox), and computed values: **Card count**, **WIP usage** and **Sum of** any number card field. A field no lane has a value for yet is marked "No values yet". With more than eight choices the list becomes a search box: type to narrow it, use the arrow keys to move and **Enter** to choose.
@@ -24,8 +24,8 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
     - The sort uses the cards loaded in the browser while that number loads, when the read fails, or when a filtered read is too large to send.
     - While lanes are sorted by Card count or a Sum, each band shows that value ("11 cards", or "4 cards shown" with a filter on; a whole-lane value's number is not "shown"), unless the expanded band already shows the same count or sum as a swimlane value. A collapsed band folds those away, so it shows the sorted value.
     - A Health sort names the status ("Health: At risk") on a collapsed band, which draws the shape only.
-- **On a phone** (below 600 px) the **Lanes** control is a full-width row, and the Lane order popover is a bottom sheet with the same controls in the same order. It dims the board, keeps **Done** pinned at the bottom, and returns focus to the Lanes control when you close it with **Done**, **Escape**, a tap outside, or by swiping down on the sheet's title. **Clear sort** in the [Your view](filtering.md#your-view) line is shortened to **Clear** (its accessible name stays "Clear sort").
-- **One status line on a phone.** Several sentences can sit above the first lane: the lane-filter notice, a notice about your sort (a deleted field, for example), a live re-sort message and the [Your view](filtering.md#your-view) line.
+- **On a phone** (below 600 px) the **Lanes** control is a full-width row, and the Lane order popover is a bottom sheet with the same controls in the same order. It dims the board, keeps **Done** pinned at the bottom, and returns focus to the Lanes control when you close it with **Done**, **Escape**, a tap outside, or by swiping down on the sheet's title. **Clear sort** in the [Your view](filter-reference.md#your-view) line is shortened to **Clear** (its accessible name stays "Clear sort").
+- **One status line on a phone.** Several sentences can sit above the first lane: the lane-filter notice, a notice about your sort (a deleted field, for example), a live re-sort message and the [Your view](filter-reference.md#your-view) line.
     - On a phone only the most recent shows; the rest open in place from a button such as **2 more** under it, which becomes **Show less**.
     - Each is still announced once by screen readers, and opening the list announces nothing.
     - If a line stops applying and only one is left, the list closes by itself, and focus moves to the Lanes control if the button had it.
@@ -60,7 +60,7 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
 - **Filter by lane…** opens the **Filters** panel at the lane filters. The lane filter itself stays in Filters.
 - **Sort lanes by**: the [lane sort](#sort-swimlanes) picker. "Everyone on this board sees this order. Choose a field to sort lanes for yourself."
     - Board admins also read "Admins can save a sort as the board order."
-    - While a sort of your own is on, the menu's button reads, for example, **Lanes (only you): Sorted by Priority ↓**, and the [Your view](filtering.md#your-view) line with **Clear sort** shows under the toolbar.
+    - While a sort of your own is on, the menu's button reads, for example, **Lanes (only you): Sorted by Priority ↓**, and the [Your view](filter-reference.md#your-view) line with **Clear sort** shows under the toolbar.
 - **All lanes** (`E`): **Collapse all** and **Expand all**. `C` collapses the lane under the pointer.
 - **Hide lanes with no matching cards**, the same setting as in the lane filters.
 

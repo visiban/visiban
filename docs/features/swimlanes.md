@@ -99,7 +99,7 @@ Focus mode collapses all other swimlane rows so you can work with a single swiml
 - All other swimlane rows are collapsed and their cards are hidden.
 - A blue banner appears between the board toolbar and the scroll area: "Focused on: *[swimlane name]*".
 - The URL updates to include `?focus=<swimlane_id>`, so focus mode can be bookmarked and shared.
-- [Lane filters](filtering.md#lane-filters) keep applying while a lane is focused: the rules decide which lanes show, and focus decides which one is expanded.
+- [Lane filters](lane-filters.md#lane-filters) keep applying while a lane is focused: the rules decide which lanes show, and focus decides which one is expanded.
     - Other lanes that match stay as collapsed rows with their counts, and lanes that don't match stay hidden.
     - The focused lane always shows; if it doesn't match the rules, the banner adds "· doesn't match lane filters".
     - With no lane filters, other lanes are simply collapsed.
