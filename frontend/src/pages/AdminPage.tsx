@@ -2031,11 +2031,11 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                 return (
                   <li key={u.id}>
                     <ListRow as="div">
-                      {/* #3326: md: measures the viewport, not this row (the settings nav takes part of it). The
+                      {/* #3326: breakpoints measure the viewport, not this row (the settings nav takes part of it). The
                           pill and actions wrap below the identity when the row is narrow, and have fixed widths so
                           every row wraps alike and the columns line up. Phones keep one line. */}
-                      <div className="min-w-0 flex-1 flex items-center gap-3 md:flex-wrap md:gap-y-1">
-                        <div className="min-w-0 flex-1 flex items-center gap-3 md:basis-[21rem]">
+                      <div className="min-w-0 flex-1 flex items-center gap-3 sm:flex-wrap sm:gap-y-1">
+                        <div className="min-w-0 flex-1 flex items-center gap-3 sm:basis-[21rem]">
                           <label className="inline-flex items-center justify-center min-h-11 min-w-11 -ml-2 shrink-0" title={selectRefusal ?? undefined}>
                             <input
                               type="checkbox"
@@ -2049,8 +2049,8 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                             {selectRefusal && <span id={`select-refusal-${u.id}`} className="sr-only">{selectRefusal}</span>}
                           </label>
                           <Avatar user={u} size="sm" />
-                          <div className="min-w-0 flex-1 flex flex-col md:flex-row md:flex-wrap md:items-center md:gap-x-4">
-                            <div className="min-w-0 md:flex-1 md:basis-72">
+                          <div className="min-w-0 flex-1 flex flex-col">
+                            <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="min-w-0 break-words text-fg font-medium">
                                   {u.display_name || u.first_name || u.username}
@@ -2083,7 +2083,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                               <span className="block text-xs text-fg-secondary break-words">@{u.username}</span>
                               <span className="block break-all text-fg-secondary" title={u.email}>{u.email}</span>
                             </div>
-                            <span className="text-xs text-fg-secondary md:w-48 md:shrink-0 flex flex-col">
+                            <span className="text-xs text-fg-secondary flex flex-wrap gap-x-3">
                               <span>Joined {formatDate(u.date_joined)}</span>
                               {signIn.absolute ? (
                                 <span title={signIn.absolute}>
@@ -2099,9 +2099,9 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                             {isPhone && superuserNote}
                           </div>
                         </div>
-                        <div className="flex items-center gap-3 md:ml-auto">
-                          {!isPhone && <span className="shrink-0 md:w-24">{statusPill}</span>}
-                          <div className="flex items-center gap-1 md:w-64 md:justify-end">
+                        <div className="flex items-center gap-3 sm:ml-auto">
+                          {!isPhone && <span className="shrink-0 sm:w-24">{statusPill}</span>}
+                          <div className="flex items-center gap-1 sm:w-64 sm:justify-end">
                             {!isPhone && (
                               <>
                                 {/* Deactivate / Reactivate and Make / Demote admin stay on the row (#1291). */}

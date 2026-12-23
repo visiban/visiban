@@ -84,7 +84,7 @@ async function measure(page: Page) {
 
 const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
 
-for (const width of [768, 1024, 1285, 1440, 1920]) {
+for (const width of [640, 768, 1024, 1285, 1440, 1920]) {
   test(`Users rows keep the email readable at ${width}px (#3326)`, async ({ page }) => {
     await openUsers(page, width)
     const m = await measure(page)
