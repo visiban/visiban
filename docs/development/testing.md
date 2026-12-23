@@ -213,6 +213,8 @@ frontend/e2e/
 
 All regression-suite fixtures live in `frontend/e2e/fixtures/board.ts`. Every test imports the shared `USER`, `BOARD_FULL`, `CARD`, `SITE_CONFIG`, etc. — never inline a bespoke payload unless the test is specifically exercising a variant shape.
 
+Each object in that file is typed `Required<Interface>` from `src/types`, so `npx tsc -p tsconfig.e2e.json --noEmit` fails when an interface gains a field the fixture lacks. Add the field with the value the serializer sends by default. Leave a key out of the type only when the serializer omits it from the payload. The check compares against the TypeScript interface, so the interface must still be kept in step with the serializer.
+
 The one exception is the opt-in marketing-screenshot suite in `frontend/e2e/marketing/`. The default `playwright.config.ts` ignores it (`testIgnore`), so `npx playwright test` never runs it; it has its own config (`npm run shots:marketing`) and writes PNGs instead of asserting behavior. It keeps its own typed fixtures in `e2e/marketing/fixtures.ts` because `e2e/helpers.ts` hard-codes the test `USER` and `BOARD_LIST_ITEM`, and the shots need a realistic multi-customer dataset.
 
 See [`frontend/e2e/marketing/README.md`](https://gitlab.com/visiban/visiban/-/blob/main/frontend/e2e/marketing/README.md) for how to run it and add a shot.
