@@ -20,6 +20,8 @@ You need the Admin role on the board.
 
 ![The menu on a swimlane band: Focus lane, Copy link, Edit swimlane, Change field order, Add swimlane above and below](../images/basics-swimlane-menu.png)
 
+On a phone, these actions are under **Lane actions** on the lane.
+
 ## Delete a swimlane
 
 1. Move or delete the lane's cards. A lane that still has cards cannot be deleted.

@@ -20,7 +20,7 @@ Sign in with your username or email and password, or with a provider button if y
 2. Enter your **Email** and click **Send reset link**.
 3. Open the link in the email and set a new password of at least 12 characters.
 
-The link works once and expires after 3 days. No email? Ask your admin to check [email setup](../../administration/email.md) or to reset the password for you.
+The link works once and expires after 3 days. No email? Ask your admin to check [email setup](../../administration/email.md), or to [set a password from the command line](../../administration/authentication.md).
 
 ## Change your password
 

@@ -6,7 +6,7 @@ Pick a small issue, make the change on a branch with its test and docs, and open
 
 ## Pick an issue
 
-Look for [`good-first-issue`](https://gitlab.com/visiban/visiban/-/issues?label_name=good-first-issue), then [`help-wanted`](https://gitlab.com/visiban/visiban/-/issues?label_name=help-wanted). Comment on the issue before you start, so two people do not do the same work. Report security problems privately, not in a public issue.
+Look for issues labeled [`good first issue`](https://gitlab.com/visiban/visiban/-/issues?label_name=good%20first%20issue). Comment on the issue before you start, so two people do not do the same work. Report security problems privately, not in a public issue.
 
 ## Make the change
 

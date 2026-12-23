@@ -14,5 +14,6 @@ Short steps for the things you do most on a board, with a link from each page to
 | [Label cards](labels.md) | Board admin to create a label; to apply one, see the page |
 | [Manage columns](columns.md) | Board admin |
 | [Manage swimlanes](swimlanes.md) | Board admin |
+| [Read the common questions](faq.md) | Anyone |
 
 Roles are set per board or inherited from a group: see [Roles and permissions](../rbac/roles.md). New to the words? See [Concepts at a glance](../concepts.md).

@@ -87,6 +87,7 @@ export const sidebar = [
           ['labels', 'Label Cards'],
           ['columns', 'Manage Columns'],
           ['swimlanes', 'Manage Swimlanes'],
+          ['faq', 'Common Questions'],
         ]),
       },
       {

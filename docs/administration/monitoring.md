@@ -46,14 +46,17 @@ These commands assume the release and namespace are both `visiban`.
 
 ```bash
 kubectl get pods -n visiban
-kubectl logs -n visiban deploy/visiban-backend --tail=100
+kubectl logs -n visiban deploy/visiban-backend -c backend --tail=100
+kubectl logs -n visiban deploy/visiban-backend -c analytics --tail=100
 kubectl logs -n visiban deploy/visiban-backend -c migrate
 kubectl logs -n visiban deploy/visiban-frontend --tail=100
 kubectl logs -n visiban -l app.kubernetes.io/component=postgresql --tail=100
 kubectl logs -n visiban -l app.kubernetes.io/component=valkey --tail=100
 ```
 
-With more than one backend replica, `deploy/...` shows one pod only. Use `-l app.kubernetes.io/component=backend --prefix` to read them all.
+With more than one backend replica, `deploy/...` shows one pod only. Use `-l app.kubernetes.io/component=backend --all-containers --prefix` to read them all.
+
+The `analytics` container serves the Analytics and Summary views. The webhook dispatcher, when enabled, is `deploy/visiban-webhook-dispatcher`, and each scheduled job runs as its own CronJob pod.
 
 ## Log lines worth an alert
 

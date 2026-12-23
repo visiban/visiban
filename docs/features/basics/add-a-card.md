@@ -15,6 +15,8 @@ You need the Member role or higher.
 
 The **+** in a column header does the same, and asks which swimlane when the board has more than one.
 
+On a phone, open the column, then tap **+ Add card** on the swimlane you want.
+
 ## If you cannot add a card
 
 - **No + in the column.** The column has **Allow card creation** turned off. A board admin changes it in [Column settings](columns.md#change-a-column).
