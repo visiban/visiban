@@ -116,7 +116,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
   }, 34.6);
   const choose = (id: number | null) => {
     closePicker();
-    if (id !== (assignee?.id ?? null)) onSave({ assignee_id: id });
+    if (id !== (assignee?.id ?? null)) void onSave({ assignee_id: id });
   };
 
   // #3466: the date being edited, and the saved date when the edit began. A value changed elsewhere under
