@@ -6646,3 +6646,113 @@ describe('CardDetail — planned state follows the live card (#3361)', () => {
     expect(screen.getByTestId('due-planned-help')).toHaveTextContent('the parent reaches Won')
   })
 })
+
+describe('CardDetail — due date changed elsewhere while a draft is held (#3465)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => Promise.resolve(makeCard({ version: 3, ...patch })))
+  })
+  const input = () => screen.getByLabelText('Due date', { selector: 'input' }) as HTMLInputElement
+  const theirs = () => screen.queryByRole('button', { name: 'Use theirs' })
+  const notice = () => screen.queryByText(/elsewhere.*Saving replaces it\./)
+  /** A focused draft of 2030-01-02 over `saved`, then another session sets `remote`. */
+  const conflict = (remote: string | null = '2030-03-03', saved = '2030-06-15') => {
+    const props = { ...defaultProps(), card: makeCard({ due_date: saved }) }
+    const view = render(<CardDetail {...props} />)
+    act(() => input().focus())
+    fireEvent.change(input(), { target: { value: '2030-01-02' } })
+    const send = (due_date: string | null, version: number) => view.rerender(<CardDetail {...props} card={makeCard({ version, due_date })} />)
+    send(remote, props.card.version + 1)
+    return { ...view, props, send }
+  }
+  const sentMine = () => {
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCard).toHaveBeenCalledWith(expect.anything(), expect.anything(), { due_date: '2030-01-02' })
+  }
+
+  it('keeps the draft and names their date', () => {
+    conflict()
+    expect(input()).toHaveValue('2030-01-02')
+    expect(notice()).toHaveTextContent('Changed elsewhere to "03/03/2030". Saving replaces it.')
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('says their date was cleared', () => {
+    conflict(null)
+    expect(input()).toHaveValue('2030-01-02')
+    expect(notice()).toHaveTextContent('Cleared elsewhere. Saving replaces it.')
+  })
+
+  it('takes theirs on a pointer press of "Use theirs", saving nothing', () => {
+    const { unmount } = conflict()
+    expect(fireEvent.mouseDown(theirs()!)).toBe(false)
+    fireEvent.click(theirs()!)
+    expect(input()).toHaveValue('2030-03-03')
+    expect(input()).toHaveFocus()
+    expect(notice()).not.toBeInTheDocument()
+    act(() => input().blur())
+    unmount()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('saves the draft on Enter', () => {
+    conflict()
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    sentMine()
+    expect(notice()).not.toBeInTheDocument()
+  })
+
+  it('saves the draft on leaving the field', () => {
+    conflict()
+    act(() => input().blur())
+    sentMine()
+  })
+
+  it('does not save while focus is on Use theirs or Clear, and saves on leaving them', () => {
+    conflict()
+    act(() => theirs()!.focus())
+    act(() => input().focus())
+    act(() => screen.getByRole('button', { name: 'Clear due date' }).focus())
+    act(() => theirs()!.focus())
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+    act(() => theirs()!.blur())
+    sentMine()
+  })
+
+  it('Escape on "Use theirs" takes theirs and keeps the card open', () => {
+    const { props } = conflict()
+    act(() => theirs()!.focus())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(input()).toHaveValue('2030-03-03')
+    expect(notice()).not.toBeInTheDocument()
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('the unmount and page-hide saves skip it', () => {
+    const { unmount } = conflict()
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    unmount()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('their date matching the draft ends the notice', () => {
+    const { send } = conflict()
+    send('2030-01-02', 3)
+    expect(notice()).not.toBeInTheDocument()
+    expect(theirs()).not.toBeInTheDocument()
+  })
+
+  it('drops a draft that only repeats the old date', () => {
+    const props = { ...defaultProps(), card: makeCard({ due_date: '2030-06-15' }) }
+    const { rerender } = render(<CardDetail {...props} />)
+    act(() => input().focus())
+    fireEvent.change(input(), { target: { value: '2030-01-02' } })
+    fireEvent.change(input(), { target: { value: '2030-06-15' } })
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, due_date: '2030-03-03' })} />)
+    expect(input()).toHaveValue('2030-03-03')
+    expect(notice()).not.toBeInTheDocument()
+    act(() => input().blur())
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+})

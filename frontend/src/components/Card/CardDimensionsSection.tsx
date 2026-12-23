@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { BoardFull, Card, CardActivity } from "../../types";
 import { userDisplayName } from "../../types";
 import { getCard, getCardActivities, putDimensionPlan } from "../../api/cards";
-import { todayInTimezone, formatDateStr } from "../../utils/date";
+import { todayInTimezone, formatDateStr, isPlausibleDateInput, onPageHide } from "../../utils/date";
+import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import { trackStateLabel } from "../../utils/stages";
@@ -420,6 +422,31 @@ function DimensionBlockView({
     dateRef.current?.focus();
   };
 
+  // #3466: leaving without a blur (the sheet closing; the page hidden or unloaded, where unmount effects
+  // do not run) saves the picked date, as the card's due date does (#3363). Only a whole date, never a
+  // draft held against a change elsewhere, and not one a blur has already sent.
+  const dateFlushRef = useRef<() => void>(() => {});
+  dateFlushRef.current = () => {
+    if (!canEdit || forbidden || dateConflict || dateDraft === null || dateDraft === serverDate) return;
+    if (!isPlausibleDateInput(dateDraft)) return;
+    if ([...inFlight.current].some((s) => s.kind === "date" && s.plan.target_date === dateDraft)) return;
+    // visibilitychange and pagehide can both fire before the next render renews this function.
+    dateFlushRef.current = () => {};
+    saveDate(dateDraft);
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => dateFlushRef.current());
+    return () => { stop(); dateFlushRef.current(); };
+  }, []);
+  // Escape in the focused date input puts the saved date back and keeps the sheet open, as on the due date.
+  useEscapeStack(() => {
+    const input = dateRef.current;
+    if (!input || document.activeElement !== input) return false;
+    // flushSync: the blur that follows must see the saved date, or it saves the draft.
+    flushSync(() => { setDateDraft(null); setDateBase(null); dropError("date"); });
+    focusEnclosingDialog(input);
+  }, NEXT_ACTION_ESCAPE_PRIORITY);
+
   const values = valueChanges(activities, def.name);
   const lastChange = values[0] ?? null;
   const stateRow = card.dimension_states?.find((s) => s.field_id === def.id);
@@ -538,7 +565,11 @@ function DimensionBlockView({
                       if (dateDraft === null) setDateBase(serverDate);
                       setDateDraft(e.target.value);
                     }}
-                    onBlur={(e) => { if (!dateConflict) saveDate(e.target.value); }}
+                    onBlur={(e) => {
+                      // A half-entered date reads as "" with badInput set: not a request to clear the date.
+                      if (e.target.validity?.badInput) { setDateDraft(null); setDateBase(null); return; }
+                      if (!dateConflict) saveDate(e.target.value);
+                    }}
                   />
                 </label>
                 {remoteNote("date")}

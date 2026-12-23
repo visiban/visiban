@@ -55,6 +55,8 @@ function dispatch(e: KeyboardEvent): void {
  *   45 / 46 — swimlane field and default-team dropdowns (SwimlaneFieldEditRow, SwimlaneDefaultTeamSection)
  *   44 — also a card's unsaved Next action (CardDimensionsSection, #2826): keeps the draft and the sheet;
  *        false unless the field has focus with an unsaved change
+ *   44 — also a card's dimension target date (CardDimensionsSection, #3466): reverts to the saved date;
+ *        false unless the input has focus
  *   44 — default for text/URL/date custom-field inputs (CustomFieldValueInput, #2036), and the card's due-date
  *        input (CardDetail, #3363): revert to the saved value; false unless the input has focus
  *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036, and the block-category menus (CardBlockSection, #3020; above the 42 form; register only while open, so they never contend with the title input or the mention popup)

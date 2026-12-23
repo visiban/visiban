@@ -53,7 +53,8 @@ export function undoRefusedPatch(local: Card, source: Card, patch: CardPatch): P
  *
  * Only a field the live card actually changed is touched, and our own saves are recognized by the
  * value they sent (`noteSent`), so an early socket echo never undoes a newer local change. A title
- * the user has typed into is kept and flagged instead. The description needs no flag here:
+ * the user has typed into is kept and flagged instead, and so is a due date held as a draft (#3465;
+ * `due.draft`, null when the input holds none). The description needs no flag here:
  * `RichTextEditor` holds its open draft apart from `value` and says so itself.
  */
 export function useLiveCardFields(
@@ -61,10 +62,14 @@ export function useLiveCardFields(
   localCardRef: MutableRefObject<Card>,
   setLocalCard: Dispatch<SetStateAction<Card>>,
   titleBaselineRef: MutableRefObject<string>,
+  due: { draft: string | null; setDraft: (draft: string | null) => void },
 ) {
   const lastLiveRef = useRef(card);
   const sentRef = useRef<{ field: Field; value: unknown }[]>([]);
   const [titleConflict, setTitleConflict] = useState(false);
+  const [dueConflict, setDueConflict] = useState(false);
+  const dueRef = useRef(due);
+  dueRef.current = due;
 
   useEffect(() => {
     const prev = lastLiveRef.current;
@@ -92,6 +97,12 @@ export function useLiveCardFields(
         }
         setTitleConflict(false);
       }
+      const { draft, setDraft } = dueRef.current;
+      if (field === "due_date" && ownIndex === -1 && draft !== null) {
+        // A draft that only repeats the old date is no edit: left in the input, a blur would save it over theirs.
+        if (draft === (prev.due_date ?? "")) setDraft(null);
+        else setDueConflict(true);
+      }
       if (ownIndex !== -1 || value === valueOf(local, field)) continue;
       Object.assign(adopt, { [field]: card[field] });
     }
@@ -111,6 +122,11 @@ export function useLiveCardFields(
   // The conflict ends once the field holds their title ("Use theirs", Escape, a save that landed).
   // Left set, the next edit would be flagged for a change the user has already taken.
   if (titleConflict && localCardRef.current.title === card.title) setTitleConflict(false);
+
+  const dueChangedElsewhere =
+    dueConflict && due.draft !== null && due.draft !== (localCardRef.current.due_date ?? "");
+  // Ends when the draft goes (saved, "Use theirs", Escape) or holds their date.
+  if (dueConflict && !dueChangedElsewhere) setDueConflict(false);
 
   /** Call with every PATCH before it is sent; call the returned function if it fails. */
   const noteSent = (patch: object) => {
@@ -139,5 +155,7 @@ export function useLiveCardFields(
     noteSent,
     /** True while the user's typed title differs from one saved elsewhere since they started. */
     titleChangedElsewhere: titleConflict && localCardRef.current.title !== card.title,
+    /** True while a held due-date draft differs from a date saved elsewhere since it was typed. */
+    dueChangedElsewhere,
   };
 }

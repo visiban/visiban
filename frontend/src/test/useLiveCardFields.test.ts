@@ -12,7 +12,7 @@ function setup(local = card()) {
     localCardRef.current = (update as (c: Card) => Card)(localCardRef.current)
   })
   const titleBaselineRef = { current: local.title }
-  const hook = renderHook(({ live }) => useLiveCardFields(live, localCardRef, setLocalCard, titleBaselineRef), {
+  const hook = renderHook(({ live }) => useLiveCardFields(live, localCardRef, setLocalCard, titleBaselineRef, { draft: null, setDraft: () => {} }), {
     initialProps: { live: card() },
   })
   return { hook, localCardRef, setLocalCard, titleBaselineRef }
