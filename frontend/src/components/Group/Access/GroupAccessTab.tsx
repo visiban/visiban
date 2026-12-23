@@ -225,11 +225,11 @@ export default function GroupAccessTab({
               {subgroups.map((sg) => {
                 const n = sg.custom_direct_count ?? 0;
                 return (
-                  <li key={sg.id} className="flex items-center gap-2 px-3 py-2.5 border-b border-line last:border-b-0">
+                  <li key={sg.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b border-line last:border-b-0">
                     <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" focusable="false">
                       <path d="M1.5 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5h6.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
                     </svg>
-                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-0 break-words text-sm text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center"><span className="min-w-0 break-words">{sg.name}</span></Link>
+                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-[8ch] break-words text-sm text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center"><span className="min-w-0 break-words">{sg.name}</span></Link>
                     {!sg.navigation_only && (n > 0
                       ? <AccessBadge variant="direct" label={`Custom +${n} direct`} />
                       : <AccessBadge variant="inherited" label="Inherits" />)}

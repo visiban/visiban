@@ -37,7 +37,7 @@ const LONG_LABEL = 'Customer'.repeat(8)
 const populated = {
   count: 5, visible: true, offset: 0, limit: 50,
   results: [
-    child(10, 'Pen-test scoping call with a deliberately long title that has to wrap', 100, {
+    child(10, `Pen-test scoping call with a deliberately long title that has to wrap ${LONG_LABEL}`, 100, {
       priority: 'high', due_date: '2020-01-02', labels: [{ id: 1, name: 'Security', color: '#EF4444' }, { id: 2, name: LONG_LABEL, color: '#FDE047' }],
     }),
     child(11, 'Kickoff', 101),
