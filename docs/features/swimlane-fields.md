@@ -12,7 +12,7 @@ Swimlane fields are a separate per-board schema from [card fields](custom-fields
 
 **By the numbers:** up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane band ([as many as fit](#band-fit)).
 
-**Filtering:** every type can hide lanes, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer [**contains**, **does not contain** and **matches wildcard**](filtering.md#text-operators-and-wildcards). Only board admins can filter on admin-only fields.
+**Filtering:** every type can hide lanes, whatever its Show setting; see [Lane filters](lane-filters.md#lane-filters) (1.3+). Text and URL fields offer [**contains**, **does not contain** and **matches wildcard**](filter-reference.md#text-operators-and-wildcards). Only board admins can filter on admin-only fields.
 
 **Yes, but:** `is_required` is deprecated and never enforced, with no entry-requirement equivalent; see [Limitations](custom-fields.md#limitations-in-this-release).
 

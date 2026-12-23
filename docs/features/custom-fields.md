@@ -209,7 +209,7 @@ The filter bar shows a control for each **pinned** field; **+ Custom fields** ad
 | Dimension | [Dimension filters](dimension-fields.md#dimension-filters) |
 
 - **Matching:** a never-checked checkbox counts as **No**. A multi-select matches **any** checked choice, whole values only (`web` never matches `webhooks`).
-- **Combining:** choices within a field are **or**-ed (except a multi-select's **has all of**, which is **and**, and **has none of**, which excludes); different fields are **and**-ed unless [**Match filters with** is **Or**](filtering.md#match-all-or-any) (1.3+).
+- **Combining:** choices within a field are **or**-ed (except a multi-select's **has all of**, which is **and**, and **has none of**, which excludes); different fields are **and**-ed unless [**Match filters with** is **Or**](filter-sharing.md#match-all-or-any) (1.3+).
 - **Persistence:** added controls and values persist per board in your browser.
 
 ### Filter operators
@@ -260,7 +260,7 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 | `is_required` deprecated, never enforced | Use [Entry requirements](entry-requirements.md) instead |
 | No conditional coloring | A threshold never colors a value; only choices carry a [color](#choice-colors) |
 | Number formatting ignores the Number format preference | Always US separators |
-| Swimlane fields don't filter cards | They only [hide whole lanes](filtering.md#lane-filters) |
+| Swimlane fields don't filter cards | They only [hide whole lanes](lane-filters.md#lane-filters) |
 | One total in the lane band | The band shows one [rollup](swimlanes.md#swimlane-rollup) field |
 
 **Yes, but:**

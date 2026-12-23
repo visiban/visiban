@@ -16,10 +16,10 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 | **Card detail**<a id="card-detail"></a><a id="card-information-at-a-glance"></a><a id="move-to-from-the-card-detail-panel"></a> | Edit, discuss and move a card from one panel | [Card detail panel](cards.md#card-detail-panel) · [Cards](cards.md#cards) |
 | **Card descriptions** | Format text and mention teammates | [Card Descriptions](card-descriptions.md) |
 | **Card density <span class="vb-version" title="Added in 1.1">1.1+</span>**<a id="card-density"></a> | Choose how much each card face shows | [Card density](cards.md#card-density) · [Your own density](cards.md#personal-density-override) |
-| **Grid overlays <span class="vb-version" title="Added in 1.2">1.2+</span>** | Spot hot spots and stuck work by shading each cell | [Grid overlays](filtering.md#grid-overlays) |
-| **Board presets <span class="vb-version" title="Added in 1.3">1.3+</span>** | Switch card density and overlay in one step | [Board presets](filtering.md#board-presets) |
+| **Grid overlays <span class="vb-version" title="Added in 1.2">1.2+</span>** | Spot hot spots and stuck work by shading each cell | [Grid overlays](grid-overlays.md#grid-overlays) |
+| **Board presets <span class="vb-version" title="Added in 1.3">1.3+</span>** | Switch card density and overlay in one step | [Board presets](board-presets.md#board-presets) |
 | **Swimlane focus mode**<a id="ui-polish-wave-1-and-wave-2"></a> | Work on one row with the others collapsed | [Swimlane focus mode](swimlanes.md#swimlane-focus-mode) |
-| **Board views**<a id="url-addressable-board-tabs-and-card-history-preference"></a> | Bookmark and share the Board, Summary, Analytics or History view | [Views](filtering.md#views) |
+| **Board views**<a id="url-addressable-board-tabs-and-card-history-preference"></a> | Bookmark and share the Board, Summary, Analytics or History view | [Views](board-presets.md#views) |
 | **WIP and weight limits**<a id="wip-limits-and-hard-enforcement"></a> | Warn about, or block, an overloaded column | [Hard WIP enforcement](board.md#hard-wip-enforcement) · [At-limit indicator](board.md#at-limit-wip-indicator) |
 | **Column policies <span class="vb-version" title="Added in 1.3">1.3+</span>** | Write down each column's entry criteria and definition of done | [Column Policies](column-policies.md) |
 | **Entry requirements <span class="vb-version" title="Added in 1.3">1.3+</span>** | Require conditions before a card enters a column | [Entry Requirements](entry-requirements.md) |
