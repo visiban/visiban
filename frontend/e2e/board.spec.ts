@@ -388,11 +388,14 @@ test.describe('board view', () => {
     })
     expect(tplLane).toBe(tplHeader)
     // The width is saved per board, as before the shared template.
-    const saved = await page.evaluate((id) => {
-      const raw = localStorage.getItem(`board:${id}:view-prefs`)
-      return raw ? (JSON.parse(raw).columnWidths ?? {}) : {}
-    }, BOARD_FULL.id)
-    expect(saved[colId!]).toBeGreaterThan(220)
+    // The write is deferred ~250 ms after the drag (#3378), so poll for it.
+    await expect.poll(async () => {
+      const saved = await page.evaluate((id) => {
+        const raw = localStorage.getItem(`board:${id}:view-prefs`)
+        return raw ? (JSON.parse(raw).columnWidths ?? {}) : {}
+      }, BOARD_FULL.id)
+      return saved[colId!] ?? 0
+    }).toBeGreaterThan(220)
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   })
