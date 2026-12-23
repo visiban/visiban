@@ -51,7 +51,7 @@ Each field's **Show** control has three options:
 
 A full tier is disabled on other rows. The tab also has tier counters, **Find a field** and a band **Preview**. Dragging sets the order within a tier.
 
-*Changed in 1.3:* on a board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them.
+*Changed in 1.3:* on a board whose fields have no [Show setting](../api/board-swimlanes.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them.
 
 When the Details fields would not fit the details limit, it grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. It is never lowered. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
 
@@ -150,11 +150,11 @@ Field sets travel with JSON export and import.
 
 ## API and real-time events
 
-- **Swimlane field definitions:** [Swimlane custom fields API](../api/boards.md#swimlane-custom-fields-since-12)
-- **Swimlane values** (`custom_field_values`): [Swimlanes API](../api/boards.md#swimlanes)
+- **Swimlane field definitions:** [Swimlane custom fields API](../api/board-swimlanes.md#swimlane-custom-fields-since-12)
+- **Swimlane values** (`custom_field_values`): [Swimlanes API](../api/board-swimlanes.md#swimlanes)
 - **Swimlane field events:** [WebSockets](../api/websockets.md#swimlane-field-events-since-12)
-- **Field sets:** [Field sets API](../api/boards.md#field-sets-since-13) and [field set events](../api/websockets.md#field-set-events-since-13)
-- **Export and import:** [Export & Import API](../api/boards.md#export-import)
+- **Field sets:** [Field sets API](../api/board-custom-fields.md#field-sets-since-13) and [field set events](../api/websockets.md#field-set-events-since-13)
+- **Export and import:** [Export & Import API](../api/board-export.md#export-import), [JSON and ZIP export](../api/board-export-json.md#get-apiv1boardsidexportformatjson), [import](../api/board-import.md#post-apiv1boardsimport)
 
 ## Where lane fields show on the board
 

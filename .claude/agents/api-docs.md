@@ -17,7 +17,8 @@ You are ensuring the API documentation in `docs/api/` is up to date with code ch
 ```
 docs/api/
 ├── authentication.md   — login, logout, token refresh, OAuth
-├── boards.md           — boards CRUD, full board fetch, members, share, export, export-history
+├── boards.md           — index only; board docs live in the task pages below
+├── board-*.md          — one page per task: crud, settings, health-events, templates, analytics, flow-metrics, saved-filters, export, export-json, import, import-trello, members (share too), columns, swimlanes, custom-fields, dimension-matrix, computed-values, parents
 ├── cards.md            — cards CRUD, move, activities, movements, comments, checklists, attachments
 ├── groups.md           — groups CRUD, membership, subgroups, invite-links, board-defaults
 ├── notifications.md    — notification list, mark-read, unread-count

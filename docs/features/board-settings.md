@@ -82,7 +82,7 @@ A new column starts on the board default.
 - **Set all to board default** clears every column's days and never-stale switch (save to apply it).
 - **Keyboard:** Tab moves along a row; Enter or the Down arrow jumps to the next column's days field. On a phone, use the keyboard's Next key where it has one.
 - A value must be a whole number of days from 1 to 36500. An invalid value is reported under its field, and Save moves focus to the first one.
-- **Last change** shows the newest threshold change, with who made it. See the [setting-changes endpoint](../api/boards.md#get-apiv1boardsidsetting-changes).
+- **Last change** shows the newest threshold change, with who made it. See the [setting-changes endpoint](../api/board-health-events.md#get-apiv1boardsidsetting-changes).
 
 You can also set one column from its header menu: **Column settings…**, then **Stale after** in **Limits & aging**. Members and viewers see only **Column**, **Uses** and **Stale now**, as text marked **View only** (**Stale after** and **Never goes stale** are for board admins), and get **Column details** in the column menu instead.
 
@@ -112,7 +112,7 @@ The cache never keeps a link alive: turning sharing off, rotating the link, its 
 2. Toggle **Enable public share link** to the on position.
 3. Optionally change the **expiry**: choose 7 days, 30 days, 90 days, or **Never**. The tab pre-selects **30 days**; pick **Never** for a link that does not expire.
 
-    (The API default differs: a request without an expiry creates a link that never expires; see the [API reference](../api/boards.md#post-apiv1boardsidshare).)
+    (The API default differs: a request without an expiry creates a link that never expires; see the [API reference](../api/board-members.md#post-apiv1boardsidshare).)
 4. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button. Copy it now: the link is shown only this once. Click **Done** when you have it.
 
 Share that URL with anyone — recipients do not need a Visiban account.

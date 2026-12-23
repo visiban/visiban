@@ -240,5 +240,5 @@ ahead.
 
 ## API
 
-See [`PUT .../columns/{id}/entry-requirements/`](../api/boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
+See [`PUT .../columns/{id}/entry-requirements/`](../api/board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
 and the [`entry_requirements_unmet` error](../api/cards.md#entry-requirements-since-13-1923).

@@ -97,7 +97,7 @@ An export over a limit is refused, so every file you get can be imported. A grou
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. CSV carries none. Field details: [Boards API](../api/boards.md#export-import).
+A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. CSV carries none. Field details: [Boards API](../api/board-export-json.md#get-apiv1boardsidexportformatjson).
 
 - Summary widgets (computed values grouped by swimlane, column or a dropdown field's choices) are carried too, with the dropdown field by name. A widget whose dropdown field is not in the file, or is not a dropdown there, is skipped and the import notice says so.
 - A file from before widgets existed imports its values as swimlane values.
@@ -116,7 +116,7 @@ A JSON export also carries these board settings, and a JSON import (and so a dup
 - each swimlane's default team
 - the staleness settings (1.3+): the board's **Stale after** days and its heatmap warning percentage, and each column's own staleness days and **Never stale** switch
 
-Columns and fields are matched by name. CSV carries no board settings. Field details: [Boards API](../api/boards.md).
+Columns and fields are matched by name. CSV carries no board settings. Field details: [Boards API](../api/board-export-json.md#get-apiv1boardsidexportformatjson).
 
 **What doesn't come across as is:**
 
@@ -146,7 +146,7 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 - members, unless asked for: the file lists the board's members by username and role (never an email), but an import adds no one unless you tick **Include board members** in the import dialog (off by default, and shown only when the JSON file lists members) or an API client sends the import option `import_members` (1.3+).
     - Then only people the importer can already see (as for assignees) are added, an admin comes back as a member, and each person added is notified unless they turned off board invite notifications.
     - Usernames are matched on this instance: on another instance, or after someone was renamed, a name may belong to a different person, so check the note shown after the import (the API's `import_summary.members.added_members`), which lists who was added and with which role.
-    - See [Board members in the JSON export](../api/boards.md#board-members-in-the-json-export);
+    - See [Board members in the JSON export](../api/board-export-json.md#board-members-in-the-json-export);
 - ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 
@@ -197,7 +197,7 @@ CSV column headers are matched ignoring case, and `due_date` works as well as `D
 
     The original boards are untouched, because import always creates a new board.
 
-    To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/boards.md#export-import).
+    To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/board-export-json.md#get-apiv1boardsidexportformatjson).
 
 **Import with files** <span class="vb-version" title="Added in 1.3">1.3+</span>: choose the `.zip` of an [export with files](#export-with-files). Each file is checked like an upload (type, size, the card's and site's storage limits) before anything is stored.
 
@@ -215,7 +215,7 @@ A JSON import (no files) keeps references and shows "File not included" for ever
 
 Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields.
 
-Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/boards.md#custom-fields-in-a-csv-import).
+Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/board-import.md#custom-fields-in-a-csv-import).
 
 A [dimension](dimension-fields.md) comes back as an ordinary field, and dimension plans are not carried in either direction (decided); use a JSON file to keep them.
 
@@ -272,7 +272,7 @@ When the file has an anchor, a **Dates** section appears below **Include**:
 - **Adjust dates** opens a **Date the board around** field set to today. Pick an earlier day to date the board around that day instead.
     - A day after today is refused with "Pick today or an earlier day." The day is sent only when you change it.
 
-The line under the checkbox says which applies, for example "Dated around 06/01/2026 instead of today." API callers use the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/boards.md#date-shifting).
+The line under the checkbox says which applies, for example "Dated around 06/01/2026 instead of today." API callers use the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/board-import.md#date-shifting).
 
 !!! tip "Coming from Trello?"
     Use **Import a Trello export** instead. See [Import from Trello](trello-import.md).
@@ -293,7 +293,7 @@ The line under the checkbox says which applies, for example "Dated around 06/01/
 
     A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000).
 
-    Since 1.3 a CSV import is also limited to 1,000 distinct label names, 1,000 distinct usernames in the `Assignee` column, 50,000 rows written and 100 header columns. A CSV with more than 100 header columns is refused, including one from another tool that imported before: remove the columns you do not need and import again; each label reference and each non-empty `Custom:` cell counts. See the [import limits in the API reference](../api/boards.md#post-apiv1boardsimport) for every cap.
+    Since 1.3 a CSV import is also limited to 1,000 distinct label names, 1,000 distinct usernames in the `Assignee` column, 50,000 rows written and 100 header columns. A CSV with more than 100 header columns is refused, including one from another tool that imported before: remove the columns you do not need and import again; each label reference and each non-empty `Custom:` cell counts. See the [import limits in the API reference](../api/board-import.md#post-apiv1boardsimport) for every cap.
 
     Most boards exported from Visiban fit within these limits, but a very large or long-lived board can exceed one, and its export is then refused like any other file. If your board exceeds a card, row or file size limit, whether it comes from Visiban or an external tool, split it into smaller boards before importing. If a CSV is refused for its header width, remove the columns you do not need instead.
 
