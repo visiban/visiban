@@ -150,4 +150,106 @@ describe("dimension Next action (#3472)", () => {
     await settle();
     expect(sent()[1]).toEqual(body("Call Ana", "2026-12-10"));
   });
+
+  describe("a date still unsaved after a failed combined save", () => {
+    // The combined save fails; the next saves are what each test drives.
+    const failBoth = async () => {
+      putPlan.mockRejectedValueOnce(new Error("offline"));
+      vi.mocked(getCard).mockResolvedValue(card());
+      const view = render(section());
+      type("Call Ana");
+      pick("2026-12-10");
+      hidePage();
+      await settle();
+      return view;
+    };
+    const dateIsOwed = async (next_action: string) => {
+      expect(date().value).toBe("2026-12-10");
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your date is kept here.");
+      putPlan.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await settle();
+      expect(sent()).toEqual([body(next_action, "2026-12-10")]);
+    };
+
+    it("keeps its Retry when the text then saves alone on blur", async () => {
+      await failBoth();
+      putPlan.mockResolvedValueOnce(card("Call Ana", "t1"));
+      fireEvent.blur(text());
+      await settle();
+      vi.mocked(getCard).mockResolvedValue(card("Call Ana", "t1"));
+      await dateIsOwed("Call Ana");
+    });
+
+    it("keeps its Retry when the person takes the other person's text", async () => {
+      const view = await failBoth();
+      view.rerender(section(card("Theirs", "t1")));
+      vi.mocked(getCard).mockResolvedValue(card("Theirs", "t1"));
+      fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
+      expect(text().value).toBe("Theirs");
+      await dateIsOwed("Theirs");
+    });
+
+    it("keeps its Retry when someone else saves the same text", async () => {
+      const view = await failBoth();
+      view.rerender(section(card("Call Ana", "t1")));
+      vi.mocked(getCard).mockResolvedValue(card("Call Ana", "t1"));
+      await dateIsOwed("Call Ana");
+    });
+
+    it("keeps its Retry when the text was typed back to the saved value", async () => {
+      await failBoth();
+      type("Draft");
+      fireEvent.blur(text());
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await settle();
+      await dateIsOwed("Draft");
+    });
+
+    it("is still sent by Retry when the text fails again on its own", async () => {
+      await failBoth();
+      putPlan.mockRejectedValueOnce(new Error("offline"));
+      fireEvent.blur(text());
+      await settle();
+      expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await settle();
+      expect(sent().at(-1)).toEqual(body("Call Ana", "2026-12-10"));
+    });
+  });
+
+  it("drops a failed text draft that a later date save carried", async () => {
+    let failText = (_: Error) => {};
+    let saveBoth = (_: Card) => {};
+    putPlan
+      .mockReturnValueOnce(new Promise((_, no) => { failText = no; }))
+      .mockReturnValueOnce(new Promise((yes) => { saveBoth = yes; }));
+    const view = render(section());
+    type("Call Ana");
+    fireEvent.blur(text());
+    pick("2026-12-10");
+    fireEvent.blur(date());
+    await act(async () => failText(new Error("offline")));
+    expect(screen.getByRole("alert")).toHaveTextContent("Your text is kept here.");
+    await act(async () => saveBoth(card("Call Ana", "t1")));
+    expect(screen.queryByRole("alert")).toBeNull();
+    view.rerender(section(card("Theirs", "t2")));
+    expect(text().value).toBe("Theirs");
+      expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull();
+  });
+
+  it("drops a failed date draft that a later text save carried", async () => {
+    let failDate = (_: Error) => {};
+    putPlan
+      .mockReturnValueOnce(new Promise((_, no) => { failDate = no; }))
+      .mockResolvedValueOnce(card("Call Ana", "t1"));
+    const view = render(section());
+    pick("2026-12-10");
+    fireEvent.blur(date());
+    type("Call Ana");
+    fireEvent.blur(text());
+    await act(async () => failDate(new Error("offline")));
+    view.rerender(section(card("Theirs", "t2")));
+    expect(date().value).toBe("2026-12-01");
+  });
 });

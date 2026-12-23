@@ -150,9 +150,9 @@ function DimensionBlockView({
   const sending = (kind: SaveError["kind"], value: string) =>
     [...inFlight.current].some((s) => s.kinds.has(kind) && writePart(s.plan, kind) === value);
   const serverNext = plan?.next_action ?? "";
-  // A pending save of this same part explains a server value equal to what it sent. Only that kind counts: every
-  // save sends the other two parts at their server values, so an Owner or date save in flight always "matches"
-  // the text, and counting it would hide the notice and let a blur write over theirs.
+  // A pending save of this same part explains a server value equal to what it sent. Only a save that changes or
+  // carries the part counts (its `kinds`): any other sends it at the server's value, so it always "matches" the
+  // text, and counting it would hide the notice and let a blur write over theirs.
   const conflict = nextDraft !== null && nextBase !== null && serverNext !== nextBase && nextDraft !== serverNext
     && !sending("text", serverNext);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -221,6 +221,13 @@ function DimensionBlockView({
   };
   const serverPlan = (): PlanWrite => ({ owner_id: ownerId, next_action: serverNext, target_date: plan?.target_date ?? null });
 
+  // A text error is done with. If its save also carried a date that is still unsaved, the date keeps its own error
+  // and Retry instead of looking saved (#3472).
+  const withoutText = (e: SaveError, savedDate: string): SaveError | null => {
+    const date = drafts.current.date;
+    return e.dateToo !== undefined && date !== null && date !== savedDate ? { ...dateFailure(e.dateToo), sentAt: e.sentAt } : null;
+  };
+
   const send = async (mine: Partial<PlanWrite>, onOk: () => void, fail: SaveError, from: PlanWrite = serverPlan()) => {
     if (forbidden) return;
     const entry = planWrite(mine, from);
@@ -228,13 +235,18 @@ function DimensionBlockView({
     const sentAt = ++saveClock.current;
     try {
       const updated = await putDimensionPlan(board.id, card.id, def.id, entry.plan);
-      const stamp = updated.dimension_plans?.find((p) => p.field_id === def.id)?.updated_at;
+      const saved = updated.dimension_plans?.find((p) => p.field_id === def.id);
+      const stamp = saved?.updated_at;
       if (stamp) ownStamps.current.add(stamp);
       const at = ++saveClock.current;
       for (const kind of entry.kinds) lastSaved.current[kind] = { value: writePart(entry.plan, kind), at };
       // Only this field's error: a failed owner change must not vanish because the date saved. Nor does an
       // earlier save clear the failure of a later one; it only moves what that failure compares against.
-      setError((e) => (!e || !entry.kinds.has(e.kind) ? e : (e.sentAt ?? 0) > sentAt ? { ...e, base: writePart(entry.plan, e.kind) } : null));
+      setError((e) => (!e || !entry.kinds.has(e.kind) ? e : (e.sentAt ?? 0) > sentAt ? { ...e, base: writePart(entry.plan, e.kind) }
+        : entry.kinds.has("date") ? null : withoutText(e, saved?.target_date ?? "")));
+      // A part this save only carried is saved too: its draft must not linger and read as a conflict later.
+      if (entry.kinds.has("text") && mine.next_action === undefined) settleText(entry.plan.next_action);
+      if (entry.kinds.has("date") && mine.target_date === undefined) settleDate(entry.plan.target_date ?? "");
       onOk();
       onCardUpdated(updated);
     } catch (err) {
@@ -246,23 +258,26 @@ function DimensionBlockView({
         return;
       }
       const own = lastSaved.current[fail.kind];
-      setError({ ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base });
+      const next = { ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base };
+      // The text failing again on its own keeps the date the earlier combined save still owes.
+      setError((e) => (e && fail.kind === "text" && fail.dateToo === undefined && withoutText(e, serverDate)
+        ? { ...next, message: e.message, dateToo: e.dateToo } : next));
     } finally {
       inFlight.current.delete(entry);
     }
   };
 
-  const textSaved = (sent: string) => {
+  const settleText = (sent: string) => {
     // A retry can run while the person is typing on: only a draft that was sent is dropped.
     if (drafts.current.next === null || drafts.current.next === sent) { setNextDraft(null); setNextBase(null); }
     else setNextBase(sent);
-    flash("Saved");
   };
-  const dateSaved = (sent: string) => {
+  const settleDate = (sent: string) => {
     if (drafts.current.date === null || drafts.current.date === sent) { setDateDraft(null); setDateBase(null); }
     else setDateBase(sent);
-    flash("Target date saved");
   };
+  const textSaved = (sent: string) => { settleText(sent); flash("Saved"); };
+  const dateSaved = (sent: string) => { settleDate(sent); flash("Target date saved"); };
   const textFailure = (base: string): SaveError => ({ kind: "text", message: "Couldn't save. Your text is kept here.", base });
   const dateFailure = (base: string): SaveError => ({ kind: "date", message: "Couldn't save. Your date is kept here.", base });
 
@@ -324,7 +339,7 @@ function DimensionBlockView({
     const { kind, base, choice = null } = error;
     if (kind === "owner" && ownerBusy.current) return;
     const mine = () => (kind === "owner" ? choice : kind === "text" ? drafts.current.next : drafts.current.date);
-    if (kind !== "owner" && mine() === null) { setError(null); return; }
+    if (kind !== "owner" && mine() === null) { setError(withoutText(error, serverDate)); return; }
     retrying.current = true;
     setRetryBusy(true);
     if (kind === "owner") ownerBusy.current = true;
@@ -338,7 +353,7 @@ function DimensionBlockView({
       const onRetryButton = document.activeElement === retryButtonRef.current;
       (onPlansRead ?? onCardUpdated)(fresh);
       const value = mine();
-      if (kind !== "owner" && value === null) { setError(null); return; }
+      if (kind !== "owner" && value === null) { setError(withoutText(error, theirs?.target_date ?? "")); return; }
       const now = planPart(theirs, kind);
       if (now !== base && now !== value) {
         // The notice takes the Retry line's place: focus moves to its field rather than to <body>.
@@ -396,8 +411,7 @@ function DimensionBlockView({
     const mine = error.kind === "owner" ? error.choice : error.kind === "text" ? drafts.current.next : drafts.current.date;
     if (planPart(plan, error.kind) !== mine) return;
     // A failed combined save whose date is still unsaved keeps a Retry for it.
-    const date = drafts.current.date;
-    setError(error.dateToo !== undefined && date !== null && date !== planPart(plan, "date") ? dateFailure(error.dateToo) : null);
+    setError(withoutText(error, plan?.target_date ?? ""));
     if (error.kind === "text") { setNextDraft(null); setNextBase(null); }
     if (error.kind === "date") { setDateDraft(null); setDateBase(null); }
   }, [plan, error]);
@@ -405,7 +419,7 @@ function DimensionBlockView({
   const ownerConflict = error?.kind === "owner" && ownerId !== error.base && ownerId !== error.choice;
   // Once the field moved on the server, the Retry line is stale: a Keep mine / Use theirs notice replaces it.
   const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
-  const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
+  const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? withoutText(e, serverDate) : e));
   const ownerRef = useRef<HTMLButtonElement>(null);
   // The Retry line unmounts when a retry succeeds or a live update replaces it. If Retry had focus, focus moves
   // to the failed part's field rather than falling to <body>. Read during render, while the DOM still holds the
