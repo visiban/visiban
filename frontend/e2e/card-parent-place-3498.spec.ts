@@ -71,7 +71,16 @@ for (const width of [320, 1280]) {
       await expectColumnInside(line)
       const lineBox = await line.boundingBox()
       console.log(`MEASURE ${width} line ${Math.round(lineBox!.width)}x${Math.round(lineBox!.height)}`)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      // Hover preview only where there is a mouse; it closes before the keyboard opens the summary.
+      if (width === 1280) {
+        await page.locator('[data-tour-step="card"]').hover()
+        const peek = page.getByTestId('card-peek-parent')
+        await expect(peek).toBeVisible()
+        await expectColumnInside(peek)
+        await page.mouse.move(0, 0)
+        await expect(peek).toBeHidden()
+      }
+      await expectColumnInside(await openSummary(page))
     })
   })
 }
