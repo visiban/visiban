@@ -839,7 +839,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
-  // "Loading history" is announced once, on the first read; a re-read after a save stays quiet.
+  // The loading line is announced once, on the first read; a re-read after a save stays quiet.
   const [loadedOnce, setLoadedOnce] = useState(false);
 
   const historyRetryRef = useRef<HTMLButtonElement>(null);
@@ -914,11 +914,11 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
           .
         </p>
       </div>
-      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading history</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading the "To finish" section</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>History didn't load.</span>
+          <span>The "To finish" section didn't load.</span>
           <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}

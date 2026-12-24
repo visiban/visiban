@@ -158,7 +158,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Not set, Value of Legal review" })).toBeInTheDocument();
     expect(screen.getAllByText("Not set").length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByText("Loading history")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Loading the "To finish" section')).not.toBeInTheDocument());
   });
 
   it("starts done blocks collapsed with a three-part summary and expands on click", () => {
@@ -293,14 +293,14 @@ describe("CardDimensionsSection (#2617)", () => {
   it("shows a loading status then, on error, a Retry that refetches", async () => {
     getActivities.mockRejectedValueOnce(new Error("x"));
     renderSection(makeCard({}));
-    expect(screen.getByText("Loading history")).toBeInTheDocument();
-    expect(await screen.findByText("History didn't load.")).toBeInTheDocument();
+    expect(screen.getByText('Loading the "To finish" section')).toBeInTheDocument();
+    expect(await screen.findByText('The "To finish" section didn\'t load.')).toBeInTheDocument();
     screen.getByRole("button", { name: "Retry" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     // The Retry line unmounts while the read runs: focus is on the section heading, not <body>.
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
     await waitFor(() => expect(getActivities).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText("History didn't load.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('The "To finish" section didn\'t load.')).not.toBeInTheDocument());
   });
 
   it("moves focus off the history Retry when a reconnect re-reads", async () => {
@@ -309,7 +309,7 @@ describe("CardDimensionsSection (#2617)", () => {
     (await screen.findByRole("button", { name: "Retry" })).focus();
     reactAct(() => { window.dispatchEvent(new Event("online")); });
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
-    await waitFor(() => expect(screen.queryByText("History didn't load.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('The "To finish" section didn\'t load.')).not.toBeInTheDocument());
   });
 
   it("shows the lane override note and the 'Not applicable in <lane>' chip", () => {
