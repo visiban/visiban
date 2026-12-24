@@ -90,6 +90,10 @@ interface Args {
   resetToBoardOrder?: () => void;
   /** The shared board order (lane ids), to tell when a teammate's board-order change landed. */
   boardOrderIds: readonly number[];
+  /** `readAt` of the server values the sort reads (#3225); null while there are none. */
+  valuesReadAt?: number | null;
+  /** A new value whenever the data those server values are read from changes. */
+  dataKey?: unknown;
   /** Time source, injected for tests. */
   now?: () => number;
 }
@@ -177,7 +181,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, boardOrderIds, now = Date.now }: Args): LiveLaneOrder {
+export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, boardOrderIds, valuesReadAt = null, dataKey, now = Date.now }: Args): LiveLaneOrder {
   const target = useMemo(() => idsOf(ordered), [ordered]);
   const targetKey = target.join(",");
   const [shownIds, setShownIds] = useState<number[]>(target);
@@ -304,9 +308,30 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     applyOrder(targetRef.current, true);
   }, [applyOrder, now]);
 
+  // #3486: server values are re-read after the frame that caused them, when its mark has ended. So a
+  // re-read is someone else's unless the viewer changed data since the previous one was requested.
+  // The viewer's own sort change needs no rule: it changes the order without a new read.
+  const ownChangeAt = useRef<number | null>(null);
+  const lastReadAt = useRef<number | null>(null);
+  const remoteRead = useRef(false);
+  // A data change that no frame or refetch brought is the viewer's own.
+  useEffect(() => {
+    if (applied > handled.current || reloads.current > 0) return;
+    ownChangeAt.current = now();
+  }, [dataKey]);
+  useEffect(() => {
+    // The first read for a filter is not a re-read: it answers the viewer's own filter or load.
+    const reread = lastReadAt.current !== null;
+    lastReadAt.current = valuesReadAt;
+    if (valuesReadAt === null) return;
+    const own = ownChangeAt.current !== null && valuesReadAt >= ownChangeAt.current;
+    if (own) ownChangeAt.current = null;
+    remoteRead.current = reread && !own;
+  }, [valuesReadAt]);
+
   // A new wanted order: apply an own change at once, hold a remote one.
   useEffect(() => {
-    const fromRemote = applied > handled.current || reloads.current > 0;
+    const fromRemote = applied > handled.current || reloads.current > 0 || remoteRead.current;
     if (sameIds(displayedIdsRef.current, target)) return;
     if (!fromRemote) {
       applyOrder(target, false);
@@ -337,6 +362,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // The author stays when a newer frame has arrived: it may be that frame's.
   useEffect(() => {
     handled.current = applied;
+    remoteRead.current = false;
     if (applied === frames.current) frameAuthor.current = undefined;
   });
 

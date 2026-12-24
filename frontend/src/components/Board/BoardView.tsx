@@ -3875,6 +3875,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     ordered: laneSort.ordered,
     sortOn: !!laneSort.sort,
     boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
+    valuesReadAt: valueResults.readAt,
+    dataKey: valuesTrigger,
     // A lane in hand (dragged, or picked up with Space) is busy too: another admin's order must not move it.
     isBusy: () => activeCard !== null || selectedCard !== null || activeSwimlane !== null || pickedLaneRef.current !== null,
     resetToBoardOrder: () => laneSort.setSort(null),

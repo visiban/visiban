@@ -715,3 +715,37 @@ describe('BoardView — swimlane values (#1851)', () => {
     await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
   })
 })
+
+// #3486: the sort reads the server's number, which arrives after the frame that changed it.
+describe('BoardView — a re-read that re-sorts lanes waits while the viewer is typing (#3486)', () => {
+  afterEach(() => { vi.useRealTimers(); mockSearchParams = new URLSearchParams(); document.body.querySelectorAll('input[data-busy]').forEach((n) => n.remove()) })
+
+  it('holds the new order after a frame that renders nothing', async () => {
+    vi.clearAllMocks()
+    const counts = (a: number, b: number): ComputedValueResult[] => [{ ...lanes(0)[0], lanes: [a, b].map((value, i) => ({ swimlane_id: 20 + i, value, cards: value, without_number: 0 })) }]
+    cv.list.mockResolvedValue([def(1, { aggregate: 'count', field: null, label: 'Cards' })])
+    cv.results.mockResolvedValue(counts(1, 5))
+    mockSearchParams = new URLSearchParams('lsort=card_count')
+    const base = makeBoard()
+    const lane = base.swimlanes[0]
+    mockBoardContextValue = makeContext({ board: makeBoard({ swimlanes: [{ ...lane, id: 20, name: 'A', position: 0 }, { ...lane, id: 21, name: 'B', position: 1 }] }) })
+    const order = () => screen.getAllByTestId(/^lane-\d+$/).map((el) => el.getAttribute('data-testid'))
+    vi.useFakeTimers()
+    render(<BoardView />)
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await settle(); await settle()
+    const before = order()
+    expect(before).toEqual(['lane-21', 'lane-20'])
+    const input = document.body.appendChild(document.createElement('input'))
+    input.dataset.busy = ''
+    input.focus()
+    cv.results.mockResolvedValue(counts(9, 5))
+    act(() => { getOnEvent.dispatch({ event: 'card.parent_changed', data: { card_ids: [] } }) })
+    await settle()
+    expect(cv.results.mock.calls.length).toBeGreaterThan(1)
+    expect(order()).toEqual(before)
+    input.blur()
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(order()).toEqual([...before].reverse())
+  })
+})

@@ -20,11 +20,12 @@ const B = lane(4, 'Billing migration')
 const BEFORE = [C, S, P, B]
 const AFTER = [P, C, S, B] // Partner API belongs 1st now
 
-type Props = { ordered: Swimlane[]; sortOn: boolean; busy?: boolean; boardOrderIds?: number[] }
+type Props = { valuesReadAt?: number | null; dataKey?: unknown; ordered: Swimlane[]; sortOn: boolean; busy?: boolean; boardOrderIds?: number[] }
 const reset = vi.fn()
 function setup(initial: Props) {
   return renderHook((p: Props) => useLiveLaneOrder({
     ordered: p.ordered, sortOn: p.sortOn, isBusy: () => !!p.busy, resetToBoardOrder: reset, boardOrderIds: p.boardOrderIds ?? [1, 2, 3, 4],
+    valuesReadAt: p.valuesReadAt, dataKey: p.dataKey,
   }), { initialProps: initial })
 }
 const names = (lanes: Swimlane[]) => lanes.map((l) => l.name)
@@ -461,5 +462,79 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
   it('the band carries the live tag as text', () => {
     render(<LaneSortBandSlot lane={P} value="12 cards" pinned={false} onTogglePin={vi.fn()} liveTag="Moved up 2" outlined />)
     expect(screen.getByText('Moved up 2')).toBeInTheDocument()
+  })
+})
+
+// #3486: server values are re-read after the frame's mark has ended.
+describe('useLiveLaneOrder: an order change from a server value re-read (#3486)', () => {
+  const at = () => Date.now()
+  const loaded = (dataKey = 0) => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true, dataKey })
+    act(() => { vi.advanceTimersByTime(250) })
+    const first = at()
+    h.rerender({ ordered: BEFORE, sortOn: true, busy: true, dataKey, valuesReadAt: first })
+    const next = (p: Partial<Props>) => h.rerender({ ordered: BEFORE, sortOn: true, busy: true, dataKey, valuesReadAt: first, ...p })
+    return { ...h, first, next }
+  }
+  const frame = (h: ReturnType<typeof loaded>) => act(() => { h.result.current.noteRemote(); h.result.current.noteFrameApplied() })
+
+  it('a re-read after a frame that rendered nothing is held while busy', () => {
+    const h = loaded()
+    frame(h)
+    act(() => { vi.advanceTimersByTime(250) })
+    h.next({ ordered: AFTER, valuesReadAt: at() })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    expect(h.result.current.notice?.text).toMatch(/Lanes will re-sort when you pause/)
+  })
+
+  it('a re-read after a frame that changed data is held too', () => {
+    const h = loaded()
+    act(() => { h.result.current.noteRemote(); h.next({ dataKey: 1 }); h.result.current.noteFrameApplied() })
+    act(() => { vi.advanceTimersByTime(250) })
+    h.next({ dataKey: 1, ordered: AFTER, valuesReadAt: at() })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+  })
+
+  it("the viewer's own edit applies at once, its echo frame included", () => {
+    const h = loaded()
+    act(() => { vi.advanceTimersByTime(10) })
+    h.next({ dataKey: 1 })
+    frame(h)
+    act(() => { vi.advanceTimersByTime(250) })
+    h.next({ dataKey: 1, ordered: AFTER, valuesReadAt: at() })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+    expect(h.result.current.notice).toBeNull()
+  })
+
+  it("an own edit made while a teammate's read is in flight: that read is held, the next applies", () => {
+    const h = loaded()
+    frame(h)
+    act(() => { vi.advanceTimersByTime(250) })
+    const theirs = at()
+    act(() => { vi.advanceTimersByTime(10) })
+    h.next({ dataKey: 1 })
+    h.next({ dataKey: 1, ordered: AFTER, valuesReadAt: theirs })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { vi.advanceTimersByTime(250) })
+    const mine = [...AFTER].reverse()
+    h.next({ dataKey: 1, ordered: mine, valuesReadAt: at() })
+    expect(names(h.result.current.displayed)).toEqual(names(mine))
+  })
+
+  it("the viewer's own sort change applies at once while a re-read is in flight", () => {
+    const h = loaded()
+    frame(h)
+    h.next({ ordered: AFTER })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+    expect(h.result.current.notice).toBeNull()
+  })
+
+  it("the first read under a new filter is the viewer's own", () => {
+    const h = loaded()
+    frame(h)
+    h.next({ valuesReadAt: null })
+    act(() => { vi.advanceTimersByTime(250) })
+    h.next({ ordered: AFTER, valuesReadAt: at() })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
   })
 })
