@@ -58,8 +58,8 @@ class DimensionOffEntryRequirementTests(TestCase):
         resp = self.client.patch(self.url(), {"is_dimension": False}, format="json")
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertEqual(resp.data["is_dimension"], [
-            "Entry requirements on Build, Release need this dimension to be done. "
-            "Change them in Rules & limits first, then turn off dimension."
+            "Entry requirements on Build, Release need this check to be done. "
+            "Change them in Rules & limits first, then turn this off."
         ])
         self.field.refresh_from_db()
         self.assertTrue(self.field.is_dimension)
@@ -125,8 +125,8 @@ class DimensionOffEntryRequirementTests(TestCase):
         self.assertEqual(resp.status_code, 400, resp.data)
         # Same body shape as the validation-time refusal.
         self.assertEqual(resp.data["is_dimension"], [
-            "Entry requirements on Release need this dimension to be done. "
-            "Change them in Rules & limits first, then turn off dimension."
+            "Entry requirements on Release need this check to be done. "
+            "Change them in Rules & limits first, then turn this off."
         ])
         self.field.refresh_from_db()
         self.assertTrue(self.field.is_dimension)

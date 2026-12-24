@@ -6,7 +6,7 @@
 
 Each term the app uses for organizing work has one plain definition here, with what it belongs to, where to find it, and a link to its full section. The app links to these definitions, so a term in a tooltip or a settings panel lands on the entry below.
 
-**Why it matters:** several terms sound alike. A checklist item and a child card both break a card down, and a sub-column and a track both sit inside a column, but each does a different job. To choose between them, see [Breaking work down: which tool?](breaking-work-down.md).
+**Why it matters:** several terms sound alike. A checklist item and a child card both break a card down, and a sub-column and a check can both sit inside a column, but each does a different job. To choose between them, see [Breaking work down: which tool?](breaking-work-down.md).
 
 **How it works:** every entry has the same four lines: what it is, what it belongs to, where to find it, and the section that explains it in full. The anchor of each entry is stable: a heading elsewhere can be renamed without breaking a link to the entry here (see [Anchors](#concept-anchors)).
 
@@ -20,8 +20,8 @@ Each term the app uses for organizing work has one plain definition here, with w
 |---|---|
 | The basics | [board](#concept-board), [card](#concept-card), [swimlane](#concept-swimlane), [movement](#concept-movement), [group](#concept-group), [role](#concept-role) |
 | A card | [checklist item](#concept-checklist-item), [child card](#concept-child-card), [planned child](#concept-planned-child) |
-| A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [track](#concept-track), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
-| A board | [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
+| A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
+| A board | [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility), [check](#concept-check) |
 | A board or group | [health status](#concept-health-status) |
 
 ## The basics
@@ -102,10 +102,10 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 
 <a id="concept-stage-settings"></a>
 
-**Stage settings** is the tab where a board admin sets up a column's sub-columns, tracks and swimlane exceptions, for every card in that column.
+**Stage settings** is the tab where a board admin sets up a column's sub-columns, checks and swimlane exceptions, for every card in that column.
 
 - **Belongs to:** the column.
-- **Where do I find it?** The column's **⋮** menu, then **Column settings…**, then **Stage**. On a phone, **Column actions**, then **Stage settings**.
+- **Where do I find it?** The column's **⋮** menu, then **Column settings…**, then **Sub-columns & checks**. On a phone, **Column actions**, then **Sub-columns and checks**.
 - **Full section:** [Sub-columns and tracks](sub-columns.md#stage-settings).
 
 ### Sub-column
@@ -115,18 +115,27 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 A **sub-column** is one ordered step inside a stage. Every card in the stage passes through the steps from left to right. A stage has no sub-columns or 2 to 4 of them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Stage**, then **Sub-columns, in order**.
+- **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Sub-columns & checks**, then **Sub-columns, in order**.
 - **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
 
-### Track
+### Check
 
-<a id="concept-track"></a>
+<a id="concept-check"></a><a id="concept-track"></a><a id="concept-dimension"></a>
 
-A **track** is a check every card in a stage needs, which can be finished in any order. Each card shows a chip per track: done, open or not applicable. A track is a dropdown field, and its value is set in the card's **Custom fields**.
+A **check** is something every card needs settled, such as a security review or a legal sign-off. On each card it is **open**, **done** or **not applicable**, and it can have an owner, a next action and a target date. A check with no value yet reads **Not set** and counts as open. For one card's to-dos, use its [checklist](#concept-checklist-item).
 
-- **Belongs to:** the column (its value belongs to each card).
-- **Where do I find it?** The chips on the card. To add one, **Column settings… › Stage**, then **Tracks, any order**, then **Add track**.
-- **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) and [Dimension fields](dimension-fields.md#dimension-fields-13).
+The same check shows in two ways:
+
+- **On a card:** in the card's **Checks** section, and as a chip on the card face if a board admin pins it.
+- **In a column:** a board admin can also show a check in a column. Every card in that column then has its chip, pinned or not, until the card leaves.
+
+- **Belongs to:** the board. Its value, owner, next action and target date belong to each card.
+- **Where do I find it?** The chips on the card, and **Checks** in the card's details. Set its value in the card's **Custom fields**.
+    - To show one in a column, or create one there: **Column settings… › Sub-columns & checks**, then **Checks, any order**.
+    - To edit its values: **Board settings → Card fields**.
+- **Full section:** [Dimension fields](dimension-fields.md#dimension-fields-13) and [Checks in a column](sub-columns.md#sub-columns-and-tracks).
+
+**In the API** the older names stay, so existing integrations keep working: a check is a custom field with `is_dimension: true`, the checks shown in a column are its `tracks`, and done is `satisfied`.
 
 ### Entry criteria
 
@@ -144,7 +153,7 @@ Entry criteria are advisory text. A rule the server enforces on a move, such as 
 
 <a id="concept-entry-requirements"></a>
 
-**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria.
+**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a check done, or a whole field set complete. They are the enforceable form of entry criteria.
 
 Each column chooses a mode:
 
@@ -220,7 +229,7 @@ A **planned child** is a child card for work the parent will need at a later sta
 
 <a id="concept-custom-field"></a>
 
-A **custom field** is a named, typed value that a board admin adds to every card (a **card field**) or every swimlane (a **swimlane field**), such as a budget, a region or a sprint. A track is a custom field with extra rules.
+A **custom field** is a named, typed value that a board admin adds to every card (a **card field**) or every swimlane (a **swimlane field**), such as a budget, a region or a sprint. A [check](#concept-check) is a custom field with extra rules.
 
 - **Belongs to:** the board.
 - **Where do I find it?** **Board settings → Card fields** or **Swimlane fields**. Values show on the card, in its **Custom fields** section, or on the lane band.
@@ -282,7 +291,7 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Stage | `concepts.md#concept-stage` | `board.md#board-columns` |
 | Stage settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
 | Sub-column | `concepts.md#concept-sub-column` | `sub-columns.md#sub-columns-and-tracks` |
-| Track | `concepts.md#concept-track` | `sub-columns.md#sub-columns-and-tracks` |
+| Check | `concepts.md#concept-check` | `dimension-fields.md#dimension-fields-13` |
 | Entry criteria | `concepts.md#concept-entry-criteria` | `column-policies.md#column-policies` |
 | Entry requirements | `concepts.md#concept-entry-requirements` | `entry-requirements.md#entry-requirements` |
 | Column policy | `concepts.md#concept-column-policy` | `column-policies.md#column-policies` |

@@ -1264,14 +1264,14 @@ def _validate_import_board_settings(data):
 
 
 DIMENSIONS_REENABLED_WARNING = (
-    "Dimensions was turned back on for this board: an entry requirement in the "
-    "file needs a dimension to be satisfied, and it can't be met with Dimensions off."
+    "Checks was turned back on for this board: an entry requirement in the "
+    "file needs a check to be done, and it can't be met with Checks off."
 )
 
 
 DIMENSIONS_REENABLED_FOR_TRACKS_WARNING = (
-    "Dimensions was turned back on for this board: a stage in the file tracks a "
-    "dimension, and a stage track can't be shown with Dimensions off."
+    "Checks was turned back on for this board: a column in the file shows a "
+    "check, and it can't be shown with Checks off."
 )
 
 

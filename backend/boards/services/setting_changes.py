@@ -250,7 +250,7 @@ def column_stage_state(column):
         return key, ""
     text = " > ".join(subs) if subs else "plain"
     if tracks:
-        text += " · tracks: " + ", ".join(name for _id, name in tracks)
+        text += " · checks: " + ", ".join(name for _id, name in tracks)
     suffix = ""
     if pairs:
         noun = "lane exception" if len(pairs) == 1 else "lane exceptions"

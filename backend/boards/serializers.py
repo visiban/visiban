@@ -1685,7 +1685,7 @@ def pin_pool_cap(definition_model, *, is_dimension=False, field_noun="custom fie
     dimension_cap = getattr(definition_model, "MAX_PINNED_DIMENSIONS_PER_BOARD", None)
     if dimension_cap is not None and is_dimension:
         return dimension_cap, (
-            f"Up to {dimension_cap} dimensions show on the card. "
+            f"Up to {dimension_cap} checks can be pinned to the card. "
             "Unpin one to pin another."
         )
     cap = definition_model.MAX_PINNED_PER_BOARD
@@ -2277,8 +2277,8 @@ def assert_dimension_can_turn_off(definition):
     if StageTrack.objects.filter(field_definition=definition).exists():
         raise serializers.ValidationError({
             "is_dimension": [
-                "This field is used as a stage track. Remove it from the stage "
-                "settings first, then turn off dimension."
+                "This check is shown in a column. Remove it there first, in Column "
+                "settings, then turn this off."
             ]
         })
     stages = list(dict.fromkeys(
@@ -2289,8 +2289,8 @@ def assert_dimension_can_turn_off(definition):
     if stages:
         raise serializers.ValidationError({
             "is_dimension": [
-                f"Entry requirements on {', '.join(stages)} need this dimension to be "
-                "done. Change them in Rules & limits first, then turn off dimension."
+                f"Entry requirements on {', '.join(stages)} need this check to be "
+                "done. Change them in Rules & limits first, then turn this off."
             ]
         })
 
@@ -2318,7 +2318,7 @@ def validate_dimension(attrs, instance, field_type, renames=None):
     if is_dim and field_type != CustomFieldDefinition.FieldType.DROPDOWN:
         key = "is_dimension" if "is_dimension" in attrs else "field_type"
         raise serializers.ValidationError({
-            key: "Only a dropdown field can be a dimension."
+            key: "Only a dropdown field can be a check."
         })
     if instance is not None and instance.is_dimension and not is_dim:
         assert_dimension_can_turn_off(instance)
@@ -2353,7 +2353,7 @@ def validate_dimension(attrs, instance, field_type, renames=None):
     if not is_dim:
         if submitted and resolutions:
             raise serializers.ValidationError({
-                "choice_resolutions": "Choice resolutions can only be set on a dimension field."
+                "choice_resolutions": "Choice resolutions can only be set on a check (`is_dimension`)."
             })
         attrs["choice_resolutions"] = {}
         return
@@ -6614,13 +6614,13 @@ class BoardListSerializer(HealthStatusListSerializer):
 
 
 CARD_SECTIONS_DIMENSIONS_LOCKED_MSG = (
-    "Dimensions cannot be turned off while an entry requirement on this board needs a "
-    "dimension to be done. Change the entry requirements in Rules & limits first."
+    "Checks cannot be turned off while an entry requirement on this board needs a "
+    "check to be done. Change the entry requirements in Rules & limits first."
 )
 
 CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG = (
-    "Dimensions cannot be turned off while a stage on this board tracks a dimension. "
-    "Remove the stage tracks in the stage settings first."
+    "Checks cannot be turned off while a column on this board shows a check. "
+    "Remove it in Column settings first."
 )
 
 
