@@ -99,4 +99,5 @@ On the lens, **Compact** goes a step further than on the native board: it strips
 
 The lens also gained the native board's other view comforts, both shareable via the URL:
 
-- **Collapse** individual swimlanes, or **focus** a single lane (`?lens_collapsed=` and `?lens_focus=`).
+- **Collapse** individual swimlanes (`?lens_collapsed=`).
+- **Focus** a single lane (`?lens_focus=`).

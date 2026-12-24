@@ -547,7 +547,7 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
     - **Why not `pytest --store-durations`:** that needs a full single-process run, and local SQLite timings do not match CI's Postgres runners. The file it left behind in 2026 covered 6,314 tests and 12.7 minutes, against ~11,800 tests and ~105 CI job-minutes, so shard estimates were off ~5x.
     - **Expiry:** the JUnit reports expire with the shards' artifacts after 1 day, so use a recent pipeline. `--pipeline <id>` picks a specific one. `--test-report <file>` (from `glab api projects/:id/pipelines/<id>/test_report`), `--junit junit-*.xml` and `--collected <file>` work offline.
     - **Test:** `bash scripts/tests/refresh_test_durations.test.sh` (in the `script-tests` job).
-- The change-feed clients (`clients/python`, `clients/typescript`, #1178) have three CI jobs, all triggered by `clients/**`:
+- The change-feed clients (`clients/python`, `clients/typescript`, #1178) have their own CI jobs, all triggered by `clients/**`:
     - `clients-python-unit` runs the stdlib `unittest` suite with `coverage` and fails below 80%.
     - `clients-typescript-unit` runs `tsc`, `vitest` (80% threshold) and the build. `clients-typescript-sast` runs eslint with the security plugin.
     - `clients-contract` boots a real backend, then runs both packages' live tests: a feed phase, a real `prune_board_events` run, then an expired-cursor phase. It also re-runs when the feed's backend code or the events docs change, so an API change that breaks the clients fails the OSS pipeline.

@@ -203,14 +203,16 @@ Both are `null` on a board with no sub-columns, when the request selected no car
 *Added in 1.3* (#2756). The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
 
 ```json
-"lead_time": {
-  "definition": "the time from when a card was created to its first entry into a done column. A card created in a done column has no lead time.",
-  "sample_size": 41,
-  "excluded_incomplete_history": 1,
-  "percentiles": { "p50": 6.3, "p85": 11.9, "p95": 17.2 },
-  "samples": [
-    { "card_uid": "3a9f1c2d7e4b8a05", "value_days": 9.4, "start": "2026-05-31T08:00:00Z", "end": "2026-06-09T12:21:36Z", "reopened": false, "group_keys": ["7"] }
-  ]
+{
+  "lead_time": {
+    "definition": "the time from when a card was created to its first entry into a done column. A card created in a done column has no lead time.",
+    "sample_size": 41,
+    "excluded_incomplete_history": 1,
+    "percentiles": { "p50": 6.3, "p85": 11.9, "p95": 17.2 },
+    "samples": [
+      { "card_uid": "3a9f1c2d7e4b8a05", "value_days": 9.4, "start": "2026-05-31T08:00:00Z", "end": "2026-06-09T12:21:36Z", "reopened": false, "group_keys": ["7"] }
+    ]
+  }
 }
 ```
 
@@ -517,20 +519,22 @@ All four are `null` for a stage with no sub-columns, and for every stage when th
 *Added in 1.3* (#2752, additive): each column of a gated stage also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a stage with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
 
 ```json
-"sub_columns": [
-  {
-    "sub_column_uid": "s4d8f2h6j9l3", "name": "Doing", "is_wait": false,
-    "current_count": 3, "start_count": 2, "end_count": 4,
-    "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
-    "blocked_days": 0.8
-  },
-  {
-    "sub_column_uid": "s7k1m5p9q2w6", "name": "Ready to pull", "is_wait": true,
-    "current_count": 5, "start_count": 1, "end_count": 5,
-    "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
-    "blocked_days": 0.5
-  }
-]
+{
+  "sub_columns": [
+    {
+      "sub_column_uid": "s4d8f2h6j9l3", "name": "Doing", "is_wait": false,
+      "current_count": 3, "start_count": 2, "end_count": 4,
+      "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
+      "blocked_days": 0.8
+    },
+    {
+      "sub_column_uid": "s7k1m5p9q2w6", "name": "Ready to pull", "is_wait": true,
+      "current_count": 5, "start_count": 1, "end_count": 5,
+      "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
+      "blocked_days": 0.5
+    }
+  ]
+}
 ```
 
 | Field | Type | Description |

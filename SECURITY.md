@@ -17,9 +17,9 @@ We will acknowledge receipt within 48 hours and aim to provide a fix within 7 da
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x   | Yes       |
-| < 1.0   | No        |
+| 1.2.x   | Yes       |
+| < 1.2   | No        |
 
 ## Security Updates
 
-Security fixes are released as patch versions (e.g., 1.0.1) and announced in the [CHANGELOG](CHANGELOG.md).
+Security fixes are released as patch versions (e.g., 1.2.1) and announced in the [CHANGELOG](CHANGELOG.md).

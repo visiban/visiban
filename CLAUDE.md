@@ -255,7 +255,7 @@ See [`frontend/CLAUDE.md`](frontend/CLAUDE.md) for all frontend UI and branding 
 - OSS (`visiban/visiban`) also push-mirrors to GitHub (`github.com/visiban/visiban`) for public visibility and GHCR image publishing
   - GitHub push mirror PAT (`visiban-gitlab-mirror`): **expiry date to be recorded when token was created**
     - Scope: `repo` — used in GitLab Settings → Repository → Mirroring UI
-    - Also stored as `GITHUB_TOKEN` CI variable for the `github-release` job
+    - Also stored as `GH_TOKEN` CI variable for the `github-release` job
   - GitHub GHCR push PAT (`visiban-ghcr-push`): **expiry date to be recorded when token was created**
     - Scope: `write:packages` — stored as `GHCR_TOKEN` in GitLab CI variables
 - GitLab emails project maintainers after 3 consecutive mirror failures; ensure at least one maintainer has notifications enabled

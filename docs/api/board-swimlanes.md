@@ -293,9 +293,11 @@ When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and 
   "code": "board_order_changed",
   "detail": "The board order changed since this preview was built.",
   "changed_by": "Dana Okafor",
-  "swimlanes": [<SwimlaneSerializer>, ...]
+  "swimlanes": [{ "id": 2, "name": "Acme Corp", "position": 0 }]
 }
 ```
+
+The example shows one lane and only three of its fields.
 
 `changed_by` is the display name (or username) of whoever last created, deleted or reordered a lane, or `null` when none is recorded. `swimlanes` is the current order, for rebuilding the preview. The `expected_order` comparison runs before `order` is checked, so a stale preview gets this `409` even if `order` no longer lists the current lanes (for example, one was added or deleted).
 

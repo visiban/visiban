@@ -13,8 +13,8 @@ Two CI checks enforce the parity rule `CLAUDE.md` states plainly, and each cover
 
 | Check | Source of truth | Covers | Checks |
 |---|---|---|---|
-| `backend/boards/tests/test_ts_serializer_drift.py` (#821, since 1.1) | The serializer classes (`instance.fields`) | **15** pairs, incl. `BoardFull`, `CardActivity`, `CardAttachment` | Field **names**, both directions |
-| `serializer-ts-parity` CI job (#1079 + #1139 + #1209 + #1282 + #1294 + #1296 + #1338 + #1101, this page) | The **generated OpenAPI document** (generated with `GIT_LENS_ENABLED=True`, #1338) | **51** pairs — every pair that has a schema component | Names, **types**, nullability, enum membership, **array item types** |
+| `backend/boards/tests/test_ts_serializer_drift.py` (#821, since 1.1) | The serializer classes (`instance.fields`) | The pairs listed in that test, incl. `BoardFull`, `CardActivity`, `CardAttachment` | Field **names**, both directions |
+| `serializer-ts-parity` CI job (#1079 + #1139 + #1209 + #1282 + #1294 + #1296 + #1338 + #1101, this page) | The **generated OpenAPI document** (generated with `GIT_LENS_ENABLED=True`, #1338) | Every pair that has a schema component (the map is in `scripts/check-serializer-ts-parity.py`) | Names, **types**, nullability, enum membership, **array item types** |
 
 Neither supersedes the other, and a green run of one says nothing about the other. Through
 #1139 the coverage gap was a structural one — #821 reached two pairs this gate could not,
@@ -82,7 +82,7 @@ sides and stopped, which missed real drift.
 schema was a `$ref` to `PublicSwimlane`, a narrower shape (#1140) that
 deliberately drops `custom_field_values`, `contact_email`, and `notes`.
 
-Every array-typed field on all 44 pairs mapped before #1296 had this blind spot.
+Every array-typed field on every pair mapped before #1296 had this blind spot.
 
 The check only fires when *both* sides name something comparable:
 
@@ -521,7 +521,7 @@ matching TypeScript interface *and reaches the schema this gate's own
 environment generates* is mapped as of
 [#1294](https://gitlab.com/visiban/visiban/-/issues/1294), so a green
 `serializer-ts-parity` run means "the published response components and the
-interfaces agree", not "forty-five of them do".
+interfaces agree", not "most of them do".
 
 `LensConnection`, the one component this job used to be unable to see (its app
 is feature-flagged), is mapped since #1338: the job generates its schema with

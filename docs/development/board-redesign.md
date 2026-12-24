@@ -452,7 +452,7 @@ All additive.
 
 - **No Classic fallback.** The owner ruled on 2026-11-14 that, with no installed users to protect, the redesigned board is the only board in 1.3. The preset ids stay valid because they are stored in `Board.default_preset` and in `?preset=` links; Classic stops having its own rendering (#2279).
 - **Presets** keep bundling pinned fields, density, overlay and default filter. The picker moves into the View menu.
-- **History** stays a tab. Archived cards move from the toolbar to the Activity drawer.
+- **History** is not a tab: #2763 removed it (see § Toolbar and header). Archived cards move from the toolbar to the Activity drawer.
 - **Swimlane label panel** and its popover are replaced by the lane band.
 - **#871** is implemented as drawn here.
 
@@ -491,14 +491,14 @@ Owner decisions, 2026-11-14:
 - This design is the standard for the Board view; other board designs conform to it.
 - Sub-columns for ordered steps and track chips for parallel facts.
 - Lanes cannot change column structure; a lane may mark a track not applicable.
-- History stays a full tab; the Activity drawer is the quick look.
+- History stays a full tab; the Activity drawer is the quick look. *Superseded by #2763: History is a full view with no tab.*
 - No Classic fallback in 1.3.
 
 Evidence and its limits: a simulated persona panel (not user research) and desk research informed the History and per-lane decisions. The real usability baseline (#1590) has not been run.
 
 Decided in #2275: the lane WIP limit reuses #1150's `Swimlane.wip_limit`, and the rollup is a number field stored on the board (stale ids kept when the field is retyped, nulled when deleted), computed client-side. Open for `architect`: how tracks are stored (#1920).
 
-Open for the owner: the default card density for new boards (#2433). The measured heights, options and an implementer recommendation are in [Decision record](../adr/0016-default-card-density.md#default-card-density).
+Decided in #2433: Comfortable stays the default card density for new boards; measured heights are in [ADR 0016](../adr/0016-default-card-density.md#default-card-density).
 
 ## Review checklist
 

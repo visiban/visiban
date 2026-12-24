@@ -31,11 +31,12 @@ refute() { grep -qF -- "$2" "$TMP/out" && bad "$1 (output has: $2)" || ok "$1"; 
 FX="$TMP/fx"
 mkdir -p "$FX/scripts/tests"
 for s in _paths.py check-rbac-coverage.py check-broadcast-deferral.py check-ws-event-reachability.py \
-         check-serializer-ts-parity.py check-api-compat.py check-help-link-anchors.py check-frontend-claude-md.py; do
+         check-serializer-ts-parity.py check-api-compat.py check-help-link-anchors.py check-frontend-claude-md.py \
+         check-new-resource-checklist.py; do
   printf 'import os, sys\nsys.exit(1 if os.environ.get("STUB_FAIL") == "%s" else 0)\n' "$s" >"$FX/scripts/$s"
 done
 printf '#!/bin/sh\nexec "$@"\n' >"$FX/scripts/ci-hermetic-run.sh"
-for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachability check-serializer-ts-parity check-api-compat pre-push-guards; do
+for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachability check-serializer-ts-parity check-api-compat pre-push-guards new-resource-checklist; do
   printf '#!/usr/bin/env bash\nexit 0\n' >"$FX/scripts/tests/$t.test.sh"
 done
 for s in check-script-tests-wired.sh check-migration-numbering.sh check-docs-version-accuracy.sh \
@@ -80,6 +81,12 @@ run --files-from "$TMP/files"
 expect_ran "unrelated frontend diff runs only the every-MR guard" "docs-version-accuracy"
 
 echo "newly mirrored guards (#2864 round 3)"
+files docs/development/new-resource-checklist.md
+run --files-from "$TMP/files"
+expect_ran "a checklist edit runs new-resource-checklist (#3409)" "docs-version-accuracy help-link-anchors new-resource-checklist"
+files backend/boards/views/cards.py
+STUB_FAIL=check-new-resource-checklist.py run --files-from "$TMP/files"
+expect "a failing checklist guard is named (#3409)" 1 "FAIL                 new-resource-checklist"
 files frontend/ui-conventions/modals.md
 run --files-from "$TMP/files"
 expect_ran "ui-conventions change runs frontend-claude-md-size" "docs-version-accuracy frontend-claude-md-size"
@@ -103,7 +110,7 @@ echo "wrapper files re-run every wrapped test (script-tests runs on scripts/**/*
 for w in scripts/ci-hermetic-run.sh scripts/ci-poison-env.sh scripts/ci-api-canary.py; do
   files "$w"
   run --files-from "$TMP/files"
-  for g in rbac-coverage broadcast-deferral-test ws-event-reachability-test serializer-ts-parity-test pre-push-guards-test; do
+  for g in rbac-coverage broadcast-deferral-test ws-event-reachability-test serializer-ts-parity-test pre-push-guards-test new-resource-checklist; do
     if grep -q "^pass  *$g\$" "$TMP/out"; then ok "$w runs $g"; else bad "$w did not run $g"; fi
   done
   if grep -Eq "^(pass|skipped-no-django) +api-compat" "$TMP/out"; then ok "$w matches api-compat"; else bad "$w did not match api-compat"; fi
