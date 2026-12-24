@@ -29,7 +29,7 @@ The link works once and expires after 3 days. No email? Ask your admin to check 
 3. Enter **Current password**, **New password** and **Confirm new password**.
 4. Click **Change password**.
 
-If you have only ever signed in with a provider, the card says **Set a password** instead.
+If you have only ever signed in with a provider, the card says **Set a password** instead. It works only within a few minutes of a provider sign-in. If it is refused, sign out, sign in with the provider and try again.
 
 !!! note "Your access tokens stop working"
     Changing your password revokes all of your [personal access tokens](../personal-access-tokens.md). Create new ones for any script that used them.

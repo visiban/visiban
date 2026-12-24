@@ -16,7 +16,9 @@ Home lists your boards, your cards and your groups. You land on it after signing
 
 ## Create or import a board
 
-- **New board** opens a form: name the board, pick a template and name the first swimlane.
+- **New board** opens a form: name the board, pick a template and, optionally, name the first swimlane. A board with no swimlanes has nowhere to add a card.
 - **Import** brings in a board from a file or starts from a [sample board](../../getting-started/sample-boards.md).
+
+On a phone, **New group** is at the top of the page and **New board** is a floating button.
 
 Reference: [Home](../navigation.md#home), [the navigation drawer](../navigation.md#the-navigation-drawer) and [board setup](../../getting-started/board-setup.md).

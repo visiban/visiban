@@ -83,7 +83,7 @@ A **group** is a set of people and the boards they share. A role given on a grou
 A **role** says what a person can do on a board or group: Admin, Member, Collaborator or Viewer.
 
 - **Belongs to:** one person on one board or group.
-- **Where do I find it?** **Board settings → Members**, or the group's member list.
+- **Where do I find it?** **Board settings → Members** (board admins), or the group's **Members** list.
 - **Full section:** [The four board roles](rbac/roles.md#the-four-board-roles).
 
 ## Work inside a column

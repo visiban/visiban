@@ -18,7 +18,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend
 | Browser cannot connect | Is `nginx` running? Are ports 80 and 443 open? | [Production problems](compose-operations.md#when-production-misbehaves) |
 | `502 Bad Gateway` | Is `backend` healthy yet? Read its log | [Production problems](compose-operations.md#when-production-misbehaves) |
 | `400 Bad Request` | Is your domain in `ALLOWED_HOSTS`? | [Installation](../getting-started/installation.md#pre-flight-security-checklist) |
-| Certificate warning or certbot error | DNS record, port 80, `TLS_MODE` | [TLS modes](../getting-started/installation.md#tls-modes) |
+| Certificate warning or certbot error | DNS record, port 80, `TLS_MODE` | [TLS modes](../getting-started/installation.md#tls-modes), [Production problems](compose-operations.md#when-production-misbehaves) |
 | A service exits at startup | Read its log for a missing setting | [Configuration](configuration.md) |
 | Local development stack: database error after moving to a newer PostgreSQL | Data volume and image versions differ | [Stack will not start](compose-operations.md#when-the-local-stack-wont-start) |
 

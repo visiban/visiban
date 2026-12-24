@@ -17,6 +17,7 @@ Look for issues labeled [`good first issue`](https://gitlab.com/visiban/visiban/
 
     - Set up [Run from source](run-from-source.md), including `backend/.env` and `npm install`.
     - Activate the backend virtual environment and run `pip install -r backend/requirements-test.txt`.
+    - Install the linter that CI uses: `pip install ruff==0.15.22`, then run `ruff check backend`.
     - Keep it active for the guard script, which needs `python3` and skips some guards without Django.
 
     ```bash
@@ -44,7 +45,7 @@ The full rules, including code style and licensing, are in [CONTRIBUTING.md](../
 | Failed job | Run locally or do |
 |---|---|
 | `backend-lint` | `ruff check backend` |
-| `frontend-lint` | `cd frontend && npm run lint`, then `npx tsc -p tsconfig.app.json --noEmit` and `npx tsc -p tsconfig.e2e.json --noEmit` |
+| `frontend-lint` | `cd frontend && npm run lint -- --max-warnings 15`, then `npx tsc -p tsconfig.app.json --noEmit` and `npx tsc -p tsconfig.e2e.json --noEmit` |
 | `backend-test` | `cd backend && pytest <test file> -q` |
 | `frontend-test` | `cd frontend && npx vitest run <test file>` |
 | `playwright-e2e` | `cd frontend && npx playwright test e2e/<spec>.spec.ts` |

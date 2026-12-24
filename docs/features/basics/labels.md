@@ -19,7 +19,7 @@ Members can label cards they created. Board admins and moderators can label any 
 Board admins only.
 
 1. On any open card, click **+ New label** under **Labels**.
-2. Type a name, pick a color and press **Enter**.
+2. Type a name, then click a color to create the label, or press **Enter** to use the color already selected.
 
 ## Rename or delete a label
 
@@ -27,4 +27,8 @@ The web app has no screen for this. A board admin can do it through the [labels 
 
 ## Start every new board with the same labels
 
-A group can define [shared labels](../groups.md#group-shared-labels). They are copied to a board when the board is created.
+A group can define [shared labels](../groups.md#group-shared-labels). They are copied only to boards created from the group's page.
+
+- Imported boards, and boards created with `POST /api/v1/boards/`, do not get them.
+- A board gets only that group's own labels.
+- Later changes to the shared labels do not reach existing boards.
