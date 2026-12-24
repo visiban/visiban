@@ -36,7 +36,7 @@ Which guards a docs change runs:
 
 - any changed path, docs included: `docs-version-accuracy` (CI runs it on every MR)
 - any `docs/` path: `help-link-anchors`
-- `docs/api/websockets.md`: also `ws-event-reachability` and its test, as in CI
+- `docs/api/websocket*.md`: also `ws-event-reachability` and its test, as in CI
 - `docs/development/new-resource-checklist.md`: also `new-resource-checklist`
 
 No other guard reads `docs/`.

@@ -8,6 +8,8 @@ in none of them:
      in the backend.
   2. **Documented** — a row in one of the channel's event pages under
      ``docs/api/`` (``websocket-events-*.md``, ``websocket-group-channel.md``).
+     The pages are listed by path in each ``ChannelSpec``'s ``docs``: add a new
+     event page to that list, or its rows are not read.
   3. **Handled** — an ``event.event === "<name>"`` branch in the frontend.
 
 ``CLAUDE.md`` declares the ``{event, data}`` board_* schema a public 1.0+

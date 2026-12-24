@@ -76,6 +76,11 @@ run --files-from "$TMP/files"
 expect_ran "docs/api/websockets.md also runs ws-event-reachability (as in CI)" \
   "docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
 
+files docs/api/websocket-events-cards.md
+run --files-from "$TMP/files"
+expect_ran "an event page also runs ws-event-reachability (#3414)" \
+  "docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
+
 files frontend/src/components/Foo.tsx
 run --files-from "$TMP/files"
 expect_ran "unrelated frontend diff runs only the every-MR guard" "docs-version-accuracy"

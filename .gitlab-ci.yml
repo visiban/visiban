@@ -4371,7 +4371,7 @@ playwright-e2e-real:
 #
 # Reconciles the three places a WebSocket event name lives — emitted (the
 # registries in backend/boards/broadcast.py and backend/groups/broadcast.py),
-# documented (docs/api/websockets.md), handled (BoardView.tsx / GroupDetail.tsx
+# documented (docs/api/websocket-events-*.md, websocket-group-channel.md), handled (BoardView.tsx / GroupDetail.tsx
 # and the two socket hooks) — and fails when any name is missing from one of
 # them. CLAUDE.md declares the {event, data} board_* schema a public 1.0+
 # contract; until this job nothing enforced it, so a name could be added to two

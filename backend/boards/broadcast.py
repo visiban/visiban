@@ -25,7 +25,8 @@ logger = logging.getLogger(__name__)
 # bump. Rename the *constant* as much as you like; never touch the string.
 #
 # Adding a name here is not enough on its own — the CI gate also requires a row
-# in ``docs/api/websockets.md`` and a frontend handler (or an entry in
+# in ``docs/api/websocket-events-*.md`` (group events:
+# ``docs/api/websocket-group-channel.md``) and a frontend handler (or an entry in
 # ``INTENTIONALLY_UNHANDLED_BOARD_EVENTS`` below giving the reason there is
 # none). That three-way match is the whole point: a name that exists in only
 # two of the three places is an alert that can never fire.

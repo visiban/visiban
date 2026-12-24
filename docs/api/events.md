@@ -232,9 +232,9 @@ Every event type the WebSocket emits on the board channel is persisted:
 `computed_value.deleted`, `computed_value.reordered`),
 `swimlane_custom_field.*`, `card.*`, `member.*`, `saved_filter.*`,
 `lens_connection.*`, and *(1.2+)* `invite_link.*` (payload `{ "id" }` only,
-readable by every board member like the socket frame). The [WebSocket event
-reference](websockets.md#event-reference) is the single list of payload shapes
-for both surfaces.
+readable by every board member like the socket frame). The event pages indexed
+in the [WebSocket event reference](websockets.md#event-reference) list the
+payload shapes for both surfaces.
 
 Two consequences worth knowing:
 

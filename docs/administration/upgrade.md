@@ -33,7 +33,7 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 - **1.2.x to 1.3.x:** a Helm release that runs the Bitnami PostgreSQL subchart (only a 1.0 or 1.1 chart could render it) needs values changes and a dump and restore with the backend stopped. Any values file with `postgresql.subchartEnabled: true` fails the 1.3 chart render. See [Upgrading to 1.3.x](upgrade/1.3.md#details).
 - **Skipping minor versions** (for example 1.0 → 1.2 directly) is supported. `manage.py migrate` runs all intermediate migrations in sequence.
 
-**Watch out:** for 1.1.x → 1.2.x, read these `!!!` callouts in [Upgrading to 1.2.x](upgrade/1.2.md#details):
+**Watch out:** for 1.1.x → 1.2.x, read these `!!!` callouts in [1.2 Helm, Compose and operator steps](upgrade/1.2-deployment.md) (the PAT scopes one is in [1.2 API and behavior changes](upgrade/1.2-behavior.md)):
 
 - Compose `ALLOWED_HOSTS`/`DOMAIN`
 - Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted)
