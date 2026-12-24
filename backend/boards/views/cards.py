@@ -1476,6 +1476,25 @@ class CardViewSet(viewsets.ModelViewSet):
         return Response(result.payload)
 
     @extend_schema(
+        methods=["PATCH"],
+        summary="Change parts of a card's plan for one dimension",
+        description=(
+            "Changes only the parts named in the body: an omitted key keeps its stored "
+            "value, so overlapping saves of different parts never undo each other. "
+            "`null` (or an empty `next_action`) clears a part, and a plan left with all "
+            "three empty is removed. Same validation, roles, history, `version` bump and "
+            "`card.updated` broadcast as `PUT`."
+        ),
+        request=DimensionPlanWriteSerializer(partial=True),
+        responses={
+            200: CardSerializer,
+            400: OpenApiResponse(description="`owner_id` is not an assignable member, `next_action` is over 200 characters, or `target_date` is not a date."),
+            403: OpenApiResponse(description="Viewer or collaborator, or a member editing another user's card."),
+            404: OpenApiResponse(description="Card not found on this board or archived, or the field is not a dimension on this board."),
+        },
+    )
+    @extend_schema(
+        methods=["PUT"],
         summary="Set a card's plan for one dimension",
         description=(
             "Replaces the owner, next action and optional target date of one "
@@ -1492,21 +1511,24 @@ class CardViewSet(viewsets.ModelViewSet):
             404: OpenApiResponse(description="Card not found on this board or archived, or the field is not a dimension on this board."),
         },
     )
-    @action(detail=True, methods=["put"], url_path=r"dimension-plans/(?P<field_pk>[0-9]+)")
+    @action(detail=True, methods=["put", "patch"], url_path=r"dimension-plans/(?P<field_pk>[0-9]+)")
     def dimension_plan(self, request, board_pk=None, pk=None, field_pk=None):
-        """Replace the card's plan for one dimension (#1922)."""
+        """Replace (PUT, #1922) or change named parts of (PATCH, #3479) the card's plan for one dimension."""
         board, role = self._board_and_role()
         role = card_services.require_mutation_role(actor=request.user, board=board, role=role)
         field = get_object_or_404(
             CustomFieldDefinition, pk=field_pk, board=board, is_dimension=True,
         )
-        body = DimensionPlanWriteSerializer(data=request.data, context={"board": board})
+        partial = request.method == "PATCH"
+        body = DimensionPlanWriteSerializer(data=request.data, context={"board": board}, partial=partial)
         body.is_valid(raise_exception=True)
+        # A key the body leaves out is cleared by PUT and kept by PATCH.
+        kept = card_services.UNCHANGED
         result = card_services.set_dimension_plan(
             actor=request.user, board=board, role=role, card_id=pk, field=field,
-            owner=body.validated_data.get("owner"),
-            next_action=body.validated_data.get("next_action", ""),
-            target_date=body.validated_data.get("target_date"),
+            owner=body.validated_data.get("owner", kept if partial else None),
+            next_action=body.validated_data.get("next_action", kept if partial else ""),
+            target_date=body.validated_data.get("target_date", kept if partial else None),
             render=self._refetch_card_data,
         )
         return Response(result.payload)

@@ -337,4 +337,58 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
     unmount();
     expect(onSave.mock.calls).toEqual([["New"], ["New and more"]]);
   });
+
+  describe("typing the saved value back while another is on its way (#3484)", () => {
+    const sendNew = () => {
+      let saved = () => {};
+      let failed = (_: Error) => {};
+      const view = open(vi.fn<(v: string) => Promise<void>>()
+        .mockReturnValueOnce(new Promise((yes, no) => { saved = yes; failed = no; })).mockResolvedValue(undefined));
+      view.type("New");
+      fireEvent.blur(view.input);
+      return { ...view, saved: () => saved(), failed: (e: Error) => failed(e) };
+    };
+
+    it.each(["blur", "page hide", "close"])("sends it on %s", async (how) => {
+      const { type, input, unmount, onSave } = sendNew();
+      type("Old");
+      if (how === "blur") fireEvent.blur(input);
+      else if (how === "page hide") hidePage();
+      else unmount();
+      await act(async () => {});
+      expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
+    });
+
+    it("keeps it when the first save lands before the field is left", async () => {
+      const { type, input, rerender, saved, onSave } = sendNew();
+      type("Old");
+      rerender(panel("New", onSave));
+      await act(async () => saved());
+      expect(input).toHaveValue("Old");
+      expect(screen.queryByRole("button", { name: "Use theirs" })).toBeNull();
+      fireEvent.blur(input);
+      await act(async () => {});
+      expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
+    });
+
+    it("shows no failure for the save it replaced", async () => {
+      const { type, input, failed } = sendNew();
+      type("Old");
+      fireEvent.blur(input);
+      await act(async () => failed(new Error("offline")));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  it("closes on blur once the page-hide save of the same text lands, without sending it again", async () => {
+    let saved = () => {};
+    const { type, input, onSave } = open(vi.fn<(v: string) => Promise<void>>(() => new Promise((yes) => { saved = yes; })));
+    type("New");
+    hidePage();
+    fireEvent.blur(input);
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    await act(async () => saved());
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
 });

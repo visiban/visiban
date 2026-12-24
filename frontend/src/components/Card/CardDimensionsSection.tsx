@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from "react-dom";
 import type { BoardFull, Card, CardActivity } from "../../types";
 import { userDisplayName } from "../../types";
-import { getCard, getCardActivities, putDimensionPlan } from "../../api/cards";
+import { getCard, getCardActivities, patchDimensionPlan } from "../../api/cards";
 import { todayInTimezone, formatDateStr, isPlausibleDateInput, onPageHide } from "../../utils/date";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { instanceTimezone } from "../../utils/instanceTimezone";
@@ -45,42 +45,37 @@ type RemoteField = "owner" | "next" | "date";
 /** How long "Updated by {person} just now" stays under a field that was not being edited. */
 const REMOTE_NOTE_MS = 10_000;
 
-type PlanWrite = { owner_id: number | null; next_action: string; target_date: string | null };
+/** The parts of a plan one save changes. The server keeps the others (#3479), so saves of different parts never undo each other. */
+type PlanWrite = { owner_id?: number | null; next_action?: string; target_date?: string | null };
+type Part = "owner" | "text" | "date";
+const PARTS: readonly Part[] = ["owner", "text", "date"];
 
+/** A failed save of one part. Each part keeps its own, so a second failure never hides the first (#3483). */
 interface SaveError {
-  kind: "text" | "owner" | "date";
-  message: string;
-  /** The server's value of this field when the failed save was sent: a different one now is someone else's change. */
+  /** The server's value of this part when the failed save was sent: a different one now is someone else's change. */
   base: string | number | null;
-  /** The owner the failed change picked. Text and date retry the field's current draft instead. */
-  choice?: number | null;
   /** Order of the failed send, so an earlier save that lands afterwards updates this error instead of clearing it. */
-  sentAt?: number;
-  /** A failed combined text and date save: the server's date when it was sent, so Retry sends the date too. */
-  dateToo?: string;
+  sentAt: number;
+  /** The owner the failed change picked, and its message. Text and date retry the field's current draft instead. */
+  choice?: number | null;
+  message?: string;
 }
+type SaveErrors = Partial<Record<Part, SaveError>>;
 
 type Plan = NonNullable<Card["dimension_plans"]>[number] | null | undefined;
 
+const partsOf = (w: PlanWrite): Part[] =>
+  PARTS.filter((part) => (part === "owner" ? w.owner_id : part === "text" ? w.next_action : w.target_date) !== undefined);
 /** A sent part as the server stores it (it trims the text), so it can be compared with what comes back. */
-const writePart = (p: PlanWrite, kind: SaveError["kind"]) =>
-  kind === "owner" ? p.owner_id : kind === "text" ? p.next_action.trim() : p.target_date ?? "";
-const planPart = (p: Plan, kind: SaveError["kind"]) =>
-  kind === "owner" ? p?.owner?.id ?? null : kind === "text" ? p?.next_action ?? "" : p?.target_date ?? "";
+const writePart = (w: PlanWrite, part: Part) =>
+  part === "owner" ? w.owner_id ?? null : part === "text" ? (w.next_action ?? "").trim() : w.target_date ?? "";
+const planPart = (p: Plan, part: Part) =>
+  part === "owner" ? p?.owner?.id ?? null : part === "text" ? p?.next_action ?? "" : p?.target_date ?? "";
 
-const textFailure = (base: string): SaveError => ({ kind: "text", message: "Couldn't save. Your text is kept here.", base });
-const dateFailure = (base: string): SaveError => ({ kind: "date", message: "Couldn't save. Your date is kept here.", base });
-/**
- * What is left of an error once its text is done with. If the failed save also carried a date that is still
- * unsaved, the date keeps its own error and Retry instead of looking saved (#3472).
- */
-const withoutText = (e: SaveError, dateDraft: string | null, savedDate: string): SaveError | null =>
-  e.dateToo !== undefined && dateDraft !== null && dateDraft !== savedDate ? { ...dateFailure(e.dateToo), sentAt: e.sentAt } : null;
-
-/** An error once `landed` is saved as the date: a combined failure owes only its text, unless a newer date is held. */
-const afterDate = (e: SaveError, dateDraft: string | null, landed: string): SaveError => {
-  if (e.dateToo === undefined) return e;
-  return dateDraft !== null && dateDraft !== landed ? { ...e, dateToo: landed } : { ...textFailure(e.base as string), sentAt: e.sentAt };
+/** What failed, in one line: one Retry sends every part it names. */
+const errorText = (errors: SaveErrors, shown: readonly Part[]) => {
+  const kept = shown.includes("text") ? (shown.includes("date") ? "text and date are" : "text is") : shown.includes("date") ? "date is" : null;
+  return [shown.includes("owner") ? errors.owner?.message : null, kept && `Couldn't save. Your ${kept} kept here.`].filter(Boolean).join(" ");
 };
 
 /** The text-input tier inside the card sheet (CustomFieldValueInput's 44); see useEscapeStack. */
@@ -136,7 +131,7 @@ function DimensionBlockView({
   const [nextDraft, setNextDraft] = useState<string | null>(null);
   const [dateDraft, setDateDraft] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  const [error, setError] = useState<SaveError | null>(null);
+  const [errors, setErrors] = useState<SaveErrors>({});
   // #3089: the server refused this person (403). Permanent, so no Retry and no reconnect retry; drafts stay on screen.
   const [forbidden, setForbidden] = useState(false);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -150,10 +145,9 @@ function DimensionBlockView({
   const remoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Plan versions this sheet saved itself, so its own saves never read as someone else's change.
   const ownStamps = useRef(new Set<string>());
-  // Plans being sent right now, with the parts each save is for: what it changes, plus any part it carries
-  // from an earlier save still in flight. The socket echo of a save can land before its response, with a
-  // stamp not known yet.
-  const inFlight = useRef(new Set<{ plan: PlanWrite; kinds: ReadonlySet<SaveError["kind"]> }>());
+  // Saves on their way, oldest first. The socket echo of a save can land before its response, with a stamp not
+  // known yet.
+  const inFlight = useRef(new Set<PlanWrite>());
   useEffect(() => () => {
     if (statusTimer.current) clearTimeout(statusTimer.current);
     if (remoteTimer.current) clearTimeout(remoteTimer.current);
@@ -163,12 +157,15 @@ function DimensionBlockView({
   const nextAction = nextDraft ?? plan?.next_action ?? "";
   const targetDate = dateDraft ?? plan?.target_date ?? "";
   const nextActionRef = useRef<HTMLTextAreaElement>(null);
-  const sending = (kind: SaveError["kind"], value: string) =>
-    [...inFlight.current].some((s) => s.kinds.has(kind) && writePart(s.plan, kind) === value);
+  const sending = (part: Part, value: string | number | null) =>
+    [...inFlight.current].some((w) => partsOf(w).includes(part) && writePart(w, part) === value);
+  /** The value a save of this part still on its way will leave, or undefined when there is none. */
+  const onItsWay = (part: Part) => {
+    const last = [...inFlight.current].filter((w) => partsOf(w).includes(part)).pop();
+    return last && writePart(last, part);
+  };
   const serverNext = plan?.next_action ?? "";
-  // A pending save of this same part explains a server value equal to what it sent. Only a save that changes or
-  // carries the part counts (its `kinds`): any other sends it at the server's value, so it always "matches" the
-  // text, and counting it would hide the notice and let a blur write over theirs.
+  // A pending save of this same part explains a server value equal to what it sent.
   const conflict = nextDraft !== null && nextBase !== null && serverNext !== nextBase && nextDraft !== serverNext
     && !sending("text", serverNext);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -185,13 +182,12 @@ function DimensionBlockView({
     const before = prevPlan.current;
     prevPlan.current = plan;
     if (!plan || plan.updated_at === before?.updated_at || ownStamps.current.has(plan.updated_at)) return;
-    const echo = [...inFlight.current].some(({ plan: s }) => s.owner_id === (plan.owner?.id ?? null)
-      && s.next_action === plan.next_action && s.target_date === plan.target_date);
-    if (echo) return;
+    // A part this sheet is sending at that very value is its own echo, not someone else's change.
+    const theirs = (part: Part) => planPart(before, part) !== planPart(plan, part) && !sending(part, planPart(plan, part));
     const changed = new Set<RemoteField>();
-    if ((before?.owner?.id ?? null) !== (plan.owner?.id ?? null)) changed.add("owner");
-    if ((before?.next_action ?? "") !== plan.next_action && drafts.current.next === null) changed.add("next");
-    if ((before?.target_date ?? null) !== plan.target_date && drafts.current.date === null) changed.add("date");
+    if (theirs("owner")) changed.add("owner");
+    if (theirs("text") && drafts.current.next === null) changed.add("next");
+    if (theirs("date") && drafts.current.date === null) changed.add("date");
     if (changed.size === 0) return;
     setRemoteNotes(changed);
     if (remoteTimer.current) clearTimeout(remoteTimer.current);
@@ -215,70 +211,77 @@ function DimensionBlockView({
     statusTimer.current = setTimeout(() => setStatus(""), 3000);
   };
 
-  // The last value this sheet saved per field, with when it landed: an overlapping earlier save of our own
-  // moves the field on the server, and that must not read as someone else's change and hide a later failure.
+  // The last value this sheet saved per part, with when it was sent and when it landed: an overlapping earlier
+  // save of our own moves the part on the server, and that must not read as someone else's change and hide a
+  // later failure.
   const saveClock = useRef(0);
-  const lastSaved = useRef<Partial<Record<SaveError["kind"], { value: string | number | null; at: number }>>>({});
+  const lastSaved = useRef<Partial<Record<Part, { value: string | number | null; sentAt: number; at: number }>>>({});
+  const dropErrors = (...parts: Part[]) => setErrors((was) => {
+    if (!parts.some((part) => was[part])) return was;
+    const next = { ...was };
+    for (const part of parts) delete next[part];
+    return next;
+  });
 
-  // The PUT replaces all three parts. Each part this save does not change comes from the latest save of it
-  // still in flight, else from `from` (the server's value), so one save never erases another (#3472).
-  const planWrite = (mine: Partial<PlanWrite>, from: PlanWrite) => {
-    const next = { ...from };
-    const kinds = new Set<SaveError["kind"]>();
-    for (const s of inFlight.current) {
-      if (s.kinds.has("owner")) { next.owner_id = s.plan.owner_id; kinds.add("owner"); }
-      if (s.kinds.has("text")) { next.next_action = s.plan.next_action; kinds.add("text"); }
-      if (s.kinds.has("date")) { next.target_date = s.plan.target_date; kinds.add("date"); }
-    }
-    if (mine.owner_id !== undefined) kinds.add("owner");
-    if (mine.next_action !== undefined) kinds.add("text");
-    if (mine.target_date !== undefined) kinds.add("date");
-    return { plan: { ...next, ...mine }, kinds };
-  };
-  const serverPlan = (): PlanWrite => ({ owner_id: ownerId, next_action: serverNext, target_date: plan?.target_date ?? null });
-
-  const send = async (mine: Partial<PlanWrite>, onOk: (saved: Plan) => void, fail: SaveError, from: PlanWrite = serverPlan()) => {
-    if (forbidden) return;
-    const entry = planWrite(mine, from);
-    inFlight.current.add(entry);
+  /** Sends one save. `from` is the plan its failure is measured against. Resolves to whether it was saved. */
+  const send = async (write: PlanWrite, onOk: (saved: Plan) => void, from: Plan = plan): Promise<boolean> => {
+    if (forbidden) return false;
+    const parts = partsOf(write);
+    inFlight.current.add(write);
     const sentAt = ++saveClock.current;
     try {
-      const updated = await putDimensionPlan(board.id, card.id, def.id, entry.plan);
+      const updated = await patchDimensionPlan(board.id, card.id, def.id, write);
       const saved = updated.dimension_plans?.find((p) => p.field_id === def.id);
       const stamp = saved?.updated_at;
       if (stamp) ownStamps.current.add(stamp);
       const at = ++saveClock.current;
-      for (const kind of entry.kinds) lastSaved.current[kind] = { value: writePart(entry.plan, kind), at };
-      // Only this field's error: a failed owner change must not vanish because the date saved. Nor does an
-      // earlier save clear the failure of a later one; it only moves what that failure compares against.
-      setError((was) => {
-        const e = was && entry.kinds.has("date") ? afterDate(was, drafts.current.date, entry.plan.target_date ?? "") : was;
-        if (!e || !entry.kinds.has(e.kind)) return e;
-        if ((e.sentAt ?? 0) > sentAt) return { ...e, base: writePart(entry.plan, e.kind) };
-        return entry.kinds.has("date") ? null : withoutText(e, drafts.current.date, saved?.target_date ?? "");
+      for (const part of parts) lastSaved.current[part] = { value: writePart(write, part), sentAt, at };
+      const held = { owner: null, text: drafts.current.next?.trim() ?? null, date: drafts.current.date };
+      // Only these parts' errors: a failed owner change must not vanish because the date saved. Nor does an
+      // earlier save clear the failure of a later one, or of a newer draft; it only moves what that failure
+      // compares against.
+      setErrors((was) => {
+        const next = { ...was };
+        for (const part of parts) {
+          const e = next[part];
+          const value = writePart(write, part);
+          if (!e) continue;
+          if (e.sentAt > sentAt || (held[part] !== null && held[part] !== value)) next[part] = { ...e, base: value };
+          else delete next[part];
+        }
+        return next;
       });
-      // A part this save only carried is saved too: its draft must not linger and read as a conflict later.
-      if (entry.kinds.has("text") && mine.next_action === undefined) settleText(entry.plan.next_action, saved);
-      if (entry.kinds.has("date") && mine.target_date === undefined) settleDate(entry.plan.target_date ?? "");
       onOk(saved);
       onCardUpdated(updated);
+      return true;
     } catch (err) {
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
       if (res?.status === 403 && !res.data?.code) {
         setForbidden(true);
-        setError(null);
-        return;
+        setErrors({});
+        return false;
       }
-      const own = lastSaved.current[fail.kind];
-      // A save sent meanwhile carried this very value and landed: it is saved, so nothing failed for the person.
-      if (own && own.at > sentAt && own.value === writePart(entry.plan, fail.kind)) return;
-      const next = { ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base };
-      // The text failing again on its own keeps the date the earlier combined save still owes.
-      setError((e) => (e && fail.kind === "text" && fail.dateToo === undefined && withoutText(e, drafts.current.date, serverDate)
-        ? { ...next, message: e.message, dateToo: e.dateToo } : next));
+      const failed: SaveErrors = {};
+      for (const part of parts) {
+        const own = lastSaved.current[part];
+        const landed = own !== undefined && own.at > sentAt;
+        // A newer save of this part landed meanwhile, or one of this very value: nothing failed for the person.
+        if (landed && (own.sentAt > sentAt || own.value === writePart(write, part))) continue;
+        const base = landed ? own.value : planPart(from, part);
+        failed[part] = part !== "owner" ? { base, sentAt } : {
+          base, sentAt, choice: write.owner_id,
+          message: `Couldn't change owner to ${ownerName(write.owner_id ?? null)}, so it is back to ${ownerName(base as number | null)}.`,
+        };
+      }
+      setErrors((was) => {
+        const next = { ...was };
+        for (const part of partsOf(write)) if (failed[part] && (was[part]?.sentAt ?? 0) < sentAt) next[part] = failed[part];
+        return next;
+      });
+      return false;
     } finally {
-      inFlight.current.delete(entry);
+      inFlight.current.delete(write);
     }
   };
 
@@ -294,193 +297,183 @@ function DimensionBlockView({
   };
   const textSaved = (sent: string, saved: Plan) => { settleText(sent, saved); flash("Saved"); };
   const dateSaved = (sent: string) => { settleDate(sent); flash("Target date saved"); };
+  /** The typed text, the picked date, or both in one request. `null` leaves that part out. */
+  const sendDrafts = (text: string | null, date: string | null, from?: Plan) => send(
+    { ...(text !== null && { next_action: text }), ...(date !== null && { target_date: date || null }) },
+    (saved) => { if (date !== null) dateSaved(date); if (text !== null) textSaved(text, saved); },
+    from,
+  );
 
+  // Leaving a field compares its draft with what the server will hold: the value on its way, else the server's.
+  // Compared with the server's alone, typing the saved value back while another is on its way sent nothing, and
+  // that other one won (#3484).
   const saveText = (text: string) => {
-    if (text === serverNext) { setNextDraft(null); setNextBase(null); return; }
-    void send({ next_action: text }, (saved) => textSaved(text, saved), textFailure(serverNext));
+    const pending = onItsWay("text");
+    if (text.trim() !== (pending ?? serverNext)) { void sendDrafts(text, null); return; }
+    // A value on its way settles its own draft, or keeps it if the save fails.
+    if (pending === undefined) { setNextDraft(null); setNextBase(null); dropErrors("text"); }
   };
-
   const saveDate = (value: string) => {
-    if (value === serverDate) { setDateDraft(null); setDateBase(null); return; }
-    void send({ target_date: value || null }, () => dateSaved(value), dateFailure(serverDate));
-  };
-
-  // Both at once, in one PUT: two in a row would each send the other's old value.
-  const saveTextAndDate = (text: string, value: string) => {
-    void send(
-      { next_action: text, target_date: value || null },
-      (saved) => { dateSaved(value); textSaved(text, saved); },
-      { ...textFailure(serverNext), message: "Couldn't save. Your text and date are kept here.", dateToo: serverDate },
-    );
+    const pending = onItsWay("date");
+    if (value !== (pending ?? serverDate)) { void sendDrafts(null, value); return; }
+    if (pending === undefined) { setDateDraft(null); setDateBase(null); dropErrors("date"); }
   };
 
   const ownerName = (id: number | null) => {
     const found = members.find((u) => u.id === id);
     return found ? userDisplayName(found) : "Unassigned";
   };
-  const ownerFailure = (choice: number | null, base: number | null): SaveError => ({
-    kind: "owner", message: `Couldn't change owner to ${ownerName(choice)}, so it is back to ${ownerName(base)}.`, base, choice,
-  });
-  const releaseOwner = () => {
+  /** `saved`: the owner the finished save left, which the props may not show yet (or ever, once the card closed). */
+  const releaseOwner = (saved?: number | null) => {
     ownerBusy.current = false;
     const queued = ownerQueued.current;
     ownerQueued.current = null;
     // Next tick: the success render has to land first, so the queued save reads the updated plan.
-    if (queued) setTimeout(() => saveOwnerRef.current(queued.id), 0);
+    if (queued) setTimeout(() => saveOwnerRef.current(queued.id, saved), 0);
   };
 
-  // One owner save at a time: a second change while a PUT is in flight waits for it and then saves the latest
-  // choice, so two PUTs never race and land out of order.
-  const saveOwner = (id: number | null) => {
+  // One owner save at a time: a second change while a save is in flight waits for it and then saves the latest
+  // choice, so two saves never race and land out of order.
+  const saveOwner = (id: number | null, current: number | null = ownerId) => {
     if (ownerBusy.current) { ownerQueued.current = { id }; return; }
-    if (id === ownerId) return;
+    if (id === current) { dropErrors("owner"); return; }
     ownerBusy.current = true;
-    void send({ owner_id: id }, () => flash("Owner saved"), ownerFailure(id, ownerId)).finally(releaseOwner);
+    void send({ owner_id: id }, () => flash("Owner saved")).then((ok) => releaseOwner(ok ? id : undefined));
   };
   const saveOwnerRef = useRef(saveOwner);
   saveOwnerRef.current = saveOwner;
 
-  // A retry never replays what was captured when the save failed. The PUT replaces the whole plan, and a
-  // reconnect can fire before the live update arrives, so the card is read again first: the other two parts
-  // come from that read, and a newer value in this field is left for Keep mine / Use theirs.
+  // A retry never replays what was captured when the save failed: a reconnect can fire before the live update
+  // arrives, so the card is read again first, and a newer value in a failed part is left for Keep mine / Use theirs.
   const cardRef = useRef(card);
   cardRef.current = card;
   const retrying = useRef(false);
   const [retryBusy, setRetryBusy] = useState(false);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
+  const fieldOf = (part: Part) => (part === "owner" ? ownerRef : part === "text" ? nextActionRef : dateRef).current;
   const retry = async () => {
-    if (!error || retrying.current) return;
-    const { kind, base, choice = null } = error;
-    if (kind === "owner" && ownerBusy.current) return;
-    const mine = () => (kind === "owner" ? choice : kind === "text" ? drafts.current.next : drafts.current.date);
-    if (kind !== "owner" && mine() === null) { setError(withoutText(error, drafts.current.date, serverDate)); return; }
+    if (retrying.current) return;
+    const mine = (part: Part) => (part === "owner" ? errors.owner?.choice ?? null : part === "text" ? drafts.current.next : drafts.current.date);
+    // No draft left to send: the failure is moot.
+    const moot = (["text", "date"] as const).filter((part) => errors[part] && mine(part) === null);
+    if (moot.length > 0) dropErrors(...moot);
+    const failed = PARTS.filter((part) => errors[part] && !(part === "owner" ? ownerBusy.current : mine(part) === null));
+    if (failed.length === 0) return;
+    const withOwner = failed.includes("owner");
     retrying.current = true;
     setRetryBusy(true);
-    if (kind === "owner") ownerBusy.current = true;
+    if (withOwner) ownerBusy.current = true;
+    let savedOwner: number | null | undefined;
     try {
       let fresh = await getCard(board.id, card.id);
-      // Another save can land while the read is in flight: an older read would send that part back. Read once
+      // Another save can land while the read is in flight: an older read would raise a false notice. Read once
       // more, and if it is still behind, leave the error and its Retry.
       if (isStaleCard(fresh, cardRef.current)) fresh = await getCard(board.id, card.id);
       if (isStaleCard(fresh, cardRef.current)) return;
       const theirs = fresh.dimension_plans?.find((p) => p.field_id === def.id);
       const onRetryButton = document.activeElement === retryButtonRef.current;
       (onPlansRead ?? onCardUpdated)(fresh);
-      const value = mine();
-      if (kind !== "owner" && value === null) { setError(withoutText(error, drafts.current.date, theirs?.target_date ?? "")); return; }
-      const now = planPart(theirs, kind);
-      if (now !== base && now !== value) {
-        // The notice takes the Retry line's place: focus moves to its field rather than to <body>.
-        if (onRetryButton) (kind === "owner" ? ownerRef : kind === "text" ? nextActionRef : dateRef).current?.focus();
-        return;
+      const overtaken = failed.filter((part) => {
+        const now = planPart(theirs, part);
+        return now !== errors[part]?.base && now !== mine(part);
+      });
+      const due = failed.filter((part) => !overtaken.includes(part) && (part === "owner" || mine(part) !== null));
+      // The notice takes the Retry line's place: focus moves to its field rather than to <body>.
+      if (due.length === 0 && overtaken.length > 0 && onRetryButton) fieldOf(overtaken[0])?.focus();
+      const saves: Promise<unknown>[] = [];
+      if (due.includes("owner")) {
+        const id = errors.owner?.choice ?? null;
+        // On its own: a refused owner must not refuse the text and date with it (#3505).
+        saves.push(send({ owner_id: id }, () => flash("Owner saved"), theirs).then((ok) => { if (ok) savedOwner = id; }));
       }
-      const latest = {
-        owner_id: theirs?.owner?.id ?? null,
-        next_action: theirs?.next_action ?? "",
-        target_date: theirs?.target_date ?? null,
-      };
-      if (kind === "owner") {
-        await send({ owner_id: choice }, () => flash("Owner saved"), ownerFailure(choice, now as number | null), latest);
-      } else if (kind === "text") {
-        const text = value as string;
-        // A failed combined save retries its date too, unless the date has since changed on the server.
-        const date = error.dateToo !== undefined && planPart(theirs, "date") === error.dateToo ? drafts.current.date : null;
-        if (date === null || !isPlausibleDateInput(date)) {
-          await send({ next_action: text }, (saved) => textSaved(text, saved), textFailure(now as string), latest);
-        } else {
-          await send(
-            { next_action: text, target_date: date || null },
-            (saved) => { dateSaved(date); textSaved(text, saved); },
-            { ...error, base: now },
-            latest,
-          );
-        }
-      } else {
-        const date = value as string;
-        await send({ target_date: date || null }, () => dateSaved(date), dateFailure(now as string), latest);
-      }
+      const text = due.includes("text") ? drafts.current.next : null;
+      // A reconnect can fire while a year is being typed: that date waits for its own blur.
+      const typing = document.activeElement === dateRef.current && !isPlausibleDateInput(drafts.current.date ?? "");
+      const date = due.includes("date") && !typing ? drafts.current.date : null;
+      if (text !== null || date !== null) saves.push(sendDrafts(text, date, theirs));
+      await Promise.all(saves);
     } catch {
       // The card could not be read: the error and its Retry stay as they are.
     } finally {
       retrying.current = false;
       setRetryBusy(false);
-      if (kind === "owner") releaseOwner();
+      if (withOwner) releaseOwner(savedOwner);
     }
   };
   const retryRef = useRef(retry);
   retryRef.current = retry;
 
+  const failing = PARTS.some((part) => errors[part]);
   // A failed save retries by itself when the connection comes back.
   useLayoutEffect(() => {
-    if (!error) return;
+    if (!failing) return;
     const onOnline = () => void retryRef.current();
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [error]);
+  }, [failing]);
 
   // Someone saved the very value that failed: nothing is left to save. Dropping it (and the matching draft)
   // keeps a later change of theirs from reviving the Retry line, or a reconnect or blur from writing over it.
   useEffect(() => {
-    if (!error) return;
-    const mine = error.kind === "owner" ? error.choice : error.kind === "text" ? drafts.current.next : drafts.current.date;
-    if (planPart(plan, error.kind) !== mine) return;
-    // A failed combined save whose date is still unsaved keeps a Retry for it.
-    setError(withoutText(error, drafts.current.date, plan?.target_date ?? ""));
-    if (error.kind === "text") { setNextDraft(null); setNextBase(null); }
-    if (error.kind === "date") { setDateDraft(null); setDateBase(null); }
-  }, [plan, error]);
+    const mine = { owner: errors.owner?.choice, text: drafts.current.next?.trim(), date: drafts.current.date };
+    const saved = PARTS.filter((part) => errors[part] && planPart(plan, part) === mine[part]);
+    if (saved.length === 0) return;
+    dropErrors(...saved);
+    if (saved.includes("text")) { setNextDraft(null); setNextBase(null); }
+    if (saved.includes("date")) { setDateDraft(null); setDateBase(null); }
+  }, [plan, errors]);
 
-  const ownerConflict = error?.kind === "owner" && ownerId !== error.base && ownerId !== error.choice;
-  // Once the field moved on the server, the Retry line is stale: a Keep mine / Use theirs notice replaces it.
-  const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
-  const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? withoutText(e, drafts.current.date, serverDate) : e));
+  const ownerConflict = errors.owner !== undefined && ownerId !== errors.owner.base && ownerId !== errors.owner.choice;
+  // Once a part moved on the server, its Retry is stale: a Keep mine / Use theirs notice replaces it.
+  const shownErrors = PARTS.filter((part) => errors[part] && planPart(plan, part) === errors[part]?.base);
   const ownerRef = useRef<HTMLButtonElement>(null);
   // The Retry line unmounts when a retry succeeds or a live update replaces it. If Retry had focus, focus moves
   // to the failed part's field rather than falling to <body>. Read during render, while the DOM still holds the
-  // line (and its data-kind: `error` may already be null): a focus/blur flag would depend on whether the browser
+  // line (and its data-part: the error may already be gone): a focus/blur flag would depend on whether the browser
   // fires blur on removal, which differs between browsers.
   const retryNode = retryButtonRef.current;
-  const lostKind = (!error || errorSuperseded) && retryNode !== null && document.activeElement === retryNode
-    ? retryNode.dataset.kind : undefined;
+  const lostPart = shownErrors.length === 0 && retryNode !== null && document.activeElement === retryNode
+    ? retryNode.dataset.part as Part | undefined : undefined;
   useLayoutEffect(() => {
-    if (!lostKind) return;
-    const field = (lostKind === "owner" ? ownerRef : lostKind === "text" ? nextActionRef : dateRef).current;
+    if (!lostPart) return;
+    const field = (lostPart === "owner" ? ownerRef : lostPart === "text" ? nextActionRef : dateRef).current;
     // A refused save (403) leaves the Owner picker disabled, which cannot take focus.
     if (field && !field.disabled) field.focus();
     else document.getElementById("card-dimensions-heading")?.focus();
-  }, [lostKind]);
+  }, [lostPart]);
   const keepMyOwner = () => {
-    const choice = error?.choice ?? null;
-    dropError("owner");
+    const choice = errors.owner?.choice ?? null;
+    dropErrors("owner");
     saveOwner(choice);
     ownerRef.current?.focus();
   };
   const takeTheirOwner = () => {
-    dropError("owner");
+    dropErrors("owner");
     ownerRef.current?.focus();
   };
 
   const keepMine = () => {
-    dropError("text");
+    dropErrors("text");
     setNextBase(serverNext);
-    saveText(nextDraft ?? "");
+    // Sent even if this value is on its way: theirs may have landed after it.
+    void sendDrafts(nextDraft ?? "", null);
     nextActionRef.current?.focus();
   };
   const takeTheirs = () => {
-    dropError("text");
+    dropErrors("text");
     setNextDraft(null);
     setNextBase(null);
     nextActionRef.current?.focus();
   };
 
   const keepMyDate = () => {
-    dropError("date");
+    dropErrors("date");
     setDateBase(serverDate);
-    saveDate(dateDraft ?? "");
+    void sendDrafts(null, dateDraft ?? "");
     dateRef.current?.focus();
   };
   const takeTheirDate = () => {
-    dropError("date");
+    dropErrors("date");
     setDateDraft(null);
     setDateBase(null);
     dateRef.current?.focus();
@@ -492,16 +485,13 @@ function DimensionBlockView({
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
     if (!canEdit || forbidden) return;
-    const text = !conflict && nextDraft !== null && nextDraft !== serverNext && !sending("text", nextDraft.trim())
-      ? nextDraft : null;
-    const date = !dateConflict && dateDraft !== null && dateDraft !== serverDate && isPlausibleDateInput(dateDraft)
-      && !sending("date", dateDraft) ? dateDraft : null;
+    const text = !conflict && nextDraft !== null && nextDraft.trim() !== (onItsWay("text") ?? serverNext) ? nextDraft : null;
+    const date = !dateConflict && dateDraft !== null && isPlausibleDateInput(dateDraft)
+      && dateDraft !== (onItsWay("date") ?? serverDate) ? dateDraft : null;
     if (text === null && date === null) return;
     // visibilitychange and pagehide can both fire before the next render renews this function.
     flushRef.current = () => {};
-    if (text === null) saveDate(date as string);
-    else if (date === null) saveText(text);
-    else saveTextAndDate(text, date);
+    void sendDrafts(text, date);
   };
   useEffect(() => {
     const stop = onPageHide(() => flushRef.current());
@@ -512,7 +502,7 @@ function DimensionBlockView({
     const input = dateRef.current;
     if (!input || document.activeElement !== input) return false;
     // flushSync: the blur that follows must see the saved date, or it saves the draft.
-    flushSync(() => { setDateDraft(null); setDateBase(null); dropError("date"); });
+    flushSync(() => { setDateDraft(null); setDateBase(null); dropErrors("date"); });
     focusEnclosingDialog(input);
   }, NEXT_ACTION_ESCAPE_PRIORITY);
 
@@ -615,7 +605,7 @@ function DimensionBlockView({
                     who={changerName ?? "Someone"}
                     when={changedAgo(plan?.updated_at ?? "")}
                     theirs={plan?.owner ? userDisplayName(plan.owner) : "Unassigned"}
-                    kept={`Your choice, ${ownerName(error?.choice ?? null)}, was not saved.`}
+                    kept={`Your choice, ${ownerName(errors.owner?.choice ?? null)}, was not saved.`}
                     onKeepMine={keepMyOwner}
                     onTakeTheirs={takeTheirOwner}
                   />
@@ -637,7 +627,7 @@ function DimensionBlockView({
                     onBlur={(e) => {
                       // A half-entered date reads as "" with badInput set: not a request to clear the date.
                       if (e.target.validity?.badInput) { setDateDraft(null); setDateBase(null); return; }
-                      if (!dateConflict) saveDate(e.target.value);
+                      if (!dateConflict && dateDraft !== null) saveDate(e.target.value);
                     }}
                   />
                 </label>
@@ -670,7 +660,7 @@ function DimensionBlockView({
                     setNextDraft(e.target.value);
                   }}
                   // While the notice is up, leaving the field does not save: the choice is Keep mine or Use theirs.
-                  onBlur={(e) => { if (!conflict) saveText(e.target.value); }}
+                  onBlur={(e) => { if (!conflict && nextDraft !== null) saveText(e.target.value); }}
                 />
                 {remoteNote("next")}
                 {conflict && !forbidden && (
@@ -694,10 +684,10 @@ function DimensionBlockView({
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>
               {forbidden && <p role="alert" className="text-xs text-danger-on-tint">Only the card's creator or an admin can edit this. Your change was not saved.</p>}
-              {error && !errorSuperseded && (
+              {shownErrors.length > 0 && (
                 <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
-                  <span>{error.message}</span>
-                  <button ref={retryButtonRef} data-kind={error.kind} type="button" aria-disabled={retryBusy || undefined} onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40">{retryBusy ? "Retrying…" : "Retry"}</button>
+                  <span>{errorText(errors, shownErrors)}</span>
+                  <button ref={retryButtonRef} data-part={shownErrors[0]} type="button" aria-disabled={retryBusy || undefined} onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40">{retryBusy ? "Retrying…" : "Retry"}</button>
                 </p>
               )}
             </>

@@ -45,15 +45,18 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const inputRef = useRef<HTMLInputElement>(null);
-  // The last value this panel sent, and whether that save is still on its way.
-  const lastSent = useRef<{ value: string; pending: boolean } | null>(null);
+  // The last value this panel sent, whether that save is still on its way, and whether it saved.
+  const lastSent = useRef<{ value: string; pending: boolean; saved: Promise<boolean> } | null>(null);
+  // Typed in since the editor opened: a draft equal to the saved value is then a choice, not an untouched field.
+  const [touched, setTouched] = useState(false);
   // #3361: a value saved elsewhere mid-edit replaces an untouched draft; a typed one is kept and flagged.
   if (typed !== seen) {
     setSeen(typed);
     if (editing) {
-      if (draft === seen) setDraft(typed);
-      // Our own page-hide save coming back is not a change elsewhere.
-      setConflict(draft !== seen && typed !== lastSent.current?.value);
+      // Our own save coming back is not a change elsewhere, and leaves the old value typed back since (#3484).
+      const own = typed === lastSent.current?.value;
+      if (draft === seen && !(own && touched)) setDraft(typed);
+      setConflict(draft !== seen && !own);
     }
   }
   const changedElsewhere = conflict && draft.trim() !== typed;
@@ -90,28 +93,36 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
     const next = e?.relatedTarget as HTMLElement | null | undefined;
     if (next && (next === inputRef.current || next.dataset.nextActionTheirs !== undefined)) return;
     const value = draft.trim();
-    if (value === typed) {
+    const pending = pendingSave();
+    if (!pending && value === typed) {
       close();
       return;
     }
     // Typed on while the save was on its way: stay open, so the rest is saved by its own blur or on leaving.
-    if (await send(value) && draftRef.current.trim() === value) close();
+    if (await (pending?.value === value ? pending.saved : send(value)) && draftRef.current.trim() === value) close();
   };
 
-  const send = async (value: string) => {
-    const mine = { value, pending: true };
+  // The draft is compared with the value on its way, else the saved one: typing the saved value back while
+  // another is on its way is a change, or that other one would win (#3484).
+  const pendingSave = () => (lastSent.current?.pending ? lastSent.current : null);
+
+  const send = (value: string) => {
+    const mine = { value, pending: true, saved: Promise.resolve(false) };
     lastSent.current = mine;
-    try {
-      setError(null);
-      await onSave(value);
-      return true;
-    } catch {
-      // Keep the editor open with what they typed.
-      setError("Couldn't save the next action. Please try again.");
-      return false;
-    } finally {
-      mine.pending = false;
-    }
+    mine.saved = (async () => {
+      try {
+        setError(null);
+        await onSave(value);
+        return true;
+      } catch {
+        // Keep the editor open with what they typed. A newer save replaced this one: its own result counts.
+        if (lastSent.current === mine) setError("Couldn't save the next action. Please try again.");
+        return false;
+      } finally {
+        mine.pending = false;
+      }
+    })();
+    return mine.saved;
   };
 
   // #3472: leaving without a blur (the card closing; the page hidden or unloaded, where unmount effects do not
@@ -120,8 +131,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
     const value = draft.trim();
-    if (!canEdit || !editing || changedElsewhere || value === typed) return;
-    if (lastSent.current?.pending && lastSent.current.value === value) return;
+    if (!canEdit || !editing || changedElsewhere || value === (pendingSave()?.value ?? typed)) return;
     void send(value);
   };
   useEffect(() => {
@@ -146,6 +156,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
+              setTouched(true);
               setError(null);
             }}
             onBlur={(e) => void commit(e)}
@@ -217,7 +228,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
               ref={editButtonRef}
               type="button"
               aria-label={typed ? "Edit next action" : "Add next action"}
-              onClick={() => { setConflict(false); setEditing(true); }}
+              onClick={() => { setConflict(false); setTouched(false); setEditing(true); }}
               className="shrink-0 rounded px-1.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
             >
               {typed ? "Edit" : "Add"}

@@ -381,7 +381,7 @@ Same edit rule as block: **minimum role Member**, and a member may plan only car
 
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
 
-A full replace: an omitted key is cleared. Sending all three empty (`{}`) removes the plan.
+A full replace: an omitted key is cleared. Sending all three empty (`{}`) removes the plan. To change one part and keep the others, use [`PATCH`](#patch-apiv1boardsboard_idcardsiddimension-plansfield_id).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -400,3 +400,15 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 | `400` | `owner_id` is not an assignable member; `next_action` over 200 characters or containing a NUL character; `target_date` is not a date |
 | `403` | Viewer or collaborator, or a member planning another user's card |
 | `404` | The card is not on this board or is archived, or `field_id` is not a dimension field on this board. A plan hidden because `is_dimension` was turned off cannot be read or changed until it is on again |
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
+
+*Added in 1.3* (#3479). Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
+
+- **Clearing a part:** send `null` (or `""` for `next_action`). A plan left with all three empty is removed.
+- **Overlapping requests:** the kept parts are read under the card's lock, so two requests that change different parts both take effect in either order.
+- **A kept owner is not checked again:** a stored owner who can no longer be assigned does not block a change to the other parts. Sending that `owner_id` is still a `400`.
+
+```json
+{ "target_date": "2026-12-10" }
+```

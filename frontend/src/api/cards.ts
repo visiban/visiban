@@ -49,13 +49,13 @@ export const createCard = (boardId: number, data: {
 export const updateCard = (boardId: number, cardId: number, data: CardPatch) =>
   client.patch<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`, data).then((r) => r.data);
 
-/** Replace one dimension's plan on a card (#1922). A full replace: an omitted key is cleared. */
-export const putDimensionPlan = (
+/** Change the named parts of one dimension's plan on a card (#1922, #3479). An omitted part keeps its stored value. */
+export const patchDimensionPlan = (
   boardId: number,
   cardId: number,
   fieldId: number,
-  data: { owner_id: number | null; next_action: string; target_date: string | null },
-) => client.put<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data).then((r) => r.data);
+  data: { owner_id?: number | null; next_action?: string; target_date?: string | null },
+) => client.patch<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data).then((r) => r.data);
 
 export const deleteCard = (boardId: number, cardId: number) =>
   client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/`);
