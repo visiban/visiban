@@ -290,12 +290,15 @@ def record_column_requirements_change(*, column, actor, old_value):
 
 
 def snapshot_column_settings(column):
-    """The audited column-row values (``is_done``, policy) as they are now."""
-    return {"is_done": column.is_done, "policy": column_policy_value(column)}
+    """The audited column-row values (``is_done``, policy, the last sub-column) as they are now."""
+    return {
+        "is_done": column.is_done, "policy": column_policy_value(column),
+        "last_sub_column_is_work": column.last_sub_column_is_work,
+    }
 
 
 def record_column_setting_changes(*, column, actor, before):
-    """Audit ``is_done`` and policy changes on one column (#3117).
+    """Audit ``is_done``, policy and ``last_sub_column_is_work`` changes on one column (#3117, #3493).
 
     ``before`` is :func:`snapshot_column_settings` of the row read under the
     column lock; call this after the save, in the same transaction.
@@ -321,6 +324,13 @@ def record_column_setting_changes(*, column, actor, before):
         rows.append(BoardSettingChange(
             board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:policy",
             old_value=before["policy"], new_value=policy,
+        ))
+    # It re-counts recorded time, so past reports change with it (#3493); this
+    # row is the record of when and by whom.
+    if column.last_sub_column_is_work != before["last_sub_column_is_work"]:
+        rows.append(BoardSettingChange(
+            board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:last_sub_column_is_work",
+            old_value=_as_text(before["last_sub_column_is_work"]), new_value=_as_text(column.last_sub_column_is_work),
         ))
     if rows:
         BoardSettingChange.objects.bulk_create(rows)

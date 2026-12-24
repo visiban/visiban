@@ -325,7 +325,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
 | `swimlanes[].throughput_is_warning` | object | *Added in 1.3* (#2306). The same warning-band flag for the unrounded `throughput_avg_days_per_column` mean. |
 | `swimlanes[].age_heat_level` | object | The heatmap tier of each active column's unrounded `age_avg_days_per_column` mean: `"high"`, `"warning"`, `"ok"` or `null` (*Added in 1.3*) |
 | `swimlanes[].throughput_heat_level` | object | *Added in 1.3* (#2331). The same tier for the unrounded `throughput_avg_days_per_column` mean. |
-| `swimlanes[].throughput_wait_avg_days_per_column` | object | The mean time the period's visits spent in the stage's last sub-column, the wait time (*Added in 1.3*) |
+| `swimlanes[].throughput_wait_avg_days_per_column` | object | The mean time the period's visits spent in the stage's last sub-column, the wait time; `0` when the column counts it as work (*Added in 1.3*) |
 | `swimlanes[].age_wait_avg_days_per_column` | object | The same wait mean beside `age_avg_days_per_column` (*Added in 1.3*) |
 | `swimlanes[].throughput_work_avg_days_per_column` | object | *Added in 1.3*. The mean work time (every sub-column before the last) |
 | `swimlanes[].age_work_avg_days_per_column` | object | The same work-time mean for current dwell (*Added in 1.3*) |
@@ -434,7 +434,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - `column_age_days` (*new in 1.3*) is the days since the card entered its current column (or since its release, for a card released from planned, if that is later), rounded to 0.1. It is what is compared against the column's threshold.
     - A [planned child](../features/child-cards.md#planned-children) is never listed, and a released one counts from its release if that is later than its last move (*new in 1.3*).
 - **`sub_columns`:**
-    - They are in board order, each `{sub_column_uid, name, is_wait}` (`is_wait` marks the last).
+    - They are in board order, each `{sub_column_uid, name, is_wait}` (`is_wait` is `true` on the last, unless the column counts it as work with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13); at most one per column).
     - `{}` on a board with no such column, and also when the request (after `swimlane_id`, `label_id` and `parent_id`) selects no card that is live outside a done column, was archived within the window or moved within it; the two `*_sub_column_medians` maps are then `{}` too.
 
 *Changed in 1.3* (#448): columns are matched by identity, never by name. A column deleted and recreated under the same name no longer inherits the old column's visits, done flag or blocked time.

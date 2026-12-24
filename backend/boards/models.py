@@ -956,6 +956,19 @@ class Column(models.Model):
         db_default=False,
         help_text="Cards in this column never go stale. Any days set above are kept for when this is turned off.",
     )
+    # What time in the last sub-column counts as (#3493). False is #1102's rule
+    # (it waits for the next column to pull it). On the column and not on
+    # ``SubColumn`` because "last" is a position, not a property of one row.
+    # Read only through ``boards.sub_column_split``. ``db_default`` so an older
+    # pod's INSERT mid-rolling-deploy survives, as for ``never_stale``.
+    last_sub_column_is_work = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Time in this column's last sub-column counts as work instead of waiting. "
+            "Ignored when the column has no sub-columns."
+        ),
+    )
 
     class Meta:
         db_table = "columns"

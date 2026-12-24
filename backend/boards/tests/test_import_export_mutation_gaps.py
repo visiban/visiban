@@ -1810,6 +1810,7 @@ class ExportJsonShapeTests(ExportBase):
                 "entry_requirements",
                 "staleness_threshold_days",  # #2913, additive
                 "never_stale",
+                "last_sub_column_is_work",  # #3493, additive
             ],
         )
         self.assertEqual(
@@ -1829,6 +1830,7 @@ class ExportJsonShapeTests(ExportBase):
                 "entry_requirements": [],
                 "staleness_threshold_days": None,
                 "never_stale": False,
+                "last_sub_column_is_work": False,
             },
         )
         self.assertEqual(data["columns"][1]["is_done"], True)

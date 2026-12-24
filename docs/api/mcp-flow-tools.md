@@ -60,7 +60,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
     - For a date range it runs from midnight at the start of `from_date` to midnight after `to_date` in the board's time zone.
 - **`cycle_time`:** covers cards that completed in the window. Each percentile is `null` below its sample-size floor (5, 7, 20).
 - **`lead_time`:** measures from when a card was created to its first entry into a done column, for the cards whose first completion falls in the window, with the same sample-size floors as `cycle_time`. The per-card `samples` are left out.
-- **`split_work_days`, `split_wait_days`, `split_finished`:** as on the `board` row of REST `metrics/swimlanes/`.
+- **`split_work_days`, `split_wait_days`, `split_finished`:** as on the `board` row of REST `metrics/swimlanes/`. Wait is time in last sub-columns, except in columns that count it as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)).
 - **`split_work_days`, `split_wait_days`:** `null` on a board with no gated stage or with fewer than 5 cards; `split_finished` is `null` with no gated stage.
 - **`throughput`, weeks:** whole Monday-to-Sunday weeks inside the window, so the partial week at each end is left out and the default 90-day window holds twelve whole weeks (84 days).
 - **`throughput`, `median`:** needs five whole weeks and is `null` below that (always under 35 days, possibly up to 41); raise `window_days` for a median. `total` counts the completions in those weeks.
@@ -97,7 +97,7 @@ Cards that have been in their current column longer than the given percentile of
 
 - `columns`: one row per not-done column, `{column_id, column_uid, column_name, sample_size, threshold_days}`. `threshold_days` is `null` when the column has too few finished stays (fewer than 5, or too few for that percentile), and such a column flags nothing. An empty `cards` array therefore does not prove nothing is aging; read `columns`.
 - `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked, sub_column}`.
-    - `sub_column` (*new in 1.3*) is `{uid, name, is_wait}` for the card's sub-column in a gated stage, `null` outside one.
+    - `sub_column` (*new in 1.3*) is `{uid, name, is_wait}` for the card's sub-column in a gated stage, `null` outside one. `is_wait` is `true` when its time there counts as waiting: the last sub-column, unless the column has [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13).
     - `value_days` is the time in the card's current column, in days (current dwell). `blocked` is the card's current blocked state, manual or by relation.
 - `excluded_incomplete_history` (*new in 1.3*): how many cards outside a done column, under the same `swimlane_id` and `label_id`, were left out of current dwell because their history is broken or misdated, so they are never listed however long they have been there. `0` when there are none.
     - This includes a card restored from the archive outside the app (the Django admin or a direct database update), which has no record of being restored.

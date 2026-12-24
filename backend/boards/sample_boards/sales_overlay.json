@@ -54,7 +54,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Discover",
@@ -70,7 +71,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Qualify",
@@ -86,7 +88,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Shape",
@@ -102,7 +105,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Validate",
@@ -118,7 +122,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Commercial",
@@ -134,7 +139,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Commit",
@@ -150,7 +156,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Won",
@@ -166,7 +173,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Lost",
@@ -182,7 +190,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     }
   ],
   "swimlanes": [

@@ -54,7 +54,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Under Review",
@@ -70,7 +71,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Needs Clarification",
@@ -86,7 +88,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Approved",
@@ -102,7 +105,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Denied",
@@ -118,7 +122,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Closed",
@@ -134,7 +139,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     }
   ],
   "swimlanes": [

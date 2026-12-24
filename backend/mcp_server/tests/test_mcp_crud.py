@@ -99,6 +99,7 @@ class ListColumnsTests(CrudToolsTestCase):
         self.assertEqual(
             set(backlog),
             {"id", "uid", "name", "position", "color", "wip_limit", "policy", "card_count", "sub_columns",
+             "last_sub_column_is_work",  # #3493
              "entry_enforcement", "entry_requirements"},  # the last two: #1923
         )
         self.assertIsNone(backlog["entry_enforcement"])  # no requirements: not evaluated

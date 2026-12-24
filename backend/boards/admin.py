@@ -829,9 +829,13 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
         # Entry requirement mode (``entry_enforcement``) is a form field here.
         old_requirements = setting_changes.column_requirements_value(obj) if change else None
-        stored_policy = Column.objects.filter(pk=obj.pk).values_list("policy", flat=True).first() if change else None
+        stored_policy, stored_last_is_work = (
+            Column.objects.filter(pk=obj.pk).values_list("policy", "last_sub_column_is_work").first()
+            if change else None
+        ) or (None, False)
         settings_before = {
             "is_done": was_done, "policy": column_policy_value(SimpleNamespace(policy=stored_policy)),
+            "last_sub_column_is_work": stored_last_is_work,
         }
         rollup_before = column_rollup_state(obj.board)
         old_board = (

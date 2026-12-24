@@ -71,6 +71,7 @@ from groups.health import build_health_map, resolve_health_origin, valid_health_
 from boards.services.errors import (
     BoardNotFound, CardNotFound, CardServiceError,
 )
+from boards.sub_column_split import wait_sub_column_index
 from boards.utils import _get_assignable_member_ids
 from boards.views._helpers import (
     _count_subquery, card_payload_context, fetch_page_and_total, get_accessible_boards_queryset,
@@ -820,6 +821,8 @@ def _columns_payload(board):
             # #1102: the stage's ordered sub-columns, [] on a plain column.
             # REST's shape, so `gates_passed` on a card (0..len-1) is readable.
             "sub_columns": SubColumnSerializer(c.sub_columns.all(), many=True).data,
+            # #3493: whether the last of them is a work step, not a wait.
+            "last_sub_column_is_work": c.last_sub_column_is_work,
             # #1923: REST's shape. A move or create into the column can be
             # refused with entry_requirements_unmet (and MCP has no override,
             # so Block acts as Hard); read these first instead of finding out
@@ -1776,24 +1779,26 @@ def _aging_sub_columns(board, page):
     """``{card id: {uid, name, is_wait}}`` for the page's cards in gated stages (#2751).
 
     For ``aging_cards``, which names the sub-column a card is aging in instead of
-    a second dwell comparison: ``is_wait`` is the stage's last sub-column, which
-    #1102 counts as wait. Two queries for the page, however many cards.
+    a second dwell comparison: ``is_wait`` is the sub-column whose time counts as
+    wait, by the flow service's rule (#1102, #3493). Two queries for the page, however many cards.
     """
     ids = [card.id for _, card, _, _ in page]
     if not ids:
         return {}
     stages: dict = {}
-    for column_id, uid, name in (
+    last_is_work: dict = {}
+    for column_id, uid, name, is_work in (
         SubColumn.objects.filter(column__board=board).order_by("column_id", "position", "id")
-        .values_list("column_id", "uid", "name")
+        .values_list("column_id", "uid", "name", "column__last_sub_column_is_work")
     ):
         stages.setdefault(column_id, []).append({"uid": uid, "name": name})
+        last_is_work[column_id] = is_work
     found = {}
     for card_id, column_id, gates in Card.objects.filter(board=board, pk__in=ids).values_list("id", "column_id", "gates_passed"):
         subs = stages.get(column_id)
         if subs and len(subs) > 1:
             index = min(max(gates, 0), len(subs) - 1)
-            found[card_id] = {**subs[index], "is_wait": index == len(subs) - 1}
+            found[card_id] = {**subs[index], "is_wait": index == wait_sub_column_index(len(subs), last_is_work[column_id])}
     return found
 
 

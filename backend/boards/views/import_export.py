@@ -2466,6 +2466,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         # imports every column on the board default.
         ("staleness_threshold_days", _staleness_days_error),
         ("never_stale", _bool_error),
+        # Additive (#3493): a file without it counts the last sub-column as waiting.
+        ("last_sub_column_is_work", _bool_error),
     )
     swimlane_specs = (
         ("name", _text(_field_max_length(Swimlane, "name"))),
@@ -4274,6 +4276,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
                 col.get("staleness_threshold_days"), allow_empty=True,
             ),
             never_stale=col.get("never_stale", False),
+            last_sub_column_is_work=col.get("last_sub_column_is_work", False),
         )
         for i, col in enumerate(col_data)
     ])
@@ -5624,6 +5627,8 @@ def _json_export_document(board, role, *, with_files=False):
                 # Per-column staleness (#2913). Additive.
                 "staleness_threshold_days": col.staleness_threshold_days,
                 "never_stale": col.never_stale,
+                # What time in the last sub-column counts as (#3493). Additive.
+                "last_sub_column_is_work": col.last_sub_column_is_work,
             }
             for col in columns
         ],

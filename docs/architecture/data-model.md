@@ -367,6 +367,7 @@ One change to an audited board setting. The audited settings are:
 
 - `column:<uid>:is_done` (`true` / `false`)
 - `column:<uid>:policy`
+- `column:<uid>:last_sub_column_is_work` (`true` / `false`)
 - `column:<uid>:entry_requirements`
 - `column:<uid>:stage`
 
