@@ -37,10 +37,12 @@ def _candidates(user, board_ids):
     """Every plan the user owns on a live card of ``board_ids``, in list order.
 
     Tuples of (plan pk, field id, value, lane marks the field not applicable).
-    ``is_dimension`` is filtered here because a field can stop being a
-    dimension while a plan row still exists. The field must belong to the
-    card's own board: access is checked on that board, and a plan left behind
-    by a card moved in the Django admin would name a field of the old one.
+    A plan is kept when its field stops being a dimension. The default manager
+    already hides those (#3488); ``is_dimension`` is repeated here so this read
+    does not depend on which manager it goes through.
+    The field must belong to the card's own board: access is checked on that
+    board, and a plan left behind by a card moved in the Django admin would name
+    a field of the old one.
     """
     return list(
         CardDimensionPlan.objects.filter(
