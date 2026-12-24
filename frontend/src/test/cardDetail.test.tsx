@@ -6465,6 +6465,111 @@ describe('CardDetail — another session edits the open card (#3361)', () => {
   })
 })
 
+describe('CardDetail — a typed title or custom field survives closing the card (#3478)', () => {
+  const titleInput = () => screen.getByLabelText('Card title') as HTMLInputElement
+  const type = (value: string) => fireEvent.change(titleInput(), { target: { value } })
+  const hide = () => act(() => { window.dispatchEvent(new Event('pagehide')) })
+  const titles = () => mockUpdateCard.mock.calls.map((c) => c[2])
+  beforeEach(() => {
+    mockUpdateCard.mockReset()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Partial<Card>) => Promise.resolve(makeCard({ version: 2, ...patch })))
+  })
+
+  it('closing saves the typed title once, to its own card', async () => {
+    const { rerender, unmount } = render(<CardDetail key={1} {...defaultProps()} />)
+    type('  Typed  ')
+    rerender(<CardDetail key={2} {...defaultProps()} card={makeCard({ id: 2, title: 'Other card' })} />)
+    expect(mockUpdateCard.mock.calls).toEqual([[expect.anything(), 1, { title: 'Typed' }]])
+    unmount()
+    await act(async () => {})
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('hiding the page saves it once; a second event, a blur and the close send nothing more', async () => {
+    let resolve!: (c: Card) => void
+    mockUpdateCard.mockReturnValue(new Promise((r) => { resolve = r }))
+    const { unmount } = render(<CardDetail {...defaultProps()} />)
+    type('Typed')
+    act(() => { window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')) })
+    fireEvent.blur(titleInput())
+    expect(titles()).toEqual([{ title: 'Typed' }])
+    await act(async () => { resolve(makeCard({ version: 2, title: 'Typed' })) })
+    hide()
+    unmount()
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('a blur and the close in one update save it once', async () => {
+    const { unmount } = render(<CardDetail {...defaultProps()} />)
+    type('Typed')
+    act(() => { fireEvent.blur(titleInput()); unmount() })
+    expect(titles()).toEqual([{ title: 'Typed' }])
+  })
+
+  it('a title a blur sent and the server refused is not sent again on close', async () => {
+    mockUpdateCard.mockRejectedValue(new Error('offline'))
+    const { unmount } = render(<CardDetail {...defaultProps()} />)
+    type('Typed')
+    await act(async () => { fireEvent.blur(titleInput()) })
+    expect(titleInput()).toHaveValue('Typed')
+    unmount()
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('a saved title typed again after a rename elsewhere is saved on close', async () => {
+    const props = defaultProps()
+    const { rerender, unmount } = render(<CardDetail {...props} />)
+    type('Typed')
+    await act(async () => { fireEvent.blur(titleInput()) })
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, title: 'Typed' })} />)
+    rerender(<CardDetail {...props} card={makeCard({ version: 3, title: 'Theirs' })} />)
+    expect(titleInput()).toHaveValue('Theirs')
+    type('Typed')
+    unmount()
+    expect(titles()).toEqual([{ title: 'Typed' }, { title: 'Typed' }])
+  })
+
+  it('saves nothing untouched, emptied, held against a rename elsewhere, or read-only', () => {
+    const props = defaultProps()
+    const first = render(<CardDetail {...props} />)
+    hide()
+    type('   ')
+    hide()
+    first.unmount()
+    const second = render(<CardDetail {...props} />)
+    type('Mine')
+    second.rerender(<CardDetail {...props} card={makeCard({ version: props.card.version + 1, title: 'Theirs' })} />)
+    expect(screen.getByText(/Changed elsewhere to "Theirs"/)).toBeInTheDocument()
+    hide()
+    second.unmount()
+    const third = render(<CardDetail {...props} />)
+    type('Mine')
+    third.rerender(<CardDetail {...props} board={makeBoard({ current_user_role: 'viewer' })} />)
+    expect(titleInput()).toHaveAttribute('readonly')
+    hide()
+    third.unmount()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('two custom fields flushed together do not undo each other', () => {
+    const def = (id: number, name: string, field_type: 'text' | 'url') => ({
+      id, uid: `cfuid00${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false,
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+    })
+    const props = defaultProps()
+    props.board = makeBoard({ custom_field_definitions: [def(6, 'Notes', 'text'), def(7, 'Link', 'url')] })
+    props.card = makeCard({ custom_field_values: [{ field_definition: 6, value: 'old' }, { field_definition: 7, value: 'https://old.example' }] })
+    const { unmount } = render(<CardDetail {...props} />)
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'hello' } })
+    fireEvent.change(screen.getByLabelText('Link'), { target: { value: 'https://a.example' } })
+    unmount()
+    expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+    expect(mockUpdateCard.mock.calls[1][2]).toEqual({
+      custom_field_values: [{ field_definition: 6, value: 'hello' }, { field_definition: 7, value: 'https://a.example' }],
+    })
+  })
+})
+
 describe('CardDetail — a refused save undoes only what it sent (#3361)', () => {
   beforeEach(() => {
     vi.clearAllMocks()

@@ -715,14 +715,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const weightSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // #1305 — cancel (not flush) a pending weight-save debounce on unmount.
-  // This matches the established precedent for this exact 600ms debounce
-  // class: CustomFieldValueInput's own comment says its text/number debounce
-  // "mirrors CardDetail's Weight field", and that component's unmount effect
-  // also cancels outright rather than flushing (see
-  // frontend/src/components/Card/CustomFieldValueInput.tsx). #1140 already
-  // established that a surface needing a *guaranteed* capture opts into
-  // `debounceMs={0}` (immediate commit) rather than relying on a
-  // flush-on-unmount safety net. Weight only changes via +/-1 button clicks,
+  // Unlike the typed custom fields, which flush the same debounce
+  // (CustomFieldValueInput, #3478), Weight only changes via +/-1 button clicks,
   // so a cancelled debounce loses at most a single increment the user can
   // immediately redo — not a typed edit — so cancelling is the right choice
   // here, unlike (say) a free-text field.
@@ -1242,8 +1236,24 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
    * A field save that says why it failed (#3364). `save` has already rolled the value back; without
    * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
    */
-  const saveField = (patch: CardPatch, what: string) =>
-    save(patch).then(() => setFieldSaveError(null), (err: unknown) => reportFieldSaveFailure(what, err));
+  const saveField = (patch: CardPatch, what: string, onSaved?: () => void) =>
+    save(patch).then(() => { onSaved?.(); setFieldSaveError(null); }, (err: unknown) => reportFieldSaveFailure(what, err));
+
+  // Custom field values being saved now. The PATCH replaces the whole list, so each save carries the ones still
+  // on their way: two fields flushed together as the sheet closes would otherwise undo each other (#3478).
+  const fieldSavesRef = useRef(new Map<number, string>());
+  const saveCustomField = async (definitionId: number, value: string) => {
+    const pending = fieldSavesRef.current;
+    pending.delete(definitionId);
+    pending.set(definitionId, value);
+    let values = localCardRef.current.custom_field_values;
+    for (const [id, v] of pending) values = withCustomFieldValue(values, id, v);
+    try {
+      await save({ custom_field_values: values });
+    } finally {
+      if (pending.get(definitionId) === value) pending.delete(definitionId);
+    }
+  };
 
   /**
    * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button
@@ -1470,6 +1480,32 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     moveSubmitRef.current?.focus();
   }, [moveForcing]);
 
+  // The title last sent, until it is saved. `pending` while its request runs; a refused one stays, not pending.
+  const titleSentRef = useRef<{ title: string; pending: boolean } | null>(null);
+  const saveTitle = async (title: string) => {
+    if (titleSentRef.current?.pending && titleSentRef.current.title === title) return;
+    const sent = { title, pending: true };
+    titleSentRef.current = sent;
+    let saved = false;
+    await saveField({ title }, "title", () => { saved = true; });
+    sent.pending = false;
+    if (saved && titleSentRef.current === sent) titleSentRef.current = null;
+  };
+  // #3478: leaving without a blur (the sheet closing; the page hidden or unloaded, where unmount effects do
+  // not run) saves the typed title, as the due date does (#3363). Not a title held against a rename elsewhere,
+  // not an empty one, and not one a blur has already sent, whether or not that save landed.
+  const titleFlushRef = useRef<() => void>(() => {});
+  titleFlushRef.current = () => {
+    const title = localCard.title.trim();
+    if (!canEditContent || titleChangedElsewhere || !title || title === titleBaselineRef.current) return;
+    if (titleSentRef.current?.title === title) return;
+    void saveTitle(title);
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => titleFlushRef.current());
+    return () => { stop(); titleFlushRef.current(); };
+  }, []);
+
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !isImeComposing(e)) {
       e.preventDefault();
@@ -1488,7 +1524,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       // Restore if user cleared the title entirely
       setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }));
     } else if (trimmed !== titleBaselineRef.current) {
-      await saveField({ title: trimmed }, "title");
+      await saveTitle(trimmed);
     }
   };
 
@@ -3505,9 +3541,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     userId={currentUser?.id}
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
-                    onSave={(definitionId, v) => save({
-                      custom_field_values: withCustomFieldValue(localCard.custom_field_values, definitionId, v),
-                    })}
+                    onSave={saveCustomField}
                   />
                 </>
               )}
@@ -3546,9 +3580,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                                   disabled={!canEditContent}
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
-                                  onSave={(v) => save({
-                                    custom_field_values: withCustomFieldValue(localCard.custom_field_values, definition.id, v),
-                                  })}
+                                  onSave={(v) => saveCustomField(definition.id, v)}
                                 />
                                 {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={entryRequiredFor.columnName} />}
                               </div>

@@ -250,7 +250,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 
 | Field | Description |
 |---|---|
-| Title | Required |
+| Title | Required; saved when you leave the field or press Enter, or if the card closes or you leave or hide the page first, unless someone else renamed the card meanwhile |
 | Description | Rich text with a toolbar (bold, italic, code, lists, heading, blockquote). |
 | Priority | `low` / `medium` / `high` / `urgent`; only High and Urgent draw a chip, at Comfortable and Standard |
 | Assignee | Any board member |

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { useEffect, useState } from 'react'
 import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react'
 import CustomFieldValueInput from '../components/Card/CustomFieldValueInput'
@@ -492,6 +492,132 @@ describe('CustomFieldValueInput', () => {
     })
   })
 
+  describe('text, number and URL: closing or hiding the page without a blur (#3478)', () => {
+    const hide = () => act(() => { window.dispatchEvent(new Event('pagehide')) })
+    const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+    const urlDef = () => ({ ...textDef(), name: 'Link', field_type: 'url' }) as FieldDefinitionShape
+    const cases = [
+      ['text', textDef(), 'old', 'new', 'new'],
+      ['number', numberDef(), '1', '42', '42'],
+      ['URL', urlDef(), 'https://a.example', 'b.example/x', 'https://b.example/x'],
+    ] as const
+    beforeEach(() => { vi.useFakeTimers() })
+
+    describe.each(cases)('%s', (_type, definition, value, typed, saved) => {
+      it('unmounting saves the typed value once, and its timer does not save it again', () => {
+        const onCommit = vi.fn()
+        const { unmount } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        type(typed)
+        unmount()
+        act(() => { vi.advanceTimersByTime(5000) })
+        expect(onCommit.mock.calls).toEqual([[saved]])
+      })
+
+      it('hiding the page saves it once, and neither the timer, a blur nor the unmount after it does', () => {
+        const onCommit = vi.fn()
+        const { unmount } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        type(typed)
+        hide()
+        hide()
+        act(() => { vi.advanceTimersByTime(5000) })
+        fireEvent.blur(screen.getByRole('textbox'))
+        unmount()
+        expect(onCommit.mock.calls).toEqual([[saved]])
+      })
+
+      it('both page events before a render save it once', () => {
+        const onCommit = vi.fn()
+        render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        type(typed)
+        act(() => { window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')) })
+        expect(onCommit).toHaveBeenCalledTimes(1)
+      })
+
+      it('clearing the field is an edit too', () => {
+        const onCommit = vi.fn()
+        const { unmount } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        type('')
+        unmount()
+        expect(onCommit.mock.calls).toEqual([['']])
+      })
+
+      it('saves nothing untouched, typed back to the saved value, or on a plain re-render', () => {
+        const onCommit = vi.fn()
+        const { unmount, rerender } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        hide()
+        type(typed)
+        rerender(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        expect(onCommit).not.toHaveBeenCalled()
+        type(value)
+        hide()
+        unmount()
+        expect(onCommit).not.toHaveBeenCalled()
+      })
+
+      it('a draft held against a change elsewhere is not saved', () => {
+        const onCommit = vi.fn()
+        const { unmount, rerender } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        type(typed)
+        const theirs = definition.field_type === 'number' ? '7' : 'https://theirs.example'
+        rerender(<CustomFieldValueInput definition={definition} value={theirs} onCommit={onCommit} />)
+        expect(screen.getByRole('button', { name: 'Use theirs' })).toBeInTheDocument()
+        hide()
+        unmount()
+        expect(onCommit).not.toHaveBeenCalled()
+      })
+
+      it('an edit after the hide is saved by the unmount', () => {
+        const onCommit = vi.fn()
+        const { unmount } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+        type(typed)
+        hide()
+        type(`${saved}5`)
+        unmount()
+        expect(onCommit.mock.calls).toEqual([[saved], [`${saved}5`]])
+      })
+
+      it('behind an explicit Save button, closing hands over nothing more', () => {
+        const onCommit = vi.fn()
+        const { unmount } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} debounceMs={0} />)
+        type(typed)
+        const before = onCommit.mock.calls.length
+        hide()
+        unmount()
+        expect(onCommit).toHaveBeenCalledTimes(before)
+      })
+    })
+
+    it.each([
+      ['a number that is not one yet', numberDef(), '1', '-'],
+      ['a URL with a refused scheme', urlDef(), '', 'javascript:alert(1)'],
+    ])('%s is not saved', (_name, definition, value, typed) => {
+      const onCommit = vi.fn()
+      const { unmount } = render(<CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />)
+      type(typed)
+      hide()
+      unmount()
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+
+    it('a URL blur and the close in one update send it once', () => {
+      const onCommit = vi.fn()
+      const { unmount } = render(<CustomFieldValueInput definition={urlDef()} value="" onCommit={onCommit} />)
+      type('https://b.example')
+      act(() => { fireEvent.blur(screen.getByRole('textbox')); unmount() })
+      expect(onCommit.mock.calls).toEqual([['https://b.example']])
+    })
+
+    it('Escape drops the edit, so the unmount has nothing to save', () => {
+      const onCommit = vi.fn()
+      const { unmount } = render(<div role="dialog" tabIndex={-1}><CustomFieldValueInput definition={textDef()} value="old" onCommit={onCommit} /></div>)
+      screen.getByRole('textbox').focus()
+      type('new')
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+      unmount()
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+  })
+
   describe('date: closing without a blur (#3363)', () => {
     it('unmounting with a picked, unsaved date saves it', () => {
       const onCommit = vi.fn()
@@ -565,13 +691,6 @@ describe('CustomFieldValueInput', () => {
         expect(onCommit).toHaveBeenCalledTimes(2)
       })
 
-      it('a text field does nothing on hide', () => {
-        const onCommit = vi.fn()
-        render(<CustomFieldValueInput definition={textDef()} value="x" onCommit={onCommit} />)
-        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'y' } })
-        act(() => { window.dispatchEvent(new Event('pagehide')) })
-        expect(onCommit).not.toHaveBeenCalled()
-      })
     })
 
     it('Escape in the focused field puts the saved date back and leaves the host open', () => {
