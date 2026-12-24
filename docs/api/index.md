@@ -41,9 +41,9 @@ Visiban provides a WebSocket endpoint for real-time board updates. Clients conne
 
 **Authentication:** session cookie, or a short-lived ticket (since 1.2). The browser SPA relies on the existing session cookie and needs no `Authorization` header.
 
-Token-authenticated clients — native, CLI, or a front end on another origin — obtain a ticket from `POST /api/v1/auth/ws-ticket/` and pass it as `?ticket=`. See [WebSockets](websockets.md#ticket-authentication-since-12).
+Token-authenticated clients — native, CLI, or a front end on another origin — obtain a ticket from `POST /api/v1/auth/ws-ticket/` and pass it as `?ticket=`. See [WebSockets](websocket-connecting.md#ticket-authentication-since-12).
 
-**Close codes:** since 1.3 a `4001` or `4003` sent at the handshake reaches the client as that code, right after the connection opens; a handshake `1011` reaches it as a refused upgrade (HTTP `403`). See [How a refused handshake reaches the client](websockets.md#how-a-refused-handshake-reaches-the-client).
+**Close codes:** since 1.3 a `4001` or `4003` sent at the handshake reaches the client as that code, right after the connection opens; a handshake `1011` reaches it as a refused upgrade (HTTP `403`). See [How a refused handshake reaches the client](websocket-connecting.md#how-a-refused-handshake-reaches-the-client).
 
 | Code | Meaning |
 |------|---------|
@@ -56,8 +56,8 @@ Token-authenticated clients — native, CLI, or a front end on another origin �
 
 - **`4003`:**
     - Since 1.2, it can also arrive mid-stream on an open connection, when access is lost, when the account has a pending password or username change, or when the connection's credential is revoked.
-    - A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
-- **`4503`:** the server could not complete its mid-stream access re-check, for example during a database outage. It is not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked separately). See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
+    - A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websocket-delivery.md#access-re-check-and-eviction).
+- **`4503`:** the server could not complete its mid-stream access re-check, for example during a database outage. It is not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked separately). See [Access re-check and eviction](websocket-delivery.md#access-re-check-and-eviction).
 - **`1011`:** sent when the server fails unexpectedly after the handshake. Since 1.3 a failed mid-stream access re-check closes with `4503` instead.
 
 ### Message envelope
@@ -415,7 +415,7 @@ deliberate, and none will be removed or renamed in 1.x:
 | Shape | Where | Why |
 |---|---|---|
 | Nested `BoardUser` — `{ id, username, display_name, avatar_url }`, or `null` | `CardTimelineEntry.actor`, `CardActivity.actor`, `CardMovement.moved_by`, `BoardExportLog.actor`, `LensConnection.created_by`, and `BoardEvent.actor` on the [change feed](events.md) | The default for every board-scoped resource except invite links. |
-| Integer id — `actor_id` / `created_by_id` | The [change feed](events.md) (`BoardEvent.actor_id`), the admin action log (alongside `actor_username`), and the `invite.created_by_id` of a [`member.added`](websockets.md#member-events) WebSocket payload, sent to `admin` and `site_admin` recipients only | The row is append-only and stores a plain column, not a foreign key. |
+| Integer id — `actor_id` / `created_by_id` | The [change feed](events.md) (`BoardEvent.actor_id`), the admin action log (alongside `actor_username`), and the `invite.created_by_id` of a [`member.added`](websocket-events-access.md#member-events) WebSocket payload, sent to `admin` and `site_admin` recipients only | The row is append-only and stores a plain column, not a foreign key. |
 | Username string — `created_by_username` | Every invite-link row: site (`/admin/invite-links/`), group, board, and the site-admin board-invite list | One consistent convention across the whole invite family since 1.1. |
 
 **Yes, but:**

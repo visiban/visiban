@@ -202,7 +202,7 @@ location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlan
 
 - **Overviews:** about as fast with two processes: an Overview p95 of 5.8-5.9 s against 5.5-5.9 s with one, at 8 opens.
 - **Memory:** two processes peaked at about 120 MB (main) plus 163-166 MB (analytics), against 165-168 MB for one, across all four counts.
-- **Not yet measured:** one CPU, a container CPU quota, small memory limits, and a board with three years of history. The method and the per-run figures are in the [load test notes](../development/nightly-load-test.md#exit-run-two-server-processes).
+- **Not yet measured:** one CPU, a container CPU quota, small memory limits, and a board with three years of history. The method and the per-run figures are in the [load test notes](../development/nightly-load-test-exit-run.md#exit-run-two-server-processes).
 
 Keep the same `NUM_PROXIES` depth for both routes: both processes read the same setting. Sizing for the second process is in [Backend memory and CPU sizing](sizing.md#the-analytics-process), and the per-process analytics limits in [Analytics limits](limits.md#sizing-analytics-for-your-pod).
 
@@ -554,7 +554,7 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
 - **`GC_FREEZE_AFTER_STARTUP`:**
     - The objects created at import are then no longer walked by every full garbage collection; that removes most of each collection's pause, which otherwise lands as an occasional slower request on any endpoint.
     - `false` restores Python's default collector behavior. Helm: `backend.settings.gcFreezeAfterStartup`.
-    - Turning it off changes no feature, only latency. The test runner never freezes. See [the measurements](../development/nightly-load-test.md#the-december-2026-card_search-tail-after-the-fix-3008).
+    - Turning it off changes no feature, only latency. The test runner never freezes. See [the measurements](../development/nightly-load-test-card-search-history.md#the-december-2026-card_search-tail-after-the-fix--3008).
 - **`SHARE_BOARD_CACHE_TTL_SECONDS`:** must be a whole number; `0` or a negative value turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`.
 - **`DIMENSION_MATRIX_CACHE_TTL_SECONDS`:**
     - It lets the "Show 50 more" pages be slices of the kept result instead of a full recompute. The first page always recomputes, any change on the board invalidates the kept result, and it is kept per user.

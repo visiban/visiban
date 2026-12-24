@@ -202,7 +202,7 @@ At most one entry per `field_definition` per request; a `field_definition` id fr
 
     `contact_email`, `notes`, and any `is_admin_only` value are absent from that
     frame for everyone; an admin sees the change on their next REST fetch, not in real time.
-    See [WebSockets](websockets.md#swimlane-field-events-since-12) for the full contract.
+    See [WebSockets](websocket-events-fields.md#swimlane-field-events-since-12) for the full contract.
 
 ### Swimlane limits (since 1.3)
 
@@ -411,7 +411,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 
 - **Tiers written:** those it resolved to at read time (above): the first two by position become `"band"`, the next ones up to the grown cap `"details"`, and the rest `"hidden"`.
 - **Cap:** when the grown cap is above the stored one it is saved too and sent as `board.updated` after commit; a cap only grows this way, never shrinks.
-- **Events:** the changed fields are announced, after that `board.updated`, as one `swimlane_custom_field.bulk_updated` event carrying all of them *(1.3+)*, then each with its own `swimlane_custom_field.updated` event. See [WebSocket events](websockets.md#swimlane-field-events-since-12).
+- **Events:** the changed fields are announced, after that `board.updated`, as one `swimlane_custom_field.bulk_updated` event carrying all of them *(1.3+)*, then each with its own `swimlane_custom_field.updated` event. See [WebSocket events](websocket-events-fields.md#swimlane-field-events-since-12).
 - **Applying them:** apply the bulk event in one step. A client that applies the per-row events one at a time resolves a board with tiers on some fields and `null` on others after each, and where the grown cap only just holds the Details fields that can show the last field as `"hidden"` until its own event arrives.
 - **Too low a cap:** a `lane_details_cap` PATCH below the number of fields that resolve to Details is a `400`, on a board without tiers too.
 
@@ -429,7 +429,7 @@ A create is a tier write: it materializes a board without tiers first (#2658), a
 
 Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them (#2217). Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
 
-- **Where it applies:** the list and single reads below, `GET /boards/{id}/full/`, the [WebSocket events](websockets.md#custom-field-events-since-12), the [change feed](events.md) and webhooks (which read as a viewer). A JSON export by a non-admin leaves the whole admin-only definition out.
+- **Where it applies:** the list and single reads below, `GET /boards/{id}/full/`, the [WebSocket events](websocket-events-fields.md#custom-field-events-since-12), the [change feed](events.md) and webhooks (which read as a viewer). A JSON export by a non-admin leaves the whole admin-only definition out.
 - **Change feed:** the field's **current** `is_admin_only` decides, so an event recorded while the field was shared no longer shows its thresholds once the field is admin-only or deleted.
 - **Sorting:** `?ordering=` ignores the threshold fields on this endpoint.
 

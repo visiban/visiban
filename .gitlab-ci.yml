@@ -4403,7 +4403,7 @@ ws-event-reachability:
         - frontend/src/hooks/**/*
         - frontend/src/components/Board/BoardView.tsx
         - frontend/src/pages/GroupDetail.tsx
-        - docs/api/websockets.md
+        - docs/api/websocket*.md
         - scripts/check-ws-event-reachability.py
         - scripts/_paths.py
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

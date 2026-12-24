@@ -330,7 +330,7 @@ The rules are the same for both, except that an admin-only swimlane field's thre
 - **Board `/full/`.** `custom_field_definitions` and `swimlane_custom_field_definitions`
   carry the five keys; an admin-only swimlane field's read as off below `admin`.
 - **Events.** `custom_field.created` / `custom_field.updated` and the
-  `swimlane_custom_field.*` [events](websockets.md#custom-field-events-since-12) carry the
+  `swimlane_custom_field.*` [events](websocket-events-fields.md#custom-field-events-since-12) carry the
   full definition, so the five fields arrive with them.
 
 ### Choice colors

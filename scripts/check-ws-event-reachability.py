@@ -6,7 +6,8 @@ in none of them:
 
   1. **Emitted** — a ``broadcast_board_event`` / ``broadcast_group_event`` call
      in the backend.
-  2. **Documented** — a row in ``docs/api/websockets.md``.
+  2. **Documented** — a row in one of the channel's event pages under
+     ``docs/api/`` (``websocket-events-*.md``, ``websocket-group-channel.md``).
   3. **Handled** — an ``event.event === "<name>"`` branch in the frontend.
 
 ``CLAUDE.md`` declares the ``{event, data}`` board_* schema a public 1.0+
@@ -73,12 +74,9 @@ class ChannelSpec:
     emit_funcs: frozenset
     source_roots: tuple
     consumers: tuple
-    doc: str
-    doc_side: str  # "before" or "after" the group-channel heading
+    docs: tuple  # the pages holding this channel's event tables
     handlers: tuple
 
-
-DOC_SPLIT = re.compile(r"^##\s+Group channel", re.MULTILINE)
 
 BOARD = ChannelSpec(
     label="board",
@@ -96,8 +94,12 @@ BOARD = ChannelSpec(
     }),
     source_roots=("backend/boards", "backend/git_lens", "backend/groups", "backend/webhooks"),
     consumers=("backend/boards/consumers.py",),
-    doc="docs/api/websockets.md",
-    doc_side="before",
+    docs=(
+        "docs/api/websocket-events-boards.md",
+        "docs/api/websocket-events-cards.md",
+        "docs/api/websocket-events-fields.md",
+        "docs/api/websocket-events-access.md",
+    ),
     handlers=(
         "frontend/src/components/Board/BoardView.tsx",
         "frontend/src/hooks/useBoardSocket.ts",
@@ -113,8 +115,7 @@ GROUP = ChannelSpec(
     emit_funcs=frozenset({"broadcast_group_event", "_broadcast_group_event"}),
     source_roots=("backend/boards", "backend/groups"),
     consumers=("backend/groups/consumers.py",),
-    doc="docs/api/websockets.md",
-    doc_side="after",
+    docs=("docs/api/websocket-group-channel.md",),
     handlers=(
         "frontend/src/pages/GroupDetail.tsx",
         "frontend/src/hooks/useGroupSocket.ts",
@@ -415,18 +416,14 @@ def scan_emitted(root: Path, spec: ChannelSpec, consts: dict, registries):
 
 
 def parse_documented(root: Path, spec: ChannelSpec):
-    path = _contained(root, spec.doc)
-    if not path.exists():
-        raise CheckerError(f"docs page not found: {spec.doc}")
-    text = path.read_text(encoding="utf-8")
-    match = DOC_SPLIT.search(text)
-    if match is None:
-        raise CheckerError(
-            f"{spec.doc}: no '## Group channel' heading — the checker splits the page "
-            f"there to tell the two channels' event tables apart."
-        )
-    section = text[: match.start()] if spec.doc_side == "before" else text[match.start():]
-    return {c for c in DOC_ROW.findall(section) if EVENT_SHAPE.match(c)}
+    found = set()
+    for doc in spec.docs:
+        path = _contained(root, doc)
+        if not path.exists():
+            raise CheckerError(f"docs page not found: {doc}")
+        cells = DOC_ROW.findall(path.read_text(encoding="utf-8"))
+        found.update(c for c in cells if EVENT_SHAPE.match(c))
+    return found
 
 
 def parse_handled(root: Path, spec: ChannelSpec):
@@ -484,12 +481,12 @@ def reconcile(root: Path, spec: ChannelSpec, consts: dict, collections: dict, re
         )
     for name in sorted(res.declared - res.documented):
         f.append(
-            f"[{ch}] {name!r} is emitted but has no row in {spec.doc} ({ch} channel section). "
+            f"[{ch}] {name!r} is emitted but has no row in {', '.join(spec.docs)} ({ch} channel). "
             f"An undocumented event is one no integrator can consume."
         )
     for name in sorted(res.documented - res.declared - set(deprecated)):
         f.append(
-            f"[{ch}] {name!r} is documented in {spec.doc} but is not in {spec.channel_set}. "
+            f"[{ch}] {name!r} is documented in {', '.join(spec.docs)} but is not in {spec.channel_set}. "
             f"Either the docs row is stale or an emit site was deleted."
         )
     for name in sorted(set(deprecated) - res.documented):
@@ -567,7 +564,7 @@ def run(root: Path, quiet=False):
                 print(f"  ✗ {item}")
             print(
                 "\nEvery WebSocket event name must be emitted from the registry, "
-                "documented in docs/api/websockets.md, and handled in the frontend "
+                "documented in the docs/api/websocket-*.md event tables, and handled in the frontend "
                 "(or explicitly exempted with a reason). See #1078."
             )
         else:
@@ -675,7 +672,7 @@ class GroupConsumer:
         await self.send(json.dumps({"event": EVT_PING, "data": {}}))
 '''
 
-_FIXTURE_DOCS = """\
+_FIXTURE_BOARD_DOCS = """\
 # WebSocket API
 
 ## Board channel
@@ -692,7 +689,9 @@ _FIXTURE_DOCS = """\
 | `member.added` | Member added | Full object |
 | `member.updated` | Member role changed | Full object |
 | `ping` | Keepalive | `{}` |
+"""
 
+_FIXTURE_GROUP_DOCS = """\
 ## Group channel (since 1.1)
 
 | Event | Trigger | `data` shape |
@@ -747,7 +746,11 @@ _FIXTURE = {
     "backend/groups/consumers.py": _FIXTURE_GROUP_CONSUMER,
     "backend/groups/views.py": _FIXTURE_GROUP_VIEWS,
     "backend/git_lens/__init__.py": "",
-    "docs/api/websockets.md": _FIXTURE_DOCS,
+    "docs/api/websocket-events-boards.md": _FIXTURE_BOARD_DOCS,
+    "docs/api/websocket-events-cards.md": "# Card events\n",
+    "docs/api/websocket-events-fields.md": "# Field events\n",
+    "docs/api/websocket-events-access.md": "# Access events\n",
+    "docs/api/websocket-group-channel.md": _FIXTURE_GROUP_DOCS,
     "frontend/src/components/Board/BoardView.tsx": _FIXTURE_BOARDVIEW,
     "frontend/src/hooks/useBoardSocket.ts": _FIXTURE_BOARD_SOCKET,
     "frontend/src/pages/GroupDetail.tsx": _FIXTURE_GROUPDETAIL,
@@ -776,15 +779,15 @@ def self_test():
         ),
         (
             "emitted name missing from the docs page",
-            _mutate("docs/api/websockets.md", "| `card.created` | New card | Full object |\n", ""),
+            _mutate("docs/api/websocket-events-boards.md", "| `card.created` | New card | Full object |\n", ""),
             "has no row in",
         ),
         (
             "documented name nothing emits",
             _mutate(
-                "docs/api/websockets.md",
-                "| `ping` | Keepalive | `{}` |\n\n## Group channel",
-                "| `ping` | Keepalive | `{}` |\n| `card.teleported` | Ghost | `{}` |\n\n## Group channel",
+                "docs/api/websocket-events-boards.md",
+                "| `ping` | Keepalive | `{}` |\n",
+                "| `ping` | Keepalive | `{}` |\n| `card.teleported` | Ghost | `{}` |\n",
             ),
             "is documented in",
         ),

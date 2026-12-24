@@ -86,13 +86,14 @@ check "missing docs page fails closed (exit 2)" "$([ "$RC" -eq 2 ] && echo 0 || 
 mkdir -p "$TMP/drift"
 ( cd "$REPO_ROOT" && tar cf - \
     backend/boards backend/groups backend/git_lens \
-    docs/api/websockets.md \
+    docs/api/websocket-events-*.md \
+    docs/api/websocket-group-channel.md \
     frontend/src/components/Board/BoardView.tsx \
     frontend/src/hooks/useBoardSocket.ts \
     frontend/src/hooks/useGroupSocket.ts \
     frontend/src/pages/GroupDetail.tsx \
   ) | ( cd "$TMP/drift" && tar xf - )
-"$PY" - "$TMP/drift/docs/api/websockets.md" <<'PY'
+"$PY" - "$TMP/drift/docs/api/websocket-events-cards.md" <<'PY'
 import sys, pathlib
 p = pathlib.Path(sys.argv[1])
 text = p.read_text()
@@ -106,7 +107,7 @@ check "an undocumented emitted event is a finding (exit 1)" "$([ "$RC" -eq 1 ] &
 check "the finding names the event" \
   "$(grep -q "card.moved" <<<"$OUT" && echo 0 || echo 1)"
 check "the finding names the docs page" \
-  "$(grep -q "docs/api/websockets.md" <<<"$OUT" && echo 0 || echo 1)"
+  "$(grep -q "docs/api/websocket-events-cards.md" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- unknown flag is a usage error, not a pass ----------------------------
 run_gate --no-such-flag

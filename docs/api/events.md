@@ -318,7 +318,7 @@ Two consequences worth knowing:
       `card.bulk_updated` `{"card_ids": [], "reload": true}` row instead of
       their `card.updated` rows (the same applies to archiving, restoring or
       deleting a single card that blocks them): re-read the board. See
-      [Deleting a container deletes its cards](websockets.md#deleting-a-container-deletes-its-cards).
+      [Deleting a container deletes its cards](websocket-events-cards.md#deleting-a-container-deletes-its-cards).
 
 - **A choice rename is one definition event plus its cards (since 1.3).** A `PATCH`
   or `PUT` with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice)
@@ -364,7 +364,7 @@ Two consequences worth knowing:
   readers only, matching the WebSocket, which sends that frame to admin
   sockets only (#1967). As with per-user rows, other readers' pages simply do
   not contain them and are still filled to `limit`. See
-  [Share link events](websockets.md#share-link-events-since-13).
+  [Share link events](websocket-events-access.md#share-link-events-since-13).
 - `invite` on an invite-redemption `member.added` row is returned to `admin` /
   `site_admin` readers only, with no self-row exception, matching the WebSocket
   consumer (#1677). An unknown reader role strips it.
