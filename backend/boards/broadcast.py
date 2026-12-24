@@ -130,7 +130,8 @@ EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
 # each: today, a blocker archived, restored or deleted that blocked more than
 # ``services.cards.BLOCKED_PEER_FRAME_CAP`` cards on one board; and, whatever the
 # number of cards, Dimension turned back on for a field whose cards kept plans
-# (#3488). Sent INSTEAD of the per-card frames, so the frame count no longer grows with the peers
+# (#3488); and a choice rename that updated more cards than that cap (#3489).
+# Sent INSTEAD of the per-card frames, so the frame count no longer grows with the peers
 # (the parents' ``card.children_changed`` pings and sibling ``card.parent_changed``
 # frames are bounded the same way, above 100 per board);
 # the client re-reads the board. Up to the cap the per-card ``card.updated``

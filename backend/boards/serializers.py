@@ -2188,6 +2188,65 @@ class ChoiceResolutionsField(serializers.JSONField):
     :class:`ChoiceColorsField`; the rules live in :func:`validate_dimension`."""
 
 
+@extend_schema_field({"type": "object", "additionalProperties": {"type": "string"}})
+class ChoiceRenamesField(serializers.JSONField):
+    """``choice_renames`` on a definition write (#3489), schema-only like
+    :class:`ChoiceColorsField`; the rules live in :func:`clean_choice_renames`."""
+
+
+def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
+    """Validate a ``{old choice: new choice}`` map and return it trimmed (#3489).
+
+    The server receives a whole new choice list, so it cannot tell a rename from
+    a remove plus an add: the client says which it was, and the cards holding
+    the old text follow. Entries that rename nothing are dropped, and a map with
+    nothing left is ``{}``, which behaves like no map at all.
+
+    ``stored_choices`` is the field's list before the save (``None`` on create)
+    and ``new_choices`` the submitted one (``None`` when the body has none).
+    Called in ``validate()`` and again by the update view under the board and
+    definition locks, where a choice another admin changed meanwhile is a 400.
+
+    A new name that is a stored choice not itself renamed is refused: cards
+    already hold it, so two choices would merge and a card could change from
+    done to open. Swaps and chains rename every name they touch, so they pass.
+    """
+    def refuse(message):
+        raise serializers.ValidationError({"choice_renames": message})
+
+    if not isinstance(renames, dict):
+        refuse("Choice renames must be an object mapping an old choice name to its new name.")
+    if len(renames) > CHOICE_COLORS_MAX:
+        refuse(f"At most {CHOICE_COLORS_MAX} choice renames are allowed.")
+    cleaned = {}
+    for raw_old, raw_new in renames.items():
+        for name in (raw_old, raw_new):
+            if not isinstance(name, str) or not name.strip() or "\x00" in name:
+                refuse("Choice renames must use non-empty choice names without NUL (0x00) characters.")
+        old = raw_old.strip()
+        if old in cleaned:
+            refuse(f'"{old}" is renamed more than once.')
+        cleaned[old] = raw_new.strip()
+    cleaned = {old: new for old, new in cleaned.items() if old != new}
+    if not cleaned:
+        return {}
+    if stored_choices is None or new_choices is None:
+        refuse("Choice renames need the new choice list in the same request, on an existing field.")
+    if not is_dimension:
+        refuse("Choice renames can only be used on a dimension field.")
+    if any(old not in stored_choices for old in cleaned):
+        refuse("This field's choices have changed. Reload and try again.")
+    for new in cleaned.values():
+        if new not in new_choices:
+            refuse(f'"{new}" is not in the new choice list.')
+    if len(set(cleaned.values())) != len(cleaned):
+        refuse("Two choices can't be renamed to the same name.")
+    for new in cleaned.values():
+        if new in stored_choices and new not in cleaned:
+            refuse(f'"{new}" is already a choice on this field. Rename it too, or pick another name.')
+    return cleaned
+
+
 def assert_dimension_can_turn_off(definition):
     """Refuse turning ``is_dimension`` off while a stage depends on it.
 
@@ -2234,7 +2293,7 @@ def assert_dimension_can_turn_off(definition):
         })
 
 
-def validate_dimension(attrs, instance, field_type):
+def validate_dimension(attrs, instance, field_type, renames=None):
     """``is_dimension`` and ``choice_resolutions`` rules (#1921).
 
     * ``is_dimension`` is valid only on a dropdown: a dimension has exactly one
@@ -2246,6 +2305,10 @@ def validate_dimension(attrs, instance, field_type):
       ``open``. A non-empty map is refused on a field that is not a dimension;
       ``{}`` is always accepted, and a field that stops being a dimension has
       its map cleared.
+    * ``renames`` is the cleaned ``choice_renames`` map (#3489). A stored map the
+      body does not replace follows it, or a client that sends only ``choices``
+      and the renames would turn the renamed choice's done cards open. A
+      submitted map wins: its keys are already the new names.
 
     Must run after :func:`validate_definition_choices`. Mutates *attrs*.
     """
@@ -2294,6 +2357,9 @@ def validate_dimension(attrs, instance, field_type):
         return
     if not isinstance(resolutions, dict):
         resolutions = {}
+    if renames and not submitted:
+        # One pass over the old map, so a swap does not rename a key twice.
+        resolutions = {renames.get(key, key): value for key, value in resolutions.items()}
     choices = set(attrs.get("choices_json") or [])
     attrs["choice_resolutions"] = {
         key.strip(): value
@@ -2365,6 +2431,14 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
     number_style = number_style_field()
     choice_colors = ChoiceColorsField(required=False)
     choice_resolutions = ChoiceResolutionsField(required=False)
+    choice_renames = ChoiceRenamesField(
+        required=False, write_only=True,
+        help_text=(
+            "Update only, dimension fields only. Maps an old choice name to its new "
+            "name in the submitted `choices`; cards holding the old name are updated "
+            "in the same save."
+        ),
+    )
     threshold_direction = serializers.ChoiceField(
         choices=CustomFieldDefinition.ThresholdDirection.choices,
         allow_blank=True, required=False,
@@ -2393,6 +2467,8 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "created_at", "has_values",
             # Additive (#1921): dimension fields.
             "is_dimension", "choice_resolutions",
+            # Additive (#3489), write-only: never in a response, event or export.
+            "choice_renames",
             # Additive (#2570): the set this field displays under, or null.
             # Read-only: membership is written through the field-set endpoint.
             "field_set",
@@ -2471,11 +2547,21 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "field_type",
             instance.field_type if instance else CustomFieldDefinition.FieldType.TEXT,
         )
+        # Popped here and kept on the serializer for the update view, so it can
+        # never reach create() or update() as a model attribute (#3489).
+        renames = attrs.pop("choice_renames", {})
+        choices_submitted = "choices_json" in attrs
         validate_definition_choices(attrs, instance, field_type)
+        self.choice_renames = clean_choice_renames(
+            renames,
+            stored_choices=instance.choices_json if instance is not None else None,
+            new_choices=attrs["choices_json"] if choices_submitted else None,
+            is_dimension=attrs.get("is_dimension", instance.is_dimension if instance else False),
+        )
         validate_number_format(attrs, instance, field_type)
         validate_choice_colors(attrs, instance, field_type)
         validate_thresholds(attrs, instance, field_type)
-        validate_dimension(attrs, instance, field_type)
+        validate_dimension(attrs, instance, field_type, renames=self.choice_renames)
 
         board = self.context.get("board") or (instance.board if instance else None)
         if board is not None:
@@ -2506,6 +2592,20 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
                 ),
             )
         return attrs
+
+
+class ChoiceUsageSerializer(serializers.Serializer):
+    """How many cards hold one choice of a dropdown field (#3489)."""
+
+    choice = serializers.CharField(read_only=True)
+    cards = serializers.IntegerField(read_only=True, help_text="Cards on the board, archived ones not included.")
+    archived_cards = serializers.IntegerField(read_only=True)
+
+
+class ChoiceUsageListSerializer(serializers.Serializer):
+    """The ``choice-usage`` response: one entry per current choice, in choice order."""
+
+    choices = ChoiceUsageSerializer(many=True, read_only=True)
 
 
 def assert_field_set_cap(board, *, instance=None):

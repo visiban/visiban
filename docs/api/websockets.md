@@ -526,12 +526,13 @@ A child board here is a board whose cards are linked as children of cards on thi
 
 **`card.bulk_updated`**
 
-- **`card.bulk_updated`, senders:** There are two.
+- **`card.bulk_updated`, senders:** There are three.
     - Turning a field's `is_dimension` on again when a card that is not archived has a hidden [dimension plan](../features/dimension-fields.md#turn-a-dimension-off) for it: one frame after `custom_field.updated`, whatever the number of cards.
+    - A [choice rename](board-custom-fields.md#renaming-a-dimensions-choice) that updated **more than 100** cards that are not archived: one frame after `custom_field.updated`. With 100 or fewer, each card gets a `card.updated` instead. If the same save turns `is_dimension` on, there is one frame whatever the number of cards.
     - A card that is archived, restored or deleted (through the REST API, MCP or the Django admin, singly or with its column, swimlane or board) while it actively blocks **more than 100** cards on one board.
 - **`card.bulk_updated`, replaces frames:** For the blocking card, that board gets this **one** frame **instead of** a `card.updated` per blocked card. At 100 or fewer the per-card `card.updated` frames are sent exactly as before and this event is not.
 - **`card.bulk_updated`, delivery:** One frame per board, and one change-feed row and webhook delivery, whatever the number of cards.
-- **`card.bulk_updated`, clients:** Additive: a client that does not handle it (it ignores unknown events, as it should) keeps showing the old `blocker_count`, blocked indicator or missing dimension plans on those cards until its next resync or board read. Subscribe to `card.bulk_updated` as well as `card.updated` if you track `blocker_count`.
+- **`card.bulk_updated`, clients:** Additive: a client that does not handle it (it ignores unknown events, as it should) keeps showing the old `blocker_count`, blocked indicator, choice name or missing dimension plans on those cards until its next resync or board read. Subscribe to `card.bulk_updated` as well as `card.updated` if you track `blocker_count`.
 - **`card.bulk_updated`, payload:** Re-read the board (`GET /api/v1/boards/{id}/full/`), as for `card.parent_changed` with `reload`. `card_ids` is always empty and `reload` always `true` in this release; treat any frame of this event as a reload. It never carries card fields.
 
 !!! note "Entry override fields on card objects (since 1.3)"

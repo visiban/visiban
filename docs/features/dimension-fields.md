@@ -24,7 +24,7 @@ While **Dimension** is on, the field's type cannot be changed.
 You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/board-custom-fields.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
 - **Pins:** turning **Dimension** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
-- **Choices:** renaming one keeps its done/open setting but does not rewrite card values, so cards with the old name read as open. Removing one drops its setting.
+- **Choices:** a renamed choice keeps its done/open setting; see [Rename a choice](#rename-a-choice). Removing one drops its setting, and cards that hold it read as open.
 - **Tracks:** a stage's tracks are dimension fields bound to a column. A board admin can mark a dimension not applicable for a whole swimlane, which overrides card values for display and keeps them. Tracks count toward the 30-field limit.
 
 ### When a value last changed
@@ -34,6 +34,22 @@ Age in state uses when a card's value last really changed (`dimension_states` in
 - Values set before 1.3 take the time from card history where it has the change, and otherwise read as unknown.
 - Values written by CSV import or the seed and demo commands record no time and read as unknown.
 - JSON export and import carry the time.
+
+## Rename a choice
+
+A card stores the name of its choice. When you rename a choice that cards use, the editor lists each rename with the number of cards that hold the old name, for example "Approved → Signed off: 12 cards, 3 archived".
+
+- **Update these cards to the new name** is on by default. **Save field** then updates the cards with the choice, so a done card stays done. Each card gets a history entry with the old and new name, and its [age in state](#when-a-value-last-changed) does not restart. Archived cards are updated too.
+- **Turn it off** and the cards keep the old name and read as open until someone changes their value.
+- **You can swap two names** in one save, and rename one choice while removing another.
+- **You cannot merge two choices.** If the new name is already a choice on the field, cards that hold the old name are not updated. Rename that choice too, or pick another name.
+
+Two things do not follow a rename:
+
+- **Color:** the renamed choice starts [automatic](custom-fields.md#choice-colors) again.
+- **Filters** that pick the choice by its exact name, saved ones included, match nothing until you pick the new name. Filters on open, done or not applicable keep working.
+
+This applies to card dimensions. On other fields, [renaming a choice](custom-fields.md#renaming-or-removing-a-choice) never changes card values.
 
 ## Turn a dimension off
 
@@ -70,7 +86,7 @@ In the [Filter panel](filtering.md#filter-panel), a dimension filters by where i
 | **Stale** | Open or not set, unchanged for the [staleness threshold](notifications.md#staleness-threshold) or more |
 | **Pick exact states** | The field's choices |
 
-- **Resolution** follows the choice mapping: unmapped, removed or renamed values are **Open**, empty is **Not set**, and a lane marked not applicable makes every card **Not applicable**.
+- **Resolution** follows the choice mapping: unmapped or removed values, and values left on a choice's old name, are **Open**, empty is **Not set**, and a lane marked not applicable makes every card **Not applicable**.
 - **Stale** counts from [the last value change](#when-a-value-last-changed), or from column entry if cleared or unknown. A card with neither time is never stale.
 - **Combining:** resolutions and exact states are **or**-ed, then **Unassigned** and **Stale** narrow them. Different fields are **and**-ed.
 - **Chips:** one per part (`Security review: open, not set`, `Budget: unassigned`, `Legal: stale`); removing one keeps the others. The filter bar's control is read-only meanwhile: change it in the Filter panel, click it to open its editor, or remove its chip.

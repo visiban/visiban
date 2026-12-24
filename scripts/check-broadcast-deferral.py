@@ -143,6 +143,9 @@ DEFERRING_EMIT_FUNCS = frozenset({
     "record_board_event",
     "record_group_event",
     "_broadcast_after_commit",
+    # boards/services/cards.py (#3489): up to 100 card.updated, or one reload,
+    # each through _broadcast_after_commit.
+    "record_cards_updated_or_reload",
     # boards/services/share_links.py wrappers around record_board_event. Listed
     # by name because the storm check matches call names and does not follow a
     # call into its callee, so a loop over one of these would otherwise go unseen.
@@ -373,7 +376,8 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "have recorded per card, rendered in one pass before the loop. Each frame "
         "is that card's own CardSerializer payload, the per-card contract every "
         "client merges by id. record_board_event() defers each publish with "
-        "on_commit. Bounded by UNASSIGN_MAX_CARDS."
+        "on_commit. Bounded by UNASSIGN_MAX_CARDS, or by BLOCKED_PEER_FRAME_CAP "
+        "for a choice rename (#3489, via record_cards_updated_or_reload)."
     ),
     "backend/boards/services/card_links.py::announce_parent_changed": (
         "One card.parent_changed per child board that holds children of the "

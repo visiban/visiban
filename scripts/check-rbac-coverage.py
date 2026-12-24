@@ -286,6 +286,10 @@ NOT_A_GATE_NAMES = frozenset({
     "lock_board_row_or_404",
     "lock_board_and_row_or_404",
     "lock_field_cards",
+    # Choice rename (#3489): the map's shape rules and the bulk value write,
+    # both after the handler's _require_admin.
+    "clean_choice_renames",
+    "rename_choice_values",
     "lock_container_cascade",
     "lock_group_row",
     "lock_group_for_board_placement",

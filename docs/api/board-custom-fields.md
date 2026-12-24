@@ -99,6 +99,7 @@ import counts the two pools the same way.
 | `has_values` | boolean | yes | `true` when at least one card, archived cards included, holds a value for this field (*Since 1.3*) |
 | `is_dimension` | boolean | no | Marks a `"dropdown"` field as a [dimension](../features/dimension-fields.md#dimension-fields-13); `false` by default (*Since 1.3*) |
 | `choice_resolutions` | object | no | `{choice: resolution}` map, each `"open"`, `"satisfied"` or `"not_applicable"` (*Since 1.3*) |
+| `choice_renames` | object | write-only | `{old choice: new choice}`: update the cards holding the old name in the same save. Never returned; see [Renaming a dimension's choice](#renaming-a-dimensions-choice) (*Since 1.3*) |
 
 **Yes, but:**
 
@@ -461,7 +462,7 @@ Besides the `400` cases above, this endpoint answers `401` (no valid credential)
 ### `PATCH /api/v1/boards/{id}/custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `is_dimension`, `choice_resolutions`, `choice_renames`, and the `threshold_*` fields
 
 `PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send and is the one to use for a rename or a single-option change.
 
@@ -471,7 +472,8 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
 > that already hold it: the stored value keeps reading back. A dropdown value that is no
 > longer a choice can no longer be written again; a multi-select entry that is no longer a
 > choice may be re-written on the same card (kept alongside other edits) but not added
-> anywhere else — see [Multi-select fields](#multi-select-fields).
+> anywhere else — see [Multi-select fields](#multi-select-fields). The one exception is
+> `choice_renames` on a dimension, below.
 
 > **Since 1.2:** `field_type` is frozen once any card holds a value for the field, because a stale `CustomFieldValue` is never revalidated or migrated against a new type and a change would corrupt it silently. Delete and recreate the field to change its type once it has values.
 >
@@ -488,6 +490,7 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   or a non-empty map on a type without choices — see [Choice colors](#choice-colors).
   Renaming or removing a choice prunes its color; retyping away from a choice type clears
   the map.
+- `400 Bad Request` with a `choice_renames` key for a map that cannot be applied; see [Renaming a dimension's choice](#renaming-a-dimensions-choice).
 - `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
   [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a stage still depends
   on: it is one of the stage's tracks, or *(since 1.3)* a column's
@@ -506,6 +509,55 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
 - **Turning on** with plans to bring back adds 1 to the `version` of each card holding one, archived cards included, and leaves its `updated_at`. After `custom_field.updated`, one [`card.bulk_updated`](websockets.md) `{ "card_ids": [], "reload": true }` is sent if any of those cards is not archived, whatever their number: re-read the board. `choice_resolutions` is not restored; send it in the same request.
 
 *(1.3+, #3244)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.
+
+#### Renaming a dimension's choice
+
+> **Added in 1.3** (#3489)
+
+A card stores its choice by name, so on a [dimension](../features/dimension-fields.md#rename-a-choice) a card left on an old name reads as open. Send `choice_renames`, `{old name: new name}`, with the new `choices` to update those cards in the same save:
+
+```json
+{ "choices": ["Pending", "Signed off"], "choice_renames": { "Approved": "Signed off" } }
+```
+
+- **Optional and write-only.** Without it, or with `{}`, no card changes, as before 1.3. It is never in a response or an event.
+- **All entries apply at once**, so a swap (`{ "A": "B", "B": "A" }`) or a chain is safe. Names are trimmed, and an entry whose names are equal is ignored.
+- **Each card holding an old name**, archived cards included, gets the new value, a `custom_field_changed` history entry, a new `updated_at` and 1 added to its `version`. `value_changed_at` is kept: a rename is not a change of state.
+- **`choice_resolutions`** follows the rename when you do not send it. If you send it, use the new names. **`choice_colors`** does not follow: send the color under the new name to keep it.
+- **Saved filters** that name the old choice are not changed.
+- **Events:** `custom_field.updated`, then a `card.updated` for each updated card that is not archived, or one [`card.bulk_updated`](websockets.md) reload above 100 such cards or when the same save turns `is_dimension` on.
+- **Errors:** all `400 Bad Request` keyed by `choice_renames`, and nothing is written:
+
+    | Cause | Message |
+    |---|---|
+    | Not an object | `Choice renames must be an object mapping an old choice name to its new name.` |
+    | `null` | `This field may not be null.` |
+    | More than 100 entries | `At most 100 choice renames are allowed.` |
+    | A name that is not a string, is blank, or contains NUL (`\u0000`) | `Choice renames must use non-empty choice names without NUL (0x00) characters.` |
+    | The same old name twice after trimming | `"A" is renamed more than once.` |
+    | A create, or no `choices` in the body | `Choice renames need the new choice list in the same request, on an existing field.` |
+    | The field is not a dimension after the save | `Choice renames can only be used on a dimension field.` |
+    | An old name that is not a stored choice, for example because another admin changed the list | `This field's choices have changed. Reload and try again.` |
+    | A new name that is not in the submitted `choices` | `"X" is not in the new choice list.` |
+    | Two old names with one new name | `Two choices can't be renamed to the same name.` |
+    | A new name that is a stored choice you are not renaming too | `"X" is already a choice on this field. Rename it too, or pick another name.` |
+
+### `GET /api/v1/boards/{id}/custom-fields/{field_id}/choice-usage/`
+
+> **Added in 1.3** (#3489)
+
+How many cards hold each choice of a `"dropdown"` field. Requires board admin.
+
+**Response `200 OK`:**
+
+```json
+{ "choices": [ { "choice": "Approved", "cards": 12, "archived_cards": 3 }, { "choice": "Pending", "cards": 0, "archived_cards": 0 } ] }
+```
+
+- One entry per current choice, in `choices` order, zeros included. Values that are no longer a choice are not counted.
+- `cards` does not include archived cards; `archived_cards` counts only those.
+
+**Errors:** `403 Forbidden` below board admin; `404 Not Found` without access to the board, for a field on another board, or for a field that is not a `"dropdown"`.
 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin.

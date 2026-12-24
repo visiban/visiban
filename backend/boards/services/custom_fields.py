@@ -20,8 +20,15 @@ It is called from inside ``boards.services.cards.update_card`` /
 ``create_card``'s transaction (the serializer's ``save()`` runs there), so every
 write here rolls back with the card if any later step fails, and the
 ``card.updated`` broadcast the service defers already reflects it.
+
+One other writer of existing card values lives here: ``rename_choice_values``
+(#3489), which moves many cards from a dimension's old choice name to its new
+one inside the definition save. It keeps the history row and the signal of a
+normal edit, and leaves ``value_changed_at`` alone, because the card's state did
+not change.
 """
 
+from django.db.models import Case, F, Q, TextField, Value, When
 from django.utils import timezone
 
 from ..models import (
@@ -32,26 +39,84 @@ from ..signals import (
 )
 
 
-def lock_field_cards(*, board_id, field_id, planned=False):
+def lock_field_cards(*, board_id, field_id, planned=False, holding=()):
     """Lock the cards a definition save is about to touch, and return them (#3488).
 
-    ``planned`` selects the cards with a plan for the field, archived ones and
-    hidden plans included. Without it nothing is selected and no query runs.
+    ``planned`` selects the cards with a plan for the field, hidden plans
+    included; ``holding`` those whose value for it is one of the given strings
+    (#3489). Archived cards are included in both. With neither, nothing is
+    selected and no query runs.
 
     Call it inside the transaction, after the board row lock and BEFORE the
     definition row lock: ``set_dimension_plan`` locks card -> field, so taking
     the cards after the definition could deadlock with it. One statement in pk
     order, ``FOR NO KEY UPDATE``, like every other multi-card lock.
     """
-    if not planned:
+    wanted = Q()
+    if planned:
+        # all_objects: the field is not a dimension yet, so its plans are hidden.
+        wanted |= Q(pk__in=CardDimensionPlan.all_objects.filter(
+            field_definition_id=field_id,
+        ).values("card_id"))
+    if holding:
+        wanted |= Q(pk__in=CustomFieldValue.objects.filter(
+            field_definition_id=field_id, value__in=list(holding),
+        ).values("card_id"))
+    if not wanted:
         return []
-    # all_objects: the field is not a dimension yet, so its plans are hidden.
-    planned_ids = CardDimensionPlan.all_objects.filter(field_definition_id=field_id).values("card_id")
     return list(
         Card.objects.select_for_update(no_key=True)
-        .filter(board_id=board_id, pk__in=planned_ids)
+        .filter(wanted, board_id=board_id)
         .order_by("pk")
     )
+
+
+def rename_choice_values(*, definition, renames, cards, actor):
+    """Move ``cards`` from each old choice name in ``renames`` to its new one (#3489).
+
+    ``renames`` is a map cleaned by ``serializers.clean_choice_renames`` and
+    ``cards`` the rows ``lock_field_cards(holding=renames)`` locked in the same
+    transaction. Returns the cards whose value changed, archived ones included:
+    a card restored later must not come back reading as open.
+
+    ``value_changed_at`` is deliberately not written. A rename is not a state
+    change, so the age shown in the matrix must not restart.
+    """
+    by_id = {card.pk: card for card in cards}
+    rows = CustomFieldValue.objects.filter(
+        field_definition=definition, card_id__in=by_id, value__in=list(renames),
+    )
+    held = list(rows.order_by("card_id").values_list("card_id", "value"))
+    if not held:
+        return []
+    # One statement: an UPDATE per pair would apply a swap or chain twice.
+    rows.update(value=Case(
+        *[When(value=old, then=Value(new)) for old, new in renames.items()],
+        default=F("value"), output_field=TextField(),
+    ))
+    changed = [(by_id[card_id], old, renames[old]) for card_id, old in held]
+    CardActivity.objects.bulk_create([
+        CardActivity(
+            card=card,
+            event_type=CardActivity.EventType.CUSTOM_FIELD_CHANGED,
+            from_value=old,
+            to_value=new,
+            actor=actor,
+            item_text=definition.name[:500],
+        )
+        for card, old, new in changed
+    ], batch_size=1000)
+    # What any value edit does to its card. ``update()`` skips ``auto_now``.
+    Card.objects.filter(pk__in=[card.pk for card, _, _ in changed]).update(
+        version=F("version") + 1, updated_at=timezone.now(),
+    )
+    for card, old, new in changed:
+        # Inside the transaction, once per value, like ``_apply_values``.
+        custom_field_value_changed.send(
+            sender=CustomFieldValue, card=card, field_definition=definition,
+            old_value=old, new_value=new, actor=actor,
+        )
+    return [card for card, _, _ in changed]
 
 
 def _apply_values(*, value_model, owner_field, owner, pairs, signal, signal_kwarg, actor,

@@ -424,6 +424,22 @@ def record_card_updated_frames(board, card_ids, actor_id, render_many):
         _broadcast_after_commit(board.pk, _broadcast.EVT_CARD_UPDATED, payload, actor_id)
 
 
+def record_cards_updated_or_reload(board, card_ids, actor_id, render_many):
+    """Tell the board that one write changed these cards, in a bounded number of frames (#3489).
+
+    Up to :data:`BLOCKED_PEER_FRAME_CAP` cards get a ``card.updated`` each; more
+    get one ``card.bulk_updated`` reload and nothing is rendered, the same bound
+    ``_broadcast_blocked_peers`` uses. Call inside the write's transaction.
+    """
+    ids = list(card_ids)
+    if len(ids) > BLOCKED_PEER_FRAME_CAP:
+        _broadcast_after_commit(
+            board.pk, _broadcast.EVT_CARD_BULK_UPDATED, {"card_ids": [], "reload": True}, actor_id,
+        )
+        return
+    record_card_updated_frames(board, ids, actor_id, render_many)
+
+
 def _blocked_peer_ids(card):
     """Ids of the cards ``card`` actively blocks (#449).
 

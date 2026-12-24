@@ -320,6 +320,11 @@ Two consequences worth knowing:
       deleting a single card that blocks them): re-read the board. See
       [Deleting a container deletes its cards](websockets.md#deleting-a-container-deletes-its-cards).
 
+- **A choice rename is one definition event plus its cards (since 1.3).** A `PATCH`
+  with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice) records
+  `custom_field.updated`, then a `card.updated` row per updated card, or one
+  `card.bulk_updated` row above 100 cards. Archived cards are updated without a row.
+
 ### Fields that depend on who is reading
 
 - `is_moderator` is stripped from `member.added` and `member.updated` payloads
