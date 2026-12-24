@@ -189,7 +189,7 @@ class DefaultChildBoardWriteTests(DefaultChildBoardFixture):
         self.set_default()
         r = self.patch_board(self.admin, {"cards_can_have_children": True}, url=f"/api/v1/boards/{self.child.pk}/")
         self.assertEqual(r.status_code, 400)
-        self.assertIn("default child board", r.json()["cards_can_have_children"][0])
+        self.assertIn("sends its new child cards to this one", r.json()["cards_can_have_children"][0])
         self.child.refresh_from_db()
         self.assertFalse(self.child.cards_can_have_children)
 

@@ -2217,6 +2217,11 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
     return { user, onUpdate }
   }
 
+  it('focuses the switch when opened on it, as the card sheet pointer does (#3492)', async () => {
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialSetting="Cards on this board can have children" />)
+    await waitFor(() => expect(screen.getByRole('switch', { name: SWITCH })).toHaveFocus())
+  })
+
   it('admin sees the switch off by default, with the description and status tied to it', async () => {
     await openRules(fakeBoard)
     const sw = await screen.findByRole('switch', { name: SWITCH })
@@ -2301,7 +2306,7 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
     expect(screen.getByTestId('children-status')).toHaveTextContent("Off. Can't be turned on: 2 reasons below.")
     const group = screen.getByRole('group', { name: "A child can't also have children" })
     expect(group).toHaveTextContent('4 cards here are children of cards on another board.')
-    expect(group).toHaveTextContent('This board is the default child board of Pipeline.')
+    expect(group).toHaveTextContent('Pipeline sends its new child cards here.')
     expect(within(group).getByRole('link', { name: 'Change on Pipeline' })).toHaveAttribute('href', '/boards/12?settings=rules')
     sw.focus()
     await user.keyboard('{Enter}')
@@ -2339,7 +2344,7 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
     })
     await openRules(fakeBoard)
     const group = await screen.findByRole('group', { name: "A child can't also have children" })
-    expect(group).toHaveTextContent("another board you can't open")
+    expect(group).toHaveTextContent("Another board you can't open sends its new child cards here.")
     expect(within(group).queryAllByRole('link')).toHaveLength(0)
     expect(group.textContent?.match(/Ask an admin of that board\./g)).toHaveLength(2)
     expect(group).toHaveTextContent('1 card here is a child of cards on another board.')
@@ -2395,7 +2400,7 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
   it('shows the default child board select only while on, listing the admin options', async () => {
     vi.mocked(getDefaultChildBoardOptions).mockResolvedValue({ boards: [{ id: 7, name: 'Delivery' }] })
     const { user, onUpdate } = await openRules({ ...fakeBoard, cards_can_have_children: true, default_child_board: null })
-    const select = await screen.findByRole('combobox', { name: /Default child board/ })
+    const select = await screen.findByRole('combobox', { name: /Where new child cards go/ })
     expect(select).toHaveTextContent('None (ask each time)')
     await user.click(select)
     await user.click(await screen.findByRole('option', { name: 'Delivery' }))
@@ -2411,14 +2416,14 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
   it('shows no cap line for a complete list or an older server without boards_total (#2449)', async () => {
     vi.mocked(getDefaultChildBoardOptions).mockResolvedValue({ boards: [{ id: 7, name: 'Delivery' }], boards_total: 1 })
     await openRules({ ...fakeBoard, cards_can_have_children: true, default_child_board: null })
-    await screen.findByRole('combobox', { name: /Default child board/ })
+    await screen.findByRole('combobox', { name: /Where new child cards go/ })
     expect(screen.queryByTestId('default-child-board-cap')).toBeNull()
   })
 
   it('clearing the default sends null; an unlisted current default reads as not changeable', async () => {
     vi.mocked(getDefaultChildBoardOptions).mockResolvedValue({ boards: [] })
     const { user, onUpdate } = await openRules({ ...fakeBoard, cards_can_have_children: true, default_child_board: 99 })
-    const select = await screen.findByRole('combobox', { name: /Default child board/ })
+    const select = await screen.findByRole('combobox', { name: /Where new child cards go/ })
     expect(select).toHaveTextContent("A board you can't change")
     await user.click(select)
     await user.click(await screen.findByRole('option', { name: 'None (ask each time)' }))
@@ -2428,7 +2433,7 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
   it('has no default select while the switch is off', async () => {
     await openRules(fakeBoard)
     await screen.findByRole('switch', { name: SWITCH })
-    expect(screen.queryByText('Default child board')).toBeNull()
+    expect(screen.queryByText('Where new child cards go')).toBeNull()
   })
 
   it('the board delete confirm names the parent boards it hurts and the hidden ones', async () => {
@@ -4804,7 +4809,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
     ['Use my own density', 'display'],
     ['Calculate health status automatically', 'rules'],
     ['Cards on this board can have children', 'rules'],
-    ['Default child board', 'rules'],
+    ['Where new child cards go', 'rules'],
     ['Enable public share link', 'sharing'],
     ['Moderator', 'members'],
     ['Invite by email', 'members'],

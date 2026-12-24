@@ -196,7 +196,7 @@ After posting, the line above the box reads "Posted · You, just now" with a lin
 
 **Moving from the Card tab** <span class="vb-version" title="Added in 1.3">1.3+</span>: the first key fact is a bordered button with the card's column, for example **Review ▾** (larger on touch screens). Click it, or press <kbd>V</kbd> anywhere on the open card, to open a **Move to** popover: choose the destination swimlane and column from the dropdowns, then click **Move**.
 
-- **Rules:** under every column the list shows its rules in one line, for example "Needs Design link · Stale after 14 days", even where a column's rules are otherwise hidden. The board's **Move to…** menu, the selection toolbar's **Move to...** and the command palette's **Move card to…** show the same line. The summary's **Move to…** picker shows the chosen column's rules under it; the **Children** tab's Move dialog, and the one in the board's Children mode, show it under each column of the child board.
+- **Rules:** under every column the list shows its rules in one line, for example "Needs Design link · Stale after 14 days", even where a column's rules are otherwise hidden. The board's **Move to…** menu, the selection toolbar's **Move to...** and the command palette's **Move card to…** show the same line. The summary's **Move to…** picker shows the chosen column's rules under it; the **Children** tab's Move dialog, and the one in the board's Children mode, show it under each column of the child's board.
 - **Limits** are enforced as for drag-and-drop. A blocked move's popover names the column and shows the limit's numbers.
 
     For a soft WIP or weight limit, board admins also get **Move anyway (admin override)** there; the card's assignee gets **Move anyway (assignee override)**, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves. Hard WIP limits have no override.
@@ -279,7 +279,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 When nobody has typed one, the panel shows, first match wins:
 
 1. the first open checklist item, items assigned to the card's owner first, then by due date;
-2. the first open child card, on this board or a child board, by due date (only on a board whose cards can have children, or a card that already has some; elsewhere the rule text under the value leaves this step out).
+2. the first open child card, on this board or on another board, by due date (only on a board whose cards can have children, or a card that already has some; elsewhere the rule text under the value leaves this step out).
 
 A line under the value says where it came from (for example "checklist item 4 of 7 · Jae · due Dec 4"). Child cards on a board you can't open read "Linked card you can't open" and name nothing. Next actions planned per dimension stay in the dimension panel and are not part of this chain.
 

@@ -294,7 +294,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         setLinkBoards(boards);
       }
     } catch {
-      setLinkError("Couldn't load the child boards. Try again.");
+      setLinkError("Couldn't load the boards for child cards. Try again.");
     }
   };
 

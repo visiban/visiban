@@ -234,6 +234,8 @@ export interface UseFirstMeetMessage {
   /** The member upgrade line's button: show column rules and open Advanced, on the account (local in the demo).
    *  `alsoRetire` lands in the same user update, so the two writes cannot overwrite each other. */
   showEverything: (alsoRetire?: NoticeKey) => void;
+  /** #3492: retired on the account or in this tab. For notices that are not visit messages (the child cards line). */
+  isDismissed: (key: NoticeKey) => boolean;
 }
 
 export function useFirstMeetMessage(args: {
@@ -334,5 +336,10 @@ export function useFirstMeetMessage(args: {
       .catch(() => onUserUpdated?.(local));
   }, [currentUser, demoMode, onUserUpdated]);
 
-  return { message, retire, showEverything };
+  const isDismissed = useCallback(
+    (key: NoticeKey) => localDismissed.has(key) || !!currentUser?.dismissed_notices?.includes(key),
+    [localDismissed, currentUser],
+  );
+
+  return { message, retire, showEverything, isDismissed };
 }

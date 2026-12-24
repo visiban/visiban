@@ -6756,3 +6756,60 @@ describe('CardDetail — due date changed elsewhere while a draft is held (#3465
     expect(mockUpdateCard).not.toHaveBeenCalled()
   })
 })
+
+// #3492: the line under the checklist that points to the child cards switch.
+describe('CardDetail — child cards pointer (#3492)', () => {
+  const items = [{ id: 1, text: 'Draft', is_checked: false, position: 0, created_by: fakeUser, assignee: null, due_date: null, created_at: '' }]
+  const pointer = (isAdmin = true) => ({ isAdmin, onSetUp: vi.fn(), onDismiss: vi.fn() })
+  const line = () => screen.queryByTestId('child-cards-pointer')
+  const mount = async (props: Partial<React.ComponentProps<typeof CardDetail>>, list: unknown[] = items) => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue(list)
+    render(<CardDetail {...defaultProps()} {...props} />)
+    await waitForSheetLoaded()
+  }
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('gives an admin a link to the switch', async () => {
+    const p = pointer()
+    await mount({ childCardsPointer: p })
+    expect(line()).toHaveTextContent('Need part of this tracked on another board? Set up child cards')
+    fireEvent.click(screen.getByRole('button', { name: 'Set up child cards' }))
+    expect(p.onSetUp).toHaveBeenCalledTimes(1)
+    expect(p.onDismiss).not.toHaveBeenCalled()
+  })
+
+  it('tells a member who can turn it on, with no control for the switch', async () => {
+    await mount({ childCardsPointer: pointer(false) })
+    expect(line()).toHaveTextContent('Need part of this tracked on another board? A board admin can turn on child cards.')
+    expect(within(line()!).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Dismiss child cards tip'])
+    expect(within(line()!).queryByRole('link')).toBeNull()
+  })
+
+  it('dismisses and returns focus to the checklist heading', async () => {
+    const p = pointer()
+    await mount({ childCardsPointer: p })
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss child cards tip' }))
+    expect(p.onDismiss).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /^Checklist/, expanded: true })).toHaveFocus()
+  })
+
+  it.each([
+    ['the prop is absent', {}, items],
+    ['the checklist is empty', { childCardsPointer: pointer() }, []],
+    ['the card has a parent', { childCardsPointer: pointer(), card: makeCard({ parent: { id: 9, hidden: true } as unknown as Card['parent'] }) }, items],
+    ['the card has leftover children', { childCardsPointer: pointer(), card: makeCard({ children_rollup: { total: 1 } as unknown as Card['children_rollup'] }) }, items],
+    ['the card is archived', { childCardsPointer: pointer(), card: makeCard({ archived_at: '2026-01-01T00:00:00Z' }) }, items],
+    ['child cards are on', { childCardsPointer: pointer(), board: makeBoard({ cards_can_have_children: true }) }, items],
+  ])('stays hidden when %s', async (_why, props, list) => {
+    await mount(props as Partial<React.ComponentProps<typeof CardDetail>>, list as unknown[])
+    await revealChecklist()
+    expect(line()).toBeNull()
+  })
+
+  it('goes with a collapsed checklist', async () => {
+    await mount({ childCardsPointer: pointer() })
+    fireEvent.click(screen.getByRole('button', { name: /^Checklist/, expanded: true }))
+    expect(line()).toBeNull()
+  })
+})

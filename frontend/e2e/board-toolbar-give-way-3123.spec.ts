@@ -127,7 +127,7 @@ test.describe('board toolbar give-way (#3123)', () => {
       test(`one row at ${width}px with a long count and long lane labels${childBoards ? ', and the child-board hint' : ''}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 })
         await openBoard(page, { childBoards })
-        if (childBoards) await expect(page.getByTestId('view-child-boards-hint')).toHaveText('· 4 child boards')
+        if (childBoards) await expect(page.getByTestId('view-child-boards-hint')).toHaveText('· Children on 4 boards')
         await expectOneRow(page)
       })
     }
@@ -266,9 +266,9 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
 test.describe('View button name matches its visible label (#3252)', () => {
   // [perLane, full form at 1440, badge form at 1024 and 390]: 4 and 1 are exact counts, two lanes with boards read "Child boards".
   const CASES = [
-    [[4], 'View · 4 child boards', 'View 4 child boards'],
-    [[1], 'View · 1 child board', 'View 1 child board'],
-    [[2, 3], 'View · Child boards', 'View Child boards'],
+    [[4], 'View · Children on 4 boards', 'View 4 boards with children'],
+    [[1], 'View · Children on 1 board', 'View 1 board with children'],
+    [[2, 3], 'View · Children on other boards', 'View Children on other boards'],
   ] as const
   for (const [perLane, full, badge] of CASES) {
     for (const [width, name] of [[1440, full], [1024, badge], [390, badge]] as const) {

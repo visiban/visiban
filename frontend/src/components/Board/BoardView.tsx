@@ -4413,6 +4413,24 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     entryUnmetByColumn,
   });
   retireNoticeRef.current = firstMeet.retire;
+  // #3492: the card sheet's pointer to the child cards switch. Every condition must be positively known, so a
+  // missing flag, role or notice list hides it. Admin here is BoardView's (board admin or site admin, the people
+  // the switch is enabled for); a "Preview as" member sees nothing, as dismissing would write to the account.
+  const childCardsPointer = board.cards_can_have_children === false
+    && !previewing
+    && roleCanEditCards(board.current_user_role)
+    && Array.isArray(currentUser?.dismissed_notices)
+    && !firstMeet.isDismissed("tip_child_cards")
+    ? {
+        isAdmin,
+        onSetUp: () => {
+          setSettingsInitialTab("rules");
+          setSettingsInitialSetting("Cards on this board can have children");
+          setShowSettings(true);
+        },
+        onDismiss: () => firstMeet.retire("tip_child_cards"),
+      }
+    : undefined;
   // #3201: a card sheet save that sets a track on the card is using tracks, which retires that tip.
   const onCardDetailUpdated = useCallback((c: Card) => {
     const b = latestBoardRef.current;
@@ -5285,6 +5303,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <SectionErrorBoundary section="Board settings" onDismiss={() => setShowSettings(false)}>
       <BoardSettingsModal
         board={board}
+        // #3492: the pointer that opened Settings is gone once the switch is on; focus the checklist heading instead.
+        restoreFocusTo={() => document.querySelector<HTMLElement>("[data-card-checklist-toggle]")}
         isAdmin={isAdmin}
         onPreviewAsMember={canPreview ? () => setShowPreviewPicker(true) : undefined}
         computedValues={computedValues}
@@ -5566,6 +5586,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             card={liveSelectedCard ?? selectedCard}
             board={board}
             onOpenCardSections={openCardSections}
+            childCardsPointer={childCardsPointer}
             onOpenBoardHistory={openBoardHistory}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
@@ -6868,6 +6889,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             focusAssignee={assigneeFocusCardId === selectedCard.id}
             onOpenBoardSettings={isAdmin ? () => { setSettingsInitialTab("field-sets"); setShowSettings(true); } : undefined}
             onOpenCardSections={openCardSections}
+            childCardsPointer={childCardsPointer}
             onOpenBoardHistory={openBoardHistory}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}

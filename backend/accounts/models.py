@@ -956,6 +956,7 @@ class UserNoticeDismissal(models.Model):
         MOVED_BOARD_ACTIONS = "moved_board_actions", "One-time note: board actions moved"
         MOVED_VIEW = "moved_view", "One-time note: show-as modes moved"
         TIP_COMPACT_MARKS = "tip_compact_marks", "One-time note: marks on compact cards"
+        TIP_CHILD_CARDS = "tip_child_cards", "One-time line: child cards pointer"
 
     # The notices that only make sense to someone who used Visiban before the
     # quiet-defaults release; see ``dismissed_notice_keys``. The "Moved here"

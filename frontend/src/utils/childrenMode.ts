@@ -191,7 +191,7 @@ export function laneBlockedLabel(lane: Pick<ChildrenViewLane, "blocked" | "in_pr
 export const parentsLabel = (n: number) => `${n} ${n === 1 ? "parent" : "parents"}`;
 
 export function laneSubtitle(lane: Pick<ChildrenViewLane, "parents" | "child_boards">): string {
-  return `${parentsLabel(lane.parents)} · ${lane.child_boards} child ${lane.child_boards === 1 ? "board" : "boards"}`;
+  return `${parentsLabel(lane.parents)} · children on ${lane.child_boards} ${lane.child_boards === 1 ? "board" : "boards"}`;
 }
 
 /** The band total split for drawing: the bold in-progress count, then " of 16" or " · 2 planned". */
@@ -419,18 +419,18 @@ export function childBoardHint(lanes: readonly Pick<ChildrenViewLane, "child_boa
   if (withBoards.length === 0) return null;
   return { count: withBoards.length === 1 ? withBoards[0].child_boards : null };
 }
-/** "4 child boards", "1 child board", or "Child boards" with no exact count. */
+/** "Children on 4 boards", "Children on 1 board", or "Children on other boards" with no exact count. */
 export function childBoardPhrase(hint: ChildBoardHint): string {
-  if (hint.count == null) return "Child boards";
-  return `${hint.count} ${hint.count === 1 ? "child board" : "child boards"}`;
+  if (hint.count == null) return "Children on other boards";
+  return `Children on ${hint.count} ${hint.count === 1 ? "board" : "boards"}`;
 }
 /** The View trigger's tooltip; M is named only where Show as exists, which a hint implies. */
 export function viewTriggerTooltip(hint: ChildBoardHint | null): string {
   return hint ? `View options · ${childBoardPhrase(hint)} · M switches Show as` : "View";
 }
-/** The Children definition under Show as: "from 4 child boards" only with an exact count. */
+/** The Children definition under Show as: "from 4 boards" only with an exact count. */
 export function childrenDefinition(hint: ChildBoardHint | null): string {
-  const from = hint?.count != null ? ` from ${childBoardPhrase(hint)}` : " from child boards";
+  const from = hint?.count != null ? ` from ${hint.count} ${hint.count === 1 ? "board" : "boards"}` : " from other boards";
   return `One row per parent card, with its child cards${from} in their columns.`;
 }
 /** M (#3125): the next mode in Cards → Children → Matrix order, skipping modes the board doesn't offer. */

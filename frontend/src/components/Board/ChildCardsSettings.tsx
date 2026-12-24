@@ -126,13 +126,13 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
         if (d.hidden) {
           turnOnReasons.push({
             key: `default-${i}`,
-            text: "This board is the default child board of another board you can't open.",
+            text: "Another board you can't open sends its new child cards here.",
             ask: "Ask an admin of that board.",
           });
         } else {
           turnOnReasons.push({
             key: `default-${d.id}`,
-            text: `This board is the default child board of ${d.name}.`,
+            text: `${d.name} sends its new child cards here.`,
             change: d.can_change ? { id: d.id, name: d.name } : undefined,
             ask: d.can_change ? undefined : "Ask an admin of that board.",
           });
@@ -354,7 +354,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
       {checked && (
         <div className="flex items-start justify-between gap-3 py-1 max-sm:flex-col">
           <div className="min-w-0 pr-4">
-            <label htmlFor={defaultId} className="text-sm text-fg-secondary">Default child board</label>
+            <label htmlFor={defaultId} className="text-sm text-fg-secondary">Where new child cards go</label>
             <p id={defaultHelpId} className="text-sm text-fg-muted mt-0.5">
               Add child on a card here creates the new card in this board's first column. Children already linked stay where they are. Leave unset to ask each time.
             </p>

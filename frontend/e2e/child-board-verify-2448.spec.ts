@@ -35,7 +35,7 @@ for (const theme of THEMES) for (const size of SIZES) {
   test.describe(`child board verification (${theme}, ${size.name})`, () => {
     test.use({ viewport: { width: size.width, height: size.height } })
 
-    test('Default child board select lists the options and sends the choice', async ({ page }) => {
+    test('Where new child cards go select lists the options and sends the choice', async ({ page }) => {
       await page.route(`**/api/v1/boards/${ADMIN_ON.id}/children-setting-blockers/`, (r) => r.fulfill(json({ child_cards: 0, parent_cards: 0, default_of: [] })))
       await page.route(`**/api/v1/boards/${ADMIN_ON.id}/default-child-board-options/`, (r) => r.fulfill(json({ boards: [{ id: 12, name: 'Pipeline' }, { id: 13, name: 'Ops' }] })))
       let patched: Record<string, unknown> | null = null
@@ -48,7 +48,7 @@ for (const theme of THEMES) for (const size of SIZES) {
       const dialog = await openSettings(page, theme, ADMIN_ON, /^Rules & limits/, 'Rules & limits')
       // Open the list only after the options read lands: it re-renders the select and would close an open list.
       await optionsRead
-      const select = dialog.getByRole('combobox', { name: 'Default child board' })
+      const select = dialog.getByRole('combobox', { name: 'Where new child cards go' })
       await expect(select).toHaveText(/None \(ask each time\)/)
       const ratios = {
         select: contrastRatio(await textColor(select), await effectiveBackground(select)),
@@ -96,16 +96,16 @@ for (const theme of THEMES) for (const size of SIZES) {
       await page.getByRole('tab', { name: /^Children/ }).click()
       await page.getByRole('button', { name: /^Add child/ }).first().click()
       const dialog = page.getByRole('dialog', { name: /^Add child/ })
-      await expect(dialog.getByText(/has no default child board yet/)).toBeVisible()
+      await expect(dialog.getByText(/hasn't chosen where new child cards go/)).toBeVisible()
       const submit = dialog.getByRole('button', { name: 'Add child' })
       await expect(submit).toBeDisabled()
-      await dialog.getByRole('combobox', { name: 'Child board' }).click()
+      await dialog.getByRole('combobox', { name: 'Board for the child card' }).click()
       await page.getByRole('listbox').getByRole('option', { name: 'Pipeline' }).click()
       const makeDefault = dialog.getByLabel(/Use Pipeline as the default for/)
       await expect(makeDefault).toBeVisible()
       await dialog.getByLabel('Title').fill('A child')
       await expect(dialog.getByRole('button', { name: 'Add to Pipeline' })).toBeEnabled()
-      const nodes = [dialog.getByText(/has no default child board yet/), dialog.getByText('Only boards you can add cards to are listed.'), dialog.getByText(/Use Pipeline as the default for/)]
+      const nodes = [dialog.getByText(/hasn't chosen where new child cards go/), dialog.getByText('Only boards you can add cards to are listed.'), dialog.getByText(/Use Pipeline as the default for/)]
       const ratios: number[] = []
       for (const n of nodes) ratios.push(contrastRatio(await textColor(n), await effectiveBackground(n)))
       console.log(`CONTRAST ${theme} ${size.name} chooser ${JSON.stringify(ratios)}`)

@@ -169,7 +169,7 @@ def flag_flip_refusal(board, new_value: bool):
         )
     if new_value and boards_defaulting_to(board).exists():
         return (
-            "This board is the default child board of another board. Clear that "
+            "Another board sends its new child cards to this one. Clear that "
             "default first."
         )
     return None

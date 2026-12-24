@@ -137,7 +137,7 @@ export function unrestoredLinks(summary: ImportNoticeSummary | null | undefined)
 function unrestoredLinkSentences(summary: ImportNoticeSummary | null | undefined): string[] {
   const kinds: [number, string][] = [
     [summary?.skipped?.parent_links ?? 0, "parent/child link"],
-    [summary?.skipped?.default_child_boards ?? 0, "default child board"],
+    [summary?.skipped?.default_child_boards ?? 0, "child card destination"],
   ];
   return kinds.filter(([n]) => n > 0).map(([n, noun]) => `${n} ${noun}${n === 1 ? "" : "s"} couldn't be restored.`);
 }

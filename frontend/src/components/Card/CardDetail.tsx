@@ -64,6 +64,7 @@ import { NextActionPanel } from "./NextActionPanel";
 import { resolveNextAction } from "./nextAction";
 import { CARD_DETAIL_TAB_LABELS, HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
 import { roleCanComment, roleCanEditCards } from "../../utils/boardRoles";
+import ChildCardsPointer, { type ChildCardsPointerProps } from "./ChildCardsPointer";
 import CardChildrenTab from "./CardChildrenTab";
 import { childrenCount, useCardChildren } from "./cardChildren";
 import { lastActivitySummary } from "../../utils/cardTimelineLabels";
@@ -165,6 +166,9 @@ interface Props {
   onOpenBoardSettings?: () => void;
   /** Opens Board settings → Cards (#2905); passed to board admins only. It is the "Turn back on" of the Hidden on this board row. */
   onOpenCardSections?: () => void;
+  /** #3492: the "Set up child cards" line under the checklist. BoardView passes it only while the board has child
+   *  cards off, the viewer can edit cards and has not dismissed it; omitted, the line never shows. */
+  childCardsPointer?: ChildCardsPointerProps;
   /** Closes this sheet and opens the board's Full history view, `?view=history` (#2905). Omitted where the host has none. */
   onOpenBoardHistory?: () => void;
   board: BoardFull;
@@ -303,7 +307,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   useSharedMinuteClock(); // comment, history, blocked and dimension times in the sheet and its panels keep ticking (#3375)
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
@@ -3677,6 +3681,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                 <div className="flex items-center gap-1.5 mb-2">
                 <button
                   ref={checklistToggleRef}
+                  data-card-checklist-toggle
                   type="button"
                   className="max-sm:min-h-11 flex items-center gap-1.5 min-w-0 group/cl rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   aria-expanded={checklistOpen}
@@ -3819,6 +3824,11 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     {/* #3305: was in the removed empty line; the choice is made here, at the add box. */}
                     {" "}<HelpLink topic="work-breakdown" variant="text" />
                   </p>
+                )}
+                {/* #3492: only where work is being broken down and the card could have children once switched on. */}
+                {childCardsPointer && !canHaveChildren && !localCard.parent && !localCard.archived_at
+                  && checklistOpen && checklist.length > 0 && !checklistLoadFailed && !pendingSections.checklist && (
+                  <ChildCardsPointer {...childCardsPointer} returnFocusRef={checklistToggleRef} />
                 )}
                 {canComment && !showBulkAdd && (
                   <p role="status" aria-live="polite" aria-atomic="true" className="text-xs h-4 mt-1">

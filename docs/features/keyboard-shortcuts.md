@@ -330,7 +330,7 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 5. A confirmation, search or an edited off-track threshold field inside Board settings.
 6. A dialog, including its open menus.
 7. Inside an open card: the title, the due date, a dimension's target date or a custom field being edited (<kbd>Esc</kbd> puts the saved value back and the card stays open), a description being edited (a changed draft asks first), an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
-8. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
+8. A board preview in the Children tab that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
 9. The card, card summary or Analytics drill-down.
 10. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
 11. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, notifications, account menu).

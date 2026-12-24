@@ -102,7 +102,7 @@ For a viewer the menu ends with "Rename and Board settings are for board admins.
 Under the header, the phone toolbar is:
 
 - The **Board | Summary | Analytics** tabs, equal width, so none is cut off.
-- A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the child-board badge when the board has child boards). Board admins add a column from **Board actions ⋮**.
+- A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the children badge when the board has children on other boards). Board admins add a column from **Board actions ⋮**.
 - The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
 
 **Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes** (before, they were a row of their own under the toolbar); Show as, density and the other display options are in **View** (before, they were reached through **Filters**); lane value filters are in **Filters**.
@@ -470,7 +470,7 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
 - **Filters**, which opens the [Filter panel](filtering.md#filter-panel), with a count while any filter is on.
 - **Lanes** opens the [Lanes menu](swimlanes.md#the-lanes-menu), the one home for **Go to lane**, **Filter by lane…**, **Sort lanes by**, **Collapse all** / **Expand all** and **Hide lanes with no matching cards**. While a personal sort is on, the button reads **Lanes (only you):** and the sort, for example **Lanes (only you): Sorted by Priority ↓**, and the line under the toolbar says only you see it.
-- **View**, which opens the View menu. Its first item is **Show column rules** (1.3+, everyone but board admins, and only once a column has a rule of its own); then **Show as** switches **Cards / Children / Matrix** when the board offers more than one (<kbd>M</kbd> cycles them). On a board whose cards have children the button reads **View · 4 child boards**, or **View · Child boards** when more than one lane draws from child boards and no exact count is known.
+- **View**, which opens the View menu. Its first item is **Show column rules** (1.3+, everyone but board admins, and only once a column has a rule of its own); then **Show as** switches **Cards / Children / Matrix** when the board offers more than one (<kbd>M</kbd> cycles them). On a board whose cards have children the button reads **View · Children on 4 boards**, or **View · Children on other boards** when more than one lane has children on other boards and no exact count is known.
 - The count reads **N cards · L lanes · N in progress**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
 
 <a id="when-the-row-runs-short"></a>
@@ -478,7 +478,7 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 **When the row runs short,** because the window is narrower or your system font is wider, the controls give way one step at a time, in this order, and come back in reverse as room returns:
 
 1. The count shortens to **N cards** (point at it for the full text).
-2. The View button's child-board hint shortens to a badge: the child-board glyph and the count (just the glyph when there is no exact count).
+2. The View button's children hint shortens to a badge: the children glyph and the count (just the glyph when there is no exact count).
 3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
 5. The count hides.

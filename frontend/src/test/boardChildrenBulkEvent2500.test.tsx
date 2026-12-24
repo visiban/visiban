@@ -1128,8 +1128,8 @@ describe('BoardView — View › Show as, M and the child-board hint (#3125)', (
     render(<BoardView />)
     await act(async () => {})
     expect(viewTrigger()).not.toHaveAttribute('aria-label')
-    expect(screen.getByTestId('view-child-boards-hint')).toHaveTextContent('· 4 child boards')
-    expect(within(showAs()).getByText('One row per parent card, with its child cards from 4 child boards in their columns.')).toBeInTheDocument()
+    expect(screen.getByTestId('view-child-boards-hint')).toHaveTextContent('· Children on 4 boards')
+    expect(within(showAs()).getByText('One row per parent card, with its child cards from 4 boards in their columns.')).toBeInTheDocument()
     expect(within(showAs()).getByText('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')).toBeInTheDocument()
   })
 
@@ -1139,7 +1139,7 @@ describe('BoardView — View › Show as, M and the child-board hint (#3125)', (
     render(<BoardView />)
     await act(async () => {})
     expect(viewTrigger()).not.toHaveAttribute('aria-label')
-    expect(screen.getByTestId('view-child-boards-hint')).toHaveTextContent('· Child boards')
+    expect(screen.getByTestId('view-child-boards-hint')).toHaveTextContent('· Children on other boards')
     expect(within(screen.getByTestId('view-child-boards-badge')).queryByText(/\d/)).toBeNull()
   })
 

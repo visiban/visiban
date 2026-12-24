@@ -71,7 +71,7 @@ describe('Children mode rules (#2370, #2550)', () => {
     expect(laneBlockedLabel(lane())).toBe('3 blocked')
     expect(laneBlockedLabel(lane({ blocked: 0 }))).toBe('none blocked')
     expect(laneBlockedLabel(lane({ blocked: 2, in_progress: 2 }))).toBe('All blocked')
-    expect(laneSubtitle(lane({ parents: 5, child_boards: 2 }))).toBe('5 parents · 2 child boards')
+    expect(laneSubtitle(lane({ parents: 5, child_boards: 2 }))).toBe('5 parents · children on 2 boards')
     expect(laneBandName(lane())).toBe(
       "Acme Corp children: 16 you can open, 4 done, 3 doing, 3 blocked, 6 to do; 4 more on a board you can't open",
     )

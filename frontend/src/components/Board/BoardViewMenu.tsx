@@ -441,7 +441,7 @@ export default function BoardViewMenu(props: Props) {
             <span data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-[599px]:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
               <ChildBoardGlyph />
               {hint.count != null && hint.count}
-              <span className="sr-only">{hint.count == null ? "Child boards" : ` ${hint.count === 1 ? "child board" : "child boards"}`}</span>
+              <span className="sr-only">{hint.count == null ? "Children on other boards" : ` ${hint.count === 1 ? "board with children" : "boards with children"}`}</span>
             </span>
           </>
         )}

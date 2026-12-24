@@ -1695,7 +1695,7 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
                     if boards_defaulting_to(obj).exists():
                         raise _FlagFlipRefused(
                             "Cannot turn on \"cards can have children\" while this "
-                            "board is another board's default child board."
+                            "board is where another board sends new child cards."
                         )
             # A board that can no longer have children has no default child
             # board (#2208), as on the REST PATCH.
