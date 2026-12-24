@@ -172,11 +172,11 @@ class BoardTemplateListViewTests(TestCase):
 class SanitizeCsvFieldTests(TestCase):
     """Unit tests for _sanitize_csv_field — CSV formula injection prevention."""
 
-    def test_equals_prefix_stripped(self):
-        self.assertEqual(_sanitize_csv_field("=SUM(A1)"), "SUM(A1)")
+    def test_equals_prefix_quoted(self):
+        self.assertEqual(_sanitize_csv_field("=SUM(A1)"), "'=SUM(A1)")
 
-    def test_plus_prefix_stripped(self):
-        self.assertEqual(_sanitize_csv_field("+val"), "val")
+    def test_plus_prefix_quoted(self):
+        self.assertEqual(_sanitize_csv_field("+val"), "'+val")
 
     def test_normal_string_unchanged(self):
         self.assertEqual(_sanitize_csv_field("normal"), "normal")
@@ -184,8 +184,8 @@ class SanitizeCsvFieldTests(TestCase):
     def test_empty_string_unchanged(self):
         self.assertEqual(_sanitize_csv_field(""), "")
 
-    def test_at_sign_prefix_stripped(self):
-        self.assertEqual(_sanitize_csv_field("@IMPORTRANGE(A1)"), "IMPORTRANGE(A1)")
+    def test_at_sign_prefix_quoted(self):
+        self.assertEqual(_sanitize_csv_field("@IMPORTRANGE(A1)"), "'@IMPORTRANGE(A1)")
 
-    def test_minus_prefix_stripped(self):
-        self.assertEqual(_sanitize_csv_field("-1+2"), "1+2")
+    def test_minus_prefix_quoted(self):
+        self.assertEqual(_sanitize_csv_field("-1+2"), "'-1+2")

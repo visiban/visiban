@@ -2806,7 +2806,7 @@ describe('CardDetail', () => {
       await renderWithComment()
       expect(screen.getByText('Delete this comment?')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
-      expect(announced()).toBe('Delete this comment?')
+      await waitFor(() => expect(announced()).toBe('Delete this comment?'))
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'No' })).not.toBeInTheDocument()
@@ -2823,7 +2823,7 @@ describe('CardDetail', () => {
       await renderWithComment()
       const question = screen.getByText('Delete this comment?')
       expect(question.closest('[aria-live]')).toBeNull()
-      expect(announced()).toBe('Delete this comment?')
+      await waitFor(() => expect(announced()).toBe('Delete this comment?'))
     })
 
     it('disables Confirm and Cancel while in flight and sends only one DELETE (#1421)', async () => {

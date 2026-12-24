@@ -8,20 +8,21 @@ function ShieldGlyph() {
 }
 
 /**
+ * `wrap` is for a label that holds a group name: it may break onto more lines (#2883).
  * The tag family (#3029, `status-and-feedback.md` § Badges): solid for a role
  * held directly on this group, dashed for one inherited from a parent. Tags
  * take the artboard's `rounded` shape, unlike status pills. The direct chip's
  * text is `text-fg`, not `text-info-on-tint`: the chip's own tint stacks on the
  * selected row's tint, and the info token fell to 3.92:1 light / 4.35:1 dark there (#3249).
  */
-export default function AccessBadge({ variant, label, title }: { variant: "direct" | "inherited"; label: string; title?: string }) {
+export default function AccessBadge({ variant, label, title, wrap }: { variant: "direct" | "inherited"; label: string; title?: string; wrap?: boolean }) {
   const tone = variant === "direct"
     ? "bg-primary-emphasis/20 text-fg border border-transparent"
     : "border border-dashed border-line-boundary text-fg-secondary";
   return (
-    <span title={title} data-access={variant} className={`inline-flex items-center gap-1 h-5 px-1.5 rounded text-xs font-semibold whitespace-nowrap ${tone}`}>
+    <span title={title} data-access={variant} className={`inline-flex items-center gap-1 ${wrap ? "min-h-5 max-w-full" : "h-5 whitespace-nowrap"} px-1.5 rounded text-xs font-semibold ${tone}`}>
       <ShieldGlyph />
-      {label}
+      {wrap ? <span className="min-w-0 break-words">{label}</span> : label}
       {title && <span className="sr-only">, {title}</span>}
     </span>
   );

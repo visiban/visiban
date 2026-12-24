@@ -30,7 +30,7 @@
     "@tiptap/pm": "^3.31.3",
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
-    "axios": "1.21.1",
+    "axios": "1.22.0",
     "react": "^19.2.0",
     "react-colorful": "5.8.1",
     "react-dom": "^19.2.0",
@@ -70,7 +70,7 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "axios": "1.21.1",
+    "axios": "1.22.0",
     "follow-redirects": "1.16.2",
     "markdown-it": "14.3.3",
     "postcss-selector-parser": "7.1.8",

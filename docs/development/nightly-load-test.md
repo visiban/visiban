@@ -326,7 +326,11 @@ Checked on a laptop against the #3076 nightly fixture (PostgreSQL 17 in the dev 
 - Execution was 1,214 to 1,362 ms with `jit` on, of which JIT was 1,114 to 1,239 ms (mostly code emission), and 76 to 115 ms with `SET LOCAL jit = off` (three runs each).
 - The per-card column-entry subqueries run as index scans on `movement_card_moved_idx`, at about 0.01 ms per card.
 
-Laptop JIT times do not transfer to the NUC, and the NUC run records no plan, so how much of its 252 ms is JIT is not known. A p95 budget derived now would commit to that overhead. Take the budget from a run made after the JIT cost is removed ([#3335](https://gitlab.com/visiban/visiban/-/issues/3335)), or after it is shown to be absent on the NUC.
+Since [#3335](https://gitlab.com/visiban/visiban/-/issues/3335) the aggregate runs with `SET LOCAL jit = off` inside its own transaction, so it is not JIT-compiled whatever the install's `jit` settings are. The planner's estimate is unchanged: it comes from the correlated subqueries of each open card, so at about 60 per card a rewrite would only move the card count at which it passes `jit_above_cost`. `SET LOCAL` ends with the transaction, so it is safe under PgBouncer transaction pooling.
+
+Measured again on the same kind of fixture (a private copy of the dev compose database, `demo3`'s 200 boards, `EXPLAIN (ANALYZE)`, medians of five): estimate 173,871 both times, execution 416 ms with `jit` on (373 ms of it JIT) and 22 ms with it off. This plan is the one above on a warmer machine; neither is a NUC figure.
+
+How much of the NUC's 252 ms was JIT is still not known, because that run records no plan. Take the p95 budget from a NUC run made after this change.
 
 #### The `my_cards` EXPLAIN (#3192)
 

@@ -207,7 +207,7 @@ describe('InviteLinkPanel — board scope (#1444)', () => {
     const prompt = screen.getByText('Revoke this invite? The person it was emailed to will no longer be able to join.')
     // The announcer is the only live region for the question (#2232).
     expect(prompt.closest('[aria-live]')).toBeNull()
-    expect(announced()).toBe(prompt.textContent)
+    await waitFor(() => expect(announced()).toBe(prompt.textContent))
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(mockRevoke).toHaveBeenCalledWith(9, 1)
     expect(await screen.findByRole('button', { name: 'Show past invites (1)' })).toBeInTheDocument()
@@ -377,7 +377,7 @@ describe('InviteLinkPanel — group revoke fixes (#1421)', () => {
     render(<InviteLinkPanel scope={{ kind: 'group', id: 3 }} />)
     await user.click(await screen.findByRole('button', { name: /^Revoke invite link/ }))
     expect(screen.getByText('Revoke this invite link? Anyone holding it will no longer be able to join.')).toBeInTheDocument()
-    expect(announced()).toBe('Revoke this invite link? Anyone holding it will no longer be able to join.')
+    await waitFor(() => expect(announced()).toBe('Revoke this invite link? Anyone holding it will no longer be able to join.'))
   })
 
   it('a 400 on revoke reports the invite as already used and refetches', async () => {
