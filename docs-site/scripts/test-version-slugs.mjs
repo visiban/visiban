@@ -452,7 +452,12 @@ t('version menu: a page split from a larger one opens that page in every release
     for (const [, name, prefix] of split) {
       const page = `api/${name}/`
       const parent = `api/${{ auth: 'authentication', mcp: 'mcp', admin: 'admin', board: 'boards', card: 'cards', group: 'groups' }[prefix]}/`
-      if (has(slug, page) || !has(slug, parent)) continue
+      if (has(slug, page)) continue
+      if (!has(slug, parent)) {
+        // Older releases predate some sections; the newest must have them all.
+        assert.notEqual(slug, versions[0].slug, `${slug} has neither ${page} nor ${parent}`)
+        continue
+      }
       checked++
       assert.equal(counterpart(page, (p) => has(slug, p)), parent, `${slug} ${page}`)
     }
