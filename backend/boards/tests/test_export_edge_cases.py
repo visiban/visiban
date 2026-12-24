@@ -68,7 +68,7 @@ class CsvSpecialCharacterTests(TestCase):
 
     def test_csv_with_formula_injection_in_title(self):
         """CSV injection vectors like =SUM(), +cmd, -cmd, @SUM are stripped of
-        their leading formula prefix characters before being written to the CSV
+        a quote in front of their formula prefix before being written to the CSV
         to prevent spreadsheet formula injection."""
         Card.objects.create(
             board=self.board, column=self.col, swimlane=self.swim,
@@ -77,8 +77,8 @@ class CsvSpecialCharacterTests(TestCase):
         r = self.client.get(f"/api/v1/boards/{self.board.id}/export/")
         reader = csv.reader(io.StringIO(r.getvalue().decode("utf-8")))
         rows = list(reader)
-        # The leading = must be stripped to neutralize the formula injection vector.
-        self.assertEqual(rows[1][1], "SUM(A1:A10)")
+        # The leading quote neutralizes the formula injection vector.
+        self.assertEqual(rows[1][1], "'=SUM(A1:A10)")
 
 
 class JsonUnicodeTests(TestCase):

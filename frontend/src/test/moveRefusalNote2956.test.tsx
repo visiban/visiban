@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card, Column, Swimlane } from '../types'
+import { optionTexts, pickOption } from './pickOption'
 
 // #2956: the summary's Move to... form predicts refusals with the drag's own rule (moveRefusalsFor), in
 // warning text, and leaves every column selectable. blocked / warn / open / unknown card.
@@ -47,32 +48,33 @@ async function openForm(board: BoardFull, c: Card = moving) {
 describe('CardSummary Move form refusals (#2956)', () => {
   it('marks refused columns with the drag chip text, keeps them selectable, and leaves warn and open ones plain', async () => {
     const { form } = await openForm(makeBoard())
-    const option = (name: string) => within(form).getByRole('option', { name }) as HTMLOptionElement
-    expect(option('Doing · WIP 1/1').disabled).toBe(false)
-    expect(option('Review · 1 unmet, can override').disabled).toBe(false)
-    expect(option('QA')).toBeInTheDocument()
-    expect(option('Done')).toBeInTheDocument()
-    expect(option('Backlog')).toBeInTheDocument()
+    fireEvent.click(within(form).getByLabelText(/, Column$/))
+    const option = (name: string) => screen.getByRole('option', { name })
+    expect(option('Doing')).not.toHaveAttribute('aria-disabled')
+    expect(option('Doing')).toHaveAccessibleDescription('WIP 1/1')
+    expect(option('Review')).toHaveAccessibleDescription('1 unmet, can override')
+    expect(option('Review')).not.toHaveAttribute('aria-disabled')
+    for (const name of ['QA', 'Done', 'Backlog']) expect(option(name)).not.toHaveAttribute('aria-describedby')
   })
 
   // #3174: the option text and the note read the viewer's own override right. A Member on a board that does
   // not let assignees override is never told "can override" or "unless overridden".
   it('a Member who cannot override sees the plain verdict on the options and the note', async () => {
-    const { user, form } = await openForm(makeBoard({ current_user_role: 'member', allow_assignee_override: false } as Partial<BoardFull>))
-    const options = within(form).getAllByRole('option').map((o) => o.textContent ?? '')
+    const { form } = await openForm(makeBoard({ current_user_role: 'member', allow_assignee_override: false } as Partial<BoardFull>))
+    const options = optionTexts(within(form).getByLabelText(/, Column$/))
     expect(options.join('|')).not.toMatch(/overrid/)
-    expect(options).toContain('Review · Will refuse: 1 unmet')
-    await user.selectOptions(within(form).getByLabelText('Column'), 'Doing · WIP 1/1')
+    expect(options).toContain('ReviewWill refuse: 1 unmet')
+    pickOption(within(form).getByLabelText(/, Column$/), 'Doing')
     expect(within(form).getByTestId('move-refusal-note')).toHaveTextContent('Will refuse: WIP limit 1/1 · Doing')
     expect(within(form).getByTestId('move-refusal-note').textContent).not.toMatch(/overrid/)
   })
 
   it('names the chosen target\'s verdict in a polite live region, in warning text and never danger', async () => {
-    const { user, form } = await openForm(makeBoard())
-    const column = within(form).getByLabelText('Column')
+    const { form } = await openForm(makeBoard())
+    const column = within(form).getByLabelText(/, Column$/)
     const note = within(form).getByRole('status')
     expect(note).toBeEmptyDOMElement()
-    await user.selectOptions(column, 'Doing · WIP 1/1')
+    pickOption(column, 'Doing')
     const line = within(form).getByTestId('move-refusal-note')
     expect(line).toHaveTextContent('Will refuse unless overridden: WIP limit 1/1 · Doing')
     expect(line.className).toContain('text-warning-on-tint')
@@ -80,15 +82,15 @@ describe('CardSummary Move form refusals (#2956)', () => {
     expect(line.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     // The note is one of the select's descriptions; the column rules line (#3211) is the other.
     expect(column.getAttribute('aria-describedby')?.split(' ')).toContain(note.id)
-    await user.selectOptions(column, 'Done')
+    pickOption(column, 'Done')
     expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
-    await user.selectOptions(column, 'QA')
+    pickOption(column, 'QA')
     expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
   })
 
   it('says "Will refuse" for a hard limit, with the barred mark', async () => {
-    const { user, form } = await openForm(makeBoard({ enforce_wip_hard: true }))
-    await user.selectOptions(within(form).getByLabelText('Column'), 'Doing · WIP 1/1')
+    const { form } = await openForm(makeBoard({ enforce_wip_hard: true }))
+    pickOption(within(form).getByLabelText(/, Column$/), 'Doing')
     const line = within(form).getByTestId('move-refusal-note')
     expect(line).toHaveTextContent(/^Will refuse: WIP limit 1\/1 · Doing$/)
     expect(line.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
@@ -96,17 +98,16 @@ describe('CardSummary Move form refusals (#2956)', () => {
 
   it('re-forecasts for the chosen swimlane (a full destination lane refuses every column)', async () => {
     const full = makeBoard({ swimlanes: [lane(10, 'Lane A'), { ...lane(11, 'Lane B'), wip_limit: 1 }] }, [moving, card(2, 5, 11)])
-    const { user, form } = await openForm(full)
-    const names = () => within(form).getAllByRole('option', { name: /^(Backlog|Doing|Done)/ }).map((o) => o.textContent)
+    const { form } = await openForm(full)
+    const names = () => optionTexts(within(form).getByLabelText(/, Column$/)).filter((t) => /^(Backlog|Doing|Done)/.test(t))
     expect(names()).toEqual(['Backlog', 'Doing', 'Done'])
-    await user.selectOptions(within(form).getByLabelText('Swimlane'), 'Lane B')
-    expect(names()).toEqual(['Backlog · WIP 1/1', 'Doing · WIP 1/1', 'Done · WIP 1/1'])
+    pickOption(within(form).getByLabelText(/, Swimlane$/), 'Lane B')
+    expect(names()).toEqual(['BacklogWIP 1/1', 'DoingWIP 1/1', 'DoneWIP 1/1'])
   })
 
   it('marks nothing for a card the board does not hold (fails open; the server decides)', async () => {
     const { form } = await openForm(makeBoard(), card(99999, 1, 404))
-    expect(within(form).getByLabelText('Column').querySelectorAll('option')).toHaveLength(5)
-    expect([...within(form).getByLabelText('Column').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Backlog', 'Doing', 'Review', 'QA', 'Done'])
+    expect(optionTexts(within(form).getByLabelText(/, Column$/))).toEqual(['Backlog', 'Doing', 'Review', 'QA', 'Done'])
     expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
   })
 })

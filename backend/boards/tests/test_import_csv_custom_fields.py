@@ -251,14 +251,14 @@ class CsvCustomFieldImportTests(TestCase):
         self.assertEqual(self._card_values(board)["Deal value"], "-5")
         self.assertEqual(self._lane_values(board, "East")["Quota"], "-1200")
 
-    def test_formula_cell_is_stored_as_given_and_re_exported_stripped(self, *_):
+    def test_formula_cell_is_stored_as_given_and_re_exported_quoted(self, *_):
         _, board = self._ok(_csv(["Custom: Note"], ["A", "To Do", "Lane", "=1+1"]))
         self.assertEqual(self._card_values(board), {"Note": "=1+1"})
         exported = self.client.get(
             f"/api/v1/boards/{board.pk}/export/"
         ).getvalue().decode()
         rows = list(csv.reader(io.StringIO(exported)))
-        self.assertEqual(rows[1][rows[0].index("Custom: Note")], "1+1")
+        self.assertEqual(rows[1][rows[0].index("Custom: Note")], "'=1+1")
 
     def test_multi_select_cell_is_not_parsed(self, *_):
         _, board = self._ok(_csv(["Custom: Areas"], ["A", "To Do", "Lane", "UI; DB"]))
@@ -546,5 +546,5 @@ class CsvNumberCellExportTests(TestCase):
             cell = _csv_custom_field_cell(number, stored)
             self.assertFalse(cell[:1] in "=+-@\t\r" and cell != "", cell)
         text = CustomFieldDefinition(name="T", field_type="text")
-        self.assertEqual(_csv_custom_field_cell(text, "-5"), "5")
-        self.assertEqual(_csv_custom_field_cell(text, "=cmd"), "cmd")
+        self.assertEqual(_csv_custom_field_cell(text, "-5"), "'-5")
+        self.assertEqual(_csv_custom_field_cell(text, "=cmd"), "'=cmd")

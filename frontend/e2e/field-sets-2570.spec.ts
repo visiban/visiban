@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures/test'
 import type { Page } from '@playwright/test'
-import { routeAuth, routeBoard } from './helpers'
+import { openPhoneSheet, routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
 // #2570 — field set blocks on the card detail. Real layout is the point: jsdom
@@ -109,7 +109,17 @@ test.describe('field sets on the card (#2570)', () => {
     const copy = settings.getByRole('button', { name: 'Copy from another board' })
     await copy.click()
     const dialog = page.getByRole('dialog', { name: 'Copy a field set' })
-    await expect(dialog.getByLabel('Board')).toBeFocused()
+    await expect(dialog.getByLabel(/, Board$/)).toBeFocused()
+    // #3463: a phone-width sheet from inside the nested modal.
+    const desktop = page.viewportSize()!
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 })
+      await openPhoneSheet(page, dialog.getByLabel(/, Board$/))
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[data-sheet="true"]')).toHaveCount(0)
+      await expect(dialog).toBeVisible()
+    }
+    await page.setViewportSize(desktop)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(copy).toBeFocused()
