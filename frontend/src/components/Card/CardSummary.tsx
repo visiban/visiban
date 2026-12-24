@@ -42,6 +42,9 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
+import CardParentPath from "./CardParentPath";
+import LockGlyph from "./LockGlyph";
+import { LINKED_CARD_HIDDEN } from "./cardParent";
 import { forecastChipLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { columnRulesById } from "../../utils/columnRulesLine";
 
@@ -744,6 +747,14 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             )}
           </div>
           <dl className="space-y-2 text-sm">
+            {card.parent && (
+              <div className="flex justify-between gap-3" data-testid="card-summary-parent">
+                <dt className="shrink-0 text-fg-secondary">Parent</dt>
+                <dd className={`min-w-0 break-words text-right ${card.parent.hidden ? "text-fg-tertiary" : "text-fg"}`}>
+                  {card.parent.hidden ? <><LockGlyph className="mr-1" />{LINKED_CARD_HIDDEN}</> : <CardParentPath parent={card.parent} />}
+                </dd>
+              </div>
+            )}
             {fields.map(({ definition, value }) => (
               <div key={definition.id} className="flex flex-wrap justify-between gap-x-3">
                 <dt className="min-w-0 break-words text-fg-secondary">{definition.name}</dt>
