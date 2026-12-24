@@ -6,6 +6,7 @@ import type { Group, GroupMembership } from "../types";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
 import { directRoleChange, roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import GroupPageTabs from "../components/Group/GroupPageTabs";
+import { pickOption } from "./pickOption";
 
 const user = (id: number, name: string) => ({ id, username: name.toLowerCase(), display_name: name } as GroupMembership["user"]);
 const row = (over: Partial<GroupMembership> & { id: number | null; user: GroupMembership["user"] }): GroupMembership => ({
@@ -93,7 +94,7 @@ describe("GroupAccessTab (#3034)", () => {
   it("changes a role and re-reads the rows", async () => {
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: "Change role for Maya Rivera" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Role for Maya Rivera" }), { target: { value: "member" } });
+    pickOption(screen.getByRole("combobox", { name: /, Role for Maya Rivera$/ }), "Member");
     // Choosing sends nothing; Save does.
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Save role for Maya Rivera" }));
@@ -107,8 +108,13 @@ describe("GroupAccessTab (#3034)", () => {
     outcome = "A direct role here cannot be lower than admin.";
     renderTab();
     fireEvent.click(screen.getByRole("button", { name: "Change role for Maya Rivera" }));
-    const select = screen.getByRole("combobox", { name: "Role for Maya Rivera" });
-    fireEvent.change(select, { target: { value: "viewer" } });
+    const select = screen.getByRole("combobox", { name: /, Role for Maya Rivera$/ });
+    expect(select).toHaveFocus();
+    pickOption(select, "Viewer");
+    // With the list open, Escape closes only the list.
+    fireEvent.click(select);
+    fireEvent.keyDown(select, { key: "Escape" });
+    expect(select).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(screen.getByRole("button", { name: "Save role for Maya Rivera" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("cannot be lower than admin"));
     fireEvent.keyDown(select, { key: "Escape" });
@@ -123,7 +129,7 @@ describe("GroupAccessTab (#3034)", () => {
     expect(screen.getByText("No subgroups.")).toBeInTheDocument();
     expect(screen.getByText(/in all 3 subgroups below/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Change role for Maya Rivera" }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "viewer" } });
+    pickOption(screen.getByRole("combobox"), "Viewer");
     fireEvent.click(screen.getByRole("button", { name: "Save role for Maya Rivera" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Failed to change member role"));
     fireEvent.click(screen.getByRole("button", { name: "Cancel role change for Maya Rivera" }));
@@ -137,7 +143,7 @@ describe("GroupAccessTab (#3034)", () => {
     expect(calls).toEqual([]);
     expect(screen.getByRole("button", { name: "Change role for Maya Rivera" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Change role for Maya Rivera" }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "viewer" } });
+    pickOption(screen.getByRole("combobox"), "Viewer");
     fireEvent.click(screen.getByRole("button", { name: "Cancel role change for Maya Rivera" }));
     expect(calls).toEqual([]);
     expect(screen.getByRole("button", { name: "Change role for Maya Rivera" })).toHaveFocus();

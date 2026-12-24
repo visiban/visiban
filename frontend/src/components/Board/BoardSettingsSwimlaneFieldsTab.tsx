@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import SelectDropdown from "../Common/SelectDropdown";
 import type { ReactNode } from "react";
 import { ChevronDownIcon, PencilIcon } from "../Layout/shellIcons";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
@@ -494,18 +495,25 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
             <p className="text-xs text-fg-muted">Behind the lane’s Details toggle</p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
               <label htmlFor="lane-details-cap" className="text-xs text-fg-muted whitespace-nowrap"><span className="sr-only">In lane details </span>up to</label>
-              <select
+              <SelectDropdown
                 id="lane-details-cap"
-                value={cap}
+                phoneSheet
+                size="xs"
+                ariaLabel="In lane details up to"
+                sheetLabel="In lane details"
+                value={String(cap)}
                 disabled={!onUpdateBoardSettings}
-                onChange={(e) => setCap(Number(e.target.value))}
-                className="shrink-0 w-16 bg-surface border border-line rounded px-2 py-1 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                {LANE_DETAILS_CAP_OPTIONS.map((n) => (
-                  // A cap below the Details count would 400, on a board with no tiers set too (#2658: its cap grew to fit).
-                  <option key={n} value={n} disabled={n < detailsCount}>{n < detailsCount ? `${n} (below the ${detailsCount} in Details)` : n}</option>
-                ))}
-              </select>
+                onChange={(v) => setCap(Number(v))}
+                className="shrink-0 w-16 [&>button]:w-full"
+                // A cap below the Details count would 400, on a board with no tiers set too (#2658: its cap grew to fit).
+                // The current cap stays selectable: SelectDropdown never disables the current value.
+                options={LANE_DETAILS_CAP_OPTIONS.map((n) => ({
+                  value: String(n),
+                  label: String(n),
+                  disabled: n < detailsCount && n !== cap,
+                  description: n < detailsCount ? `below the ${detailsCount} in Details` : undefined,
+                }))}
+              />
               <span className={`text-xs font-semibold whitespace-nowrap ${detailsCount > cap ? "text-warning" : "text-fg"}`} data-testid="swimlane-details-counter">{detailsCount} / {cap}</span>
             </div>
           </div>

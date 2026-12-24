@@ -5,6 +5,7 @@ import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import { changedAgo, planEditFor, shortDate } from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
 import { findFilledAlert } from './findAlert'
+import { pickOption } from "./pickOption";
 
 /**
  * #2617 remainder: the concurrent-edit notice (Keep mine / Use theirs; a draft is never overwritten),
@@ -43,6 +44,18 @@ const edit = (event_type: string, created_at: string, actor = priya) =>
   ({ id: 9, event_type, item_text: "Legal review", from_value: "", to_value: "", created_at, actor }) as unknown as CardActivity;
 
 const props = { board, canEdit: true, onCardUpdated: vi.fn(), onChangeValue: vi.fn() };
+
+const OWNERS: Record<string, string> = { "": "Unassigned", "1": "Marcus Hale", "2": "Priya Raman" };
+/** Owner is a `SelectDropdown` (#3463), keyed here by user id like the fields beside it. */
+const byLabel = (label: string) => screen.getByLabelText(label === "Owner" ? /, Owner$/ : label);
+const setField = (control: HTMLElement, value: string) => {
+  if (control.getAttribute("role") === "combobox") pickOption(control, OWNERS[value]);
+  else fireEvent.change(control, { target: { value } });
+};
+const expectValue = (control: HTMLElement, value: string) => {
+  if (control.getAttribute("role") === "combobox") expect(control).toHaveTextContent(OWNERS[value]);
+  else expect(control).toHaveValue(value);
+};
 
 beforeEach(() => {
   getActivities.mockReset().mockResolvedValue([]);
@@ -180,7 +193,7 @@ describe("live change to a field not being edited", () => {
     const view = render(<CardDimensionsSection {...props} card={card(plan())} />);
     getActivities.mockResolvedValue([edit("dimension_owner_changed", T1)]);
     view.rerender(<CardDimensionsSection {...props} card={card(plan({ owner: priya, updated_at: T1 }))} />);
-    expect(screen.getByRole("combobox", { name: "Owner" })).toHaveValue("2");
+    expect(screen.getByRole("combobox", { name: /, Owner$/ })).toHaveTextContent("Priya Raman");
     expect(await screen.findByText("Updated by Priya Raman just now")).toBeInTheDocument();
     expect(screen.getByTestId("dimension-remote-owner-1")).toBeInTheDocument();
     expect(screen.queryByTestId("dimension-remote-next-1")).toBeNull();
@@ -236,8 +249,8 @@ describe("retry after a teammate's newer change", () => {
   const failedSave = async (label: string, value: string) => {
     putPlan.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(card(plan({ updated_at: "2026-11-21T10:09:00Z" })));
     render(<Sheet />);
-    const control = screen.getByLabelText(label);
-    fireEvent.change(control, { target: { value } });
+    const control = byLabel(label);
+    setField(control, value);
     if (label !== "Owner") fireEvent.blur(control);
     await findFilledAlert();
     return control;
@@ -275,7 +288,7 @@ describe("retry after a teammate's newer change", () => {
     const select = await failedSave("Owner", "");
     act(() => push(theirs({ owner: priya })));
     expect(screen.getByTestId("dimension-conflict-owner-1")).toHaveTextContent("Theirs: Priya Raman");
-    expect(select).toHaveValue("2");
+    expectValue(select, "2");
     fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
     await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
     expect(sent()).toEqual({ owner_id: null, next_action: "Draft MSA", target_date: "2026-12-01" });
@@ -366,7 +379,7 @@ describe("retry after a teammate's newer change", () => {
 
   it("leaves focus where it is when Retry did not have it", async () => {
     await failedSave("Next action", "Mine");
-    const owner = screen.getByLabelText("Owner");
+    const owner = screen.getByLabelText(/, Owner$/);
     owner.focus();
     act(() => push(theirs({ next_action: "Theirs" })));
     expect(screen.getByTestId("dimension-conflict-1")).toBeInTheDocument();
@@ -383,20 +396,20 @@ describe("retry after a teammate's newer change", () => {
   ])("keeps the $field notice and saves nothing on blur while a $other save is pending", ({ field, mine, edited, change, notice, other, otherValue }) => {
     putPlan.mockReturnValue(new Promise(() => {}));
     render(<Sheet />);
-    const control = screen.getByLabelText(field);
-    fireEvent.change(control, { target: { value: mine } });
+    const control = byLabel(field);
+    setField(control, mine);
     act(() => push(theirs(change)));
     expect(screen.getByTestId(notice)).toBeInTheDocument();
-    const otherControl = screen.getByLabelText(other);
-    fireEvent.change(otherControl, { target: { value: otherValue } });
+    const otherControl = byLabel(other);
+    setField(otherControl, otherValue);
     if (other !== "Owner") fireEvent.blur(otherControl);
     expect(putPlan).toHaveBeenCalledTimes(1);
-    fireEvent.change(control, { target: { value: edited } });
+    setField(control, edited);
     expect(screen.getByTestId(notice)).toBeInTheDocument();
     fireEvent.blur(control);
     expect(screen.getByTestId(notice)).toBeInTheDocument();
     expect(putPlan).toHaveBeenCalledTimes(1);
-    expect(control).toHaveValue(edited);
+    expectValue(control, edited);
   });
 
   // A pending save of the same part only hides a value equal to one this sheet sent: a teammate's different
@@ -442,7 +455,7 @@ describe("retry after a teammate's newer change", () => {
   it("does not note its own owner change when the echo beats the response", () => {
     putPlan.mockReturnValue(new Promise(() => {}));
     render(<Sheet />);
-    fireEvent.change(screen.getByLabelText("Owner"), { target: { value: "2" } });
+    setField(screen.getByLabelText(/, Owner$/), "2");
     act(() => push(theirs({ owner: priya })));
     expect(screen.queryByTestId("dimension-remote-owner-1")).toBeNull();
   });
@@ -507,16 +520,16 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
     const two = deferred();
     putPlan.mockReturnValueOnce(one.promise).mockReturnValueOnce(two.promise);
     render(<Sheet />);
-    const control = screen.getByLabelText(label);
+    const control = byLabel(label);
     for (const value of [first, second]) {
-      fireEvent.change(control, { target: { value } });
+      setField(control, value);
       fireEvent.blur(control);
     }
     const succeed = () => act(async () => { one.resolve(at(2, { [key]: first })); });
     const fail = () => act(async () => { two.reject(new Error("offline")); });
     if (secondFailsFirst) { await fail(); await succeed(); } else { await succeed(); await fail(); }
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save.");
-    expect(control).toHaveValue(second);
+    expectValue(control, second);
     fetchCard.mockResolvedValue(at(2, { [key]: first }));
     putPlan.mockResolvedValue(at(3, { [key]: second }));
     await reconnect();
@@ -530,14 +543,14 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
   ])("drops a failed %s save once someone saves that value, for good", async (label, value, same, back, shown) => {
     putPlan.mockRejectedValueOnce(new Error("offline"));
     render(<Sheet />);
-    const control = screen.getByLabelText(label);
-    fireEvent.change(control, { target: { value } });
+    const control = byLabel(label);
+    setField(control, value);
     if (label !== "Owner") fireEvent.blur(control);
     await findFilledAlert();
     act(() => push(at(2, same)));
     act(() => push(at(3, back)));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(control).toHaveValue(shown);
+    expectValue(control, shown);
     await reconnect();
     fireEvent.blur(control);
     expect(fetchCard).not.toHaveBeenCalled();

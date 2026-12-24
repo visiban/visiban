@@ -18,6 +18,7 @@ import {
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
 import { WarningIcon } from "../Common/StatusIcons";
+import SelectDropdown from "../Common/SelectDropdown";
 
 interface Props {
   board: BoardFull;
@@ -369,7 +370,7 @@ function DimensionBlockView({
   // Once the field moved on the server, the Retry line is stale: a Keep mine / Use theirs notice replaces it.
   const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
   const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
-  const ownerRef = useRef<HTMLSelectElement>(null);
+  const ownerRef = useRef<HTMLButtonElement>(null);
   // The Retry line unmounts when a retry succeeds or a live update replaces it. If Retry had focus, focus moves
   // to the failed part's field rather than falling to <body>. Read during render, while the DOM still holds the
   // line (and its data-kind: `error` may already be null): a focus/blur flag would depend on whether the browser
@@ -525,19 +526,19 @@ function DimensionBlockView({
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
+                <div className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Owner
-                  <select
-                    ref={ownerRef}
-                    className={FIELD}
+                  <SelectDropdown
+                    buttonRef={ownerRef}
+                    phoneSheet
+                    className="w-full [&>button]:w-full"
+                    ariaLabel="Owner"
                     value={ownerId === null ? "" : String(ownerId)}
                     disabled={forbidden}
-                    onChange={(e) => saveOwner(e.target.value === "" ? null : Number(e.target.value))}
-                  >
-                    <option value="">Unassigned</option>
-                    {members.map((u) => <option key={u.id} value={u.id}>{userDisplayName(u)}</option>)}
-                  </select>
-                </label>
+                    onChange={(v) => saveOwner(v === "" ? null : Number(v))}
+                    options={[{ value: "", label: "Unassigned" }, ...members.map((u) => ({ value: String(u.id), label: userDisplayName(u) }))]}
+                  />
+                </div>
                 {!ownerConflict && remoteNote("owner")}
                 {ownerConflict && !forbidden && (
                   <ConflictNotice
