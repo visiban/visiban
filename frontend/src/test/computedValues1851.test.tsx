@@ -1,9 +1,10 @@
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import client from "../api/client";
 import * as api from "../api/computedValues";
+import ComputedValueForm from "../components/Board/ComputedValueForm";
 import BoardSettingsSwimlaneValuesSection from "../components/Board/BoardSettingsSwimlaneValuesSection";
 import ModalWrapper from "../components/shared/ModalWrapper";
 import { computedValueEventUpdater, useComputedValueDefinitions } from "../hooks/useComputedValueDefinitions";
@@ -458,5 +459,22 @@ describe("Swimlane values section", () => {
     // Opening another editor clears the message.
     await userEvent.click(screen.getByRole("button", { name: "Edit Other" }));
     expect(screen.queryByText(/Someone else removed/)).not.toBeInTheDocument();
+  });
+});
+
+// #3471: a picked label or column that is removed while the form is open counts as not picked.
+describe("ComputedValueForm stale picks (#3471)", () => {
+  it.each([
+    ["label", { card_scope: "label" as const, scope_label: 3 }, { ...board, labels: [] }, "Choose a label."],
+    ["column", { card_scope: "columns" as const, scope_column_ids: [10] }, { ...board, columns: [board.columns[1]] }, "Choose at least one column."],
+  ])("asks for a %s again and does not save the removed one", async (_kind, extra, next, message) => {
+    const onSave = vi.fn();
+    const form = (b: BoardFull) => <ComputedValueForm board={b} initial={def(1, "Seats", extra)} saving={false} error={null} onSave={onSave} onCancel={vi.fn()} />;
+    const view = render(form(board));
+    expect(screen.queryByText(message)).toBeNull();
+    view.rerender(form(next));
+    expect(screen.getByText(message)).toBeInTheDocument();
+    fireEvent.submit(screen.getByRole("form"));
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

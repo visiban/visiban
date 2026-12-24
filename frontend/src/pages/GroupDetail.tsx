@@ -1275,11 +1275,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   };
 
   const handleTransferOwnership = async () => {
-    if (!group || transferNewOwnerId === "" || transferring || transferConfirmation !== group.name) return;
+    if (!group || newOwnerId === "" || transferring || transferConfirmation !== group.name) return;
     setTransferError(null);
     setTransferring(true);
     try {
-      const updated = await transferGroupOwnership(groupId, transferNewOwnerId, transferConfirmation);
+      const updated = await transferGroupOwnership(groupId, newOwnerId, transferConfirmation);
       // Only the owner changes, so a replay over a newer answer cannot revert other fields.
       writeGroup((prev) => (prev ? { ...prev, owner: updated.owner } : prev));
       // The owner now is someone else, so the opener button is gone: land on the section heading.
@@ -1390,6 +1390,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const adminMembers = members.filter(
     (m) => m.role === "admin" && m.user.id !== user.id
   );
+  // #3471: a picked owner who has since left or is no longer an admin counts as not picked.
+  const newOwnerId = adminMembers.some((m) => m.user.id === transferNewOwnerId) ? transferNewOwnerId : "";
 
   const isAdmin = user.is_site_admin ||
     group?.owner.id === user.id ||
@@ -2287,7 +2289,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 <SelectDropdown
                   id="group-transfer-owner"
                   ariaLabel="New owner"
-                  value={String(transferNewOwnerId)}
+                  value={String(newOwnerId)}
                   onChange={(v) => setTransferNewOwnerId(v === "" ? "" : Number(v))}
                   options={[
                     { value: "", label: "Select an admin…" },
@@ -2325,7 +2327,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               <Button
                 variant="danger"
                 onClick={() => { void handleTransferOwnership(); }}
-                aria-disabled={transferring || transferNewOwnerId === "" || transferConfirmation !== group.name || undefined}
+                aria-disabled={transferring || newOwnerId === "" || transferConfirmation !== group.name || undefined}
                 aria-describedby="group-transfer-hint"
                 className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
               >

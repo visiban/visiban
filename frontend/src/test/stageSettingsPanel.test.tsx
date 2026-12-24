@@ -536,3 +536,35 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
   })
 })
+
+// #3471: a pick whose lane or field is removed while the panel is open counts as not picked.
+describe('StageSettingsPanel stale picks (#3471)', () => {
+  const panel = (swimlanes: Swimlane[], definitions: CustomFieldDefinition[]) => (
+    <StageSettingsPanel boardId={9} column={column} swimlanes={swimlanes} definitions={definitions} onSaved={vi.fn()} onCancel={vi.fn()} />
+  )
+
+  it('forgets a deleted exception swimlane', () => {
+    const view = render(panel(lanes, defs))
+    pickOption(screen.getByLabelText(/, Exception swimlane$/), 'EMEA')
+    pickOption(screen.getByLabelText(/, Exception track$/), 'Technical')
+    const add = screen.getByRole('button', { name: 'Add swimlane exception' })
+    expect(add).toBeEnabled()
+    view.rerender(panel(lanes.filter((l) => l.name !== 'EMEA'), defs))
+    expect(screen.getByLabelText(/, Exception swimlane$/)).toHaveTextContent('Swimlane…')
+    expect(add).toBeDisabled()
+  })
+
+  it.each([
+    ['deleted', defs.filter((d) => d.id !== 43)],
+    ['no longer a dimension', defs.map((d) => (d.id === 43 ? { ...d, is_dimension: false } : d))],
+  ])('forgets an existing track field that is %s', (_why, next) => {
+    const extra = [...defs, { id: 44, name: 'Security', is_dimension: true } as unknown as CustomFieldDefinition]
+    const view = render(panel(lanes, extra))
+    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
+    const add = screen.getByRole('button', { name: 'Add' })
+    expect(add).toBeEnabled()
+    view.rerender(panel(lanes, [...next, extra[3]]))
+    expect(screen.getByLabelText(/, Existing track field$/)).toHaveTextContent('Use an existing track field…')
+    expect(add).toBeDisabled()
+  })
+})

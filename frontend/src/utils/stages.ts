@@ -162,6 +162,16 @@ export function moveStops(columns: Column[]): MoveStop[] {
   return out;
 }
 
+/**
+ * Identifies a stop across board updates (#3471). A sub-column is keyed by its id, not its index, so removing an
+ * earlier one never turns the pick into its neighbor.
+ */
+export function moveStopKey(columns: Column[], stop: Pick<MoveStop, "columnId" | "gatesPassed">): string {
+  if (stop.gatesPassed === undefined) return String(stop.columnId);
+  const col = columns.find((c) => c.id === stop.columnId);
+  return `${stop.columnId}:${stageSubColumns(col)[stop.gatesPassed]?.id}`;
+}
+
 /** The index of the card's own stop in `moveStops(columns)`, or -1. */
 export function currentStopIndex(card: Pick<Card, "column" | "gates_passed">, columns: Column[], stops = moveStops(columns)): number {
   const col = columns.find((c) => c.id === card.column);
