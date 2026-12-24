@@ -3,7 +3,7 @@ import HelpLink from "../Common/HelpLink";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import SampleGallery, { type SampleFocusRequest, type SampleListState } from "./SampleGallery";
-import { getSampleBoardFile, listSampleBoards } from "../../api/boards";
+import { getSampleBoardFile, getSampleBundleFile, listSampleBoards } from "../../api/boards";
 import { getSiteConfig } from "../../api/auth";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { formatDateStr } from "../../utils/date";
@@ -14,6 +14,7 @@ import {
   bundleTitle,
   describeGroupImportError,
   readBundleInfo,
+  samplePairInfo,
   type BundleInfo,
   type BundleMessage,
 } from "../../utils/groupBundleCopy";
@@ -29,8 +30,9 @@ interface Props {
   /** Called with a third `options` argument only when the user deselected
    *  something; a default import passes just `(file, name)` (#119). */
   onImport: (file: File, name?: string, options?: ImportOptions, meta?: ImportMeta) => Promise<void>;
-  /** Called instead of `onImport` when the chosen file is a group export (#2972). */
-  onImportGroup: (file: File, name?: string) => Promise<void>;
+  /** Called instead of `onImport` when the chosen file is a group export (#2972), or
+   *  for a sample with its child board (#3507): only then with a third argument. */
+  onImportGroup: (file: File, name?: string, meta?: ImportMeta) => Promise<void>;
   onCancel: () => void;
   /** When provided, shows a link that switches to the Trello import wizard (#456). */
   onSwitchToTrello?: () => void;
@@ -149,6 +151,12 @@ interface ImportFileInfo {
   bundle: BundleInfo | null;
 }
 
+/** The fetched files of the chosen sample: the linked pair, the board alone, or both (#3507). */
+interface SampleFiles {
+  pair?: File;
+  single?: File;
+}
+
 const NOTHING_READ: ImportFileInfo = { dateAnchor: null, members: 0, bundle: null };
 
 /** What a chosen JSON file says about itself, in one read.
@@ -185,6 +193,10 @@ function readImportFile(file: File): Promise<ImportFileInfo> {
   });
 }
 
+function sampleFile(blob: Blob, name: string): File {
+  return new File([blob], `${name}.json`, { type: "application/json" });
+}
+
 export default function ImportBoardModal({ onImport, onImportGroup, onCancel, onSwitchToTrello, dateFormat }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [maxBytes, setMaxBytes] = useState(DEFAULT_IMPORT_MAX_BYTES);
@@ -216,17 +228,25 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   // The modal's one polite live region: the Cards cascade (#119) and a sample
   // load starting or canceled. A failed sample is the card's own role="alert".
   const [cascadeAnnouncement, setCascadeAnnouncement] = useState("");
-  // "Start from a sample" (#1452). `source` is set once a sample's file has been
-  // fetched and wrapped as `file`; `sampleLoad` tracks the one in flight or failed.
+  // "Start from a sample" (#1452). `source` is set once the sample's default file has
+  // been fetched into `sampleFiles`; `sampleLoad` tracks the one in flight or failed.
   const [samples, setSamples] = useState<SampleBoardSummary[]>([]);
   const [listState, setListState] = useState<SampleListState>("loading");
   const [source, setSource] = useState<SampleBoardSummary | null>(null);
   const [sampleLoad, setSampleLoad] = useState<{ id: string; status: "loading" | "error" } | null>(null);
+  const [sampleFiles, setSampleFiles] = useState<SampleFiles>({});
+  // A sample with a child board imports both, unless this is unticked (#3507).
+  const [withChild, setWithChild] = useState(true);
+  // True while Import fetches the board-only file. Not `reading`: nothing has been
+  // sent yet, so the dialog can still be closed.
+  const [fetchingSample, setFetchingSample] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [focusRequest, setFocusRequest] = useState<SampleFocusRequest | null>(null);
   const listAbort = useRef<AbortController | null>(null);
   const sampleAbort = useRef<AbortController | null>(null);
   const includeRef = useRef<HTMLFieldSetElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const withChildRef = useRef<HTMLInputElement>(null);
   // The dependents' values from just before Cards was unchecked, restored when
   // it is re-checked so a deliberate uncheck (e.g. History) survives the round trip.
   const dependentsMemo = useRef<Pick<IncludeState, DependentKey> | null>(null);
@@ -299,6 +319,11 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   // Escape while a sample loads cancels the load and leaves the modal open. Its
   // own priority (48) sits above the modal's 40; it passes through otherwise.
   useEscapeStack(() => {
+    if (fetchingSample) {
+      abortSampleLoad(); // the fetch rejects, which gives the form back
+      setCascadeAnnouncement("Loading canceled.");
+      return;
+    }
     if (sampleLoad?.status !== "loading") return false;
     abortSampleLoad();
     setSampleLoad(null);
@@ -324,6 +349,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     setIncludeMembers(false);
     setShiftDates(true);
     setAdjustOpen(false);
+    setSampleFiles({});
+    setWithChild(true);
     const now = localToday();
     setToday(now);
     setShiftTo(now);
@@ -365,11 +392,14 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     // is reliably read; the card's own text is visual only.
     setCascadeAnnouncement(`Loading the ${sample.title} sample.`);
     try {
-      const blob = await getSampleBoardFile(sample.id, ctrl.signal);
+      // Only the file the default choice needs: the board alone is fetched on Import, if asked for.
+      const linked = samplePairInfo(sample, samples) !== null;
+      const blob = await (linked ? getSampleBundleFile : getSampleBoardFile)(sample.id, ctrl.signal);
       if (ctrl.signal.aborted) return;
       // The fetched export goes through the unchanged import path as a File.
       resetSelection();
-      setFile(new File([blob], `${sample.id}.json`, { type: "application/json" }));
+      setFile(null);
+      setSampleFiles(linked ? { pair: sampleFile(blob, `${sample.id}-linked`) } : { single: sampleFile(blob, sample.id) });
       setSource(sample);
       setSampleLoad(null);
       sampleAbort.current = null;
@@ -381,9 +411,14 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     }
   };
 
-  // The sample is fetched: land on the include options, the next step.
+  // The sample is fetched: land on the next step. For a linked pair that is the
+  // checkbox; the body goes to the top, so Source is in view on a phone too.
   useEffect(() => {
-    if (source) includeRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
+    if (!source) return;
+    if (withChildRef.current) {
+      if (bodyRef.current) bodyRef.current.scrollTop = 0;
+      withChildRef.current.focus({ preventScroll: true });
+    } else includeRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
   }, [source]);
 
   const changeSample = () => {
@@ -395,9 +430,48 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     requestFocus(id);
   };
 
+  /** Both boards, or only the parent (#3507). Changes the form only: name, Include and Dates keep their values. */
+  const toggleChild = (checked: boolean) => {
+    setWithChild(checked);
+    setError(null);
+    setNameError(null);
+    setCascadeAnnouncement(checked
+      ? "Importing both boards as a group. Include and date options are not available."
+      : "Importing one board. Include and date options are now available.");
+  };
+
+  /** The board-only file, fetched on Import. Null when that failed or was canceled: nothing is sent. */
+  const fetchSingle = async (sample: SampleBoardSummary): Promise<File | null> => {
+    abortSampleLoad();
+    const ctrl = new AbortController();
+    sampleAbort.current = ctrl;
+    let failed = false;
+    setFetchingSample(true);
+    setCascadeAnnouncement(`Loading the ${sample.title} sample.`);
+    try {
+      const blob = await getSampleBoardFile(sample.id, ctrl.signal);
+      if (ctrl.signal.aborted) return null;
+      const single = sampleFile(blob, sample.id);
+      setSampleFiles((prev) => ({ ...prev, single }));
+      setCascadeAnnouncement("");
+      return single;
+    } catch {
+      failed = true;
+      if (!ctrl.signal.aborted) {
+        setCascadeAnnouncement("");
+        setError({ tone: "danger", text: "Couldn't load this sample. Try again.", note: "Nothing was imported." });
+      }
+      return null;
+    } finally {
+      // With the flag below, in one update: Import is never disabled for a moment, which would drop its focus.
+      if (failed) setSubmitting(false);
+      setFetchingSample(false);
+    }
+  };
+
   const toggle = (key: IncludeKey, checked: boolean) => {
     // A CSV file shows no dependent rows, so there is no cascade to announce.
-    const announce = file !== null && detectFormat(file) !== "CSV";
+    const announce = format !== null && format !== "CSV";
     if (key !== "cards") {
       setInclude((prev) => ({ ...prev, [key]: checked }));
       return;
@@ -417,18 +491,17 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   };
 
   const handleSubmit = async () => {
-    if (!file || submitting) return;
+    if (!hasFile || submitting) return;
     if (targetInvalid) {
       // The inline error under the date field already says why; keep focus there.
       document.getElementById(shiftToId)?.focus();
       return;
     }
 
-    const format = detectFormat(file);
     // A .zip has its own, larger server limit (IMPORT_ARCHIVE_MAX_BYTES, #2897)
     // that the server checks and names (`archive_too_large`); the native
     // JSON/CSV limit read from site-config does not apply to it.
-    if (format !== "ZIP" && file.size > maxBytes) {
+    if (file && format !== "ZIP" && file.size > maxBytes) {
       setError({ tone: "danger", text: `File is too large. Maximum size is ${formatImportLimit(maxBytes)}.` });
       return;
     }
@@ -441,13 +514,16 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     setSubmitting(true);
     setError(null);
     setNameError(null);
-    let group: BundleInfo | null = null;
+    let group: BundleInfo | null = pair;
+    let upload = file;
     try {
+      if (source) upload = (pair ? sampleFiles.pair : sampleFiles.single) ?? (await fetchSingle(source));
+      if (!upload) return;
       if (format === "JSON" && !source) {
         const readId = readSeq.current;
         setReading(true);
         try {
-          group = (await (fileRead.current ?? startRead(file))).bundle;
+          group = (await (fileRead.current ?? startRead(upload))).bundle;
         } finally {
           if (mounted.current) setReading(false);
         }
@@ -455,7 +531,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
         if (!mounted.current || readSeq.current !== readId) return;
       }
       if (group) {
-        await onImportGroup(file, name.trim() || undefined);
+        if (source) await onImportGroup(upload, name.trim() || undefined, { sample: true });
+        else await onImportGroup(upload, name.trim() || undefined);
         return;
       }
       const chosen = optionsPayload(include, format === "CSV");
@@ -467,9 +544,9 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
       // exactly the pre-#119 call; the third only when something differs.
       // A fourth `meta` argument only for a sample, so the caller can leave the
       // sample's intentionally unmatched demo assignees out of the notice (#2198).
-      if (source) await onImport(file, name.trim() || undefined, options, { sample: true });
-      else if (options) await onImport(file, name.trim() || undefined, options);
-      else await onImport(file, name.trim() || undefined);
+      if (source) await onImport(upload, name.trim() || undefined, options, { sample: true });
+      else if (options) await onImport(upload, name.trim() || undefined, options);
+      else await onImport(upload, name.trim() || undefined);
     } catch (err: unknown) {
       if (group) {
         showGroupError(err, group);
@@ -497,27 +574,35 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   };
 
   function showGroupError(err: unknown, { boardNames }: BundleInfo) {
-    const message = describeGroupImportError(err, { boardNames, limit: formatImportLimit(maxBytes) });
+    const message = describeGroupImportError(err, {
+      boardNames, limit: formatImportLimit(maxBytes), sample: source !== null,
+    });
     setCascadeAnnouncement("");
     if (message?.field === "name") setNameError(message.text);
     else setError(message);
   }
 
-  const format = file ? detectFormat(file) : null;
+  const hasFile = source !== null || file !== null;
+  const format = source ? "JSON" : file ? detectFormat(file) : null;
+  // A sample with a child board (#3507): `pairInfo` offers the choice, `pair` is set while both are chosen.
+  const pairInfo = source ? samplePairInfo(source, samples) : null;
+  const pair = withChild ? pairInfo : null;
+  // Group mode: a group export the user chose, or a linked pair of samples.
+  const group = pair ?? bundle;
   // A group import cannot be called back once it is sent, so the dialog holds still until it answers.
-  const importingGroup = submitting && bundle !== null;
+  const importingGroup = submitting && group !== null;
   // Between Import and the file read answering, it may still turn out to be a group, so hold still too.
   const holding = importingGroup || reading;
   // A .zip carries a JSON export, so it takes the JSON options (#2897).
   // A group export is always imported whole (#2972).
-  const showInclude = bundle === null && (format === "JSON" || format === "CSV" || format === "ZIP");
+  const showInclude = group === null && (format === "JSON" || format === "CSV" || format === "ZIP");
   const isCsv = format === "CSV";
   // #1441: JSON files that list members; never CSV, never a sample.
   const showMembers = format === "JSON" && !source && fileMembers > 0;
   // The Dates controls appear only when the import would shift: a sample, or a
   // JSON file that carries its own date_anchor.
   const anchor = source?.date_anchor ?? fileAnchor;
-  const showDates = bundle === null && format === "JSON" && anchor !== null;
+  const showDates = group === null && format === "JSON" && anchor !== null;
   // `max` only constrains the native picker: a typed later day is refused here
   // (inline error, submit blocked) rather than sent for the server to 400.
   const targetInvalid = showDates && shiftDates && shiftTo !== "" && shiftTo > today;
@@ -572,8 +657,10 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
       open={true}
       onClose={onCancel}
       dismissable={!holding}
-      title={bundle ? "Import Group" : "Import Board"}
-      subtitle={bundle
+      title={group ? "Import Group" : "Import Board"}
+      subtitle={pair
+        ? "Creates a new group with both boards."
+        : bundle
         ? "Creates a new group with every board in the file."
         : "Upload a Visiban JSON or CSV export to create a board, or a group export to create a group. JSON also preserves full card history."}
       maxWidth="max-w-[640px]"
@@ -583,7 +670,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
       headerBorder
     >
         {/* Body */}
-        <div className="px-4 sm:px-6 py-5 space-y-4 flex-1 min-h-0 relative overflow-y-auto">
+        <div ref={bodyRef} className="px-4 sm:px-6 py-5 space-y-4 flex-1 min-h-0 relative overflow-y-auto">
           {!source && (
             <SampleGallery
               samples={samples}
@@ -611,11 +698,34 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
                   onClick={changeSample}
                   disabled={submitting}
                   aria-label={`Change sample (currently ${source.title})`}
-                  className="shrink-0 border border-line-strong text-fg-secondary hover:text-fg hover:bg-surface-hover text-xs font-medium px-2.5 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40"
+                  className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 border border-line-strong text-fg-secondary hover:text-fg hover:bg-surface-hover text-xs font-medium px-2.5 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40"
                 >
                   Change
                 </button>
               </div>
+              {pairInfo && (
+                <div className="mt-2 bg-sunken border border-line rounded-lg px-3 py-2.5">
+                  <label className={`flex items-center gap-2 min-h-11 sm:min-h-0 [@media(pointer:coarse)]:min-h-11 select-none ${submitting ? "" : "cursor-pointer"}`}>
+                    <input
+                      ref={withChildRef}
+                      type="checkbox"
+                      checked={withChild}
+                      disabled={submitting}
+                      onChange={(e) => toggleChild(e.target.checked)}
+                      aria-describedby="import-child-hint"
+                      className="shrink-0 w-4 h-4 rounded accent-primary"
+                    />
+                    <span className={`min-w-0 break-words text-sm ${submitting ? "text-fg-muted" : "text-fg-secondary"}`}>
+                      Also import its child board, {pairInfo.boardNames[1]}
+                    </span>
+                  </label>
+                  <p id="import-child-hint" className="text-xs text-fg-muted mt-0.5 ml-6 min-h-8 sm:min-h-4">
+                    {withChild
+                      ? "Both boards go into a new group, with their cards linked."
+                      : "Only this board is imported, without its linked child cards."}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -691,7 +801,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
           {/* Optional name override */}
           <div>
             <label htmlFor={nameInputId} className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
-              {bundle ? "Group name" : "Board name"} <span className="text-fg-muted normal-case">(optional override)</span>
+              {group ? "Group name" : "Board name"} <span className="text-fg-muted normal-case">(optional override)</span>
             </label>
             <input
               ref={nameRef}
@@ -699,8 +809,8 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               value={name}
               // Not native `disabled`: Enter in this field starts the import, and a
               // disabled field would drop focus out of the dialog.
-              readOnly={holding}
-              aria-disabled={holding || undefined}
+              readOnly={holding || fetchingSample}
+              aria-disabled={holding || fetchingSample || undefined}
               aria-invalid={nameError !== null || undefined}
               aria-describedby={nameErrorId}
               onChange={(e) => { setName(e.target.value); setNameError(null); }}
@@ -709,7 +819,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
                 // Escape is owned by the escape stack (#1973): the sample-load handler (48) cancels a load,
                 // otherwise ModalWrapper (40) closes. An inline onCancel here would run it twice.
               }}
-              placeholder={`Leave blank for "Imported: ${bundle?.groupName ?? "<name from file>"}"`}
+              placeholder={`Leave blank for "Imported: ${group?.groupName ?? "<name from file>"}"`}
               className={`w-full bg-surface border focus:outline-none focus:ring-2 text-fg-secondary rounded px-3 py-1.5 text-sm placeholder-fg-muted transition aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${
                 nameError ? "border-danger focus:ring-danger-emphasis" : "border-line focus:ring-primary-emphasis focus:border-transparent"
               }`}
@@ -719,13 +829,17 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
           </div>
 
           {/* A group export is imported whole: what is in it stands where Include would be (#2972). */}
-          {bundle && (
+          {group && (
             <div>
-              <p className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">In this file</p>
+              <p className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">{pair ? "In this import" : "In this file"}</p>
               <div className="bg-sunken border border-line rounded-lg px-3 py-2.5 space-y-1">
-                <p className="text-sm text-fg break-words">{bundleTitle(bundle)}</p>
+                <p className="text-sm text-fg break-words">{bundleTitle(group)}</p>
                 <p className="text-xs text-fg-tertiary">Creates a new top-level group that you own. Existing groups and boards are not changed.</p>
-                <p className="text-xs text-fg-tertiary">Members and files are not in the file. Add people to the group after the import.</p>
+                <p className="text-xs text-fg-tertiary">
+                  {pair
+                    ? "Both boards are imported whole, with dates moved to today. To choose what to include or change the dates, import only the parent board."
+                    : "Members and files are not in the file. Add people to the group after the import."}
+                </p>
               </div>
             </div>
           )}
@@ -871,7 +985,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
             </div>
           ) : importingGroup ? (
             <p className="px-4 sm:px-6 py-3 text-xs text-fg-tertiary">
-              {`Importing ${bundle.boardNames.length > 0 ? plural(bundle.boardNames.length, "board", "boards") : "the group"}. Keep this page open; a large file can take a minute.`}
+              {`Importing ${group.boardNames.length > 0 ? plural(group.boardNames.length, "board", "boards") : "the group"}. Keep this page open; a large file can take a minute.`}
             </p>
           ) : (
             <span className="sr-only">{cascadeAnnouncement}</span>
@@ -890,14 +1004,15 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
           <button
             onClick={handleSubmit}
             // A group import keeps the button focusable while it works; handleSubmit ignores a second press.
-            disabled={!file || (submitting && !bundle && !reading)}
-            aria-disabled={holding || undefined}
+            // So does the fetch of a sample's board-only file, which can fail or be canceled (#3507).
+            disabled={!hasFile || (submitting && !group && !reading && !fetchingSample)}
+            aria-disabled={holding || fetchingSample || undefined}
             aria-describedby={
-              showInclude && !submitting ? (showDates ? "import-summary import-dates-hint" : "import-summary") : undefined
+              pair ? "import-child-hint" : showInclude && !submitting ? (showDates ? "import-summary import-dates-hint" : "import-summary") : undefined
             }
             className="bg-button-primary hover:bg-button-primary-hover disabled:opacity-40 disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:cursor-not-allowed text-on-primary text-sm font-medium px-5 py-2 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            {submitting ? "Importing..." : bundle ? "Import group" : "Import"}
+            {submitting ? "Importing..." : group ? "Import group" : "Import"}
           </button>
         </div>
     </ModalWrapper>

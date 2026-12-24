@@ -224,11 +224,13 @@ export function hasImportSkips(summary: ImportNoticeSummary | null | undefined):
 /**
  * The summary to hand the notice for a sample-gallery import (#2198): samples
  * name `demo1`-`demo5` as assignees and are meant to import unassigned, so the
- * unmatched-assignee count is noise there. The API still counts them.
+ * unmatched-assignee count is noise there. The API still counts them. Also for
+ * a linked pair (#3507), whose dropped links are still reported.
  */
-export function forSampleImport(summary: ImportSummary): ImportSummary {
+export function forSampleImport<T extends ImportNoticeSummary>(summary: T): T {
+  const out = { ...summary };
   // Notices are about restoring a backup; a sample is not one.
-  const { notices: _notices, ...rest } = summary;
-  if (!rest.skipped?.assignees) return rest;
-  return { ...rest, skipped: { ...rest.skipped, assignees: 0 } };
+  if (out.notices) out.notices = [];
+  if (out.skipped?.assignees) out.skipped = { ...out.skipped, assignees: 0 };
+  return out;
 }

@@ -1,6 +1,6 @@
 // Copy for exporting and importing a group as one file (#2972): the refusals of
 // both endpoints, mapped from their stable `code`, never from the wording of `detail`.
-import type { GroupExportErrorCode, ImportErrorCode } from "../types";
+import type { GroupExportErrorCode, ImportErrorCode, SampleBoardSummary } from "../types";
 import { formatMinutes, plural } from "../components/Board/trello/trelloImportCopy";
 
 export interface BundleMessage {
@@ -114,11 +114,12 @@ function nameTheBoard(detail: string, boardNames: string[]): string {
 
 /**
  * Why a group import failed. Null for a 401 and for an aborted request.
- * `limit` is the file size limit as text ("25 MB").
+ * `limit` is the file size limit as text ("25 MB"). `sample` is set for a pair
+ * from the sample gallery (#3507), where the user has no file to check.
  */
 export function describeGroupImportError(
   err: unknown,
-  { boardNames, limit }: { boardNames: string[]; limit: string },
+  { boardNames, limit, sample = false }: { boardNames: string[]; limit: string; sample?: boolean },
 ): BundleMessage | null {
   if (isAborted(err)) return null;
   const e = (err ?? {}) as AxiosLikeError;
@@ -151,7 +152,9 @@ export function describeGroupImportError(
     (known && fixed[known]) ||
     // A reverse proxy answers an oversized upload itself, with no code.
     (status === 413 && fixed.file_too_large) ||
-    (detail ? nameTheBoard(detail, boardNames) : "Import failed. Please check your file and try again.");
+    (detail
+      ? nameTheBoard(detail, boardNames)
+      : sample ? "Import failed. Try again." : "Import failed. Please check your file and try again.");
   // A refused import is all or nothing; a 400 with a code is the server saying so.
   return { tone: "danger", text, note: status === 400 && code ? "Nothing was imported." : undefined };
 }
@@ -179,6 +182,17 @@ export function readBundleInfo(data: unknown): BundleInfo | null {
     groupName: readName(group) || null,
     boardNames: Array.isArray(boards) ? boards.map((b) => readName(b)) : [],
   };
+}
+
+/**
+ * What importing a sample together with its child board (#3507) creates, or null
+ * for a sample without one. Also null when the list does not hold the child:
+ * the dialog could not name it, so the parent is an ordinary sample.
+ */
+export function samplePairInfo(sample: SampleBoardSummary, samples: SampleBoardSummary[]): BundleInfo | null {
+  const child = sample.child_sample_id ? samples.find((s) => s.id === sample.child_sample_id) : undefined;
+  if (!child) return null;
+  return { groupName: `${sample.title} and ${child.title}`, boardNames: [sample.title, child.title] };
 }
 
 /** "Delivery group · 2 boards"; "Group export" stands in for a name the file does not give. */

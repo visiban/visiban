@@ -216,7 +216,9 @@ class SamplePairImportTests(_ImportCase):
         data, result, boards = self._import_pair(parent_id)
         summary = result["import_summary"]
         self.assertEqual((summary["links_imported"], summary["skipped"]["parent_links"]), (len(data["links"]), 0))
-        self.assertEqual(summary["skipped"]["default_child_boards"], 0)
+        # Nothing else is left out, so the dialog has nothing to report (assignees are hidden for a sample).
+        self.assertEqual({k: n for k, n in summary["skipped"].items() if n and k != "assignees"}, {})
+        self.assertEqual((summary["warnings"], sum(summary["files"].values())), ([], 0))
         self.assertEqual(boards[0].default_child_board_id, boards[1].pk)
         self.assertEqual({b.group_id for b in boards}, {result["group"]["id"]})
         self.assertIsNone(Group.objects.get(pk=result["group"]["id"]).parent_id)
