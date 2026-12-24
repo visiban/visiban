@@ -18,7 +18,7 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 
 - **A field's type is frozen once it holds a value** (`validate_field_type`, `backend/boards/serializers.py`, #1121). A field the importer types wrongly cannot be switched back to `text` after the import; the only remedy is to delete the field and its values, or delete the board and import again. This is the constraint that decides the default below.
 - **The CSV header names are a 1.x contract.** External consumers parse `Custom: <name>` exactly, so a type cannot go into the header.
-- **The export's formula sanitizing is irreversible for text** (`_sanitize_csv_field`): a text value `-5` is exported as `5`. A number field's canonical value is exported unsanitized (`_csv_custom_field_cell`, #1449), so `-5` keeps its sign.
+- **The export's formula sanitizing is irreversible for text** (`_sanitize_csv_field`): a text value `-5` is exported as `5`. A number field's canonical value is exported unsanitized (`_csv_custom_field_cell`, #1449), so `-5` keeps its sign. **Superseded by #3420:** the export now prefixes an apostrophe and the importer removes it, so text values round-trip whole.
 - **The number normalizer keeps a plain ASCII number as typed** (`canonical_number_text`, #2218), and the date normalizer stores `YYYY-MM-DD`. So a cell that is already in that shape is stored byte-for-byte under the typed field.
 
 ## Options
@@ -45,7 +45,7 @@ The rule (`_infer_csv_field_type`, `backend/boards/views/import_export.py`):
 - every non-empty cell must match: `true`/`false` exactly (checkbox); a plain decimal with no `+`, exponent, grouping or leading zero (number), so `007`, `02134`, `1e3` and `1,000` stay text; a real `YYYY-MM-DD` date (date);
 - one cell that does not fit keeps the whole column text, so nothing is dropped;
 - `url`, `dropdown` and `multi_select` are never inferred: a link reads fine as text, and choices inferred from the values seen would guess at a vocabulary the file does not carry;
-- formula sanitizing: a number field's `-5` round-trips as a number; a sanitized formula cell (`=4` written by hand, `1+1` left by the export) is not a number, so its column stays text.
+- formula sanitizing: a number field's `-5` round-trips as a number; a formula cell (`=4`) is not a number, so its column stays text. Since #3420 a text value such as `-5` comes back whole and can be inferred as a number.
 
 The response carries `import_summary.inferred_field_types` (`[{column, field_type}]`, present whenever the option was `true`), so the user is told exactly what was typed.
 

@@ -63,7 +63,7 @@ export function PageHeading({ title, description, accessory, actions, id, headin
     <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Tag id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-2xl font-semibold text-fg break-words focus:outline-none">{title}</Tag>
+          <Tag id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="min-w-0 text-2xl font-semibold text-fg break-words focus:outline-none">{title}</Tag>
           {help && <HelpLink topic={help} />}
           {accessory}
         </div>
