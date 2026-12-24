@@ -587,7 +587,7 @@ The file includes:
 - <span class="vb-version" title="Added in 1.3">1.3+</span> for each column split into sub-columns, two more columns, "(Build, work days)" and "(Build, wait days)", the mean work and wait time from the Table view; they come after every other column, so a script that reads the file by position keeps working
 - after those, one column per sub-column, "(Build, Doing, median days)", the Table view's [per-sub-column medians](flow-metrics.md#work-and-wait), empty where the median is withheld; a board with no sub-columns gets the same file as before
 
-The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview does not wait for it. Names in the export are quoted where needed, and leading `=`, `+`, `-` and `@` characters are removed, the same as the board CSV export.
+The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview does not wait for it. Names in the export are quoted where needed, and a name that starts with `=`, `+`, `-` or `@` gets an apostrophe in front so a spreadsheet does not run it as a formula, the same as the board CSV export (before 1.3 those characters were removed).
 
 ### API reference
 

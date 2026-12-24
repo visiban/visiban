@@ -113,8 +113,8 @@ class ExportCsvSubColumnTests(TestCase):
         rows = list(csv.reader(io.StringIO(self._export())))
         self.assertEqual(rows[0][-3:], ["Custom: Ref", "Sub-column", "References"])
         by_title = {row[1]: row[-2] for row in rows[1:]}
-        # The formula prefix is stripped like every other user-controlled cell.
-        self.assertEqual(by_title, {"First": "Doing", "Second": "Ready", "Out of range": "Ready", "Plain": ""})
+        # The formula prefix is quoted like every other user-controlled cell.
+        self.assertEqual(by_title, {"First": "'=Doing", "Second": "Ready", "Out of range": "Ready", "Plain": ""})
 
     def test_csv_import_ignores_the_sub_column(self):
         self._card("Second", self.stage, gates_passed=1)
@@ -167,12 +167,12 @@ class ExportCsvReferences2897Tests(TestCase):
         self.assertEqual(by_title["With refs"], "First <https://a.example/>; =Second <https://b.example/>")
         self.assertEqual(by_title["No refs"], "")
 
-    def test_formula_prefix_on_the_first_reference_is_stripped(self):
+    def test_formula_prefix_on_the_first_reference_is_quoted(self):
         card = self._card("Formula")
         CardReference.objects.create(card=card, url="https://a.example/", title="@cmd", position=0)
         CardReference.objects.create(card=card, url="https://u.example/", title="https://u.example/", position=1)
         rows = list(csv.reader(io.StringIO(self._export())))
-        self.assertEqual(rows[1][-1], "cmd <https://a.example/>; https://u.example/")
+        self.assertEqual(rows[1][-1], "'@cmd <https://a.example/>; https://u.example/")
 
     def test_csv_import_ignores_the_references_column(self):
         card = self._card("Refs")

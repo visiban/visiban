@@ -5,7 +5,7 @@
  */
 import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_TEAM, CARD, CHILD_BOARD_OPTIONS_TEAM, TEAM_ACCESS } from './fixtures/board'
+import { BOARD_TEAM, CARD_TEAM, CHILD_BOARD_OPTIONS_TEAM, TEAM_ACCESS } from './fixtures/board'
 
 const BOARD = BOARD_TEAM as unknown as Parameters<typeof routeBoard>[1]
 
@@ -61,18 +61,18 @@ async function open(page: Page, theme: 'light' | 'dark') {
   await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/swimlanes/1/default-team-access/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TEAM_ACCESS) }),
   )
-  await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/child-board-options/`, (route) =>
+  await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD_TEAM.id}/child-board-options/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CHILD_BOARD_OPTIONS_TEAM) }),
   )
   const empty = (body: unknown) => (route: import('@playwright/test').Route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-  await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/`, empty(CARD))
+  await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD_TEAM.id}/`, empty(CARD_TEAM))
   for (const p of ['movements', 'comments', 'activity', 'checklist', 'attachments', 'relations', 'blocks']) {
-    await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/${p}/`, empty([]))
+    await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD_TEAM.id}/${p}/`, empty([]))
   }
-  await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/timeline/**`, empty({ count: 0, next: null, previous: null, results: [] }))
+  await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD_TEAM.id}/timeline/**`, empty({ count: 0, next: null, previous: null, results: [] }))
   // Add child lives on the parent's Children tab (#2209); a parent with no children yet.
-  await page.route(new RegExp(`/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/children/(\\?.*)?$`), empty({ count: 0, visible: true, offset: 0, limit: 50, results: [] }))
+  await page.route(new RegExp(`/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD_TEAM.id}/children/(\\?.*)?$`), empty({ count: 0, visible: true, offset: 0, limit: 50, results: [] }))
   await page.goto(`/boards/${BOARD_TEAM.id}`)
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
 }
@@ -155,10 +155,10 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('Add child shows the parent lane team and the Parent line', async ({ page }) => {
       await open(page, theme)
-      await page.getByText(CARD.title).first().click()
+      await page.getByText(CARD_TEAM.title).first().click()
       await openAddChild(page)
       const dialog = page.getByRole('dialog', { name: 'Add child' })
-      await expect(dialog).toContainText(`Parent: ${CARD.title} · To Do`)
+      await expect(dialog).toContainText(`Parent: ${CARD_TEAM.title} · To Do`)
       const group = dialog.getByRole('group', { name: 'Assignees' })
       await expect(group).toContainText("From the Acme Corp default team on Pipeline, the lane the parent is in. Delivery's own lanes are not consulted.")
       await checkAssignees(group)
@@ -201,7 +201,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('Add child sheet keeps its footer reachable', async ({ page }) => {
       await open(page, theme)
       await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
-      await page.locator(`[data-card-id="${CARD.id}"]`).first().click()
+      await page.locator(`[data-card-id="${CARD_TEAM.id}"]`).first().click()
       await openAddChild(page)
       const sheet = page.getByRole('dialog', { name: 'Add child' })
       await checkAssignees(sheet.getByRole('group', { name: 'Assignees' }))

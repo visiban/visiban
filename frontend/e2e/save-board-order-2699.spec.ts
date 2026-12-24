@@ -96,7 +96,8 @@ test.describe('save as board order', () => {
     await page.route(/\/api\/v1\/boards\/\d+\/movements\/(\?.*)?$/, (route) =>
       route.fulfill({ json: { count: 0, results: [], offset: 0, page_size: 50 } }))
     await page.route(/\/api\/v1\/boards\/\d+\/events\/(\?.*)?$/, (route) => route.fulfill({ json: {
-      results: [{
+      // Nothing is newer than the board's `event_cursor`: the load-time replay gets an empty page.
+      results: new URL(route.request().url()).searchParams.has('after') ? [] : [{
         id: 41, event: 'swimlane.reordered', actor_id: 2, created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
         actor: { id: 2, username: 'jdiaz', display_name: 'Jordan Diaz', avatar_url: '' },
         data: { swimlanes: [], board_order: { reason: 'sort', sort_field: 'Priority', card_filters: [], lanes_moved: 4, previous_order: [2, 1, 9, 3], actor_name: 'Jordan Diaz' } },

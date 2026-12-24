@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction, openPhoneSheet } from './helpers'
-import { BOARD_FULL, BOARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
+import { BOARD_FULL, BOARD_TEAM, CARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
 
 
 // Controls under 44px in their smaller dimension inside the given roots. Card faces are skipped:
@@ -1272,7 +1272,7 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   ['Add child', /^Add child/, {
     board: BOARD_TEAM as unknown as typeof BOARD_FULL,
     setup: async (page) => {
-      await routeCardDetail(page, BOARD_TEAM.id, CARD)
+      await routeCardDetail(page, BOARD_TEAM.id, CARD_TEAM)
       await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/child-board-options/`, (r) => r.fulfill({ json: CHILD_BOARD_OPTIONS_TEAM }))
     },
   }, async (page) => {

@@ -618,7 +618,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByTitle("Edit Sprint"));
       expect(screen.queryByText(LOCK_RE)).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: /# Number/ }));
-      expect(announced()).toMatch(/^If cards already have values for this field, the save will be refused\./);
+      await waitFor(() => expect(announced()).toMatch(/^If cards already have values for this field, the save will be refused\./));
       expectNoLiveRegionAncestor(screen.getByText(/^If cards already have values/));
       await user.click(screen.getByRole("button", { name: "Change type" }));
       await user.click(screen.getByRole("button", { name: "Save field" }));

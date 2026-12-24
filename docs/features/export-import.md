@@ -211,6 +211,8 @@ The notice after the import counts each kind in its own sentence: "3 files were 
 
 A JSON import (no files) keeps references and shows "File not included" for every inline image in a comment (a description shows every image as its text label). A reference whose address is not an `http` or `https` link, or that is over the per-card limit, is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits.md#import-with-files).
 
+A CSV export puts an apostrophe in front of text that a spreadsheet would run as a formula, such as `-5 degrees` or `@bob please`, and CSV import takes it off again, so the text comes back whole <span class="vb-version" title="Changed in 1.3">1.3+</span>. In a file you write by hand, the apostrophe is removed only when it is the first character of the cell, with no space in front of it. See [formula escaping](../api/board-export.md#csv-formula-escaping).
+
 **CSV import** creates cards with their current field values only. Movement history and activity log are not restored. A CSV carries no files; an inline image in a description shows as its text label, as it always does in a description.
 
 Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields.

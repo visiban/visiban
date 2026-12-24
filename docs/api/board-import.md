@@ -136,7 +136,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `archive_checksum_mismatch` | A file's bytes do not match its SHA-256 name or its manifest size. |
 | `archive_invalid` | Not a readable zip, or not a board archive (`manifest.json` or `board.json` missing or invalid). |
 | `archive_file_refused` | A file the attachment upload would refuse (content that does not match its type, per-card quota) |
-| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage quota](../administration/limits.md). |
+| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance is used up |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
 
@@ -362,7 +362,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
     - `date`: a real calendar date written `YYYY-MM-DD`.
 
   Anything else keeps the column text: one cell that does not fit (`n/a`, `1/2`,
-  `2026-02-30`, a formula the export left as `1+1`), or fewer than three values. A
+  `2026-02-30`, a formula such as `=4`), or fewer than three values. A
   swimlane column counts one value per swimlane, not one per card row, because the export
   repeats a lane's value on every row. `url`, `dropdown` and `multi_select` are never
   inferred.
@@ -377,13 +377,23 @@ export writes, so card and swimlane field values survive a CSV round trip.
   `[{"column": "Custom: Points", "field_type": "number"}]` (empty when nothing was typed;
   absent when the option was not `true`).
 
-- **Cells are stored exactly as exported.** The export removes leading formula characters
-  (`=`, `+`, `-`, `@`, tab, carriage return) from text values so a spreadsheet cannot run
-  them, and that removal is irreversible: a text value `=1+1` is exported, and re-imported,
-  as `1+1`. The importer does not un-escape and does not sanitize.
-    - Number and checkbox values are written as stored, so a number such as `-5` keeps its
-      sign, and with `infer_field_types` a number field's negative values come back as numbers.
-    - A text field's `-5` is exported as `5`, so it can come back as a number field holding `5`.
+- <a id="csv-formula-escaping"></a>**Formula escaping is undone.** <span class="vb-version" title="Changed in 1.3">1.3+</span>
+  This applies to every cell, not only custom fields. A cell whose first character is an
+  apostrophe, where one or more apostrophes are followed by `=`, `+`, `-`, `@`, a tab or a
+  carriage return, loses one apostrophe: `'-5` imports as `-5`, and `''=x` as `'=x`. Every
+  other cell keeps its apostrophes, so `'hello` and `-5` stay as they are. Surrounding
+  whitespace is trimmed, except a tab or carriage return that followed the removed
+  apostrophe. A cell with whitespace in front of the apostrophe is not unescaped: ` '-5`
+  imports as `'-5`. This reverses the
+  [export's escaping](board-export.md#csv-formula-escaping).
+    - A CSV carries no version marker, so the same rule applies to hand-written files and to
+      files from other tools. To keep a literal apostrophe in front of a formula character,
+      write two.
+    - A file exported before 1.3 already had the leading characters removed, and they cannot
+      be recovered. It imports as before, except a value that began with an apostrophe
+      followed by one of those characters, which now loses the apostrophe.
+    - The importer does not sanitize: a formula is stored as text, and is escaped again on
+      the next export.
 - **Definitions** are created in header order, subject to the same limits as a JSON file:
   at most 30 card fields and 30 swimlane fields, unique names, validated as the field APIs
   validate them. A violation returns `400 Bad Request` and creates nothing, as does the

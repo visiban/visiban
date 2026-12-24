@@ -125,7 +125,7 @@ describe('LensConnectionModal', () => {
     await user.click(screen.getByRole('button', { name: 'Remove lens' }))
     expect(mockDelete).not.toHaveBeenCalled()
     expect(screen.getByText('Remove this connection?')).toBeInTheDocument()
-    expect(announced()).toBe('Remove this connection?')
+    await waitFor(() => expect(announced()).toBe('Remove this connection?'))
     expectNoLiveRegionAncestor(screen.getByText('Remove this connection?'))
 
     // Confirm commits the removal.

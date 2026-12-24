@@ -389,6 +389,32 @@ class ArchiveEntryRefusalTests(_Base):
         resp = self.post_zip(_zip(_board_json([_png_card()]), files=[PNG]))
         self.refused(resp, ImportErrorCode.BOARD_STORAGE_QUOTA_EXCEEDED)
 
+    def _shared_file_zip(self):
+        cards = [_png_card(), _png_card(att_id=8), _png_card(att_id=9)]
+        for i, card in enumerate(cards):
+            card["title"] = f"Card {i}"
+        return _zip(_board_json(cards), files=[PNG])
+
+    def test_a_file_on_many_cards_is_charged_to_the_budgets_per_card(self):
+        """#3464: the import check counts what the later per-row sums count."""
+        for setting, code in (
+            ("ATTACHMENT_MAX_BYTES_PER_BOARD", ImportErrorCode.BOARD_STORAGE_QUOTA_EXCEEDED),
+            ("ATTACHMENT_MAX_BYTES_PER_INSTANCE", ImportErrorCode.INSTANCE_STORAGE_QUOTA_EXCEEDED),
+        ):
+            with self.subTest(setting), override_settings(**{setting: 3 * len(PNG) - 1}):
+                self.refused(self.post_zip(self._shared_file_zip()), code)
+
+    def test_a_shared_file_that_fits_per_card_is_stored_once(self):
+        total = 3 * len(PNG)
+        with override_settings(ATTACHMENT_MAX_BYTES_PER_BOARD=total, ATTACHMENT_MAX_BYTES_PER_INSTANCE=total):
+            resp = self.post_zip(self._shared_file_zip())
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(sum(CardAttachment.objects.values_list("size", flat=True)), total)
+        self.assertEqual(len(self.stored_files()), 1)
+        # The daily allowance and the summary still count bytes written.
+        self.assertEqual(resp.json()["import_summary"]["files"]["bytes"], len(PNG))
+        self.assertEqual(ImportByteCharge.objects.get().bytes, len(PNG))
+
     def test_written_files_removed_when_the_import_fails(self):
         real = CardAttachment.objects.bulk_create
 

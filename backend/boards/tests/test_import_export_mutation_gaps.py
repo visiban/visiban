@@ -2603,7 +2603,7 @@ class ExportCsvShapeTests(ExportBase):
         self.assertEqual(row[14], "")
         self.assertEqual(row[0], str(card.id))
 
-    def test_formula_prefixes_are_stripped_everywhere(self):
+    def test_formula_prefixes_are_quoted_everywhere(self):
         user = User.objects.create_user(username="=evil", password="x")
         label = Label.objects.create(board=self.board, name="@lab", color="#111111")
         self.col.name = "+Col"
@@ -2621,10 +2621,11 @@ class ExportCsvShapeTests(ExportBase):
             moved_by=user,
         )
         row = self.rows()[1]
-        self.assertEqual(row[1:5], ["SUM(A1)", "cmd", "Col", "Lane"])
-        self.assertEqual(row[6], "evil")
-        self.assertEqual(row[7], "lab")
-        self.assertTrue(row[14].endswith("|Col|Col|evil"), row[14])
+        self.assertEqual(row[1:5], ["'=SUM(A1)", "'@cmd", "'+Col", "'-Lane"])
+        self.assertEqual(row[6], "'=evil")
+        self.assertEqual(row[7], "'@lab")
+        # Mid-cell names are written as they are: the cell starts with a timestamp.
+        self.assertTrue(row[14].endswith("|+Col|+Col|=evil"), row[14])
 
     def test_custom_field_columns_follow_the_fixed_ones(self):
         d_text = CustomFieldDefinition.objects.create(
@@ -2676,13 +2677,13 @@ class ExportCsvShapeTests(ExportBase):
                 "References",
             ],
         )
-        self.assertEqual(rows[1][15:], ["UI; API", "1+1", "Avery", "shh", "", ""])
+        self.assertEqual(rows[1][15:], ["UI; API", "'=1+1", "Avery", "shh", "", ""])
         viewer = self.member(Role.VIEWER)
         vrows = self.rows(user=viewer)
         self.assertEqual(
             vrows[0][15:], ["Custom: Areas", "Custom: Note", "Swimlane Custom: Owner", "Sub-column", "References"]
         )
-        self.assertEqual(vrows[1][15:], ["UI; API", "1+1", "Avery", "", ""])
+        self.assertEqual(vrows[1][15:], ["UI; API", "'=1+1", "Avery", "", ""])
 
     def test_missing_custom_value_is_an_empty_cell(self):
         CustomFieldDefinition.objects.create(
@@ -2735,7 +2736,7 @@ class ExportHelperUnitTests(TestCase):
         self.assertFalse(_can_export_at_min_role(b, self.other, None))
 
     def test_sanitize_csv_field(self):
-        self.assertEqual(_sanitize_csv_field("=+-@\t\rx=y"), "x=y")
+        self.assertEqual(_sanitize_csv_field("=+-@\t\rx=y"), "'=+-@\t\rx=y")
         self.assertEqual(_sanitize_csv_field("plain"), "plain")
         self.assertEqual(_sanitize_csv_field(""), "")
         self.assertEqual(_sanitize_csv_field(5), 5)
@@ -2744,9 +2745,10 @@ class ExportHelperUnitTests(TestCase):
     def test_csv_custom_field_cell(self):
         multi = CustomFieldDefinition(name="m", field_type="multi_select")
         text = CustomFieldDefinition(name="t", field_type="text")
-        self.assertEqual(_csv_custom_field_cell(multi, '["a", "=b"]'), "a; b")
+        self.assertEqual(_csv_custom_field_cell(multi, '["a", "=b"]'), "a; =b")
+        self.assertEqual(_csv_custom_field_cell(multi, '["=a", "b"]'), "'=a; b")
         self.assertEqual(_csv_custom_field_cell(multi, ""), "")
-        self.assertEqual(_csv_custom_field_cell(text, "=x"), "x")
+        self.assertEqual(_csv_custom_field_cell(text, "=x"), "'=x")
         self.assertEqual(_csv_custom_field_cell(text, '["a"]'), '["a"]')
 
 
