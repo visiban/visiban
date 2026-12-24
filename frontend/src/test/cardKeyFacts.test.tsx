@@ -10,6 +10,7 @@ import { buildKeyFacts, suggestedWeight, weightIsUnset } from '../utils/cardKeyF
 import { dimensionsNeedingAttention } from '../utils/dimensionChips'
 import { setInstanceTimezone, instanceTimezone } from '../utils/instanceTimezone'
 import { todayInTimezone } from '../utils/date'
+import { pickOption } from './pickOption'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
 
@@ -649,6 +650,24 @@ describe('CardDetail entry requirements (#2571)', () => {
     render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: dealField.id, value: 'x' }] })} board={requiring()} />)
     expect(screen.queryByTestId('card-entry-status')).toBeNull()
     expect(screen.queryByTestId('required-to-enter')).toBeNull()
+  })
+})
+
+describe('CardDetail check value (#3491)', () => {
+  it('saves only the picked check, and Custom fields then shows the same value', async () => {
+    const security = {
+      ...dealField, id: 57, uid: 'dimuid57', name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'],
+      is_dimension: true, position: 0, choice_resolutions: { Approved: 'satisfied' },
+    } as unknown as CustomFieldDefinition
+    const props = baseProps()
+    vi.mocked(updateCard).mockResolvedValueOnce({ ...props.card, version: (props.card.version ?? 1) + 1, custom_field_values: [{ field_definition: 57, value: 'Approved' }] } as Card)
+    render(<CardDetail {...props} board={makeBoard({ custom_field_definitions: [security], custom_field_sets: [] })} />)
+    await act(async () => {})
+    pickOption(screen.getByRole('combobox', { name: 'Not set, Value of Security' }), 'Approved')
+    await screen.findByText('Value saved')
+    expect(updateCard).toHaveBeenCalledWith(1, props.card.id, { custom_field_values: [{ field_definition: 57, value: 'Approved' }] })
+    if (!document.querySelector('[data-fact-section="field:57"]')) fireEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))
+    expect(document.querySelector('[data-fact-section="field:57"]')).toHaveTextContent('Approved')
   })
 })
 
