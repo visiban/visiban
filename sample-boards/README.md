@@ -92,7 +92,8 @@ python manage.py export_sample_boards          # the templates, manifest and the
 python manage.py export_sample_boards --check  # fail on drift
 ```
 
-Every template is defined in `backend/boards/management/commands/_demo_site_gallery.py`
-(Sales Territory (Overlay) is `SALES_OVERLAY`); `_sample_export.py` seeds each one, gives it the
-finished-card history every demo board carries (`_analytics_plan.py`) and exports it
-through the real board exporter.
+Every template is a board of the hosted demo, under the same name. The list is `BOARDS` in
+`backend/boards/management/commands/_demo_site_data.py`, with twelve of the definitions in
+`_demo_site_gallery.py` (Sales Territory (Overlay) is `SALES_OVERLAY`). `_sample_export.py` seeds
+them the way the demo does, finished-card history included, and exports each one through the
+real board exporter.
