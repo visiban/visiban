@@ -184,10 +184,9 @@ export function formatCustomFieldValue(
 
 /**
  * Rebuild a card's full `custom_field_values` array with one field's value
- * set (or cleared). Every write goes through this — `CardPatch` sends the
- * whole array, not a delta (matches every other list field on `CardPatch`),
- * so every call site needs the same "replace this entry, or insert it, or
- * drop it" logic rather than reimplementing the merge inline.
+ * set (or cleared), for a caller that shows or sends the whole array. A
+ * PATCH does not need it: the server leaves the fields it does not name
+ * alone, so `CardDetail` sends only the edited one (#3478).
  *
  * Clearing a field always sends `value: ""` for its entry rather than
  * removing the entry outright — this matches the existing JSDoc contract on

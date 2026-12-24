@@ -110,7 +110,7 @@ Top to bottom it shows:
 - a banner when the card is overdue (**Was due Nov 12**) or stale (**In Review for 39 days**);
 - **Status**: the previous stage, the current stage (marked, with a border and bold text, not color alone) and the next stage;
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
-- **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card).
+- **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card). A picker you have not touched follows the card if someone else moves it while the picker is open.
 
 The open card is marked on the board with the same ring as the detail panel.
 
@@ -250,7 +250,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 
 | Field | Description |
 |---|---|
-| Title | Required |
+| Title | Required; saved when you leave the field or press Enter, or if the card closes or you leave or hide the page first, unless someone else renamed the card meanwhile |
 | Description | Rich text with a toolbar (bold, italic, code, lists, heading, blockquote). |
 | Priority | `low` / `medium` / `high` / `urgent`; only High and Urgent draw a chip, at Comfortable and Standard |
 | Assignee | Any board member |

@@ -95,6 +95,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   const slotId = useId();
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
+  // Saves an unsent edit when the field goes away without a blur (see `unsentEdit`); renewed by each render.
+  const flushRef = useRef<() => void>(() => {});
 
   // Values handed to onCommit whose echo (`value` coming back as that value) has not arrived yet.
   const [sent, setSent] = useState<string[]>([]);
@@ -152,6 +154,9 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
 
   /** Hands `next` to onCommit, remembering it so its echo is not taken for a change elsewhere. */
   const send = (next: string) => {
+    // Until the next render the flush below still sees the edit as unsent: a blur and the close can share one
+    // batch, and visibilitychange and pagehide can both fire before a render.
+    flushRef.current = () => {};
     setSent((prev) => [...prev.slice(-9), next]);
     setConflict(false);
     return onCommit(next);
@@ -217,28 +222,51 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     if (dateElRef.current?.validity?.badInput) { setLocal(value ?? ""); setConflict(false); return; }
     if (local !== (value ?? "")) void send(local);
   };
-  // Leaving without a blur (the sheet closing for a route, card or board switch; the page hidden or
-  // unloaded, where unmount effects do not run) saves the picked date, as the card's due date does.
-  // Not a draft held against a change elsewhere, which only leaving says to save, and only a whole
-  // date: a year still being typed ("0002-12-31") is dropped (#3363).
-  const dateUnmountFlushRef = useRef<() => void>(() => {});
-  dateUnmountFlushRef.current = () => {
-    if (definition.field_type !== "date" || changedElsewhere || dateElRef.current?.validity?.badInput) return;
-    if (same(local, value ?? "") || local === sent[sent.length - 1] || !isPlausibleDateInput(local)) return;
-    // visibilitychange and pagehide can both fire before the next render renews this function.
-    dateUnmountFlushRef.current = () => {};
-    void send(local);
+  /**
+   * The edit to save when the field goes away without a blur (the sheet closing for a route, card or board
+   * switch; the page hidden or unloaded, where unmount effects do not run), or null (#3363, #3478). Never a
+   * draft held against a change elsewhere, which only leaving the field says to save, nor one already sent or
+   * unchanged, nor a value the server would refuse.
+   */
+  const unsentEdit = (): string | null => {
+    if (disabled || changedElsewhere) return null;
+    if (definition.field_type === "date") {
+      // Only a whole date: a year still being typed ("0002-12-31") is dropped (#3363).
+      if (dateElRef.current?.validity?.badInput || !isPlausibleDateInput(local)) return null;
+      return same(local, value ?? "") || local === sent[sent.length - 1] ? null : local;
+    }
+    // Behind an explicit Save button text and numbers reach the form on every keystroke, and a URL left
+    // unfinished by Cancel must stay unsaved.
+    if (debounceMs === 0) return null;
+    if (definition.field_type === "url") {
+      if (local === (value ?? "")) return null;
+      const url = local.trim() === "" ? "" : normalizeUrl(local);
+      const next = typeof url === "string" ? url : url.ok ? url.url : null;
+      return next === lastCommitted ? null : next;
+    }
+    // Text, number and the replacement for a stored value that no longer parses: a debounced save still waiting.
+    if (!debounceTimer.current || !isValidForType(definition, local)) return null;
+    return same(local, sent.length > 0 ? sent[sent.length - 1] : value ?? "") ? null : local;
+  };
+  flushRef.current = () => {
+    const next = unsentEdit();
+    if (next === null) return;
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = null;
+    // As on blur: the field shows the address as saved.
+    if (definition.field_type === "url") { setLocal(next); setLastCommitted(next); }
+    void send(next);
   };
   useEffect(() => {
-    const stop = onPageHide(() => dateUnmountFlushRef.current());
+    const stop = onPageHide(() => flushRef.current());
     return () => {
       stop();
+      flushRef.current();
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
-      dateUnmountFlushRef.current();
     };
   }, []);
 
-  // Text and URL inputs (#2036): Escape reverts the edit and moves focus to the
+  // Text, number, date and URL inputs (#2036): Escape reverts the edit and moves focus to the
   // enclosing dialog (#2082) through the stack instead of an input-level handler, so the host panel or modal does
   // not also close. Returns false unless one of those inputs has focus, so
   // Escape still reaches the host when nothing is being edited. The default
@@ -257,6 +285,18 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     flushSync(() => cancelEditRef.current?.());
     focusEnclosingDialog(el);
   }, escapePriority ?? 44);
+
+  /** Escape in a field saved on a debounce: drops the edit and its pending save, which closing would flush (#3478). */
+  const cancelTypedEdit = () => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = null;
+    setLocal(value ?? "");
+    setConflict(false);
+  };
+
+  // Number and mismatched values: behind an explicit Save button the form already holds every keystroke, so there is
+  // nothing here to drop, and Escape goes straight to the host.
+  const holdEscape = (el: HTMLInputElement) => { if (debounceMs > 0) focusedEditRef.current = el; };
 
   const debouncedCommit = (next: string) => {
     setLocal(next);
@@ -399,6 +439,11 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         </div>
       );
     }
+    cancelEditRef.current = () => {
+      cancelTypedEdit();
+      // Uncontrolled: it starts empty, never showing the stored value.
+      if (focusedEditRef.current) focusedEditRef.current.value = "";
+    };
     return (
       <div>
         <p className="text-xs text-warning h-4 mb-1">Stored value doesn't match this field's current type. Edit to replace it.</p>
@@ -409,6 +454,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           disabled={disabled}
           autoFocus={autoFocus}
           onChange={(e) => debouncedCommit(e.target.value)}
+          onFocus={(e) => holdEscape(e.currentTarget)}
+          onBlur={() => { focusedEditRef.current = null; }}
         />
       </div>
     );
@@ -416,11 +463,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
 
   switch (definition.field_type) {
     case "text":
-      cancelEditRef.current = () => {
-        if (debounceTimer.current) clearTimeout(debounceTimer.current);
-        setLocal(value ?? "");
-        setConflict(false);
-      };
+      cancelEditRef.current = cancelTypedEdit;
       return (
         <div>
           <input
@@ -443,7 +486,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
 
     case "number": {
       // Escape from Use theirs takes theirs, as it does from a text field (#3361).
-      cancelEditRef.current = () => { setLocal(value ?? ""); setConflict(false); };
+      cancelEditRef.current = cancelTypedEdit;
       // #1391: a prefix/suffix renders as a non-editable adornment beside the
       // raw numeric input — the value typed and stored is still the plain
       // number. Without either, the input renders exactly as before.
@@ -457,7 +500,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         onValueChange: debouncedCommit,
         onPasteError: setPasteError,
         id: inputId,
-        onBlur: (e: React.FocusEvent<HTMLInputElement>) => saveConflictedDraft(e),
+        onFocus: (e: React.FocusEvent<HTMLInputElement>) => holdEscape(e.currentTarget),
+        onBlur: (e: React.FocusEvent<HTMLInputElement>) => { focusedEditRef.current = null; saveConflictedDraft(e); },
         onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") saveConflictedDraft(); },
         "aria-describedby": [ariaDescribedBy, pasteError ? pasteErrorId : ""].filter(Boolean).join(" ") || undefined,
         disabled,

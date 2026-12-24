@@ -5202,11 +5202,8 @@ describe('CardDetail — custom field and weight saves follow the live card (#18
     await user.click(screen.getByRole('menuitem', { name: 'Green' }))
     await waitFor(() => expect(mockUpdateCard).toHaveBeenCalled())
     const sent = (mockUpdateCard.mock.calls.at(-1)![2] as { custom_field_values: { field_definition: number; value: string }[] }).custom_field_values
-    expect(sent).toEqual(expect.arrayContaining([
-      { field_definition: 501, value: 'Blue' },
-      { field_definition: 500, value: 'Green' },
-    ]))
-    expect(sent).toHaveLength(2)
+    // Only the edited field: the server leaves the others alone, so theirs cannot be written back (#3478).
+    expect(sent).toEqual([{ field_definition: 500, value: 'Green' }])
   })
 
   it('the weight buttons step from a remotely changed weight', async () => {
@@ -6462,6 +6459,127 @@ describe('CardDetail — another session edits the open card (#3361)', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(titleInput().value).toBe('Theirs')
     expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+})
+
+describe('CardDetail — a typed title or custom field survives closing the card (#3478)', () => {
+  const titleInput = () => screen.getByLabelText('Card title') as HTMLInputElement
+  const type = (value: string) => fireEvent.change(titleInput(), { target: { value } })
+  const hide = () => act(() => { window.dispatchEvent(new Event('pagehide')) })
+  const titles = () => mockUpdateCard.mock.calls.map((c) => c[2])
+  beforeEach(() => {
+    mockUpdateCard.mockReset()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Partial<Card>) => Promise.resolve(makeCard({ version: 2, ...patch })))
+  })
+
+  it('closing saves the typed title once, to its own card', async () => {
+    const { rerender, unmount } = render(<CardDetail key={1} {...defaultProps()} />)
+    type('  Typed  ')
+    rerender(<CardDetail key={2} {...defaultProps()} card={makeCard({ id: 2, title: 'Other card' })} />)
+    expect(mockUpdateCard.mock.calls).toEqual([[expect.anything(), 1, { title: 'Typed' }]])
+    unmount()
+    await act(async () => {})
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('an untouched stored title with outer spaces is not sent on hide or close', async () => {
+    const { unmount } = render(<CardDetail {...defaultProps()} card={makeCard({ title: 'Imported ' })} />)
+    hide()
+    unmount()
+    await act(async () => {})
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('hiding the page saves it once; a second event, a blur and the close send nothing more', async () => {
+    let resolve!: (c: Card) => void
+    mockUpdateCard.mockReturnValue(new Promise((r) => { resolve = r }))
+    const { unmount } = render(<CardDetail {...defaultProps()} />)
+    type('Typed')
+    act(() => { window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')) })
+    fireEvent.blur(titleInput())
+    expect(titles()).toEqual([{ title: 'Typed' }])
+    await act(async () => { resolve(makeCard({ version: 2, title: 'Typed' })) })
+    hide()
+    unmount()
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('a blur and the close in one update save it once', async () => {
+    const { unmount } = render(<CardDetail {...defaultProps()} />)
+    type('Typed')
+    act(() => { fireEvent.blur(titleInput()); unmount() })
+    expect(titles()).toEqual([{ title: 'Typed' }])
+  })
+
+  it('a title a blur sent and the server refused is not sent again on close', async () => {
+    mockUpdateCard.mockRejectedValue(new Error('offline'))
+    const { unmount } = render(<CardDetail {...defaultProps()} />)
+    type('Typed')
+    await act(async () => { fireEvent.blur(titleInput()) })
+    expect(titleInput()).toHaveValue('Typed')
+    unmount()
+    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('a saved title typed again after a rename elsewhere is saved on close', async () => {
+    const props = defaultProps()
+    const { rerender, unmount } = render(<CardDetail {...props} />)
+    type('Typed')
+    await act(async () => { fireEvent.blur(titleInput()) })
+    rerender(<CardDetail {...props} card={makeCard({ version: 2, title: 'Typed' })} />)
+    rerender(<CardDetail {...props} card={makeCard({ version: 3, title: 'Theirs' })} />)
+    expect(titleInput()).toHaveValue('Theirs')
+    type('Typed')
+    unmount()
+    expect(titles()).toEqual([{ title: 'Typed' }, { title: 'Typed' }])
+  })
+
+  it('saves nothing untouched, emptied, held against a rename elsewhere, or read-only', () => {
+    const props = defaultProps()
+    const first = render(<CardDetail {...props} />)
+    hide()
+    type('   ')
+    hide()
+    first.unmount()
+    const second = render(<CardDetail {...props} />)
+    type('Mine')
+    second.rerender(<CardDetail {...props} card={makeCard({ version: props.card.version + 1, title: 'Theirs' })} />)
+    expect(screen.getByText(/Changed elsewhere to "Theirs"/)).toBeInTheDocument()
+    hide()
+    second.unmount()
+    const third = render(<CardDetail {...props} />)
+    type('Mine')
+    third.rerender(<CardDetail {...props} board={makeBoard({ current_user_role: 'viewer' })} />)
+    expect(titleInput()).toHaveAttribute('readonly')
+    hide()
+    third.unmount()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('two custom fields flushed together do not undo each other, and a refused one does not take the other with it', async () => {
+    const def = (id: number, name: string, field_type: 'text' | 'url') => ({
+      id, uid: `cfuid00${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false,
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+    })
+    const props = defaultProps()
+    props.board = makeBoard({ custom_field_definitions: [def(6, 'Notes', 'text'), def(7, 'Link', 'url')] })
+    props.card = makeCard({ custom_field_values: [{ field_definition: 6, value: 'old' }, { field_definition: 7, value: 'https://old.example' }] })
+    const { unmount } = render(<CardDetail {...props} />)
+    // As the server does: one bad value refuses the whole PATCH, and a field it does not name is left alone.
+    const stored = new Map([[6, 'old'], [7, 'https://old.example']])
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Partial<Card>) => {
+      const sent = patch.custom_field_values!
+      if (sent.some((v) => v.value === 'https://refused.example')) return Promise.reject(new Error('400'))
+      for (const v of sent) stored.set(v.field_definition, v.value)
+      return Promise.resolve(makeCard({ version: 2, custom_field_values: [...stored].map(([field_definition, value]) => ({ field_definition, value })) }))
+    })
+    fireEvent.change(screen.getByLabelText('Link'), { target: { value: 'https://refused.example' } })
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'hello' } })
+    await act(async () => { unmount() })
+    expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+    expect(Object.fromEntries(stored)).toEqual({ 6: 'hello', 7: 'https://old.example' })
+    // Each names only its own field, so neither can write back the other's old value, in whatever order they land.
+    expect(mockUpdateCard.mock.calls.map((c) => c[2].custom_field_values.map((v: { field_definition: number }) => v.field_definition)).sort()).toEqual([[6], [7]])
   })
 })
 

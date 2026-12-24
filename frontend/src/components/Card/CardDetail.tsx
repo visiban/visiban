@@ -112,7 +112,6 @@ import { canOverride, overrideEligibility, overrideHint, overrideLabel } from ".
 import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
-import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { importedNote } from "../../utils/importedHistory";
 import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DEMO_CARD_DETAIL_NOTE, DEMO_EXTERNAL_REF_REASON, DEMO_CARD_FOOTER_NOTE, DEMO_LINK_REASON } from "../../constants/demoCopy";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -715,14 +714,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const weightSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // #1305 — cancel (not flush) a pending weight-save debounce on unmount.
-  // This matches the established precedent for this exact 600ms debounce
-  // class: CustomFieldValueInput's own comment says its text/number debounce
-  // "mirrors CardDetail's Weight field", and that component's unmount effect
-  // also cancels outright rather than flushing (see
-  // frontend/src/components/Card/CustomFieldValueInput.tsx). #1140 already
-  // established that a surface needing a *guaranteed* capture opts into
-  // `debounceMs={0}` (immediate commit) rather than relying on a
-  // flush-on-unmount safety net. Weight only changes via +/-1 button clicks,
+  // Unlike the typed custom fields, which flush the same debounce
+  // (CustomFieldValueInput, #3478), Weight only changes via +/-1 button clicks,
   // so a cancelled debounce loses at most a single increment the user can
   // immediately redo — not a typed edit — so cancelling is the right choice
   // here, unlike (say) a free-text field.
@@ -1072,8 +1065,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       return;
     }
     // Custom field values and weight follow it as well (#1840): the custom field
-    // save PATCHes the FULL values array and the weight buttons step from
-    // localCard.weight, so a stale copy writes another session's edit back.
+    // inputs show localCard's values and the weight buttons step from
+    // localCard.weight, so a stale copy hides another session's edit or writes it back.
     // Dimension plans too (#2617): the plan PUT replaces all three parts, and its
     // Keep mine / Use theirs notice only shows when their change lands here.
     // Labels follow the live card here too (#1840): label toggle/create build
@@ -1242,8 +1235,13 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
    * A field save that says why it failed (#3364). `save` has already rolled the value back; without
    * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
    */
-  const saveField = (patch: CardPatch, what: string) =>
-    save(patch).then(() => setFieldSaveError(null), (err: unknown) => reportFieldSaveFailure(what, err));
+  const saveField = (patch: CardPatch, what: string, onSaved?: () => void) =>
+    save(patch).then(() => { onSaved?.(); setFieldSaveError(null); }, (err: unknown) => reportFieldSaveFailure(what, err));
+
+  // Only the edited field: the server leaves fields a PATCH does not name alone. Sending the whole list let two
+  // fields flushed together as the sheet closes undo each other, or one refused value take the other with it (#3478).
+  const saveCustomField = (definitionId: number, value: string) =>
+    save({ custom_field_values: [{ field_definition: definitionId, value }] });
 
   /**
    * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button
@@ -1470,6 +1468,34 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
     moveSubmitRef.current?.focus();
   }, [moveForcing]);
 
+  // The title last sent, until it is saved. `pending` while its request runs; a refused one stays, not pending.
+  const titleSentRef = useRef<{ title: string; pending: boolean } | null>(null);
+  const saveTitle = async (title: string) => {
+    if (titleSentRef.current?.pending && titleSentRef.current.title === title) return;
+    const sent = { title, pending: true };
+    titleSentRef.current = sent;
+    let saved = false;
+    await saveField({ title }, "title", () => { saved = true; });
+    sent.pending = false;
+    if (saved && titleSentRef.current === sent) titleSentRef.current = null;
+  };
+  // #3478: leaving without a blur (the sheet closing; the page hidden or unloaded, where unmount effects do
+  // not run) saves the typed title, as the due date does (#3363). Not a title held against a rename elsewhere,
+  // not an empty one, and not one a blur has already sent, whether or not that save landed. Not an untouched
+  // one either: a stored title can carry outer spaces (JSON import does not strip), so compare it untrimmed too.
+  const titleFlushRef = useRef<() => void>(() => {});
+  titleFlushRef.current = () => {
+    const title = localCard.title.trim();
+    if (!canEditContent || titleChangedElsewhere || localCard.title === titleBaselineRef.current) return;
+    if (!title || title === titleBaselineRef.current) return;
+    if (titleSentRef.current?.title === title) return;
+    void saveTitle(title);
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => titleFlushRef.current());
+    return () => { stop(); titleFlushRef.current(); };
+  }, []);
+
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !isImeComposing(e)) {
       e.preventDefault();
@@ -1488,7 +1514,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       // Restore if user cleared the title entirely
       setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }));
     } else if (trimmed !== titleBaselineRef.current) {
-      await saveField({ title: trimmed }, "title");
+      await saveTitle(trimmed);
     }
   };
 
@@ -3505,9 +3531,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                     userId={currentUser?.id}
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
-                    onSave={(definitionId, v) => save({
-                      custom_field_values: withCustomFieldValue(localCard.custom_field_values, definitionId, v),
-                    })}
+                    onSave={saveCustomField}
                   />
                 </>
               )}
@@ -3546,9 +3570,7 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
                                   disabled={!canEditContent}
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
-                                  onSave={(v) => save({
-                                    custom_field_values: withCustomFieldValue(localCard.custom_field_values, definition.id, v),
-                                  })}
+                                  onSave={(v) => saveCustomField(definition.id, v)}
                                 />
                                 {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={entryRequiredFor.columnName} />}
                               </div>
