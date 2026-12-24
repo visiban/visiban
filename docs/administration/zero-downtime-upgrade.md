@@ -37,7 +37,7 @@ The release contract behind them — never remove a field, never rename an env v
 Work through this before touching the cluster.
 
 1. **Read the changelog for every version between your current release and the target.**
-   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2.md).
+   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2-deployment.md).
 
     ```bash
     # From a checkout at the target tag
@@ -111,7 +111,7 @@ The chart version sets both image tags. Pass the same values files you [installe
 
 Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a separate Helm hook Job. Each new pod the rolling update creates — one per replica, in sequence — runs three init containers in order before its `backend` container starts: `migrate`, `collectstatic`, then `bootstrap`.
 
-If you're coming from a chart version old enough to have used a `pre-install`/`pre-upgrade` migration hook Job, see [Upgrading to 1.2.x](upgrade/1.2.md).
+If you're coming from a chart version old enough to have used a `pre-install`/`pre-upgrade` migration hook Job, see [Upgrade to 1.2: Helm, Compose and operator steps](upgrade/1.2-deployment.md).
 
 Because `backendReplicaCount` can be more than 1, more than one new pod's `migrate` init container can start around the same time. `manage.py migrate_with_lock` (not a plain `manage.py migrate`) keeps that safe: it takes a session-scoped PostgreSQL advisory lock before migrating.
 

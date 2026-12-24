@@ -221,7 +221,7 @@ Deactivate a user account and transfer ownership of any boards they own to other
 - *(1.2+)* Revokes their active, unused [group invite links](groups.md) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are.
 - *(1.2+)* Turns off every public [board share link](boards.md#board-sharing) the user enabled; each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event.
 
-Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2.md)).
+Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2-behavior.md)).
 
 *(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websocket-connecting.md#board-channel) with the new `owner`, recorded in the board's change feed, and a board in a group also receives it on that [group's channel](websocket-group-channel.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
 

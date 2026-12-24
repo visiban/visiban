@@ -94,7 +94,7 @@ python scripts/check-ws-event-reachability.py --self-test  # prove the detectors
 bash scripts/tests/check-ws-event-reachability.test.sh     # CLI surface + exit codes
 ```
 
-Exit codes: `0` everything reconciles, `1` findings, `2` the checker couldn't run (a missing file or an unparseable registry). It fails closed on purpose: "I could not look" must never read as "I looked and it was fine".
+Exit codes: `0` everything reconciles, `1` findings, `2` the checker couldn't run (a missing file, an unparseable registry, or a `docs/api/websocket*.md` page that holds event rows but is in no `ChannelSpec`'s `docs`). It fails closed on purpose: "I could not look" must never read as "I looked and it was fine".
 
 CI runs `--self-test` immediately before the real invocation, on the same image. A bespoke gate whose detectors have silently stopped detecting is worse than no gate, because the green tick still reads as a verdict.
 

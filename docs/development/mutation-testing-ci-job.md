@@ -33,7 +33,7 @@ Mutant counts are the `total` and excluded figures from the 2026-10-25 CI mutmut
 
 - **`permissions` tests:** the five RBAC files are `test_rbac`, `test_rbac_boundaries`, `test_explicit_permissions`, `test_permissions_unit_mutation_gaps`, and `test_permissions_mutation_gaps_2517` for the #2212 card-detail extension registry, the admin-only event predicate and the #1075 absent-subject denial.
 - **`import_export` tests:**
-    - See "2026-12-20 run below the floor: import/export". The list starts with the nine of the head run (#1502), the remainder run's (#1484), and `test_import_csv_custom_fields` for the #1449 code.
+    - See [2026-12-20 run below the floor: import/export](mutation-testing-history.md#2026-12-20-run-below-the-floor-importexport-3277). The list starts with the nine of the head run (#1502), the remainder run's (#1484), and `test_import_csv_custom_fields` for the #1449 code.
     - `test_import_validators_mutation_gaps_2514` covers the JSON-import validators (#2514; exact-message and boundary tests that call the helpers directly, no database).
     - `test_export_mutation_gaps_2515` covers the export, CSV and Trello code (#2515; the #2515 pragmas, 9 lines, are not yet re-measured in the counts).
     - `test_import_json_mutation_gaps_2513` covers `_import_json` (#2513), and `test_import_dimensions_relations_mutation_gaps_2769` the dimension-plan and relation import helpers (#2769).

@@ -1,6 +1,6 @@
 # Load test: query plans and pooled connections
 
-Plan checks for email login, movements history, tie-break ordering and card search, plus pooled connections.
+Plan checks for email login, movements history, tie-break ordering and card search, plus pooled connections and the filtered, grouped and ranged read scenarios.
 
 **Why it matters:** these cover what a latency scenario alone does not explain.
 

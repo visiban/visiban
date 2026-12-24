@@ -181,7 +181,7 @@ kubectl exec -n visiban deploy/visiban-backend -- \
 
 **Watch out:** `<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart does not add `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400.
 
-Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`. See [Upgrade notes](../administration/upgrade/1.2.md).
+Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`. See [Upgrade notes](../administration/upgrade/1.2-deployment.md).
 
 ## Key Helm values
 

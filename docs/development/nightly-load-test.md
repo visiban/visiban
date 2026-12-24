@@ -634,7 +634,7 @@ budget_p95_ms = ceil(measured_p95_ms * 1.4 / 5) * 5
 <a id="pooled-connections"></a>
 <a id="filtered-grouped-and-ranged-reads--2785"></a>
 <a id="filtered-grouped-and-ranged-reads-2785"></a>
-[Query plans and pooled connections](nightly-load-test-query-plans.md): email login, movements history, card search and connection pooling.
+[Query plans and pooled connections](nightly-load-test-query-plans.md): email login, movements history, card search, connection pooling, and the filtered, grouped and ranged read scenarios.
 
 <a id="the-october-2026-board_full-drift--1800"></a>
 <a id="the-october-2026-board_full-drift-1800"></a>

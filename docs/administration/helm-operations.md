@@ -205,7 +205,7 @@ Valkey gets it from the Secret as `--requirepass`, and its health probes authent
 
 For a password-protected Valkey or Redis outside the cluster, see [Password for an external Valkey or Redis](#password-for-an-external-valkey-or-redis).
 
-**Chart 0.5.0 replaced the Bitnami subchart.** Earlier development builds of the 1.2 chart ran Valkey through the Bitnami `valkey` subchart, whose default image was the floating `bitnami/valkey:latest`. See the [upgrade note](upgrade/1.2.md) for what `helm upgrade` does to an existing install.
+**Chart 0.5.0 replaced the Bitnami subchart.** Earlier development builds of the 1.2 chart ran Valkey through the Bitnami `valkey` subchart, whose default image was the floating `bitnami/valkey:latest`. See the [upgrade note](upgrade/1.2-deployment.md) for what `helm upgrade` does to an existing install.
 
 ## Pod security
 

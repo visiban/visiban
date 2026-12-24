@@ -103,7 +103,8 @@ ws.onmessage = (event) => {
     case "column.deleted":
     case "swimlane.deleted":
       // remove the column or swimlane AND every card in it (no card.deleted
-      // is sent for them; see "Deleting a container deletes its cards")
+      // is sent for them; see "Deleting a container
+      // deletes its cards" in websocket-events-cards.md)
       break;
     case "card.moved":
       // update the card, record the movement, and (since 1.3) set the
@@ -128,7 +129,7 @@ ws.onclose = (event) => {
     // not authenticated — redirect to login
   } else if (event.code === 4003) {
     // no access to this board — at the handshake, or mid-stream after access
-    // was lost or the credential was revoked (see "Access re-check and
+    // was lost or the credential was revoked (see websocket-delivery.md, "Access re-check and
     // eviction"). Do not auto-retry.
   }
   // otherwise (including 4503, a failed server-side access re-check, and 1011,

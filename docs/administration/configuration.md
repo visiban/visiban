@@ -611,7 +611,7 @@ Once an environment variable name has shipped, it keeps working. When a name is 
 - **How long:** each alias works for at least one minor release after its deprecation, and its removal is announced in the [upgrade guide](upgrade.md) first.
 - **If both names are set,** the new name wins whenever it has a non-empty value. An install that sets only the old name behaves exactly as before.
 
-**Watch out:** the Helm chart sets the new names, so it needs a backend image from the same release. See the [1.2 upgrade notes](upgrade/1.2.md).
+**Watch out:** the Helm chart sets the new names, so it needs a backend image from the same release. See the [1.2 upgrade notes](upgrade/1.2-deployment.md).
 
 | Deprecated name | Use instead | Deprecated in | Notes |
 |---|---|---|---|

@@ -9,7 +9,8 @@ in none of them:
   2. **Documented** — a row in one of the channel's event pages under
      ``docs/api/`` (``websocket-events-*.md``, ``websocket-group-channel.md``).
      The pages are listed by path in each ``ChannelSpec``'s ``docs``: add a new
-     event page to that list, or its rows are not read.
+     event page to that list. An unlisted ``docs/api/websocket*.md`` page that
+     holds an event-table row stops the checker.
   3. **Handled** — an ``event.event === "<name>"`` branch in the frontend.
 
 ``CLAUDE.md`` declares the ``{event, data}`` board_* schema a public 1.0+
@@ -428,6 +429,25 @@ def parse_documented(root: Path, spec: ChannelSpec):
     return found
 
 
+def check_unlisted_pages(root: Path):
+    """Abort when a WebSocket page outside every ``ChannelSpec`` holds event rows.
+
+    Those rows would never be read, so a stale one would pass unnoticed.
+    """
+    listed = {doc for spec in CHANNELS for doc in spec.docs}
+    for page in sorted((root / "docs/api").glob("websocket*.md")):
+        rel = page.relative_to(root).as_posix()
+        if rel in listed:
+            continue
+        cells = DOC_ROW.findall(_contained(root, rel).read_text(encoding="utf-8"))
+        rows = [c for c in cells if EVENT_SHAPE.match(c)]
+        if rows:
+            raise CheckerError(
+                f"{rel} has an event-table row ({rows[0]!r}) but is not listed in any "
+                f"ChannelSpec's docs. Add the page to that list."
+            )
+
+
 def parse_handled(root: Path, spec: ChannelSpec):
     handled = set()
     for rel in spec.handlers:
@@ -551,6 +571,7 @@ def run(root: Path, quiet=False):
         collections.update(coll)
 
     results = [reconcile(root, spec, consts, collections, registries) for spec in CHANNELS]
+    check_unlisted_pages(root)
     findings = [x for r in results for x in r.findings]
 
     if not quiet:
@@ -771,6 +792,13 @@ def _mutate(rel, old, new):
     return {rel: _FIXTURE[rel].replace(old, new, 1)}
 
 
+@dataclass(frozen=True)
+class Abort:
+    """A self-test expectation: the checker stops with this in its message."""
+
+    message: str
+
+
 def self_test():
     """Prove each detector fires against a deliberately broken fixture."""
     cases = [
@@ -865,6 +893,11 @@ def self_test():
             ),
             "cannot prove which event name",
         ),
+        (
+            "event row on an unlisted WebSocket page aborts",
+            {"docs/api/websocket-delivery.md": "| `card.teleported` | Ghost | `{}` |\n"},
+            Abort("docs/api/websocket-delivery.md has an event-table row"),
+        ),
     ]
 
     failures = 0
@@ -875,10 +908,16 @@ def self_test():
             try:
                 findings = run(root, quiet=True)
             except CheckerError as exc:
-                print(f"  ✗ {name}: checker aborted: {exc}")
-                failures += 1
+                if isinstance(expect, Abort) and expect.message in str(exc):
+                    print(f"  ✓ {name}")
+                else:
+                    print(f"  ✗ {name}: checker aborted: {exc}")
+                    failures += 1
                 continue
-        if expect is None:
+        if isinstance(expect, Abort):
+            ok = False
+            detail = "expected the checker to abort"
+        elif expect is None:
             ok = not findings
             detail = "; ".join(findings[:3])
         else:
