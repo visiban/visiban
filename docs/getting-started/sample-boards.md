@@ -72,7 +72,7 @@ The sample gallery in the Import Board dialog:
 
 - **It works offline.** The sample comes from your own Visiban server, so it matches your installed version and needs no internet access.
 - **Dates move to today,** so the board doesn't open mostly overdue (see [Dates on import](#dates-on-import)).
-- **The board is named "Imported: \<sample title\>".** A second import of the same sample gets a number.
+- **A board imported on its own is named "Imported: \<sample title\>".** A second import of the same sample gets a number.
 - **Press Esc** while a sample is loading to cancel. If samples can't be loaded, the dialog says so, and you can retry or upload a file instead.
 
 ### Import a board with its child board
@@ -88,6 +88,7 @@ The sample gallery in the Import Board dialog:
 
 Pick one of the four and click **Import group**. Visiban creates a new group that you own, with both boards in it and their cards linked.
 
+- **The group is named "Imported: \<parent\> and \<child\>",** unless you type a name. The two boards keep their own names.
 - **Both boards are imported whole,** with dates moved to today. A pair has no include or date choices.
 - **To import only the parent board,** untick **Also import its child board**. You then get the usual choices, and the board goes into the group page you opened the dialog from, if any. It has no linked child cards.
 - **A child board picked from the gallery** imports alone.

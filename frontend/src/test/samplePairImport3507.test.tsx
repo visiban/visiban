@@ -217,13 +217,14 @@ describe('Import dialog, linked pair (#3507)', () => {
     expect(onImport).not.toHaveBeenCalled()
   })
 
-  it('Cancel closes during that fetch, and a late answer sends nothing', async () => {
+  // Close and the backdrop share one switch (`dismissable`), so Close stands for both.
+  it.each(['Cancel', 'Close'])('%s closes during that fetch, and a late answer sends nothing', async (button) => {
     const { user, onImport, onCancel, unmount } = await open(PARENT)
     await user.click(childBox())
     let answer!: (b: Blob) => void
     single.mockReturnValueOnce(new Promise<Blob>((r) => { answer = r }))
     await user.click(importButton())
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: button }))
     expect(onCancel).toHaveBeenCalledTimes(1)
     unmount()
     expect((single.mock.calls[0][1] as AbortSignal).aborted).toBe(true)
