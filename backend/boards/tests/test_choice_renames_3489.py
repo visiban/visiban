@@ -212,7 +212,7 @@ class ChoiceRenameTests(_RenameFixture, TestCase):
         self.assertTrue(CardDimensionPlan.objects.filter(card=self.pending).exists())
         self.assertEqual(self.state(self.done), "done")
 
-    def patch_queued_behind_a_rename(self, body):
+    def patch_queued_behind_a_rename(self, body, choice_resolutions=None):
         """Send ``body``; a rename commits after it was validated and before it has the locks."""
         from boards.views import custom_fields as views
 
@@ -223,7 +223,9 @@ class ChoiceRenameTests(_RenameFixture, TestCase):
                 done.append(True)
                 CustomFieldDefinition.objects.filter(pk=self.dim.pk).update(
                     choices_json=["Pending", "Signed off"], choice_colors={"Signed off": "green"},
-                    choice_resolutions={"Signed off": "satisfied"},
+                    choice_resolutions=(
+                        {"Signed off": "satisfied"} if choice_resolutions is None else choice_resolutions
+                    ),
                 )
             return real(*args, **kwargs)
 
@@ -251,6 +253,18 @@ class ChoiceRenameTests(_RenameFixture, TestCase):
     def test_turning_dimension_off_behind_a_rename_still_clears_the_resolutions(self):
         """The flag really changes, so its own rules decide the map."""
         data = self.patch_queued_behind_a_rename({"is_dimension": False})
+        self.assertEqual(data["choice_resolutions"], {})
+        self.assertEqual(data["choices"], ["Pending", "Signed off"])
+        self.assertEqual(data["choice_colors"], {"Signed off": "green"})
+
+    def test_turning_dimension_on_behind_a_choice_edit_keeps_the_new_choices(self):
+        """Only the flag was sent: the edited list and colors stay, and no resolution is set."""
+        self.switch(False)
+        # The queued edit is of a plain dropdown, which has no resolutions.
+        data = self.patch_queued_behind_a_rename({"is_dimension": True}, choice_resolutions={})
+        self.assertTrue(data["is_dimension"])
+        self.assertEqual(data["choices"], ["Pending", "Signed off"])
+        self.assertEqual(data["choice_colors"], {"Signed off": "green"})
         self.assertEqual(data["choice_resolutions"], {})
 
     def create_with(self, value, client=None):

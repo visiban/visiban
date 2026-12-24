@@ -3282,7 +3282,9 @@ class CustomFieldValue(models.Model):
     # When ``value`` last really changed (#2651): age in state for the
     # dimension matrix and the health roll-up. Written by
     # ``boards.services.custom_fields`` only when the stored value differs, so
-    # re-saving the same choice keeps the clock. Kept on the value row rather
+    # re-saving the same choice keeps the clock. A choice rename (#3489) is the
+    # exception: it rewrites ``value`` and leaves this alone, because the card's
+    # state did not change. Kept on the value row rather
     # than in a table of its own so the card read carries it in the
     # ``custom_field_values`` prefetch it already runs (no added query).
     # Clearing a value deletes the row, so a cleared field has no time here;
@@ -3304,10 +3306,9 @@ class CustomFieldValue(models.Model):
         # explicitly in its Prefetch queryset instead, paying for the join once.
         unique_together = [("card", "field_definition")]
         indexes = [
-            # Supports "which cards have <value> for <field>" lookups. No OSS
-            # query uses it yet — server-side filtering is not in this phase —
-            # but the table is empty today, so building it now is free, and
-            # building it later on a populated table is not.
+            # Supports "which cards have <value> for <field>" lookups: locking
+            # the cards a choice rename moves, the rename itself and the
+            # per-choice card counts (#3489).
             models.Index(
                 fields=["field_definition", "value"], name="cfv_definition_value_idx"
             ),

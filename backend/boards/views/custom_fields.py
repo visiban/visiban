@@ -323,22 +323,23 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
         rename would put the old names back, and the cards just moved to the new
         name would read as open. A body may repeat the type or ``is_dimension``
         the row already has (the field editor always sends the type). Skipped
-        when either really changes: those rules decide the lists themselves.
-        Call with ``serializer.instance`` reloaded under the locks.
+        when ``choices`` was sent or the type really changes: those decide the
+        lists. When only ``is_dimension`` changes, the stored choices and colors
+        still stand, but the computed resolutions are written, because the flag's
+        rules decide that map (turning it off clears it). Call with ``serializer.instance`` reloaded under the locks.
         """
         sent, stored = serializer.initial_data, serializer.instance
-        if "choices" in sent or any(
-            serializer.validated_data.get(name, getattr(stored, name)) != getattr(stored, name)
-            for name in ("field_type", "is_dimension")
-        ):
+        data = serializer.validated_data
+        if "choices" in sent or data.get("field_type", stored.field_type) != stored.field_type:
             return
+        flag_changes = data.get("is_dimension", stored.is_dimension) != stored.is_dimension
         for name, source in (
             ("choices", "choices_json"),
             ("choice_colors", "choice_colors"),
             ("choice_resolutions", "choice_resolutions"),
         ):
-            if name not in sent:
-                serializer.validated_data.pop(source, None)
+            if name not in sent and not (flag_changes and source == "choice_resolutions"):
+                data.pop(source, None)
 
     def perform_destroy(self, instance):
         board = self._require_admin()
