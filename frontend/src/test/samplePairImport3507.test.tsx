@@ -181,6 +181,24 @@ describe('Import dialog, linked pair (#3507)', () => {
     await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
   })
 
+  it('keeps focus on Import while the board alone is sent, and words a refusal for a sample', async () => {
+    const { user, onImport } = await open(PARENT)
+    await user.click(childBox())
+    let refuse!: (e: unknown) => void
+    onImport.mockReturnValueOnce(new Promise<void>((_, reject) => { refuse = reject }))
+    await user.click(importButton())
+    await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1))
+    // Not natively disabled: a browser would drop the focus, which jsdom does not show.
+    expect(importButton()).toBeEnabled()
+    expect(importButton()).toHaveAttribute('aria-disabled', 'true')
+    await user.click(importButton())
+    expect(onImport).toHaveBeenCalledTimes(1)
+    await act(async () => refuse(refusal(400)))
+    expect(region()).toHaveTextContent('Import failed. Try again.')
+    expect(importButton()).toHaveFocus()
+    expect(importButton()).not.toHaveAttribute('aria-disabled')
+  })
+
   it('Escape cancels the fetch on Import: the dialog stays, focus stays, nothing is sent', async () => {
     const { user, onImport, onCancel } = await open(PARENT)
     await user.click(childBox())

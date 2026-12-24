@@ -445,7 +445,6 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
     abortSampleLoad();
     const ctrl = new AbortController();
     sampleAbort.current = ctrl;
-    let failed = false;
     setFetchingSample(true);
     setCascadeAnnouncement(`Loading the ${sample.title} sample.`);
     try {
@@ -456,15 +455,12 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
       setCascadeAnnouncement("");
       return single;
     } catch {
-      failed = true;
       if (!ctrl.signal.aborted) {
         setCascadeAnnouncement("");
         setError({ tone: "danger", text: "Couldn't load this sample. Try again.", note: "Nothing was imported." });
       }
       return null;
     } finally {
-      // With the flag below, in one update: Import is never disabled for a moment, which would drop its focus.
-      if (failed) setSubmitting(false);
       setFetchingSample(false);
     }
   };
@@ -567,7 +563,10 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
         return;
       }
       setCascadeAnnouncement("");
-      setError({ tone: "danger", text: data?.detail ?? "Import failed. Please check your file and try again." });
+      setError({
+        tone: "danger",
+        text: data?.detail ?? (source ? "Import failed. Try again." : "Import failed. Please check your file and try again."),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -1004,9 +1003,9 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
           <button
             onClick={handleSubmit}
             // A group import keeps the button focusable while it works; handleSubmit ignores a second press.
-            // So does the fetch of a sample's board-only file, which can fail or be canceled (#3507).
-            disabled={!hasFile || (submitting && !group && !reading && !fetchingSample)}
-            aria-disabled={holding || fetchingSample || undefined}
+            // So does any sample import: the fetch before it can fail or be canceled, and the import refused (#3507).
+            disabled={!hasFile || (submitting && !group && !reading && !source)}
+            aria-disabled={holding || (submitting && source !== null) || undefined}
             aria-describedby={
               pair ? "import-child-hint" : showInclude && !submitting ? (showDates ? "import-summary import-dates-hint" : "import-summary") : undefined
             }

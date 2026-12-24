@@ -562,7 +562,7 @@ The file holds one board and no links to other boards, so it imports the same wa
 
 `boards[0]` is the sample itself and `boards[1]` its child board. Each is the file from `GET /boards/samples/{id}/`, plus the history entries about the links. The file also carries the links and makes `boards[1]` the default child board of `boards[0]`.
 
-A pair is 0.7-2.1 MB raw. The responses are those of `GET /boards/samples/{id}/`, with one more reason for a `404`:
+A pair is 0.7-2.2 MB raw. The responses are those of `GET /boards/samples/{id}/`, with one more reason for a `404`:
 
 | Status | When |
 |---|---|
