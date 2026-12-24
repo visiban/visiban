@@ -207,7 +207,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Card/CustomFieldLink.tsx': 2, // host text; the link opens the URL
   'components/Card/CustomFieldValueDisplay.tsx': 2, // card chip; Custom fields names it in full
   'components/Card/ParentCardPicker.tsx': 2, // same as ChildCardPicker
-  'components/Card/TrackChips.tsx': 1, // pinned check chip; the card's Checks section names it in full
+  'components/Card/TrackChips.tsx': 1, // pinned check chip; the card's To finish section names it in full
   'components/Common/DemoModeBar.tsx': 1, // demo banner, app copy
   'components/Common/HealthStatusPill.tsx': 1, // status label from a fixed set
   'components/Common/MultiSelectDropdown.tsx': 1, // trigger; opening lists the picked options

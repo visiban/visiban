@@ -649,7 +649,7 @@ function DimensionBlockView({
       )}
       {block.fromLane && (
         <p className="mt-1 text-xs text-fg-secondary">
-          {`The ${laneName ?? "swimlane"} swimlane marks this check not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
+          {`The ${laneName ?? "swimlane"} swimlane marks this not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
         </p>
       )}
 
@@ -837,7 +837,7 @@ function DimensionBlockView({
 }
 
 /**
- * The card sheet's Checks section (#2617): one block per check with its state, its
+ * The card sheet's "To finish" section (#2617): one block per check with its state, its
  * value (picked in the block's header, #3491), and the plan (owner, next action,
  * target date) saved on blur. Omitted when the board has no checks.
  */
@@ -904,9 +904,9 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   return (
     <section data-fact-section="dimensions" aria-labelledby="card-dimensions-heading" className="flex flex-col gap-2" data-testid="card-dimensions">
       <div>
-        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Checks</h3>
+        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">To finish</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">The same checks are on every card. Values save when you pick one; owner, date and next action save when you leave the field.</p>
+        <p className="text-xs text-fg-muted">The same for every card on this board. Values save when you pick one; owner, date and next action save when you leave the field.</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
           {"Plan edits are in "}
@@ -916,11 +916,11 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
           .
         </p>
       </div>
-      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading checks</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading history</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>Checks didn't load.</span>
+          <span>History didn't load.</span>
           <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}

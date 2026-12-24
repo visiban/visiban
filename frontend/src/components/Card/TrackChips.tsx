@@ -79,7 +79,7 @@ export default function TrackChips({ tracks, spelledOut = false, ...editing }: {
   if (tracks.length === 0) return null;
   return (
     <>
-    <span className="sr-only">Checks in this column.</span>
+    <span className="sr-only">To finish in this column.</span>
     <ul data-testid="card-track-chips" className="mt-1 flex flex-wrap gap-1">
       {tracks.map((t) => <CheckChip key={t.id} check={t} spelledOut={spelledOut} kind="track" {...editing} />)}
     </ul>
@@ -121,13 +121,13 @@ export function DimensionChips({ dimensions, attention, spelledOut = false, ...e
   const count = attentionText(attention.length);
   return (
     <>
-    {dimensions.length > 0 && <span className="sr-only">Pinned checks.</span>}
+    {dimensions.length > 0 && <span className="sr-only">To finish, pinned.</span>}
     <ul data-testid="card-dimension-chips" className="mt-1 flex flex-wrap items-center gap-1">
       {dimensions.map((t) => <CheckChip key={t.id} check={t} spelledOut={spelledOut} truncate kind="dimension" {...editing} />)}
       {count && (
         <li
           data-testid="card-dimension-attention"
-          title={`Open checks past their target date: ${attention.join(", ")}`}
+          title={`Open past the target date: ${attention.join(", ")}`}
           className="inline-flex items-center text-xs font-semibold leading-4 text-warning-on-tint"
         >
           {/* Words and the shared warning icon (#2617), amber, not the overdue red or flag (red stays for an overdue card). */}

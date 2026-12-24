@@ -94,7 +94,7 @@ export const CARD_SECTION_ROWS: RowSpec[] = [
   { key: "child_cards", name: "Child cards", description: "Same setting as Child cards settings, with its own turn-off rules.", where: "Face: rollup count · Card: first screen and the Children tab", noun: "child card" },
   { key: "relations", name: "Relations", description: "Blocks, blocked by, relates to.", where: "Face: never; blocking shows as Blocked · Card: Connected", noun: "relation" },
   { key: "pull_requests", name: "Pull / merge requests", description: "Links recognized as pull or merge requests show their reference.", where: "Face: first one's reference · Card: Links and files", noun: "pull / merge request", hasValue: (c) => !!c.external_ref },
-  { key: "dimensions", name: "Checks", description: "The same checks on every card, each with an owner, next action and target date. For one card's to-dos, use its checklist.", where: "Face: pinned chips · Card: About, under Checks", noun: "check", hasValue: (c, ids) => (c.custom_field_values ?? []).some((v) => ids.has(v.field_definition) && v.value !== "") },
+  { key: "dimensions", name: "Checks", description: "The same checks on every card, each with an owner, next action and target date. For one card's to-dos, use its checklist.", where: "Face: pinned chips · Card: About, under To finish", noun: "check", hasValue: (c, ids) => (c.custom_field_values ?? []).some((v) => ids.has(v.field_definition) && v.value !== "") },
 ];
 
 /**

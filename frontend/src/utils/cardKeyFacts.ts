@@ -18,7 +18,7 @@ import type { ThresholdDirection } from "../types";
 import { formatDueDate } from "./date";
 import { activeDueDate } from "./plannedFields";
 import { cardSubColumnIndex, isGatedStage, isPinnedValueField, stageSubColumns } from "./stages";
-import { buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
+import { FACT_JUMP, buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
 import { todayInTimezone } from "./date";
 import { resolveCardSections } from "../components/Board/cardSections";
 import { instanceTimezone } from "./instanceTimezone";
@@ -228,7 +228,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
       icon: fact.tone === "warning" ? "warning" : fact.tone === "success" ? "check" : undefined,
       text: fact.text,
       label: fact.label,
-      staticLabel: fact.label.replace(/\. Jump to Checks$/, ""),
+      staticLabel: fact.label.replace(FACT_JUMP, ""),
       tone: fact.tone === "neutral" ? undefined : fact.tone,
     });
   }

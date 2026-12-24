@@ -55,7 +55,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
           checked={checked}
           ariaDisabled={locked}
           descriptionId={helpId}
-          description="Shows where each card stands: every choice counts as open, done or not applicable. The first check also adds the Matrix layout and a Checks section on cards."
+          description='Shows where each card stands: every choice counts as open, done or not applicable. The first check also adds the Matrix layout and a "To finish" section on cards.'
           aria-describedby={locked ? `${helpId} ${reasonId}` : helpId}
           onChange={(next) => {
             if (!next && saved) setConfirming(true);

@@ -829,7 +829,7 @@ describe('CardSummary track hint (#2542)', () => {
   it('says where to change a check, as static text with no focusable element', () => {
     setup({ board: trackBoard, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
     const hint = screen.getByTestId('summary-track-hint')
-    expect(hint).toHaveTextContent("Change a check from its chip on the card, or in the card's Checks section.")
+    expect(hint).toHaveTextContent("Change these from their chips on the card, or under \"To finish\" in the card's details.")
     expect(hint.querySelector('a, button, input, [tabindex]')).toBeNull()
   })
 
@@ -1291,6 +1291,6 @@ describe('CardSummary checks (#2974)', () => {
   it('names the list after the column and tells Not set from Open', () => {
     setup({ board: checkBoard, card: { ...card, custom_field_values: [] } as Card })
     const name = checkBoard.columns.find((c) => c.id === 2)!.name
-    expect(screen.getByRole('list', { name: `Checks in ${name}` })).toHaveTextContent('Deal valueNot set')
+    expect(screen.getByRole('list', { name: `To finish in ${name}` })).toHaveTextContent('Deal valueNot set')
   })
 })

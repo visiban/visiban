@@ -5393,7 +5393,7 @@ describe('CardDetail track hint (#2542)', () => {
     render(<CardDetail {...defaultProps()} board={withTracks(tracks)} />)
     await userEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))
     const hint = screen.getByTestId('card-track-hint')
-    expect(hint).toHaveTextContent("This column's checks show as chips on the card.")
+    expect(hint).toHaveTextContent(`What to finish in ${withTracks(tracks).columns[0].name} also shows as chips on the card.`)
     // #2592: the one focusable thing in the line is the help link to where tracks are set.
     const focusable = hint.querySelectorAll('a, button, input, select, textarea, [tabindex]')
     expect(focusable).toHaveLength(1)
@@ -6214,7 +6214,7 @@ describe('CardDetail Next action rule text (#3287)', () => {
   })
 })
 
-describe('CardDetail — a value picked in the Checks section (#3491)', () => {
+describe('CardDetail — a value picked in the To finish section (#3491)', () => {
   it('sends that one check, not the other filled fields', async () => {
     vi.clearAllMocks()
     mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) =>
