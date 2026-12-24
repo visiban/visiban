@@ -33,7 +33,7 @@ import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
-import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
+import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { getCard, updateCard } from "../../api/cards";
@@ -824,17 +824,19 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const checkValue = (c: Card, fieldId: number) => c.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
+  const checkToastKey = (fieldId: number) => `check-save-${card.id}-${fieldId}`;
   /** Saves a check picked from its chip (#3491): only that field is sent, so a teammate's change to another one stands. */
   const saveCheck = async (def: CustomFieldDefinition, value: string): Promise<void> => {
     if (boardId === undefined || !onCardUpdated) return;
-    const key = `check-save-${card.id}-${def.id}`;
+    const key = checkToastKey(def.id);
+    // Read before sending: a teammate's change that lands meanwhile must stop a Retry, not become its base.
+    const base = checkValue(latestCard.current, def.id);
     setPendingChecks((p) => ({ ...p, [def.id]: value }));
     try {
       const updated = await updateCard(boardId, card.id, { custom_field_values: [{ field_definition: def.id, value }] });
       dismiss(key);
       onCardUpdated(updated);
     } catch (err) {
-      const base = checkValue(latestCard.current, def.id);
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule (#3089).
       if (res?.status === 403 && !res.data?.code) {
@@ -858,9 +860,8 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
 
   const commitCustomFieldValue = async (fieldId: number, value: string) => {
     if (boardId === undefined || !onCardUpdated) return;
-    const nextValues = withCustomFieldValue(card.custom_field_values, fieldId, value);
     try {
-      const updated = await updateCard(boardId, card.id, { custom_field_values: nextValues });
+      const updated = await updateCard(boardId, card.id, { custom_field_values: [{ field_definition: fieldId, value }] });
       onCardUpdated(updated);
     } catch {
       // Silent rollback — matches the existing label/priority quick-toggle
@@ -1967,7 +1968,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           label={isCheck ? `Value of ${def.name}` : undefined}
           checks={isCheck ? checkOptions(def, selected) : undefined}
           selected={selected}
-          onSelect={(v) => { if (!isCheck) void commitCustomFieldValue(def.id, v); else if (v !== selected) void saveCheck(def, v); }}
+          onSelect={(v) => { if (!isCheck) void commitCustomFieldValue(def.id, v); else if (v !== selected) { dismiss(checkToastKey(def.id)); void saveCheck(def, v); } }}
           onDismiss={closeQuickEdit}
           returnFocusTo={quickEditTriggerEl}
         />,

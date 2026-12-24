@@ -197,6 +197,7 @@ describe("the chip on the card face", () => {
   it("Retry re-reads the card when its face is gone, and leaves the toast when that read fails", async () => {
     const { toast, unmount } = await failPick(new Error("net"));
     unmount();
+    dismiss.mockClear();
     getCard.mockRejectedValueOnce(new Error("net"));
     await toast.action!.onAction();
     expect(dismiss).not.toHaveBeenCalled();
@@ -204,6 +205,28 @@ describe("the chip on the card face", () => {
     await toast.action!.onAction();
     expect(updateCard).toHaveBeenCalledTimes(1);
     expect(dismiss).toHaveBeenCalledWith("check-save-7-1");
+  });
+
+  it("Retry does not replace a change that landed while the failed save was in flight", async () => {
+    const save = deferred<Card>();
+    updateCard.mockReturnValueOnce(save.promise);
+    const { rerender } = render(ui(makeCard()));
+    fireEvent.click(chip("Legal: not set"));
+    fireEvent.click(screen.getByRole("option", { name: "Approved" }));
+    rerender(ui(makeCard({ 1: "Waived" }, { version: 2 })));
+    await act(async () => { save.reject(new Error("net")); });
+    await act(async () => { await notify.mock.calls[0][0].action!.onAction(); });
+    expect(updateCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("a pinned dropdown on the same card also sends only its own field", async () => {
+    updateCard.mockResolvedValue(makeCard());
+    const stage = def(5, "Region", { is_dimension: false, choices: ["EU"] });
+    render(ui(makeCard({ 1: "Pending" }), { customFieldDefinitions: [legal, stage] }));
+    fireEvent.click(chip(/^Region/));
+    fireEvent.click(screen.getByRole("option", { name: "EU" }));
+    expect(updateCard).toHaveBeenCalledWith(3, 7, { custom_field_values: [{ field_definition: 5, value: "EU" }] });
+    await act(async () => {});
   });
 
   it("names the ownership rule on a 403, with no Retry", async () => {
@@ -253,6 +276,18 @@ describe("the value picker in the card sheet", () => {
     await act(async () => { first.resolve(); });
     await waitFor(() => expect(onSaveValue).toHaveBeenCalledTimes(2));
     expect(onSaveValue).toHaveBeenLastCalledWith(1, "Approved");
+  });
+
+  it("still sends a queued pick back to the first value when the sheet closes meanwhile", async () => {
+    const first = deferred<void>();
+    onSaveValue.mockReturnValueOnce(first.promise);
+    const { unmount } = render(ui(makeCard({ 1: "Pending" })));
+    pickOption(picker(), "Approved");
+    pickOption(picker(), "Pending");
+    unmount();
+    await act(async () => { first.resolve(); });
+    await waitFor(() => expect(onSaveValue).toHaveBeenCalledTimes(2));
+    expect(onSaveValue).toHaveBeenLastCalledWith(1, "Pending");
   });
 
   it("goes back on a failure and retries from the line, moving focus to the picker, or on reconnect", async () => {

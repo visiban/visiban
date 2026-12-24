@@ -3,7 +3,6 @@ import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
-import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import SelectDropdown from "../Common/SelectDropdown";
 import { BOARD_SCROLL_SELECTOR, classifyTransition, findBoardCardElement, useCardSheetPlacement, type SheetPlacement } from "../../hooks/useCardSheetPlacement";
@@ -249,7 +248,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const commitField = async (fieldId: number, value: string, opts: { inEditor?: boolean } = {}): Promise<boolean> => {
     setEditError(null);
     try {
-      const updated = await updateCard(board.id, card.id, { custom_field_values: withCustomFieldValue(card.custom_field_values, fieldId, value) });
+      const updated = await updateCard(board.id, card.id, { custom_field_values: [{ field_definition: fieldId, value }] });
       onCardUpdated?.(updated);
       return true;
     } catch (err) {

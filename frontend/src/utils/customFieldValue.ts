@@ -183,10 +183,10 @@ export function formatCustomFieldValue(
 }
 
 /**
- * Rebuild a card's full `custom_field_values` array with one field's value
- * set (or cleared), for a caller that shows or sends the whole array. A
- * PATCH does not need it: the server leaves the fields it does not name
- * alone, so `CardDetail` sends only the edited one (#3478).
+ * A list of custom field values with one field's value set (or cleared), for a
+ * form that edits several before sending them together. A save of one field
+ * sends only that field's entry: the server leaves unnamed fields alone, and
+ * the whole list would put back another field's value that is still saving.
  *
  * Clearing a field always sends `value: ""` for its entry rather than
  * removing the entry outright — this matches the existing JSDoc contract on

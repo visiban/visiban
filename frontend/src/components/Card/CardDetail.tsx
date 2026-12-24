@@ -1227,6 +1227,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setLocalCard((c) => keepTypedTitle(c, carryReadOnlyParts(dropUnknownLabels(updated, boardLabelsRef.current), c)));
   };
 
+  // Custom field saves send only the field that changed: the whole list would put back the old value of another
+  // field whose save is still in flight (#3491).
   const save = async (patch: CardPatch) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
@@ -3634,8 +3636,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
-                    // Only this field: a second check picked while one is saving must not send the first one's old value.
-                    onSaveValue={(fieldId, v) => save({ custom_field_values: [{ field_definition: fieldId, value: v }] })}
+                    onSaveValue={saveCustomField}
                     // Value changes and plan edits are field changes: the jump must not land on a History that hides them.
                     onOpenHistory={() => { if (selectTab("comments")) showHistoryType("fields"); }}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
