@@ -36,7 +36,10 @@
 #                                        commit whose patch changed: check those with
 #                                        `git range-diff`. The local branch ref is kept.
 #                                        Refuses to remove worktrees with uncommitted
-#                                        work. Clears each pruned worktree's status::wip
+#                                        work. A locked worktree (`git worktree lock`) is
+#                                        kept, also with --force. A worktree that cannot be
+#                                        read or removed is kept and the run goes on.
+#                                        Clears each pruned worktree's status::wip
 #                                        lock, then sweeps the tracker: removes status::wip
 #                                        from EVERY closed issue still carrying it (bare
 #                                        `wt claim`, a branch that closed several issues,
@@ -792,6 +795,8 @@ merged_mr_has_sha() {
   [[ -n "$enc_target" ]] || return 1
   # Check forge_run's rc explicitly (not via pipefail): a timeout can leave partial
   # output that parses as a matching MR, and that must never read as merged.
+  # state and target_branch are re-checked on each row; the server filter is not
+  # trusted.
   out="$( cd "$REPO_ROOT" && forge_run glab api "projects/:id/merge_requests?state=merged&source_branch=${enc}&target_branch=${enc_target}" )" || return 1
   printf '%s' "$out" \
     | python3 -c '
@@ -800,8 +805,12 @@ try:
     mrs = json.load(sys.stdin)
 except Exception:
     sys.exit(1)
-sys.exit(0 if any(isinstance(m, dict) and m.get("sha") == sys.argv[1] for m in mrs) else 1)
-' "$tip" 2>/dev/null
+tip, target = sys.argv[1], sys.argv[2]
+sys.exit(0 if any(isinstance(m, dict) and m.get("sha") == tip
+                  and m.get("state", "merged") == "merged"
+                  and m.get("target_branch", target) == target
+                  for m in mrs) else 1)
+' "$tip" "$DEFAULT_BRANCH" 2>/dev/null
 }
 
 # True (0) if exactly $2 was the head of ANY version of a merged MR from branch
@@ -839,6 +848,16 @@ sys.exit(0 if any(isinstance(v, dict) and v.get("head_commit_sha") == sys.argv[1
     fi
   done <<< "$iids"
   return 1
+}
+
+# True (0) if the worktree at path $1 is locked (`git worktree lock`): someone
+# says it is in use. awk reads the whole list, so nothing is SIGPIPEd, and takes
+# the path from the environment so it is compared byte for byte.
+worktree_is_locked() {
+  git -C "$REPO_ROOT" worktree list --porcelain \
+    | WT_PATH="$1" awk '/^worktree /{cur = substr($0, 10)}
+        /^locked( |$)/{if (cur == ENVIRON["WT_PATH"]) found = 1}
+        END{exit !found}'
 }
 
 # True (0) if never-pushed branch $1 has commits of its own and every one is
@@ -985,6 +1004,9 @@ cmd_prune() {
     if [[ -z "$branch" || "$branch" == "HEAD" ]]; then
       dim "  $path: detached HEAD — skipped"; kept=$((kept + 1)); continue
     fi
+    if worktree_is_locked "$path"; then
+      dim "  $branch: locked — skipped"; kept=$((kept + 1)); continue
+    fi
     local never_pushed=""
     if ! git -C "$REPO_ROOT" config --get "branch.${branch}.remote" >/dev/null 2>&1; then
       if ! unpushed_branch_landed "$branch"; then
@@ -1009,7 +1031,12 @@ cmd_prune() {
     esac
 
     local tracked_dirty unexpected_untracked
-    tracked_dirty="$(git -C "$path" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')"
+    # Every step in this loop must fail into "kept": under `set -e` an unguarded
+    # failure ends the run, skipping later worktrees and the tracker sweep.
+    if ! tracked_dirty="$(git -C "$path" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')"; then
+      warn "  $branch: could not read the worktree status — kept"
+      kept=$((kept + 1)); continue
+    fi
     unexpected_untracked="$( ( git -C "$path" status --porcelain 2>/dev/null \
       | awk '/^\?\? /{print $2}' \
       | grep -Ev "$re" || true ) | wc -l | tr -d ' ')"
@@ -1018,7 +1045,10 @@ cmd_prune() {
       skipped=$((skipped + 1)); continue
     fi
 
-    git -C "$REPO_ROOT" worktree remove --force "$path"
+    if ! git -C "$REPO_ROOT" worktree remove --force "$path"; then
+      warn "  $branch: could not remove the worktree — kept"
+      kept=$((kept + 1)); continue
+    fi
     if [[ -n "$never_pushed" ]]; then
       # No "remote gone" here: mass_merge reads that as "this branch's own MR merged".
       ok "  $branch: removed (merged to $DEFAULT_BRANCH, never pushed; every patch already in $DEFAULT_BRANCH)"

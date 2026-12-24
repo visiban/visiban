@@ -53,11 +53,17 @@ check() {
 # GLAB_STUB_NOFILTER=1 returns it unfiltered, to prove wt re-checks each row.
 # MR versions are $GLAB_STUB_VERSIONS, printed verbatim and then exiting
 # $GLAB_STUB_VERSIONS_RC. Every `api` call drains stdin, so a call that was
-# handed cmd_prune's worktree list would eat it. Every other call — the issue
-# label/note writes clear_lock makes — succeeds and does nothing.
+# handed cmd_prune's worktree list would eat it. GLAB_STUB_LIST_RC is the MR
+# list's exit code, after it has printed. Every other call — the issue
+# label/note writes clear_lock makes — succeeds and does nothing. Every call is
+# appended to $GLAB_STUB_LOG when set.
+#
+# `git` is shimmed too: it fails `worktree remove` for $GIT_STUB_FAIL_REMOVE and
+# `status` in $GIT_STUB_FAIL_STATUS, and is the real git for everything else.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/glab" <<'EOF'
 #!/usr/bin/env bash
+[[ -z "${GLAB_STUB_LOG:-}" ]] || printf '%s\n' "$*" >> "$GLAB_STUB_LOG"
 [[ "${1:-}" == "api" ]] || exit 0
 cat >/dev/null
 url="${2:-}"
@@ -80,12 +86,26 @@ if want is not None:
     mrs = [m for m in mrs if isinstance(m, dict) and m.get("target_branch") == want]
 json.dump(mrs, sys.stdout)
 ' "$want_target"
+    exit "${GLAB_STUB_LIST_RC:-0}"
     ;;
   *) printf '[]' ;;
 esac
 exit 0
 EOF
-chmod +x "$TMP/bin/glab"
+cat > "$TMP/bin/git" <<EOF
+#!/usr/bin/env bash
+REAL_GIT="$(command -v git)"
+EOF
+cat >> "$TMP/bin/git" <<'EOF'
+if [[ -n "${GIT_STUB_FAIL_REMOVE:-}" && " $* " == *" worktree remove "* ]]; then
+  [[ "${!#}" != *"$GIT_STUB_FAIL_REMOVE" ]] || { echo "stub: remove failed" >&2; exit 128; }
+fi
+if [[ -n "${GIT_STUB_FAIL_STATUS:-}" && "${1:-}" == "-C" && "${3:-}" == "status" ]]; then
+  [[ "$2" != *"$GIT_STUB_FAIL_STATUS" ]] || exit 128
+fi
+exec "$REAL_GIT" "$@"
+EOF
+chmod +x "$TMP/bin/glab" "$TMP/bin/git"
 export PATH="$TMP/bin:$PATH"
 
 # mk_repo <dir> — a repo on main with a "gitlab"-named bare origin holding
@@ -133,9 +153,13 @@ land() {
 }
 
 RUN_OUT=""
-prune_in() { # prune_in <repo> [glab json]
+RUN_RC=0
+prune_in() { # prune_in <repo> [glab json] [prune args...]
+  local d="$1" json="${2:-[]}"
+  shift; [[ $# -eq 0 ]] || shift
   set +e
-  RUN_OUT="$( cd "$1" && GLAB_STUB_JSON="${2:-[]}" bash "$WT" prune 2>&1 )"
+  RUN_OUT="$( cd "$d" && GLAB_STUB_JSON="$json" bash "$WT" prune "$@" 2>&1 )"
+  RUN_RC=$?
   set -e
 }
 
@@ -364,6 +388,85 @@ bundle feat/10-bundled
 git -C "$P" push -q origin feat/10-bundled 2>/dev/null
 keep_unpushed "landed but still on origin" "feat/10-bundled: still on origin"
 
+echo "Case 12: squash-merge MR row with the tip's SHA that must not count"
+squash_row_kept() { # squash_row_kept <desc> <state> <target>
+  D="$TMP/c12-$((pass + fail))"; mk_repo "$D"
+  P="$(add_wt "$D" feat/12-squash 2)"
+  git -C "$D" merge -q --squash feat/12-squash >/dev/null && git -C "$D" commit -qm "squashed"
+  land "$D" feat/12-squash
+  TIP="$(git -C "$D" rev-parse feat/12-squash)"
+  GLAB_STUB_NOFILTER=1 prune_in "$D" "$(mr_row "$TIP" "$2" "$3")"
+  check "$1: kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+}
+squash_row_kept "tip MR into another branch" merged release/1.0
+squash_row_kept "tip MR still open"          opened main
+squash_row_kept "tip MR closed, unmerged"    closed main
+
+echo "Case 13: the version path still honors local work and the list's exit code"
+rebased_repo "$TMP/c13a"
+echo scratch > "$P/scratch.txt"
+GLAB_STUB_VERSIONS="$(versions "$NEW" "$OLD")" prune_in "$D" "$(mr_row "$NEW")"
+check "an older version with an untracked file: kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…and says why" "$(grep -qF 'feat/8-rebased: merged but has local work' <<<"$RUN_OUT"; echo $?)"
+
+rebased_repo "$TMP/c13b"
+GLAB_STUB_LIST_RC=124 GLAB_STUB_VERSIONS="$(versions "$NEW" "$OLD")" prune_in "$D" "$(mr_row "$NEW")"
+check "a timed-out MR list with a match: kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+
+# --- Cases 14-16: one worktree must never end the run ------------------------
+# two_landed <dir> — two never-pushed, bundled worktrees, listed in this order:
+# P1 (feat/21-first, path with a space) then P2 (feat/22-second).
+two_landed() {
+  D="$1"; mk_repo "$D"
+  P1="$D.wt.a first"; P2="$D.wt.b-second"
+  git -C "$D" worktree add -q --no-track -b feat/21-first "$P1" main 2>/dev/null
+  git -C "$D" worktree add -q --no-track -b feat/22-second "$P2" main 2>/dev/null
+  commit_in "$P1" first
+  commit_in "$P2" second
+  commit_in "$D" elsewhere
+  git -C "$D" cherry-pick feat/21-first feat/22-second >/dev/null
+  git -C "$D" push -q origin main 2>/dev/null
+}
+survived_first() { # survived_first <desc> <line for the first worktree>
+  check "$1: the first is kept"         "$(if [[ -d "$P1" ]]; then echo 0; else echo 1; fi)"
+  check "$1: says why"                  "$(grep -qF "$2" <<<"$RUN_OUT"; echo $?)"
+  check "$1: the second is removed"     "$(if [[ ! -d "$P2" ]]; then echo 0; else echo 1; fi)"
+  check "$1: exit 0"                    "$RUN_RC"
+  check "$1: summary line, one kept"    "$(grep -qF 'Pruned: 1. Skipped (had local work): 0. Kept: 1.' <<<"$RUN_OUT"; echo $?)"
+  check "$1: no lock released for it"   "$(if grep -q 'issue update 21 ' "$D.glab.log"; then echo 1; else echo 0; fi)"
+  check "$1: the second's lock is released" "$(grep -q 'issue update 22 --unlabel' "$D.glab.log"; echo $?)"
+}
+
+echo "Case 14: a locked worktree"
+two_landed "$TMP/c14a"
+git -C "$D" worktree lock --reason "in use" "$P1"
+GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+survived_first "locked" 'feat/21-first: locked — skipped'
+two_landed "$TMP/c14b"
+git -C "$D" worktree lock "$P1"
+GLAB_STUB_LOG="$D.glab.log" prune_in "$D" '[]' --force
+survived_first "locked, --force" 'feat/21-first: locked — skipped'
+
+D="$TMP/c14c"; mk_repo "$D"
+P="$(add_wt "$D" feat/23-merge 1)"
+git -C "$D" merge -q --no-ff feat/23-merge -m "Merge feat/23-merge"
+land "$D" feat/23-merge
+git -C "$D" worktree lock "$P"
+prune_in "$D"
+check "a locked pushed-and-merged worktree is kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…exit 0"                                     "$RUN_RC"
+check "…and says why"                               "$(grep -qF 'feat/23-merge: locked — skipped' <<<"$RUN_OUT"; echo $?)"
+
+echo "Case 15: a removal that fails for another reason"
+two_landed "$TMP/c15"
+GIT_STUB_FAIL_REMOVE="/c15.wt.a first" GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+survived_first "failed remove" 'feat/21-first: could not remove the worktree — kept'
+
+echo "Case 16: a worktree whose status cannot be read"
+two_landed "$TMP/c16"
+GIT_STUB_FAIL_STATUS="/c16.wt.a first" GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+survived_first "failed status" 'feat/21-first: could not read the worktree status — kept'
+
 echo ""
-echo "wt-prune:$pass passed, $fail failed"
+echo "wt-prune: $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]
