@@ -536,7 +536,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
     | A name that is not a string, is blank, or contains NUL (`\u0000`) | `Choice renames must use non-empty choice names without NUL (0x00) characters.` |
     | The same old name twice after trimming | `"A" is renamed more than once.` |
     | A create, or no `choices` in the body | `Choice renames need the new choice list in the same request, on an existing field.` |
-    | The field is not a dimension after the save | `Choice renames can only be used on a dimension field.` |
+    | The field is not a dimension after the save | `Choice renames can only be used on a check.` |
     | An old name that is not a stored choice, for example because another admin changed the list | `This field's choices have changed. Reload and try again.` |
     | A new name that is not in the submitted `choices` | `"X" is not in the new choice list.` |
     | Two old names with one new name | `Two choices can't be renamed to the same name.` |

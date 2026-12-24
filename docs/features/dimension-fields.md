@@ -15,15 +15,15 @@ Only dropdown fields can be dimensions. A choice with no setting, and a card wit
 Board admins set this up in **Board Settings → Card fields**:
 
 1. Open a dropdown field with ✎, or choose **+ Add field** and pick **Dropdown**.
-2. Turn on **Dimension**.
+2. Turn on **Use as a check**. The app calls a dimension a **check**.
 3. For each choice, pick **Open**, **Done** or **Not applicable**.
 4. Choose **Save field**.
 
-While **Dimension** is on, the field's type cannot be changed.
+While **Use as a check** is on, the field's type cannot be changed.
 
 You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/board-custom-fields.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
-- **Pins:** turning **Dimension** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
+- **Pins:** turning **Use as a check** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
 - **Choices:** a renamed choice keeps its done/open setting; see [Rename a choice](#rename-a-choice). Removing one drops its setting, and cards that hold it read as open.
 - **Tracks:** a stage's tracks are dimension fields bound to a column. A board admin can mark a dimension not applicable for a whole swimlane, which overrides card values for display and keeps them. Tracks count toward the 30-field limit.
 
@@ -52,31 +52,31 @@ Two things do not follow a rename:
     - **is none of** the old name no longer hides them, so they show again.
     - Filters on open, done or not applicable keep working.
 
-This applies to card dimensions. On other fields, [renaming a choice](custom-fields.md#renaming-or-removing-a-choice) never changes card values.
+This applies to checks. On other fields, [renaming a choice](custom-fields.md#renaming-or-removing-a-choice) never changes card values.
 
 ## Turn a dimension off
 
-Turning **Dimension** off hides every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field; it does not delete them. Turn it on again and each plan comes back as it was. The editor asks you to confirm.
+Turning **Use as a check** off hides every card's [plan](#dimension-plans-owner-next-action-target-date) for the field; it does not delete them. Turn it on again and each plan comes back as it was. The editor asks you to confirm.
 
-| | While Dimension is off | When you turn it on again |
+| | While Use as a check is off | When you turn it on again |
 |---|---|---|
 | **Card values** | Kept and shown | Unchanged |
 | **Plans** | Kept, but not shown, editable or exported | Back, with the same owner, next action, target date and last edit |
 | **Open, done or not applicable, per choice** | Cleared | Every choice reads as **Open** until you set it again |
 
-- **Exports:** a JSON export made while **Dimension** is off leaves the hidden plans out. Turn it on before you export to include them.
+- **Exports:** a JSON export made while **Use as a check** is off leaves the hidden plans out. Turn it on before you export to include them.
 - **Owners:** a plan whose owner's account was deleted meanwhile comes back Unassigned.
-- **Past target dates:** an open dimension whose plan comes back past its target date counts as needing attention.
+- **Past target dates:** an open check whose plan comes back past its target date counts as needing attention.
 
 !!! warning "Deleting the field deletes its plans"
     Deleting the field deletes its values and plans for good, hidden ones included, and writes no card history. Plan edits made before then stay in each card's history.
 
 **Yes, but:** the switch stays on, and says why, while:
 
-- **A stage's [entry requirement](entry-requirements.md) needs the dimension to be done:** change it in **Rules & limits** first.
-- **The field is a stage track:** remove the track in the stage settings first.
+- **A stage's [entry requirement](entry-requirements.md) needs the check to be done:** change it in **Rules & limits** first.
+- **A column shows the check:** remove it in **Column settings** first.
 
-Removing a field's last track also removes its swimlane "not applicable" marks. Stray marks left by a pre-release build are removed by the 1.3 upgrade or by turning **Dimension** off, and dropped on import.
+Taking a check off the last column that shows it also removes its swimlane "not applicable" marks. Stray marks left by a pre-release build are removed by the 1.3 upgrade or by turning **Use as a check** off, and dropped on import.
 
 ## Dimension filters
 
@@ -111,7 +111,7 @@ Each dimension on a card can have an owner (an assignable board member), a next 
 
 **History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) hides the plan and turning it on shows it again, with no entry; deleting the field writes none either.
 
-**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. Plans hidden because **Dimension** is off are left out. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.
+**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. Plans hidden because **Use as a check** is off are left out. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.
 
 CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in, with target dates shifted along with the board.
 

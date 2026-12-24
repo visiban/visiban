@@ -359,13 +359,13 @@ class ChoiceRenameRefusalTests(_RenameFixture, TestCase):
             board=self.board, name="Tags", field_type="multi_select", choices_json=["S"], position=6,
         )
         body = {"choices": ["Small"], "choice_renames": {"S": "Small"}}
-        self.refused(body, "only be used on a dimension", field=plain)
-        self.refused(body, "only be used on a dimension", field=multi)
+        self.refused(body, "only be used on a check", field=plain)
+        self.refused(body, "only be used on a check", field=multi)
         # The save that turns Dimension off is judged by what the field will be.
         self.refused({
             "is_dimension": False, "choices": ["Pending", "Signed off", "Blocked"],
             "choice_renames": {"Approved": "Signed off"},
-        }, "only be used on a dimension")
+        }, "only be used on a check")
 
     def test_create_refuses_a_map(self):
         resp = self.client.post(f"/api/v1/boards/{self.board.pk}/custom-fields/", {

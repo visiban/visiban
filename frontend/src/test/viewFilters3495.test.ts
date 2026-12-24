@@ -23,7 +23,7 @@ const ROWS: [string, Partial<FilterState>, matrix: string | null][] = [
   ['card fields', { customFields: { 1: { kind: 'text', query: 'x' } } }, 'card fields (this condition works only in Cards)'],
   ['blocked only', { blockedOnly: true }, null],
   ['sub-columns', { subColumnIds: [1] }, `sub-columns ${BROWSER_ONLY}`],
-  ['track states', { trackStates: ['done'] }, `track states ${BROWSER_ONLY}`],
+  ['column checks', { trackStates: ['done'] }, `column checks ${BROWSER_ONLY}`],
   ['parent', { parentFilter: 'any' }, `parent ${PARENT_ACCESS}`],
   ['parent', { parentFilter: 'none' }, `parent ${PARENT_ACCESS}`],
   ['parent', { parentFilter: 9 }, `parent ${PARENT_ACCESS}`],
