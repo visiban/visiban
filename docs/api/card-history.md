@@ -1,6 +1,6 @@
 # Card history and timeline
 
-Read what happened to a card: its movements, time in each stage, activity, and merged timeline.
+Read what happened to a card: its movements, time in each column, activity, and merged timeline.
 
 **Why it matters:** these records are the audit trail for how work moved.
 

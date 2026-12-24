@@ -232,11 +232,11 @@ The example lists one of row 40's four not-done children, for brevity.
 
 - **`lanes[]`, identity and rows:** `id`, `name`, `position`; `parents` (parent rows, locked rows included); `child_boards` (distinct child boards you can open).
 - **`lanes[]`, counts:** `total` (live children you can open); `in_progress` (`todo + doing + blocked`); `done`, `doing`, `todo`, `blocked`; `waiting` (since 1.3: how many of `blocked` [wait until a date](cards.md#waiting-until-since-13)); `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress).
-- **`lanes[]`, planned:** `planned` (children planned for a later parent stage) is a bucket of its own, so `total` is `done + doing + todo + blocked + planned` and `planned` is never in `in_progress`. `planned_only` counts, of `folded`, parents with nothing in progress and at least one planned child.
+- **`lanes[]`, planned:** `planned` (children planned for a later parent column) is a bucket of its own, so `total` is `done + doing + todo + blocked + planned` and `planned` is never in `in_progress`. `planned_only` counts, of `folded`, parents with nothing in progress and at least one planned child.
 - **`lanes[]`, `last_moved_at`:** the most recent move of any child you can open under the lane, `null` when none; a hidden child's move never changes it.
 - **`rows[].children[]`, fields:** `id`, `title`, `column_id`, `swimlane_id`, `position`, `state` (`todo`, `doing`, `blocked` or `done`), `assignee` (or `null`), `blocked`.
 - **`rows[].children[]`, block fields:** `blocked_at` (the manual block's start, else `null`), `blocked_reason` (since 1.3: the manual block's reason; `null` without a manual block, or when it has no reason; a block by relation has none), `blocked_until` (since 1.3: the manual block's waiting date, else `null`).
-- **`rows[].children[]`, `planned`:** planned for a later parent stage; never `true` for a done or blocked child, which beat planned. `state` is still the column state, `todo` or `doing`.
+- **`rows[].children[]`, `planned`:** planned for a later parent column; never `true` for a done or blocked child, which beat planned. `state` is still the column state, `todo` or `doing`.
 - **`rows[]`:**
     - Fields: `id`, `title`, `swimlane_id`, `column_id`, `column_name` (the parent's own), `assignee` (or `null`), `rollup` (the card's `children_rollup` shape), `child_board_id` and `children[]`.
     - `in_progress` is `null` on a locked row. `planned` counts planned children, never in `in_progress`, and is `null` on a locked row. `child_board_id` is `null` on a locked row.

@@ -234,7 +234,7 @@ def notify_on_card_moved(sender, instance, created, **kwargs):
     if card.assignee_id not in _get_effective_member_ids(card.board):
         return
     # Use the denormalized to_column_name (migration 0016) — avoids a FK query.
-    to_col = instance.to_column_name or "a new stage"
+    to_col = instance.to_column_name or "a new column"
     # Resolve the mover username via a targeted PK fetch (#991).  The raw
     # ``CardMovement`` instance delivered by ``post_save`` does not pre-load
     # ``moved_by``; ``instance.moved_by.username`` would issue an extra lazy FK

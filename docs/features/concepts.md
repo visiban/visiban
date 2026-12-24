@@ -251,7 +251,7 @@ A **custom field** is a named, typed value that a board admin adds to every card
 The **Matrix** is a read-only layout of the board with one row per card and one column per check.
 
 - **Belongs to:** the board; it appears once the board has a check.
-- **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd>.
+- **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd> to cycle Cards, Children and Matrix (not on phones).
 - **Full section:** [Read dimension fields as a matrix](dimension-matrix.md#dimension-matrix).
 
 ### Field set

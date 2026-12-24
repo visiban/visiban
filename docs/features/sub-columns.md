@@ -112,18 +112,22 @@ When the board has a column with sub-columns, the **Filter** panel gains, under 
 
 ## First-meet tips
 
-The first time you open a board that has sub-columns, tracks or entry requirements, the first column header where one appears shows a short tip that names the real things on that board, for example:
+The first time you open a board that has sub-columns, tracks, entry requirements, dimensions or child cards, the first column header where one appears shows a short tip that names the real things on that board, for example:
 
 - *Review has steps inside it: Ready and Doing. Move a card between them the same way you move it between columns.*
 - *Build has tracks: Design and Legal. Each one shows on the card as open or done.*
 - <span class="vb-version" title="Changed in 1.3">1.3+</span> *Review asks for Design link before a card can enter. If one is missing, you'll see it when you pick the card up.*
+- <span class="vb-version" title="Added in 1.3">1.3+</span> *Cards here show Security review: a check that is open, done or not applicable. Open a card to see who does it and by when.*
+- <span class="vb-version" title="Added in 1.3">1.3+</span> *Some cards in Build have child cards on another board. The count on the card shows how many are done; open the card's Children tab to see them.*
 
 Tab reaches it right after the column's name. Members and collaborators see these tips; board admins do not.
 
-The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
+The entry-requirements tip only points at a column whose entry marker you can see: with **View › Show column rules** on (or the board set to always show them), or while cards in that column fail its requirements. The dimensions tip appears under a column whose cards draw chips for a pinned dimension, and the child cards tip under a column with a card that shows its child count. Compact and Dense cards draw neither, so those layouts show neither tip.
+
+At most one tip shows per visit, after the onboarding tour. On a phone it sits under the column's header.
 
 Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismissing is stored on your account, so the tip stays gone on every board and every device.
 
-Using the concept retires its tip too: moving a card between a column's steps (sub-columns), setting a track on a card (tracks), or moving a card into a column that has entry requirements (entry requirements). In the public demo a dismissal lasts until the page reloads.
+Using the concept retires its tip too: moving a card between a column's steps (sub-columns), setting a track on a card (tracks), or moving a card into a column that has entry requirements (entry requirements). Changing a dimension's value or plan on a card retires the dimensions tip. The child cards tip retires only when you dismiss it. In the public demo a dismissal lasts until the page reloads.
 
 In **Column details** (the read-only view members and collaborators get), the **Stage** section is listed only for a column that has sub-columns or tracks; board admins always see it.

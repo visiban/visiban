@@ -644,4 +644,10 @@ describe('BoardView — dimensions and child cards tips wiring (#3494)', () => {
     show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } }, { swimlanes: [lane] })
     expect(screen.queryByTestId('first-meet-tip')).toBeNull()
   })
+
+  it('cards in a swimlane hidden through View are not drawn, so they bring no tip', () => {
+    localStorage.setItem('board:1:view-prefs', JSON.stringify({ hiddenSwimlaneIds: [20] }))
+    show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
 })

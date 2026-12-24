@@ -11,7 +11,7 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 | **Everyday tasks** | Short steps for cards, columns, swimlanes, labels and sign-in | [Everyday tasks](basics/index.md) |
 | **FAQ** | Get quick answers to common questions | [FAQ](basics/faq.md) |
 | **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of columns and swimlane rows | [Lay out the board](board.md) · [Work with cards](cards.md) |
-| **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, checks and entry criteria | [Breaking work down](breaking-work-down.md) |
+| **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, checks, entry criteria and entry requirements | [Breaking work down](breaking-work-down.md) |
 | **Concepts <span class="vb-version" title="Added in 1.3">1.3+</span>** | Look up what a term means, such as column settings, check, child card or field set | [Concepts at a glance](concepts.md) |
 | **Board templates**<a id="board-creation-templates"></a> | Start from one of ten ready-made layouts, or a blank board | [Board creation](board.md#board-creation) |
 | **Sample boards <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="start-from-a-sample"></a> | Try a fully populated board without hunting for a file | [Sample Boards](../getting-started/sample-boards.md) |
