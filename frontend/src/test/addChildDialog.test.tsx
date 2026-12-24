@@ -7,6 +7,7 @@ import { addChild, getChildBoardOptions } from '../api/cards'
 import { patchBoard } from '../api/boards'
 import type { ChildBoardOptions } from '../types'
 import { findFilledAlert } from './findAlert'
+import { pickOption } from './pickOption'
 
 vi.mock('../api/cards', () => ({ addChild: vi.fn(), getChildBoardOptions: vi.fn() }))
 vi.mock('../api/boards', () => ({ patchBoard: vi.fn() }))
@@ -501,4 +502,22 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
     await screen.findByText(/New children go there too/)
     expect(screen.queryByTestId('unavailable-child-boards')).toBeNull()
   })
+})
+
+// #3471: a picked Needed column that is removed while the dialog is open counts as not picked.
+it('goes back to Needed: Now when the picked column is removed, and never sends it', async () => {
+  vi.mocked(getChildBoardOptions).mockResolvedValue({ ...BASE, default: BASE.boards[0] })
+  vi.mocked(addChild).mockResolvedValue({} as never)
+  const dialog = (laterColumns: { id: number; name: string }[]) =>
+    <AddChildDialog boardId={1} boardName="Pipeline" cardId={5} onClose={vi.fn()} onAdded={vi.fn()} laterColumns={laterColumns} />
+  const view = render(dialog([{ id: 3, name: 'Review' }, { id: 4, name: 'Done' }]))
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Kid')
+  const needed = screen.getByRole('combobox', { name: /Needed/ })
+  pickOption(needed, 'When the parent reaches Review')
+  view.rerender(dialog([{ id: 4, name: 'Done' }]))
+  expect(needed).toHaveTextContent('Now')
+  expect(screen.queryByTestId('needed-lead-time-hint')).toBeNull()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), '{Enter}')
+  await waitFor(() => expect(addChild).toHaveBeenCalled())
+  expect(vi.mocked(addChild).mock.calls[0][2]).not.toHaveProperty('needed_at_column')
 })

@@ -238,8 +238,11 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     setTracks((prev) => [...prev, { key: nextKey(), name }]);
     setNewTrackName("");
   };
+  // #3471: a pick whose lane or field has since gone counts as not picked.
+  const pickedExisting = unboundDimensions.some((d) => String(d.id) === existingPick) ? existingPick : "";
+  const pickedLane = swimlanes.some((l) => String(l.id) === exLane) ? exLane : "";
   const addExistingTrack = () => {
-    const def = definitions.find((d) => String(d.id) === existingPick);
+    const def = definitions.find((d) => String(d.id) === pickedExisting);
     if (!def) return;
     setTracks((prev) => [...prev, { key: `f-${def.id}`, fieldId: def.id, name: def.name, savedName: def.name }]);
     setExistingPick("");
@@ -256,7 +259,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   };
   const exKey = (e: ExceptionRow) => `${e.swimlaneId}:${e.fieldKey}`;
   const addException = () => {
-    const laneId = Number(exLane);
+    const laneId = Number(pickedLane);
     if (!laneId || !exTrack) return;
     if (exceptions.some((e) => e.swimlaneId === laneId && e.fieldKey === exTrack)) return;
     setExceptions((prev) => [...prev, { swimlaneId: laneId, fieldKey: exTrack }]);
@@ -615,11 +618,11 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
                 phoneSheet
                 ariaLabel="Existing track field"
                 className="w-full min-w-0 [&>button]:w-full"
-                value={existingPick}
+                value={pickedExisting}
                 onChange={setExistingPick}
                 options={[{ value: "", label: "Use an existing track field…" }, ...unboundDimensions.map((d) => ({ value: String(d.id), label: d.name }))]}
               />
-              <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!existingPick} onClick={addExistingTrack}>Add</button>
+              <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!pickedExisting} onClick={addExistingTrack}>Add</button>
             </div>
           )}
           <p className="mt-1 text-xs text-fg-tertiary">Removing a track only takes it off this stage. The field and its values stay; its swimlane exceptions are removed unless another stage tracks it. Renaming a track renames its field everywhere it is used.</p>
@@ -649,7 +652,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
                 focusKey="ex-lane"
                 ariaLabel="Exception swimlane"
                 className="w-full min-w-0 [&>button]:w-full"
-                value={exLane}
+                value={pickedLane}
                 onChange={setExLane}
                 options={[{ value: "", label: "Swimlane…" }, ...swimlanes.map((l) => ({ value: String(l.id), label: l.name }))]}
               />
@@ -661,7 +664,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
                 onChange={setExTrack}
                 options={[{ value: "", label: "Track…" }, ...tracks.map((t) => ({ value: String(t.key), label: t.name }))]}
               />
-              <button type="button" className={`${LINK_BUTTON} max-sm:col-span-2 justify-self-start`} disabled={!exLane || !exTrack} onClick={addException}>Add swimlane exception</button>
+              <button type="button" className={`${LINK_BUTTON} max-sm:col-span-2 justify-self-start`} disabled={!pickedLane || !exTrack} onClick={addException}>Add swimlane exception</button>
             </div>
           </section>
         )}

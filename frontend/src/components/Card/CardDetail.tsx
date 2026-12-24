@@ -49,7 +49,7 @@ import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, add
 import type { AttachmentUploadOptions } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
-import { cardSubColumnIndex, isGatedStage, stageSubColumns } from "../../utils/stages";
+import { cardSubColumnIndex, currentStopIndex, isGatedStage, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { createLabel } from "../../api/boards";
 import { PALETTE_COLORS, PRIORITY_COLORS, readableTextOn } from "../../constants/colors";
 import ColorSwatchPicker from "../Common/ColorSwatchPicker";
@@ -756,10 +756,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // The Move button's viewport position when the popover was anchored, so a
   // scroll dismisses only when it actually displaced the anchor (#1171).
   const moveAnchorRectRef = useRef<{ top: number; left: number } | null>(null);
-  const [moveTargetColumn, setMoveTargetColumn] = useState<number | null>(null);
+  // The picked stop, by moveStopKey (#3471): a plain column, or one sub-column of a split stage (#1102).
+  const [moveTargetKey, setMoveTargetKey] = useState<string | null>(null);
+  const moveStopList = useMemo(() => moveStops(board.columns), [board.columns]);
+  const ownStop = moveStopList[currentStopIndex(localCard, board.columns, moveStopList)];
+  const ownMoveKey = ownStop ? moveStopKey(board.columns, ownStop) : String(localCard.column);
+  const moveTarget = moveStopList.find((s) => moveStopKey(board.columns, s) === moveTargetKey);
+  const moveTargetColumn = moveTargetKey === null ? null : moveTarget?.columnId ?? localCard.column;
+  // Undefined for a plain column.
+  const moveTargetGates = moveTarget?.gatesPassed;
   const [moveTargetSwimlane, setMoveTargetSwimlane] = useState<number | null>(null);
-  // The chosen sub-column stop of a split stage (#1102); undefined for a plain column.
-  const [moveTargetGates, setMoveTargetGates] = useState<number | undefined>(undefined);
   // #2956: the columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open popover pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -992,8 +998,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // A forced move from the popover (#1772) is ours too: the version bump it
   // causes syncs version and location but must not reset the popover.
   moveSubmittingRef.current = moveSubmitting || moveForcing;
-  const moveTargetRef = useRef({ column: moveTargetColumn, swimlane: moveTargetSwimlane });
-  moveTargetRef.current = { column: moveTargetColumn, swimlane: moveTargetSwimlane };
+  const moveTargetRef = useRef({ column: moveTargetColumn, swimlane: moveTargetSwimlane, key: moveTargetKey });
+  moveTargetRef.current = { column: moveTargetColumn, swimlane: moveTargetSwimlane, key: moveTargetKey };
   // Latest live card and localCard, read by async handlers AFTER their await so
   // an onUpdated payload never reflects the render the click happened in (#1777).
   const liveCardRef = useRef(card);
@@ -1051,6 +1057,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // The location is synced too: it is our own target on success (a no-op next
       // to handleMoveSubmit), and the real location if a remote move or the
       // conflict reload lands before our request settles.
+      // #3471: a target that is still the card's own place (a removed pick was reset to it) follows the card,
+      // or a refusal would leave Move offering to undo the remote move. The key is read from what localCard
+      // will hold: gates_passed is not synced here.
+      if (moveTargetRef.current.key === ownMoveKey) {
+        const at = { ...localCardRef.current, column: card.column };
+        const stop = moveStopList[currentStopIndex(at, board.columns, moveStopList)];
+        setMoveTargetKey(stop ? moveStopKey(board.columns, stop) : String(card.column));
+      }
+      if (moveTargetRef.current.swimlane === localLocationRef.current.swimlane) setMoveTargetSwimlane(card.swimlane);
       setLocalCard((c) => (
         c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
           ? c
@@ -1340,14 +1355,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     return `Card could not be moved — ${reason}.`;
   };
 
-  // The card's own sub-column, when its column is a split stage.
-  const ownSubColumn = (() => {
-    const col = board.columns.find((c) => c.id === localCard.column);
-    return col && isGatedStage(col) ? cardSubColumnIndex(localCard, col) : undefined;
-  })();
   // A change of sub-column alone is a move, never a silent close (frontend/CLAUDE.md § Gated stages and tracks).
-  const moveIsNoop = moveTargetColumn === localCard.column && moveTargetSwimlane === localCard.swimlane
-    && (moveTargetGates === undefined || moveTargetGates === ownSubColumn);
+  const moveIsNoop = moveTargetKey === ownMoveKey && moveTargetSwimlane === localCard.swimlane;
+
+  // A refusal that answers after the target changed (another pick, or the pick was removed, #3471) is about a place
+  // the popover no longer names. Its message still shows (it names that place, and the board's toast leaves the
+  // announcement to this popover), but never its override: that would force the card into a place never refused.
+  const outdatedRefusal = (sent: typeof moveTargetRef.current, err: unknown) =>
+    (sent.key !== moveTargetRef.current.key || sent.swimlane !== moveTargetRef.current.swimlane)
+    && (limitRefusal(err) !== null || entryRefusal(err) !== null);
 
   const handleMoveSubmit = async () => {
     if (!onMoveCard || moveTargetColumn === null || moveTargetSwimlane === null) return;
@@ -1359,6 +1375,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setMoveSubmitting(true);
     setMovePopoverError(null);
     setMoveRefusalFrom(null);
+    const sent = moveTargetRef.current;
     try {
       // position 9999 appends the card to the end of the target cell.
       // useBoard.moveCard never rejects; it reports failure in its result. Only
@@ -1370,6 +1387,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999)
         : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
       if (result && result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) { setMovePopoverError(moveFailureMessage(result.error)); return; }
         setMovePopoverError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
         return;
@@ -1378,6 +1396,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // #2550: focus goes back to the moved card's own Move control, never to the page body.
       closeMovePopover();
     } catch (err) {
+      if (outdatedRefusal(sent, err)) { setMovePopoverError(moveFailureMessage(err)); return; }
       setMovePopoverError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
     } finally {
@@ -1411,6 +1430,31 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setOverrideReasonOpen(false);
   };
 
+  // #3471: the picked column, sub-column or swimlane was removed while the popover is open. Back to the card's own
+  // place, with any refusal for the old pick (and its override) gone, as in CardSummary. Set during render, so no
+  // frame offers a move the person did not pick.
+  const staleMoveTarget = moveTargetKey !== null && moveTargetKey !== ownMoveKey && !moveTarget;
+  const staleMoveSwimlane = moveTargetSwimlane !== null && moveTargetSwimlane !== localCard.swimlane
+    && !board.swimlanes.some((s) => s.id === moveTargetSwimlane);
+  const moveColumnRef = useRef<HTMLButtonElement | null>(null);
+  const [staleMoveResets, setStaleMoveResets] = useState(0);
+  if (showMovePopover && (staleMoveTarget || staleMoveSwimlane)) {
+    setStaleMoveResets((n) => n + 1);
+    if (staleMoveTarget) setMoveTargetKey(ownMoveKey);
+    if (staleMoveSwimlane) setMoveTargetSwimlane(localCard.swimlane);
+    clearMoveFailure();
+  }
+  // That reset can take focus with it: it removes the override link or the reason box, and disables Move (the card
+  // is back on its own place). The Column picker takes focus in the same commit, never <body>; a forced move
+  // disables the picker, so then it takes focus once the answer enables it again.
+  const staleResetsFocused = useRef(0);
+  useLayoutEffect(() => {
+    if (moveForcing || staleResetsFocused.current === staleMoveResets) return;
+    staleResetsFocused.current = staleMoveResets;
+    const active = document.activeElement;
+    if (!active || active === document.body || active === moveSubmitRef.current) moveColumnRef.current?.focus();
+  }, [staleMoveResets, moveForcing]);
+
   // Admin override from the popover (#1772): force the popover's own target,
   // never the toast's shared pendingMove. Success closes the popover silently
   // (the outcome is visible in the breadcrumb) and hands focus to the Move
@@ -1420,6 +1464,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     const columnId = moveTargetColumn;
     const swimlaneId = moveTargetSwimlane;
     const gates = moveTargetGates;
+    const sent = moveTargetRef.current;
     moveForcingRef.current = true;
     setMoveForcing(true);
     try {
@@ -1429,6 +1474,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999)
           : await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates);
       if (result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) { setMovePopoverError(moveFailureMessage(result.error)); return; }
         const refusal = limitRefusal(result.error);
         const entryAgain = entryRefusal(result.error);
         setMovePopoverError(moveFailureMessage(result.error));
@@ -1451,6 +1497,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // Defensive: useBoard.forceMoveCardTo never rejects (it reports failure in
       // its result), but the prop is a plain Promise, so a rejecting caller still
       // gets its cause shown instead of an unhandled rejection.
+      if (outdatedRefusal(sent, err)) { setMovePopoverError(moveFailureMessage(err)); return; }
       setMovePopoverError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
       if (reason === undefined) focusMoveSubmitRef.current = true;
@@ -2095,9 +2142,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const left = Math.max(8, window.innerWidth - (window.innerWidth - rect.right) - popoverWidth);
       setMovePopoverAnchor({ top: rect.bottom + 4, left });
     }
-    setMoveTargetColumn(localCard.column);
+    setMoveTargetKey(ownMoveKey);
     setMoveTargetSwimlane(localCard.swimlane);
-    setMoveTargetGates(ownSubColumn);
     setMovePopoverError(null);
     setMoveRefusalFrom(null);
     setMoveNotice("");
@@ -4365,6 +4411,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-fg-secondary">Column</label>
               <SelectDropdown
+                buttonRef={moveColumnRef}
                 // MoveStops: a plain column once, a split stage once per sub-column (#1102).
                 options={moveChoices(board.columns).map((c) => {
                   // A refused target stays selectable; its reason is the option's description (#2956).
@@ -4380,8 +4427,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 onChange={(v) => {
                   const t = parseMoveChoice(v);
                   if (!t) return;
-                  setMoveTargetColumn(t.columnId);
-                  setMoveTargetGates(t.gatesPassed);
+                  setMoveTargetKey(moveStopKey(board.columns, t));
                   clearMoveFailure();
                 }}
                 disabled={moveForcing}

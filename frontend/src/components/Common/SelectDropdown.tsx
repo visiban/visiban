@@ -284,7 +284,8 @@ export default function SelectDropdown<T extends string>({
   };
 
   const selected = options.find((o) => o.value === value);
-  const label = selected?.label ?? placeholder ?? value;
+  // #3471: a value that matches no option (the picked item was removed) is an internal key, so it is never shown.
+  const label = selected?.label ?? placeholder ?? "Choose an option";
   const activeDescendant = open && activeIndex >= 0 ? `${optionIdPrefix}-${activeIndex}` : undefined;
 
   const triggerPadding = size === "xs" ? "px-2 py-1 text-sm" : "px-2.5 py-1.5 text-sm";

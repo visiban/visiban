@@ -1,6 +1,6 @@
 import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
-import { cardSubColumnIndex, currentStopIndex, moveStops, stageSubColumns } from "../../utils/stages";
+import { cardSubColumnIndex, currentStopIndex, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -42,6 +42,9 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
+import CardParentPath from "./CardParentPath";
+import LockGlyph from "./LockGlyph";
+import { LINKED_CARD_HIDDEN } from "./cardParent";
 import { forecastChipLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { columnRulesById } from "../../utils/columnRulesLine";
 
@@ -168,7 +171,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const moveRules = useMemo(() => columnRulesById(board), [board]);
   const ownStop = currentStopIndex(card, board.columns, stops);
   const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
-    s ? (s.gatesPassed === undefined ? String(s.columnId) : `${s.columnId}:${s.gatesPassed}`) : String(card.column);
+    s ? moveStopKey(board.columns, s) : String(card.column);
   const ownKey = stopKey(stops[ownStop]);
   // #3480: null until the person picks, meaning "the card's own place", so an untouched picker follows a card
   // someone else moves while the form is open instead of sending it back.
@@ -454,6 +457,27 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   useEffect(() => {
     if (!moveOpen) setReasonOpen(false);
   }, [moveOpen]);
+
+  // #3471: the picked column, sub-column or swimlane was removed while the form is open. The picker goes back
+  // to "not picked" (null, never the card's place spelled out: that would be a pick, and would send the card back
+  // if someone else then moves it, #3480), and any refusal (with its override) for the old pick goes too:
+  // nothing may move the card somewhere the person did not pick. Set during render, so no frame shows it stale.
+  const staleTarget = pickedKey !== null && !target;
+  const staleSwimlane = pickedSwimlane !== null && !board.swimlanes.some((s) => s.id === pickedSwimlane);
+  const [staleResets, setStaleResets] = useState(0);
+  if (moveOpen && (staleTarget || staleSwimlane)) {
+    setStaleResets((n) => n + 1);
+    if (staleTarget) setTargetKey(null);
+    if (staleSwimlane) setTargetSwimlane(null);
+    setMoveError(null);
+    setMoveRefusalFrom(null);
+    setReasonOpen(false);
+  }
+  // That reset can remove the focused control (the override link, the reason box): the Column picker takes focus
+  // in the same commit, never <body>. Focus that is still somewhere is left alone.
+  useLayoutEffect(() => {
+    if (staleResets > 0 && (!document.activeElement || document.activeElement === document.body)) moveFirstRef.current?.focus();
+  }, [staleResets]);
 
   // After an await, focus moves only if it is still in the form or was lost: never from where the user went
   // meanwhile (Open card, Escape, a toast).
@@ -744,6 +768,14 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             )}
           </div>
           <dl className="space-y-2 text-sm">
+            {card.parent && (
+              <div className="flex justify-between gap-3" data-testid="card-summary-parent">
+                <dt className="shrink-0 text-fg-secondary">Parent</dt>
+                <dd className={`min-w-0 break-words text-right ${card.parent.hidden ? "text-fg-tertiary" : "text-fg"}`}>
+                  {card.parent.hidden ? <><LockGlyph className="mr-1" />{LINKED_CARD_HIDDEN}</> : <CardParentPath parent={card.parent} />}
+                </dd>
+              </div>
+            )}
             {fields.map(({ definition, value }) => (
               <div key={definition.id} className="flex flex-wrap justify-between gap-x-3">
                 <dt className="min-w-0 break-words text-fg-secondary">{definition.name}</dt>

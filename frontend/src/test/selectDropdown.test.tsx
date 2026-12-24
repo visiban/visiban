@@ -1205,3 +1205,45 @@ describe('SelectDropdown anchored menu host (#3073)', () => {
     expect(screen.getByRole('dialog', { name: 'Host' })).not.toContainElement(screen.getByRole('listbox'))
   })
 })
+
+// #3471: a value whose option was removed is an internal key, never text for a person.
+describe('SelectDropdown with an unmatched value (#3471)', () => {
+  it('shows a neutral fallback, names the trigger with it, and still opens on the first option', async () => {
+    render(<SelectDropdown value="12:1" onChange={() => undefined} options={options} ariaLabel="Column" />)
+    const trigger = screen.getByRole('combobox', { name: 'Choose an option, Column' })
+    expect(trigger).toHaveTextContent('Choose an option')
+    expect(screen.queryByText('12:1')).toBeNull()
+    await userEvent.click(trigger)
+    const first = screen.getByRole('option', { name: 'Option A' })
+    expect(trigger).toHaveAttribute('aria-activedescendant', first.id)
+  })
+
+  it('prefers the placeholder', () => {
+    render(<SelectDropdown value="gone" placeholder="Choose a field" onChange={() => undefined} options={options} />)
+    expect(screen.getByRole('combobox')).toHaveTextContent('Choose a field')
+  })
+})
+
+// #3471: the checkbox picker's label skips a picked value whose option was removed.
+describe('CheckboxDropdown with a removed option (#3471)', () => {
+  const lanes = [{ value: 1, label: 'EMEA' }, { value: 2, label: 'APAC' }, { value: 12, label: 'LATAM' }]
+  const picker = (options: typeof lanes, selected: number[], placeholder?: string) =>
+    <CheckboxDropdown label="Swimlanes" options={options} selected={selected} onChange={() => undefined} placeholder={placeholder} />
+  const trigger = () => screen.getByRole('button')
+
+  it('drops the removed pick from the label, and counts only real options toward All', () => {
+    const { rerender } = render(picker(lanes, [1, 12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes: EMEA, LATAM$/)
+    rerender(picker(lanes.slice(0, 2), [1, 12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes: EMEA$/)
+    rerender(picker(lanes.slice(0, 2), [1, 2, 12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes: All$/)
+    rerender(picker(lanes.slice(0, 2), [12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes$/)
+  })
+
+  it('reads the placeholder when every pick was removed', () => {
+    render(picker(lanes.slice(0, 2), [12], 'Any swimlane'))
+    expect(trigger()).toHaveTextContent(/^Any swimlane$/)
+  })
+})

@@ -90,7 +90,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   // #2211: Unassign drops the lane team's member for this child only.
   const [unassigned, setUnassigned] = useState(false);
   // #2371: "now", or the id of a later parent column the child is planned for.
-  const [needed, setNeeded] = useState("now");
+  const [neededPick, setNeeded] = useState("now");
   const neededId = `${uid}-needed`;
   const neededHelpId = `${uid}-needed-help`;
   const neededHintId = `${uid}-needed-hint`;
@@ -98,7 +98,9 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   const [dueDate, setDueDate] = useState("");
   const dueId = `${uid}-due`;
   const dueHelpId = `${uid}-due-help`;
-  const neededColumn = needed !== "now" ? laterColumns?.find((c) => String(c.id) === needed) ?? null : null;
+  const neededColumn = laterColumns?.find((c) => String(c.id) === neededPick) ?? null;
+  // #3471: a picked column that has since been removed counts as not picked.
+  const needed = neededColumn ? neededPick : "now";
   // The worked example names the chosen column and the later column before it, the canvas's
   // "Book Proposal workshop" at Qualify / "Proposal workshop" at Proposal. With no later column
   // before it (the first one is chosen) only the rule shows.

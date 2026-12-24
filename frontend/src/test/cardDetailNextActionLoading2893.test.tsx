@@ -1,10 +1,10 @@
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull } from '../types'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
-import { getCardChildren, getChecklist, getCardComments, getCardAttachments } from '../api/cards'
+import { getCardChildren, getChecklist, getCardComments, getCardAttachments, updateCard } from '../api/cards'
 
 // #2893: the Next action panel must not read "Not set" while the card's children
 // are still loading. cardDetail.test.tsx stubs the panel, so this file renders
@@ -102,5 +102,30 @@ describe('Next action panel while children load (#2893)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Not set')).toBeInTheDocument()
     expect(children.mock.calls.length).toBeGreaterThan(calls)
+  })
+})
+
+// #3472 and #3478: both fields save on close and page hide, each in its own request and only once.
+describe('Next action and title flush together (#3472, #3478)', () => {
+  it.each(['closing the card', 'hiding the page, then closing'])('%s saves each once', async (how) => {
+    ;(getCardChildren as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0, visible: true, offset: 0, limit: 50, results: [] })
+    const save = updateCard as ReturnType<typeof vi.fn>
+    // Cumulative, as the server is: the later answer carries the earlier save.
+    let stored = card
+    save.mockImplementation((_b: number, _c: number, patch: Partial<Card>) => {
+      stored = { ...stored, version: stored.version + 1, ...patch }
+      return Promise.resolve(stored)
+    })
+    const { unmount } = render(<CardDetail card={card} board={board} onClose={vi.fn()} onDeleted={vi.fn()} onUpdated={vi.fn()} onArchived={vi.fn()} />)
+    await screen.findByText('Not set')
+    fireEvent.change(screen.getByLabelText('Card title'), { target: { value: 'Typed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add next action' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Next action' }), { target: { value: 'Call Ann' } })
+    if (how !== 'closing the card') await act(async () => { window.dispatchEvent(new Event('pagehide')) })
+    unmount()
+    await act(async () => {})
+    const sent = save.mock.calls.map((c) => c[2])
+    expect(sent).toHaveLength(2)
+    expect(sent).toEqual(expect.arrayContaining([{ title: 'Typed' }, { next_action: 'Call Ann' }]))
   })
 })
