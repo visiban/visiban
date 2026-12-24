@@ -9,7 +9,7 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
     them — each needed a hand-written host cron line. 1.2 ships an opt-in
     scheduler for Docker Compose and native CronJobs for Kubernetes.
 
-**The big picture:** Visiban has five maintenance commands that must run on a schedule. If nothing schedules them:
+**The big picture:** Visiban has eight maintenance commands to run on a schedule. If nothing schedules them:
 
 - users who turn on **Due date approaching** or **Card has gone stale** in
   their notification preferences never receive those notifications, in the bell
@@ -30,7 +30,7 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 
 **Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on:
 
-- The two notification scans run, and they only act for users who switched the matching preference on.
+- The three notification scans run. The due-date and stale-card scans only act for users who switched the matching preference on.
 - On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned.
 - `prune_notifications` and `prune_board_preview_logs` delete data and stay off until you enable them.
 - The Helm chart is unchanged: the prune CronJobs stay `enabled: false` until you enable them, so on Helm turn on `scheduledJobs.pruneBoardEvents.enabled` yourself.
@@ -43,7 +43,7 @@ To erase a card's payloads sooner, use [`purge_card_history`](card-history-reten
 
 If the mail relay is still busy after that, the command prints a warning to stderr and the unsent mail may be lost. The scheduler does the same when it is stopped.
 
-**Watch out:** all five commands are idempotent, so running one twice in a day does no harm. **Running two copies at the same moment is different.**
+**Watch out:** running a command twice in a day does no harm, with one exception: `notify_needs_reassignment` emails its digest again on every run. Add `--no-email` to update only the bell notices. **Running two copies at the same moment is different.**
 
 If you already run any of these from host cron, remove that cron line before you enable the shipped scheduler. Two notification scans that start in the same minute can both pass the "already notified" check and notify the same user twice.
 

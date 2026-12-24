@@ -27,7 +27,7 @@ Copy `.env.example` and fill in the values below. For Docker Compose, the copy i
 - **`ALLOWED_HOSTS`:** defaults to `localhost,127.0.0.1`. It **must** include your LAN IP or hostname if you access Visiban from another machine or a non-localhost address.
 - **`CORS_ALLOWED_ORIGINS`:** must match the exact origin your browser uses (scheme, host and port). Defaults to `http://localhost:5173`. It also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately.
 - **`SILENCED_SYSTEM_CHECKS`:** for warnings you have reviewed and accepted (for example `accounts.W001,accounts.W002`, the IDs named in `manage.py check` hints). Empty by default, so nothing is silenced. Helm: `backend.settings.silencedSystemChecks` (with `--set`, escape commas as `\,` or use a values file).
-- **`VITE_API_URL`:** a frontend variable. Set it as in [Frontend local override](#frontend-local-override). Leave it empty for Docker builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`.
+- **`VITE_API_URL`:** a frontend variable. Set it as in [Frontend local override](#frontend-local-override). Leave it empty for production image builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`.
 - **Valkey** has no authentication in development, so no variable is needed.
 
 ## Frontend local override
@@ -41,4 +41,4 @@ VITE_API_URL=http://localhost:8000
 This file is gitignored and excluded from Docker builds via `frontend/.dockerignore`.
 
 !!! warning "Never bake a localhost API address into an image"
-    Never set `VITE_API_URL` to a `localhost` value in a Docker image. It is baked into the JS bundle and breaks WebSocket connections for any client accessing from a non-localhost address. The correct value for all Docker builds (dev compose, prod compose, Helm) is an empty string, which makes the frontend resolve the API relative to `window.location.origin`.
+    Never set `VITE_API_URL` to a `localhost` value in a Docker image. It is baked into the JS bundle and breaks WebSocket connections for any client accessing from a non-localhost address. The correct value for production image builds (prod compose, Helm) is an empty string, which makes the frontend resolve the API relative to `window.location.origin`.

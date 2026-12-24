@@ -287,12 +287,19 @@ ssh -L 8080:127.0.0.1:443 user@yourserver
 
 Then visit `https://localhost:8080/admin/` in your browser.
 
+!!! warning "On Docker Compose the tunnel normally ends in a 403"
+    nginx runs in a container, so it sees a connection made to the host's loopback address as coming from the Docker network's gateway (for example `172.18.0.1`), which the `/admin/` allowlist doesn't include. To check, look for `access forbidden by rule, client: <address>` in `docker compose -f docker-compose.prod.yml logs nginx`.
+
+    Django also checks the hostname: `https://localhost:8080` sends `localhost`, which it rejects with a `400` unless `ALLOWED_HOSTS` lists it, and a production install usually doesn't.
+
+    We tested the last hop of the tunnel, a request from the Docker host's own loopback to the bundled 1.3 nginx, on Docker Desktop's Linux VM: it got the `403`. A full SSH tunnel to a standalone Linux Docker host has not been tested. Allow a VPN or bastion address instead, as described under [Docker Compose](#docker-compose) below. Don't allow the gateway address without first checking that outside visitors show up in the nginx log with their own addresses.
+
 ### Docker Compose
 
 The bundled `nginx/app.conf.template` hardcodes `allow 127.0.0.1; allow ::1;
 deny all;` on the `/admin/` block and reads no environment variable. To allow a
 non-loopback IP (e.g. an internal bastion host) on Compose, edit that template to add an
-`allow` line for it, **and** set `DJANGO_ADMIN_ALLOWED_IPS` in `.env` so the middleware
+`allow` line for it (with `TLS_MODE=none`, edit `nginx/app-http.conf.template` instead), **and** set `DJANGO_ADMIN_ALLOWED_IPS` in `.env` so the middleware
 agrees:
 
 ```bash
@@ -310,7 +317,14 @@ DJANGO_ADMIN_ALLOWED_IPS=10.0.1.20,10.0.1.21
     DJANGO_ADMIN_ALLOWED_IPS=127.0.0.1,::1,10.0.1.20,10.0.1.21
     ```
 
-Restart the backend after changing this variable.
+Then re-render the nginx config and recreate nginx:
+
+```bash
+./init-prod.sh
+docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+```
+
+`init-prod.sh` also runs `up -d`, which recreates the backend with the new `.env` value. A `restart` doesn't re-read `.env`.
 
 ### Helm
 

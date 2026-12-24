@@ -193,8 +193,11 @@ server {
     }
 
     # Django admin — restricted to loopback only at the Nginx layer.
-    # To access admin, SSH-tunnel to the server:
-    #   ssh -L 8080:127.0.0.1:80 user@yourserver  then visit http://localhost:8080/admin/
+    # Loopback here is this container's own. A connection to the host's published
+    # port, an SSH tunnel's included, normally arrives from the Docker network's
+    # gateway and gets a 403. To open /admin/, add an `allow` line for a VPN or
+    # bastion address: see "Admin interface access" in
+    # docs/administration/secret-rotation.md.
     location /admin/ {
         allow 127.0.0.1;
         allow ::1;

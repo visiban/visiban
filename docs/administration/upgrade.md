@@ -1,11 +1,13 @@
-# Upgrade Visiban without downtime
+# Upgrade Visiban
+
+<a id="upgrade-visiban-without-downtime"></a>
 
 !!! note "Available from 1.0"
     Covers upgrades from Visiban 1.0 onward. Migrating from a pre-1.0 release? Follow the [1.0 release notes](upgrade/1.0.md) first.
 
-Back up the database, point `APP_VERSION` at the new release, run `migrate`, and restart. That is the [standard path](#standard-upgrade-steps) for a self-hosted Visiban instance, with zero downtime.
+Back up the database, check out the new release, point `APP_VERSION` at it, run `migrate`, and restart. That is the [standard path](#standard-upgrade-steps) for a single-server Docker Compose install. Expect a short interruption: Compose stops the old backend container before it starts the new one.
 
-**Why it matters:** [additive-only migrations](../development/database-migrations.md#zero-downtime-migration-rules) keep the old code safe against the new schema, so you can migrate while the instance is live. Release notes list the changes that need an operator action.
+**Why it matters:** [additive-only migrations](../development/database-migrations.md#zero-downtime-migration-rules) keep the old code safe against the new schema, so you can migrate while the instance is live and keep the interruption to the restart. Release notes list the changes that need an operator action.
 
 **Go deeper:**
 
@@ -19,10 +21,10 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 | Upgrading from | Upgrading to | Standard upgrade? | Read first |
 |---|---|---|---|
 | Any pre-1.0 beta or RC | 1.0.x | **No — maintenance window required** | [Upgrading to 1.0.0](upgrade/1.0.md) |
-| 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Nothing extra |
-| 1.0.x | 1.1.x (minor) | Yes — zero-downtime | [Upgrading to 1.1.x](upgrade/1.1.md), for any migration-window exceptions |
-| 1.1.x | 1.2.x (minor) | Yes — zero-downtime | [Upgrading to 1.2.x](upgrade/1.2.md) |
-| 1.2.x | 1.3.x (minor) | Yes — zero-downtime, except Helm with the Bitnami PostgreSQL subchart | [Upgrading to 1.3.x](upgrade/1.3.md) |
+| 1.0.x | 1.0.x (patch) | Yes | Nothing extra |
+| 1.0.x | 1.1.x (minor) | Yes | [Upgrading to 1.1.x](upgrade/1.1.md), for any migration-window exceptions |
+| 1.1.x | 1.2.x (minor) | Yes | [Upgrading to 1.2.x](upgrade/1.2.md) |
+| 1.2.x | 1.3.x (minor) | Yes, except Helm with the Bitnami PostgreSQL subchart | [Upgrading to 1.3.x](upgrade/1.3.md) |
 
 **Yes, but:**
 
@@ -56,10 +58,10 @@ Visiban supports **PostgreSQL 15, 16, 17 and 18**. The Compose file and the Helm
 These steps apply to a single-server Docker Compose deployment.
 
 !!! tip "Optional: freeze writes for the duration"
-    These steps are safe to run with the instance live — that's the whole point of the
-    [zero-downtime migration rules](../development/database-migrations.md#zero-downtime-migration-rules). If you'd still rather nobody move a card while you
+    You can run these steps with the instance live: the
+    [zero-downtime migration rules](../development/database-migrations.md#zero-downtime-migration-rules) keep the old code working while you migrate, and only the restart in step 4 interrupts users. If you'd still rather nobody move a card while you
     migrate, turn on [maintenance mode](maintenance-mode.md) before step 1 and off again after
-    step 5. It rejects non-admin writes with `503` while leaving reads, and your own admin
+    step 6. It rejects non-admin writes with `503` while leaving reads, and your own admin
     access, working throughout.
 
 ### 1. Back up the database
@@ -73,16 +75,33 @@ docker compose -f docker-compose.prod.yml exec -T db \
 
 **Tip:** store the backup outside the container. A local file on the host is sufficient for most deployments; offsite storage is recommended for production.
 
-**Yes, but:** `scripts/backup.sh` *(1.3+)* takes the same dump plus the media archive, and fails loudly on an empty or truncated dump. See [Back up and restore](backup-and-restore.md). On Kubernetes, trigger the backup CronJob by hand before upgrading: `kubectl create job --from=cronjob/<release>-backup pre-upgrade-backup`.
+**Yes, but:** `scripts/backup.sh` *(1.3+)* takes the same dump plus the media archive, and fails loudly on an empty or truncated dump. See [Back up and restore](backup-and-restore.md). On Kubernetes, trigger the backup CronJob by hand before upgrading: `kubectl create job --from=cronjob/<fullname>-backup pre-upgrade-backup` (`<fullname>` is defined under [Restoring from backup](#restoring-from-backup)).
 
-### 2. Point `APP_VERSION` at the new release and pull it
+<a id="2-point-app_version-at-the-new-release-and-pull-it"></a>
 
-The production stack runs the released images named by `APP_VERSION` in `.env` and builds nothing locally. Changing that line selects the new version. Without it, `pull` fetches the version you already run.
+### 2. Check out the new release and pull its images
+
+<a id="check-the-project-name"></a>
+
+!!! warning "Coming from 1.0 or 1.1? Check the project name first"
+    Since 1.2 the compose file names its project `visiban`. In 1.0 and 1.1 the name came from the directory of your clone. If that directory isn't called `visiban`, the new release starts with a **new, empty database volume** next to your old one.
+
+    Before the checkout, run `docker compose ls -a` and find the row whose `CONFIG FILES` is this clone's `docker-compose.prod.yml`. If its `NAME` isn't `visiban`, add that name to `.env` and keep it there:
+
+    ```bash
+    COMPOSE_PROJECT_NAME=<NAME from docker compose ls>
+    ```
+
+The production stack takes its images from `APP_VERSION` in `.env`, but `docker-compose.prod.yml`, the nginx templates and the scripts come from your clone. Move both to the same release tag:
 
 ```bash
-# In .env: APP_VERSION=vX.Y.Z   (the release you are upgrading to)
+git fetch --tags origin
+git checkout vX.Y.Z                     # the release you are upgrading to
+# In .env: APP_VERSION=vX.Y.Z           (the same tag)
 docker compose -f docker-compose.prod.yml pull
 ```
+
+**Watch out:** check out the tag, not `main`. `main` can hold compose and nginx changes that the released images don't support yet. If `git checkout` refuses because you edited a tracked file (an nginx template or the compose file), run `git stash`, check out again, then `git stash pop`. If the pop reports a conflict, resolve the conflict markers in the named files before you continue. Your `.env`, `certbot/` directory and other untracked files stay where they are.
 
 ### 3. Run migrations
 
@@ -103,9 +122,25 @@ docker compose -f docker-compose.prod.yml up -d
 This recreates every service whose image changed with `APP_VERSION` — `backend-init` (which
 re-checks migrations), `backend`, `frontend-build` (which copies the new SPA into place) and, if
 enabled, `scheduler`. **Watch out:** recreating only `backend` leaves the old frontend and
-scheduler running against the new API. Nginx and the database are unaffected.
+scheduler running against the new API. The database is not recreated. Users lose the API while the
+backend is replaced.
 
-### 5. Verify
+### 5. Re-render the nginx config
+
+nginx runs `nginx/active.conf.template`, a copy that only `./init-prod.sh` writes. Checking out a
+new release and running `up -d` doesn't change it. When the page for a release you crossed says so
+(1.2 and 1.3 both do), re-render it and recreate nginx:
+
+```bash
+./init-prod.sh
+docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+```
+
+`init-prod.sh` keeps an existing certificate.
+
+<a id="5-verify"></a>
+
+### 6. Verify
 
 ```bash
 docker compose -f docker-compose.prod.yml logs backend --tail 40
@@ -131,7 +166,7 @@ A request for an `/assets/*` file that does not
 exist returns a real `404`, not the SPA's `index.html`. Deploys therefore stop leaving returning
 visitors on a stale entry page. Helm picks this up on `helm upgrade`; Docker Compose installs must
 first re-render the nginx config (see
-[Upgrading to 1.2.x](upgrade/1.2.md)).
+[step 5](#5-re-render-the-nginx-config)).
 
 If you put your own reverse proxy or CDN in front of Visiban:
 
@@ -183,7 +218,19 @@ docker compose -f docker-compose.prod.yml run --rm backend \
   python manage.py migrate boards 0042_some_migration_name
 ```
 
-After rolling back, restart the backend container with the previous image version.
+After rolling back the migrations, return to the previous release:
+
+```bash
+git checkout vX.Y.Z                     # the release you are going back to
+# In .env: APP_VERSION=vX.Y.Z           (the same tag)
+docker compose -f docker-compose.prod.yml pull
+./init-prod.sh                          # re-renders the nginx config and starts the stack
+docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+```
+
+**Why re-render:** `nginx/active.conf.template` still holds the newer release's config, and `git checkout` doesn't touch it. The older compose file can't fill in settings that the newer config added. Going back from 1.3 to 1.2 without `./init-prod.sh`, nginx keeps restarting with `unknown "analytics_upstream" variable`. The script keeps an existing certificate.
+
+A plain `restart` isn't enough: it keeps the new image. If you run the scheduler or the webhook dispatcher with `--profile` instead of `COMPOSE_PROFILES`, start them again with the same flag. If `git checkout` refuses because you edited a tracked file, stash the edit as in [step 2](#2-check-out-the-new-release-and-pull-its-images).
 
 !!! warning
     If the migration sequence includes any irreversible operation (a destructive `RunPython`, a column drop, or a `NOT NULL` constraint on existing data), Django will raise `django.db.migrations.exceptions.IrreversibleError` and abort. In that case the only recovery path is to restore the database from the backup taken before the upgrade.
@@ -215,12 +262,16 @@ docker compose -f docker-compose.prod.yml exec db \
 docker compose -f docker-compose.prod.yml exec -T db \
   psql -U visiban -d visiban -v ON_ERROR_STOP=1 < visiban-backup-<timestamp>.sql
 
-# 4. In .env set APP_VERSION back to the version the backup was taken on, then
+# 4. Check out the release the backup was taken on, and in .env set APP_VERSION to the same tag
+git checkout vX.Y.Z
+
+# 5. Pull, then re-render the nginx config from that release's template (this also starts the stack)
 docker compose -f docker-compose.prod.yml pull
+./init-prod.sh
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-`up -d` restarts the opt-in services only if `COMPOSE_PROFILES` in `.env` lists their profiles. If you start the scheduler or the webhook dispatcher with `--profile`, add `--profile scheduler` or `--profile webhooks` to step 4 for each one you run.
+`up -d` restarts the opt-in services only if `COMPOSE_PROFILES` in `.env` lists their profiles. If you start the scheduler or the webhook dispatcher with `--profile`, add `--profile scheduler` or `--profile webhooks` to the last command for each one you run.
 
 Use `-T` on the `psql` step so Compose does not allocate a TTY, which would break the `<` redirect.
 

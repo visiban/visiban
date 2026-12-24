@@ -36,13 +36,19 @@ docker compose up --build
 
 **Next:** On first boot the backend creates a one-time admin password. See [First boot](first-boot.md) to retrieve it.
 
-!!! warning "Accessing it from anything but localhost? Change two variables first"
+!!! warning "Accessing it from anything but localhost? Change four variables first"
     The `.env.example` defaults only work on `localhost`. If you reach Visiban from a LAN IP, a hostname, or any address other than `127.0.0.1`, set these before starting the stack. Otherwise API calls may fail and WebSocket connections stay stuck on **Reconnecting** (**Offline** on a board).
 
     ```bash
-    ALLOWED_HOSTS=192.168.1.100          # or your LAN hostname
+    ALLOWED_HOSTS=192.168.1.100          # your server's LAN address
     CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must match the exact origin the browser uses
+    VITE_API_URL=http://192.168.1.100:8000           # where the browser calls the API
+    FRONTEND_URL=http://192.168.1.100:5173           # where sign-in redirects back to
     ```
+
+    Use the IP address in these URLs. The Vite dev server refuses other hostnames unless `server.allowedHosts` in `frontend/vite.config.ts` lists them.
+
+    Without `VITE_API_URL`, the browser on the other machine calls `http://localhost:8000`, which is that machine, not your server.
 
     Behind nginx in production, the frontend and backend share one origin. There, `CORS_ALLOWED_ORIGINS` must match the origin nginx serves (for example `http://192.168.1.100:8080`), not the Vite dev server port.
 

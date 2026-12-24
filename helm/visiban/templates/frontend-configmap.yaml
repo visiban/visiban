@@ -223,7 +223,9 @@ data:
         # access from additional CIDRs/IPs via backend.settings.adminAllowedIPs.
         # Defense-in-depth: the same allowlist is enforced by Django middleware.
         # Without an allowlist, access via:
-        #   kubectl port-forward svc/<release>-visiban-backend 8000:8000
+        #   kubectl port-forward svc/<fullname>-backend 8000:8000
+        # (<fullname>: the release name if it contains "visiban", else
+        #  <release>-visiban)
         # (send a real Host header; a `localhost` allowedHosts entry also needs
         #  backend.settings.allowUnsafeHosts=true, #1360)
         location /admin/ {

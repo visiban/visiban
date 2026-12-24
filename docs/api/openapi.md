@@ -57,7 +57,7 @@ https://<ingress-host>/api/schema/
 To access the schema directly from a backend pod for debugging:
 
 ```bash
-kubectl port-forward svc/<release-name>-backend 8000:8000
+kubectl port-forward svc/<fullname>-backend 8000:8000   # <fullname>: visiban for release visiban, my-release-visiban for my-release
 # then: http://localhost:8000/api/schema/swagger-ui/
 # (send the real Host header, or put `localhost` in backend.settings.allowedHosts
 #  together with backend.settings.allowUnsafeHosts=true)
