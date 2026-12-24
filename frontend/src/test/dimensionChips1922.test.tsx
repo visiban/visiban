@@ -70,7 +70,7 @@ describe("DimensionChips (#1922)", () => {
     const icon = item.querySelector("svg");
     expect(icon).not.toBeNull();
     expect(icon?.getAttribute("aria-hidden")).toBe("true");
-    expect(item).toHaveAttribute("title", "Open checks past their target date: Security, Budget");
+    expect(item).toHaveAttribute("title", "Open past the target date: Security, Budget");
   });
   it("renders nothing with no pinned dimension and no attention", () => {
     const { container } = render(<DimensionChips dimensions={[]} attention={[]} />);

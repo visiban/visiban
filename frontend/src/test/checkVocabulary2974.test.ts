@@ -16,6 +16,13 @@ const OLD = [
   "track states", "dimension plan",
 ];
 
+/** On the card the group is "To finish": "Checks" beside the card's checklist is read as the checklist. */
+const OLD_ON_CARD = [
+  "Checks in this column", "`Checks in $", "Pinned checks", "Open checks past", "Checks section", "under Checks",
+  "Jump to Checks", "Checks: $", "Checks: </", "Checks unavailable", "Loading checks", "Checks didn't", "checks show as chips",
+  "this check not applicable",
+];
+
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name);
@@ -28,7 +35,7 @@ const stripComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").re
 describe("check vocabulary (#2974)", () => {
   const files = sources(SRC).map((f) => ({ file: relative(SRC, f), code: stripComments(readFileSync(f, "utf8")) }));
 
-  it.each(OLD)("no source string says %j", (phrase) => {
+  it.each([...OLD, ...OLD_ON_CARD])("no source string says %j", (phrase) => {
     expect(files.filter((f) => f.code.includes(phrase)).map((f) => f.file)).toEqual([]);
   });
 });

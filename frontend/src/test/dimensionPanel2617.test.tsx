@@ -103,13 +103,13 @@ describe("dimensionPanel derivations (#2617)", () => {
   });
 
   it("readiness fact covers every case of the table", () => {
-    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 })).toMatchObject({ text: "Checks: 2 of 4 done · 1 needs attention", tone: "warning" });
-    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 0 })).toMatchObject({ text: "Checks: 2 of 4 done", tone: "neutral" });
+    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 })).toMatchObject({ text: "To finish: 2 of 4 done · 1 needs attention", tone: "warning" });
+    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 0 })).toMatchObject({ text: "To finish: 2 of 4 done", tone: "neutral" });
     expect(panel.readinessFact({ done: 4, total: 4, notApplicable: 0, attention: 0 }).tone).toBe("success");
-    expect(panel.readinessFact({ done: 0, total: 0, notApplicable: 2, attention: 0 })).toMatchObject({ text: "Checks: not applicable", tone: "quiet" });
-    expect(panel.readinessFact(null, "loading")).toMatchObject({ text: "Checks", tone: "neutral" });
-    expect(panel.readinessFact(null, "error").text).toBe("Checks unavailable");
-    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 }).label).toBe("Checks: 2 of 4 done, 1 needs attention. Jump to Checks");
+    expect(panel.readinessFact({ done: 0, total: 0, notApplicable: 2, attention: 0 })).toMatchObject({ text: "To finish: none applicable", tone: "quiet" });
+    expect(panel.readinessFact(null, "loading")).toMatchObject({ text: "To finish", tone: "neutral" });
+    expect(panel.readinessFact(null, "error").text).toBe("To finish: unavailable");
+    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 }).label).toBe("To finish: 2 of 4 done, 1 needs attention. Jump to this section");
   });
 
   it("splits value history from plan edits", () => {
@@ -127,8 +127,8 @@ describe("readiness key fact (#2617)", () => {
   const input = (card: Card, b: BoardFull = board) => ({ card, board: b, userTimezone: "UTC", userDateFormat: "MM/DD/YYYY", now: new Date("2026-11-25T12:00:00Z") });
   it("is a warning fact with icon and words when something needs attention, and links to the section", () => {
     const f = buildKeyFacts(input(makeCard({ 2: "Approved" }, [plan(1, { target_date: "2026-11-20" })]))).find((x) => x.key === "readiness")!;
-    expect(f).toMatchObject({ target: "dimensions", tone: "warning", icon: "warning", text: "Checks: 1 of 4 done · 1 needs attention" });
-    expect(f.staticLabel).toBe("Checks: 1 of 4 done, 1 needs attention");
+    expect(f).toMatchObject({ target: "dimensions", tone: "warning", icon: "warning", text: "To finish: 1 of 4 done · 1 needs attention" });
+    expect(f.staticLabel).toBe("To finish: 1 of 4 done, 1 needs attention");
   });
   it("is success with a check when all are done, and absent on a board without dimensions", () => {
     const all = buildKeyFacts(input(makeCard({ 1: "Approved", 2: "Approved", 3: "Approved", 4: "Approved" }))).find((x) => x.key === "readiness")!;
@@ -158,7 +158,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Not set, Value of Legal review" })).toBeInTheDocument();
     expect(screen.getAllByText("Not set").length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByText("Loading checks")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Loading history")).not.toBeInTheDocument());
   });
 
   it("starts done blocks collapsed with a three-part summary and expands on click", () => {
@@ -293,14 +293,14 @@ describe("CardDimensionsSection (#2617)", () => {
   it("shows a loading status then, on error, a Retry that refetches", async () => {
     getActivities.mockRejectedValueOnce(new Error("x"));
     renderSection(makeCard({}));
-    expect(screen.getByText("Loading checks")).toBeInTheDocument();
-    expect(await screen.findByText("Checks didn't load.")).toBeInTheDocument();
+    expect(screen.getByText("Loading history")).toBeInTheDocument();
+    expect(await screen.findByText("History didn't load.")).toBeInTheDocument();
     screen.getByRole("button", { name: "Retry" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     // The Retry line unmounts while the read runs: focus is on the section heading, not <body>.
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Checks" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
     await waitFor(() => expect(getActivities).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText("Checks didn't load.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("History didn't load.")).not.toBeInTheDocument());
   });
 
   it("moves focus off the history Retry when a reconnect re-reads", async () => {
@@ -308,8 +308,8 @@ describe("CardDimensionsSection (#2617)", () => {
     renderSection(makeCard({}));
     (await screen.findByRole("button", { name: "Retry" })).focus();
     reactAct(() => { window.dispatchEvent(new Event("online")); });
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Checks" }));
-    await waitFor(() => expect(screen.queryByText("Checks didn't load.")).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
+    await waitFor(() => expect(screen.queryByText("History didn't load.")).not.toBeInTheDocument());
   });
 
   it("shows the lane override note and the 'Not applicable in <lane>' chip", () => {
@@ -318,7 +318,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByTestId("dimension-chip-1")).toHaveTextContent("Not applicable in APAC");
     expect(screen.getByTestId("dimension-block-1")).not.toHaveAttribute("data-needs-attention");
     fireEvent.click(screen.getByRole("button", { name: "Legal review" }));
-    expect(screen.getByText(/The APAC swimlane marks this check not applicable, so its value can't be changed here\. This card's own value, Pending, is kept/)).toBeInTheDocument();
+    expect(screen.getByText(/The APAC swimlane marks this not applicable, so its value can't be changed here\. This card's own value, Pending, is kept/)).toBeInTheDocument();
   });
 
   it("folds done and not applicable blocks behind one button at 12 dimensions", () => {
@@ -379,7 +379,7 @@ describe("hover peek Dimensions row (#2617)", () => {
 
   it("peekDimensions is null without dimensions and 'not applicable' when all are", () => {
     expect(panel.peekDimensions(makeCard({}), [], undefined, "2026-11-25")).toBeNull();
-    expect(panel.peekDimensions(makeCard({}), defs, [1, 2, 3, 4], "2026-11-25")?.summary).toBe("not applicable");
+    expect(panel.peekDimensions(makeCard({}), defs, [1, 2, 3, 4], "2026-11-25")?.summary).toBe("none applicable");
   });
 });
 
@@ -416,7 +416,7 @@ describe("a refused plan save (#3089)", () => {
   });
 });
 
-describe("Not set in the Checks section (#2974)", () => {
+describe('Not set in the "To finish" section (#2974)', () => {
   it("marks a check with no value and no swimlane rule, and keeps it open", () => {
     const defs = [
       { id: 1, name: "Legal", is_dimension: true, position: 0, choice_resolutions: {} },

@@ -102,7 +102,7 @@ test.describe('check value (#3491)', () => {
     await expect(block.getByRole('combobox')).toHaveCount(0)
   })
 
-  test('sheet: the picker in the Checks section saves and stays in place', async ({ page }) => {
+  test('sheet: the picker in the To finish section saves and stays in place', async ({ page }) => {
     const { sent } = await open(page)
     await page.getByText(CARD.title).first().click()
     const block = page.getByTestId('dimension-block-9')
