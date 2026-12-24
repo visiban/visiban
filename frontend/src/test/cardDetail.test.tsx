@@ -7020,7 +7020,7 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(onForceMoveCard).not.toHaveBeenCalled()
   })
 
-  it.each(['move', 'forced move'])('drops a refused %s that answers after its target was removed', async (which) => {
+  it.each(['move', 'forced move'])('a refused %s that answers after its target was removed is told, with no override', async (which) => {
     const error = Object.assign(new Error('conflict'), {
       isAxiosError: true, response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
     })
@@ -7039,6 +7039,8 @@ describe('CardDetail stale Move pick (#3471)', () => {
     swap({ current_user_role: 'admin', columns: [columns[0], columns[2]] })
     await act(async () => { answer({ ok: false, error }) })
     expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
-    expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()
+    expect(within(popover).getByRole('alert')).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
+    expect(column).toHaveTextContent('To Do')
+    expect(column).toHaveFocus()
   })
 })

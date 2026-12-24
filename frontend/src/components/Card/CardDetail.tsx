@@ -1350,7 +1350,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const moveIsNoop = moveTargetKey === ownMoveKey && moveTargetSwimlane === localCard.swimlane;
 
   // A refusal that answers after the target changed (another pick, or the pick was removed, #3471) is about a place
-  // the popover no longer names: shown, its override would force the card into a place that was never refused.
+  // the popover no longer names. Its message still shows (it names that place, and the board's toast leaves the
+  // announcement to this popover), but never its override: that would force the card into a place never refused.
   const outdatedRefusal = (sent: typeof moveTargetRef.current, err: unknown) =>
     (sent.key !== moveTargetRef.current.key || sent.swimlane !== moveTargetRef.current.swimlane)
     && (limitRefusal(err) !== null || entryRefusal(err) !== null);
@@ -1377,7 +1378,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999)
         : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
       if (result && result.ok === false) {
-        if (outdatedRefusal(sent, result.error)) return;
+        if (outdatedRefusal(sent, result.error)) { setMovePopoverError(moveFailureMessage(result.error)); return; }
         setMovePopoverError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
         return;
@@ -1386,7 +1387,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // #2550: focus goes back to the moved card's own Move control, never to the page body.
       closeMovePopover();
     } catch (err) {
-      if (outdatedRefusal(sent, err)) return;
+      if (outdatedRefusal(sent, err)) { setMovePopoverError(moveFailureMessage(err)); return; }
       setMovePopoverError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
     } finally {
@@ -1435,11 +1436,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     clearMoveFailure();
   }
   // That reset can take focus with it: it removes the override link or the reason box, and disables Move (the card
-  // is back on its own place). The Column picker takes focus in the same commit, never <body>.
+  // is back on its own place). The Column picker takes focus in the same commit, never <body>; a forced move
+  // disables the picker, so then it takes focus once the answer enables it again.
+  const staleResetsFocused = useRef(0);
   useLayoutEffect(() => {
+    if (moveForcing || staleResetsFocused.current === staleMoveResets) return;
+    staleResetsFocused.current = staleMoveResets;
     const active = document.activeElement;
-    if (staleMoveResets > 0 && (!active || active === document.body || active === moveSubmitRef.current)) moveColumnRef.current?.focus();
-  }, [staleMoveResets]);
+    if (!active || active === document.body || active === moveSubmitRef.current) moveColumnRef.current?.focus();
+  }, [staleMoveResets, moveForcing]);
 
   // Admin override from the popover (#1772): force the popover's own target,
   // never the toast's shared pendingMove. Success closes the popover silently
@@ -1460,7 +1465,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999)
           : await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates);
       if (result.ok === false) {
-        if (outdatedRefusal(sent, result.error)) return;
+        if (outdatedRefusal(sent, result.error)) { setMovePopoverError(moveFailureMessage(result.error)); return; }
         const refusal = limitRefusal(result.error);
         const entryAgain = entryRefusal(result.error);
         setMovePopoverError(moveFailureMessage(result.error));
@@ -1483,7 +1488,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // Defensive: useBoard.forceMoveCardTo never rejects (it reports failure in
       // its result), but the prop is a plain Promise, so a rejecting caller still
       // gets its cause shown instead of an unhandled rejection.
-      if (outdatedRefusal(sent, err)) return;
+      if (outdatedRefusal(sent, err)) { setMovePopoverError(moveFailureMessage(err)); return; }
       setMovePopoverError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
       if (reason === undefined) focusMoveSubmitRef.current = true;
