@@ -83,6 +83,16 @@ Log in to get your API token. The token is permanent until you log out or it is 
 
 Store the `key` value — this is your API token.
 
+The request body:
+
+| Field | Required | Description |
+|---|---|---|
+| `username` | One of `username` or `email` | Username or email address. |
+| `email` | One of `username` or `email` | Email address. |
+| `password` | Yes | Account password. |
+
+No role or existing credential is needed. A body with no `password` returns `400` with `{"password": ["This field is required."]}`.
+
 **Errors**
 
 | Status | Cause |
@@ -103,6 +113,39 @@ Store the `key` value — this is your API token.
     - The **per-account** lockout has two early-recovery paths: a successful password reset clears it, or a site admin clears it via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin-users.md#post-apiv1adminusersidclear-lockout)).
     - The **per-IP** rate has no early recovery and none is planned. It is shared across every account attempted from that IP, so clearing it on demand for one account would clear it for all and undermine the protection.
 - **`429 Too Many Requests`:** this is a separate DRF throttle, independent of the two `login_failed` lockouts above.
+
+---
+
+### `POST /api/v1/auth/logout/`
+
+Sign out: end the session and delete the account's login token.
+
+**Who can call it:** anyone. With a credential it acts on that account; without one it does nothing and still returns `200`.
+
+**Request:** no body.
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/auth/logout/ \
+  -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
+```
+
+**Response** `200 OK`
+
+```json
+{ "detail": "Successfully logged out." }
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `401 Unauthorized` | The token sent is not valid (for example, already logged out). |
+| `405 Method Not Allowed` | Any method other than `POST`. |
+
+**Yes, but:**
+
+- An account has one login token, so logging out signs out every client that uses it.
+- Logout does not revoke personal access tokens. To revoke one, use [`DELETE /api/v1/auth/tokens/{id}/`](auth-tokens.md#delete-apiv1authtokensid).
 
 ---
 

@@ -4,7 +4,7 @@ import { BOARD_FULL, CARD } from './fixtures/board'
 
 // #2696 — at 1280px the filter bar's chip row stays on one line however many filters are active; the
 // chips that do not fit collapse into "+N more", which opens the Filters panel on the Active section.
-const LABELS = Array.from({ length: 9 }, (_, i) => ({ id: 100 + i, name: `Release blocker ${i + 1}`, color: '#2563eb' }))
+const LABELS = Array.from({ length: 9 }, (_, i) => ({ id: 100 + i, uid: `label00010${i}f`, name: `Release blocker ${i + 1}`, color: '#2563eb' }))
 const BOARD = { ...BOARD_FULL, labels: LABELS }
 
 test.describe('filter bar one line (#2696)', () => {

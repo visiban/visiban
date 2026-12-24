@@ -82,6 +82,20 @@ Since 1.2, a body that is not a JSON object, a non-string `name`, and an `expire
 
 **Permission:** Requires authentication. A user may have at most 10 active PATs.
 
+Log in, then create the token with the returned `key`:
+
+```bash
+KEY=$(curl -s -X POST http://localhost:8000/api/v1/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"username": "admin", "password": "your-password"}' \
+  | python3 -c 'import sys, json; print(json.load(sys.stdin)["key"])')
+
+curl -s -X POST http://localhost:8000/api/v1/auth/tokens/ \
+  -H "Authorization: Token $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "CI deploy key", "scopes": ["read", "write"]}'
+```
+
 **Request body**
 
 | Field | Type | Required | Description |

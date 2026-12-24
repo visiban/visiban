@@ -19,7 +19,7 @@ Click **New board** (**Create a board** if you have none yet). The Create Board 
 
 Columns are the stages in your pipeline, for example Backlog, In Progress, Review, Done. If a template already gave you the right ones, skip to [Marking the Done column](#marking-the-done-column).
 
-- **Add a column:** only board admins can add columns. There are three ways, and the first two work from the keyboard:
+- **Add a column:** only board admins can add columns. The **Add Column** dialog says where the new column will go. There are three ways, and the first two work from the keyboard:
 
     - To add one at the end, choose **Add column…** in **Board actions ⋮** or in the command palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>). **Add and add another** in the dialog keeps it open for the next.
     - To insert one beside a column, open that column header's **`⋮`** menu and choose **Insert column left** or **Insert column right**.

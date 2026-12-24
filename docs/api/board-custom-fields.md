@@ -23,6 +23,28 @@ Create a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets 
 
 **Request** `{ "name": "Bug", "color": "#EF4444" }`
 
+**Request fields**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | Yes | At most 50 characters, unique on the board. |
+| `color` | No | `#RRGGBB` or `#RGB`. |
+
+**Response** `201 Created`
+
+```json
+{"id": 1, "uid": "f9ffb681e4e064bb", "name": "Bug", "color": "#EF4444"}
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | `name` missing or already used (`{"name": ["A label with this name already exists on this board."]}`), or `color` is not hex. |
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | The token lacks the `write` scope, or your board role is below admin. |
+| `404 Not Found` | The board does not exist or you have no access to it. |
+
 ### `PUT /api/v1/boards/{id}/labels/{label_id}/` / `PATCH /api/v1/boards/{id}/labels/{label_id}/`
 Update a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
@@ -409,6 +431,32 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
     - `choice_colors` is malformed or set on a type without choices (see [Choice colors](#choice-colors));
     - the board already has 30 definitions;
     - a pin with `show_on_card` would exceed its pool (a third non-dimension field or a fourth dimension; see **Limits** under [Custom fields](#custom-fields-since-12)).
+
+**Request fields**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | Yes | At most 100 characters, unique on the board. |
+| `field_type` | No | Default `text`; see [Custom fields](#custom-fields-since-12). |
+| `choices` | For dropdown and multi-select | List of strings. |
+| `show_on_card`, `is_required`, `is_dimension` | No | Booleans. |
+| `help_text` | No | At most 255 characters. |
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 1, "uid": "7e18d43e64d3a69e", "name": "Array Type", "field_type": "dropdown",
+  "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false,
+  "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null,
+  "choice_colors": {}, "number_style": "plain", "threshold_direction": "",
+  "threshold_warn": null, "threshold_alert": null, "threshold_warn_days": null,
+  "threshold_alert_days": null, "created_at": "2026-12-23T21:52:56.480260Z", "has_values": false,
+  "is_dimension": false, "choice_resolutions": {}, "field_set": null
+}
+```
+
+Besides the `400` cases above, this endpoint answers `401` (no valid credential), `403` (below admin, or a token without the `write` scope) and `404` (no access to the board).
 
 ### `PATCH /api/v1/boards/{id}/custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.

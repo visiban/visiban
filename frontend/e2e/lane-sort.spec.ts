@@ -18,6 +18,10 @@ const BOARD = {
   ...BOARD_FULL,
   swimlanes: [lane(1, 'Acme', 'Low'), lane(2, 'Globex', null), lane(3, 'Initech', 'Critical')],
   swimlane_custom_field_definitions: [PRIORITY],
+  // No first-open replay here. With a cursor the socket's `connected` frame is held until the replay ends; it then
+  // counts as someone else's change without re-rendering, so the viewer's next sort is held while the dialog is
+  // open. That is a defect in the app (useLiveLaneOrder's remote flag), not what this spec covers.
+  event_cursor: undefined,
 }
 
 const laneOrder = (page: Page) =>

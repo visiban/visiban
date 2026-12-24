@@ -16,6 +16,8 @@ interface Props {
   onClose: () => void;
   /** Colors in use on the board, offered in the custom color popover (#2098). */
   boardColors?: BoardColor[];
+  /** Where the new column will go (#3477); null on a board with no columns. */
+  positionText?: string | null;
   /** The new column would be the board's first not-done column (#2298). */
   willBecomeIntake?: boolean;
   /** ...and another not-done column is the intake today, so it loses the role. */
@@ -24,7 +26,7 @@ interface Props {
   restoreFocusTo?: () => HTMLElement | null;
 }
 
-export default function AddColumnModal({ boardId, onAdded, onClose, boardColors, willBecomeIntake, replacesIntake, restoreFocusTo }: Props) {
+export default function AddColumnModal({ boardId, onAdded, onClose, boardColors, positionText, willBecomeIntake, replacesIntake, restoreFocusTo }: Props) {
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLUMN_COLORS[0]);
   const [wipLimit, setWipLimit] = useState("");
@@ -76,12 +78,17 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
   return (
     <ModalWrapper open={true} onClose={onClose} title="Add Column" maxWidth="max-w-md" placement="bottom" restoreFocusTo={restoreFocusTo}>
       <div className="flex flex-col gap-3">
+        {/* Not a live region: it would talk over the "Added" status. Read with Name, which describes itself by it. */}
+        {positionText && (
+          <p id="add-column-position" className="text-xs text-fg-secondary break-words">{positionText}</p>
+        )}
         <div>
           <label htmlFor="add-column-name" className="text-xs text-fg-tertiary mb-1 block">Name *</label>
           <input
             id="add-column-name"
             autoFocus
             ref={nameRef}
+            aria-describedby={positionText ? "add-column-position" : undefined}
             // Read-only while saving: the fields are cleared on success, so anything typed now would be lost.
             readOnly={saving !== false}
             value={name}
