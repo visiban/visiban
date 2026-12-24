@@ -71,11 +71,9 @@ def check_password_reset_token_generator(app_configs, **kwargs):
 
 @checks.register(checks.Tags.security)
 def check_login_by_code_off(app_configs, **kwargs):
-    """Warn when allauth's login-by-code flow is on (#3446).
+    """Login by code is unsupported; leave it off (#3446).
 
-    That flow confirms an address without ``RegistrationAdapter.confirm_email``,
-    where the account email is kept. No environment variable turns it on; this
-    is for a settings include that does.
+    No environment variable turns it on; this is for a settings include that does.
     """
     from allauth.account import app_settings as allauth_settings
 
@@ -83,9 +81,8 @@ def check_login_by_code_off(app_configs, **kwargs):
         return []
     return [
         checks.Warning(
-            "ACCOUNT_LOGIN_BY_CODE_ENABLED is on, but allauth's login-by-code flow "
-            "confirms addresses without Visiban's account-email rule.",
-            hint="Leave ACCOUNT_LOGIN_BY_CODE_ENABLED off; the flow is unsupported.",
+            "Login by code is unsupported; leave it off.",
+            hint="Unset ACCOUNT_LOGIN_BY_CODE_ENABLED.",
             id="accounts.W004",
         )
     ]

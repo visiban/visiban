@@ -728,8 +728,9 @@ access described in Rule 2.
 - Password reset (`accounts/forms.py`), sign-in matching (`accounts/social_connect.py` `find_accounts_for_email`) and account notices read these rows.
 - A move of `User.email` to another address, on any route that saves the column, is reconciled: the `post_save` receiver `notify_previous_email` (`accounts/signals.py`) calls `reconcile_addresses_after_email_write`.
 - That deletes the previous primary row and any row for the previous address, makes the row for the new address the primary one, and withdraws a pending change (#3343).
-- If there is no row for the new address it is added, unverified, so that the next address confirmed does not replace `User.email`.
-- Confirming a secondary address never changes `User.email` (#3446). `accounts/adapter.py` `RegistrationAdapter.confirm_email`, which every confirmation link goes through, calls `ensure_primary_row_for_account_email` first, so an account whose email has no primary row gets one, unverified unless that address was already confirmed. An account with no email takes the first address it confirms (`accounts/tests/test_confirm_keeps_account_email_3446.py`).
+- The new address always has a row, added unverified if there is none.
+- Confirming a secondary address never changes `User.email` (#3446). `accounts/adapter.py` `RegistrationAdapter.confirm_email`, which every confirmation link goes through, calls `ensure_primary_row_for_account_email` to keep a primary row for the account email. An account with no email takes the first address it confirms (`accounts/tests/test_confirm_keeps_account_email_3446.py`).
+- On `/accounts/email/`, the address matching `User.email` is removed only when it is the account's only address (`RegistrationAdapter.can_delete_email`, `accounts/tests/test_manage_email_remove.py`).
 - allauth's by-code flows (login, password reset) confirm an address without the adapter. They're off here: `accounts.E002` refuses the password-reset one and `accounts.W004` warns about the login one. Turning one on needs the same call.
 - `apply_confirmed_email_change` and the already-confirmed branch of `request_email_change` delete the row they replace.
 - allauth's "Make Primary" keeps the other address as a secondary the user manages, if it was confirmed.

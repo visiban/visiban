@@ -430,6 +430,21 @@ class RegistrationAdapter(DefaultAccountAdapter):
             ensure_primary_row_for_account_email(email_address)
         return super().confirm_email(request, email_address)
 
+    def can_delete_email(self, email_address) -> bool:
+        """The account email's address stays while the account has others."""
+        from allauth.account.models import EmailAddress
+
+        account_email = (email_address.user.email or "").strip().lower() if email_address.pk else ""
+        if (
+            account_email
+            and email_address.email.strip().lower() == account_email
+            and EmailAddress.objects.filter(user_id=email_address.user_id)
+            .exclude(pk=email_address.pk)
+            .exists()
+        ):
+            return False
+        return super().can_delete_email(email_address)
+
     def get_email_confirmation_url(self, request, emailconfirmation):
         """Build the email-confirmation link pointing at the frontend SPA.
 

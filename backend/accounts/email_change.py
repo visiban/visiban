@@ -18,11 +18,10 @@ or promoted.
 
 Confirmation needs no new endpoint: the link goes through the existing SPA
 ``/confirm-email/<key>`` route and ``POST /auth/registration/verify-email/``,
-i.e. allauth's ``verify_email`` flow. That flow only makes an address primary
-when the user has no primary yet (``ACCOUNT_CHANGE_EMAIL`` is off here), and
-``ensure_primary_row_for_account_email`` gives an account with an email a
-primary row first, so ``apply_confirmed_email_change`` below finishes the
-switch from allauth's ``email_confirmed`` signal. ``ACCOUNT_CHANGE_EMAIL`` itself is deliberately not
+i.e. allauth's ``verify_email`` flow. An account with an email keeps a primary row
+for it (``ensure_primary_row_for_account_email``), and
+``apply_confirmed_email_change`` below makes the tracked address the account
+email from allauth's ``email_confirmed`` signal. ``ACCOUNT_CHANGE_EMAIL`` itself is deliberately not
 turned on: its ``add_new_email`` treats *any* unverified row as the pending
 change and deletes it (the same inference problem as above), which would also delete (and blank ``User.email`` for)
 an account whose current primary address simply was never verified.
@@ -231,16 +230,15 @@ def _make_primary_row(user_id: int, email: str) -> None:
 
 
 def ensure_primary_row_for_account_email(email_address) -> None:
-    """Give the account a primary row for its own email before *email_address* is confirmed (#3446).
+    """Keep a primary row for the account email when *email_address* is confirmed (#3446).
 
-    Confirming a secondary address adds it to the account; it does not change
-    the account email. allauth decides that by whether a primary row exists,
-    and an account can have an email without one, so
-    ``RegistrationAdapter.confirm_email`` calls this for every account.
+    Confirming a secondary address adds it to the account and leaves the
+    account email as it is. ``RegistrationAdapter.confirm_email`` calls this
+    for every account.
 
     Nothing to do when the account already has a primary row, when its email is
     blank (the confirmed address is then its first), or when *email_address* is
-    the account email itself, which allauth makes primary.
+    the account email itself.
     """
     from allauth.account.models import EmailAddress
 

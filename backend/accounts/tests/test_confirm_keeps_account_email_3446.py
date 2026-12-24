@@ -46,13 +46,13 @@ class ConfirmSecondaryAddressTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.user.refresh_from_db()
 
-    def test_account_without_an_address_row(self):
+    def test_account_email_is_kept(self):
         self._confirm_ok(self._add())
         self.assertEqual(self.user.email, ACCOUNT)
         # The account email's own row is primary and still unconfirmed.
         self.assertEqual(_rows(self.user), {(ACCOUNT, True, False), (SECOND, False, True)})
 
-    def test_account_with_an_unconfirmed_non_primary_row(self):
+    def test_account_email_stays_primary(self):
         self._add(ACCOUNT)
         self._confirm_ok(self._add())
         self.assertEqual(self.user.email, ACCOUNT)
@@ -158,7 +158,7 @@ class EveryAccountTests(TestCase):
 class RequestedChangeTests(TestCase):
     """A change the user asked for still replaces the account email once confirmed."""
 
-    def test_requested_change_on_an_account_without_a_row(self):
+    def test_requested_change_takes_effect(self):
         cache.clear()
         user = User.objects.create_user(username="ann_3446", email=ACCOUNT, password=PASSWORD)
         client = PasswordConfirmingAPIClient(password=PASSWORD)
