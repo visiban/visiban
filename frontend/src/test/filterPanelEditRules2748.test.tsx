@@ -33,7 +33,7 @@ function setup(filters: FilterState = EMPTY_FILTER) {
 }
 
 
-// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+// #3199 — Priority, Parent, custom fields, Sub-column, Column checks and Lane filters sit behind Advanced; open it when closed.
 const openAdvanced = async () => {
   const b = screen.queryByRole('button', { name: /^Advanced/ })
   if (b && b.getAttribute('aria-expanded') === 'false') await userEvent.click(b)

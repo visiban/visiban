@@ -431,7 +431,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                         ...(ops.length > 0 ? ops : [r.operator]).map((op) => ({ value: op, label: OPERATOR_LABEL[op] })),
                         // The field stopped being a dimension (#2730): show what the draft still holds, so it can be changed.
                         ...(r.operator === "satisfied" && field && !field.is_dimension
-                          ? [{ value: "satisfied" as EntryRequirementOperator, label: `${OPERATOR_LABEL.satisfied} (no longer a dimension)` }]
+                          ? [{ value: "satisfied" as EntryRequirementOperator, label: `${OPERATOR_LABEL.satisfied} (no longer a check)` }]
                           : []),
                       ]}
                     />
@@ -476,7 +476,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                     <p role="alert" className="basis-full ml-10 text-xs text-danger">{pasteError.message}</p>
                   )}
                   {field?.is_dimension && r.operator === "satisfied" && (
-                    <p className="basis-full ml-10 text-xs text-fg-tertiary">Not applicable in a lane counts as satisfied.</p>
+                    <p className="basis-full ml-10 text-xs text-fg-tertiary">Not applicable in a swimlane counts as done.</p>
                   )}
                 </li>
               );

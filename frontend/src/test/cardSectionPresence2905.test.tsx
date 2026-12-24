@@ -63,7 +63,7 @@ describe('Hidden on this board (#2905)', () => {
   it('lists the values of switched-off sections the card holds', () => {
     const off = { ...ALL_SECTIONS_ON, priority: false, due_date: false, weight: false, checklist: false, pull_requests: false, dimensions: false, relations: false }
     expect(hiddenCardValues(card, off, new Set([7]), 'YYYY-MM-DD').map((h) => h.text)).toEqual([
-      'Priority High', 'Due date 2026-12-04', 'Weight 3', 'Checklist 1/4', 'Pull / merge requests g/p!45', 'Dimensions 1 set',
+      'Priority High', 'Due date 2026-12-04', 'Weight 3', 'Checklist 1/4', 'Pull / merge requests g/p!45', 'Checks 1 set',
     ])
   })
   it('leaves out an off section the card has no value in', () => {

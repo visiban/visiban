@@ -5397,7 +5397,7 @@ describe('CardDetail track hint (#2542)', () => {
     // #2592: the one focusable thing in the line is the help link to where tracks are set.
     const focusable = hint.querySelectorAll('a, button, input, select, textarea, [tabindex]')
     expect(focusable).toHaveLength(1)
-    expect(screen.getByRole('link', { name: /Where tracks are set about where a track is set, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-track'))
+    expect(screen.getByRole('link', { name: /About checks about where a track is set, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-check'))
   })
 
   it('puts one help link beside the Checklist toggle, outside it, and a Which tool? link in the hint (#2592, #3305)', async () => {
@@ -5407,7 +5407,7 @@ describe('CardDetail track hint (#2542)', () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards/#checklist'))
     expect(screen.getByRole('button', { name: /^Checklist/ })).not.toContainElement(link)
     // #3305 dropped the empty line; the Which tool? link moved to the hint under the add box.
-    const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a track and a child card, opens docs/ })
+    const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a check and a child card, opens docs/ })
     expect(which).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool'))
   })
 

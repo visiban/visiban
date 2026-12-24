@@ -223,7 +223,7 @@ export function buildFilterChips(
     if (!option) continue;
     chips.push({
       key: `track:${state}`,
-      label: `Any track ${option.label.toLowerCase()}`,
+      label: `Any column check ${option.label.toLowerCase()}`,
       onDismiss: () => {
         const rest = (filters.trackStates ?? []).filter((x) => x !== state);
         onChange({ ...filters, trackStates: rest.length > 0 ? rest : undefined });
@@ -307,8 +307,8 @@ export function chipFieldName(key: string): string {
   if (key.startsWith("label:")) return "Label";
   if (key.startsWith("priority:")) return "Priority";
   if (key.startsWith("due:")) return "Due date";
-  if (key.startsWith("sub:")) return "Stage";
-  if (key.startsWith("track:")) return "Track state";
+  if (key.startsWith("sub:")) return "Sub-column";
+  if (key.startsWith("track:")) return "Column checks";
   if (key === "parent-lane") return "Parent lane";
   if (key === "parent") return "Parent";
   if (key === "planned") return "Planned";

@@ -132,8 +132,8 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: '+ Field condition' }))
     expect(screen.getByRole('option', { name: "Signed (checkbox fields can't be required yet)" })).toBeDisabled()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f5')
-    expect(screen.getByRole('combobox', { name: /, Condition 1 operator$/ })).toHaveTextContent('is satisfied')
-    expect(screen.getByText('Not applicable in a lane counts as satisfied.')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /, Condition 1 operator$/ })).toHaveTextContent('is done')
+    expect(screen.getByText('Not applicable in a swimlane counts as done.')).toBeInTheDocument()
   })
 
   it('refuses an incomplete draft without a request, and shows the server error', async () => {
@@ -259,8 +259,8 @@ describe('a "satisfied" row left behind by a dimension turned off (#2730)', () =
     })
     const { onSave } = setup({ columns: [stale], initialColumnId: 2 })
     const operator = screen.getByRole('combobox', { name: /, Condition 1 operator$/ })
-    expect(operator).toHaveTextContent('is satisfied')
-    expect(optionTexts(operator)).toContain('is satisfied (no longer a dimension)')
+    expect(operator).toHaveTextContent('is done')
+    expect(optionTexts(operator)).toContain('is done (no longer a check)')
     pickOption(operator, 'is filled')
     expect(optionTexts(operator).join('|')).not.toMatch(/no longer a dimension/)
     await userEvent.click(screen.getByRole('button', { name: /^Save/ }))

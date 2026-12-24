@@ -270,8 +270,8 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
         );
       case "trackState":
         return (
-          <div role="group" aria-label="Track state" aria-describedby={`${id}-track-hint`}>
-            <p id={`${id}-track-hint`} className="px-2 py-1 text-xs text-fg-tertiary">Cards with at least one track in a chosen state</p>
+          <div role="group" aria-label="Column checks" aria-describedby={`${id}-track-hint`}>
+            <p id={`${id}-track-hint`} className="px-2 py-1 text-xs text-fg-tertiary">Cards where at least one check shown in their column is in a chosen state. Not set counts as open.</p>
             {TRACK_STATE_OPTIONS.map((o) => checkbox(`track-${o.value}`, o.label, (filters.trackStates ?? []).includes(o.value), () => {
               const next = toggleIn(filters.trackStates ?? [], o.value);
               onChange({ ...filters, trackStates: next.length > 0 ? next : undefined });

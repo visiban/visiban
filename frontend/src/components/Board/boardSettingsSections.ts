@@ -71,7 +71,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "cards", label: "Card sections: Child cards", keywords: "card section child cards children parent", target: "Child cards" },
   { section: "cards", label: "Card sections: Relations", keywords: "card section relations blocks blocked relates hide show", target: "Relations" },
   { section: "cards", label: "Card sections: Pull / merge requests", keywords: "card section pull merge request pr mr reference hide show", target: "Pull / merge requests" },
-  { section: "cards", label: "Card sections: Dimensions", keywords: "card section dimensions classification hide show", target: "Dimensions" },
+  { section: "cards", label: "Card sections: Checks", keywords: "card section checks dimensions tracks readiness hide show", target: "Checks" },
   { section: "cards", label: "Card sections: Image on the card face", keywords: "cover image picture strip", target: "Image on the card face" },
   { section: "display", label: "Card density", keywords: "compact comfortable spacing", target: "Card density" },
   { section: "display", label: "Use my own density", keywords: "personal density override my view browser", target: "Use my own density" },

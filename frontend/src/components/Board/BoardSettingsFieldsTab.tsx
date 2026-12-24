@@ -78,7 +78,7 @@ const RESOLUTION_OPTIONS: { value: DimensionResolution; label: string }[] = [
 
 /** Marks a dimension in the list's type cell, in place of "Dropdown", so it adds no width on a phone (#2730). */
 function DimensionBadge() {
-  return <span className="w-20 shrink-0"><span className="text-xs text-fg-secondary bg-surface-hover rounded px-1.5 py-0.5 whitespace-nowrap">Dimension</span></span>;
+  return <span className="w-20 shrink-0"><span className="text-xs text-fg-secondary bg-surface-hover rounded px-1.5 py-0.5 whitespace-nowrap">Check</span></span>;
 }
 
 /**
@@ -90,14 +90,14 @@ function dimensionLockReason(board: BoardFull, field: { id: number; uid: string 
   const fieldId = field.id;
   const stages = board.columns.filter((c) => c.tracks?.some((t) => t.field_id === fieldId)).map((c) => c.name);
   if (stages.length > 0) {
-    return `This field is used as a stage track (${stages.join(", ")}). Remove it from the stage settings first, then turn off dimension.`;
+    return `This check is shown in ${stages.join(", ")}. Remove it there first, in Column settings, then turn this off.`;
   }
   // Without the dimension a "satisfied" condition could never be met, so the server refuses (#2831).
   const required = board.columns
     .filter((c) => c.entry_requirements?.some((r) => r.operator === "satisfied" && r.field_uid === field.uid))
     .map((c) => c.name);
   if (required.length > 0) {
-    return `Entry requirements on ${required.join(", ")} need this dimension to be done. Change them in Rules & limits first, then turn off dimension.`;
+    return `Entry requirements on ${required.join(", ")} need this check to be done. Change them in Rules & limits first, then turn this off.`;
   }
   return null;
 }
@@ -107,7 +107,7 @@ function dimensionRefusal(data: Record<string, unknown> | undefined): string | n
   for (const key of ["is_dimension", "choices", "choice_resolutions", "choice_renames", "show_on_card", "field_type"]) {
     const raw = data?.[key];
     const text = Array.isArray(raw) ? raw[0] : raw;
-    if (typeof text === "string" && (key !== "field_type" || text.includes("dimension"))) return text;
+    if (typeof text === "string" && (key !== "field_type" || /dimension|check/.test(text))) return text;
   }
   return null;
 }
@@ -160,7 +160,7 @@ function formFromDefinition(d: CustomFieldDefinition): FormState {
 const TYPE_LOCKED_MESSAGE = typeLockedMessage("cards");
 const DIMENSION_EDITOR_PIN_REASON = "Save, then use Pin on this field's row";
 /** #1922: shown, and tied by aria-describedby, on a dimension's Pin control at the cap. */
-const DIMENSION_PIN_CAP_REASON = `Up to ${DIMENSION_PIN_CAP} dimensions show on the card. Unpin one to pin another.`;
+const DIMENSION_PIN_CAP_REASON = `Up to ${DIMENSION_PIN_CAP} checks can be pinned to the card. Unpin one to pin another.`;
 
 /**
  * The map sent on save. Each resolution travels with its row (rename, reorder, remove) and is keyed by
@@ -330,8 +330,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   if (form.show_on_card && !effectivePin) {
     if (isDimensionDraft) {
       pinNotice = savedPinned
-        ? `${DIMENSION_PIN_CAP} of ${DIMENSION_PIN_CAP} dimensions are already pinned, so saving will unpin this field from the card. To keep it there, unpin another dimension first.`
-        : "Saving will not pin this field: a dimension is pinned from its row.";
+        ? `${DIMENSION_PIN_CAP} of ${DIMENSION_PIN_CAP} checks are already pinned, so saving will unpin this field from the card. To keep it there, unpin another check first.`
+        : "Saving will not pin this field: a check is pinned from its row.";
     } else {
       // A plain draft only loses its pin when the plain pool is full; an unpinned field has nothing to unpin.
       const outcome = savedPinned ? "unpin this field from the card" : "not pin this field";
@@ -662,7 +662,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           {fields.length} of {FIELD_CAP} · {pinnedCount} of {PIN_CAP} pinned
         </span>
         <p className="text-xs text-fg-secondary">
-          {dimensionPinnedCount} of {DIMENSION_PIN_CAP} dimensions pinned to the card.
+          {dimensionPinnedCount} of {DIMENSION_PIN_CAP} checks pinned to the card.
           {dimensionPinnedCount >= DIMENSION_PIN_CAP && <span id="dimension-pin-cap-reason"> {DIMENSION_PIN_CAP_REASON}</span>}
         </p>
       </div>
@@ -1087,8 +1087,8 @@ function FieldEditPanel({
       {typeHeldByDimension && (
         <p id="card-field-type-dimension" className="text-xs text-fg-muted mb-3 max-w-prose">
           {dimensionLock
-            ? "The type stays Dropdown while this field is a dimension."
-            : "Only a dropdown can be a dimension. Turn off Dimension to change the type."}
+            ? "The type stays Dropdown while this field is a check."
+            : "Only a dropdown can be a check. Turn off Use as a check to change the type."}
         </p>
       )}
 

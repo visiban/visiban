@@ -6359,7 +6359,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       ) : matrixMode ? (
         <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="flex-1 flex flex-col min-h-0 focus:outline-none">
-        <SectionErrorBoundary section="Dimension matrix">
+        <SectionErrorBoundary section="Matrix">
           <DimensionMatrixView
             board={board}
             isAdmin={isAdmin}

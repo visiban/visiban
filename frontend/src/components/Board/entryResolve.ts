@@ -33,7 +33,7 @@ export function requirementHint(item: EntryUnmetItem, field?: CustomFieldDefinit
       const n = Number(item.operand);
       return `Choose at least ${item.operand ?? ""} option${n === 1 ? "" : "s"}`;
     }
-    case "satisfied": return "Must be satisfied";
+    case "satisfied": return "Must be done";
     default: return "Required";
   }
 }

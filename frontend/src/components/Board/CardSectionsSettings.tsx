@@ -330,7 +330,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
           <p className="mb-1 text-xs font-semibold text-fg-tertiary">Opened card</p>
           <ul className="flex flex-col gap-1 text-fg-secondary">
             <li>First screen: {sections.due_date ? "Due date" : "Nothing"}</li>
-            <li>About: {[sections.priority && "Priority", sections.weight && "Weight", sections.dimensions && "Dimensions", "Labels"].filter(Boolean).join(", ")}</li>
+            <li>About: {[sections.priority && "Priority", sections.weight && "Weight", sections.dimensions && "Checks", "Labels"].filter(Boolean).join(", ")}</li>
             <li>Progress: {sections.checklist ? "Checklist" : "Nothing"}</li>
             <li>Links and files: {[sections.pull_requests && "Pull / merge requests", "Attachments"].filter(Boolean).join(", ")}</li>
             <li>Connected: {[sections.relations && "Relations", childCardsOn && "Child cards"].filter(Boolean).join(", ") || "Nothing"}</li>
