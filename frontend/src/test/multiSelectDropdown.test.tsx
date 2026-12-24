@@ -269,4 +269,14 @@ describe("MultiSelectDropdown unmounted while open (#3487)", () => {
     second.unmount();
     expect(second.onCommit).not.toHaveBeenCalled();
   });
+
+  it("does not write back over a change that arrived while the list was open and untouched", async () => {
+    const onCommit = vi.fn();
+    const props = { label: "Tags", options: OPTIONS, onCommit, escapePriority: 39 };
+    const { rerender, unmount } = render(<MultiSelectDropdown {...props} selected={[]} />);
+    await open();
+    rerender(<MultiSelectDropdown {...props} selected={["gamma"]} />);
+    unmount();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
 });

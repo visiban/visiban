@@ -115,6 +115,8 @@ export default function MultiSelectDropdown({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const openRef = useRef(false);
+  // The selection when the list opened: a draft still equal to it holds no picks of the viewer's.
+  const openedRef = useRef<string[]>([]);
   // The last selection handed to onCommit, shown until `selected` catches up
   // (or the save fails), so the trigger does not flash the old selection.
   const [pending, setPending] = useState<string[] | null>(null);
@@ -156,6 +158,7 @@ export default function MultiSelectDropdown({
     setActive(0);
     setError(null);
     openRef.current = true;
+    openedRef.current = current;
     setOpen(true);
   };
 
@@ -163,7 +166,8 @@ export default function MultiSelectDropdown({
     openRef.current = false;
     setOpen(false);
     setAnchor(null);
-    if (sameSet(draft, current)) return;
+    // Untouched, or already what is stored: writing it could only undo a change that arrived while open (#3487).
+    if (sameSet(draft, openedRef.current) || sameSet(draft, current)) return;
     if (!addOnly) setPending(draft);
     const result = onCommit(draft);
     if (result && typeof (result as Promise<void>).catch === "function") {
