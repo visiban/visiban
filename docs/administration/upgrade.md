@@ -81,6 +81,17 @@ docker compose -f docker-compose.prod.yml exec -T db \
 
 ### 2. Check out the new release and pull its images
 
+<a id="check-the-project-name"></a>
+
+!!! warning "Coming from 1.0 or 1.1? Check the project name first"
+    Since 1.2 the compose file names its project `visiban`. In 1.0 and 1.1 the name came from the directory of your clone. If that directory isn't called `visiban`, the new release starts with a **new, empty database volume** next to your old one.
+
+    Before the checkout, run `docker compose ls -a` and find the row whose `CONFIG FILES` is this clone's `docker-compose.prod.yml`. If its `NAME` isn't `visiban`, add that name to `.env` and keep it there:
+
+    ```bash
+    COMPOSE_PROJECT_NAME=<NAME from docker compose ls>
+    ```
+
 The production stack takes its images from `APP_VERSION` in `.env`, but `docker-compose.prod.yml`, the nginx templates and the scripts come from your clone. Move both to the same release tag:
 
 ```bash
@@ -207,7 +218,19 @@ docker compose -f docker-compose.prod.yml run --rm backend \
   python manage.py migrate boards 0042_some_migration_name
 ```
 
-After rolling back, check out the previous release tag, set `APP_VERSION` in `.env` to the same tag, and run `docker compose -f docker-compose.prod.yml up -d`. A plain restart keeps the new image.
+After rolling back the migrations, return to the previous release:
+
+```bash
+git checkout vX.Y.Z                     # the release you are going back to
+# In .env: APP_VERSION=vX.Y.Z           (the same tag)
+docker compose -f docker-compose.prod.yml pull
+./init-prod.sh                          # re-renders the nginx config and starts the stack
+docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+```
+
+**Why re-render:** `nginx/active.conf.template` still holds the newer release's config, and `git checkout` doesn't touch it. The older compose file can't fill in settings that the newer config added. Going back from 1.3 to 1.2 without `./init-prod.sh`, nginx keeps restarting with `unknown "analytics_upstream" variable`. The script keeps an existing certificate.
+
+A plain `restart` isn't enough: it keeps the new image. If you run the scheduler or the webhook dispatcher with `--profile` instead of `COMPOSE_PROFILES`, start them again with the same flag. If `git checkout` refuses because you edited a tracked file, stash the edit as in [step 2](#2-check-out-the-new-release-and-pull-its-images).
 
 !!! warning
     If the migration sequence includes any irreversible operation (a destructive `RunPython`, a column drop, or a `NOT NULL` constraint on existing data), Django will raise `django.db.migrations.exceptions.IrreversibleError` and abort. In that case the only recovery path is to restore the database from the backup taken before the upgrade.

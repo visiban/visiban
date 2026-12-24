@@ -112,7 +112,7 @@ Postgres applies `POSTGRES_PASSWORD` only on first init, so whichever stack star
 !!! warning "Upgrading from a checkout where dev defaulted to `visiban`"
     The development stack used to default to the project name `visiban`, which is also what `docker-compose.prod.yml` resolves to on a default clone. It now defaults to `visiban-dev`.
 
-    - **Production is unaffected.** `visiban` is what it already resolved to, so the new explicit pin changes nothing.
+    - **Production is unaffected if your clone's directory is called `visiban`.** That is the name it already resolved to. In any other directory, [set the old project name](upgrade.md#check-the-project-name) before you upgrade from 1.0 or 1.1.
     - **Development starts with an empty database** the first time you `docker compose up` after this change, because your containers and volumes are under the old name. The old data is still in `visiban_pgdata`. Either re-seed (the usual choice for a dev database) or copy it across:
 
     ```bash
@@ -169,6 +169,8 @@ An interpolated value would reach the Django container as the literal string `${
 ### Updating to a new version
 
 Take a database backup first (see [Backing up and restoring](#backing-up-and-restoring)), then:
+
+**Coming from 1.0 or 1.1?** If your clone's directory isn't called `visiban`, [check the project name](upgrade.md#check-the-project-name) before the checkout, or the new release starts with an empty database.
 
 ```bash
 cd visiban

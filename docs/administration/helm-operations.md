@@ -384,7 +384,7 @@ https://<ingress-host>/api/schema/
 The backend port is **not** exposed outside the cluster. To debug directly:
 
 ```bash
-kubectl port-forward -n visiban svc/<release-name>-backend 8000:8000
+kubectl port-forward -n visiban svc/<fullname>-backend 8000:8000   # <fullname>: visiban for release visiban, my-release-visiban for my-release
 # then: http://localhost:8000/api/schema/swagger-ui/
 # (send the real Host header, or put `localhost` in backend.settings.allowedHosts
 #  together with backend.settings.allowUnsafeHosts=true)

@@ -24,7 +24,7 @@ Run `init-prod.sh` with `docker-compose.prod.yml` to run Visiban for real. To tr
 | Recommended (production) | 4 | 8 GB | 80 GB SSD | 10–50 users; room to grow |
 | Development | 4 | 8 GB | 40 GB free | Docker Desktop on Mac/Windows needs at least 6–8 GB allocated to the VM; the Vite dev server spikes on hot reload |
 
-**Why 4 GB is the floor:** At idle, the production stack uses about 350 MB for PostgreSQL, 350 MB for the daphne workers, and 160 MB combined for Valkey, nginx, and Docker overhead. That leaves no safe margin on a 1 GB host. 4 GB gives headroom for startup, migrations, and WebSocket bursts without risking OOM kills.
+**Why 4 GB is the floor:** At idle, the production stack uses about 350 MB for PostgreSQL, 350 MB for the backend's daphne processes, and 160 MB combined for Valkey, nginx, and Docker overhead. That leaves no safe margin on a 1 GB host. 4 GB gives headroom for startup, migrations, and WebSocket bursts without risking OOM kills.
 
 **Disk:** Image pulls and build cache take about 3–4 GB on their own. The main open-ended cost is file attachments: each card attachment can be up to 10 MB.
 
@@ -254,7 +254,7 @@ When it finishes you'll see this (`http://` for `TLS_MODE=none`):
 | `https://yourdomain.com` loads (`http://` for `TLS_MODE=none`) | The React app renders and you can log in |
 | `http://yourdomain.com` (when TLS is on) | Redirects to HTTPS |
 | Green **Live** dot in the toolbar | The WebSocket is connected |
-| `https://yourdomain.com/admin/` | Returns 403 from the internet (restricted to loopback; reach it over an SSH tunnel) |
+| `https://yourdomain.com/admin/` | Returns 403 from the internet (restricted to loopback; an SSH tunnel to the bundled nginx is normally refused too: see [Admin interface access](../administration/secret-rotation.md#admin-interface-access)) |
 
 On first boot the backend writes a one-time admin password to `/tmp/visiban_admin_password`. Retrieve it, then delete the file:
 

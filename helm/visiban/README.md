@@ -251,8 +251,9 @@ due-date or staleness notification is ever sent. See `scheduledJobs` in
 
 `backup.enabled=true` renders a CronJob that runs the repository's
 `scripts/backup.sh` (shipped as `files/backup.sh`) every day: a plain-SQL
-`pg_dump` plus a media archive, written to the `<release>-backup` PVC, with
-retention. **Off by default.** The media PVC and the backup PVC are annotated
+`pg_dump` plus a media archive, written to the `<fullname>-backup` PVC
+(`<fullname>` is the release name if it contains `visiban`, otherwise
+`<release>-visiban`), with retention. **Off by default.** The media PVC and the backup PVC are annotated
 `helm.sh/resource-policy: keep`, so `helm uninstall` deletes neither. See
 `backup` in `values.yaml`, and
 <https://visiban.gitlab.io/visiban/administration/backup-and-restore/>.

@@ -43,7 +43,7 @@ To erase a card's payloads sooner, use [`purge_card_history`](card-history-reten
 
 If the mail relay is still busy after that, the command prints a warning to stderr and the unsent mail may be lost. The scheduler does the same when it is stopped.
 
-**Watch out:** all eight commands are idempotent, so running one twice in a day does no harm. **Running two copies at the same moment is different.**
+**Watch out:** running a command twice in a day does no harm, with one exception: `notify_needs_reassignment` emails its digest again on every run. Add `--no-email` to update only the bell notices. **Running two copies at the same moment is different.**
 
 If you already run any of these from host cron, remove that cron line before you enable the shipped scheduler. Two notification scans that start in the same minute can both pass the "already notified" check and notify the same user twice.
 
