@@ -76,6 +76,21 @@ export const sidebar = [
     items: [
       { slug: 'features', label: 'Overview' },
       {
+        label: 'Everyday tasks',
+        items: pages('features/basics', [
+          ['', 'Overview'],
+          ['sign-in-and-password', 'Sign In and Passwords'],
+          ['boards-home', 'Boards Home'],
+          ['add-a-card', 'Add a Card'],
+          ['checklists', 'Use Checklists'],
+          ['comments-and-mentions', 'Comments and Mentions'],
+          ['labels', 'Label Cards'],
+          ['columns', 'Manage Columns'],
+          ['swimlanes', 'Manage Swimlanes'],
+          ['faq', 'Common Questions'],
+        ]),
+      },
+      {
         label: 'Boards & cards',
         items: pages('features', [
           ['board', 'Board Layout'],
@@ -268,6 +283,9 @@ export const sidebar = [
           ['django-admin', 'Django Admin'],
           ['maintenance-mode', 'Maintenance Mode'],
           ['scheduled-jobs', 'Scheduled Jobs'],
+          ['production-checklist', 'Production Checklist'],
+          ['monitoring', 'Monitoring and Logs'],
+          ['troubleshooting', 'Troubleshooting'],
           ['backup-and-restore', 'Back Up and Restore'],
           ['compose-operations', 'Operate a Compose Install'],
           ['helm-operations', 'Operate a Helm Install'],
@@ -296,6 +314,7 @@ export const sidebar = [
     items: [
       ...pages('architecture', [
         ['', 'Overview'],
+        ['diagram', 'Architecture Diagram'],
         ['deployment', 'Deployment'],
         ['scaling', 'Scaling'],
         ['overview', 'System Overview'],
@@ -358,6 +377,8 @@ export const sidebar = [
     collapsed: true,
     items: [
       ...pages('development', [
+        ['', 'Overview'],
+        ['first-contribution', 'First Contribution'],
         ['run-from-source', 'Run from Source'],
         ['local-configuration', 'Local Configuration'],
         ['testing', 'Testing'],
