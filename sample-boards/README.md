@@ -15,8 +15,8 @@ Full guide: [docs/getting-started/sample-boards.md](../docs/getting-started/samp
 | File | Board | Swimlane = | Cards |
 |------|-------|-----------|------:|
 | `software_development.json` | Software Development | Squad | 79 |
-| `sales_overlay.json` | Sales Overlay | Account | 42 |
-| `simple_kanban.json` | Simple Kanban | Team | 113 |
+| `sales_overlay.json` | Sales Territory (Overlay) | Account | 131 |
+| `simple_kanban.json` | Team Board | Team | 113 |
 | `sales_pipeline.json` | Sales Pipeline | Region | 114 |
 | `product_roadmap.json` | Product Roadmap | Product area | 119 |
 | `customer_support.json` | Customer Support | Customer account | 109 |
@@ -26,6 +26,16 @@ Full guide: [docs/getting-started/sample-boards.md](../docs/getting-started/samp
 | `hiring_recruiting.json` | Hiring & Recruiting | Department | 118 |
 | `infra_devops.json` | Infrastructure & DevOps | System | 117 |
 | `legal_compliance.json` | Legal & Compliance | Practice area | 108 |
+| `software_team.json` | Software Team | Service area | 90 |
+| `property_management.json` | Property Management | Property | 71 |
+| `construction.json` | Construction | Project | 76 |
+| `sales_territory.json` | Sales Territory | Account | 66 |
+| `content_moderation.json` | Content Moderation | Content queue | 86 |
+| `logistics_exceptions.json` | Logistics Exceptions | Shipment | 66 |
+| `rollout_waves.json` | Rollout Waves | Rollout wave | 16 |
+| `customer_implementation.json` | Customer Implementation | Customer | 21 |
+| `platform_program.json` | Platform Program | Initiative theme | 8 |
+| `simple_kanban_one_lane.json` | Simple Kanban | Team | 10 |
 
 [//]: # "END sample-table"
 
@@ -83,6 +93,6 @@ python manage.py export_sample_boards --check  # fail on drift
 ```
 
 Every template is defined in `backend/boards/management/commands/_demo_site_gallery.py`
-(Sales Overlay is `SALES_OVERLAY`); `_sample_export.py` seeds each one, gives it the
+(Sales Territory (Overlay) is `SALES_OVERLAY`); `_sample_export.py` seeds each one, gives it the
 finished-card history every demo board carries (`_analytics_plan.py`) and exports it
 through the real board exporter.
