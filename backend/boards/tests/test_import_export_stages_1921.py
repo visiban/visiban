@@ -182,7 +182,7 @@ class StageImportExportTests(TestCase):
         cases = [
             (lambda d: d["columns"][0].update(sub_columns=["Only"]), "sub_columns"),
             (lambda d: d["columns"][0].update(sub_columns=["A", "A"]), "sub_columns"),
-            (lambda d: d["columns"][0].update(tracks=["Nope"]), "not a dimension"),
+            (lambda d: d["columns"][0].update(tracks=["Nope"]), "not a check"),
             (lambda d: d["swimlanes"][0].update(not_applicable_tracks=[1]), "not_applicable_tracks"),
             (lambda d: d["cards"][0].update(gates_passed=3), "gates_passed"),
             (lambda d: d["cards"][0].update(column="Done", gates_passed=1), "gates_passed"),

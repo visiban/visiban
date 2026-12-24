@@ -6214,6 +6214,28 @@ describe('CardDetail Next action rule text (#3287)', () => {
   })
 })
 
+describe('CardDetail — a value picked in the Checks section (#3491)', () => {
+  it('sends that one check, not the other filled fields', async () => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) =>
+      Promise.resolve({ ...makeCard(), ...patch, version: 9 }))
+    const defs = [
+      { id: 1, uid: 'cfduid000001', name: 'Legal review', field_type: 'dropdown', choices: ['Pending', 'Approved'], position: 1, is_dimension: true, show_on_card: false, choice_resolutions: {} },
+      { id: 2, uid: 'cfduid000002', name: 'Region', field_type: 'dropdown', choices: ['East', 'West'], position: 2, is_dimension: false, show_on_card: false },
+    ]
+    const props = {
+      ...defaultProps(),
+      board: makeBoard({ custom_field_definitions: defs } as unknown as Partial<BoardFull>),
+      card: makeCard({ custom_field_values: [{ field_definition: 1, value: 'Pending' }, { field_definition: 2, value: 'East' }] }),
+    }
+    render(<CardDetail {...props} />)
+    pickOption(within(screen.getByTestId('card-dimensions')).getByRole('combobox', { name: 'Pending, Value of Legal review' }), 'Approved')
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1))
+    // The whole patch: the filled "Region" value is left to the server, so a teammate's edit to it survives.
+    expect(mockUpdateCard.mock.calls[0][2]).toEqual({ custom_field_values: [{ field_definition: 1, value: 'Approved' }] })
+  })
+})
+
 describe('CardDetail Dimensions block on a board with no dimension field (#3223, #3286)', () => {
   const noDims = () => makeBoard({ card_sections: undefined, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
   const withDim = () => makeBoard({ card_sections: undefined, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] } as unknown as Partial<BoardFull>)

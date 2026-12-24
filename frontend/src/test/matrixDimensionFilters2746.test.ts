@@ -55,7 +55,7 @@ describe('matrix dimension filters (#2746)', () => {
     const lanes = { items: [{ kind: 'rule', field: 'builtin:health', op: 'is', values: ['on_track'] }] } as unknown as NonNullable<FilterState['laneFilter']>
     const f: FilterState = { ...EMPTY_FILTER, subColumnIds: [4], trackStates: ['open'], parentFilter: 9, parentLaneFilter: 3, laneFilter: lanes, customFields: { 13: { kind: 'text', query: 'abc' } } }
     expect(matrixIgnoredFilterNames(f, defs)).toEqual([
-      'card fields (this condition works only in Cards)', 'sub-columns (works only in Cards)', 'track states (works only in Cards)',
+      'card fields (this condition works only in Cards)', 'sub-columns (works only in Cards)', 'column checks (works only in Cards)',
       'parent (depends on which boards you can open)', 'parent lane (depends on which boards you can open)',
     ])
     expect(matrixIgnoredFilterNames(f, defs, { laneFilterApplied: false })).toContain('lane filter (keeps more than 100 lanes)')

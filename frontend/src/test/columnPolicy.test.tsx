@@ -222,7 +222,7 @@ describe('Column settings policy sections: Entering and Completion (#1101, #3115
     await user.keyboard('{ArrowUp}')
     expect(entering).toHaveFocus()
     await user.keyboard('{End}')
-    expect(screen.getByRole('tab', { name: /^Stage/ })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: /^Sub-columns & checks/ })).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(general).toHaveFocus()
     await user.keyboard('{End}{Home}')

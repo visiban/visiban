@@ -378,7 +378,7 @@ class DimensionPinPoolImportTests(_Base):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(
             resp.json()["detail"],
-            "'custom_fields' pins 4 dimensions with 'show_on_card'; at most 3 are allowed.",
+            "'custom_fields' pins 4 checks with 'show_on_card'; at most 3 are allowed.",
         )
 
     def test_three_generic_pins_is_still_400_beside_dimensions(self):

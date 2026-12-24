@@ -349,7 +349,7 @@ describe('BoardView — Moved here notes (#3127)', () => {
   it('a column tip and a Moved here note never show together', async () => {
     const tracked = { ...makeBoard().columns[0], tracks: [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }] }
     setBoard({ current_user_role: 'member', members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }], columns: [tracked] as BoardFull['columns'], cards_can_have_children: true })
-    const tip = () => screen.queryByText(/has a track: Design/)
+    const tip = () => screen.queryByText(/has a check: Design/)
     const first = render(<BoardView currentUser={knewOldToolbar()} />)
     expect(boardNote()).toBeInTheDocument()
     expect(tip()).toBeNull()
