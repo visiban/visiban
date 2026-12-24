@@ -47,18 +47,29 @@ check() {
   fi
 }
 
-# `glab api merge_requests?...` filters $GLAB_STUB_JSON (default: no MRs) by
-# the request's own target_branch= query param, the way GitLab's real API
-# would — this is what lets case 6 prove wt actually SENDS target_branch,
-# not just that it would work if GitLab enforced it. Every other call — the
-# issue label/note writes clear_lock makes — succeeds and does nothing.
+# The stub answers `glab api` by URL. The MR list is $GLAB_STUB_JSON (default:
+# no MRs), filtered by the request's own target_branch= param the way GitLab
+# would — this is what lets case 6 prove wt actually SENDS target_branch.
+# GLAB_STUB_NOFILTER=1 returns it unfiltered, to prove wt re-checks each row.
+# MR versions are $GLAB_STUB_VERSIONS, printed verbatim and then exiting
+# $GLAB_STUB_VERSIONS_RC. Every `api` call drains stdin, so a call that was
+# handed cmd_prune's worktree list would eat it. Every other call — the issue
+# label/note writes clear_lock makes — succeeds and does nothing.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/glab" <<'EOF'
 #!/usr/bin/env bash
-if [[ "${1:-}" == "api" ]]; then
-  url="${2:-}"
-  want_target="$(printf '%s' "$url" | sed -n 's/.*target_branch=\([^&]*\).*/\1/p')"
-  printf '%s' "${GLAB_STUB_JSON:-[]}" | python3 -c '
+[[ "${1:-}" == "api" ]] || exit 0
+cat >/dev/null
+url="${2:-}"
+case "$url" in
+  */versions*)
+    printf '%s' "${GLAB_STUB_VERSIONS:-[]}"
+    exit "${GLAB_STUB_VERSIONS_RC:-0}"
+    ;;
+  *merge_requests\?*)
+    want_target="$(printf '%s' "$url" | sed -n 's/.*target_branch=\([^&]*\).*/\1/p')"
+    [[ -z "${GLAB_STUB_NOFILTER:-}" ]] || want_target=""
+    printf '%s' "${GLAB_STUB_JSON:-[]}" | python3 -c '
 import json, sys, urllib.parse
 want = urllib.parse.unquote(sys.argv[1]) if sys.argv[1] else None
 try:
@@ -69,7 +80,9 @@ if want is not None:
     mrs = [m for m in mrs if isinstance(m, dict) and m.get("target_branch") == want]
 json.dump(mrs, sys.stdout)
 ' "$want_target"
-fi
+    ;;
+  *) printf '[]' ;;
+esac
 exit 0
 EOF
 chmod +x "$TMP/bin/glab"
@@ -214,6 +227,143 @@ land "$D" feat/7-space
 prune_in "$D"
 check "a merged worktree whose path has a space is removed"  "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
 
+# --- Cases 8-9: an MR rebased before it merged -------------------------------
+# rebased_repo <dir> — branch feat/8-rebased is pushed at OLD, then rebased
+# "elsewhere" through a conflict (so the patch-id changes), merged, and deleted
+# on origin. The local branch stays at OLD. Sets D, P, OLD, NEW.
+rebased_repo() {
+  D="$1"; mk_repo "$D"
+  P="$D.wt.a-rebased"
+  git -C "$D" worktree add -q -b feat/8-rebased "$P" main 2>/dev/null
+  echo branch > "$P/README.md"; git -C "$P" commit -qam "branch edit"
+  git -C "$P" push -q -u origin feat/8-rebased 2>/dev/null
+  OLD="$(git -C "$P" rev-parse HEAD)"
+  echo upstream > "$D/README.md"; git -C "$D" commit -qam "main edit"
+  git -C "$D" checkout -q -b elsewhere "$OLD"
+  git -C "$D" rebase -q main >/dev/null 2>&1 || true
+  echo resolved > "$D/README.md"; git -C "$D" add README.md
+  GIT_EDITOR=true git -C "$D" rebase --continue >/dev/null 2>&1
+  NEW="$(git -C "$D" rev-parse HEAD)"
+  git -C "$D" checkout -q main
+  git -C "$D" merge -q --no-ff elsewhere -m "Merge feat/8-rebased"
+  land "$D" feat/8-rebased
+}
+
+mr_row() { # mr_row <sha> [state] [target]
+  printf '[{"iid": 8, "sha": "%s", "state": "%s", "target_branch": "%s"}]' "$1" "${2:-merged}" "${3:-main}"
+}
+versions() { # versions <sha>... — a versions payload
+  local s out=""
+  for s in "$@"; do out="$out{\"head_commit_sha\": \"$s\"},"; done
+  printf '[%s]' "${out%,}"
+}
+ZERO=0000000000000000000000000000000000000000
+
+echo "Case 8: local tip is an older version of the merged MR"
+rebased_repo "$TMP/c8"
+check "precondition: not an ancestor"                  "$(not_ancestor "$D" feat/8-rebased; echo $?)"
+CHERRY="$(git -C "$D" cherry main feat/8-rebased)"
+check "precondition: cherry shows the patch missing"   "$(if [[ "$CHERRY" == "+ "* ]]; then echo 0; else echo 1; fi)"
+check "precondition: the MR head differs from the tip" "$(if [[ "$NEW" != "$OLD" ]]; then echo 0; else echo 1; fi)"
+# Two more merged worktrees listed after it: the glab calls must not eat the list.
+for n in b c; do
+  git -C "$D" worktree add -q -b "feat/$n-merge" "$D.wt.$n-merge" main 2>/dev/null
+  commit_in "$D.wt.$n-merge" "$n-merge"
+  git -C "$D.wt.$n-merge" push -q -u origin "feat/$n-merge" 2>/dev/null
+  git -C "$D" merge -q --no-ff "feat/$n-merge" -m "Merge feat/$n-merge"
+  land "$D" "feat/$n-merge"
+done
+GLAB_STUB_VERSIONS="$(versions "$NEW" "$OLD")" prune_in "$D" "$(mr_row "$NEW")"
+check "an older MR version is removed"                 "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…and says why"                                  "$(grep -q 'remote gone; local tip is an earlier version of the merged MR' <<<"$RUN_OUT"; echo $?)"
+check "…the branch ref survives at the old tip"        "$(if [[ "$(git -C "$D" rev-parse feat/8-rebased)" == "$OLD" ]]; then echo 0; else echo 1; fi)"
+check "…later worktrees are still visited"             "$(if [[ ! -d "$D.wt.b-merge" && ! -d "$D.wt.c-merge" ]]; then echo 0; else echo 1; fi)"
+
+# keep_rebased <desc> <MR list> <versions payload> [versions rc] [nofilter] —
+# twins of case 8 that must keep the worktree. @NEW@/@OLD@ are substituted.
+keep_rebased() {
+  rebased_repo "$TMP/c9-$((pass + fail))"
+  local list="${2//@NEW@/$NEW}" vers="${3//@OLD@/$OLD}"
+  vers="${vers//@NEW@/$NEW}"
+  GLAB_STUB_VERSIONS="$vers" GLAB_STUB_VERSIONS_RC="${4:-0}" GLAB_STUB_NOFILTER="${5:-}" prune_in "$D" "$list"
+  check "$1: kept"                "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+  check "$1: not-in-main warning" "$(grep -q 'feat/8-rebased: remote gone but commits NOT in origin/main' <<<"$RUN_OUT"; echo $?)"
+}
+
+echo "Case 9: rebased MR, nothing proves the tip"
+keep_rebased "tip matches no version"        "$(mr_row @NEW@)" "$(versions @NEW@ "$ZERO")"
+keep_rebased "no merged MR"                  '[]' "$(versions @OLD@)"
+keep_rebased "MR into another branch"        "$(mr_row @NEW@ merged release/1.0)" "$(versions @OLD@)" 0 1
+keep_rebased "open MR"                       "$(mr_row @NEW@ opened)" "$(versions @OLD@)" 0 1
+keep_rebased "closed, unmerged MR"           "$(mr_row @NEW@ closed)" "$(versions @OLD@)" 0 1
+keep_rebased "non-integer iid"               '[{"iid": "8", "state": "merged", "target_branch": "main"}]' "$(versions @OLD@)"
+keep_rebased "failed lookup with a match"    "$(mr_row @NEW@)" "$(versions @OLD@)" 1
+keep_rebased "timed-out lookup with a match" "$(mr_row @NEW@)" "$(versions @OLD@)" 124
+keep_rebased "unparseable versions"          "$(mr_row @NEW@)" '[{"head_commit_sha": "@OLD@"'
+
+# --- Cases 10-11: never pushed -----------------------------------------------
+# unpushed_repo <dir> <commits> — branch feat/10-bundled with N commits and no
+# upstream; main has moved on, so a cherry-pick gets a new SHA. Sets D and P.
+unpushed_repo() {
+  D="$1"; mk_repo "$D"
+  P="$D.wt.bundled"
+  git -C "$D" worktree add -q --no-track -b feat/10-bundled "$P" main 2>/dev/null
+  local i
+  for (( i = 1; i <= $2; i++ )); do commit_in "$P" "bundled-$i"; done
+  commit_in "$D" elsewhere
+  git -C "$D" push -q origin main 2>/dev/null
+}
+bundle() { # bundle <commit-or-range> — cherry-pick into main and publish
+  git -C "$D" cherry-pick "$1" >/dev/null
+  git -C "$D" push -q origin main 2>/dev/null
+}
+keep_unpushed() { # keep_unpushed <desc> <expected line>
+  prune_in "$D"
+  check "$1: kept"     "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+  check "$1: says why" "$(grep -qF "$2" <<<"$RUN_OUT"; echo $?)"
+}
+NEVER='feat/10-bundled: never pushed — skipped'
+
+echo "Case 10: never pushed, every patch bundled into main"
+unpushed_repo "$TMP/c10" 2
+bundle main..feat/10-bundled
+TIP="$(git -C "$D" rev-parse feat/10-bundled)"
+check "precondition: not an ancestor"   "$(not_ancestor "$D" feat/10-bundled; echo $?)"
+prune_in "$D"
+check "a bundled branch is removed"     "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…and says why"                   "$(grep -qF 'feat/10-bundled: removed (merged to main, never pushed; every patch already in main)' <<<"$RUN_OUT"; echo $?)"
+check "…without claiming 'remote gone'" "$(if grep -q 'remote gone' <<<"$RUN_OUT"; then echo 1; else echo 0; fi)"
+check "…the branch ref survives"        "$(if [[ "$(git -C "$D" rev-parse feat/10-bundled)" == "$TIP" ]]; then echo 0; else echo 1; fi)"
+
+echo "Case 11: never pushed, not provably landed or not safe to remove"
+unpushed_repo "$TMP/c11a" 0
+keep_unpushed "no commits of its own" "$NEVER"
+
+unpushed_repo "$TMP/c11b" 2
+bundle "$(git -C "$P" rev-parse HEAD~1)"
+keep_unpushed "one patch missing" "$NEVER"
+
+unpushed_repo "$TMP/c11c" 1
+ONE="$(git -C "$P" rev-parse HEAD)"
+git -C "$P" merge -q --no-ff main -m "merge main into the branch"
+bundle "$ONE"
+keep_unpushed "a merge commit" "$NEVER"
+
+unpushed_repo "$TMP/c11d" 1
+bundle feat/10-bundled
+echo scratch > "$P/scratch.txt"
+keep_unpushed "landed but untracked file" "feat/10-bundled: merged but has local work"
+
+unpushed_repo "$TMP/c11e" 1
+bundle feat/10-bundled
+echo edited > "$P/bundled-1.txt"
+keep_unpushed "landed but dirty" "feat/10-bundled: merged but has local work"
+
+unpushed_repo "$TMP/c11f" 1
+bundle feat/10-bundled
+git -C "$P" push -q origin feat/10-bundled 2>/dev/null
+keep_unpushed "landed but still on origin" "feat/10-bundled: still on origin"
+
 echo ""
-echo "wt-prune: $pass passed, $fail failed"
+echo "wt-prune:$pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]

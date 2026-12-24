@@ -1,0 +1,1 @@
+- `scripts/wt prune` now removes a merged worktree whose MR was rebased before it merged (the local tip is an earlier version of that MR), and a never-pushed worktree whose every patch is already in the default branch because it was bundled into another MR (#3504).

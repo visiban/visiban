@@ -26,6 +26,15 @@
 #                                        including a tip rewritten after its last push,
 #                                        a squash merge, or a default branch whose own
 #                                        history was rewritten after the merge landed.
+#                                        Also an MR rebased before it merged, when the
+#                                        local tip is an earlier version of that merged MR;
+#                                        and a never-pushed branch with commits of its own,
+#                                        no merge commits, whose every patch is already in
+#                                        the default branch (bundled into another MR).
+#                                        A branch rebased locally before its first push and
+#                                        changed by a conflict is kept, and so is a bundled
+#                                        commit whose patch changed: check those with
+#                                        `git range-diff`. The local branch ref is kept.
 #                                        Refuses to remove worktrees with uncommitted
 #                                        work. Clears each pruned worktree's status::wip
 #                                        lock, then sweeps the tracker: removes status::wip
@@ -795,6 +804,56 @@ sys.exit(0 if any(isinstance(m, dict) and m.get("sha") == sys.argv[1] for m in m
 ' "$tip" 2>/dev/null
 }
 
+# True (0) if exactly $2 was the head of ANY version of a merged MR from branch
+# $1 into $DEFAULT_BRANCH. GitLab records a version per push, so a match proves
+# this local tip was in the MR before someone rebased and merged it. Every
+# failure is a 1: keep the worktree. state and target_branch are re-checked on
+# each row; the server filter is not trusted. forge_run closes stdin, so these
+# calls cannot eat cmd_prune's worktree list.
+merged_mr_had_version_sha() {
+  local branch="$1" tip="$2" enc enc_target out iids iid
+  enc="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$branch" 2>/dev/null || true)"
+  [[ -n "$enc" ]] || return 1
+  enc_target="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$DEFAULT_BRANCH" 2>/dev/null || true)"
+  [[ -n "$enc_target" ]] || return 1
+  # rc checked before parsing: a timed-out call can leave partial output.
+  out="$( cd "$REPO_ROOT" && forge_run glab api "projects/:id/merge_requests?state=merged&source_branch=${enc}&target_branch=${enc_target}" )" || return 1
+  iids="$(printf '%s' "$out" | python3 -c '
+import json, sys
+target = sys.argv[1]
+for m in json.load(sys.stdin):
+    if (isinstance(m, dict) and type(m.get("iid")) is int
+            and m.get("state", "merged") == "merged"
+            and m.get("target_branch", target) == target):
+        print(m["iid"])
+' "$DEFAULT_BRANCH" 2>/dev/null)" || return 1
+  while IFS= read -r iid; do
+    [[ "$iid" =~ ^[0-9]+$ ]] || continue
+    out="$( cd "$REPO_ROOT" && forge_run glab api "projects/:id/merge_requests/${iid}/versions?per_page=100" )" || return 1
+    if printf '%s' "$out" | python3 -c '
+import json, sys
+versions = json.load(sys.stdin)
+sys.exit(0 if any(isinstance(v, dict) and v.get("head_commit_sha") == sys.argv[1] for v in versions) else 1)
+' "$tip" 2>/dev/null; then
+      return 0
+    fi
+  done <<< "$iids"
+  return 1
+}
+
+# True (0) if never-pushed branch $1 has commits of its own and every one is
+# already in origin/$DEFAULT_BRANCH by patch (cherry-picked into another MR). A
+# branch with no commits is a fresh `wt new`, not landed work, so being an
+# ancestor is deliberately NOT enough here. `git cherry` omits merge commits,
+# so one makes the answer unknown. A failing git command is "not landed".
+unpushed_branch_landed() {
+  local branch="$1" cherry merges
+  cherry="$(git -C "$REPO_ROOT" cherry "origin/$DEFAULT_BRANCH" "$branch" 2>/dev/null)" || return 1
+  [[ -n "$cherry" && $'\n'"$cherry" != *$'\n+'* ]] || return 1
+  merges="$(git -C "$REPO_ROOT" rev-list --merges --count "origin/$DEFAULT_BRANCH..$branch" 2>/dev/null)" || return 1
+  [[ "$merges" == "0" ]]
+}
+
 # How branch $1's work reached origin/$DEFAULT_BRANCH, or empty if that cannot
 # be shown. Always returns 0: callers read it through a command substitution
 # under `set -e`.
@@ -810,6 +869,15 @@ sys.exit(0 if any(isinstance(m, dict) and m.get("sha") == sys.argv[1] for m in m
 #              single patch — and a default branch whose own history was
 #              rewritten (e.g. release-time compaction) after the merge
 #              landed, so the merge commit no longer appears there at all.
+#   version  — the tip was the head of an EARLIER version of a merged MR from
+#              this branch: the MR was rebased elsewhere before it merged and
+#              a patch changed (a conflict, shifted context), so the three
+#              tests above all fail.
+#
+# Not covered, and kept for a person to check with `git range-diff`: a branch
+# rebased locally before its first push and changed by a conflict (its tip was
+# never an MR version). Never-pushed branches are decided separately, by
+# unpushed_branch_landed.
 #
 # The ancestor test alone kept every such branch forever with a false "commits
 # NOT in origin/$DEFAULT_BRANCH" warning.
@@ -828,8 +896,11 @@ branch_merged_how() {
   fi
   lock_available || return 0
   tip="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$branch" 2>/dev/null || true)"
-  if [[ -n "$tip" ]] && merged_mr_has_sha "$branch" "$tip"; then
+  [[ -n "$tip" ]] || return 0
+  if merged_mr_has_sha "$branch" "$tip"; then
     printf 'mr'
+  elif merged_mr_had_version_sha "$branch" "$tip"; then
+    printf 'version'
   fi
   return 0
 }
@@ -914,22 +985,27 @@ cmd_prune() {
     if [[ -z "$branch" || "$branch" == "HEAD" ]]; then
       dim "  $path: detached HEAD — skipped"; kept=$((kept + 1)); continue
     fi
+    local never_pushed=""
     if ! git -C "$REPO_ROOT" config --get "branch.${branch}.remote" >/dev/null 2>&1; then
-      dim "  $branch: never pushed — skipped"; kept=$((kept + 1)); continue
+      if ! unpushed_branch_landed "$branch"; then
+        dim "  $branch: never pushed — skipped"; kept=$((kept + 1)); continue
+      fi
+      never_pushed=1
     fi
     if git -C "$REPO_ROOT" rev-parse --verify --quiet "origin/${branch}" >/dev/null; then
       dim "  $branch: still on origin — skipped"; kept=$((kept + 1)); continue
     fi
 
-    local merged_how merged_note=""
-    merged_how="$(branch_merged_how "$branch")"
-    if [[ -z "$merged_how" ]]; then
+    local merged_how="" merged_note=""
+    [[ -n "$never_pushed" ]] || merged_how="$(branch_merged_how "$branch")"
+    if [[ -z "$never_pushed" && -z "$merged_how" ]]; then
       warn "  $branch: remote gone but commits NOT in origin/$DEFAULT_BRANCH — skipped (inspect with 'git cherry origin/$DEFAULT_BRANCH $branch'; force-delete manually if intentional)"
       kept=$((kept + 1)); continue
     fi
     case "$merged_how" in
       patch) merged_note="; local tip rewritten after push, every patch already in $DEFAULT_BRANCH" ;;
       mr)    merged_note="; merged MR head matches the local tip" ;;
+      version) merged_note="; local tip is an earlier version of the merged MR" ;;
     esac
 
     local tracked_dirty unexpected_untracked
@@ -943,7 +1019,12 @@ cmd_prune() {
     fi
 
     git -C "$REPO_ROOT" worktree remove --force "$path"
-    ok "  $branch: removed (merged to $DEFAULT_BRANCH, remote gone${merged_note})"
+    if [[ -n "$never_pushed" ]]; then
+      # No "remote gone" here: mass_merge reads that as "this branch's own MR merged".
+      ok "  $branch: removed (merged to $DEFAULT_BRANCH, never pushed; every patch already in $DEFAULT_BRANCH)"
+    else
+      ok "  $branch: removed (merged to $DEFAULT_BRANCH, remote gone${merged_note})"
+    fi
     pruned=$((pruned + 1))
 
     local issue; issue="$(issue_from_branch "$branch")"
