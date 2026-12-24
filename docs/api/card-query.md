@@ -210,7 +210,7 @@ leaves out archived cards, done columns and boards that hide the section.
 | Its value counts as done or not applicable | No |
 | Its swimlane marks the dimension not applicable | No |
 | The card is archived or in a done column | No |
-| The board hides the **Dimensions** card section | No |
+| The board hides the **Checks** card section (`dimensions`) | No |
 
 **Access scoping:** the same as `GET /api/v1/cards/` above. A check you own on a board you can no longer open is
 never listed or counted.

@@ -22,7 +22,7 @@ export const MY_CHECKS_ERROR_COPY = "Couldn't load your checks.";
  * to its on-tint shade on hover: plain danger is under 4.5:1 on the row's hover fill (#2311).
  */
 function MyCheckItem({ row, today, dateFormat }: { row: MyCheckRow; today: string; dateFormat: string }) {
-  // The instance's day, as on the card's Dimensions section and the matrix: a target date is the
+  // The instance's day, as in the card's "To finish" section and the matrix: a target date is the
   // team's, so it must not pass at a different time for each viewer.
   const passed = row.target_date !== null && row.target_date < today;
   return (
