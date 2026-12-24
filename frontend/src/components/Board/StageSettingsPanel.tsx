@@ -5,7 +5,7 @@ import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } fr
 import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition, type ColumnConfigurationStage, type ColumnConfigurationTrackField, type StageSettingsBody, type StageSubColumnCardCount } from "../../api/boards";
 import { cardSubColumnIndex, stageSubColumns } from "../../utils/stages";
 import HelpLink from "../Common/HelpLink";
-import { NEW_TRACK_RESOLUTIONS, NEW_TRACK_CHOICES, SUB_COLUMN_MAX, SUB_COLUMN_MIN, reappliedRequirementLine, requirementsReappliedByTrackRemoval, stageErrorMessage } from "../../utils/stageSettings";
+import { CARD_FIELD_CAP, NEW_TRACK_RESOLUTIONS, NEW_TRACK_CHOICES, SUB_COLUMN_MAX, SUB_COLUMN_MIN, reappliedRequirementLine, requirementsReappliedByTrackRemoval, stageErrorMessage } from "../../utils/stageSettings";
 import { WarningIcon } from "../Common/StatusIcons";
 import { movedCardsPhrase } from "../../utils/columnSettings";
 
@@ -150,7 +150,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
 
   const unboundDimensions = definitions.filter((d) => d.is_dimension && !tracks.some((t) => t.fieldId === d.id));
   const subError = subs.length === 1
-    ? "A stage needs at least two sub-columns, or none."
+    ? "A column needs at least two sub-columns, or none."
     : subs.some((s) => !s.name.trim())
       ? "Every sub-column needs a name."
       : new Set(subs.map((s) => s.name.trim().toLowerCase())).size !== subs.length
@@ -158,10 +158,21 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         : null;
   // A new track creates a board field, and field names are unique per board.
   const typedTrack = newTrackName.trim().toLowerCase();
-  const trackNameTaken = typedTrack !== "" && (
-    tracks.some((t) => t.name.trim().toLowerCase() === typedTrack) ||
-    definitions.some((d) => d.name.trim().toLowerCase() === typedTrack)
-  );
+  const sameName = (x: { name: string }) => x.name.trim().toLowerCase() === typedTrack;
+  const listedRow = typedTrack === "" ? undefined : tracks.find(sameName);
+  const offeredCheck = typedTrack === "" ? undefined : unboundDimensions.find(sameName);
+  const otherField = typedTrack === "" ? undefined : definitions.find(sameName);
+  const trackNameRefusal = listedRow
+    ? `This column already shows ${listedRow.name.trim()}.`
+    : offeredCheck
+      ? `${offeredCheck.name} already exists. Choose it from the existing checks above.`
+      : otherField
+        ? `Another field on this board is named ${otherField.name}. Use another name.`
+        : null;
+  const trackNameTaken = trackNameRefusal !== null;
+  // A new check is a card field, so unsaved new rows count toward the board's cap.
+  const atFieldCap = definitions.length + tracks.filter((t) => t.fieldId === undefined).length >= CARD_FIELD_CAP;
+  const canCreate = typedTrack !== "" && !trackNameTaken && !atFieldCap;
 
   // Track names are field names, unique per board (#2382). Compare against the
   // other tracks and against every field that is not one of these tracks.
@@ -181,9 +192,9 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     return (trackNameCounts.get(k) ?? 0) > 1 || otherFieldNames.has(k);
   };
   const trackError = anyEmptyTrack
-    ? "Every track needs a name."
+    ? "Every check needs a name."
     : tracks.some((track) => trackInvalid(track))
-      ? "Track names must be different from each other and from the board's other fields."
+      ? "Check names must be different from each other and from the board's other fields."
       : null;
 
   const atMax = subs.length >= SUB_COLUMN_MAX;
@@ -234,9 +245,10 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
 
   const addNewTrack = () => {
     const name = newTrackName.trim();
-    if (!name || trackNameTaken) return;
+    if (!canCreate) return;
     setTracks((prev) => [...prev, { key: nextKey(), name }]);
     setNewTrackName("");
+    setAnnouncement(`${name} added. Save to apply.`);
   };
   // #3471: a pick whose lane or field has since gone counts as not picked.
   const pickedExisting = unboundDimensions.some((d) => String(d.id) === existingPick) ? existingPick : "";
@@ -246,6 +258,9 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     if (!def) return;
     setTracks((prev) => [...prev, { key: `f-${def.id}`, fieldId: def.id, name: def.name, savedName: def.name }]);
     setExistingPick("");
+    setAnnouncement(`${def.name} added. Save to apply.`);
+    // That was the last one: the picker unmounts, so move focus before it drops to the body.
+    if (unboundDimensions.length === 1) setFocusTarget("track-new");
   };
   const removeTrack = (key: string) => {
     const i = tracks.findIndex((t) => t.key === key);
@@ -417,7 +432,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
       onSaved?.({ ...res.column, remapped: res.remapped });
     } catch (err) {
       // A rename is its own request and has already landed: say so.
-      setError(renamedAny ? `Track names were saved. ${stageErrorMessage(err)}` : stageErrorMessage(err));
+      setError(renamedAny ? `Check names were saved. ${stageErrorMessage(err)}` : stageErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -451,8 +466,6 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
 
   return (
     <div ref={rootRef} className="flex flex-col gap-5" data-testid="stage-settings-panel" aria-busy={saving || busy}>
-      {/* #2543: "stage" is defined once, here and in sub-columns.md and board.md; the tab and menu item keep their names. */}
-      <p className="text-xs text-fg-muted" data-testid="stage-definition">A stage is a column. This section holds its sub-columns and tracks.</p>
       <fieldset disabled={saving || busy} className="contents">
         {/* #2542: the hint at this point of choice says it applies to every card in the column. */}
         <section aria-labelledby={`${uid}-subs`}>
@@ -524,10 +537,10 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               <button type="button" className={LINK_BUTTON} onClick={() => { setSubs([]); setFocusTarget("sub-add"); }}>Remove all sub-columns</button>
             )}
           </div>
-          {atMax && <p id={`${uid}-max`} className="mt-1 text-xs text-fg-tertiary">A stage has at most four sub-columns.</p>}
+          {atMax && <p id={`${uid}-max`} className="mt-1 text-xs text-fg-tertiary">A column has at most four sub-columns.</p>}
           {removalPending && <p id={`${uid}-reorder-hold`} className="mt-1 text-xs text-fg-tertiary">Reorder and remove sub-columns in separate saves. Save the removal first, then reorder.</p>}
           {reorderPending && <p id={`${uid}-remove-hold`} className="mt-1 text-xs text-fg-tertiary">Reorder and remove sub-columns in separate saves. Save the new order first, then remove.</p>}
-          {subs.length > 0 && atMin && <p id={`${uid}-min`} className="mt-1 text-xs text-fg-tertiary">A stage needs at least two sub-columns, or none. Use Remove all sub-columns to make it a plain column.</p>}
+          {subs.length > 0 && atMin && <p id={`${uid}-min`} className="mt-1 text-xs text-fg-tertiary">A column needs at least two sub-columns, or none. Use Remove all sub-columns to make it a plain column.</p>}
           {subs.length > 0 && <p className="mt-1 text-xs text-fg-tertiary">Removing a sub-column moves its cards back to the one before it in the saved order. Moving a sub-column takes its cards with it.</p>}
           {consequences.length > 0 && (
             <ul data-testid="stage-consequences" className="mt-2 rounded border border-line bg-sunken px-3 py-2 text-xs text-fg-secondary">
@@ -563,16 +576,16 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
 
         <section aria-labelledby={`${uid}-tracks`}>
           <div className="flex items-center gap-1.5">
-            <h3 id={`${uid}-tracks`} className="text-sm font-semibold text-fg">Tracks, any order</h3>
+            <h3 id={`${uid}-tracks`} className="text-sm font-semibold text-fg">Checks, any order</h3>
             <HelpLink topic="stage.tracks" />
           </div>
-          <p id={`${uid}-tracks-hint`} className="mt-0.5 text-xs text-fg-muted">Checks every card in this column needs, in any order. Each shows as a chip on the card. For one card's to-dos, use its checklist.</p>
+          <p id={`${uid}-tracks-hint`} className="mt-0.5 text-xs text-fg-muted">What every card in this column needs settled, in any order. Each shows as a chip on the card. For one card's to-dos, use its checklist.</p>
           <HelpLink topic="work-breakdown" variant="text" className="text-xs" />
           <ul className="mt-2 flex flex-col gap-1.5">
             {tracks.map((t, i) => (
               <li key={t.key} className="flex items-center gap-2">
                 <input
-                  aria-label={`Track ${i + 1} name${t.fieldId === undefined ? " (new)" : ""}`}
+                  aria-label={`Check ${i + 1} name${t.fieldId === undefined ? " (new)" : ""}`}
                   data-focus-key={`track-input-${t.key}`}
                   value={t.name}
                   maxLength={100}
@@ -582,7 +595,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
                   className={INPUT}
                 />
                 {t.fieldId === undefined && <span className="shrink-0 text-xs text-fg-tertiary">New</span>}
-                <button type="button" className={REMOVE} data-focus-key={`track-remove-${t.key}`} aria-label={`Remove track ${t.name.trim() || i + 1}`} onClick={() => removeTrack(t.key)}>Remove</button>
+                <button type="button" className={REMOVE} data-focus-key={`track-remove-${t.key}`} aria-label={`Remove check ${t.name.trim() || i + 1}`} onClick={() => removeTrack(t.key)}>Remove</button>
               </li>
             ))}
           </ul>
@@ -594,44 +607,48 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               ))}
             </ul>
           )}
-          <div className="mt-2 flex items-center gap-2">
-            <input
-              aria-label="New track name"
-              data-focus-key="track-new"
-              placeholder="Track name"
-              value={newTrackName}
-              maxLength={100}
-              aria-invalid={trackNameTaken || undefined}
-              aria-describedby={trackNameTaken ? `${uid}-tracks-hint ${uid}-track-taken` : `${uid}-tracks-hint`}
-              onChange={(e) => setNewTrackName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addNewTrack(); } }}
-              className={INPUT}
-            />
-            <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!newTrackName.trim() || trackNameTaken} onClick={addNewTrack}>Add track</button>
-          </div>
-          <p id={`${uid}-track-taken`} role="alert" className={trackNameTaken ? "mt-1 text-xs text-danger" : "sr-only"}>
-            {trackNameTaken ? "A track or field with this name already exists. Pick it from the existing track fields, or use another name." : null}
-          </p>
           {unboundDimensions.length > 0 && (
             <div className="mt-2 flex items-center gap-2">
               <SelectDropdown
                 phoneSheet
-                ariaLabel="Existing track field"
+                ariaLabel="Existing check"
                 className="w-full min-w-0 [&>button]:w-full"
                 value={pickedExisting}
                 onChange={setExistingPick}
-                options={[{ value: "", label: "Use an existing track field…" }, ...unboundDimensions.map((d) => ({ value: String(d.id), label: d.name }))]}
+                options={[{ value: "", label: "Choose an existing check…" }, ...unboundDimensions.map((d) => ({ value: String(d.id), label: d.name }))]}
               />
-              <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!pickedExisting} onClick={addExistingTrack}>Add</button>
+              {/* aria-disabled, not disabled: focus stays on the control used after a check is added. */}
+              <button type="button" className={`${LINK_BUTTON} shrink-0`} aria-disabled={!pickedExisting || undefined} onClick={addExistingTrack}>Add check</button>
             </div>
           )}
-          <p className="mt-1 text-xs text-fg-tertiary">Removing a track only takes it off this stage. The field and its values stay; its swimlane exceptions are removed unless another stage tracks it. Renaming a track renames its field everywhere it is used.</p>
+          <p className="mt-2 text-xs text-fg-secondary">{unboundDimensions.length > 0 ? "Or create a new one" : "Create a check"}</p>
+          <div className="mt-1 flex items-center gap-2">
+            <input
+              aria-label="New check name"
+              data-focus-key="track-new"
+              placeholder="New check name"
+              value={newTrackName}
+              maxLength={100}
+              aria-invalid={trackNameTaken || undefined}
+              aria-describedby={`${uid}-tracks-hint ${uid}-track-starts${trackNameTaken ? ` ${uid}-track-taken` : ""}`}
+              onChange={(e) => setNewTrackName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addNewTrack(); } }}
+              className={INPUT}
+            />
+            <button type="button" className={`${LINK_BUTTON} shrink-0`} aria-disabled={!canCreate || undefined} aria-describedby={atFieldCap ? `${uid}-track-cap` : undefined} onClick={addNewTrack}>Create and add</button>
+          </div>
+          <p id={`${uid}-track-taken`} role="alert" className={trackNameTaken ? "mt-1 text-xs text-danger" : "sr-only"}>
+            {trackNameRefusal}
+          </p>
+          <p id={`${uid}-track-starts`} className="mt-1 text-xs text-fg-muted">Starts with the values Done and Not applicable. A card with no value counts as open.</p>
+          {atFieldCap && <p id={`${uid}-track-cap`} className="mt-1 text-xs text-fg-tertiary">This board has {CARD_FIELD_CAP} card fields, the most it can have. Choose an existing check, or delete a field in Board settings.</p>}
+          <p className="mt-1 text-xs text-fg-tertiary">Removing a check only takes it off this column. The check and its values stay on every card; its swimlane exceptions are removed unless another column shows it. Renaming a check renames it everywhere.</p>
         </section>
 
         {tracks.length > 0 && (
           <section aria-labelledby={`${uid}-ex`}>
             <h3 id={`${uid}-ex`} className="text-sm font-semibold text-fg">Swimlane exceptions</h3>
-            <p className="mt-0.5 text-xs text-fg-tertiary">A swimlane can mark a track not applicable for every card in it. The column structure stays the same in every swimlane.</p>
+            <p className="mt-0.5 text-xs text-fg-tertiary">A swimlane can mark a check not applicable for every card in it. The column structure stays the same in every swimlane.</p>
             <ul className="mt-2 flex flex-col gap-1.5">
               {exceptions.map((e) => (
                 <li key={exKey(e)} className="flex items-center gap-2">
@@ -658,11 +675,11 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               />
               <SelectDropdown
                 phoneSheet
-                ariaLabel="Exception track"
+                ariaLabel="Exception check"
                 className="w-full min-w-0 [&>button]:w-full"
                 value={exTrack}
                 onChange={setExTrack}
-                options={[{ value: "", label: "Track…" }, ...tracks.map((t) => ({ value: String(t.key), label: t.name }))]}
+                options={[{ value: "", label: "Choose a check…" }, ...tracks.map((t) => ({ value: String(t.key), label: t.name }))]}
               />
               <button type="button" className={`${LINK_BUTTON} max-sm:col-span-2 justify-self-start`} disabled={!pickedLane || !exTrack} onClick={addException}>Add swimlane exception</button>
             </div>

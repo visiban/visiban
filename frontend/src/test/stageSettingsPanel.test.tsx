@@ -50,14 +50,14 @@ beforeEach(() => {
 })
 
 describe('StageSettingsPanel help links (#2592)', () => {
-  it('has one help link in each of the Sub-columns and Tracks sections', () => {
+  it('has one help link in each of the Sub-columns and Checks sections', () => {
     renderPanel()
     const sub = screen.getByRole('link', { name: 'Learn more about sub-columns, opens docs' })
     const tr = screen.getByRole('link', { name: 'Learn more about tracks, opens docs' })
     expect(sub).toHaveAttribute('href', expect.stringContaining('/features/sub-columns/#sub-columns-and-tracks'))
     expect(tr).toHaveAttribute('href', expect.stringContaining('/features/sub-columns/#sub-columns-and-tracks'))
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).toContainElement(sub)
-    expect(screen.getByRole('region', { name: 'Tracks, any order' })).toContainElement(tr)
+    expect(screen.getByRole('region', { name: 'Checks, any order' })).toContainElement(tr)
   })
 
   it('offers a Which tool? link at the Sub-columns and Tracks hints', () => {
@@ -66,7 +66,7 @@ describe('StageSettingsPanel help links (#2592)', () => {
     expect(links).toHaveLength(2)
     links.forEach((l) => expect(l).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool')))
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).toContainElement(links[0])
-    expect(screen.getByRole('region', { name: 'Tracks, any order' })).toContainElement(links[1])
+    expect(screen.getByRole('region', { name: 'Checks, any order' })).toContainElement(links[1])
   })
 
   it('draws each Which tool? link at the text-xs size of the hint above it (#2278 artboard comparison)', () => {
@@ -79,28 +79,27 @@ describe('StageSettingsPanel help links (#2592)', () => {
 describe('StageSettingsPanel (#2278)', () => {
   it('defines "stage" once and describes each section with a hint that it applies to every card (#2543, #2542)', () => {
     renderPanel()
-    expect(screen.getByTestId('stage-definition')).toHaveTextContent('A stage is a column. This section holds its sub-columns and tracks.')
     // Hints sit on the point of choice, not on the regions (region descriptions are rarely announced).
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).not.toHaveAttribute('aria-describedby')
-    expect(screen.getByRole('region', { name: 'Tracks, any order' })).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByRole('region', { name: 'Checks, any order' })).not.toHaveAttribute('aria-describedby')
     expect(screen.getByRole('button', { name: 'Add sub-column' })).toHaveAccessibleDescription(/^Steps every card in this column goes through, in order\./)
-    const tracksHint = "Checks every card in this column needs, in any order. Each shows as a chip on the card. For one card's to-dos, use its checklist."
-    expect(screen.getByLabelText('New track name')).toHaveAccessibleDescription(tracksHint)
+    const tracksHint = "What every card in this column needs settled, in any order. Each shows as a chip on the card. For one card's to-dos, use its checklist. Starts with the values Done and Not applicable. A card with no value counts as open."
+    expect(screen.getByLabelText('New check name')).toHaveAccessibleDescription(tracksHint)
   })
 
   it('keeps the tracks hint on the new-track input alongside the name-taken error (#2542)', async () => {
     const user = userEvent.setup()
     renderPanel()
-    const input = screen.getByLabelText('New track name')
+    const input = screen.getByLabelText('New check name')
     await user.type(input, 'Technical')
-    expect(input).toHaveAccessibleDescription(/^Checks every card in this column needs.*A track or field with this name already exists/)
+    expect(input).toHaveAccessibleDescription(/^What every card in this column needs settled.*This column already shows Technical\./)
   })
 
   it('seeds sub-columns, tracks and this stage\'s lane exceptions', () => {
     renderPanel()
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Doing')
     expect(screen.getByLabelText('Sub-column 2 name')).toHaveValue('Ready')
-    expect(screen.getByRole('button', { name: 'Remove track Technical' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove check Technical' })).toBeInTheDocument()
     expect(screen.getByText('APAC: Technical is not applicable')).toBeInTheDocument()
     // Two is the floor: no single-sub-column stage.
     // aria-disabled, not disabled, so the reason stays reachable by keyboard (G5).
@@ -126,7 +125,7 @@ describe('StageSettingsPanel (#2278)', () => {
     fireEvent.change(screen.getByLabelText('Sub-column 3 name'), { target: { value: 'Review' } })
     fireEvent.click(add)
     expect(add).toHaveAttribute('aria-disabled', 'true')
-    expect(add).toHaveAccessibleDescription(expect.stringMatching(/A stage has at most four sub-columns\.$/))
+    expect(add).toHaveAccessibleDescription(expect.stringMatching(/A column has at most four sub-columns\.$/))
     fireEvent.click(add)
     expect(screen.queryByLabelText('Sub-column 5 name')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove sub-column 4' }))
@@ -140,15 +139,15 @@ describe('StageSettingsPanel (#2278)', () => {
     fireEvent.change(screen.getByLabelText('Sub-column 3 name'), { target: { value: 'Review' } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove sub-column Ready' }))
     expect(screen.getByRole('button', { name: 'Remove sub-column Review' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
-    expect(screen.getByLabelText('New track name')).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
+    expect(screen.getByLabelText('New check name')).toHaveFocus()
   })
 
   it('refuses a track name that is already a field, with a reason (G5)', () => {
     renderPanel()
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'legal' } })
-    expect(screen.getByRole('button', { name: 'Add track' })).toBeDisabled()
-    expect(screen.getByLabelText('New track name')).toHaveAccessibleDescription(/already exists/)
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'legal' } })
+    expect(screen.getByRole('button', { name: 'Create and add' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByLabelText('New check name')).toHaveAccessibleDescription(/Legal already exists/)
   })
 
   it('summarizes which cards a removed sub-column moves before Save (G6)', () => {
@@ -196,12 +195,12 @@ describe('StageSettingsPanel (#2278)', () => {
     const saved = { ...column, tracks: [] }
     mockSave.mockResolvedValue({ column: saved, remapped: [{ id: 1, gates_passed: 0, version: 2 }] })
     const { onSaved } = renderPanel()
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Business' } })
-    fireEvent.keyDown(screen.getByLabelText('New track name'), { key: 'Enter' })
-    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'Business' } })
+    fireEvent.keyDown(screen.getByLabelText('New check name'), { key: 'Enter' })
+    pickOption(screen.getByLabelText(/, Existing check$/), 'Legal')
+    fireEvent.click(screen.getByRole('button', { name: 'Add check' }))
     pickOption(screen.getByLabelText(/, Exception swimlane$/), 'EMEA')
-    pickOption(screen.getByLabelText(/, Exception track$/), 'Business')
+    pickOption(screen.getByLabelText(/, Exception check$/), 'Business')
     fireEvent.click(screen.getByRole('button', { name: 'Add swimlane exception' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove exception APAC: Technical' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
@@ -220,20 +219,20 @@ describe('StageSettingsPanel (#2278)', () => {
 
   it('removing a track drops its exceptions too', () => {
     renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     expect(screen.queryByText('APAC: Technical is not applicable')).not.toBeInTheDocument()
   })
 
   it('clears the picked exception track when that track is removed', () => {
     renderPanel()
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Sign-off' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'Sign-off' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add' }))
     pickOption(screen.getByLabelText(/, Exception swimlane$/), 'APAC')
-    pickOption(screen.getByLabelText(/, Exception track$/), 'Sign-off')
+    pickOption(screen.getByLabelText(/, Exception check$/), 'Sign-off')
     const add = screen.getByRole('button', { name: 'Add swimlane exception' })
     expect(add).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Sign-off' }))
-    expect(screen.getByLabelText(/, Exception track$/)).toHaveTextContent('Track…')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Sign-off' }))
+    expect(screen.getByLabelText(/, Exception check$/)).toHaveTextContent('Choose a check…')
     expect(add).toBeDisabled()
   })
 
@@ -320,10 +319,10 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     const renamed = [{ ...defs[0], name: 'Engineering' }, ...defs.slice(1)] as CustomFieldDefinition[]
     // The column still carries the old copy of the name: a rename reaches only the definitions.
     renderPanel({ definitions: renamed })
-    expect(screen.getByLabelText('Track 1 name')).toHaveValue('Engineering')
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Technical' } })
-    expect(screen.getByLabelText('New track name')).not.toHaveAttribute('aria-invalid')
-    expect(screen.getByRole('button', { name: 'Add track' })).toBeEnabled()
+    expect(screen.getByLabelText('Check 1 name')).toHaveValue('Engineering')
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'Technical' } })
+    expect(screen.getByLabelText('New check name')).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByRole('button', { name: 'Create and add' })).toBeEnabled()
     // Saving does not re-rename it: the saved name is the live one.
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     expect(mockRename).not.toHaveBeenCalled()
@@ -379,12 +378,12 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     mockRename.mockResolvedValue({ id: 41, name: 'Engineering' })
     mockSave.mockRejectedValueOnce({ response: { status: 500 } }).mockResolvedValueOnce({ column, remapped: [] })
     const { onSaved } = renderPanel()
-    const input = screen.getByLabelText('Track 1 name')
+    const input = screen.getByLabelText('Check 1 name')
     expect(input).toHaveValue('Technical')
     fireEvent.change(input, { target: { value: '  Engineering ' } })
     expect(screen.getByText('APAC: Engineering is not applicable')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    expect(await screen.findByText(/didn't save/)).toHaveTextContent(/^Track names were saved\./)
+    expect(await screen.findByText(/didn't save/)).toHaveTextContent(/^Check names were saved\./)
     expect(mockRename).toHaveBeenCalledWith(9, 41, { name: 'Engineering' })
     expect(mockSave).toHaveBeenCalledWith(9, 5, {
       sub_columns: [{ id: 11, name: 'Doing' }, { id: 12, name: 'Ready' }],
@@ -401,11 +400,11 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     mockCreate.mockResolvedValue({ id: 50 })
     mockSave.mockResolvedValue({ column, remapped: [] })
     const { onSaved } = renderPanel()
-    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Busines' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
-    fireEvent.change(screen.getByLabelText('Track 3 name (new)'), { target: { value: 'Business' } })
+    pickOption(screen.getByLabelText(/, Existing check$/), 'Legal')
+    fireEvent.click(screen.getByRole('button', { name: 'Add check' }))
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'Busines' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add' }))
+    fireEvent.change(screen.getByLabelText('Check 3 name (new)'), { target: { value: 'Business' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(mockRename).not.toHaveBeenCalled()
@@ -414,20 +413,20 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
 
   it('validates track names with the sub-column error wiring', () => {
     renderPanel()
-    const input = screen.getByLabelText('Track 1 name')
+    const input = screen.getByLabelText('Check 1 name')
     expect(input).not.toHaveAttribute('aria-invalid')
     fireEvent.change(input, { target: { value: ' ' } })
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(input).toHaveAccessibleDescription('Every track needs a name.')
+    expect(input).toHaveAccessibleDescription('Every check needs a name.')
     expect(screen.getByRole('button', { name: 'Save stage' })).toBeDisabled()
     // Region is a card field on the board: a track can't take its name.
     fireEvent.change(input, { target: { value: 'region' } })
-    expect(input).toHaveAccessibleDescription("Track names must be different from each other and from the board's other fields.")
-    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(input).toHaveAccessibleDescription("Check names must be different from each other and from the board's other fields.")
+    pickOption(screen.getByLabelText(/, Existing check$/), 'Legal')
+    fireEvent.click(screen.getByRole('button', { name: 'Add check' }))
     fireEvent.change(input, { target: { value: 'Legal' } })
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Track 2 name')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Check 2 name')).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(input, { target: { value: 'Engineering' } })
     expect(input).not.toHaveAttribute('aria-invalid')
     expect(screen.getByRole('button', { name: 'Save stage' })).toBeEnabled()
@@ -438,9 +437,9 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
     mockRename.mockResolvedValue({ id: 41, name: 'Eng' })
     mockSave.mockResolvedValue({ column, remapped: [] })
     const { onSaved } = renderPanel()
-    await user.click(screen.getByLabelText('Track 1 name'))
+    await user.click(screen.getByLabelText('Check 1 name'))
     await user.keyboard('{Control>}a{/Control}Eng')
-    expect(screen.getByLabelText('Track 1 name')).toHaveValue('Eng')
+    expect(screen.getByLabelText('Check 1 name')).toHaveValue('Eng')
     screen.getByRole('button', { name: 'Save stage' }).focus()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
@@ -450,13 +449,13 @@ describe('StageSettingsPanel follow-ups (#2368, #2382)', () => {
 
 describe('stageErrorMessage', () => {
   it('maps string codes first, then field messages, then a generic line', () => {
-    expect(stageErrorMessage({ response: { status: 409, data: { code: 'version_conflict' } } })).toMatch(/changed this stage/)
+    expect(stageErrorMessage({ response: { status: 409, data: { code: 'version_conflict' } } })).toMatch(/changed this column/)
     expect(stageErrorMessage({ response: { status: 404, data: { code: 'column_not_found' } } })).toBe('This column was deleted.')
-    expect(stageErrorMessage({ response: { status: 403, data: { detail: 'x' } } })).toBe('Only board admins can change stage settings.')
+    expect(stageErrorMessage({ response: { status: 403, data: { detail: 'x' } } })).toBe('Only board admins can change column settings.')
     expect(stageErrorMessage({ response: { status: 400, data: { tracks: 'Not a dimension.' } } })).toBe('Not a dimension.')
     expect(stageErrorMessage(new Error('net'))).toMatch(/Check your connection/)
     // A duplicate new-track name comes back from the field create, not the stage save.
-    expect(stageErrorMessage({ response: { status: 400, data: { name: ['A field with this name already exists.'] } } })).toBe('Track name: A field with this name already exists.')
+    expect(stageErrorMessage({ response: { status: 400, data: { name: ['A field with this name already exists.'] } } })).toBe('Check name: A field with this name already exists.')
     expect(stageErrorMessage({ response: { status: 400, data: { something_else: 1 } } })).not.toMatch(/connection/)
   })
 })
@@ -503,9 +502,9 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
   it('warns, naming the lane and the stage, once the track is removed', () => {
     renderPanel({ columns: [column, ship] })
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     expect(screen.getByTestId('stage-reapplied-requirements')).toHaveTextContent(
-      'No stage will track Technical, so its "not applicable" mark on swimlane APAC will be removed. '
+      'No column will show Technical, so its "not applicable" mark on swimlane APAC will be removed. '
       + 'The entry requirements on Ship that need Technical done will then apply to cards in that swimlane.',
     )
   })
@@ -514,7 +513,7 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
     renderPanel({ columns: [column, ship] })
     const save = screen.getByRole('button', { name: 'Save stage' })
     expect(save).not.toHaveAttribute('aria-describedby')
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     const list = screen.getByTestId('stage-reapplied-requirements')
     expect(list.id).not.toBe('')
     expect(save).toHaveAttribute('aria-describedby', list.id)
@@ -526,13 +525,13 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
     const scopedDefs = [{ id: 41, uid: 'f41', name: 'Technical', is_dimension: true, field_set: 5 }] as unknown as CustomFieldDefinition[]
     const fieldSets = [{ id: 5, uid: 's5', scope: 'swimlanes', swimlanes: [4] }] as unknown as CustomFieldSet[]
     renderPanel({ columns: [column, ship], definitions: scopedDefs, fieldSets })
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
   })
 
   it('shows no warning without the column list', () => {
     renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
   })
 })
@@ -546,7 +545,7 @@ describe('StageSettingsPanel stale picks (#3471)', () => {
   it('forgets a deleted exception swimlane', () => {
     const view = render(panel(lanes, defs))
     pickOption(screen.getByLabelText(/, Exception swimlane$/), 'EMEA')
-    pickOption(screen.getByLabelText(/, Exception track$/), 'Technical')
+    pickOption(screen.getByLabelText(/, Exception check$/), 'Technical')
     const add = screen.getByRole('button', { name: 'Add swimlane exception' })
     expect(add).toBeEnabled()
     view.rerender(panel(lanes.filter((l) => l.name !== 'EMEA'), defs))
@@ -556,15 +555,76 @@ describe('StageSettingsPanel stale picks (#3471)', () => {
 
   it.each([
     ['deleted', defs.filter((d) => d.id !== 43)],
-    ['no longer a dimension', defs.map((d) => (d.id === 43 ? { ...d, is_dimension: false } : d))],
-  ])('forgets an existing track field that is %s', (_why, next) => {
+    ['no longer a check', defs.map((d) => (d.id === 43 ? { ...d, is_dimension: false } : d))],
+  ])('forgets an existing check that is %s', (_why, next) => {
     const extra = [...defs, { id: 44, name: 'Security', is_dimension: true } as unknown as CustomFieldDefinition]
     const view = render(panel(lanes, extra))
-    pickOption(screen.getByLabelText(/, Existing track field$/), 'Legal')
-    const add = screen.getByRole('button', { name: 'Add' })
-    expect(add).toBeEnabled()
+    pickOption(screen.getByLabelText(/, Existing check$/), 'Legal')
+    const add = screen.getByRole('button', { name: 'Add check' })
+    expect(add).not.toHaveAttribute('aria-disabled')
     view.rerender(panel(lanes, [...next, extra[3]]))
-    expect(screen.getByLabelText(/, Existing track field$/)).toHaveTextContent('Use an existing track field…')
-    expect(add).toBeDisabled()
+    expect(screen.getByLabelText(/, Existing check$/)).toHaveTextContent('Choose an existing check…')
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+  })
+})
+
+describe('StageSettingsPanel add check (#2974)', () => {
+  const input = () => screen.getByLabelText('New check name')
+  const create = () => screen.getByRole('button', { name: 'Create and add' })
+
+  it('offers existing checks before creating a new one', () => {
+    renderPanel()
+    const picker = screen.getByLabelText(/, Existing check$/)
+    expect(picker.compareDocumentPosition(input()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Or create a new one')).toBeInTheDocument()
+  })
+
+  it('says "Create a check" when there is no existing check to offer', () => {
+    renderPanel({ definitions: defs.filter((d) => d.id !== 43) })
+    expect(screen.queryByLabelText(/, Existing check$/)).not.toBeInTheDocument()
+    expect(screen.getByText('Create a check')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['technical', 'This column already shows Technical.'],
+    ['legal', 'Legal already exists. Choose it from the existing checks above.'],
+    ['region', 'Another field on this board is named Region. Use another name.'],
+  ])('refuses the name %s', (typed, message) => {
+    renderPanel()
+    fireEvent.change(input(), { target: { value: typed } })
+    expect(screen.getByText(message)).toHaveAttribute('role', 'alert')
+    expect(create()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(create())
+    expect(screen.queryByLabelText(/Check 2 name/)).not.toBeInTheDocument()
+  })
+
+  it('blocks a new check at the 30-field cap, counting unsaved rows', () => {
+    const many = Array.from({ length: 29 }, (_, i) => ({ id: 100 + i, name: `F${i}`, is_dimension: false })) as unknown as CustomFieldDefinition[]
+    renderPanel({ definitions: many })
+    fireEvent.change(input(), { target: { value: 'One' } })
+    fireEvent.click(create())
+    fireEvent.change(input(), { target: { value: 'Two' } })
+    expect(create()).toHaveAttribute('aria-disabled', 'true')
+    expect(create()).toHaveAccessibleDescription(/This board has 30 card fields, the most it can have/)
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(screen.queryByLabelText('Check 3 name (new)')).not.toBeInTheDocument()
+  })
+
+  it('announces the added check, and moves focus to the name input when the last existing one is added', () => {
+    renderPanel()
+    pickOption(screen.getByLabelText(/, Existing check$/), 'Legal')
+    fireEvent.click(screen.getByRole('button', { name: 'Add check' }))
+    expect(screen.getByText('Legal added. Save to apply.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/, Existing check$/)).not.toBeInTheDocument()
+    expect(input()).toHaveFocus()
+  })
+
+  it('keeps focus on Create and add', async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    await user.type(input(), 'Security')
+    await user.click(create())
+    expect(create()).toHaveFocus()
+    expect(screen.getByText('Security added. Save to apply.')).toBeInTheDocument()
   })
 })
