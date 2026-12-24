@@ -141,6 +141,7 @@ BACKEND_PORT=8001
 FRONTEND_PORT=5174
 KEYCLOAK_PORT=8081                         # only matters when running docker-compose.oidc.yml
 # REDIS_PORT=6380                          # rarely needed — only for host-side redis-cli/GUI
+# DEV_BIND_ADDRESS=127.0.0.1               # where the database, Valkey and Keycloak ports listen
 
 # Must move with FRONTEND_PORT — the backend rejects requests from any other origin
 CORS_ALLOWED_ORIGINS=http://localhost:5174
@@ -155,6 +156,14 @@ VITE_API_URL=http://localhost:8001
 ```
 
 **How it works:** Inside the Compose network, containers always listen on the canonical ports (`5432`, `8000`, `5173`, `8080`). Only the host-side mapping changes. Vite's HMR client port follows `FRONTEND_PORT` automatically, so hot reload keeps working.
+
+<a id="dev-bind-address"></a>
+
+**Which addresses the development ports listen on:** *(1.3+)* PostgreSQL, Valkey and the test Keycloak use built-in development credentials, so `docker-compose.yml` and `docker-compose.oidc.yml` publish their ports on `127.0.0.1` only.
+
+- **To reach them from another machine,** set `DEV_BIND_ADDRESS` in `.env` to one of the host's addresses, or to `0.0.0.0` for all of them, and set a strong `POSTGRES_PASSWORD` first, with the same password in `DATABASE_URL` (PostgreSQL applies it only when it creates the volume). Valkey has no password and Keycloak keeps `admin` / `admin`, so do this on a trusted network only.
+- **The backend and frontend ports aren't affected,** so you can still open the app from a phone on the same network.
+- **To apply it to a running stack,** run `docker compose up -d`, which recreates the containers and keeps the volumes.
 
 **Why aren't the URL vars interpolated from the port vars?** `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `SITE_DOMAIN`, and `VITE_API_URL` need explicit values. They can't be `${FRONTEND_PORT}`-style interpolations, because Compose's `env_file:` directive does **not** expand variables.
 

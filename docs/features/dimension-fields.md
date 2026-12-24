@@ -109,6 +109,8 @@ Each dimension on a card can have an owner (an assignable board member), a next 
 
 **Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/card-moves.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
 
+**Find the ones you own:** Home's [**My checks**](navigation.md#home) lists the open checks you own, including those with no value yet, across every board you can open, whoever the card is assigned to. A board whose **Checks** card section is off is left out.
+
 **History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) hides the plan and turning it on shows it again, with no entry; deleting the field writes none either.
 
 **Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. Plans hidden because **Dimension** is off are left out. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.

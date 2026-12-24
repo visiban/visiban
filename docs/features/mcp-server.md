@@ -33,19 +33,7 @@ The MCP server reuses Visiban's existing [Personal Access Token](personal-access
 
 In **Settings > Access tokens**, tick **mcp:read** (plus `mcp:write` only if you want the agent to create, move, update, or archive cards) before generating the token. The default `read` and `write` scopes alone are refused at `/mcp`.
 
-To do the same through the API:
-
-1. Log in to get a session token: `POST /api/v1/auth/login/` with your username and password.
-2. Create the token:
-
-    ```bash
-    curl -s -X POST http://localhost:8000/api/v1/auth/tokens/ \
-      -H "Authorization: Token <your-session-token>" \
-      -H "Content-Type: application/json" \
-      -d '{"name": "claude-desktop", "scopes": ["mcp:read"]}'
-    ```
-
-    Add `"mcp:write"` to `scopes` for a read-write agent. Optionally add an `expires_at` date.
+**Yes, but:** *(1.3+)* an `mcp:*` scope is granted from a signed-in session only. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header; see the [API reference](../api/auth-tokens.md#post-apiv1authtokens).
 
 For a read-only worked example against demo data, see [Ask Your Own Agent About the Demo Data](mcp-demo-walkthrough.md).
 

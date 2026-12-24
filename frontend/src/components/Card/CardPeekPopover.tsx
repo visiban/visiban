@@ -11,6 +11,9 @@ import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import PeekDimensionsRow from "./PeekDimensionsRow";
 import CardChildrenRollup from "./CardChildrenRollup";
+import CardParentPath from "./CardParentPath";
+import LockGlyph from "./LockGlyph";
+import { LINKED_CARD_HIDDEN } from "./cardParent";
 import { useCardSections } from "../Board/cardSections";
 import { getVisibleViewport, useAnchoredPlacement } from "../../hooks/useAnchoredPlacement";
 
@@ -147,6 +150,16 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
       {waitingOn && (
         <p className="mt-1 text-xs text-fg-secondary break-words line-clamp-3" title={waitingOn} data-testid="card-peek-waiting-on">
           <span className="font-medium">Waiting on</span> {waitingOn}
+        </p>
+      )}
+
+      {/* #3498: the parent with its board and column, at every density. */}
+      {card.parent && (
+        <p data-testid="card-peek-parent" className="mt-2 text-xs text-fg-secondary break-words">
+          <span className="font-medium">Parent</span>{" "}
+          {card.parent.hidden ? (
+            <span className="text-fg-tertiary"><LockGlyph className="mr-1" />{LINKED_CARD_HIDDEN}</span>
+          ) : <CardParentPath parent={card.parent} />}
         </p>
       )}
 

@@ -1,5 +1,5 @@
 import client from "./client";
-import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage } from "../types";
+import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 
 export interface CardPatch {
@@ -32,6 +32,13 @@ export interface CardPatch {
  */
 export const listMyCards = () =>
   client.get<MyCardsPage>("/api/v1/cards/mine/").then((r) => r.data);
+
+/**
+ * The open checks (dimensions) the caller owns across every board they can open (#3497), for Home's
+ * "My checks". Whoever the card is assigned to; at most 50 rows, soonest target date first.
+ */
+export const listMyChecks = () =>
+  client.get<MyChecksPage>("/api/v1/cards/dimension-plans/mine/").then((r) => r.data);
 
 export const createCard = (boardId: number, data: {
   column: number;

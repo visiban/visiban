@@ -33,7 +33,7 @@ In a browser, session-based login is used automatically; no token needed.
     - At least one scope is required. `admin` is offered to site administrators only.
 7. Click **Generate token**.
 
-The token list shows each token's scopes; tokens created before 1.2 are labeled "Legacy: full REST access". You can also set scopes through the API with `POST /api/v1/auth/tokens/` and a `scopes` list; see [Scopes](#scopes).
+The token list shows each token's scopes; tokens created before 1.2 are labeled "Legacy: full REST access". You can also set scopes through the API with `POST /api/v1/auth/tokens/` and a `scopes` list (the `mcp:*` scopes need a signed-in session, 1.3+); see [Scopes](#scopes).
 
 !!! warning "Copy your token now"
     The full token value is shown **only once** — immediately after creation. Once you navigate away, Visiban stores only a secure hash and cannot show the token again. Copy it to a password manager or secret store before leaving the page.
@@ -75,6 +75,7 @@ This is the most important thing to know about them, and it is deliberate:
 
     - A token that reads the admin API needs both `admin` **and** `read`.
     - A token that writes a card needs `write`.
+    - A client that opens a WebSocket needs both `read` and `write` *(1.3+)*.
     - An agent that reads boards over MCP needs `mcp:read`; being able to read them over REST isn't enough.
 
 **Why it's non-hierarchical:** a hierarchy would quietly turn a narrow credential back into a broad one. If `admin` implied `write`, a token issued only to read the settings page could modify every board on the instance. Listing each grant explicitly keeps the token's authority exactly what you see on the token list, with nothing inherited.
@@ -87,7 +88,7 @@ A token created without specific scopes gets `read` and `write`: enough for the 
 
 Tokens that already existed when your instance upgraded to 1.2 have **no scopes recorded**. They keep working exactly as before across the whole REST API, including the admin endpoints if you're a site administrator, so upgrading doesn't break a running integration.
 
-The MCP server refuses them: an agent credential has to be issued deliberately, so a token created before MCP scopes existed can't be used as one. To connect an MCP client, create a new token with `mcp:read` (tick it in Settings > Access tokens, or use `POST /api/v1/auth/tokens/` with `"scopes": ["mcp:read"]`; see [MCP Server](mcp-server.md#generating-a-bearer-token)).
+The MCP server refuses them: an agent credential has to be issued deliberately, so a token created before MCP scopes existed can't be used as one. To connect an MCP client, create a new token with `mcp:read` (tick it in Settings > Access tokens; see [MCP Server](mcp-server.md#generating-a-bearer-token)). *(1.3+)* MCP scopes are granted from a signed-in session only: a request authenticated with a token can't create a token that has one.
 
 Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated (#1571):
 

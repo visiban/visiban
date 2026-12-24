@@ -152,7 +152,7 @@ REST requests made with the session cookie during the same cache-only session ou
 
 ### 1. Obtain a ticket
 
-Call [`POST /api/v1/auth/ws-ticket/`](authentication.md#post-apiv1authws-ticket) with any supported REST credential — a PAT, a session token, or a session cookie. A scoped PAT must hold the `write` scope to mint a ticket; see [Authentication → ws-ticket](authentication.md#post-apiv1authws-ticket).
+Call [`POST /api/v1/auth/ws-ticket/`](authentication.md#post-apiv1authws-ticket) with any supported REST credential — a PAT, a session token, or a session cookie. A scoped PAT must hold both the `read` and `write` scopes to mint a ticket (**changed in 1.3**); see [Authentication → ws-ticket](authentication.md#post-apiv1authws-ticket).
 
 ```bash
 curl -s -X POST http://localhost:8000/api/v1/auth/ws-ticket/ \
