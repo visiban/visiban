@@ -4,7 +4,7 @@ Click an empty spot in the column and swimlane where the work belongs, type a ti
 
 **Why it matters:** the place you click sets the card's column and swimlane, so there is no form to fill in first.
 
-You need the Member role or higher.
+You need the Member role or higher, and a column with **Allow card creation** turned on. It is off by default: a new board from a template turns it on for the first column only.
 
 1. Find the cell: the column across the top and the swimlane down the side.
 2. Click the cell if it is empty, or the **+** area below its cards.
@@ -20,7 +20,7 @@ On a phone, open the column, then tap **+ Add card** on the swimlane you want.
 ## If you cannot add a card
 
 - **No + in the column.** The column has **Allow card creation** turned off. A board admin changes it in [Column settings](columns.md#change-a-column).
-- **No + anywhere.** Your role on the board is Collaborator or Viewer.
+- **No + anywhere.** Your role on the board is Collaborator or Viewer, or no column has **Allow card creation** on.
 - **A limit message appears.** The column or swimlane is at its [work-in-progress limit](../board.md#wip-limit).
 
 ## Next

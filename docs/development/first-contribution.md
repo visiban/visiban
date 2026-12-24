@@ -13,17 +13,21 @@ Look for issues labeled [`good first issue`](https://gitlab.com/visiban/visiban/
 1. Fork the repository on [GitLab](https://gitlab.com/visiban/visiban) and branch from `main`, for example `fix/card-title-wrap`.
 2. Get the app running: [Run from source](run-from-source.md), or `docker compose up --build` after `cp .env.example .env`.
 3. Change the code, and add a test and any docs in the same commit.
-4. Run the checks for what you changed:
+4. Run the checks for what you changed. They run on your machine, so the Docker route alone is not enough:
+
+    - Set up [Run from source](run-from-source.md), including `backend/.env` and `npm install`.
+    - Activate the backend virtual environment and run `pip install -r backend/requirements-test.txt`.
+    - Keep it active for the guard script, which needs `python3` and skips some guards without Django.
 
     ```bash
     # Backend
-    cd backend && pytest boards accounts groups -q
+    (cd backend && pytest boards accounts groups -q)
 
     # Frontend
-    cd frontend && npx tsc -p tsconfig.app.json --noEmit && npm test
+    (cd frontend && npx tsc -p tsconfig.app.json --noEmit && npm test)
 
     # CI guard scripts that match your changed files, from the repository root
-    scripts/pre-push-guards.sh
+    bash scripts/pre-push-guards.sh
     ```
 
 5. Add a changelog file, `changelog.d/<issue-or-slug>.<type>.md`, with type `added`, `changed`, `fixed` or `security`. The first part must not contain dots.
@@ -48,7 +52,8 @@ The full rules, including code style and licensing, are in [CONTRIBUTING.md](../
 | `migration-check` | Create the missing migration, or make it safe ([migrations](database-migrations.md)) |
 | `changelog-check` | Add the changelog file |
 | Guard jobs such as `rbac-coverage` or `api-compat-check` | `scripts/pre-push-guards.sh`, then read what the guard prints |
-| `docs-build` or `docs-site-test` | `cd docs-site && npm ci && npm run build && npm run check` |
+| `docs-build` | `cd docs-site && npm ci && npm run build && npm run check` |
+| `docs-site-test` | `cd docs-site && npm ci && npm test` |
 
 **A pipeline on your own fork fails to pull an image:** set the CI/CD variable `DOCKERHUB_MIRROR=docker.io` in your fork.
 

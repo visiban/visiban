@@ -69,6 +69,8 @@ For local backend development without Docker, see the **Local Development** sect
 
 ### Locally
 
+Tests run on your machine, so the Docker setup alone is not enough. Set up [Run from source](docs/development/run-from-source.md), then run `pip install -r backend/requirements-test.txt` with the backend virtual environment active.
+
 **Backend:**
 
 ```bash

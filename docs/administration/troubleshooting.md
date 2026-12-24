@@ -20,7 +20,9 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend
 | `400 Bad Request` | Is your domain in `ALLOWED_HOSTS`? | [Installation](../getting-started/installation.md#pre-flight-security-checklist) |
 | Certificate warning or certbot error | DNS record, port 80, `TLS_MODE` | [TLS modes](../getting-started/installation.md#tls-modes) |
 | A service exits at startup | Read its log for a missing setting | [Configuration](configuration.md) |
-| Database error after moving to a newer PostgreSQL | Data volume and image versions differ | [Stack will not start](compose-operations.md#when-the-local-stack-wont-start) |
+| Local development stack: database error after moving to a newer PostgreSQL | Data volume and image versions differ | [Stack will not start](compose-operations.md#when-the-local-stack-wont-start) |
+
+**On production:** [take a backup](backup-and-restore.md) first, and never run `docker compose down -v`. It deletes your data.
 
 ## People cannot sign in
 

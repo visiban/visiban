@@ -12,6 +12,8 @@ You need the Admin role on the board.
 2. Enter a **Name**. Names are unique on a board. **WIP limit**, **Weight limit** and **Color** are optional.
 3. Click **Add Column**, or **Add and add another** to keep going.
 
+A new column takes no new cards until you turn on **Allow card creation** in its [Column settings](#change-a-column).
+
 To place one beside an existing column, open that column's **⋮** menu and choose **Insert column left** or **Insert column right**.
 
 ## Change a column
@@ -24,13 +26,13 @@ Open the column's **⋮** menu.
 - **Move column left** and **Move column right** reorder the board.
 - **Column settings…** holds the name, color, **Allow card creation**, limits, entry rules and whether cards there count as completed. Click **Save**.
 
-On a phone, use **Column actions** under the column header.
+On a phone, tap **Column actions** under the column header for **Column settings** (which holds the name), **Stage settings**, **Move earlier**, **Move later** and **Delete column…**. To add a column, tap **+ Add column** below the board.
 
 ## Delete a column
 
 1. Move any cards you want to keep to another column.
 2. Open the column's **⋮** menu and choose **Delete column…**.
-3. If the column holds cards, type the column name to confirm, then click **Delete**.
+3. Click **Delete**. If the column holds active cards, type the column name first.
 
 !!! warning "Deleting a column deletes its cards"
     Active and archived cards in the column are permanently deleted. This cannot be undone.

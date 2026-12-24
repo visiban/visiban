@@ -20,7 +20,7 @@ You need the Admin role on the board.
 
 ![The menu on a swimlane band: Focus lane, Copy link, Edit swimlane, Change field order, Add swimlane above and below](../images/basics-swimlane-menu.png)
 
-On a phone, these actions are under **Lane actions** on the lane.
+On a phone, tap **Lane actions** on the lane for **Edit**, **Field order**, **Focus**, **Move earlier** and **Move later**. To add a lane, tap **+ Add swimlane** below the board.
 
 ## Delete a swimlane
 
@@ -30,6 +30,9 @@ On a phone, these actions are under **Lane actions** on the lane.
 
 !!! warning "Archived cards go with the lane"
     Archived cards in the lane do not block the delete, and are permanently deleted with it.
+
+!!! warning "The API does not check for cards"
+    Only the web app refuses to delete a lane that has cards. Deleting a lane through the API permanently deletes the lane and all its cards.
 
 ## Go further
 
