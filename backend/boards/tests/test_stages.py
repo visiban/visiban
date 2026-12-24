@@ -4,7 +4,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -14,6 +14,8 @@ from boards.models import (
 )
 from boards.serializers import CardGateTransitionSerializer, PublicColumnSerializer
 from boards.tests.conftest import _make_board
+from boards.services.column_config import TRACKS_FIELDS_MAX, _tracks_fields_shape
+from boards.services.stages import StageValidationError, _check_track_ids
 
 
 class _StageBase(TestCase):
@@ -579,3 +581,21 @@ class DateShiftHistoryTests(TestCase):
         self.assertTrue(date_row["created_at"].startswith("2026-01-11"))
         self.assertEqual((dropdown_row["from_value"], dropdown_row["to_value"]), ("Open", "Done"))
         self.assertEqual(odd_row["from_value"], "2026-01-05")
+
+
+class CheckLimitMessageTests(SimpleTestCase):
+    """The two refusals about a column's checks say "check" (#2974)."""
+
+    def test_a_check_listed_twice_is_refused(self):
+        with self.assertRaises(StageValidationError) as ctx:
+            _check_track_ids([7, 7])
+        self.assertEqual(ctx.exception.args[0], {"tracks": "A check can appear once."})
+
+    def test_too_many_new_checks_in_one_save_is_refused(self):
+        entries = [
+            {"ref": str(n), "name": f"Check {n}"} for n in range(TRACKS_FIELDS_MAX + 1)
+        ]
+        self.assertEqual(
+            _tracks_fields_shape(entries),
+            [f"At most {TRACKS_FIELDS_MAX} new or renamed checks per save."],
+        )
