@@ -82,7 +82,8 @@ describe('App "Fill in" wiring (#2571)', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith(TARGET))
-    expect(updateCard).toHaveBeenCalledWith(1, 7, { custom_field_values: [] })
+    // Nothing was changed in the dialog, so nothing is written.
+    expect(updateCard).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 

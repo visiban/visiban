@@ -1015,7 +1015,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(updateCard).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
-    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'new text' }]) })
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'new text' }] })
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
@@ -1030,7 +1030,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     input.focus()
     fireEvent.change(input, { target: { value: typed } })
     await userEvent.click(screen.getByTestId('quick-edit-save'))
-    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: id, value: typed }]) }))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: id, value: typed }] }))
   })
 
   // docs/features/cards.md and the changelog say multi-select fields edit in the summary too: pick values, then Save.
@@ -1048,7 +1048,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(within(pop).getByRole('button', { name: 'web, ios, android, Platforms' })).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
-    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 25, value: '["web","ios","android"]' }]) })
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 25, value: '["web","ios","android"]' }] })
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
@@ -1086,7 +1086,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
-    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'mine' }]) }))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'mine' }] }))
   })
 
   it('saves normally when only another field changed (version bump, same value)', async () => {

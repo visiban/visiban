@@ -569,18 +569,18 @@ describe('CardDetail field set branch (#2570)', () => {
     expect(screen.queryByTestId('field-set-blocks')).toBeNull()
   })
 
-  it('renders field set blocks for one set, and saving a field sends the card values', async () => {
+  it('renders field set blocks for one set, and saving a field sends only that field (#3491)', async () => {
     vi.mocked(updateCard).mockResolvedValue(makeCard())
-    render(<CardDetail {...baseProps()} board={makeBoard({ custom_field_definitions: [dealField, other], custom_field_sets: [fieldSet] })} />)
+    render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: 55, value: 'old' }, { field_definition: 56, value: 'keep' }] })}
+      board={makeBoard({ custom_field_definitions: [dealField, other], custom_field_sets: [fieldSet] })} />)
     expect(screen.getByTestId('field-set-blocks')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Custom fields/ })).toBeNull()
     const input = within(screen.getByTestId('field-set-fsuid1')).getByRole('textbox')
+    await userEvent.clear(input)
     await userEvent.type(input, 'big')
     fireEvent.blur(input)
     await waitFor(() => expect(updateCard).toHaveBeenCalled())
-    expect(vi.mocked(updateCard).mock.calls[0]).toEqual(expect.arrayContaining([
-      expect.objectContaining({ custom_field_values: [{ field_definition: 55, value: 'big' }] }),
-    ]))
+    expect(vi.mocked(updateCard).mock.calls[0][2]).toEqual({ custom_field_values: [{ field_definition: 55, value: 'big' }] })
   })
 
   it('keeps focus inside the field when a viewer jumps to a field in a set', async () => {

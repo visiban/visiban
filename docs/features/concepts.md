@@ -124,10 +124,7 @@ A **sub-column** is one ordered step inside a stage. Every card in the stage pas
 
 A **check** is something every card needs settled, such as a security review or a legal sign-off. On each card it is **open**, **done** or **not applicable**, and it can have an owner, a next action and a target date. A check with no value yet reads **Not set** and counts as open. For one card's to-dos, use its [checklist](#concept-checklist-item).
 
-The same check shows in two ways:
-
-- **On a card:** in the card's **Checks** section, and as a chip on the card face if a board admin pins it.
-- **In a column:** a board admin can also show a check in a column. Every card in that column then has its chip, pinned or not, until the card leaves.
+The same check shows in two ways. On a card, it is in the card's **Checks** section, and it is a chip on the card face if a board admin pins it. A board admin can also show a check in a column: every card in that column then has its chip, pinned or not, until the card leaves.
 
 - **Belongs to:** the board. Its value, owner, next action and target date belong to each card.
 - **Where do I find it?** The chips on the card, and **Checks** in the card's details. If you can edit the card, select the chip to change its value.
