@@ -47,7 +47,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const inputRef = useRef<HTMLInputElement>(null);
   // The last value this panel sent, whether that save is still on its way, and whether it saved.
   const lastSent = useRef<{ value: string; pending: boolean; saved: Promise<boolean> } | null>(null);
-  // Every value sent during this edit: an earlier one can land after a later one was sent.
+  // Values sent and not yet seen back or refused: an earlier one can land after a later one was sent.
   const sentValues = useRef(new Set<string>());
   // Typed in since the editor opened: a draft equal to the saved value is then a choice, not an untouched field.
   const [touched, setTouched] = useState(false);
@@ -61,6 +61,11 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
       setConflict(draft !== seen && !own);
     }
   }
+  // A sent value is accounted for once it has come back, so a teammate's later equal value is theirs.
+  // After the render above, which has to see it while it lands (#3484).
+  useEffect(() => {
+    sentValues.current.delete(typed);
+  }, [typed]);
   const changedElsewhere = conflict && draft.trim() !== typed;
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -119,6 +124,8 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
         await onSave(value);
         return true;
       } catch {
+        // Refused: it can never come back as our own.
+        sentValues.current.delete(value);
         // Keep the editor open with what they typed. A newer save replaced this one: its own result counts.
         if (lastSent.current === mine) setError("Couldn't save the next action. Please try again.");
         return false;

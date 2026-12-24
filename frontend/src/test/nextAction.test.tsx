@@ -455,3 +455,46 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 });
+
+// A sent value counts as our own only until it is accounted for (#3484).
+describe("NextActionPanel: a teammate saves a value this viewer sent earlier", () => {
+  const panel = (onSave: (v: string) => Promise<void>) => (typed: string) => (
+    <NextActionPanel action={{ kind: "typed", text: typed }} typed={typed} canEdit canCheck={() => false} loading={false} onSave={onSave} />
+  );
+  const startEdit = () => fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+  const type = (v: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value: v } });
+
+  it("is not overwritten on close after both of the viewer's saves landed", async () => {
+    const onSave = vi.fn(async (_v: string) => {});
+    const at = panel(onSave);
+    const view = render(at("Old"));
+    startEdit();
+    for (const v of ["A", "B"]) {
+      type(v);
+      await act(async () => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      view.rerender(at(v));
+    }
+    view.rerender(at("A")); // the teammate
+    view.unmount();
+    expect(onSave.mock.calls).toEqual([["A"], ["B"]]);
+  });
+
+  it("is flagged as a change elsewhere after the viewer's saves were refused", async () => {
+    const onSave = vi.fn(async (_v: string) => {
+      throw new Error("refused");
+    });
+    const at = panel(onSave);
+    const view = render(at("Old"));
+    startEdit();
+    for (const v of ["A", "B"]) {
+      type(v);
+      await act(async () => {
+        fireEvent.blur(screen.getByRole("textbox"));
+      });
+    }
+    view.rerender(at("A"));
+    expect(screen.getByRole("button", { name: "Use theirs" })).toBeInTheDocument();
+  });
+});
