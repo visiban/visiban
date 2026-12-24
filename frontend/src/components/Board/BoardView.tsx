@@ -608,7 +608,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   } = useBoardContext();
   // #2700 — a refetch no socket frame asked for (tab focus, reconnect resync) brings other people's
   // changes: the live lane order holds them, and never applies them over a frozen order.
-  const liveLanesRef = useRef<Pick<LiveLaneOrder, "noteRemote" | "noteReload" | "noteBoardOrderChange"> | null>(null);
+  const liveLanesRef = useRef<Pick<LiveLaneOrder, "noteRemote" | "noteFrameApplied" | "noteReload" | "noteBoardOrderChange"> | null>(null);
   const silentReload = useCallback(() => {
     liveLanesRef.current?.noteReload(silentReloadFromContext());
   }, [silentReloadFromContext]);
@@ -1675,6 +1675,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (VALUES_EVENT_RE.test(event.event)) refreshValuesRef.current();
     handleSocketEvent(event);
     collectActivityEvent(event);
+    if (origin.remote) liveLanesRef.current?.noteFrameApplied();
   }, [handleSocketEvent, collectActivityEvent]);
 
   // Lens filter-row visibility (mirrors the board's local `showFilters`). Opens on

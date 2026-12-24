@@ -18,6 +18,9 @@ const BOARD = {
   ...BOARD_FULL,
   swimlanes: [lane(1, 'Acme', 'Low'), lane(2, 'Globex', null), lane(3, 'Initech', 'Critical')],
   swimlane_custom_field_definitions: [PRIORITY],
+  // As a real server sends (#3474): the socket's first frames are held until the first-open replay ends, and must
+  // not mark the viewer's own next sort as someone else's change.
+  event_cursor: 1,
 }
 
 const laneOrder = (page: Page) =>
@@ -61,6 +64,25 @@ test.describe('lane sort', () => {
     await expect(page).not.toHaveURL(/lsort/)
     expect(writes).toEqual([])
   })
+})
+
+// #3474 — a socket frame that changes nothing on screen must not hold the viewer's own next sort as a teammate's change.
+test('a frame that changes nothing does not hold your own sort (#3474)', async ({ page }) => {
+  await routeAuth(page)
+  await routeBoard(page, BOARD as unknown as typeof BOARD_FULL)
+  let send: (frame: object) => void = () => {}
+  await page.routeWebSocket(`**/ws/boards/${BOARD.id}/`, (ws) => { send = (frame) => ws.send(JSON.stringify(frame)) })
+  await page.goto(`/boards/${BOARD.id}`)
+  await page.getByTestId('lanes-menu-trigger').click()
+  await page.getByRole('button', { name: /^Sort lanes by: Board order/ }).click()
+  const priority = page.getByRole('dialog', { name: 'Lane order' }).getByRole('radio', { name: 'Priority' })
+  await expect(priority).toBeVisible()
+  send({ event: 'card.parent_changed', data: { card_ids: [] } })
+  // The page has handled the frame once it answers this: messages are delivered in order.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
+  await priority.click()
+  await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+  await expect(page.getByText(/Lanes will re-sort when you pause/)).toHaveCount(0)
 })
 
 // #3123 — the "Your view" line (#2711) is a line under the toolbar row, never inside it: the row is nowrap below the

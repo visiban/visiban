@@ -60,8 +60,14 @@ export interface LiveLaneOrder {
   orderNotice: LiveNotice | null;
   /** The latest polite announcement (one per batch) for an always-mounted live region. */
   announcement: string;
-  /** Call for every socket frame: the next change to the wanted order came from someone else. */
+  /** Call for every socket frame, before it is applied: the change it makes to the wanted order came from someone else. */
   noteRemote: () => void;
+  /**
+   * Call once that frame has been applied, in the same tick. Many frames change nothing that renders (a
+   * `card.updated` older than the copy on screen, an ids-only ping, an unknown event), and the mark is cleared by a
+   * render, so without this it outlived the frame and held the viewer's own next sort as a teammate's (#3474).
+   */
+  noteFrameApplied: () => void;
   /**
    * Call when a board refetch starts that no socket frame asked for (tab focus, reconnect resync),
    * with its promise: until it settles, the changes it brings are someone else's, so they are held
@@ -349,6 +355,10 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   useEffect(() => () => { clearHold(); if (tagTimer.current) clearTimeout(tagTimer.current); }, []);
 
   const noteRemote = useCallback(() => { remote.current = true; }, []);
+  // React batches this with the frame's own updates: one render, where the frame's change is still remote and the
+  // mark is then cleared, whether or not the frame changed anything.
+  const [, renderAfterFrame] = useState(0);
+  const noteFrameApplied = useCallback(() => { renderAfterFrame((n) => n + 1); }, []);
   const noteReload = useCallback((done: unknown) => {
     if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
     reloads.current += 1;
@@ -429,6 +439,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     orderNotice: order,
     announcement,
     noteRemote,
+    noteFrameApplied,
     noteReload,
     noteBoardOrderChange,
     setNoticeHeld,

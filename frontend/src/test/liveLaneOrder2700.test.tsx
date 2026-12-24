@@ -287,6 +287,26 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(names(result.current.displayed)).toEqual(names(AFTER))
   })
 
+  // #3474: nothing re-renders for such a frame, so the mark has to end with the frame itself.
+  it('a frame that renders nothing does not hold the next own change, while a dialog is open', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true, busy: true })
+    act(() => { result.current.noteRemote(); result.current.noteFrameApplied() })
+    rerender({ ordered: AFTER, sortOn: true, busy: true })
+    expect(names(result.current.displayed)).toEqual(names(AFTER))
+    expect(result.current.notice).toBeNull()
+  })
+
+  it('a frame whose change lands in its own batch is still held (#3474)', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true, busy: true })
+    act(() => {
+      result.current.noteRemote()
+      rerender({ ordered: AFTER, sortOn: true, busy: true })
+      result.current.noteFrameApplied()
+    })
+    expect(names(result.current.displayed)).toEqual(names(BEFORE))
+    expect(result.current.notice?.text).toBe('Partner API changed. Lanes will re-sort when you pause.')
+  })
+
   const laneEls = () => BEFORE.map((l, i) => {
     const el = document.createElement('div')
     el.setAttribute('data-swimlane-id', String(l.id))
@@ -357,7 +377,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
       displayed: BEFORE, tags: new Map(), outlined: new Set(), keepSorted: true, setKeepSorted: vi.fn(), frozenAt: null,
       notice: { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [{ label: 'Dismiss', run }], dismissible: true },
       orderNotice: { text: 'Dana Okafor changed the board order. Your sort is still on.', actions: [{ label: 'Reset to board order', run }], dismissible: true },
-      announcement: 'Lanes re-sorted: Partner API moved up 2.', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld,
+      announcement: 'Lanes re-sorted: Partner API moved up 2.', noteRemote: vi.fn(), noteFrameApplied: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld,
     } as unknown as LiveLaneOrder
     function Static() {
       const [searchParams, setSearchParams] = useSearchParams()
@@ -384,7 +404,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
     const live = (notice: boolean) => ({
       displayed: BEFORE, tags: new Map(), outlined: new Set(), keepSorted: true, setKeepSorted: vi.fn(), frozenAt: null,
       notice: notice ? { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [], dismissible: true } : null,
-      orderNotice: null, announcement: '', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
+      orderNotice: null, announcement: '', noteRemote: vi.fn(), noteFrameApplied: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
     }) as unknown as LiveLaneOrder
     function Static({ notice }: { notice: boolean }) {
       const [searchParams, setSearchParams] = useSearchParams()
@@ -409,7 +429,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
       const live = {
         displayed: BEFORE, tags: new Map(), outlined: new Set(), keepSorted: true, setKeepSorted: vi.fn(), frozenAt: null,
         notice: shown ? { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [{ label: 'Dismiss', run: () => setShown(false) }], dismissible: true } : null,
-        orderNotice: null, announcement: '', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
+        orderNotice: null, announcement: '', noteRemote: vi.fn(), noteFrameApplied: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
       } as unknown as LiveLaneOrder
       return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} live={live} />
     }
