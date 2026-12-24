@@ -377,7 +377,7 @@ Values are at most 100 characters, so the list-valued ones are a readable summar
 |---|---|
 | Policy | `advisory · entry 2 · done 3 · 1a2b3c4d` |
 | Requirements | `warn · 2 requirements · 1a2b3c4d` |
-| Stage | `Doing > Ready · tracks: QA · 1 lane exception 1a2b3c4d` |
+| Stage | `Doing > Ready · checks: QA · 1 lane exception 1a2b3c4d` |
 
 A stage value lists its sub-columns and tracks in order, then the count and digest of its tracks' lane exceptions. It is empty for a plain column with no tracks. Renaming a track's field is not a stage change; adding or removing a lane exception is.
 
