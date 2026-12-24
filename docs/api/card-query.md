@@ -190,6 +190,72 @@ This is a deliberately small shape, not the full card object. Open the card on i
 
 ---
 
+### `GET /api/v1/cards/dimension-plans/mine/`
+
+> **Added in 1.3** (#3497)
+
+The open checks you own, across every board you can access, for a "My checks" list. A check is a
+[dimension](../features/dimension-fields.md) on a card, and you own it when you are the `owner` of its
+[dimension plan](card-moves.md#dimension-plans-since-13). The card can be assigned to someone else, or to nobody.
+
+Requires board access only (any role, including viewer). Personal access tokens need the `read` scope.
+
+**What is open:** the same rule as the [dimension matrix](board-dimension-matrix.md).
+
+| The check | Listed |
+|---|---|
+| Its value counts as open, or the value has no meaning set | Yes |
+| It has no value | Yes, with `value: null` |
+| Its value counts as done or not applicable | No |
+| Its swimlane marks the dimension not applicable | No |
+| The card is archived or in a done column | No |
+| The board hides the **Dimensions** card section | No |
+
+**Access scoping:** the same as `GET /api/v1/cards/` above. A check you own on a board you can no longer open is
+never listed or counted.
+
+**Query parameters:** none. Any query parameter is ignored, including `owner`, `board` and `page_size`.
+
+**Ordering:** target date ascending (checks with no target date last), then card `id`, then the dimension's position on
+its board.
+
+**Response shape:** `{count, results}`. `results` holds at most 50 rows and `count` is the full number of open checks.
+There is no way to fetch the rows past the 50th from this endpoint. A card with two open checks you own has two rows.
+
+```json
+{
+  "count": 2,
+  "results": [
+    {
+      "field": { "id": 31, "name": "Security" },
+      "value": "In review",
+      "next_action": "Send the pen test report",
+      "target_date": "2026-12-18",
+      "card": { "id": 412, "uid": "7c1e9a4b2d6f3a80", "title": "Review onboarding copy" },
+      "board": { "id": 4, "uid": "b81f0c3a95d2e617", "name": "Website relaunch" },
+      "column": { "id": 17, "name": "In review" }
+    },
+    {
+      "field": { "id": 58, "name": "Legal" },
+      "value": null,
+      "next_action": "",
+      "target_date": null,
+      "card": { "id": 377, "uid": "02d8b5e7f1c94a36", "title": "Update the pricing FAQ" },
+      "board": { "id": 9, "uid": "e4a7c2105b8d9f31", "name": "Support" },
+      "column": { "id": 52, "name": "Doing" }
+    }
+  ]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `field` | The dimension: `id` and `name` |
+| `value` | The dimension's current value, or `null` when it is not set |
+| `next_action` | Up to 200 characters; an empty string when there is none |
+| `target_date` | `YYYY-MM-DD`, or `null` |
+| `card`, `board`, `column` | Where the check is |
+
 ## Needs reassignment queue (since 1.3, #3033)
 
 Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access (or their account was deactivated), or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).

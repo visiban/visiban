@@ -4949,6 +4949,44 @@ class MyCardRowSerializer(serializers.Serializer):
     def get_is_blocked(self, obj) -> bool:
         return _is_blocked(obj)
 
+
+class MyDimensionPlanFieldSerializer(serializers.Serializer):
+    """The dimension of a ``GET /cards/dimension-plans/mine/`` row (#3497). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class MyDimensionPlanCardSerializer(serializers.Serializer):
+    """The card of a ``GET /cards/dimension-plans/mine/`` row (#3497). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    uid = serializers.CharField(read_only=True)
+    title = serializers.CharField(read_only=True)
+
+
+class MyDimensionPlanRowSerializer(serializers.Serializer):
+    """One row of ``GET /cards/dimension-plans/mine/`` (#3497): an open check the caller owns.
+
+    Stable since 1.3. Keyed by card and dimension, so there is no plan id. The
+    owner is always the caller and is not repeated; the card's assignee is left
+    out because the row is about the check, not the card. Built over the rows
+    of ``services.owned_dimension_plans.owned_open_checks``, which loads every
+    relation read here and sets ``check_value``.
+    """
+
+    field = MyDimensionPlanFieldSerializer(source="field_definition", read_only=True)
+    value = serializers.CharField(
+        source="check_value", read_only=True, allow_null=True,
+        help_text="The dimension's current value, or null when it is not set.",
+    )
+    next_action = serializers.CharField(read_only=True, help_text="An empty string when there is none.")
+    target_date = serializers.DateField(read_only=True, allow_null=True)
+    card = MyDimensionPlanCardSerializer(read_only=True)
+    board = MyCardBoardSerializer(source="card.board", read_only=True)
+    column = MyCardColumnSerializer(source="card.column", read_only=True)
+
+
 class BoardSettingChangeSerializer(serializers.Serializer):
     """One row of ``GET /boards/{id}/setting-changes/`` (#2913 AC-6). Stable since 1.3.
 
