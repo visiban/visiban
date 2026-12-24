@@ -7526,8 +7526,9 @@ schedule-config-check:
 
 # GitLab Pages: publishes docs-build's dist/ as docs.visiban.com (#2019). The
 # job name must be exactly "pages". Runs on release tags (after the guard, like
-# every publish job) and on main when the docs change, so a docs fix to either
-# the GA snapshot or docs/ is live once it merges.
+# every publish job) and on main when anything in docs-build-paths changes
+# (the docs and the repo files they link to), so a docs fix to either the GA
+# snapshot or docs/ is live once it merges.
 #
 # A deploy replaces the whole site, so a build older than what is live must not
 # publish: on main, one that left out the newest listed version (its release is

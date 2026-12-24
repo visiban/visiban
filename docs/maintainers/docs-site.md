@@ -122,7 +122,11 @@ A page that the old snapshot had and the new one lacks needs a rule in `docs-sit
 
 ## Checks
 
-Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it:
+Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it.
+
+`docs-build` and `pages` also run when a repo file the docs link to changes; `docs-build-paths` in `.gitlab-ci.yml` lists them.
+
+The `npm run check` suite:
 
 - **`npm run check:archive`:** an archived version describes only its release. It fails on a page that did not exist under `docs/` at the version's tag, and on a newer version marker. It needs the tags (`git fetch --tags origin`).
 
