@@ -240,15 +240,26 @@ export function isPinnedValueField(def: Pick<CustomFieldDefinition, "is_dimensio
 }
 
 /**
+ * Index of the sub-column whose cards are waiting, or null when none is (#3493): the last one, unless the column
+ * counts it as work. Browser twin of `wait_sub_column_index` in backend/boards/sub_column_split.py. An absent flag
+ * (an older server) reads as waiting. Analytics never calls it: those components use the server's `is_wait`.
+ */
+export function waitSubColumnIndex(column: Pick<Column, "sub_columns" | "last_sub_column_is_work">): number | null {
+  const n = stageSubColumns(column).length;
+  return n < 2 || column.last_sub_column_is_work ? null : n - 1;
+}
+
+/**
  * Per-sub-column counts for a split stage's header summary (#2386): "Doing" working, "Ready" waiting.
- * The last sub-column is counted as waiting (spec § Sub-columns and tracks).
+ * Which one waits, if any, is `waitSubColumnIndex`'s answer.
  */
 export function subColumnCounts(column: Column, cards: Pick<Card, "column" | "gates_passed">[]): { name: string; count: number; state: "working" | "waiting" }[] {
   const subs = stageSubColumns(column);
   if (subs.length === 0) return [];
   const counts = subs.map(() => 0);
   for (const c of cards) if (c.column === column.id) counts[cardSubColumnIndex(c, column)] += 1;
-  return subs.map((s, i) => ({ name: s.name, count: counts[i], state: i === subs.length - 1 ? "waiting" : "working" }));
+  const waits = waitSubColumnIndex(column);
+  return subs.map((s, i) => ({ name: s.name, count: counts[i], state: i === waits ? "waiting" : "working" }));
 }
 
 /** Names of the sub-columns either side of the card's own, for the Move to… steps (#2327). */

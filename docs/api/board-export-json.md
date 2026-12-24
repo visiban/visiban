@@ -288,7 +288,7 @@ This applies to the JSON export and is not a promise that two export files are b
   "show_row_chip_field_names": false,
   "always_show_column_rules": false,
   "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
-  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "sub_columns": [], "tracks": [] }],
+  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "last_sub_column_is_work": false, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
       "name": "Acme Corp",

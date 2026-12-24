@@ -114,6 +114,7 @@ BASE_PAYLOAD = {
         },
         {
             "name": "Doing", "position": 1, "wip_limit": 3, "sub_columns": ["Build", "Review"],
+            "last_sub_column_is_work": True,
             "entry_enforcement": "block", "tracks": ["Design review"],
             "entry_requirements": [
                 {"field": "Estimate", "field_set": None, "operator": "gte", "operand": "2"},

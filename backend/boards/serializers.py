@@ -94,7 +94,8 @@ class BoardTemplateSerializer(serializers.ModelSerializer):
             "Ordered list of column dicts: [{name, color, position}]. A column "
             "may also carry optional sub_columns (a list of names), tracks "
             "(a list of dimension field names), staleness_threshold_days "
-            "(1-36500, or null for the board default) and never_stale (boolean)."
+            "(1-36500, or null for the board default), never_stale (boolean) and "
+            "last_sub_column_is_work (boolean)."
         ),
     )
 
@@ -722,7 +723,7 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "id", "uid", "name", "position", "color", "wip_limit", "weight_limit",
             "allow_card_creation", "is_done", "policy", "sub_columns", "tracks",
             "entry_enforcement", "entry_requirements",
-            "staleness_threshold_days", "never_stale",
+            "staleness_threshold_days", "never_stale", "last_sub_column_is_work",
             "effective_staleness_threshold_days", "staleness_source",
         ]
         read_only_fields = ["uid", "entry_enforcement"]
@@ -731,6 +732,13 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "wip_limit": {"help_text": field_enforcement.COLUMN_WIP_LIMIT},
             "weight_limit": {"help_text": field_enforcement.COLUMN_WEIGHT_LIMIT},
             "entry_enforcement": {"help_text": field_enforcement.COLUMN_ENTRY_ENFORCEMENT},
+            "last_sub_column_is_work": {
+                "help_text": (
+                    "What time in the column's last sub-column counts as (#3493): false (the default) is waiting, "
+                    "true is work. Applies to all recorded time, so changing it also changes past reports. Stored "
+                    "and ignored on a column with no sub-columns."
+                ),
+            },
         }
 
     @extend_schema_field({"type": "integer", "nullable": True})
@@ -825,6 +833,9 @@ class PublicColumnSerializer(ColumnSerializer):
                 # 10): the team's working rules, not board structure.
                 "staleness_threshold_days", "never_stale",
                 "effective_staleness_threshold_days", "staleness_source",
+                # How the team's reports count time (#3493); the share view
+                # shows bare sub-column counts, so a visitor has no use for it.
+                "last_sub_column_is_work",
             )
         ]
 

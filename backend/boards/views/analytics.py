@@ -151,7 +151,8 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     child=serializers.FloatField(allow_null=True),
                     help_text=(
                         "Gated stages only (#2360): the mean of the In period visits' time in the stage's "
-                        "last sub-column, which #1102 counts as wait time. The mean is over visits with "
+                        "last sub-column, which counts as wait time (#1102), or 0 in a column that counts it as "
+                        "work (`last_sub_column_is_work`, #3493). The mean is over visits with "
                         "a gate record only (#2752), while throughput_avg_days_per_column counts every "
                         "visit, so on a board with history from before the stage had sub-columns the "
                         "two are not a subtraction pair. A stage with no sub-columns is absent. Additive."
@@ -167,7 +168,7 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                 "throughput_work_avg_days_per_column": serializers.DictField(
                     child=serializers.FloatField(allow_null=True),
                     help_text=(
-                        "Gated stages only (#2750): the mean work time (every sub-column before the last) "
+                        "Gated stages only (#2750): the mean work time (every sub-column not counted as wait) "
                         "of the same In period visits as throughput_wait_avg_days_per_column, so the two "
                         "add up to the mean of the visits with a gate record. A stage with no sub-columns "
                         "is absent. Additive."
@@ -237,8 +238,8 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                 },
             ),
             help_text=(
-                "Gated stages only (#2764): column name to its current sub-columns in board order, the "
-                "last tagged `is_wait`. `{}` on a board with no gated stage, and when the filters load no "
+                "Gated stages only (#2764): column name to its current sub-columns in board order; `is_wait` is "
+                "true on the last one, unless the column counts it as work (#3493). `{}` on a board with no gated stage, and when the filters load no "
                 "card. Additive."
             ),
         ),
@@ -1311,7 +1312,7 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
                 "group_keys": _GROUP_KEYS_FIELD,
                 "wait_days": serializers.FloatField(
                     allow_null=True,
-                    help_text="Days of the cycle in gated stages' last sub-columns (#2360); 0 when none. Additive.",
+                    help_text="Days of the cycle in gated stages' last sub-columns, except in columns that count them as work (#2360, #3493); 0 when none. Additive.",
                 ),
                 "work_days": serializers.FloatField(
                     allow_null=True, help_text="`value_days` minus `wait_days` (#2360). Additive.",
@@ -1393,7 +1394,7 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                     allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
                 ),
                 "split_wait_days": serializers.FloatField(
-                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-columns, except in columns that count them as work, #3493); null like split_work_days.",
                 ),
                 "split_finished": serializers.IntegerField(
                     allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
@@ -1419,7 +1420,7 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                     allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
                 ),
                 "split_wait_days": serializers.FloatField(
-                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-columns, except in columns that count them as work, #3493); null like split_work_days.",
                 ),
                 "split_finished": serializers.IntegerField(
                     allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
@@ -1647,13 +1648,13 @@ _WIP_AGE_RESPONSE = inline_serializer(
                         # Additive (#2765): only on a gated stage's entry; the keys are absent otherwise.
                         "work_days": serializers.FloatField(
                             required=False, allow_null=True,
-                            help_text="Gated stages only (#2765): the card's time in sub-columns before the last, "
+                            help_text="Gated stages only (#2765): the card's time in the sub-columns not counted as wait, "
                             "over its visits with a sub-column record. Null when none has one.",
                         ),
                         "wait_days": serializers.FloatField(
                             required=False, allow_null=True,
-                            help_text="Gated stages only (#2765): the card's time in the last sub-column. "
-                            "Null when no visit has a sub-column record.",
+                            help_text="Gated stages only (#2765): the card's time in the last sub-column, or 0 when the column "
+                            "counts that time as work (#3493). Null when no visit has a sub-column record.",
                         ),
                         "unrecorded_days": serializers.FloatField(
                             required=False,
@@ -1708,12 +1709,12 @@ _DWELL_COLUMN_FIELD = inline_serializer(
             child=serializers.FloatField(allow_null=True), allow_null=True,
             help_text=(
                 "Gated stages only (#2360): `{p50, p85, p95}` of the visits' work time (sub-columns "
-                "before the last). Null for a stage with no sub-columns. Additive."
+                "before the last, and the last too when the column counts it as work, #3493). Null for a stage with no sub-columns. Additive."
             ),
         ),
         "wait_percentiles": serializers.DictField(
             child=serializers.FloatField(allow_null=True), allow_null=True,
-            help_text="The same for wait time (the last sub-column), null for a stage with no sub-columns. Additive (#2360).",
+            help_text="The same for wait time (the last sub-column; zeros when the column counts it as work, #3493), null for a stage with no sub-columns. Additive (#2360).",
         ),
         "wait_share": serializers.FloatField(
             allow_null=True,
@@ -1751,7 +1752,10 @@ _DWELL_COLUMN_FIELD = inline_serializer(
             fields={
                 "sub_column_uid": serializers.CharField(),
                 "name": serializers.CharField(),
-                "is_wait": serializers.BooleanField(help_text="The stage's last sub-column, counted as wait time (#1102)."),
+                "is_wait": serializers.BooleanField(help_text=(
+                    "True when time in this sub-column counts as wait: the last one, unless the column counts it "
+                    "as work (#1102, #3493). At most one per column."
+                )),
                 "current_count": serializers.IntegerField(help_text="Cards not archived in this sub-column now."),
                 "start_count": serializers.IntegerField(
                     allow_null=True, help_text="Cards here at the end of the range's first day, as cumulative flow's `start_count`.",
@@ -1764,7 +1768,7 @@ _DWELL_COLUMN_FIELD = inline_serializer(
                 "blocked_days": serializers.FloatField(help_text=(
                     "Blocked time in this sub-column inside the range, in days, unrounded (#2757). Never "
                     "subtracted from any time: a block counts in the sub-column the card was in while "
-                    "blocked, so it is wait in the last sub-column and work before it."
+                    "blocked, so it is wait where `is_wait` is true and work elsewhere."
                 )),
             },
         ),

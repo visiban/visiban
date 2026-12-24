@@ -15,7 +15,7 @@ import { isImeComposing } from "../../utils/imeComposition";
 import ColumnStalenessField from "./ColumnStalenessField";
 import { parseStaleDays, staleTag } from "../../utils/stalenessSettings";
 import { boardStaleDays as resolveBoardStaleDays, effectiveStaleDays, staleClockColumnNote } from "../../utils/staleness";
-import { stageSubColumns } from "../../utils/stages";
+import { stageSubColumns, waitSubColumnIndex } from "../../utils/stages";
 import { entryHeaderLine } from "../../utils/entryRequirements";
 import { CONFIGURATION_FIELD_LABEL, configurationValueText, entryRequirementsSummary, savedMovesLine, stageExceptionsSeen } from "../../utils/columnSettings";
 import { stageErrorMessage } from "../../utils/stageSettings";
@@ -27,7 +27,7 @@ import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { activeWipLimit } from "../../utils/wipLimit";
 
 /** Column settings' sections (#3115). Deep links open on one: the policy popover's Edit policy opens Entering. */
-export type ColumnSettingsSection = DraftSection | "stage";
+export type ColumnSettingsSection = DraftSection;
 
 const SECTIONS: { id: ColumnSettingsSection; label: string }[] = [
   { id: "general", label: "General" },
@@ -92,7 +92,7 @@ function plural(n: number, one: string, many = `${one}s`) {
 const FIELD_SECTIONS: Record<string, ColumnSettingsSection[]> = {
   name: ["general"], color: ["general"], allow_card_creation: ["general"],
   wip_limit: ["limits"], weight_limit: ["limits"], never_stale: ["limits"], staleness_threshold_days: ["limits"],
-  is_done: ["completion"], policy: ["entering", "completion"],
+  is_done: ["completion"], policy: ["entering", "completion"], last_sub_column_is_work: ["stage"],
 };
 
 /** The column fields a draft would save. Compared draft against base, the difference is what the user changed. */
@@ -108,6 +108,7 @@ function columnFields(d: ColumnDraftSections): Partial<Column> {
     staleness_threshold_days: parseStaleDays(d.limits.staleDays, true).days,
     is_done: d.completion.isDone,
     policy: draftPolicy(d),
+    last_sub_column_is_work: d.stage.lastSubColumnIsWork,
   };
 }
 
@@ -373,7 +374,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         not_applicable: (baseOverride?.stage?.not_applicable?.current as typeof seen.not_applicable | undefined) ?? seen.not_applicable,
       };
     }
-    const editedSections: ColumnSettingsSection[] = [...dirtySections, ...(sendStage ? ["stage" as const] : [])];
+    const editedSections: ColumnSettingsSection[] = [...new Set([...dirtySections, ...(sendStage ? ["stage" as const] : [])])];
     setSaving(true);
     setError(null);
     setConflictLines(null);
@@ -448,7 +449,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       return n ? plural(n, "sub-column") : "No sub-columns";
     })(),
   };
-  const edited = (id: ColumnSettingsSection) => !readOnly && (notSaved.includes(id) || (id === "stage" ? stageDirty : dirtySections.includes(id)));
+  const edited = (id: ColumnSettingsSection) => !readOnly && (notSaved.includes(id) || dirtySections.includes(id) || (id === "stage" && stageDirty));
 
   const rail = (
     <div className={`${isPhone ? "flex-1" : "w-56 shrink-0 border-r border-line"} relative overflow-y-auto py-3 px-3`}>
@@ -685,6 +686,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       return (
         <dl className="flex flex-col gap-2">
           {readOnlyRow("Sub-columns", subs.length ? subs.map((s) => s.name).join(", ") : "None")}
+          {subs.length > 0 && readOnlyRow("Time in the last sub-column", waitSubColumnIndex(column) === null ? "Counts as work" : "Counts as waiting")}
           {readOnlyRow("Tracks", (column.tracks ?? []).length ? [...(column.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.name).join(", ") : "None")}
         </dl>
       );
@@ -730,6 +732,8 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               busy={saving}
               onDraftChange={setStageDraft}
               onDirtyChange={onStageDirtyChange}
+              lastIsWork={draft.stage.lastSubColumnIsWork}
+              onLastIsWorkChange={(lastSubColumnIsWork) => edit("stage", { lastSubColumnIsWork })}
             />
           </div>
         )}
@@ -822,7 +826,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
  * renders a can't-load state and reports no draft: the stage save replaces every lane exception it sends, so a panel
  * seeded from an empty list would wipe them (frontend/CLAUDE.md § Gated stages and tracks).
  */
-function StageTab({ boardId, column, swimlanes, definitions, cards, busy, onDraftChange, onDirtyChange }: {
+function StageTab({ boardId, column, swimlanes, definitions, cards, busy, onDraftChange, onDirtyChange, lastIsWork, onLastIsWorkChange }: {
   boardId: number;
   column: Column;
   swimlanes?: Swimlane[];
@@ -831,6 +835,8 @@ function StageTab({ boardId, column, swimlanes, definitions, cards, busy, onDraf
   busy: boolean;
   onDraftChange: (draft: StageDraft) => void;
   onDirtyChange: (dirty: boolean) => void;
+  lastIsWork: boolean;
+  onLastIsWorkChange: (isWork: boolean) => void;
 }) {
   const board = useOptionalBoardContext()?.board;
   const lanes = swimlanes ?? board?.swimlanes;
@@ -855,6 +861,8 @@ function StageTab({ boardId, column, swimlanes, definitions, cards, busy, onDraf
       // Embedded (#3116): the dialog's one Save sends the stage with every other section.
       onDraftChange={onDraftChange}
       onDirtyChange={onDirtyChange}
+      lastIsWork={lastIsWork}
+      onLastIsWorkChange={onLastIsWorkChange}
       busy={busy}
     />
   );

@@ -203,7 +203,7 @@ Columns represent pipeline stages. Each column has:
     - **Limits & aging:** WIP limit, weight limit and **Stale after** (the board default, a number of days, or **Never goes stale**).
     - **Entering this column:** **Guidance**, the entry criteria and whether the mover is shown them or asked to confirm them, marked **Not enforced**, and a read-only summary of the column's entry requirements with a link to **Board settings › Rules**.
     - **Completion:** **Count as completed** and the **Definition of done**. Changing Count as completed recalculates past cycle time, lead time, throughput and the flow chart.
-    - **Stage:** sub-columns, tracks and swimlane exceptions. Stage saves with the rest of the dialog in one **Save**; see [Stage settings](sub-columns.md#stage-settings).
+    - **Stage:** sub-columns, tracks and swimlane exceptions, and what time in the last sub-column counts as (changing it also changes past reports). Stage saves with the rest of the dialog in one **Save**; see [Stage settings](sub-columns.md#stage-settings).
 
     **Save** saves General, Limits & aging, Entering and Completion as one change.
 

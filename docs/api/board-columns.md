@@ -40,6 +40,7 @@ Column objects returned by all endpoints include the following fields:
 | `policy` | object / null | The column's written [policy](../features/column-policies.md), or `null` for none (Since 1.3) |
 | `staleness_threshold_days` | integer / null | Days in this column before a card in it is stale, from 1 to 36500 (*Added in 1.3*) |
 | `never_stale` | boolean | When `true`, cards in this column are never stale, default `false` (*Added in 1.3*) |
+| `last_sub_column_is_work` | boolean | When `true`, time in the column's last sub-column counts as work instead of waiting, default `false` (*Added in 1.3*) |
 | `effective_staleness_threshold_days` | integer / null | Read-only threshold that applies to cards in this column, in days (*Added in 1.3*) |
 | `staleness_source` | string | Read-only source of the effective threshold (*Added in 1.3*) |
 
@@ -64,6 +65,7 @@ Column objects returned by all endpoints include the following fields:
 - **`never_stale`:**
     - Board admins and site admins only.
     - Left out of the anonymous share-link payload.
+- **`last_sub_column_is_work`:** see [What the last sub-column counts as](#last-sub-column-since-13).
 - **`effective_staleness_threshold_days`:** `null` means cards in the column are never stale; read `staleness_source` for why.
 - **`staleness_source`:**
     - The values are `done` (a done column), `never` (`never_stale` is `true`), `column` (the column's own `staleness_threshold_days`) or `board` (the board's), checked in that order.
@@ -111,7 +113,7 @@ Column objects returned by all endpoints include the following fields:
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
 Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3)
+**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3), `last_sub_column_is_work` (boolean, since 1.3)
 
 `PUT` and `PATCH` are both accepted. `PATCH` changes only the fields you send.
 
@@ -142,6 +144,19 @@ An invalid `staleness_threshold_days` returns `400` keyed to the field, with one
 | `1.5` | `Whole days only.` |
 
 Every change writes a board setting-change row named `column:<column uid>:staleness`, with the old and new values encoded as `""` (board default), `"14"`, `"never"` or `"never:14"`. The board's own `staleness_threshold_days` is audited the same way. A column change broadcasts the existing `column.updated` event, with the new fields; there is no new event.
+
+<a id="last-sub-column-since-13"></a>
+
+#### What the last sub-column counts as (since 1.3)
+
+`last_sub_column_is_work` says how flow reports count the time cards spend in the last sub-column of a split column (#3493): `false` (the default) is waiting, `true` is work.
+
+- It applies to all recorded time, past and future. Reports work the split out when they are read, so changing it also changes past reports, and changing it back restores them.
+- With `true`, no sub-column of the column has `is_wait: true`, its wait numbers are `0` (not `null`) and all its recorded time is work. A number that is `null` for another reason (a sample that is too small, no sub-column record) stays `null`. The column's total times do not change.
+- It belongs to the last position, whichever sub-column is there after an add, a removal or a reorder.
+- A column with no sub-columns accepts and stores it, and ignores it.
+- Board admins and site admins only (a member gets `403`). A value that is not a boolean, including `null`, returns `400` keyed to the field. Left out of the anonymous share-link payload, and not a value of `ordering`.
+- A change writes a `column:<column uid>:last_sub_column_is_work` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923) and broadcasts the existing `column.updated` event.
 
 #### Column policy (since 1.3)
 

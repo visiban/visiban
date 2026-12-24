@@ -54,7 +54,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Validated",
@@ -70,7 +71,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Scoped",
@@ -86,7 +88,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Prioritized",
@@ -102,7 +105,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "In Build",
@@ -118,7 +122,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Beta",
@@ -134,7 +139,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Launched",
@@ -150,7 +156,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     },
     {
       "name": "Monitoring",
@@ -166,7 +173,8 @@
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
-      "never_stale": false
+      "never_stale": false,
+      "last_sub_column_is_work": false
     }
   ],
   "swimlanes": [

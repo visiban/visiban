@@ -54,6 +54,7 @@ The example shows one template of the list.
     - A template's terminal column(s) (e.g. "Done", "Closed Won") also carry `is_done: true`. The key is omitted (not `false`) on every other column.
     - Since 1.3 a column may also carry a [`policy`](board-columns.md#column-policy-since-13), applied to the new column; a malformed one is dropped rather than failing board creation.
     - Since 1.3 a column may also carry `staleness_threshold_days` and `never_stale`, with the [column rules](board-columns.md#column-staleness-since-13); an invalid value falls back to the default (board threshold, `false`).
+    - Since 1.3 a column may also carry [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13); anything but `true` counts as `false`.
     - Since 1.3 a column may also carry `sub_columns` and `tracks`, lists of names; each track becomes a [dimension](../features/dimension-fields.md#dimension-fields-13) dropdown field, shared by name across columns.
     - A template creates no cards, so it carries no card content such as [dimension plans](cards.md#dimension-plans-since-13) (see [Decision record](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)).
 

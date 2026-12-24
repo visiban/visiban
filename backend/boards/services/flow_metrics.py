@@ -38,6 +38,7 @@ from ..models import (
     BlockCategory, Card, CardBlock, CardGateTransition, CardMovement, CardRelation, Column, SubColumn,
     SwimlaneCustomFieldValue,
 )
+from ..sub_column_split import wait_sub_column_index
 
 # The sample-size floor (ADR "Percentiles and sample size"). The one place it
 # lives, so the API and the UI cannot disagree: the UI draws what comes back.
@@ -451,8 +452,9 @@ class Visit:
     # that does not match Card.column. Such a visit is reported as excluded.
     measured: bool = True
     # Gated stages (#2360): the gate position the card entered with, and the
-    # ``(begin, end)`` spans it spent in the stage's last sub-column, which
-    # #1102 counts as wait time. ``wait_spans`` stays None in a stage with no
+    # ``(begin, end)`` spans it spent in the sub-column that counts as waiting:
+    # the last one (#1102), unless the column counts it as work (#3493), where
+    # the list is empty. ``wait_spans`` stays None in a stage with no
     # sub-columns, so its visits report no work/wait split at all.
     entry_gates: int | None = None
     wait_spans: list | None = None
@@ -469,7 +471,7 @@ class Visit:
         return self.end is None
 
     def wait_days(self, since=None, until=None):
-        """Days in the last sub-column, clipped to ``[since, until]``; None when not gated."""
+        """Days in the sub-column that counts as waiting, clipped to ``[since, until]``; None when not gated."""
         if self.wait_spans is None:
             return None
         seconds = 0.0
@@ -1177,10 +1179,13 @@ def _deciding_rows(cards, *, now, as_of=None):
 
 
 class _GateStage(NamedTuple):
-    """A gated stage as it is now: which sub-column is last (#2360)."""
+    """A gated stage as it is now: which sub-column is last, and which one waits (#2360, #3493)."""
 
+    # The last index, only ever a clamp for a recorded position.
     last: int
-    last_uid: str
+    # The sub-column whose time is wait (``wait_sub_column_index``), or None in a
+    # column that counts its last sub-column as work, where nothing waits.
+    wait_uid: str | None
     uids: frozenset
     # The stage's sub-column uids and names in board order (#2752).
     order: tuple = ()
@@ -1190,8 +1195,8 @@ class _GateStage(NamedTuple):
         """The current sub-column a recorded position falls in (#2752), by the rule ``waits`` uses.
 
         Its own uid when that still belongs to the stage, else the sub-column
-        at ``index`` today, clamped to the last, so the last sub-column's spans
-        are exactly the visit's wait spans.
+        at ``index`` today, clamped to the last, so the waiting sub-column's
+        spans are exactly the visit's wait spans.
         """
         if sub_uid and sub_uid in self.uids:
             return sub_uid
@@ -1200,8 +1205,9 @@ class _GateStage(NamedTuple):
         return self.order[min(max(index, 0), len(self.order) - 1)]
 
     def waits(self, index, sub_uid):
-        """True when a card at this position sits in the stage's last sub-column.
+        """True when a card at this position sits in the sub-column that counts as waiting.
 
+        Never in a column that counts its last sub-column as work (#3493).
         A position is judged by its sub-column's identity when it has one that
         still belongs to the stage, so an edit that re-indexes sub-columns (a
         count change, a reorder) does not move recorded time between work and
@@ -1209,8 +1215,10 @@ class _GateStage(NamedTuple):
         sub-column's uid matches nothing) the index decides, against today's
         stage.
         """
+        if self.wait_uid is None:
+            return False
         if sub_uid and sub_uid in self.uids:
-            return sub_uid == self.last_uid
+            return sub_uid == self.wait_uid
         return index >= self.last
 
 
@@ -1227,22 +1235,27 @@ def _gate_last_index(board):
 
     The stage's current sub-columns decide which one is "last", so time
     recorded before a stage edit is judged against today's last sub-column
-    (documented in docs/features/flow-metrics.md).
+    (documented in docs/features/flow-metrics.md). So is what that sub-column
+    counts as (#3493): the setting applies to all recorded time, past included.
     """
     rows = (
         SubColumn.objects.filter(column__board=board)
         .order_by("column_id", "position", "id")
-        .values_list("column__uid", "uid", "name")
+        .values_list("column__uid", "uid", "name", "column__last_sub_column_is_work")
     )
     by_column: dict = {}
-    for column_uid, uid, name in rows:
+    last_is_work: dict = {}
+    for column_uid, uid, name, is_work in rows:
         by_column.setdefault(column_uid, []).append((uid, name))
+        last_is_work[column_uid] = is_work
     stages = {}
     for column_uid, subs in by_column.items():
         if len(subs) > 1:
             uids = tuple(uid for uid, _ in subs)
+            waits = wait_sub_column_index(len(uids), last_is_work[column_uid])
             stages[column_uid] = _GateStage(
-                len(uids) - 1, uids[-1], frozenset(uids), uids, tuple(name for _, name in subs),
+                len(uids) - 1, None if waits is None else uids[waits], frozenset(uids), uids,
+                tuple(name for _, name in subs),
             )
     return stages
 
@@ -1335,10 +1348,11 @@ def _entry_position(visit, transitions, left):
 
 
 def _wait_spans(visit, transitions, stage, entry, now):
-    """The visit's spans in its stage's last sub-column (#1102 "wait"), and its final position.
+    """The visit's spans in the sub-column that counts as waiting, and its final position.
 
     #1102: sub-columns before the last count as work time and the last counts
-    as wait time. The card starts at ``entry``, then each later row inside the
+    as wait time, unless the column counts it as work (#3493): then there are
+    no spans, and the visit is all work. The card starts at ``entry``, then each later row inside the
     visit sets its position. Blocked time is not subtracted from work, so
     work + wait is the sample's value: #1102 asked for "minus blocked time",
     and the owner decided against it (2026-11-28, #2757, dated note under ADR
@@ -2272,7 +2286,7 @@ def sub_column_flow(flow, flow_range):
             {
                 "sub_column_uid": sub_uid,
                 "name": name,
-                "is_wait": sub_uid == stage.last_uid,
+                "is_wait": sub_uid == stage.wait_uid,
                 "current_count": current[uid][sub_uid],
                 "start_count": at_start[uid][sub_uid] if moments is not None else None,
                 "end_count": at_end[uid][sub_uid] if moments is not None else None,
@@ -2304,7 +2318,7 @@ def stage_sub_columns(flow):
     """``{column uid: [{sub_column_uid, name, is_wait}]}`` for the gated stages, in board order (#2764)."""
     return {
         uid: [
-            {"sub_column_uid": sub_uid, "name": name, "is_wait": sub_uid == stage.last_uid}
+            {"sub_column_uid": sub_uid, "name": name, "is_wait": sub_uid == stage.wait_uid}
             for sub_uid, name in zip(stage.order, stage.names)
         ]
         for uid, stage in flow.gate_last.items()
@@ -2360,8 +2374,8 @@ def _sub_column_blocked_seconds(flow, flow_range, stages):
 
     Owner decision 2026-11-28 (#2757, ADR #1532 note): blocked time is never
     subtracted from work; it counts in the sub-column where it happened, so a
-    block while the card sat in the stage's last sub-column is wait and one
-    earlier is work. Each block's part inside the range is intersected with
+    block while the card sat in the sub-column that counts as waiting is wait
+    and any other is work. Each block's part inside the range is intersected with
     the card's stays (``Visit.sub_spans``); a visit with no gate evidence has
     none, so it adds nothing. Overlapping blocks each count, as in
     ``blocked_summary``. The block rows are the ones ``blocked_summary`` reads
@@ -2542,8 +2556,8 @@ def _card_split(stage, acc, value_days):
     if not acc.get("recorded"):
         return {"work_days": None, "wait_days": None, "unrecorded_days": value_days, "sub_columns": []}
     seconds, blocked = acc["seconds"], acc["blocked"]
-    wait = seconds.get(stage.last_uid, 0.0) / SECONDS_PER_DAY
-    work = sum(v for uid, v in seconds.items() if uid != stage.last_uid) / SECONDS_PER_DAY
+    wait = seconds.get(stage.wait_uid, 0.0) / SECONDS_PER_DAY
+    work = sum(v for uid, v in seconds.items() if uid != stage.wait_uid) / SECONDS_PER_DAY
     return {
         "work_days": work,
         "wait_days": wait,
@@ -2551,7 +2565,7 @@ def _card_split(stage, acc, value_days):
         "sub_columns": [
             {
                 "sub_column_uid": sub_uid,
-                "is_wait": sub_uid == stage.last_uid,
+                "is_wait": sub_uid == stage.wait_uid,
                 "value_days": seconds.get(sub_uid, 0.0) / SECONDS_PER_DAY,
                 "blocked_days": blocked.get(sub_uid, 0.0) / SECONDS_PER_DAY,
             }

@@ -71,14 +71,19 @@ export const CONFIGURATION_FIELD_LABEL: Record<string, string> = {
   is_done: "Count as completed",
   policy: "Guidance or definition of done",
   sub_columns: "Sub-columns",
+  last_sub_column_is_work: "Time in the last sub-column",
   tracks: "Tracks",
   not_applicable: "Lane exceptions",
 };
 
-/** A saved value as the 409 message shows it: "none", "Yes" / "No", names for sub-columns and tracks. */
+/** A saved value as the 409 message shows it: "none", "Yes" / "No" ("Work" / "Waiting" for the last sub-column), names for sub-columns and tracks. */
 export function configurationValueText(field: string, value: unknown, fieldName: (id: number) => string | undefined = () => undefined): string {
   if (value === null || value === undefined || value === "") return "none";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") {
+    // #3493: the control says Waiting / Work, so the message does too.
+    if (field === "last_sub_column_is_work") return value ? "Work" : "Waiting";
+    return value ? "Yes" : "No";
+  }
   if (field === "sub_columns" && Array.isArray(value)) {
     return value.length ? value.map((s) => (s as { name?: string }).name ?? "").join(", ") : "none";
   }

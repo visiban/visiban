@@ -28,8 +28,9 @@ function WhatIsWait() {
       {open && (
         <p id={id} className="text-fg-tertiary" data-testid="what-is-wait-text">
           In a column split into sub-columns, wait is the time cards spend in its last sub-column, done with this
-          step and not yet taken by the next. The other sub-columns are work. The dotted part of a bar is the wait
-          share of the column&apos;s median time, from the stays that have a sub-column record.{" "}
+          step and not yet taken by the next, unless the column&apos;s settings count that time as work. The other
+          sub-columns are work. The dotted part of a bar is the wait share of the column&apos;s median time, from the
+          stays that have a sub-column record.{" "}
           <HelpLink topic="analytics.work-and-wait" variant="text" />
         </p>
       )}
