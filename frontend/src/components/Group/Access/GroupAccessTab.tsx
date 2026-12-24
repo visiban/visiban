@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type Ref } from "react";
+import SelectDropdown from "../../Common/SelectDropdown";
 import { Link } from "react-router-dom";
 import type { BoardRole, Group, GroupMembership } from "../../../types";
 import Avatar from "../../Common/Avatar";
@@ -157,27 +158,28 @@ export default function GroupAccessTab({
                         </span>
                       )}
                     </td>
-                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:min-w-0">
                       {m.is_inherited
-                        ? <AccessBadge variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
+                        ? <AccessBadge wrap variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
                         : <AccessBadge variant="direct" label={change ? `Direct · ${change === "raised" ? "raises" : "lowers"} inherited role` : "Direct"} />}
                     </td>
-                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full text-right max-sm:text-left">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full max-sm:min-w-0 text-right max-sm:text-left">
                       {!m.is_inherited ? (
                         locked ? null : editing === m.user.id ? (
                           <span
                             className="inline-flex items-center gap-1.5 max-sm:flex-wrap"
-                            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelEdit(m.user.id); } }}
+                            // With the role list open, Escape belongs to the list (its escape-stack entry); the next one cancels (#3463).
+                            onKeyDown={(e) => { if (e.key === "Escape" && !e.currentTarget.querySelector('[aria-expanded="true"]')) { e.stopPropagation(); cancelEdit(m.user.id); } }}
                           >
-                            <select
+                            <SelectDropdown
                               autoFocus
-                              aria-label={`Role for ${name}`}
+                              phoneSheet
+                              ariaLabel={`Role for ${name}`}
                               value={draft}
-                              onChange={(e) => setDraft(e.target.value as BoardRole)}
-                              className="h-8 max-sm:h-11 rounded-md border border-line-strong bg-surface px-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                            >
-                              {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
-                            </select>
+                              onChange={(v) => setDraft(v)}
+                              className="[&>button]:h-8 max-sm:[&>button]:h-11"
+                              options={ROLES.map((r) => ({ value: r, label: label(r) }))}
+                            />
                             <Button variant="primary" aria-label={`Save role for ${name}`} onClick={() => void changeRole(m.user.id, draft, m.role)}>Save</Button>
                             <Button variant="quiet" aria-label={`Cancel role change for ${name}`} onClick={() => cancelEdit(m.user.id)}>Cancel</Button>
                           </span>
@@ -187,9 +189,9 @@ export default function GroupAccessTab({
                             onClick={() => startEdit(m.user.id, m.role)} aria-label={`Change role for ${name}`}>Change role</Button>
                         )
                       ) : source && canAdminister(source.id) ? (
-                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded sm:whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Change on {source.name}</Link>
+                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded sm:whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:max-w-full max-sm:min-h-11 max-sm:items-center"><span className="min-w-0 break-words">Change on {source.name}</span></Link>
                       ) : (
-                        <span className="text-fg-secondary">Ask an admin of {m.inherited_from ?? "the parent group"}</span>
+                        <span className="text-fg-secondary break-words">Ask an admin of {m.inherited_from ?? "the parent group"}</span>
                       )}
                     </td>
                   </tr>
@@ -225,11 +227,11 @@ export default function GroupAccessTab({
               {subgroups.map((sg) => {
                 const n = sg.custom_direct_count ?? 0;
                 return (
-                  <li key={sg.id} className="flex items-center gap-2 px-3 py-2.5 border-b border-line last:border-b-0">
+                  <li key={sg.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b border-line last:border-b-0">
                     <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" focusable="false">
                       <path d="M1.5 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5h6.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
                     </svg>
-                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-0 break-words text-sm text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center">{sg.name}</Link>
+                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-[8ch] break-words text-sm text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center"><span className="min-w-0 break-words">{sg.name}</span></Link>
                     {!sg.navigation_only && (n > 0
                       ? <AccessBadge variant="direct" label={`Custom +${n} direct`} />
                       : <AccessBadge variant="inherited" label="Inherits" />)}

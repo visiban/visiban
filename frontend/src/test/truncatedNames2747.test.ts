@@ -123,6 +123,8 @@ const WRAPPED: Record<string, string[]> = {
   'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   // The opened card's Pinned strip (#2905): a pinned item's name and source wrap inside the chip.
   'components/Card/CardPinnedStrip.tsx': ['{itemTitle(item)}', '{metaSource(item)}'],
+  // A child row's label chips (#2747): they were cut at 12 characters with the full name only in `title`.
+  'components/Card/CardChildrenTab.tsx': ['{l.name}', '{child.title}'],
   'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'components/Board/PhoneBoard.tsx': ['{sub.name}'],
   'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}', '{b.description}'],
@@ -321,8 +323,8 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   // Third #2883 pass: the History page's group name heading, and the Filter panel row's left cluster at 320px.
   // Since #3229 every group view, History included, names the group in the one shared header: the name sits
   // in PageHeading's wrapping h2, and the old clipped History row must not come back.
-  ['pages/GroupDetail.tsx', 'title={<span className="inline-flex items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}', 'mb-3 truncate text-xl'],
-  ['components/Page/parts.tsx', 'className="text-2xl font-semibold text-fg break-words focus:outline-none">{title}</Tag>', 'text-2xl font-semibold text-fg truncate'],
+  ['pages/GroupDetail.tsx', 'title={<span className="inline-flex max-w-full items-center gap-2 min-w-0">{groupIcon}{nameNode}</span>}', 'mb-3 truncate text-xl'],
+  ['components/Page/parts.tsx', 'className="min-w-0 text-2xl font-semibold text-fg break-words focus:outline-none">{title}</Tag>', 'text-2xl font-semibold text-fg truncate'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ScopeTag scope={h.scope} />', 'flex items-center gap-1.5 min-w-0">\n                    <ScopeTag scope={h.scope} />'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ActiveMark active={!!cur}', 'flex items-center gap-1.5 min-w-0">\n                    <ActiveMark active={!!cur}'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0', 'flex items-center gap-1.5 min-w-0">\n          <ActiveMark'],
@@ -360,6 +362,9 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Admin/UsersBulkDialog.tsx', 'text-fg min-w-[8ch] break-words', 'text-fg truncate'],
   ['components/Admin/UsersBulkDialog.tsx', 'text-xs text-fg-muted shrink-0 max-w-[50%] break-all', 'text-xs text-fg-muted truncate'],
   ['components/Common/Chart.tsx', 'max-w-[14rem] [overflow-wrap:anywhere]', 'max-w-[14rem] truncate'],
+  // Phone width turns the subgroup link into a flex box, so the name has its own shrinkable box.
+  ['components/Group/Access/GroupAccessTab.tsx', '<span className="min-w-0 break-words">{sg.name}</span></Link>', 'max-sm:items-center">{sg.name}</Link>'],
+  ['pages/GroupDetail.tsx', '<span className="min-w-0 break-words">{group.name}</span>', ') : group.name;'],
   // Last #2883 pass: rows where a wrapping name sat beside content-sized siblings and collapsed on a phone.
   // The "clipped" value is the old unfloored or unwrapped class.
   ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-2 gap-y-1 mb-1', 'flex items-center gap-2 mb-1'],
@@ -514,5 +519,41 @@ const CLIP_LITERALS_ALLOWED: Record<string, string[]> = {
 describe('clip classes held outside className (#2747)', () => {
   it('a clip class in a variable or prop sits only where the text is reachable another way', () => {
     expect(clipLiteralsOutsideClassName()).toEqual(CLIP_LITERALS_ALLOWED)
+  }, 120_000)
+})
+
+/**
+ * `break-words` does nothing for a bare string inside a flex or grid box: the string is an anonymous item as wide
+ * as its longest word, and it runs off screen (#2883). The text needs its own `min-w-0 break-words` element.
+ */
+function bareTextInWrappingFlex(): string[] {
+  const found: string[] = []
+  for (const [path, text] of Object.entries(sources)) {
+    if (!text.includes('break-words')) continue
+    const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxElement(node)) {
+        const cls = node.openingElement.attributes.properties.find(
+          (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'className',
+        )?.getText() ?? ''
+        // `flex-col` items stretch to the box, so their text wraps.
+        if (/break-words/.test(cls) && /(^|[\s"`:])(inline-)?(flex|grid)(?![-\w])/.test(cls) && !/flex-col/.test(cls)) {
+          for (const child of node.children) {
+            if (ts.isJsxExpression(child) && child.expression && !/<[A-Za-z]/.test(child.getText())) {
+              found.push(`${path.replace('../', '')} ${child.getText()}`)
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+  }
+  return found
+}
+
+describe('a wrapping flex box holds no bare text (#2883)', () => {
+  it('gives each name in a flex box its own element', () => {
+    expect(bareTextInWrappingFlex()).toEqual([])
   }, 120_000)
 })

@@ -129,7 +129,7 @@ for (const width of [390, 320]) {
 /** Creates a group from the Groups page, leaving the dialog on its "<name> created" step. */
 async function createGroup(page: Page, name: string) {
   await page.goto('/groups')
-  await page.getByRole('button', { name: '+ New group', exact: true }).first().click()
+  await page.getByRole('button', { name: /^(\+ )?New group$/ }).first().click()
   await page.getByRole('dialog').getByLabel('Name').fill(name)
   await page.getByRole('dialog').getByRole('button', { name: 'Create group' }).click()
   await expect(page.getByRole('dialog', { name: `${name} created` })).toBeVisible()
@@ -148,7 +148,7 @@ test.describe('short phone 390x420', () => {
       await expect(sub).toHaveValue('')
     }
     // The body really does scroll, so an unpinned Done would be below the fold.
-    const body = dialog.getByRole('button', { name: 'Done', exact: true }).locator('xpath=../..')
+    const body = dialog.getByRole('button', { name: 'Done', exact: true }).locator('xpath=../preceding-sibling::div[1]')
     await body.evaluate((el) => { el.scrollTop = 0 })
     expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport({ ratio: 1 })
@@ -165,3 +165,44 @@ test.describe('narrow phone 320x568', () => {
     expect(await page.getByRole('dialog').getByRole('heading').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 })
+
+// #3460: the create error, subgroup focus and label, and the dialog on a short landscape screen.
+for (const [width, height, touch] of [[844, 390, true], [390, 420, true], [1280, 390, false]] as const) {
+  test.describe(`short ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
+
+    test('header and footer stay on screen, and a create error is in view', async ({ page }) => {
+      await page.route(/\/api\/v1\/groups\/$/, (r) =>
+        r.request().method() === 'POST' ? r.fulfill(json({ name: ['A group with this name already exists.'] }, 400)) : r.fallback())
+      await page.goto('/groups')
+      await page.getByRole('button', { name: /^(\+ )?New group$/ }).first().click()
+      const dialog = page.getByRole('dialog')
+      for (const name of ['Close', 'Cancel', 'Create group']) {
+        await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+      }
+      await dialog.getByLabel('Name').fill('Engineering')
+      await dialog.getByLabel('Name').press('Enter')
+      const error = dialog.getByRole('alert').filter({ hasText: 'already exists' })
+      await expect(error).toBeInViewport({ ratio: 1 })
+      await expect(dialog.getByRole('button', { name: 'Create group', exact: true })).toBeInViewport({ ratio: 1 })
+    })
+
+    test('the created step keeps focus in the labeled subgroup input', async ({ page }) => {
+      await createGroup(page, 'Infrastructure')
+      const dialog = page.getByRole('dialog')
+      const sub = dialog.getByRole('textbox', { name: 'Add Subgroups' })
+      await expect(sub).toBeFocused()
+      await sub.fill('One')
+      await sub.press('Enter')
+      await expect(sub).toHaveValue('')
+      await expect(sub).toBeFocused()
+      await sub.fill('Two')
+      await dialog.getByRole('button', { name: '+ Add', exact: true }).click()
+      await expect(sub).toHaveValue('')
+      await expect(sub).toBeFocused()
+      for (const name of ['Close', 'Done']) {
+        await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+      }
+    })
+  })
+}

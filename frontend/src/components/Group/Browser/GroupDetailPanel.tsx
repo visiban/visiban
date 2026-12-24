@@ -100,7 +100,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             {path.map((p, i) => (
               <span key={p.id}>
                 {i > 0 && <span aria-hidden="true"> › </span>}
-                <button type="button" onClick={() => onSelect(p.id)} className={`inline-flex items-center ${tall} hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{p.name}</button>
+                <button type="button" onClick={() => onSelect(p.id)} className={`inline-flex max-w-full items-center text-left ${tall} hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}><span className="min-w-0 break-words">{p.name}</span></button>
               </span>
             ))}
           </nav>
@@ -140,7 +140,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
           )}
           {canSettings && accessSummary && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary" data-testid="panel-access-summary">
-              <AccessBadge variant={accessSummary.variant} label={accessSummary.label} />
+              <AccessBadge wrap variant={accessSummary.variant} label={accessSummary.label} />
             </div>
           )}
           {!canSettings && memberLine && (

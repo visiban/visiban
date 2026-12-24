@@ -6,6 +6,7 @@ import CardPeekPopover from "../components/Card/CardPeekPopover";
 import { buildKeyFacts } from "../utils/cardKeyFacts";
 import * as panel from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
+import { optionTexts, pickOption } from "./pickOption";
 
 const getActivities = vi.fn();
 const putPlan = vi.fn();
@@ -236,11 +237,11 @@ describe("CardDimensionsSection (#2617)", () => {
   it("owner picker offers Unassigned and assignable members only, saves on change, and reverts with a message on failure", async () => {
     putPlan.mockRejectedValueOnce(new Error("boom"));
     renderSection(makeCard({}, [plan(1, { owner: user(1, "Marcus Hale") })]));
-    const select = screen.getAllByLabelText("Owner")[0] as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Unassigned", "Marcus Hale", "Priya Raman"]);
-    fireEvent.change(select, { target: { value: "2" } });
+    const select = screen.getAllByLabelText(/, Owner$/)[0];
+    expect(optionTexts(select)).toEqual(["Unassigned", "Marcus Hale", "Priya Raman"]);
+    pickOption(select, "Priya Raman");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Priya Raman, so it is back to Marcus Hale."));
-    expect(select.value).toBe("1");
+    expect(select).toHaveTextContent("Marcus Hale");
   });
 
   it("saves a cleared target date as null", async () => {
@@ -407,7 +408,7 @@ describe("a refused plan save (#3089)", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Only the card's creator or an admin can edit this."));
     expect(box.value).toBe("Draft text");
     expect(box.readOnly).toBe(true);
-    expect(screen.getAllByLabelText("Owner")[0]).toBeDisabled();
+    expect(screen.getAllByLabelText(/, Owner$/)[0]).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     fireEvent(window, new Event("online"));
     fireEvent.blur(box);

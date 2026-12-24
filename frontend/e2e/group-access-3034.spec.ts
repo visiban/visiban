@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test'
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { routeAuth } from './helpers'
+import { openPhoneSheet, routeAuth } from './helpers'
 import { BOARD_LIST_ITEM, USER } from './fixtures/board'
 
 // #3034: the group Access tab (direct vs inherited roles). Mocked API: the viewer (user 1) is an
@@ -109,10 +109,28 @@ test('Change role shows the below-inherited-admin refusal', async ({ page }) => 
   await mock(page, 'admin', 'light')
   await openAccess(page, 'light')
   await page.getByRole('button', { name: 'Change role for Jordan Tran' }).click()
-  await page.getByRole('combobox', { name: 'Role for Jordan Tran' }).selectOption('viewer')
+  await page.getByRole('combobox', { name: /, Role for Jordan Tran$/ }).click()
+  await page.getByRole('option', { name: 'Viewer', exact: true }).click()
   await page.getByRole('button', { name: 'Save role for Jordan Tran' }).click()
   await expect(page.getByTestId('group-access-tab').getByRole('alert')).toHaveText(REFUSAL)
 })
+
+for (const width of [390, 320]) {
+  test(`at ${width}px the Role list is a bottom sheet and Escape closes it before the edit (#3463)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await mock(page, 'admin', 'light')
+    await openAccess(page, 'light')
+    await page.getByRole('button', { name: 'Change role for Jordan Tran' }).click()
+    const role = page.getByRole('combobox', { name: /, Role for Jordan Tran$/ })
+    await expect(role).toBeFocused()
+    await openPhoneSheet(page, role)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-sheet="true"]')).toHaveCount(0)
+    await expect(role).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(role).toHaveCount(0)
+  })
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test(`axe finds no WCAG AA violations (${theme})`, async ({ page }) => {

@@ -4519,6 +4519,18 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       expect(screen.getByRole('button', { name: /^Export (JSON|CSV)$/ })).toBeInTheDocument()
     })
 
+    it('lists the Section options under the sidebar group headings (#3462)', async () => {
+      phone.on = true
+      const user = userEvent.setup()
+      mount()
+      await user.click(screen.getByRole('combobox', { name: /Section/ }))
+      const groups = within(screen.getByRole('listbox', { name: 'Section' })).getAllByRole('group')
+      expect(groups.map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent))
+        .toEqual(['Board', 'Fields', 'Access', 'Integrations', 'Data'])
+      expect(within(screen.getByRole('group', { name: 'Data' })).getAllByRole('option').map((o) => o.textContent))
+        .toEqual(['Export', 'Danger zone'])
+    })
+
     it('names the panel a region for its section, not a tabpanel pointing at a missing tab', async () => {
       phone.on = true
       const user = userEvent.setup()

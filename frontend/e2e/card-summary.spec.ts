@@ -247,6 +247,10 @@ test.describe('card summary — editable mode (#2892)', () => {
     await expect(sheet.getByRole('button', { name: 'Open card' })).toBeVisible()
     await sheet.getByRole('button', { name: 'Move to…' }).click()
     await expect(page.getByTestId('card-summary-move-form')).toBeVisible()
+    // #3463: the anchored list is portaled out of the peek; picking from it must not close the peek.
+    await sheet.getByRole('combobox', { name: /, Column$/ }).click()
+    await page.getByRole('option', { name: 'Done', exact: true }).click()
+    await expect(sheet.getByRole('combobox', { name: 'Done, Column' })).toBeFocused()
     // Escape closes the Move form first, then the summary.
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('card-summary-move-form')).toHaveCount(0)

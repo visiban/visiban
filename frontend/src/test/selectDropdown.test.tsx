@@ -186,6 +186,61 @@ describe('SelectDropdown', () => {
 
   // #1480 — the menu is a fixed, anchored portal so a scrolling modal/panel
   // ancestor can never clip it (jsdom does not clip; see e2e/select-dropdown-clip.spec.ts).
+  describe('option groups (#3462)', () => {
+    const grouped = [
+      { value: 'a', label: 'Apple', group: 'Fruit' },
+      { value: 'b', label: 'Banana', group: 'Fruit' },
+      { value: 'c', label: 'Carrot', group: 'Vegetable' },
+    ]
+
+    it('names each group by its heading, and the heading is not an option', () => {
+      render(<SelectDropdown value="a" onChange={() => undefined} options={grouped} />)
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(within(screen.getByRole('group', { name: 'Fruit' })).getAllByRole('option')).toHaveLength(2)
+      expect(within(screen.getByRole('group', { name: 'Vegetable' })).getAllByRole('option')).toHaveLength(1)
+      expect(screen.getAllByRole('option')).toHaveLength(3)
+      // A press on the heading keeps focus on the trigger and the menu open.
+      expect(fireEvent.mouseDown(screen.getByText('Fruit'))).toBe(false)
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+    })
+
+    it('moves the highlight across a heading with arrows, Home, End and type-to-jump, and selects', () => {
+      const onChange = vi.fn()
+      render(<SelectDropdown value="b" onChange={onChange} options={grouped} />)
+      const trigger = screen.getByRole('combobox')
+      const active = () => document.getElementById(trigger.getAttribute('aria-activedescendant')!)!.textContent
+      fireEvent.click(trigger)
+      fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+      expect(active()).toBe('Carrot')
+      fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+      expect(active()).toBe('Banana')
+      fireEvent.keyDown(trigger, { key: 'Home' })
+      expect(active()).toBe('Apple')
+      fireEvent.keyDown(trigger, { key: 'End' })
+      expect(active()).toBe('Carrot')
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      expect(onChange).toHaveBeenCalledWith('c')
+      // "v" matches only the heading "Vegetable", so type-to-jump finds nothing and the menu stays closed.
+      fireEvent.keyDown(trigger, { key: 'v' })
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('renders flat with a single distinct group', () => {
+      render(<SelectDropdown value="a" onChange={() => undefined} options={grouped.slice(0, 2)} />)
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(screen.queryByRole('group')).not.toBeInTheDocument()
+      expect(screen.queryByText('Fruit')).not.toBeInTheDocument()
+    })
+
+    it('leaves options without a group unheaded next to headed ones', () => {
+      render(<SelectDropdown value="a" onChange={() => undefined} options={[{ value: 'z', label: 'None' }, ...grouped]} />)
+      fireEvent.click(screen.getByRole('combobox'))
+      const groups = screen.getAllByRole('group')
+      expect(groups).toHaveLength(3)
+      expect(groups[0]).not.toHaveAttribute('aria-labelledby')
+    })
+  })
+
   describe('anchored portal menu (#1480)', () => {
     const rect = (top: number, bottom: number, left = 20, width = 100) =>
       ({ top, bottom, left, right: left + width, width, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect

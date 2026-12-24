@@ -11,6 +11,9 @@ import GroupParentPicker from "./GroupParentPicker";
 
 const DESCRIPTION_MAX = 500;
 const DESCRIPTION_WARN = 450;
+/** #3460: the centered panel (640px and wider) never outgrows a short screen; the body scrolls between the header and
+ *  footer. Below 640px the bottom sheet's own 90dvh cap wins. */
+const PANEL_CAP = "max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]";
 
 interface Props {
   /** The parent the picker starts on, when the viewer may place a group under it; otherwise Top level. */
@@ -57,7 +60,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   const subgroupInputRef = useRef<HTMLInputElement>(null);
 
   const handleCreate = async () => {
-    if (!name.trim() || description.length > DESCRIPTION_MAX) return;
+    if (!name.trim() || saving || description.length > DESCRIPTION_MAX) return;
     setSaving(true);
     setError(null);
     setNameInvalid(false);
@@ -72,7 +75,6 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
       // (or sub-subgroups when parentGroup is set) in one flow.
       setCreatedGroup(group);
       setPhase("post-creation");
-      setTimeout(() => subgroupInputRef.current?.focus(), 0);
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string; parent?: string[]; name?: string[] } } })?.response?.data;
       setError(detail?.detail ?? detail?.parent?.[0] ?? detail?.name?.[0] ?? "Failed to create group.");
@@ -83,7 +85,10 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   };
 
   const handleAddSubgroup = async () => {
-    if (!subgroupName.trim() || !createdGroup) return;
+    if (!subgroupName.trim() || !createdGroup || subgroupSaving) return;
+    // #3460: "+ Add" disables itself while saving, which would drop focus. The input only goes
+    // read-only, so focus moved here stays through the request.
+    subgroupInputRef.current?.focus();
     setSubgroupSaving(true);
     setSubgroupError(null);
     setSubgroupNameInvalid(false);
@@ -95,7 +100,6 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
       onCreated(subgroup);
       setCreatedSubgroups((prev) => [...prev, subgroup]);
       setSubgroupName("");
-      subgroupInputRef.current?.focus();
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string; parent?: string[]; name?: string[] } } })?.response?.data;
       setSubgroupError(detail?.detail ?? detail?.parent?.[0] ?? detail?.name?.[0] ?? "Failed to create subgroup.");
@@ -134,8 +138,10 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
         title={`${createdGroup.name} created`}
         maxWidth="max-w-sm"
         placement="bottom"
+        noPadding
+        panelClassName={PANEL_CAP}
       >
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 px-6 pb-4 relative min-h-0 overflow-y-auto max-sm:px-4">
           {breadcrumbParts.length > 1 && (
             <nav aria-label="Group breadcrumb" className="flex flex-wrap items-center">
               {breadcrumbParts.map((part, i) => (
@@ -152,12 +158,14 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             </nav>
           )}
           <div>
-            <label className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
+            <label htmlFor="create-subgroup-name" className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
               Add Subgroups
             </label>
             <div className="flex items-center gap-2">
               <input
+                id="create-subgroup-name"
                 ref={subgroupInputRef}
+                autoFocus
                 value={subgroupName}
                 onChange={(e) => { setSubgroupName(e.target.value); setSubgroupError(null); }}
                 {...errorFieldProps(subgroupNameInvalid ? subgroupError : null, "create-subgroup-error")}
@@ -167,8 +175,9 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
                   if (e.key === "Enter" && !isImeComposing(e)) { e.preventDefault(); void handleAddSubgroup(); }
                 }}
                 placeholder="Subgroup name"
-                disabled={subgroupSaving}
-                className="flex-1 bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted transition disabled:opacity-40"
+                readOnly={subgroupSaving}
+                aria-disabled={subgroupSaving || undefined}
+                className="flex-1 min-w-0 bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted transition read-only:text-fg-muted"
               />
               <button
                 onClick={handleAddSubgroup}
@@ -179,11 +188,11 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
               </button>
             </div>
           </div>
-          <p id="create-subgroup-error" role="alert" className="text-xs h-4">
+          <p id="create-subgroup-error" role="alert" className="text-xs min-h-4 break-words">
             {subgroupError && <span className="text-danger">{subgroupError}</span>}
           </p>
           {createdSubgroups.length > 0 && (
-            <div className="max-h-40 overflow-y-auto">
+            <div className="relative max-h-40 shrink-0 overflow-y-auto">
               {createdSubgroups.map((sg, i) => (
                 <div
                   key={sg.id}
@@ -196,8 +205,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             </div>
           )}
         </div>
-        {/* On the phone sheet the body scrolls, so Done sticks to its bottom edge (over the body's pb-6). */}
-        <div className="flex items-center justify-end gap-3 mt-5 max-sm:sticky max-sm:-bottom-6 max-sm:-mb-6 max-sm:pb-6 max-sm:pt-3 max-sm:mt-2 max-sm:bg-surface max-sm:-mx-4 max-sm:px-4 max-sm:border-t max-sm:border-line">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 max-sm:px-4 border-t border-line">
           <button
             onClick={onClose}
             className="text-sm font-medium bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -225,8 +233,9 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
       maxWidth="max-w-[600px]"
       placement="bottom"
       noPadding
+      panelClassName={PANEL_CAP}
     >
-      <div className="flex flex-col gap-4 px-6 py-4 max-h-[70dvh] overflow-y-auto max-sm:px-4 max-sm:min-h-0 max-sm:max-h-none">
+      <div className="flex flex-col gap-4 px-6 py-4 relative min-h-0 overflow-y-auto max-sm:px-4">
         <div>
           <label htmlFor="create-group-name" className={label}>Name</label>
           <input
@@ -280,12 +289,14 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             </span>
           </div>
         </div>
-        {/* Live region stays mounted but takes no room until there is a message. */}
-        <p id="create-group-error" className={`text-xs ${error ? "" : "-mt-4"}`} role="alert">
+      </div>
+      {/* #3460: outside the scrolling body, so a failed create is in view. The live region stays mounted
+          but takes no room until there is a message. */}
+      <div className="border-t border-line px-6 py-4 max-sm:px-4">
+        <p id="create-group-error" className={`text-xs break-words ${error ? "mb-3" : ""}`} role="alert">
           {error && <span className="text-danger">{error}</span>}
         </p>
-      </div>
-      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-line max-sm:px-4">
+        <div className="flex items-center justify-end gap-3">
         <button onClick={onClose} className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
         <button
           onClick={handleCreate}
@@ -294,6 +305,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
         >
           {saving ? "Creating…" : "Create group"}
         </button>
+        </div>
       </div>
     </ModalWrapper>
   );

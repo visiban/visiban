@@ -1447,7 +1447,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
             id="board-settings-section-select"
             value={tab}
             onChange={selectTab}
-            options={SECTION_GROUPS.flatMap((g) => g.sections.filter((t) => availableSections.has(t))).map((t) => ({ value: t, label: sectionLabel(t) }))}
+            options={SECTION_GROUPS.flatMap((g) => g.sections.filter((t) => availableSections.has(t)).map((t) => ({ value: t, label: sectionLabel(t), group: g.label })))}
             phoneSheet
             sheetLabel="Section"
             className="w-full [&>button]:w-full [&>button]:min-h-11"
