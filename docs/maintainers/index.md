@@ -61,7 +61,7 @@ The version-string half of a release is enforced by a gate rather than by memory
 - CI job `docs-version-accuracy` (script `scripts/check-docs-version-accuracy.sh`) runs on
   MRs, `main`, and tag pipelines. It reads the current version from `frontend/package.json`
   and fails on: a `Coming in X` / `Ships in X` / `Lands in X` / `Planned for X` claim naming
-  an already-released version anywhere in `README.md`, `VISIBAN_FEATURES.md` or `docs/`; an
+  an already-released version anywhere in `README.md` or `docs/`; an
   RC banner on a GA version; stale `APP_VERSION=` / image-tag pins in `README.md` and
   `docs/getting-started/`; and a tag that does not match `frontend/package.json`.
 - A failure means fix the page (there is no allowlist).

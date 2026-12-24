@@ -152,7 +152,9 @@ Errors in `board.json` itself return the JSON import errors above (`invalid_impo
 The `201` response's `import_summary` gains a `files` object <span class="vb-version" title="Added in 1.3">1.3+</span>, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
 
 ```json
-"files": { "imported": 11, "skipped": 1, "unsupported": 0, "bytes": 48213907, "references_skipped": 0 }
+{
+  "files": { "imported": 11, "skipped": 1, "unsupported": 0, "bytes": 48213907, "references_skipped": 0 }
+}
 ```
 
 | Field | Type | Description |
@@ -438,10 +440,12 @@ import, `[]` when nothing was dropped). It holds at most 20 entries followed by 
 `…and N more` entry. A JSON import returns the key only when something was skipped or dropped (for example an entry requirement or a computed value), or when an [import with files](#import-with-files-since-13) added a file as an ordinary attachment because it could not be shown inline, with the same cap.
 
 ```json
-"import_summary": {
-  "options_applied": { "...": "..." },
-  "skipped": { "...": "..." },
-  "warnings": ["Swimlane 'East' field 'Owner' has conflicting values; kept 'Avery'."]
+{
+  "import_summary": {
+    "options_applied": { "...": "..." },
+    "skipped": { "...": "..." },
+    "warnings": ["Swimlane 'East' field 'Owner' has conflicting values; kept 'Avery'."]
+  }
 }
 ```
 

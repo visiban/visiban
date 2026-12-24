@@ -218,6 +218,7 @@ import StaleWhyDialog from "../Card/StaleWhyDialog";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
+import { newColumnPositionText } from "../../utils/newColumnPosition";
 import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/parentFilter";
 import { type LaneFieldKey, countUnusableLaneRules, isLaneFilterActive, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
@@ -4169,6 +4170,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The intake column (#2298) comes from the full column list in array order, never a view-filtered one.
   const intakeColumnId = useMemo(() => firstNotDoneColumn(board.columns)?.id ?? null, [board.columns]);
 
+  // Where the Add Column dialog's next column goes (null appends). The position line (#3477) and the intake
+  // note both read it, resolved the way handleColumnAdded resolves the insert, so the three agree.
+  const nextColumnIndex = insertPosition === null
+    ? null
+    : columnInsertIndex(board.columns.map((c) => c.id), lastAddedColumnId, insertPosition);
+
   const handleColumnAdded = useCallback((col: Column) => {
     onColumnAdded(col);
     if (insertPosition !== null) {
@@ -6897,10 +6904,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <AddColumnModal
           boardId={board.id}
           boardColors={boardColors}
-          willBecomeIntake={wouldBecomeIntakeColumn(
-            board.columns,
-            insertPosition === null ? null : columnInsertIndex(board.columns.map((c) => c.id), lastAddedColumnId, insertPosition),
-          )}
+          positionText={newColumnPositionText(board.columns, nextColumnIndex)}
+          willBecomeIntake={wouldBecomeIntakeColumn(board.columns, nextColumnIndex)}
           replacesIntake={intakeColumnId !== null}
           onAdded={handleColumnAdded}
           onClose={() => { setShowAddColumn(false); setInsertPosition(null); setLastAddedColumnId(null); }}

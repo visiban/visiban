@@ -76,12 +76,7 @@ Why:
 
 *What would change this to C:* a real report of a team working from a stale roster (an assignee who cannot be picked, or a promoted member who cannot edit until a reload), or an API client that needs to follow the effective roster live.
 
-## If the owner approves
-
-- **Any option:** add a dated note under this record ("Decided \<date\>: option X; see #1743") and change **Status** to Accepted. Replace the "Open for the owner" note in `docs/api/websockets.md` § Member events with the outcome.
-- **B:** a docs-only MR with the text below in `docs/api/websockets.md`. No changelog fragment. The race and N+1 fix above is #2624, a separate runtime change; the same-class cases are #2625. Then close #1743.
-- **C:** an `architect` pass first (the "before" role read, the cap, the event name), then one implementation MR with: the emit in the join, registration, role change and ownership transfer paths, after commit (pending check: the enterprise repository's SCIM or directory-sync code may write group memberships too, and it is not checked out here, so its writers need the same emit); the new name in the `boards/broadcast.py` registry and `MODERATOR_BEARING_EVENTS`; a handler in `BoardView.tsx` that reuses the upsert and self-role code; the row in `websockets.md` § Member events, and `:513`, `:719` updated; tests for a join, a promotion, a demotion, a change that leaves the effective role unchanged (a nearer group, a direct membership), the subscriber filter, and the cap; an `added` fragment in `changelog.d/`. Gates: `architect`, `broadcast-check`, `perf-check`, `security-review`, `regression-check`, `api-docs`.
-- Done 2026-12-16; see the dated note.
+## Docs text and dated notes
 
 **Docs text for option B.** Published on `feat/1743-broadcast-decide-whether-group-join-and-` (see the 2026-12-12 note below) in place of the "Open for the owner" note, with "This is by decision" written as "This is intentional" while sign-off is pending, the links made relative to `docs/api/websockets.md`, and one sentence added on the share-link frames a demotion can still send. For `docs/api/websockets.md` § Member events, after the table:
 
@@ -120,3 +115,5 @@ The web app's rows upsert by `user.id` (`useBoard.ts`), so every path converges 
 **2026-12-16:** owner accepted the recommended option (B); #2625 closed.
 
 **2026-12-21 (#3062):** the roster decision above is unchanged. Separately, all three writes now re-check the access of every open socket on the affected channels at once, before their own frames, so a user who no longer has access is closed right away rather than at the periodic re-check. The lists of changes that take effect at the periodic re-check in `docs/api/websockets.md` therefore no longer name a board moved to another group; [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction) describes the new behavior.
+
+> **Note (2026-12-22, #3405):** the finished "If the owner approves" checklist was removed from this record. Git history has it.

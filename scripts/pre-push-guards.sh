@@ -57,6 +57,8 @@ GUARDS=(
 # uses backend/.env (each worktree's own SQLite file).
 "export-import-parity${TAB}backend-test:subset${TAB}^(backend/boards/(models\\.py|views/import_export\\.py|sample_boards/product_roadmap\\.json|tests/(export_parity_registry\\.py|test_export_import_parity_2973\\.py|fixtures/board_export_[^/]*\\.json))$|scripts/check-suppression-issues\\.sh$)${TAB}needs-django cd backend && env -u DATABASE_URL python3 -m pytest boards/tests/test_export_import_parity_2973.py -q -p no:cacheprovider"
 "script-tests-wired${TAB}script-tests:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/check-script-tests-wired.sh --self-test ;; sh scripts/ci-hermetic-run.sh bash scripts/check-script-tests-wired.sh"
+# The checker reads scripts/check-*.py, its doc, and the backend files its "Where" cells name.
+"new-resource-checklist${TAB}script-tests:subset${TAB}^(backend/|docs/development/new-resource-checklist\\.md$|scripts/(check-[^/]*\\.py|_paths\\.py|tests/new-resource-checklist\\.test\\.sh)$)${TAB}python3 scripts/check-new-resource-checklist.py ;; sh scripts/ci-hermetic-run.sh bash scripts/tests/new-resource-checklist.test.sh"
 "pre-push-guards-test${TAB}script-tests:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/(pre-push-guards\\.sh|tests/pre-push-guards\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-push-guards.test.sh"
 # Local runs pass --no-fetch: CI's bare call runs `git fetch origin main --depth=100`, which
 # would make a full local clone shallow. Run `git fetch origin` first; the comparison is the same.

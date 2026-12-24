@@ -59,13 +59,13 @@ export const sidebar = [
   {
     label: 'Get started',
     items: pages('getting-started', [
-      ['', 'Overview'],
+      ['', 'Setup Overview'],
       ['quickstart', 'Quickstart'],
       ['local-install', 'Try It Locally'],
       ['installation', 'Install in Production'],
       ['kubernetes', 'Kubernetes (Helm)'],
-      ['oauth', 'OAuth Setup'],
       ['first-boot', 'First Boot'],
+      ['oauth', 'OAuth Setup'],
       ['board-setup', 'Board Setup'],
       ['sample-boards', 'Sample Boards'],
       ['onboarding-tour', 'Onboarding Tour'],
@@ -74,7 +74,23 @@ export const sidebar = [
   {
     label: 'Use Visiban',
     items: [
-      { slug: 'features', label: 'Overview' },
+      { slug: 'features', label: 'Feature Overview' },
+      { slug: 'features/concepts', label: 'Concepts at a Glance' },
+      {
+        label: 'Everyday tasks',
+        items: pages('features/basics', [
+          ['', 'Overview'],
+          ['sign-in-and-password', 'Sign In and Passwords'],
+          ['boards-home', 'Boards Home'],
+          ['add-a-card', 'Add a Card'],
+          ['checklists', 'Use Checklists'],
+          ['comments-and-mentions', 'Comments and Mentions'],
+          ['labels', 'Label Cards'],
+          ['columns', 'Manage Columns'],
+          ['swimlanes', 'Manage Swimlanes'],
+          ['faq', 'Common Questions'],
+        ]),
+      },
       {
         label: 'Boards & cards',
         items: pages('features', [
@@ -108,7 +124,6 @@ export const sidebar = [
           ['card-relations', 'Card Relations'],
           ['saved-filters', 'Saved Filters'],
           ['card-archiving', 'Card Archiving'],
-          ['stable-uids', 'Stable UIDs'],
           ['trello-import', 'Import from Trello'],
           ['navigation', 'Navigation'],
           ['keyboard-shortcuts', 'Keyboard Shortcuts'],
@@ -137,7 +152,7 @@ export const sidebar = [
           {
             label: 'Roles & Permissions',
             items: pages('features/rbac', [
-              ['', 'Roles & Permissions'],
+              ['', 'About Roles'],
               ['roles', 'The Five Roles'],
               ['inheritance', 'Group Inheritance'],
               ['managing', 'Managing Roles'],
@@ -153,7 +168,6 @@ export const sidebar = [
           ['realtime', 'Real-time Updates'],
         ]),
       },
-      { slug: 'features/concepts', label: 'Concepts at a Glance' },
     ],
   },
   {
@@ -165,6 +179,7 @@ export const sidebar = [
         ['mcp-server', 'MCP Server'],
         ['mcp-demo-walkthrough', 'Ask Your Agent About the Demo'],
         ['card-links', 'Pull & Merge Request Links'],
+        ['stable-uids', 'Stable UIDs'],
         ['links-and-files', 'Links and Files'],
         ['issue-board-lens', 'Issue Board Lens'],
         ['issue-board-lens-views', 'Issue Lens: Filter & Refresh'],
@@ -175,8 +190,8 @@ export const sidebar = [
         label: 'API Reference',
         collapsed: true,
         items: pages('api', [
-          ['', 'Overview'],
-          ['authentication', 'Authentication'],
+          ['', 'API Overview'],
+          ['authentication', 'Authentication API'],
           ['auth-tokens', 'Auth: Access tokens'],
           ['auth-login', 'Auth: Sign-in and passwords'],
           ['auth-registration', 'Auth: Registration and site config'],
@@ -209,28 +224,28 @@ export const sidebar = [
           ['card-content', 'Cards: Comments and files'],
           ['card-relations', 'Cards: Relations and children'],
           ['card-stages', 'Cards: Stages and overrides'],
-          ['groups', 'Groups'],
+          ['groups', 'Groups API'],
           ['group-crud', 'Groups: Create and configure'],
           ['group-move-history', 'Groups: Move and history'],
           ['group-export-import', 'Groups: Export and import'],
           ['group-members', 'Groups: Members'],
           ['group-boards', 'Groups: Boards'],
           ['group-invites', 'Groups: Invites and join'],
-          ['notifications', 'Notifications'],
+          ['notifications', 'Notifications API'],
           ['admin', 'Admin'],
           ['admin-settings', 'Admin: Settings'],
           ['admin-action-log', 'Admin: Action log'],
           ['admin-users', 'Admin: Users and legacy tokens'],
           ['admin-invites', 'Admin: Invites'],
-          ['git-lens', 'Issue Board Lens'],
-          ['mcp', 'MCP Server'],
+          ['git-lens', 'Issue Board Lens API'],
+          ['mcp', 'MCP Server API'],
           ['mcp-card-tools', 'MCP: Board and card tools'],
           ['mcp-flow-tools', 'MCP: Flow tools'],
           ['mcp-errors', 'MCP: Tool errors'],
           ['mcp-resources', 'MCP: Resources'],
           ['websockets', 'WebSockets'],
           ['events', 'Change Feed'],
-          ['webhooks', 'Webhooks'],
+          ['webhooks', 'Webhooks API'],
           ['health', 'Health Checks'],
           ['version', 'Version'],
           ['openapi', 'OpenAPI Spec'],
@@ -241,7 +256,7 @@ export const sidebar = [
   {
     label: 'Run Visiban',
     items: [
-      { slug: 'administration', label: 'Overview' },
+      { slug: 'administration', label: 'Administration Overview' },
       {
         label: 'Configure',
         items: [
@@ -268,16 +283,26 @@ export const sidebar = [
           ['django-admin', 'Django Admin'],
           ['maintenance-mode', 'Maintenance Mode'],
           ['scheduled-jobs', 'Scheduled Jobs'],
+          ['production-checklist', 'Production Checklist'],
+          ['monitoring', 'Monitoring and Logs'],
+          ['troubleshooting', 'Troubleshooting'],
           ['backup-and-restore', 'Back Up and Restore'],
           ['compose-operations', 'Operate a Compose Install'],
           ['helm-operations', 'Operate a Helm Install'],
           ['upgrade', 'Upgrading'],
-          ['upgrade/1.3', 'Upgrade to 1.3'],
-          ['upgrade/1.2', 'Upgrade to 1.2'],
-          ['upgrade/1.1', 'Upgrade to 1.1'],
-          ['upgrade/1.0', 'Upgrade to 1.0'],
-          ['zero-downtime-upgrade', 'Zero-Downtime Upgrade Playbook'],
-        ]),
+        ]).concat(
+          {
+            label: 'Upgrade Notes',
+            collapsed: true,
+            items: pages('administration', [
+              ['upgrade/1.3', 'Upgrade to 1.3'],
+              ['upgrade/1.2', 'Upgrade to 1.2'],
+              ['upgrade/1.1', 'Upgrade to 1.1'],
+              ['upgrade/1.0', 'Upgrade to 1.0'],
+            ]),
+          },
+          pages('administration', [['zero-downtime-upgrade', 'Zero-Downtime Upgrade Playbook']]),
+        ),
       },
       {
         label: 'Secure',
@@ -295,7 +320,8 @@ export const sidebar = [
     collapsed: true,
     items: [
       ...pages('architecture', [
-        ['', 'Overview'],
+        ['', 'Architecture Overview'],
+        ['diagram', 'Architecture Diagram'],
         ['deployment', 'Deployment'],
         ['scaling', 'Scaling'],
         ['overview', 'System Overview'],
@@ -358,6 +384,8 @@ export const sidebar = [
     collapsed: true,
     items: [
       ...pages('development', [
+        ['', 'Overview'],
+        ['first-contribution', 'First Contribution'],
         ['run-from-source', 'Run from Source'],
         ['local-configuration', 'Local Configuration'],
         ['testing', 'Testing'],

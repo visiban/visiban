@@ -13,7 +13,7 @@
 // Why stage: Starlight reads its content from <srcDir>/content/docs/, and the
 // two builds need different trees there. Each target gets .stage/<target>/src/
 // as its srcDir; nothing under src/content/docs/ is the current tree.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -25,6 +25,9 @@ import { versions } from '../docs-versions.mjs'
 import { isUnpublished } from '../sidebar.mjs'
 import { publishDecision } from './publish-decision.mjs'
 import { appVersion, readLookup, unpublished } from './release-lookup.mjs'
+import { unexpectedWarnings } from './build-warnings.mjs'
+import { addLegacyAnchors } from './legacy-anchors.mjs'
+import { describe, headFor, pageUrl, pruneSitemap } from './seo.mjs'
 
 export const builtManifest = join(site, '.stage/built-versions.json')
 
@@ -52,6 +55,14 @@ export function setFrontmatter(text, key, value) {
   return `---\n${fm}\n---\n` + text.slice(m[0].length)
 }
 const isPage = (p) => /\.mdx?$/.test(p)
+// The description and head tags search engines read (scripts/seo.mjs, #3423).
+function withSeo(text, head = []) {
+  const description = describe(text)
+  const extra = {}
+  if (description) extra.description = JSON.stringify(description)
+  if (head.length) extra.head = JSON.stringify(head)
+  return withFrontmatter(text, extra)
+}
 
 function stageNext() {
   const out = join(site, '.stage/next/src')
@@ -61,7 +72,7 @@ function stageNext() {
   const files = convertTree({ ...src, prefix: '/next/', ref: 'main', edit: true, exclude: isUnpublished })
   // The "unreleased" banner is src/overrides/NextBanner.astro, not front
   // matter: a front-matter banner here would render as a second banner.
-  for (const [rel, content] of files) write(join(out, 'content/docs', rel), content)
+  for (const [rel, content] of files) write(join(out, 'content/docs', rel), isPage(rel) ? withSeo(addLegacyAnchors(rel, content)) : content)
   return files.size
 }
 
@@ -127,12 +138,14 @@ function stageGA(active) {
     const raw = readFileSync(file)
     const date = dates.get(`docs-site/src/content/docs/${rel}`) ?? 'false'
     const page = isPage(rel) ? setFrontmatter(withFrontmatter(raw.toString('utf8'), { editUrl: edit }), 'lastUpdated', date) : raw
-    write(join(out, 'content/docs', rel), page)
+    const version = rel.split('/')[0]
+    const head = isPage(rel) ? headFor({ version, newest: ga.slug, url: pageUrl(rel) }) : []
+    write(join(out, 'content/docs', rel), isPage(rel) ? withSeo(page, head) : page)
     n++
     // The newest GA snapshot is also the root.
     if (rel.startsWith(`${ga.slug}/`)) {
       const rootRel = rel.slice(ga.slug.length + 1)
-      write(join(out, 'content/docs', rootRel), isPage(rel) ? reprefix(page, `/${ga.slug}/`, '/') : raw)
+      write(join(out, 'content/docs', rootRel), isPage(rel) ? withSeo(reprefix(page, `/${ga.slug}/`, '/')) : raw)
       n++
     }
   }
@@ -141,7 +154,12 @@ function stageGA(active) {
 
 function build(target, active) {
   const only = active.map((v) => v.slug).join(',')
-  execFileSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, stdio: 'inherit', env: buildEnv(process.env, { DOCS_TARGET: target, DOCS_VERSIONS: only }) })
+  const r = spawnSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, encoding: 'utf8', maxBuffer: 256e6, env: buildEnv(process.env, { DOCS_TARGET: target, DOCS_VERSIONS: only }) })
+  process.stdout.write(r.stdout ?? '')
+  process.stderr.write(r.stderr ?? '')
+  if (r.error || r.status !== 0) throw new Error(`astro build (${target}) failed: ${r.error?.message ?? `exit ${r.status ?? r.signal}`}`)
+  const warnings = unexpectedWarnings(`${r.stdout}\n${r.stderr}`)
+  if (warnings.length) throw new Error(`astro build (${target}) warned; fix these, or list them in scripts/build-warnings.mjs:\n${warnings.join('\n')}`)
 }
 
 // Run only when invoked directly, so the tests can import releasedVersions.
@@ -176,7 +194,8 @@ if (t === 'ga') {
   cpSync(join(site, 'dist-ga'), dist, { recursive: true })
   cpSync(join(site, 'dist-next'), join(dist, 'next'), { recursive: true })
   // public/ is copied into both builds; the site-wide files belong at the root only.
-  for (const f of ['_redirects', 'googled53d7e4b717185a1.html']) rmSync(join(dist, 'next', f), { force: true })
+  for (const f of ['_redirects', 'googled53d7e4b717185a1.html', 'robots.txt']) rmSync(join(dist, 'next', f), { force: true })
+  for (const f of readdirSync(dist).filter((n) => /^sitemap-\d+\.xml$/.test(n))) writeFileSync(join(dist, f), pruneSitemap(readFileSync(join(dist, f), 'utf8')))
   console.log(`assembled dist/: ${walk(dist).length} files`)
   // What was built, for check-version-anchors.mjs, and whether `pages` may
   // publish it (scripts/publish-decision.mjs).

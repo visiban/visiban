@@ -151,7 +151,7 @@ The 2 `_IMPORT_BACKFILL_BATCH` survivors could be killed by a PostgreSQL test (#
 
 - They're listed so the next person doesn't re-triage them.
 - None is marked with `# pragma: no mutate` yet. Most share a line with mutants that *are* killed, and the policy asks that a pragma cover the equivalent mutant only. Marking them is tracked in #1544.
-- The nightly 90% floor doesn't need it: the floor is met with these 32 counted as survivors (see [Expected score](#expected-score)). Marking them would only make this module's adjusted score exact.
+- The weekly 90% floor doesn't need it: the floor is met with these 32 counted as survivors (see [Expected score](#expected-score)). Marking them would only make this module's adjusted score exact.
 
 | Mutants | Where | Why no test can kill it |
 |---:|---|---|
@@ -222,7 +222,7 @@ Re-measures the two rows that were marked "expected, not re-measured". Both modu
 - **`cards.py` survivors (8), not yet classified.** They sit on lines 217 and 218 (the `CARD_MUTATION_HOOKS` failure log's format string and its `__qualname__` argument), 329 and 330 (`check_wip=True`, `check_weight=True` and `lock=True` in a signature), 364 (`weight_enforced = check_weight and board.enforce_weight_limits`), 422 and 935 (`force=False` in two service signatures), and 460 (a call passing `lock=False`). The `lock` mutants are the kind the [PostgreSQL re-run](#postgresql-re-run-of-the-select_for_update-guards-1504) shows survive on SQLite; the others haven't been triaged. The #1511 label mutant isn't among them.
 - **`permissions.py` untested mutant (1).** Mutant 117, on the `group_roles = dict(...)` statement (line 316, the closing `)`), was registered in the cache of every shard but never run, and `mutmut show 117` prints nothing for it.
 
-    It was later explained as a mutmut 2.5.1 **phantom** row (see [How it works](#how-it-works) under the nightly job): no such mutant exists, and the export now drops it. Here it was reported as untested rather than as killed, so the raw rate is 116 of 117; without the phantom it's 116 of 116.
+    It was later explained as a mutmut 2.5.1 **phantom** row (see [How it works](#how-it-works) under the weekly job): no such mutant exists, and the export now drops it. Here it was reported as untested rather than as killed, so the raw rate is 116 of 117; without the phantom it's 116 of 116.
 
     The module has 117 mutants here against 118 in the baseline row; the two counts weren't reconciled, because the cache omits lines carrying `# pragma: no mutate`.
 
@@ -467,8 +467,8 @@ PYTHONPATH=/tmp/mutmut-tools .venv/bin/python -m mutmut run \
 ```
 
 - `-x` stops each mutant's test run at the first failure, which is what makes a kill cheap.
-- These are the same four test files the nightly job runs for the `permissions` target (`TARGETS` in `backend/mutmut_config.py`; `python mutmut_config.py targets` prints every target's runner).
-- mutmut 2.5.1 starts the runner without a shell, resolving the first word through the inherited `PATH`. The command above calls `.venv/bin/python` without activating the venv, so the runner names the venv interpreter too; a plain `python` would resolve to whatever is first on `PATH` (often none at all on macOS). The nightly driver avoids this by naming its own interpreter in the runner.
+- These are the same four test files the weekly job runs for the `permissions` target (`TARGETS` in `backend/mutmut_config.py`; `python mutmut_config.py targets` prints every target's runner).
+- mutmut 2.5.1 starts the runner without a shell, resolving the first word through the inherited `PATH`. The command above calls `.venv/bin/python` without activating the venv, so the runner names the venv interpreter too; a plain `python` would resolve to whatever is first on `PATH` (often none at all on macOS). The CI driver avoids this by naming its own interpreter in the runner.
 - `--tests-dir` is required even though the runner lists its own files.
 - Results are stored in `.mutmut-cache`. Delete it before changing the test list, or mutmut will reuse stale verdicts.
 
@@ -548,7 +548,7 @@ Without a rule, a floor either demands brittle tests of Django `_meta` internals
 - **Hand-flipped guards are recorded, not pragma'd.** A guard that isn't a mutmut mutant (for example the sibling-row lock added by hand in `cards.py`, #1504) can't carry a pragma. If it survives a hand-flip on PostgreSQL and is equivalent by argument, list it by name in the module's survivor table as "proven equivalent by argument, not mutmut-excludable", cite the issue, and leave it out of both the raw and the adjusted numbers: it isn't in either denominator because mutmut never counted it.
 - **Triage first.** An equivalence claim is only made after the three questions in [How to read the results](#how-to-read-the-results); the reason states the answer to the first one.
 
-The import/export survivor tables above keep their "Equivalent" rows unmarked. #1502 re-measured the head and left its 34 equivalent survivors unmarked too (most share a line with killed mutants); marking them, which splits those lines, is tracked in #1544. The nightly floor doesn't wait for it: the merged score clears 90% with them counted as survivors ([Expected score](#expected-score)).
+The import/export survivor tables above keep their "Equivalent" rows unmarked. #1502 re-measured the head and left its 34 equivalent survivors unmarked too (most share a line with killed mutants); marking them, which splits those lines, is tracked in #1544. The weekly floor doesn't wait for it: the merged score clears 90% with them counted as survivors ([Expected score](#expected-score)).
 
 #### Second round (2026-12-21): the code the first round did not reach (#3277)
 
@@ -665,7 +665,7 @@ Mutant counts are the `total` and excluded figures from the 2026-10-25 CI mutmut
 |---|---|---:|---:|---|---:|
 | `permissions` | `boards/permissions.py` | 172 | 4 | the five RBAC files | 1 (3 until #3277) |
 | `cards` | `boards/services/cards.py` | 374 | 0 | the 13 files of the 2026-10-09 whole-module re-measure (movement suites, view suites, both gap files) | 14 (16 until #3277) |
-| `card_movement` | `CardMovement` in `boards/models.py` only | 70 (67 after the #2517 pragmas) | 41 (44 after #2517) | the six movement-record files of the 2026-10-08 re-measure, plus `test_movement_mutation_gaps_2517` | 1 (2 until #3277) |
+| `card_movement` | `CardMovement` in `boards/models.py` only | 67 (70 before the #2517 pragmas) | 44 (41 before #2517) | the six movement-record files of the 2026-10-08 re-measure, plus `test_movement_mutation_gaps_2517` | 1 (2 until #3277) |
 | `import_export` | `boards/views/import_export.py`, whole module | 1826 | 5 | 23 files, plus 38 added by #3277 (61 in all) | 34 (29 until #3277) |
 | **Total** | | **2439** | **53** | | **50** |
 
@@ -822,7 +822,7 @@ About 145 `import_export` mutants (1780 now against 1635 measured) belong to cod
   - a cache row that's no generated mutant is a **phantom**, dropped and reported as `phantom`. A phantom is never run, so it's always `untested`;
   - a non-generated row with a verdict (killed, survived, timeout, suspicious, skipped) means the cache doesn't match the code, and the export exits 2 rather than guess.
   - **Where phantoms come from:** mutmut 2.5.1 makes one whenever two lines have the same text and both carry mutants (two closing `    )` lines, for example). Its status lookup is keyed by line text, so it files the later line's mutant under the earlier line, as a row that's never run.
-  - That is the "extra untested mutant" the 2026-10-08 and 2026-10-09 re-measures couldn't explain (`permissions.py` line 316, `import_export.py` line 422). The real mutant is still run and scored correctly. Without the filter every nightly would be "unfinished".
+  - That is the "extra untested mutant" the 2026-10-08 and 2026-10-09 re-measures couldn't explain (`permissions.py` line 316, `import_export.py` line 422). The real mutant is still run and scored correctly. Without the filter every weekly run would be "unfinished".
 - `backend-mutation-report` groups the stats files by target.
     - `--expect-shards` gets `permissions=1,cards=14,...` from `python3 backend/mutmut_config.py expect-shards`; a missing shard, a missing target or an unexpected one is exit 2.
     - Within a target, every shard registers the whole target's mutants (other shards' lines as `skipped`), so every shard's `total` must be equal and the shards' non-skipped mutants must add up to exactly that total; otherwise exit 2.

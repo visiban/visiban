@@ -649,6 +649,35 @@ describe('AdminPage — Users section', () => {
     })
   })
 
+  it('runs the inline Demote admin and Reactivate buttons on a row (#3326)', async () => {
+    // The row's inline buttons (not the overflow menu) each reach their handler and send the
+    // matching patch: Demote asks first, Reactivate applies at once.
+    const holder: AdminUser = {
+      ...fakeAdminUsers[1], id: 4, username: 'bob', display_name: 'Bob', is_site_admin: true,
+    }
+    const inactive: AdminUser = {
+      ...fakeAdminUsers[1], id: 5, username: 'cara', display_name: 'Cara', is_active: false,
+    }
+    mockPatchAdminUser.mockImplementation((id: number, patch: Partial<AdminUser>) =>
+      Promise.resolve({ ...(id === 4 ? holder : inactive), ...patch }))
+    mockGetAdminUsers.mockResolvedValue({
+      count: 3, offset: 0, page_size: 50, results: [fakeAdminUsers[0], holder, inactive],
+    })
+    await renderAdminPageSettled(superuserActor, 'users')
+    fireEvent.click(screen.getByRole('button', { name: /^Users\b/ }))
+    await waitFor(() => screen.getByText('@bob'))
+
+    const inactiveRow = screen.getByText('@cara').closest('li') as HTMLElement
+    fireEvent.click(within(inactiveRow).getByRole('button', { name: 'Reactivate Cara' }))
+    await waitFor(() => expect(mockPatchAdminUser).toHaveBeenCalledWith(5, { is_active: true }))
+
+    const holderRow = screen.getByText('@bob').closest('li') as HTMLElement
+    fireEvent.click(within(holderRow).getByRole('button', { name: 'Demote admin Bob' }))
+    const dialog = await screen.findByRole('group', { name: notFilterGroup })
+    fireEvent.click(within(dialog).getAllByRole('button')[1])
+    await waitFor(() => expect(mockPatchAdminUser).toHaveBeenCalledWith(4, { is_site_admin: false }))
+  })
+
   it('does not offer Revoke all-content or Demote admin on a superuser row', async () => {
     // Superuser status implies both site admin and all-content access, so the
     // row leaves out the two actions that would clear them.

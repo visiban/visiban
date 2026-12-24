@@ -222,3 +222,7 @@
 /features/permissions/ /features/rbac/roles/ 302
 /next/administration/issue-board-lens-usage/ /next/features/issue-board-lens/ 302
 /administration/issue-board-lens-usage/ /features/issue-board-lens/ 302
+
+# A page only v1.0 has: its "latest version" notice links the same path at the
+# root, which no release since has.
+/security/audit-370-headless-allauth/ / 302

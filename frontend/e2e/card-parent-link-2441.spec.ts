@@ -11,7 +11,7 @@ const VISIBLE_PARENT = {
   hidden: false, id: 301, title: 'Launch epic', board_id: 9, board_name: 'Roadmap', column_id: 4, column_name: 'Doing',
   swimlane_id: 2, swimlane_name: 'Lane', archived: false, board_parent_name_singular: '',
 }
-const HIDDEN_PARENT = { hidden: true }
+const HIDDEN_PARENT = { hidden: true as const }
 const PARENT_BOARDS = [{ id: 9, name: 'Roadmap', parent_name_singular: '', parent_name_plural: '' }]
 const CANDIDATES = [
   { id: 301, title: 'Launch epic', column_id: 4, column_name: 'Doing', swimlane_id: 2, swimlane_name: 'Lane', assignee: null, disabled_reason: null, children_board_name: null },

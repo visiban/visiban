@@ -1,9 +1,9 @@
-# ADR 0009: django-allauth headless
+# ADR 0009: django-allauth for authentication
 
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Date** | not recorded (the record has dated notes) |
+| **Date** | 2026-04-11 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
 
@@ -14,3 +14,5 @@ Authentication is among the highest-risk areas of any application, so the decisi
 - Personal Access Tokens (`vbn_` prefix) sit on top of allauth's session model. Tokens are shown once at creation, stored as a hash at rest, and revoked on password change. The prefix makes them easy to identify in logs and rotate tooling.
 
 > **Note (2026-09-29, #1281):** Headless API mode described above was never actually adopted — `allauth.headless` is not installed, and `backend/visiban/urls.py` mounts no `/_allauth/` route. OAuth/OIDC runs through allauth's browser-based `/accounts/` flow instead. The dead `/_allauth/` nginx proxy blocks (present in both nginx templates and the Helm frontend configmap, but never backed by a route) were removed in #1281. This note corrects the record without rewriting the decision above; a future move to real headless mode would need its own ADR entry.
+
+> **Note (2026-12-22, #3405):** the title no longer says "headless", following the note above. The file name is kept so that links still work.

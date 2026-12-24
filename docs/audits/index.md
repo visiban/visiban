@@ -28,7 +28,7 @@ A kaizen snapshot replaces the findings table with the per-gate yield (runs, fin
 
 ## What never goes in a snapshot
 
-Confidential findings. A snapshot is a public file in a public repository. A vulnerability, a leaked secret, or anything from a confidential issue belongs in a confidential issue only. A snapshot may say that one confidential issue was filed, by number, and nothing more about its content. Check the issue's `confidential` flag through the API, not its body, before you copy a finding in.
+Confidential findings. A snapshot is a public file in a public repository. A vulnerability, a leaked secret, or anything from a confidential issue belongs in a confidential issue only. A snapshot may say how many confidential issues were filed, as a count: no issue numbers, and nothing about their content. Check the issue's `confidential` flag through the API, not its body, before you copy a finding in.
 
 Also leave out: persona-panel scores, and simulated feedback presented as customer feedback; credentials and tokens; and findings the audit could not reproduce, unless marked as unverified.
 

@@ -158,10 +158,18 @@ The backend reaches it at `<release>-valkey-primary:6379`. The bundled PostgreSQ
 
 === "Chart-managed password"
 
+    Add the password to your `values.secret.yaml`, which keeps it out of shell history. If the file already has a `valkey:` block, edit that instead of appending.
+
     ```bash
-    helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml \
-      --set valkey.auth.enabled=true \
-      --set-string valkey.auth.password="$(openssl rand -hex 32)"
+    (umask 077; cat >> values.secret.yaml <<EOF
+    valkey:
+      auth:
+        password: "$(openssl rand -hex 32)"
+    EOF
+    )
+    helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
+      -f my-values.yaml -f values.secret.yaml \
+      --set valkey.auth.enabled=true
     ```
 
     The chart stores the password in the `<fullname>-valkey-auth` Secret. `<fullname>` is the release name when it already contains `visiban` (`visiban`, `visiban-prod`), and `<release>-visiban` otherwise (`my-release-visiban`), unless `fullnameOverride` is set. The Secret is part of the Helm release record, like every chart-managed credential.
@@ -376,7 +384,7 @@ https://<ingress-host>/api/schema/
 The backend port is **not** exposed outside the cluster. To debug directly:
 
 ```bash
-kubectl port-forward -n visiban svc/<release-name>-backend 8000:8000
+kubectl port-forward -n visiban svc/<fullname>-backend 8000:8000   # <fullname>: visiban for release visiban, my-release-visiban for my-release
 # then: http://localhost:8000/api/schema/swagger-ui/
 # (send the real Host header, or put `localhost` in backend.settings.allowedHosts
 #  together with backend.settings.allowUnsafeHosts=true)

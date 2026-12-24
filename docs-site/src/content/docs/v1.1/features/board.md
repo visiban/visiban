@@ -294,7 +294,7 @@ An active filter count badge appears on the Filters button when filters are in u
 
 When all filters are active and no cards match, a **"No cards match"** banner appears across the board area so it is clear the board has cards but none satisfy the current criteria.
 
-#### URL-serialized filter state
+### URL-serialized filter state
 
 > **Added in 1.1**
 

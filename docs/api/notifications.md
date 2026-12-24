@@ -92,7 +92,6 @@ Notifications referencing a board the requesting user no longer has access to ar
 | `board_id` | integer / null | ID of the related board |
 | `board_name` | string / null | Board name (null if board deleted) |
 | `action_type` | string | Machine-readable event type. |
-| `needs_reassignment` rows | | One notification per board admin per board while that board has cards whose assignee can no longer be assigned. |
 | `mention_source` | string / null | Since 1.3. Where a `mentioned` notification's @mention lives: `comment` or `description`. |
 | `read` | boolean | Always `false` — this endpoint only returns unread notifications |
 | `created_at` | string | ISO 8601 timestamp |
@@ -105,6 +104,7 @@ Notifications referencing a board the requesting user no longer has access to ar
     - One of `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`, `due_soon`, `comment_added`, `webhook_disabled`, `needs_reassignment` (`due_soon` and `comment_added` added in 1.2, `webhook_disabled` and `needs_reassignment` in 1.3).
     - Use this for programmatic filtering or i18n instead of parsing `verb`. The set may grow in future releases — clients must treat an unrecognized value as a generic notification (render `verb` as-is) rather than erroring.
 - **`needs_reassignment` rows:**
+    - One notification per board admin per board while that board has cards whose assignee can no longer be assigned.
     - Since 1.3. See [Needs reassignment queue](card-query.md#needs-reassignment-queue-since-13-3033). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board.
     - The `verb` carries a count only, never card titles (for example `3 cards need reassignment`, or `1 card needs reassignment`).
     - The row is updated in place as the count changes (and marked unread again when it does) and removed when the queue empties or you stop being a board admin.

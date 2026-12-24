@@ -24,28 +24,42 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 - **Open source and self-hosted.** Apache 2.0, running on your own infrastructure.
 - **Bring your own AI with the MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>.** Any AI agent you already run can query and update the board through a token you issue. Visiban ships the [interface](features/mcp-server.md), not a model, so nothing leaves your install.
 
-**New here?** [Move your first card in 10 minutes](getting-started/quickstart.md).
-
-**Comparing options?** [Why Visiban](getting-started/why-visiban.md) covers what makes it different and, honestly, when to pick something else.
-
 <a id="quick-links"></a>
+<a id="go-deeper"></a>
 
-## Go deeper
+## Start here
 
-| | |
-|---|---|
-| [10-minute quickstart](getting-started/quickstart.md) | Install, move a card, and see its history |
-| [Feature overview](features/index.md) | Everything the board does, with a link for each feature |
-| [Concepts at a Glance](features/concepts.md) | One definition per term |
-| [Installation](getting-started/installation.md) | Get up and running with Docker or locally |
-| [First boot](getting-started/first-boot.md) | Bootstrap your first site admin |
-| [Roles & Permissions](features/rbac/roles.md) | Understand who can do what |
-| [Analytics](features/analytics.md) | Summary and analytics views |
-| [Notifications](features/notifications.md) | Assignment and staleness alerts |
-| [Real-time Updates](features/realtime.md) | WebSocket live sync |
-| [Board Sharing](features/board-settings.md#board-sharing) | Public read-only share links |
-| Deployment: [Docker Compose](getting-started/installation.md#production-deployment), [Helm](getting-started/kubernetes.md) | Run Visiban in production |
-| [Upgrading](administration/upgrade.md) | Move to a new release |
-| [Administration](administration/index.md) | Users, authentication, and instance settings |
-| [Personal Access Tokens](features/personal-access-tokens.md) | Token-based API access |
-| [API Reference](api/boards.md) | Full endpoint documentation |
+Pick the path that matches what you came to do.
+
+**Evaluate Visiban**
+
+- [Why Visiban](getting-started/why-visiban.md): what makes it different and, honestly, when to pick something else
+- [10-minute quickstart](getting-started/quickstart.md): install it, move a card, and see its history
+- [Feature overview](features/index.md): everything the board does, with a link for each feature
+
+**Run it for your team**
+
+- [Install in production](getting-started/installation.md#production-deployment) with Docker Compose, or on [Kubernetes with Helm](getting-started/kubernetes.md)
+- [First boot](getting-started/first-boot.md): bootstrap your first site admin
+- [Administration](administration/index.md): users, authentication, and instance settings
+- [Upgrading](administration/upgrade.md): move to a new release
+
+**Use the board**
+
+- [Set up a board](getting-started/board-setup.md)
+- [Concepts at a Glance](features/concepts.md): one definition per term
+- [Roles & Permissions](features/rbac/roles.md): who can do what
+- [Analytics](features/analytics.md), [notifications](features/notifications.md), and [board sharing](features/board-settings.md#board-sharing)
+
+**Integrate with it**
+
+- [API overview](api/index.md): authentication, conventions, and every endpoint
+- [Personal access tokens](features/personal-access-tokens.md): token-based API access
+- [Webhooks](features/webhooks.md) and [WebSocket events](api/websockets.md): react to changes as they happen
+- [MCP server](features/mcp-server.md): let your own AI agent work the board
+
+**Contribute**
+
+- [Contributing guide](../CONTRIBUTING.md): how to report, propose, and send changes
+- [Run from source](development/run-from-source.md) and [testing](development/testing.md)
+- [Architecture](architecture/index.md): how the system fits together

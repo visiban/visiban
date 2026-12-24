@@ -14,7 +14,7 @@ Add these in **Settings → CI/CD → Variables**.
 | `CI_POSTGRES_DB` | `backend-test`, `backend-test-migrations`, `backend-test-slow` | No | e.g. `visiban_test` |
 | `GHCR_TOKEN` | `backend-docker-push`, `frontend-docker-push` | Yes | GitHub PAT, `write:packages` scope |
 | `GHCR_USER` | Same | No | `visiban` |
-| `GITHUB_TOKEN` | `github-release` | Yes | GitHub PAT, `repo` scope |
+| `GH_TOKEN` | `github-release` | Yes | GitHub PAT, `repo` scope |
 | `DOCS_DEPLOY_TOKEN` | `cleanup-merged-branches` | Yes | GitLab token, `write_repository` scope |
 | `GITLAB_API_TOKEN` | `release-main-pipeline-guard`, `schedule-config-check`, `suppressions-check` | Yes | GitLab personal access token, `read_api` scope |
 | `MINIO_ENDPOINT` | Cache warm jobs | No | MinIO S3-compatible cache endpoint |

@@ -115,6 +115,40 @@ Swimlane response objects include the following fields:
 
 `contact_email` and `notes` are only returned to `admin` and `site_admin` role members (see role-gated fields note above).
 
+**Request fields**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | Yes | At most 255 characters, unique on the board. |
+| `color` | No | `#RRGGBB` or `#RGB`. |
+| `contact_email`, `notes` | No | Admin-only text. |
+| `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `default_team` | No | See the field table above. |
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 2, "uid": "abdfb39fe4f2eeef", "name": "Globex", "contact_email": "", "notes": "",
+  "position": 1, "color": "#3B82F6", "is_collapsed": false,
+  "created_at": "2026-12-23T21:52:56.445867Z", "custom_field_values": [], "wip_limit": null,
+  "weight_limit": null, "limit_enforcement": null, "limit_column_ids": null,
+  "health_status": null, "effective_health_status": null, "health_status_origin": null,
+  "computed_health_status": null, "health_computed_at": null, "health_computed_counts": null,
+  "not_applicable_field_ids": [], "default_team": [], "default_team_members": [],
+  "health_status_changed_at": null, "health_status_changed_by": null, "health_status_note": null,
+  "health_review_due_at": null
+}
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | `name` missing or already used (`{"name": ["A swimlane with this name already exists on this board."]}`), or another field is invalid. |
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | The token lacks the `write` scope, or your board role is below admin. |
+| `404 Not Found` | The board does not exist or you have no access to it. |
+
 ### `POST /api/v1/boards/{board_id}/swimlanes/{id}/health-status/`
 
 *(1.3+)* Set or confirm a lane's health status, the lane counterpart of [`POST /boards/{id}/health-status/`](board-health-events.md#post-apiv1boardsidhealth-status).
@@ -259,9 +293,11 @@ When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and 
   "code": "board_order_changed",
   "detail": "The board order changed since this preview was built.",
   "changed_by": "Dana Okafor",
-  "swimlanes": [<SwimlaneSerializer>, ...]
+  "swimlanes": [{ "id": 2, "name": "Acme Corp", "position": 0 }]
 }
 ```
+
+The example shows one lane and only three of its fields.
 
 `changed_by` is the display name (or username) of whoever last created, deleted or reordered a lane, or `null` when none is recorded. `swimlanes` is the current order, for rebuilding the preview. The `expected_order` comparison runs before `order` is checked, so a stale preview gets this `409` even if `order` no longer lists the current lanes (for example, one was added or deleted).
 
@@ -356,7 +392,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
     - On an `is_admin_only` field a caller below `admin` reads them as off: see [Thresholds on admin-only fields](#thresholds-on-admin-only-fields-since-13).
 - **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
 
-#### Band visibility (since 1.3)
+### Band visibility (since 1.3)
 
 `band_visibility` says where a swimlane field shows on each lane band (#2439):
 
@@ -389,7 +425,7 @@ A create is a tier write: it materializes a board without tiers first (#2658), a
 
 **Stability:** `band_visibility` and `lane_details_cap` follow the 1.0 API rules: the values are only ever added to, `null` stays a valid value, and the field is never required on write.
 
-#### Thresholds on admin-only fields (since 1.3)
+### Thresholds on admin-only fields (since 1.3)
 
 Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them (#2217). Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
 

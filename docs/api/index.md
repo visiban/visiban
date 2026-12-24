@@ -65,7 +65,7 @@ Token-authenticated clients â€” native, CLI, or a front end on another origin â€
 All messages from the server use the following shape:
 
 ```json
-{ "event": "<event_type>", "data": { ... }, "event_id": 84213 }
+{ "event": "<event_type>", "data": {}, "event_id": 84213 }
 ```
 
 `data` holds the serialized resource (card, column, swimlane, etc.) for the event. `event_id` (since 1.2) is the frame's id in the [change feed](events.md): use it to order and de-duplicate frames, never as a resume point: frames can arrive out of `event_id` order. Resume only from a feed cursor (see [How the two surfaces fit together](events.md#how-the-two-surfaces-fit-together)).
@@ -178,16 +178,42 @@ Every endpoint counts against two defaults unless its page names a tighter scope
 | `anon` | 300 requests/hour | Client IP, unauthenticated requests |
 | `user` | 5000 requests/hour | Authenticated user, shared across every endpoint without its own scope |
 
-Some endpoints have their own scope in place of or alongside these. The ones that are easy to trip from a script:
+Some endpoints have their own scope. This table lists every one; paths are under `/api/v1/`. A scope marked "alongside" counts against the default as well; every other scope replaces the default.
 
-| Endpoint | Scope | Default |
-|---|---|---|
-| `GET /api/v1/cards/`, `GET /api/v1/cards/mine/` | `card_query` | 120 requests/minute per user, shared by the two *(`mine/` since 1.3)* |
-| `POST /api/v1/auth/registration/` | `register` | 10 requests/minute per IP, anonymous requests only |
-| `POST /api/v1/auth/choose-username/` | `choose_username` | 10 requests/minute per user, shared with username and email changes on `PATCH /api/v1/auth/me/` and `PUT`/`PATCH /api/v1/auth/user/` |
-| `POST /api/v1/auth/password/reset/confirm/` | `password_reset_confirm` | 10 requests/hour per IP |
-| `POST /api/v1/boards/{board_id}/cards/{id}/attachments/` | `attachment_upload` | 120 uploads/hour per user, alongside `user` *(since 1.3)*; `ATTACHMENT_THROTTLE_UPLOAD_RATE` changes it |
-| `POST`/`DELETE /api/v1/boards/{board_id}/cards/{id}/parent/`, `POST .../cards/{id}/children/` (Add child), `DELETE .../cards/{id}/children/{child_id}/` | `card_link_write` | 300 link writes/hour per user, shared by the four, alongside `user` *(since 1.3)*; `CARD_LINK_THROTTLE_WRITE_RATE` changes it |
+| Scope | Endpoints | Default | Keyed on |
+|---|---|---|---|
+| `login` | `POST auth/login/` | 20/hour | Client IP |
+| `register` | `POST auth/registration/` | 10/minute | Client IP, anonymous requests only |
+| `password_reset` | `POST auth/password/reset/` | 5/hour | Client IP |
+| `password_reset_confirm` | `POST auth/password/reset/confirm/` | 10/hour | Client IP |
+| `password_change` | `POST auth/change-password/`, `POST auth/password/change/` (alongside) | 10/hour | User, shared by the two |
+| `choose_username` | `POST auth/choose-username/`; username and email changes on `PATCH auth/me/` and `PUT`/`PATCH auth/user/` (those two alongside) | 10/minute | User |
+| `verify_email` | `POST auth/registration/verify-email/` | 20/hour | Client IP, anonymous requests only |
+| `resend_email` | `POST auth/registration/resend-email/` | 10/hour | Client IP |
+| `email_confirm_redirect` | The email-confirmation link redirect (not under `/api/v1/`) | 60/hour | Client IP, anonymous requests only |
+| `socialaccount_signup_redirect` | The social-signup redirect (not under `/api/v1/`) | 60/hour | Client IP, anonymous requests only |
+| `ws_ticket` | `POST auth/ws-ticket/` | 60/minute | User |
+| `user_search` | `GET users/` | 30/minute | User |
+| `join_group` | `GET`/`POST groups/join/{token}/` and `boards/join/{token}/` | 10/hour | Client IP |
+| `share_link` | Public board share reads | 120/hour | Client IP |
+| `share_link_token` | Public board share reads | 240/hour | Share token |
+| `card_query` | `GET cards/`, `GET cards/mine/` *(`mine/` since 1.3)* | 120/minute | User, shared by the two |
+| `board_import` | `POST boards/import/`, `POST boards/import/trello/?confirm=true`, `POST groups/import/` | 10/hour | User, shared by the three |
+| `board_import_preview` | `POST boards/import/trello/` without `confirm` | 60/hour | User |
+| `board_export` | `GET boards/{id}/export/`, `GET groups/{id}/export/` | 20/hour | User, shared by the two |
+| `board_export_files` | `GET boards/{id}/export/` with attached files (counts against `board_export` too) | 5/hour | User |
+| `attachment_upload` | `POST boards/{board_id}/cards/{id}/attachments/` (alongside) *(since 1.3)*; `ATTACHMENT_THROTTLE_UPLOAD_RATE` changes it | 120/hour | User |
+| `card_link_write` | `POST`/`DELETE .../cards/{id}/parent/`, `POST .../cards/{id}/children/`, `DELETE .../cards/{id}/children/{child_id}/` (alongside) *(since 1.3)*; `CARD_LINK_THROTTLE_WRITE_RATE` changes it | 300/hour | User, shared by the four |
+| `dimension_matrix` | `GET boards/{id}/dimension-matrix/` | 60/minute | User |
+| `board_health_recompute` | `POST boards/{id}/health-recompute/` | 30/hour | User |
+| `board_attention_counts` | `GET boards/attention-counts/` | 20/minute | User |
+| `group_move_preview` | `GET groups/{id}/move-preview/` and `move-preview/people/` | 60/minute | User |
+| `webhook_config` | Creating or re-pointing a board webhook (alongside) | 30/hour | User |
+| `webhook_test` | A webhook test send (alongside) | 10/hour | User |
+| `email_test` | `POST admin/email-settings/test/` | 5/hour | User |
+| `invite_email_user` | Emailed invite links (alongside) | 10/hour | Sending user |
+| `invite_email_group`, `invite_email_board` | Emailed invite links for one group or board (alongside) | 30/day | Group or board |
+| `invite_email_global`, `invite_email_global_site` | Emailed invite links, instance-wide (group and board sends; site-admin sends) (alongside) | 200/day | Instance |
 
 Each endpoint's page lists its own scope and rate. These are the production defaults; development (`DEBUG`) mode raises most of them to 9999/hour. Nothing here applies to [`/mcp`](mcp.md#rate-limiting), which has its own limiter.
 
@@ -202,7 +228,7 @@ Most list endpoints return the **standard paginated envelope**. A client must re
   "count": 123,
   "offset": 0,
   "page_size": 50,
-  "results": [ ... ]
+  "results": []
 }
 ```
 

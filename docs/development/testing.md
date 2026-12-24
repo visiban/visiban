@@ -213,6 +213,8 @@ frontend/e2e/
 
 All regression-suite fixtures live in `frontend/e2e/fixtures/board.ts`. Every test imports the shared `USER`, `BOARD_FULL`, `CARD`, `SITE_CONFIG`, etc. — never inline a bespoke payload unless the test is specifically exercising a variant shape.
 
+Most objects in that file are typed `Required<Interface>` from `src/types`, so `npx tsc -p tsconfig.e2e.json --noEmit` fails when such an interface gains a field the fixture lacks. `Required<>` is shallow: a new *optional* field on a nested type (such as a row of a board's `members`) is not caught, so add it by hand. Add the field with the value the serializer sends by default. Leave a key out of the type only when the serializer omits it from the payload. The check compares against the TypeScript interface, so the interface must still be kept in step with the serializer.
+
 The one exception is the opt-in marketing-screenshot suite in `frontend/e2e/marketing/`. The default `playwright.config.ts` ignores it (`testIgnore`), so `npx playwright test` never runs it; it has its own config (`npm run shots:marketing`) and writes PNGs instead of asserting behavior. It keeps its own typed fixtures in `e2e/marketing/fixtures.ts` because `e2e/helpers.ts` hard-codes the test `USER` and `BOARD_LIST_ITEM`, and the shots need a realistic multi-customer dataset.
 
 See [`frontend/e2e/marketing/README.md`](https://gitlab.com/visiban/visiban/-/blob/main/frontend/e2e/marketing/README.md) for how to run it and add a shot.
@@ -545,7 +547,7 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
     - **Why not `pytest --store-durations`:** that needs a full single-process run, and local SQLite timings do not match CI's Postgres runners. The file it left behind in 2026 covered 6,314 tests and 12.7 minutes, against ~11,800 tests and ~105 CI job-minutes, so shard estimates were off ~5x.
     - **Expiry:** the JUnit reports expire with the shards' artifacts after 1 day, so use a recent pipeline. `--pipeline <id>` picks a specific one. `--test-report <file>` (from `glab api projects/:id/pipelines/<id>/test_report`), `--junit junit-*.xml` and `--collected <file>` work offline.
     - **Test:** `bash scripts/tests/refresh_test_durations.test.sh` (in the `script-tests` job).
-- The change-feed clients (`clients/python`, `clients/typescript`, #1178) have three CI jobs, all triggered by `clients/**`:
+- The change-feed clients (`clients/python`, `clients/typescript`, #1178) have their own CI jobs, all triggered by `clients/**`:
     - `clients-python-unit` runs the stdlib `unittest` suite with `coverage` and fails below 80%.
     - `clients-typescript-unit` runs `tsc`, `vitest` (80% threshold) and the build. `clients-typescript-sast` runs eslint with the security plugin.
     - `clients-contract` boots a real backend, then runs both packages' live tests: a feed phase, a real `prune_board_events` run, then an expired-cursor phase. It also re-runs when the feed's backend code or the events docs change, so an API change that breaks the clients fails the OSS pipeline.
