@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction, openPhoneSheet } from './helpers'
-import { BOARD_FULL, BOARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
+import { BOARD_FULL, BOARD_TEAM, CARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
 
 
 // Controls under 44px in their smaller dimension inside the given roots. Card faces are skipped:
@@ -1272,7 +1272,7 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   ['Add child', /^Add child/, {
     board: BOARD_TEAM as unknown as typeof BOARD_FULL,
     setup: async (page) => {
-      await routeCardDetail(page, BOARD_TEAM.id, CARD)
+      await routeCardDetail(page, BOARD_TEAM.id, CARD_TEAM)
       await page.route(`**/api/v1/boards/${BOARD_TEAM.id}/cards/${CARD.id}/child-board-options/`, (r) => r.fulfill({ json: CHILD_BOARD_OPTIONS_TEAM }))
     },
   }, async (page) => {
@@ -1507,7 +1507,12 @@ for (const width of [390, 320]) {
       expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
       await item.click()
       const dialog = page.getByRole('dialog', { name: 'Add Column' })
-      await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
+      // #3477 — where it goes, read with the Name field.
+      const last = BOARD_FULL.columns[BOARD_FULL.columns.length - 1].name
+      await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveAccessibleDescription(`Goes at the end, after “${last}”.`)
+      // One unbroken name, so the line that names it has to wrap inside the dialog (#3477).
+      const long = 'Supercalifragilisticexpialidocious_handoff_to_implementation_team'
+      await dialog.getByPlaceholder('e.g. In Progress').fill(long)
       const addAnother = dialog.getByRole('button', { name: 'Add and add another' })
       for (const button of [dialog.getByRole('button', { name: 'Cancel' }), addAnother, dialog.getByRole('button', { name: 'Add Column', exact: true })]) {
         const b = (await button.boundingBox())!
@@ -1516,8 +1521,13 @@ for (const width of [390, 320]) {
         expect(b.x + b.width).toBeLessThanOrEqual(width)
       }
       await addAnother.click()
-      await expect(dialog.getByRole('status')).toHaveText('Added “Review”.')
+      await expect(dialog.getByRole('status')).toHaveText(`Added “${long}”.`)
       await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveValue('')
+      const where = dialog.locator('#add-column-position')
+      await expect(where).toContainText(long)
+      expect(await where.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      const box = (await where.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
       await dialog.getByRole('button', { name: 'Done' }).click()
       await expect(dialog).toBeHidden()
       await expect(actions).toBeFocused()

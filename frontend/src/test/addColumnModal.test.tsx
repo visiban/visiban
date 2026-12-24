@@ -147,3 +147,21 @@ describe('AddColumnModal', () => {
     expect(screen.getByPlaceholderText('e.g. In Progress')).toHaveValue('')
   })
 })
+
+// #3477 — where the new column will go.
+describe('AddColumnModal position line (#3477)', () => {
+  it('shows the line above Name and describes Name with it', () => {
+    setup({ positionText: 'Goes at the end, after “Done”.' })
+    const name = screen.getByLabelText('Name *')
+    expect(name).toHaveAccessibleDescription('Goes at the end, after “Done”.')
+    const line = screen.getByText('Goes at the end, after “Done”.')
+    expect(line.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(line).toHaveClass('break-words')
+  })
+
+  it('draws no line and no description without one', () => {
+    setup({ positionText: null })
+    expect(screen.getByLabelText('Name *')).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByText(/^Goes /)).toBeNull()
+  })
+})

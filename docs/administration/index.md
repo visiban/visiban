@@ -27,6 +27,9 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 
 | Guide | Description |
 |---|---|
+| [Production Checklist](production-checklist.md) | What to check before people use the instance |
+| [Monitoring](monitoring.md) | What to watch on a running instance |
+| [Troubleshooting](troubleshooting.md) | First checks when the site or sign-in fails |
 | [Upgrading](upgrade.md) | Standard upgrade steps, version compatibility and release notes |
 | [Zero-Downtime Upgrade](zero-downtime-upgrade.md) | Rolling upgrade of a multi-replica Helm deployment |
 | [Back Up and Restore](backup-and-restore.md) | `scripts/backup.sh`, Helm `backup.enabled`, off-host copies and restore |
