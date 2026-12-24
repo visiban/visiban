@@ -111,6 +111,7 @@ After you change `SECURE_HSTS_SECONDS` in `.env`, re-run `./init-prod.sh` to re-
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git && cd visiban
+git checkout vX.Y.Z        # the release you are installing; same tag as APP_VERSION
 cp .env.example .env
 ```
 

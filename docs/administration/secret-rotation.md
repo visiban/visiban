@@ -299,7 +299,7 @@ Then visit `https://localhost:8080/admin/` in your browser.
 The bundled `nginx/app.conf.template` hardcodes `allow 127.0.0.1; allow ::1;
 deny all;` on the `/admin/` block and reads no environment variable. To allow a
 non-loopback IP (e.g. an internal bastion host) on Compose, edit that template to add an
-`allow` line for it, **and** set `DJANGO_ADMIN_ALLOWED_IPS` in `.env` so the middleware
+`allow` line for it (with `TLS_MODE=none`, edit `nginx/app-http.conf.template` instead), **and** set `DJANGO_ADMIN_ALLOWED_IPS` in `.env` so the middleware
 agrees:
 
 ```bash
@@ -317,7 +317,14 @@ DJANGO_ADMIN_ALLOWED_IPS=10.0.1.20,10.0.1.21
     DJANGO_ADMIN_ALLOWED_IPS=127.0.0.1,::1,10.0.1.20,10.0.1.21
     ```
 
-Restart the backend after changing this variable.
+Then re-render the nginx config and recreate nginx:
+
+```bash
+./init-prod.sh
+docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+```
+
+`init-prod.sh` also runs `up -d`, which recreates the backend with the new `.env` value. A `restart` doesn't re-read `.env`.
 
 ### Helm
 

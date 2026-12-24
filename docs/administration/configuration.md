@@ -496,7 +496,9 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
     - It must move with `BACKEND_PORT` when running side-by-side stacks.
     - The local stack's Vite dev server reads it when the `frontend` container starts.
     - A built frontend has the value baked in. Setting it in `.env` does nothing for `docker-compose.prod.yml` or Helm: the released images are built with it empty, so the browser calls the API on the page's own origin.
-    - To serve the API from another origin, build the frontend image yourself with `--build-arg VITE_API_URL=https://api.yourdomain.com`.
+    - To serve the API from another origin, build the frontend image yourself with `--build-arg VITE_API_URL=https://api.yourdomain.com`. Then:
+        - Point Compose (the `frontend-build` service's `image:`) or Helm (`frontend.image.repository` and `frontend.image.tag`) at your image.
+        - Add the API's `https://` and `wss://` origins to `connect-src` in the `Content-Security-Policy` header, or the browser blocks the calls. It is in `nginx/app.conf.template` (`app-http.conf.template` for `TLS_MODE=none`); on Compose, then run `./init-prod.sh`. The Helm chart has no setting for it: edit `templates/frontend-configmap.yaml` in your own copy of the chart.
     - When the SPA's origin differs from the API's, the SPA's origin must be in `CORS_ALLOWED_ORIGINS` (and `CSRF_TRUSTED_ORIGINS`, which defaults to it).
 - **`EMAIL_VERIFICATION`:**
     - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the email is verified.

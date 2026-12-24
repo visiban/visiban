@@ -16,7 +16,7 @@ From the published OCI chart. First write the two secrets to a values file that 
 read, so they don't end up in your shell history or the process list:
 
 ```bash
-(umask 077; cat > my-secrets.yaml <<EOF
+(umask 077; cat > values.secret.yaml <<EOF
 secret:
   djangoSecretKey: "$(python3 -c 'import secrets; print(secrets.token_hex(50))')"
 postgresql:
@@ -26,13 +26,13 @@ EOF
 )
 ```
 
-Keep `my-secrets.yaml` somewhere safe and out of version control: a later `helm upgrade`
+Keep `values.secret.yaml` somewhere safe and out of version control: a later `helm upgrade`
 needs the same values. Then install:
 
 ```bash
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
-  -f my-secrets.yaml \
+  -f values.secret.yaml \
   --set ingress.host=boards.example.com \
   --set backend.settings.allowedHosts=boards.example.com \
   --set backend.settings.corsAllowedOrigins=https://boards.example.com \
@@ -89,7 +89,7 @@ Three shipped overlays, all linted and rendered through kubeconform in CI:
 
 ```bash
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
-  -f values-prod.yaml -f my-secrets.yaml ...
+  -f values-prod.yaml -f values.secret.yaml ...
 ```
 
 ## Values

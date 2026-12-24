@@ -1,4 +1,4 @@
-<a id="scaling"></a>
+<a id="scaling"></a><a id="scale-a-single-server-first-then-in-eight-steps"></a>
 
 # Scale a single server first, then in seven steps
 

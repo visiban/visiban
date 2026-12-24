@@ -1,5 +1,7 @@
 # Upgrade Visiban
 
+<a id="upgrade-visiban-without-downtime"></a>
+
 !!! note "Available from 1.0"
     Covers upgrades from Visiban 1.0 onward. Migrating from a pre-1.0 release? Follow the [1.0 release notes](upgrade/1.0.md) first.
 
@@ -75,6 +77,8 @@ docker compose -f docker-compose.prod.yml exec -T db \
 
 **Yes, but:** `scripts/backup.sh` *(1.3+)* takes the same dump plus the media archive, and fails loudly on an empty or truncated dump. See [Back up and restore](backup-and-restore.md). On Kubernetes, trigger the backup CronJob by hand before upgrading: `kubectl create job --from=cronjob/<fullname>-backup pre-upgrade-backup` (`<fullname>` is defined under [Restoring from backup](#restoring-from-backup)).
 
+<a id="2-point-app_version-at-the-new-release-and-pull-it"></a>
+
 ### 2. Check out the new release and pull its images
 
 The production stack takes its images from `APP_VERSION` in `.env`, but `docker-compose.prod.yml`, the nginx templates and the scripts come from your clone. Move both to the same release tag:
@@ -86,7 +90,7 @@ git checkout vX.Y.Z                     # the release you are upgrading to
 docker compose -f docker-compose.prod.yml pull
 ```
 
-**Watch out:** check out the tag, not `main`. `main` can hold compose and nginx changes that the released images don't support yet. If `git checkout` refuses because you edited a tracked file (an nginx template or the compose file), run `git stash` first and `git stash pop` after. Your `.env`, `certbot/` directory and other untracked files stay where they are.
+**Watch out:** check out the tag, not `main`. `main` can hold compose and nginx changes that the released images don't support yet. If `git checkout` refuses because you edited a tracked file (an nginx template or the compose file), run `git stash`, check out again, then `git stash pop`. If the pop reports a conflict, resolve the conflict markers in the named files before you continue. Your `.env`, `certbot/` directory and other untracked files stay where they are.
 
 ### 3. Run migrations
 
@@ -122,6 +126,8 @@ docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
 ```
 
 `init-prod.sh` keeps an existing certificate.
+
+<a id="5-verify"></a>
 
 ### 6. Verify
 
@@ -201,7 +207,7 @@ docker compose -f docker-compose.prod.yml run --rm backend \
   python manage.py migrate boards 0042_some_migration_name
 ```
 
-After rolling back, restart the backend container with the previous image version.
+After rolling back, check out the previous release tag, set `APP_VERSION` in `.env` to the same tag, and run `docker compose -f docker-compose.prod.yml up -d`. A plain restart keeps the new image.
 
 !!! warning
     If the migration sequence includes any irreversible operation (a destructive `RunPython`, a column drop, or a `NOT NULL` constraint on existing data), Django will raise `django.db.migrations.exceptions.IrreversibleError` and abort. In that case the only recovery path is to restore the database from the backup taken before the upgrade.

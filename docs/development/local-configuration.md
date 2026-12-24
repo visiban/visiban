@@ -27,7 +27,7 @@ Copy `.env.example` and fill in the values below. For Docker Compose, the copy i
 - **`ALLOWED_HOSTS`:** defaults to `localhost,127.0.0.1`. It **must** include your LAN IP or hostname if you access Visiban from another machine or a non-localhost address.
 - **`CORS_ALLOWED_ORIGINS`:** must match the exact origin your browser uses (scheme, host and port). Defaults to `http://localhost:5173`. It also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately.
 - **`SILENCED_SYSTEM_CHECKS`:** for warnings you have reviewed and accepted (for example `accounts.W001,accounts.W002`, the IDs named in `manage.py check` hints). Empty by default, so nothing is silenced. Helm: `backend.settings.silencedSystemChecks` (with `--set`, escape commas as `\,` or use a values file).
-- **`VITE_API_URL`:** a frontend variable. Set it as in [Frontend local override](#frontend-local-override). Leave it empty for Docker builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`.
+- **`VITE_API_URL`:** a frontend variable. Set it as in [Frontend local override](#frontend-local-override). Leave it empty for production image builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`.
 - **Valkey** has no authentication in development, so no variable is needed.
 
 ## Frontend local override

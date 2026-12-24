@@ -174,6 +174,13 @@ Take a database backup first (see [Backing up and restoring](#backing-up-and-res
 cd visiban
 git fetch --tags origin
 git checkout vX.Y.Z                      # the release tag: compose file, nginx templates, scripts
+```
+
+If the checkout refuses because you edited a tracked file, stop: run `git stash`, check out again, then `git stash pop`. Resolve any conflict markers the pop leaves before you go on.
+
+Then:
+
+```bash
 # Edit .env: set APP_VERSION to the same tag (vX.Y.Z)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
@@ -211,6 +218,15 @@ Certificates are valid for 90 days and renew when fewer than 30 days remain. No 
 ```bash
 docker compose -f docker-compose.prod.yml logs certbot
 ```
+
+**Switching from `TLS_MODE=selfsigned` to `letsencrypt`:** `init-prod.sh` keeps any certificate it finds, so remove the self-signed one first:
+
+```bash
+rm -rf certbot/conf/live/yourdomain.com
+./init-prod.sh
+```
+
+This deletes the certificate and private key in that directory. Only do it for the self-signed pair, never for a Let's Encrypt certificate you want to keep.
 
 **Self-signed certificates last 365 days.** To regenerate one, delete the certificate directory and re-run the init script:
 
