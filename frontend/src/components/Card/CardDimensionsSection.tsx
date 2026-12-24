@@ -526,11 +526,15 @@ function DimensionBlockView({
     if (forbidden) return;
     if (valueBusy.current) { valueQueued.current = value; setPickedValue(value); return; }
     setValueError(null);
-    if (value === liveValue.current) { setPickedValue(null); return; }
+    const base = liveValue.current;
+    if (value === base) { setPickedValue(null); return; }
     valueBusy.current = true;
+    setValueStatus("");
     setPickedValue(value);
     try {
       await onSaveValue(def.id, value);
+      // Not left to the next render: with the sheet closed there is none, and a queued pick compares with this.
+      liveValue.current = value;
       setValueStatus("Value saved");
       if (valueStatusTimer.current) clearTimeout(valueStatusTimer.current);
       valueStatusTimer.current = setTimeout(() => setValueStatus(""), 3000);
@@ -538,7 +542,7 @@ function DimensionBlockView({
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
       if (res?.status === 403 && !res.data?.code) { valueQueued.current = null; setForbidden(true); setError(null); }
-      else if (valueQueued.current === null) setValueError({ choice: value, base: liveValue.current });
+      else if (valueQueued.current === null) setValueError({ choice: value, base });
     } finally {
       valueBusy.current = false;
       const queued = valueQueued.current;

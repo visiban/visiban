@@ -5203,7 +5203,7 @@ describe('CardDetail — custom field and weight saves follow the live card (#18
     await user.click(screen.getByRole('menuitem', { name: 'Green' }))
     await waitFor(() => expect(mockUpdateCard).toHaveBeenCalled())
     const sent = (mockUpdateCard.mock.calls.at(-1)![2] as { custom_field_values: { field_definition: number; value: string }[] }).custom_field_values
-    // Only the edited field: the server leaves the others alone, so theirs cannot be written back (#3478).
+    // Only the edited field: the server leaves the others alone, so theirs cannot be written back (#3478, #3491).
     expect(sent).toEqual([{ field_definition: 500, value: 'Green' }])
   })
 

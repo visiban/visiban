@@ -831,17 +831,19 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const checkValue = (c: Card, fieldId: number) => c.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
+  const checkToastKey = (fieldId: number) => `check-save-${card.id}-${fieldId}`;
   /** Saves a check picked from its chip (#3491): only that field is sent, so a teammate's change to another one stands. */
   const saveCheck = async (def: CustomFieldDefinition, value: string): Promise<void> => {
     if (boardId === undefined || !onCardUpdated) return;
-    const key = `check-save-${card.id}-${def.id}`;
+    const key = checkToastKey(def.id);
+    // Read before sending: a teammate's change that lands meanwhile must stop a Retry, not become its base.
+    const base = checkValue(latestCard.current, def.id);
     setPendingChecks((p) => ({ ...p, [def.id]: value }));
     try {
       const updated = await updateCard(boardId, card.id, { custom_field_values: [{ field_definition: def.id, value }] });
       dismiss(key);
       onCardUpdated(updated);
     } catch (err) {
-      const base = checkValue(latestCard.current, def.id);
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule (#3089).
       if (res?.status === 403 && !res.data?.code) {
@@ -1975,7 +1977,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           label={isCheck ? `Value of ${def.name}` : undefined}
           checks={isCheck ? checkOptions(def, selected) : undefined}
           selected={selected}
-          onSelect={(v) => { if (!isCheck) void commitCustomFieldValue(def.id, v); else if (v !== selected) void saveCheck(def, v); }}
+          onSelect={(v) => { if (!isCheck) void commitCustomFieldValue(def.id, v); else if (v !== selected) { dismiss(checkToastKey(def.id)); void saveCheck(def, v); } }}
           onDismiss={closeQuickEdit}
           returnFocusTo={quickEditTriggerEl}
         />,
