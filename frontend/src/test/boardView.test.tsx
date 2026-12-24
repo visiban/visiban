@@ -330,9 +330,11 @@ vi.mock('../components/Board/BulkActionToolbar', () => ({
   ),
 }))
 const archivedPanelCalls: string[] = []
+const archivedPanelUnarchive = vi.hoisted(() => ({ current: undefined as ((card: unknown) => void) | undefined }))
 vi.mock('../components/Board/ArchivedCardsPanel', async () => {
   const { useEffect } = await import('react')
-  function ArchivedPanelMock({ subscribeCardEvents }: { subscribeCardEvents?: (l: (e: { event: string }) => void) => () => void }) {
+  function ArchivedPanelMock({ subscribeCardEvents, onUnarchived }: { subscribeCardEvents?: (l: (e: { event: string }) => void) => () => void; onUnarchived?: (card: unknown) => void }) {
+    archivedPanelUnarchive.current = onUnarchived
     useEffect(
       () => subscribeCardEvents?.((e) => { archivedPanelCalls.push(`panel:${e.event}`) }),
       [subscribeCardEvents],
@@ -389,6 +391,8 @@ vi.mock('../api/cards', async (importOriginal) => {
     updateCard: vi.fn(),
     archiveCard: vi.fn(),
     deleteCard: vi.fn(),
+    getCardParentState: vi.fn(),
+    getCardChildrenRollup: vi.fn(),
   }
   const neverSettles = () => new Promise(() => {})
   const passthrough = (key: string | symbol) => realCardDetail.on && typeof key === 'string' && !(key in mocked) && typeof original[key] === 'function'
@@ -398,7 +402,7 @@ vi.mock('../api/cards', async (importOriginal) => {
   })
 })
 
-import { archiveCard, deleteCard, getCardStatus, moveCard, updateCard } from '../api/cards'
+import { archiveCard, deleteCard, getCardChildrenRollup, getCardParentState, getCardStatus, moveCard, updateCard } from '../api/cards'
 import { startBoardPreview } from '../api/boards'
 import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
@@ -6789,6 +6793,120 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
         // Well past the 2-second input hold: only the pick-up keeps it waiting.
         act(() => { vi.advanceTimersByTime(10_000) })
         expect(lanesNow()).toEqual(['20', '21', '22'])
+      })
+
+      // #3486 — a change that lands outside its frame: a per-card refetch the frame started, or the response
+      // that follows the viewer's own echo.
+      describe('changes that land after their frame (#3486)', () => {
+        const laneCard = (id: number, swimlane: number, parentId: number | null = null) => ({
+          id, uid: `lanecard000${id}`, column: 10, swimlane, title: `Card ${id}`, description: '', priority: 'medium' as const,
+          assignee: null, labels: [], due_date: null, weight: 1, position: id, created_by: { id: 1, username: 'jdoe', display_name: 'Jane Doe', avatar_url: '' },
+          created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null, attachment_count: 0,
+          checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1, custom_field_values: [],
+          blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+          parent: parentId == null ? null : ({ id: parentId, title: 'Parent' } as never),
+        })
+        const lanes = [sortLane(20, 'A'), sortLane(21, 'B'), sortLane(22, 'C')] as never
+
+        const setupParents = () => {
+          mockSearchParams = new URLSearchParams('lsort=card_count&f_parent=5')
+          let cards = [laneCard(1, 20, 5), laneCard(2, 22), laneCard(3, 22)]
+          let rerenderBoard = () => {}
+          const applyCardParents = vi.fn((parents: ReadonlyMap<number, unknown>) => {
+            cards = cards.map((c) => (parents.has(c.id) ? { ...c, parent: parents.get(c.id) as never } : c))
+            mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes, cards }), applyCardParents })
+            rerenderBoard()
+          })
+          mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes, cards }), applyCardParents })
+          const { rerender } = render(<BoardView {...defaultProps()} />)
+          rerenderBoard = () => rerender(<BoardView {...defaultProps()} />)
+          vi.mocked(getCardParentState).mockImplementation(() => new Promise((resolve) => {
+            setTimeout(() => resolve({ parent: { id: 5, title: 'Parent' } } as never), 50)
+          }))
+          vi.useFakeTimers()
+          expect(lanesNow()).toEqual(['20', '21', '22'])
+          fireEvent.keyDown(window, { key: 'a' })
+          return applyCardParents
+        }
+        const settle = async () => {
+          await act(async () => { await vi.advanceTimersByTimeAsync(80) })
+          await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+        }
+
+        it.each([
+          ['ids', { card_ids: [2, 3] }],
+          ['siblings', { card_ids: [2, 3], siblings: true }],
+        ])('holds the re-sort from a teammate\'s card.parent_changed (%s) re-read while the viewer types', async (_n, data) => {
+          const applyCardParents = setupParents()
+          act(() => { capturedSocketEvent!({ event: 'card.parent_changed', data }) })
+          await settle()
+          expect(applyCardParents).toHaveBeenCalled()
+          expect(lanesNow()).toEqual(['20', '21', '22'])
+          expect(screen.getAllByText(/Lanes will re-sort when you pause/).length).toBeGreaterThan(0)
+        })
+
+        it.each([
+          ['alone', false],
+          ['with its echo frame\'s read superseding it', true],
+        ])('the viewer\'s own link re-sorts at once (%s)', async (_n, echo) => {
+          setupParents()
+          act(() => {
+            window.dispatchEvent(new CustomEvent('visiban:card-parent-refetch', { detail: { cardIds: [2, 3] } }))
+            if (echo) capturedSocketEvent!({ event: 'card.parent_changed', data: { card_ids: [2, 3] } })
+          })
+          await settle()
+          expect(lanesNow()).toEqual(['22', '20', '21'])
+        })
+
+        it('the viewer\'s own archive re-sorts at once when its echo arrived first', async () => {
+          mockSearchParams = new URLSearchParams('lsort=card_count')
+          const before = [laneCard(1, 20), laneCard(4, 20), laneCard(2, 22), laneCard(3, 22)]
+          let rerenderBoard = () => {}
+          const archiveCardByUid = vi.fn(() => {
+            mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes, cards: before.slice(1) }), archiveCardByUid })
+            rerenderBoard()
+          })
+          mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes, cards: before }), archiveCardByUid })
+          const { rerender } = render(<BoardView {...defaultProps()} />)
+          rerenderBoard = () => rerender(<BoardView {...defaultProps()} />)
+          let respond = () => {}
+          vi.mocked(archiveCard).mockImplementation(() => new Promise((resolve) => { respond = () => resolve(undefined as never) }))
+          vi.useFakeTimers()
+          expect(lanesNow()).toEqual(['20', '22', '21'])
+          fireEvent.keyDown(window, { key: 'a' })
+          act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'archive' } })) })
+          act(() => { capturedSocketEvent!({ event: 'card.archived', data: { card_id: 1, card_uid: 'lanecard0001' } }) })
+          expect(archiveCardByUid).toHaveBeenCalled()
+          expect(lanesNow()).toEqual(['20', '22', '21'])
+          await act(async () => { respond(); await vi.advanceTimersByTimeAsync(80) })
+          expect(lanesNow()).toEqual(['22', '20', '21'])
+        })
+
+        it('the viewer\'s own restore re-sorts at once when its echo arrived first', () => {
+          mockSearchParams = new URLSearchParams('lsort=card_count')
+          const restored = laneCard(4, 22)
+          let cards = [laneCard(1, 20), laneCard(2, 22)]
+          let rerenderBoard = () => {}
+          const unarchiveCard = vi.fn(() => {
+            if (cards.length === 3) return
+            cards = [...cards, restored]
+            mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes, cards }), unarchiveCard })
+            rerenderBoard()
+          })
+          mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes, cards }), unarchiveCard })
+          const { rerender } = render(<BoardView {...defaultProps()} />)
+          rerenderBoard = () => rerender(<BoardView {...defaultProps()} />)
+          fireEvent.keyDown(document, { key: 'y' })
+          vi.mocked(getCardParentState).mockImplementation(() => new Promise(() => {}))
+          vi.mocked(getCardChildrenRollup).mockImplementation(() => new Promise(() => {}))
+          vi.useFakeTimers()
+          expect(lanesNow()).toEqual(['20', '22', '21'])
+          fireEvent.keyDown(window, { key: 'a' })
+          act(() => { capturedSocketEvent!({ event: 'card.unarchived', data: restored }) })
+          expect(lanesNow()).toEqual(['20', '22', '21'])
+          act(() => { archivedPanelUnarchive.current!(restored) })
+          expect(lanesNow()).toEqual(['22', '20', '21'])
+        })
       })
 
       // #3474 — a frame that changes nothing on screen says nothing about the viewer's next sort.

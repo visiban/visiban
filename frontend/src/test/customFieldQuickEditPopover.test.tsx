@@ -365,3 +365,24 @@ describe("CustomFieldQuickEditPopover", () => {
     });
   });
 });
+
+describe("CustomFieldQuickEditPopover multi-select (#3487)", () => {
+  it("Save pressed with the list still open saves the picks", () => {
+    const onSave = vi.fn();
+    render(
+      <CustomFieldQuickEditPopover
+        anchorRect={makeRect()} choices={[]} selected="" onSelect={() => {}} onDismiss={() => {}}
+        editor={{
+          definition: { id: 1, name: "Platforms", field_type: "multi_select", choices: ["iOS", "Web"] } as never,
+          value: "", onSave, notice: null,
+        }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Platforms/ }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Web" }));
+    const saveButton = screen.getByTestId("quick-edit-save");
+    fireEvent.mouseDown(saveButton);
+    fireEvent.click(saveButton);
+    expect(onSave).toHaveBeenCalledWith(expect.stringContaining("Web"));
+  });
+});

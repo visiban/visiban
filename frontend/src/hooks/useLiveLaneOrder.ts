@@ -68,6 +68,8 @@ export interface LiveLaneOrder {
    * ping, an unknown event), and must not hold the viewer's own next sort as a teammate's (#3474).
    */
   noteFrameApplied: () => void;
+  /** The viewer's own write whose echo frame may have applied it first, so its response changes nothing: release a held re-sort. */
+  noteOwnChange: () => void;
   /**
    * Call when a board refetch starts that no socket frame asked for (tab focus, reconnect resync),
    * with its promise: until it settles, the changes it brings are someone else's, so they are held
@@ -344,6 +346,16 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
   }, [targetKey]);
 
+  // The viewer's own write, confirmed after its echo was already held (#3486). Only a held order moves: with
+  // "Keep sorted" off there is no hold, and a write that changed no order must not thaw the frozen one.
+  const [ownNoted, setOwnNoted] = useState(0);
+  useEffect(() => {
+    if (ownNoted === 0) return;
+    ownChangeAt.current = now();
+    if (holdTimer.current) applyOrder(targetRef.current, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per noted change
+  }, [ownNoted]);
+
   // A teammate's new board order while a sort is on: the sort stays, and a notice says who.
   const boardOrderKey = boardOrderIds.join(",");
   useEffect(() => {
@@ -392,6 +404,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // React batches this with the frame's own updates: one render, whose changes are the frame's, whether or not
   // it changed anything.
   const noteFrameApplied = useCallback(() => { setApplied(frames.current); }, []);
+  const noteOwnChange = useCallback(() => { setOwnNoted((n) => n + 1); }, []);
   const noteReload = useCallback((done: unknown) => {
     if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
     reloads.current += 1;
@@ -473,6 +486,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     announcement,
     noteRemote,
     noteFrameApplied,
+    noteOwnChange,
     noteReload,
     noteBoardOrderChange,
     setNoticeHeld,

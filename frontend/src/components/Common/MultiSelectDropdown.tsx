@@ -204,8 +204,10 @@ export default function MultiSelectDropdown({
 
   useEffect(() => {
     if (!open) return;
-    document.addEventListener("mousedown", closeFromOutside);
-    return () => document.removeEventListener("mousedown", closeFromOutside);
+    // Capture phase (#3487): a popover host that stops mousedown propagation (the card preview's) would
+    // otherwise keep the list open when its Save is pressed, and save the value from before the picks.
+    document.addEventListener("mousedown", closeFromOutside, true);
+    return () => document.removeEventListener("mousedown", closeFromOutside, true);
   }, [open, closeFromOutside]);
 
   // Focus the search only once the menu is placed: a browser ignores focus()

@@ -166,7 +166,7 @@ A URL field holds one web address as a link. Unlike a card's single [pull / merg
 
 A multi-select holds several of a fixed list of choices, such as platforms or regions. Type to narrow the list and check choices.
 
-The whole selection saves once, when the list closes (**Done**, Escape, Tab, or a click outside); a failed save restores the previous value. Unchecking everything unsets the field.
+The whole selection saves once, when the list closes (**Done**, Escape, Tab, a click outside, or closing the card with the list open); a failed save restores the previous value. Unchecking everything unsets the field.
 
 With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) toggles; the first Escape clears a search, the second closes. Picks are stored in the field's choice order, at most **500 characters** together; a longer selection is refused, not shortened.
 

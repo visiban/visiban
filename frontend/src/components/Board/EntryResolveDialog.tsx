@@ -22,7 +22,7 @@ interface Props {
    * `warn`: the move went through (Warn column); "Save" only saves.
    */
   mode: "move" | "warn";
-  /** PATCHes the full `custom_field_values` array. Rejects on a refused save. */
+  /** PATCHes only the fields filled in here (#3487). Rejects on a refused save. */
   save: (values: { field_definition: number; value: string }[]) => Promise<unknown>;
   /** Sends the refused move again without force (useBoard.retryMoveCard). Unused in `warn`. */
   retry?: () => Promise<MoveOutcome>;
