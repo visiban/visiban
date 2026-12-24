@@ -291,7 +291,7 @@ Hover over a card for 600 ms to open a read-only **peek popover**. It shows:
 
 - the description (rendered markdown), then a **Needs attention** list with every signal in words (Blocked with its reason, Overdue, Due soon, Needed now, Planned, unmet entry requirements, Stale), because the card face draws only the lead one as a word
 - the due date, labels, checklist progress (`done / total`), and **Pinned fields** with every populated one in full as `Name: value`
-- <span class="vb-version" title="Added in 1.3">1.3+</span> on a board with [dimension fields](dimension-fields.md), how many are done and which ones need attention
+- <span class="vb-version" title="Added in 1.3">1.3+</span> on a board with [dimension fields](dimension-fields.md), how many are done, and up to two that need attention
 - the non-pinned custom fields, a metrics line (weight, links and files, the reference link), the child-card progress bar for a parent, and the last-activity timestamp
 
 **Using it:**
