@@ -235,3 +235,18 @@ describe("the saved value put back while another is on its way (#3484)", () => {
     expect(requests).toHaveLength(1);
   });
 });
+
+describe("a refused save of the value the server still holds", () => {
+  it("keeps its Retry when the save it was replacing lands afterwards", async () => {
+    render(<Sheet />);
+    saveText("New");
+    saveText("Old");
+    await refuse(1);
+    await land(0);
+    expect(text().value).toBe("Old");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your text is kept here.");
+    await retry();
+    await land(2);
+    expect(server.next_action).toBe("Old");
+  });
+});

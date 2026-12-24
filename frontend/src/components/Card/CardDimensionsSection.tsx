@@ -419,7 +419,8 @@ function DimensionBlockView({
   // keeps a later change of theirs from reviving the Retry line, or a reconnect or blur from writing over it.
   useEffect(() => {
     const mine = { owner: errors.owner?.choice, text: drafts.current.next?.trim(), date: drafts.current.date };
-    const saved = PARTS.filter((part) => errors[part] && planPart(plan, part) === mine[part]);
+    // Not while another value of that part is on its way: once it lands, the failed one is no longer saved.
+    const saved = PARTS.filter((part) => onItsWay(part) === undefined && errors[part] && planPart(plan, part) === mine[part]);
     if (saved.length === 0) return;
     dropErrors(...saved);
     if (saved.includes("text")) { setNextDraft(null); setNextBase(null); }

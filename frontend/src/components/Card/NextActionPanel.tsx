@@ -47,6 +47,8 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const inputRef = useRef<HTMLInputElement>(null);
   // The last value this panel sent, whether that save is still on its way, and whether it saved.
   const lastSent = useRef<{ value: string; pending: boolean; saved: Promise<boolean> } | null>(null);
+  // Every value sent during this edit: an earlier one can land after a later one was sent.
+  const sentValues = useRef(new Set<string>());
   // Typed in since the editor opened: a draft equal to the saved value is then a choice, not an untouched field.
   const [touched, setTouched] = useState(false);
   // #3361: a value saved elsewhere mid-edit replaces an untouched draft; a typed one is kept and flagged.
@@ -54,7 +56,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
     setSeen(typed);
     if (editing) {
       // Our own save coming back is not a change elsewhere, and leaves the old value typed back since (#3484).
-      const own = typed === lastSent.current?.value;
+      const own = sentValues.current.has(typed);
       if (draft === seen && !(own && touched)) setDraft(typed);
       setConflict(draft !== seen && !own);
     }
@@ -110,6 +112,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const send = (value: string) => {
     const mine = { value, pending: true, saved: Promise.resolve(false) };
     lastSent.current = mine;
+    sentValues.current.add(value);
     mine.saved = (async () => {
       try {
         setError(null);
@@ -232,6 +235,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
               onClick={() => {
                 // A save that finished before this edit says nothing about a change made during it.
                 lastSent.current = pendingSave();
+                sentValues.current = new Set(lastSent.current ? [lastSent.current.value] : []);
                 setConflict(false);
                 setTouched(false);
                 setEditing(true);

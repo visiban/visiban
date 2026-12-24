@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { BoardUser, CardChecklistItem, CardChildRow, CardChildrenRead } from "../types";
 import {
@@ -399,6 +400,46 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
       fireEvent.blur(input);
       await act(async () => failed(new Error("offline")));
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("two saves from one edit landing in turn", () => {
+    /** A parent that shows a saved value once its request lands, as the card does. */
+    const openStateful = () => {
+      const requests: { land: () => void; refuse: () => void }[] = [];
+      const onSave = vi.fn<(v: string) => Promise<void>>();
+      function Card() {
+        const [typed, setTyped] = useState("Old");
+        onSave.mockImplementation((value) => new Promise((yes, no) => {
+          requests.push({ land: () => { setTyped(value); yes(); }, refuse: () => no(new Error("offline")) });
+        }));
+        return panel(typed, onSave);
+      }
+      const view = render(<Card />);
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      const input = screen.getByRole("textbox") as HTMLInputElement;
+      for (const value of ["New", "Old"]) {
+        fireEvent.change(input, { target: { value } });
+        fireEvent.blur(input);
+      }
+      return { ...view, input, onSave, requests };
+    };
+
+    it("does not read the first as a change elsewhere, nor send it again on close", async () => {
+      const { input, unmount, onSave, requests } = openStateful();
+      await act(async () => requests[0].land());
+      expect(input).toHaveValue("Old");
+      await act(async () => requests[1].land());
+      unmount();
+      expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
+    });
+
+    it("keeps the draft of a refused second save when the first lands after it", async () => {
+      const { input, requests } = openStateful();
+      await act(async () => requests[1].refuse());
+      await act(async () => requests[0].land());
+      expect(input).toHaveValue("Old");
+      expect(screen.queryByRole("button", { name: "Use theirs" })).toBeNull();
     });
   });
 
