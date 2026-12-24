@@ -48,7 +48,7 @@ In the app, open **Import** on the Dashboard and pick a board under **Start from
 A sample carries what its board shows, except for what one board's file cannot hold:
 
 - **Links to cards on other boards.** On the demo, four boards have child cards on another board (for example Sales Pipeline and Project Delivery). A sample is one board, so those links and their history entries are left out. The four parent boards still allow child cards, but an imported one has no default child board until you choose it in the board's settings.
-- **People.** The demo's accounts become `demo1` to `demo3`, and a sample lists no members.
+- **People and group.** The demo's accounts become `demo1` to `demo3`, and a sample lists no members. A demo board can also belong to a group under Acme Co; its sample does not carry the group.
 - **Dates.** They count from the day you import, not from the demo's last reset.
 - **History of attached files and references.** Board exports do not carry it.
 - **Health history and swimlane health notes.** The board's health status and note and each swimlane's status are in the sample; the earlier changes and the swimlane notes are not.

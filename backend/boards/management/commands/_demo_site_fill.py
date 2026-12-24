@@ -10,7 +10,8 @@ worked out from the title, the column, the lane and the card's turn.
 ``PLACES[board]`` names the sub-column (as an index) of a card by its title, or
 of generated cards by their subject; any other card takes its turn.
 ``CHECKS[board](card, sub)`` answers the board's check for any card, hand-written
-or generated, in a column that shows it.
+or generated, in a column that shows it, and ``SETTLED[board](card)`` for any card
+past it, where nothing is still waiting for an answer.
 """
 
 import dataclasses
@@ -241,18 +242,26 @@ PLACES = {
     "Platform Program": {"In Delivery": {"Search that scales": 0, "Zero-downtime upgrades": 1, "Faster board loads": 2}},
 }
 
-_NO_QA = ("Add API docs", "Improve error copy", "Update dependency", "Reduce frontend bundle below 200 KB gzipped")
+#: Changes with nothing for QA to test: words, dependencies and build size.
+_NO_QA = ("Add API docs", "Improve error copy", "Update dependency", "Reduce frontend bundle below 200 KB gzipped",
+          "Empty state copy for a fresh board")
 
 
 def _qa(card, sub):
     return "Not needed" if card.subject in _NO_QA else "Passed" if sub == 2 else "Pending"
 
 
+def _nobody_lives_there(card):
+    return card.title.startswith(("Turnover", "Replace hallway light fixtures", "Rooftop condenser")) or (
+        ": " in card.title and not card.place.startswith("unit ")
+    )
+
+
 def _tenant(card, sub):
     if card.title in ("No heat in bedroom radiator", "Ants along the patio doors"):
         return "Yes"
-    if card.title.startswith("Turnover") or (": " in card.title and not card.place.startswith("unit ")):
-        return "Not needed"  # Nobody lives there.
+    if _nobody_lives_there(card):
+        return "Not needed"
     return _turn(("No", "Yes"), card.k)
 
 
@@ -292,4 +301,41 @@ def _customer(card, sub):
 CHECKS = {
     "Software Team": _qa, "Property Management": _tenant, "Construction": _inspection, "Sales Territory": _next_step,
     "Content Moderation": _legal, "Logistics Exceptions": _customer,
+}
+
+
+def _qa_settled(card):
+    return "Not needed" if card.subject in _NO_QA else "Passed"
+
+
+def _tenant_settled(card):
+    return "Not needed" if _nobody_lives_there(card) else "Yes"
+
+
+def _inspection_settled(card):
+    uninspected = ("Seal envelope", "Replace ceiling tiles after roof leak", "Dewatering pump rental")
+    return "Not required" if card.subject in uninspected else "Passed"
+
+
+def _next_step_settled(card):
+    return "Yes"  # The check has no "not needed" answer.
+
+
+def _legal_settled(card):
+    """Counsel looks at a claim on somebody's name, goods, person or music; not at spam."""
+    looked_at = (
+        "Impersonation claim", "Counterfeit listing", "Graphic content flag", "Harassment report",
+        "Appeal: stream ended for background music",
+    )
+    return "Cleared" if card.title.startswith(looked_at) else "Not needed"
+
+
+def _customer_settled(card):
+    """The customer heard of every exception but the ones between us and the carrier."""
+    return "Not needed" if card.subject in ("Carrier claim paperwork", "Dry ice replenishment at the transit hub", "Carrier rerouted") else "Yes"
+
+
+SETTLED = {
+    "Software Team": _qa_settled, "Property Management": _tenant_settled, "Construction": _inspection_settled,
+    "Sales Territory": _next_step_settled, "Content Moderation": _legal_settled, "Logistics Exceptions": _customer_settled,
 }

@@ -1429,9 +1429,8 @@ class Command(BaseCommand):
             column = by_name[col_name]
             subs = [SubColumn.objects.create(column=column, position=i, name=n) for i, n in enumerate(names)]
             stage_cards = sorted((c for c in cards.values() if c.column_id == column.pk), key=lambda c: c.pk)
-            placement = structure.get("placement", {}).get(col_name, {})
-            for n, card in enumerate(stage_cards):
-                passed = placement.get(card.title, n % len(subs))
+            for card in stage_cards:
+                passed = structure["placement"][col_name][card.title]
                 Card.objects.filter(pk=card.pk).update(gates_passed=passed)
                 for gate in range(1, passed + 1):
                     CardGateTransition.objects.create(
@@ -1443,25 +1442,13 @@ class Command(BaseCommand):
                     )
 
         # Tracks (#1920): a dimension field bound to the stage it gates, with
-        # a value on every card currently in that stage. Values cycle through
-        # the choices so open, satisfied and not-applicable all show, unless the
-        # spec gives each card its own (then the dimension has no choices here).
+        # the answer among each card's field values: the spec gives every card
+        # its own, so it agrees with the rest of the card (#3507).
         definitions = {d.name: d for d in CustomFieldDefinition.objects.filter(board=board)}
         for col_name, dim_names in structure["tracks"].items():
             column = by_name[col_name]
-            stage_cards = sorted((c for c in cards.values() if c.column_id == column.pk), key=lambda c: c.pk)
             for pos, dim_name in enumerate(dim_names):
                 StageTrack.objects.create(column=column, field_definition=definitions[dim_name], position=pos)
-                choices = structure["dimension_choices"].get(dim_name)
-                if choices is None:
-                    continue
-                for n, card in enumerate(stage_cards):
-                    CustomFieldValue.objects.update_or_create(
-                        card=card, field_definition=definitions[dim_name],
-                        defaults={"value": self._demo_site_field_value(
-                            definitions[dim_name], choices[n % len(choices)], anchor.date(),
-                        )},
-                    )
 
         # Field sets (#2570): display grouping only.
         for pos, (set_name, description, field_names) in enumerate(structure["field_sets"]):

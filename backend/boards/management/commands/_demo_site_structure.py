@@ -446,7 +446,7 @@ def apply_structure(spec, structure):
 
     spec["structure"] = {
         "wip": {}, "sub_columns": structure["sub_columns"], "placement": placement, "tracks": tracks,
-        "dimensions": [c["name"] for c in structure["checks"]], "dimension_choices": {},
+        "dimensions": [c["name"] for c in structure["checks"]],
         "field_sets": structure["field_sets"], "entry_requirements": structure["entry_requirements"],
         "health": structure["health"], "lane_health": structure.get("lane_health", {}),
     }

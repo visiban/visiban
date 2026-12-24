@@ -67,7 +67,6 @@ The chart **refuses to render** when:
 - **`helm test` proves it after every deploy.** Through the frontend Service it signs in with the published credential (`200`), creates a board (`403` with `demo_read_only`), moves a seeded card (`200`), and checks that `site-config` publishes `demo_next_reset_at` only if the reset runs. It does not check anything in front of the frontend.
 - **The reset is containment, not a control.** The seed hook (post-install and post-upgrade) and the CronJob (`concurrencyPolicy: Forbid`) run `migrate_with_lock`, then `seed_demo_data --force --wipe --demo-site --reset-database`.
 - **A failed run** keeps its Job for `kubectl logs` and leaves the previous data up. It never fails readiness.
-- **One attachment answers `404`.** Demo mode has no shared media volume, so the serving pod lacks the file the seed pod wrote.
 - **Egress is denied at the pod.** A NetworkPolicy limits the backend, seed, reset and scheduled-job pods to DNS and the release's own PostgreSQL and Valkey. It is real only if your CNI enforces NetworkPolicy; [check it](../maintainers/demo-deploy.md#2-networkpolicy-is-enforced-on-the-node).
 
 ## Preconditions outside the chart

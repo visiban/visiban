@@ -68,7 +68,7 @@ A field value is the string the API would store, except that a
 normalizer the API uses, so a value the API would refuse fails the seed.
 """
 
-from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, VALUES, CardFacts
+from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, SETTLED, VALUES, CardFacts
 from ._demo_site_gallery import GALLERY_BOARDS, INFRA_DEVOPS, PRODUCT_ROADMAP, SALES_OVERLAY
 from ._demo_site_structure import STRUCTURE as HAND_WRITTEN_STRUCTURE
 from ._demo_site_structure import apply_structure
@@ -1568,6 +1568,9 @@ _STRUCTURE = {
         "check_values": {"Customer sign-off": {
             "Connect network telemetry feeds": "Pending", "Accessibility acceptance testing": "Pending",
             "Claims portal acceptance run": "Signed",
+            # Live: every delivery was accepted; the standing review is not one.
+            "Integrate screen reader audit tool": "Signed", "Load historical encounter data": "Signed",
+            "Provision research workspaces": "Signed", "Quarterly health check": "Not needed",
         }},
         "field_sets": [
             ("Implementation", "Go-live plan and the customer's sponsor", ["Go-live date", "Customer sponsor", "Environment"]),
@@ -1679,11 +1682,17 @@ def _apply_structure():
                     sub = placement.get(column, {}).get(card.title)
                     for check in checks:
                         values.setdefault(card.title, {})[check] = CHECKS[name](card, sub)
+            # A card past every column that shows the check has its answer already.
+            order = [c[0] for c in spec["columns"]]
+            past = set(order[max(map(order.index, structure["tracks"])) + 1:])
+            for card in (f for f in facts if f.column in past):
+                for check in {check for checks in structure["tracks"].values() for check in checks}:
+                    values.setdefault(card.title, {})[check] = SETTLED[name](card)
         spec["structure"] = {
             k: v for k, v in structure.items() if k not in ("filler", "dimensions", "fields", "held", "check_values")
         }
         spec["structure"].update(
-            placement=placement, dimensions=[d[0] for d in structure["dimensions"]], dimension_choices={},
+            placement=placement, dimensions=[d[0] for d in structure["dimensions"]],
         )
     for name, structure in HAND_WRITTEN_STRUCTURE.items():
         apply_structure(by_name[name], structure)

@@ -62,6 +62,28 @@ def _sub_column(data, card):
     return subs[card["gates_passed"]] if subs else None
 
 
+#: Columns past a check's stage where no card has an answer: a lost deal or a
+#: refusal keeps the blank it had, and a matter sent back for clarification has none yet.
+UNANSWERED = {
+    connected.OVERLAY: ("Lost",), "Sales Pipeline": ("Closed Lost",), "Customer Success": ("Churned",),
+    "Hiring & Recruiting": ("Rejected",), "Legal & Compliance": ("Needs Clarification", "Denied"),
+}
+
+#: Boards where some cards past the stage passed the check and some never needed it.
+#: Sales Territory's check has no "not needed" answer.
+BOTH_ANSWERS_PAST_THE_STAGE = (
+    connected.OVERLAY, "Software Team", "Property Management", "Construction", "Content Moderation",
+    "Logistics Exceptions", "Customer Implementation",
+)
+
+
+def _says(card):
+    """Everything a card says in words, lowercase."""
+    return " ".join([
+        card["title"], card["description"], *(c["body"] for c in card["comments"]), *(i["text"] for i in card["checklist"]),
+    ]).lower()
+
+
 def _past_due(card):
     return bool(card["due_date"]) and card["due_date"] < sample_export.SAMPLE_DATE_ANCHOR.date().isoformat()
 
@@ -147,23 +169,36 @@ class StructureOnEverySampleTests(SimpleTestCase):
                         self.assertEqual(len(states), 2 if name == "Rollout Waves" else 3)
 
     def test_a_check_agrees_with_where_the_card_is(self):
-        """Nothing before the stage has an answer yet, and nothing past it is still waiting for one."""
-        for name, structure in STRUCTURE.items():
+        """On every board: no answer before the stage, one on it, and past it one that waits for nothing."""
+        for name in SPECS:
             data = _sample(name)
             position = {c["name"]: c["position"] for c in data["columns"]}
-            for check in structure["checks"]:
-                resolutions = next(f["choice_resolutions"] for f in data["custom_fields"] if f["name"] == check["name"])
-                stage = position[check["column"]]
-                last_sub = {c["name"]: len(c["sub_columns"]) - 1 for c in data["columns"] if c["sub_columns"]}
+            last_sub = {c["name"]: len(c["sub_columns"]) - 1 for c in data["columns"] if c["sub_columns"]}
+            early = {c["name"] for c in STRUCTURE.get(name, {}).get("checks", ()) if c.get("existing")}
+            for check in {t for c in data["columns"] for t in c["tracks"]}:
+                resolutions = next(f["choice_resolutions"] for f in data["custom_fields"] if f["name"] == check)
+                stages = {c["name"]: c["position"] for c in data["columns"] if check in c["tracks"]}
+                past = set()
                 for card in _active(data):
-                    value = card["custom_field_values"].get(check["name"])
-                    where = f"{name} / {card['column']} / {card['title']}"
-                    if position[card["column"]] < stage and not check.get("existing"):
-                        self.assertIsNone(value, where)
-                    if position[card["column"]] > stage:
-                        self.assertNotEqual(resolutions.get(value), "open", where)
-                    if card["column"] == check["column"] and resolutions[value] == "open" and card["column"] in last_sub:
-                        self.assertLess(card["gates_passed"], last_sub[card["column"]], where)
+                    column, state = card["column"], resolutions.get(card["custom_field_values"].get(check))
+                    where = f"{name} / {column} / {card['title']}"
+                    if position[column] < min(stages.values()):
+                        if check not in early:
+                            self.assertIsNone(state, where)
+                    elif column in UNANSWERED.get(name, ()):
+                        self.assertIsNone(state, where)
+                    elif position[column] > max(stages.values()):
+                        self.assertIn(state, ("satisfied", "not_applicable"), where)
+                        past.add(state)
+                        if check not in early:
+                            self.assertTrue([m for m in card["movements"] if m["to_column"] in stages], where)
+                    else:
+                        self.assertIsNotNone(state, where)
+                        if state == "open" and column in last_sub:
+                            self.assertLess(card["gates_passed"], last_sub[column], where)
+                if name in BOTH_ANSWERS_PAST_THE_STAGE:
+                    with self.subTest(name, check=check):
+                        self.assertEqual(past, {"satisfied", "not_applicable"})
 
     def test_checks_agree_with_the_fields_they_depend_on(self):
         def values(name, column):
@@ -189,6 +224,8 @@ class StructureOnEverySampleTests(SimpleTestCase):
                 self.assertGreater(len(cards), limit, name)
             return data["health_status_note"], cards, limit
 
+        read = set()
+
         def waiting(name, column, check, value):
             return sum(c["custom_field_values"].get(check) == value for c in _active(_sample(name)) if c["column"] == column)
 
@@ -204,6 +241,7 @@ class StructureOnEverySampleTests(SimpleTestCase):
         ):
             with self.subTest(name):
                 note, _cards, _limit = facts(name, column)
+                read.add(name)
                 self.assertIn(column, note)
                 self.assertIn(words, note)
                 self.assertEqual(waiting(name, check_column, check, value), n)
@@ -229,6 +267,51 @@ class StructureOnEverySampleTests(SimpleTestCase):
 
         _note, cards, limit = facts("Content Production", "Internal Review")
         self.assertEqual(len(cards), limit + 1)
+
+        data = _sample("Rollout Waves")
+        self.assertEqual(
+            data["health_status_note"],
+            "Wave 2 waits on one office's firewall change, and Wave 3's scanner integration is slipping.",
+        )
+        for lane in ("Wave 2: Regional offices", "Wave 3: Distribution centers"):
+            self._assert_lane_note_rests_on_its_card(data, lane)
+
+        # A note nobody counts fails here.
+        self.assertEqual(
+            read | {"Project Delivery", "Hiring & Recruiting", "Product Roadmap", "Rollout Waves"}, set(STRUCTURE),
+        )
+
+    #: The lane notes of Rollout Waves, with the card each rests on and what that card says.
+    ROLLOUT_NOTES = {
+        "Wave 1: Pilot sites": (
+            "Live; the data reconciliation is the last open sign-off", "Pilot data reconciliation", "Stabilizing", "historical invoices",
+        ),
+        "Wave 2: Regional offices": (
+            "One office waits on a firewall change", "Regional network checks", "Cutover", "one office still needs a firewall change",
+        ),
+        "Wave 3: Distribution centers": (
+            "The scanner integration is slipping", "Scanner integration", "Preparing", "has not shipped the driver update",
+        ),
+        "Wave 4: Remote locations": (
+            "Site surveys are under way", "Remote connectivity survey", "Preparing", "chase the missing replies",
+        ),
+    }
+
+    def _assert_lane_note_rests_on_its_card(self, data, lane):
+        _note, title, column, words = self.ROLLOUT_NOTES[lane]
+        cards = [c for c in _active(data) if c["swimlane"] == lane]
+        card = next(c for c in cards if c["title"] == title)
+        self.assertEqual(card["column"], column, title)
+        self.assertIn(words, _says(card))
+        if title == "Pilot data reconciliation":
+            self.assertEqual(next(c["column"] for c in cards if c["title"] == "Pilot site go-live"), "Complete")
+            self.assertEqual([c["title"] for c in cards if any(not i["is_checked"] for i in c["checklist"])], [title])
+        elif title == "Remote connectivity survey":
+            self.assertEqual({i["is_checked"] for i in card["checklist"]}, {True, False})
+        else:
+            self.assertEqual(card["custom_field_values"]["Waiting on"], "Third party", title)
+        if title == "Regional network checks":
+            self.assertEqual(card["custom_field_values"]["Site readiness"], "Outstanding")
 
     def test_the_showcase_boards_health_notes_state_facts_too(self):
         """Every count in a ``_STRUCTURE`` board's note is counted here, so a wrong one fails."""
@@ -297,11 +380,6 @@ class StructureOnEverySampleTests(SimpleTestCase):
         def cards(name, lane):
             return [c for c in _active(_sample(name)) if c["swimlane"] == lane]
 
-        def text(card):
-            return " ".join([
-                card["title"], card["description"], *(c["body"] for c in card["comments"]), *(i["text"] for i in card["checklist"]),
-            ]).lower()
-
         rests_on = {
             ("Software Team", "API"): ("Cursor pagination is in review", "Paginate movement history", "cursor pagination"),
             ("Software Team", "Infrastructure"): (
@@ -325,7 +403,7 @@ class StructureOnEverySampleTests(SimpleTestCase):
         }
         self.assertEqual(notes, {**{k: v[0] for k, v in rests_on.items()}, **counted})
         for (name, lane), (_note, title, words) in rests_on.items():
-            found = [c for c in cards(name, lane) if title in (None, c["title"]) and words in text(c)]
+            found = [c for c in cards(name, lane) if title in (None, c["title"]) and words in _says(c)]
             self.assertTrue(found, f"{name} / {lane}: no card says {words!r}")
         self.assertTrue(_past_due(next(
             c for c in cards("Logistics Exceptions", "SHP-25544") if c["title"] == "Consignee closed on arrival"
@@ -346,12 +424,43 @@ class StructureOnEverySampleTests(SimpleTestCase):
         self.assertEqual(copper["wip_limit"], 5)
         self.assertEqual(sum(c["swimlane"] == copper["name"] and c["column"] not in done for c in _active(data)), 9)
         self.assertIn("redlines on the telemetry deal", rows["Granite Peak Energy"][-1][3])
-        self.assertTrue(any("redlines" in json.dumps(c) for c in _active(data) if c["swimlane"] == "Granite Peak Energy"))
+        deal = next(c for c in _active(data) if c["title"] == "Grid telemetry observability")
+        self.assertEqual(deal["swimlane"], "Granite Peak Energy")
+        self.assertEqual(deal["custom_field_values"]["Legal review"], "Redlines out")
+        self.assertEqual(_sub_column(data, deal), "Legal review")
+        self.assertIn("redlines", deal["custom_field_values"]["Next step"].lower())
+        self.assertTrue(any("redlines" in c["body"] for c in deal["comments"]))
+
+    def test_the_overlays_checks_agree_with_the_deals_own_words(self):
+        """Redlines, a questionnaire or an unticked review on a card mean its check is open (#3507)."""
+        data = _sample(connected.OVERLAY)
+        cards = _active(data)
+        for column, check in (("Validate", "Security review"), ("Commercial", "Legal review")):
+            self.assertEqual(
+                {c["title"]: (c["gates_passed"], c["custom_field_values"][check]) for c in cards if c["column"] == column},
+                connected.OVERLAY_DEALS[column],
+            )
+        self.assertEqual(sum(map(len, connected.OVERLAY_DEALS.values())), 17)
+        for card in cards:
+            values = card["custom_field_values"]
+            security, legal = values.get("Security review"), values.get("Legal review")
+            words = " ".join([values.get("Next step") or "", card["blocked_reason"] or "", *(c["body"] for c in card["comments"])]).lower()
+            with self.subTest(card["title"]):
+                if legal:
+                    self.assertEqual("redlines" in words, legal == "Redlines out")
+                    if legal == "Redlines out":
+                        self.assertEqual(_sub_column(data, card), "Legal review")
+                if security and "security questionnaire" in words:
+                    self.assertEqual(security, "In progress")
+                for item in card["checklist"]:
+                    answer = values.get(item["text"]) if item["text"] in connected._RESOLUTIONS else None
+                    if answer:
+                        self.assertEqual(connected._RESOLUTIONS[item["text"]][answer], "satisfied" if item["is_checked"] else "open")
 
     def test_lane_health_notes_state_facts_about_the_lane(self):
-        # Lane health history is not exported, so the notes are read from the structure.
+        """Lane health history is not exported, so the latest note is read from the structure. One no rule here reads fails."""
         anchor = sample_export.SAMPLE_DATE_ANCHOR
-        words = {"Four": 4, "Five": 5, "Six": 6}
+        words = {"Four": 4, "Five": 5, "Six": 6, "four": 4}
         checked = 0
         for name, structure in STRUCTURE.items():
             data = _sample(name)
@@ -359,24 +468,30 @@ class StructureOnEverySampleTests(SimpleTestCase):
             lanes = {s["name"] for s in data["swimlanes"]}
             for lane, rows in structure.get("lane_health", {}).items():
                 self.assertIn(lane, lanes)
-                note = rows[-1][3] or ""
+                note = rows[-1][3]
+                if note is None:
+                    continue
                 cards = [c for c in _active(data) if c["swimlane"] == lane and c["column"] not in done]
+                past_due = re.fullmatch(r"(\w+) open items are past due(?: and (\w+) are urgent| against a legal deadline)?", note)
+                urgent = re.fullmatch(r"(\w+) open tickets are urgent", note)
                 with self.subTest(name, lane=lane):
-                    past_due = re.match(r"(\w+) open items are past due", note)
-                    if past_due:
-                        checked += 1
-                        n = sum(1 for c in cards if c["due_date"] and c["due_date"] < anchor.date().isoformat())
-                        self.assertEqual(n, words[past_due[1]])
-                    urgent = re.search(r"four are urgent|Six open tickets are urgent", note)
-                    if urgent:
-                        checked += 1
-                        self.assertEqual(sum(c["priority"] == "urgent" for c in cards), 4 if "four" in urgent[0] else 6)
-                    if "waited more than two weeks" in note:
-                        checked += 1
+                    checked += 1
+                    if name == "Rollout Waves":
+                        self.assertEqual(note, self.ROLLOUT_NOTES[lane][0])
+                        self._assert_lane_note_rests_on_its_card(data, lane)
+                    elif past_due:
+                        self.assertEqual(sum(map(_past_due, cards)), words[past_due[1]])
+                        if past_due[2]:
+                            self.assertEqual(sum(c["priority"] == "urgent" for c in cards), words[past_due[2]])
+                    elif urgent:
+                        self.assertEqual(sum(c["priority"] == "urgent" for c in cards), words[urgent[1]])
+                    elif re.fullmatch(r"No open (ticket|item) has waited more than two weeks", note):
                         for c in cards:
                             last = datetime.datetime.fromisoformat(c["movements"][-1]["moved_at"])
                             self.assertLessEqual((anchor - last).days, 14, c["title"])
-        self.assertGreaterEqual(checked, 7)
+                    else:
+                        self.fail(f"No test reads this note: {note!r}")
+        self.assertEqual(checked, 10)
 
     def test_structure_wording_names_no_retired_or_commercial_term(self):
         for name, structure in STRUCTURE.items():

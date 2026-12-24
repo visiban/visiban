@@ -123,9 +123,9 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
     | Content Moderation | Escalated: Report reason |
     | Logistics Exceptions | Awaiting Carrier: Tracking link |
 
-- **Field values:** a generated card's values follow from its subject, column and lane (`_demo_site_fill.py`), so a drain goes to the plumber and only a finished review shows a deal as closed won. The same module says which sub-column a hand-written card is in and what its check says, where its checklist or comments already tell.
+- **Field values:** a generated card's values follow from its subject, column and lane (`_demo_site_fill.py`), so a drain goes to the plumber and only a finished review shows a deal as closed won. The same module says which sub-column a hand-written card is in and what its check says, where its checklist or comments already tell. A card past the check's column keeps its answer, which is never an open one.
 
-**Structure of the hand-written boards** ([#3507](https://gitlab.com/visiban/visiban/-/issues/3507)). The other twelve boards have no generated cards. `_demo_site_structure.py` says where each card stands and what its check says; a title that matches no card, an empty sub-column or a card that does not meet a Block requirement fails the seed. The health note states facts about the cards, and a test counts them.
+**Structure of the hand-written boards** ([#3507](https://gitlab.com/visiban/visiban/-/issues/3507)). The other twelve boards have no generated cards. `_demo_site_structure.py` says where each card stands and what its check says; a title that matches no card, an empty sub-column or a card that does not meet a Block requirement fails the seed. The board's health note and the latest note on each lane state facts about the cards, and a test counts them: a note it cannot read fails.
 
 | Board | Sub-columns on | Check (stage) | Entry requirement |
 |---|---|---|---|
@@ -183,7 +183,7 @@ On top of its spec's 42 cards the seed adds 89 generic deals (131 cards, the mos
 - WIP limits on Discover, Qualify and Shape alongside the sample's Validate and Commercial limits (Validate and Commercial run over on purpose).
 - Per-lane WIP limits on three account lanes (Harborview Bank and Copperline Telecom run over theirs on purpose).
 - Stages with sub-columns on Validate and Commercial.
-- Security review and Legal review as checks.
+- Security review and Legal review as checks. The 17 deals in Validate and Commercial are placed and answered one by one (`OVERLAY_DEALS`), so each agrees with its own comments and next step; a deal past the stage has passed the review or never needed it, and a lost one has no answer.
 - Three field sets (Deal, Coverage, Next action).
 - Soft limit enforcement and an at-risk health status.
 

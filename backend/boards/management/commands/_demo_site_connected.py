@@ -108,9 +108,12 @@ _FORECAST = {
     "Validate": "Best case", "Commercial": "Commit", "Commit": "Commit", "Won": "Closed won",
 }
 _CHAMPIONS = ("VP Operations", "Director of Data", "Head of Security", "Chief Information Officer", "Platform Lead")
+#: Legal is done once a deal has left Commercial, so its next step is another one.
+_LEGAL_NEXT_STEP = "Get legal review of the redlines"
+_NEXT_STEP_AFTER_LEGAL = {"Commit": "Collect the signed order form", "Won": "Introduce the delivery team"}
 _NEXT_STEPS = (
     "Schedule the technical deep dive", "Send the revised proposal", "Confirm the pilot success criteria",
-    "Get legal review of the redlines", "Book the executive sponsor call", "Share the reference architecture",
+    _LEGAL_NEXT_STEP, "Book the executive sponsor call", "Share the reference architecture",
 )
 _SERVICES = ("Sam Ortega", "Priya Nair", "Alex Rivera", "Jamie Chen")
 _COMPETITORS = ("Incumbent", "Hyperscaler native", "Regional reseller", "Build in-house", "None identified")
@@ -118,6 +121,43 @@ _PRODUCTS = ("Data Platform", "Security", "AI Services", "Observability", "Integ
 _PRIORITIES = ("medium", "low", "high", "medium", "urgent", "low", "medium")
 _ASSIGNEES = ("maya", "jordan", "admin", None, "jordan", "maya", None, "admin")
 _LABELS = ("New Workload", "Expansion", "Cross-Sell", "Strategic Initiative", "Renewal", "Competitive Displacement")
+
+#: Where each deal in Validate and Commercial stands: (sub-column, the answer
+#: to that stage's check). Written out rather than cycled, so both agree with
+#: the deal's own comments, checklist and next step. A deal missing here fails
+#: the seed, and a test holds the list to the cards in the two columns.
+OVERLAY_DEALS = {
+    # Technical validation, Pilot, Customer sign-off / Security review.
+    "Validate": {
+        "Core ledger modernization": (0, "In progress"),
+        "Supply chain security assessment": (0, "In progress"),
+        "Sepsis early-warning model": (0, "Complete"),
+        "Store inventory integration": (0, "Not required"),
+        "Observability rollout: Evergreen": (0, "Not required"),
+        "NOC consolidation observability": (1, "Complete"),
+        "Claims automation proof of concept": (1, "In progress"),
+        "Workflow automation: Altair": (1, "In progress"),
+        "Pharmacovigilance data lake": (2, "Complete"),
+        "Data platform pilot: Evergreen": (2, "Complete"),
+    },
+    # Pricing, Legal review, Approval / Legal review.
+    "Commercial": {
+        "Underwriting workflow expansion": (0, "Not needed"),
+        "Cross-dock pilot proposal": (0, "Not needed"),
+        "Grid telemetry observability": (1, "Redlines out"),
+        "Integration project: Evergreen": (1, "Redlines out"),
+        "Contact center rollout: Orion": (1, "Redlines out"),
+        "Field service mobility: Orion": (1, "Redlines out"),
+        "Clinical data platform expansion": (2, "Signed off"),
+    },
+}
+#: Deals (by title or generated subject) that never needed the review; nor does
+#: a renewal on unchanged terms. Every other deal past the stage has passed it.
+_NO_SECURITY_REVIEW = (
+    "Training program", "Reporting add-on", "Observability rollout", "Field service mobility", "Cross-dock pilot proposal",
+    "Billing integration refresh",
+)
+_NO_LEGAL_REVIEW = ("Training program", "Reporting add-on", "Analytics rollout", "Backup and recovery")
 
 _RESOLUTIONS = {
     "Security review": {"Not required": "not_applicable", "In progress": "open", "Complete": "satisfied"},
@@ -134,7 +174,7 @@ OVERLAY_STRUCTURE = {
         "Commercial": ["Pricing", "Legal review", "Approval"],
     },
     "tracks": {"Validate": ["Security review"], "Commercial": ["Legal review"]},
-    "dimension_choices": {name: list(choices) for name, choices in _RESOLUTIONS.items()},
+    "placement": {column: {title: sub for title, (sub, _) in deals.items()} for column, deals in OVERLAY_DEALS.items()},
     "field_sets": [
         ("Deal", "What it is worth and where it stands",
          ["Deal value", "Forecast", "Win probability", "Expected close", "Primary competitor"]),
@@ -167,6 +207,25 @@ def _weight_for(value):
     return 8
 
 
+def _check_answers(title, column):
+    """What a deal's checks say: ``{check: answer}`` for its own stage and the ones it has passed.
+
+    A deal before the stage has no answer yet, and a lost one keeps none.
+    """
+    if column not in ("Validate", "Commercial", "Commit", "Won"):
+        return {}
+    if column == "Validate":
+        return {"Security review": OVERLAY_DEALS[column][title][1]}
+    subject, renewal = title.split(": ")[0], "renewal" in title.lower()
+    security = "Not required" if renewal or subject in _NO_SECURITY_REVIEW else "Complete"
+    if column == "Commercial":
+        return {"Security review": security, "Legal review": OVERLAY_DEALS[column][title][1]}
+    return {
+        "Security review": security,
+        "Legal review": "Not needed" if renewal or subject in _NO_LEGAL_REVIEW else "Signed off",
+    }
+
+
 def _overlay_cards(columns, lanes):
     """Deterministic deal tuples (the layout of ``_demo_site_data``) plus ``{title: field values}``.
 
@@ -197,6 +256,9 @@ def _overlay_cards(columns, lanes):
         if col_name == "Commercial":
             comments = [("maya", "Legal is on the second round of redlines."), ("jordan", "Pricing approval is the open item.")]
         value = _DEAL_VALUES[(n * 5) % len(_DEAL_VALUES)]
+        next_step = _NEXT_STEPS[n % len(_NEXT_STEPS)]
+        if next_step == _LEGAL_NEXT_STEP:
+            next_step = _NEXT_STEP_AFTER_LEGAL.get(col_name, next_step)
         tuples.append((
             title, f"{subject} at {account}.", by_name[col_name], lane_i, _PRIORITIES[n % len(_PRIORITIES)],
             _ASSIGNEES[n % len(_ASSIGNEES)], ("Renewal" if col_name == "Won" else _LABELS[n % len(_LABELS)],),
@@ -206,7 +268,7 @@ def _overlay_cards(columns, lanes):
             "Deal value": str(value), "Forecast": _FORECAST[col_name], "Win probability": str(_PROBABILITY[col_name]),
             "Expected close": days_from_today(10 + (n * 9) % 120), "Overlay products": [_PRODUCTS[n % len(_PRODUCTS)]],
             "Overlay engaged": "true" if n % 3 else "false", "Champion": _CHAMPIONS[n % len(_CHAMPIONS)],
-            "Primary competitor": _COMPETITORS[n % len(_COMPETITORS)], "Next step": _NEXT_STEPS[n % len(_NEXT_STEPS)],
+            "Primary competitor": _COMPETITORS[n % len(_COMPETITORS)], "Next step": next_step,
             "Services": _SERVICES[n % len(_SERVICES)], "CRM opportunity": f"https://crm.example.com/opportunities/OPP-{6000 + n}",
         }
     return tuples, values
@@ -222,7 +284,7 @@ def _build_overlay(cmd, board, cards, users, anchor):
     # Two review gates as dimension fields, shown as tracks on their stage.
     definitions = {d.name: d for d in CustomFieldDefinition.objects.filter(board=board)}
     base = len(definitions)
-    for pos, (name, choices) in enumerate(OVERLAY_STRUCTURE["dimension_choices"].items()):
+    for pos, (name, choices) in enumerate(_RESOLUTIONS.items()):
         definitions[name] = CustomFieldDefinition.objects.create(
             board=board, name=name, field_type="dropdown", choices_json=list(choices), position=base + pos,
             show_on_card=False, help_text=f"Where the {name.lower()} stands.",
@@ -243,8 +305,15 @@ def _build_overlay(cmd, board, cards, users, anchor):
         weight = _weight_for(int(values["Deal value"]))
         Card.objects.filter(pk=card.pk).update(weight=weight)
         card.weight = weight
-    CustomFieldValue.objects.bulk_create(rows)
     cards.update(new)
+    column_names = {c.pk: c.name for c in columns}
+    for title, card in cards.items():
+        for name, answer in _check_answers(title, column_names[card.column_id]).items():
+            rows.append(CustomFieldValue(
+                card=card, field_definition=definitions[name],
+                value=cmd._demo_site_field_value(definitions[name], answer, anchor.date()),
+            ))
+    CustomFieldValue.objects.bulk_create(rows)
 
     cmd._add_demo_site_structure(board, {"cards": [], "structure": OVERLAY_STRUCTURE}, columns, cards, users, anchor)
 
@@ -597,7 +666,7 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     # into a "blocked" child in Children mode, and two that were cleared.
     # Both open ones wait on the customer, so they are External (#3020) and
     # "Exclude external blocks" in analytics has something to leave out.
-    _block(acts, overlay["Contract renewal at risk"], maya, "Customer legal has not returned the redlines.", 0.8,
+    _block(acts, overlay["Contract renewal at risk"], maya, "Their VP Operations has not agreed to a call about the renewal.", 0.8,
            category=BlockCategory.EXTERNAL)
     _block(acts, impl["Migrate legacy notebooks"], jordan, "Waiting for the customer to confirm the data-sharing terms.", 0.7,
            category=BlockCategory.EXTERNAL)

@@ -1348,7 +1348,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         )
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
-        # The demo board + the twelve demo-site boards (Rollout Waves, #1406) + the gallery boards (#2774).
+        # Every board of the demo site and no other: there is no default demo board on it (#3507).
         self.assertEqual(boards.count(), 22)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
