@@ -37,7 +37,7 @@ Age in state uses when a card's value last really changed (`dimension_states` in
 
 ## Rename a choice
 
-A card stores the name of its choice. When you rename a choice that cards use, the editor lists each rename with the number of cards that hold the old name, for example "Approved → Signed off: 12 cards, 3 archived".
+A card stores the name of its choice. When you rename a choice that cards use, the editor lists each rename with the number of cards that hold the old name, for example "Approved → Signed off: 12 cards and 3 archived cards".
 
 - **Update these cards to the new name** is on by default. **Save field** then updates the cards with the choice, so a done card stays done. Each card gets a history entry with the old and new name, and its [age in state](#when-a-value-last-changed) does not restart. Archived cards are updated too.
 - **Turn it off** and the cards keep the old name and read as open until someone changes their value.

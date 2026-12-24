@@ -103,7 +103,7 @@ function dimensionLockReason(board: BoardFull, field: { id: number; uid: string 
 
 /** The server's own words for a refused dimension or pin change, or null for any other failure. */
 function dimensionRefusal(data: Record<string, unknown> | undefined): string | null {
-  for (const key of ["is_dimension", "choice_resolutions", "choice_renames", "show_on_card", "field_type"]) {
+  for (const key of ["is_dimension", "choices", "choice_resolutions", "choice_renames", "show_on_card", "field_type"]) {
     const raw = data?.[key];
     const text = Array.isArray(raw) ? raw[0] : raw;
     if (typeof text === "string" && (key !== "field_type" || text.includes("dimension"))) return text;
@@ -1180,9 +1180,6 @@ function FieldEditPanel({
           {/* Shown only once a choice actually has a color to lose. */}
           {form.choices.some((c) => resolveChoiceColor(draftChoiceColor(form.choice_colors, c)) !== null) && (
             <p className="text-xs text-fg-muted mb-1.5">Renaming a choice resets its color.</p>
-          )}
-          {isDimension && !isNew && (
-            <p className="text-xs text-fg-muted mb-1.5">A renamed choice keeps its setting. Cards that hold the old name read as open unless you update them. Removing a choice drops its setting.</p>
           )}
           {renameOffer}
           <div className="flex items-center gap-3">

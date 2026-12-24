@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getChoiceUsage } from "../../api/boards";
 import type { ChoiceUsage } from "../../types";
 import type { ChoiceRename } from "../../utils/choiceRenames";
@@ -15,11 +15,11 @@ interface Props {
 
 function countText({ cards, archived_cards }: Pick<ChoiceUsage, "cards" | "archived_cards">): string {
   const live = `${cards} ${cards === 1 ? "card" : "cards"}`;
-  return archived_cards > 0 ? `${live}, ${archived_cards} archived` : live;
+  return archived_cards > 0 ? `${live} and ${archived_cards} archived ${archived_cards === 1 ? "card" : "cards"}` : live;
 }
 
 /**
- * Under a dimension's choices: how many cards hold each name being changed, and whether Save updates
+ * Under a dimension's choices: what a rename does to a choice's setting, how many cards hold each name being changed, and whether Save updates
  * them (#3489). The counts come from the server because archived cards are not on the board, and are
  * read once, when the first rename appears. Keep it mounted while the editor is open: it renders
  * nothing until then, and its status line is announced only if the region was already there.
@@ -28,6 +28,7 @@ export default function ChoiceRenameOffer({ boardId, fieldId, renames, blocked, 
   const id = useId();
   const [usage, setUsage] = useState<ChoiceUsage[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const needed = renames.length + blocked.length > 0;
 
   useEffect(() => {
@@ -55,13 +56,23 @@ export default function ChoiceRenameOffer({ boardId, fieldId, renames, blocked, 
   if (needed && failed) status = "Couldn't count the affected cards.";
   else if (needed && !usage) status = "Counting cards…";
   else if (total > 0) status = `${total} ${total === 1 ? "card holds" : "cards hold"} a name you changed.`;
+  // The per-name warnings below are not in a live region, so the status line says it too.
+  if (blockedInUse.length > 0 && (usage || failed)) status = [status, "Some cards won't be updated."].filter(Boolean).join(" ");
 
   return (
     <div className="text-xs text-fg-secondary">
+      {/* The offer says what happens to the old name's cards, so the helper does not say it twice. */}
+      <p className="text-fg-muted mb-1.5">
+        A renamed choice keeps its setting. {offered ? "" : "Cards that hold the old name read as open unless you update them. "}Removing a choice drops its setting.
+      </p>
       <div className="flex flex-wrap items-center gap-2 mb-1.5 empty:mb-0">
-        <p id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true">{status}</p>
+        <p ref={statusRef} tabIndex={-1} id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" className="rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">{status}</p>
         {needed && failed && (
-          <button type="button" onClick={() => setFailed(false)} className="text-info underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Retry</button>
+          <button type="button" onClick={() => {
+            // Retry removes itself, so focus moves to the line that reports the new count first.
+            statusRef.current?.focus();
+            setFailed(false);
+          }} className="text-info underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Retry</button>
         )}
       </div>
       {offered && (
@@ -73,7 +84,7 @@ export default function ChoiceRenameOffer({ boardId, fieldId, renames, blocked, 
               </li>
             ))}
           </ul>
-          <label className="flex items-center gap-2 py-1 text-fg cursor-pointer">
+          <label className="flex items-center gap-2 py-1 max-sm:min-h-11 text-fg cursor-pointer">
             <input
               type="checkbox"
               checked={checked}
@@ -90,7 +101,7 @@ export default function ChoiceRenameOffer({ boardId, fieldId, renames, blocked, 
       )}
       {usage || failed ? blockedInUse.map((r) => (
         <p key={r.from} className="mb-1.5 text-warning break-words">
-          “{r.to}” is already a choice here, so cards holding “{r.from}” won't be updated.
+          Cards holding “{r.from}” won't be updated: “{r.to}” is already in use on this field.
         </p>
       )) : null}
     </div>

@@ -105,7 +105,7 @@ describe("rename offer in the card-field editor (#3489)", () => {
     const { rename, save } = await open();
     expect(count).not.toHaveBeenCalled();
     await rename("Approved", "Signed off");
-    expect(await screen.findByText("Approved → Signed off: 12 cards, 3 archived")).toBeInTheDocument();
+    expect(await screen.findByText("Approved → Signed off: 12 cards and 3 archived cards")).toBeInTheDocument();
     expect(screen.getByText("15 cards hold a name you changed.")).toHaveAttribute("role", "status");
     expect(checkbox()).toBeChecked();
     expect(count).toHaveBeenCalledTimes(1);
@@ -146,7 +146,12 @@ describe("rename offer in the card-field editor (#3489)", () => {
     await rename("Approved", "Signed off");
     expect(await screen.findByText("Couldn't count the affected cards.")).toBeInTheDocument();
     expect(checkbox()).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    const retry = screen.getByRole("button", { name: "Retry" });
+    expect(retry).toHaveClass("hover:no-underline");
+    expect(checkbox()!.closest("label")).toHaveClass("max-sm:min-h-11");
+    await user.click(retry);
+    expect(document.activeElement).toBe(screen.getByText(/Counting cards|a name you changed/));
+    expect(document.activeElement).toHaveAttribute("role", "status");
     expect(await screen.findByText("Approved → Signed off: 1 card")).toBeInTheDocument();
     expect(screen.getByText("1 card holds a name you changed.")).toBeInTheDocument();
   });
@@ -169,10 +174,44 @@ describe("rename offer in the card-field editor (#3489)", () => {
     const { user, rename, save } = await open();
     await user.click(screen.getByRole("button", { name: "Remove choice Waived" }));
     await rename("Approved", "Waived");
-    expect(await screen.findByText("“Waived” is already a choice here, so cards holding “Approved” won't be updated.")).toBeInTheDocument();
+    expect(await screen.findByText("Cards holding “Approved” won't be updated: “Waived” is already in use on this field.")).toBeInTheDocument();
+    expect(screen.getByText("Some cards won't be updated.")).toHaveAttribute("role", "status");
     expect(checkbox()).not.toBeInTheDocument();
     await save();
     expect(sentBody()).not.toHaveProperty("choice_renames");
+  });
+
+  it("says some cards won't be updated when the count fails", async () => {
+    count.mockRejectedValue(new Error("offline"));
+    const { user, rename } = await open();
+    await user.click(screen.getByRole("button", { name: "Remove choice Waived" }));
+    await rename("Approved", "Waived");
+    expect(await screen.findByText("Couldn't count the affected cards. Some cards won't be updated.")).toHaveAttribute("role", "status");
+  });
+
+  it("counts one archived card in words", async () => {
+    count.mockResolvedValue(usage([3, 1]));
+    const { rename } = await open();
+    await rename("Approved", "Signed off");
+    expect(await screen.findByText("Approved → Signed off: 3 cards and 1 archived card")).toBeInTheDocument();
+  });
+
+  it("drops the helper's read-as-open sentence while the offer is showing", async () => {
+    const { rename } = await open();
+    const sentence = /Cards that hold the old name read as open unless you update them/;
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    await rename("Approved", "Signed off");
+    await screen.findByRole("checkbox", { name: "Update these cards to the new name" });
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    expect(screen.getByText("A renamed choice keeps its setting. Removing a choice drops its setting.")).toBeInTheDocument();
+  });
+
+  it("shows the server's reason when it refuses duplicate names", async () => {
+    update.mockRejectedValue({ response: { data: { choices: "Choices must be unique." } } });
+    const { rename, save } = await open();
+    await rename("Approved", "Waived");
+    await save();
+    expect(await screen.findByText("Choices must be unique.")).toBeInTheDocument();
   });
 
   it("shows the server's reason when it refuses the map", async () => {

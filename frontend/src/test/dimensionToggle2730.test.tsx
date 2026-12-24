@@ -187,7 +187,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
     expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(toggle()).toHaveFocus();
-    expect(screen.getByText("Saving hides every card's dimension plan for this field.")).toBeInTheDocument();
+    expect(screen.getByText("Saving hides every card's dimension plan for this field. They come back if you turn it on again.")).toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
     expect(body()).toMatchObject({ is_dimension: false });

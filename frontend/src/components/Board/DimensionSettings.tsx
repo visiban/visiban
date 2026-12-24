@@ -65,7 +65,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
       </div>
       {/* The change happens on Save, so it stays said until then (#2730). */}
       <p role="status" className="text-xs text-warning mt-1 empty:mt-0">
-        {saved && !checked ? "Saving hides every card's dimension plan for this field." : ""}
+        {saved && !checked ? "Saving hides every card's dimension plan for this field. They come back if you turn it on again." : ""}
       </p>
       {locked && <p id={reasonId} className="text-xs text-fg-secondary mt-1">{lockReason}</p>}
       {showConfirm && (

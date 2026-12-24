@@ -46,7 +46,7 @@ for (const width of [1600, 390, 320]) {
 
     const newName = 'Signed off by the security and compliance lead'
     await page.getByRole('button', { name: 'Remove choice Approved' }).locator('xpath=..').getByRole('textbox').fill(newName)
-    const line = page.getByText(`Approved → ${newName}: 12 cards, 3 archived`)
+    const line = page.getByText(`Approved → ${newName}: 12 cards and 3 archived cards`)
     await expect(line).toBeVisible()
     const update = page.getByRole('checkbox', { name: 'Update these cards to the new name' })
     await expect(update).toBeChecked()
