@@ -4433,14 +4433,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const columnById = new Map(board.columns.map((c) => [c.id, c]));
     for (const card of board.cards) {
       if (card.archived_at || (filteredCardIds !== null && !filteredCardIds.has(card.id))) continue;
-      if ((card.children_rollup?.total ?? 0) > 0) childCardColumnIds.add(card.column);
+      // A card in a collapsed swimlane is not drawn, so a tip under its column would point at nothing.
+      if (collapsedSwimlaneIds.has(card.swimlane)) continue;
+      // The child tip promises a done count and a Children tab list, which a hidden rollup does not give.
+      if (card.children_rollup?.visible && card.children_rollup.total > 0) childCardColumnIds.add(card.column);
       if (!cardSections.dimensions || dimensionsByColumn.has(card.column)) continue;
       const tracks = columnById.get(card.column)?.tracks ?? [];
       const names = pinnedDimensionStates(card, board.custom_field_definitions, tracks.map((t) => ({ id: t.field_id }))).map((d) => d.name);
       if (names.length > 0) dimensionsByColumn.set(card.column, names);
     }
     return { dimensionsByColumn, childCardColumnIds };
-  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds]);
+  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds, collapsedSwimlaneIds]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,

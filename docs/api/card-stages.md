@@ -80,7 +80,7 @@ On an in-stage move the body has no `movement` key. Leaving a stage with gates o
 
 Response `200`: `{"column": <Column>, "remapped": [{"id", "gates_passed", "version", "archived", "moved"}]}`, as on the stage PUT.
 
-Errors (`400`) are keyed by section, every message a list: `{"column": {"name": ["This field may not be blank."]}, "stage": {"sub_columns": ["A stage has no sub-columns or at least two."]}}`.
+Errors (`400`) are keyed by section, every message a list: `{"column": {"name": ["This field may not be blank."]}, "stage": {"sub_columns": ["A column has no sub-columns or at least two."]}}`.
 
 - The sections are `column`, `stage`, `tracks_fields` and `base`; an unknown top-level key is reported under its own name.
 - Column field errors, `sub_columns` errors and undeclared `ref`s are reported together.

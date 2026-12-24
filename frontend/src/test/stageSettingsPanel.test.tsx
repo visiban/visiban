@@ -243,10 +243,10 @@ describe('StageSettingsPanel (#2278)', () => {
   })
 
   it('shows the server refusal and keeps the panel open', async () => {
-    mockSave.mockRejectedValue({ response: { status: 400, data: { sub_columns: ['A stage can have at most 4 sub-columns.'] } } })
+    mockSave.mockRejectedValue({ response: { status: 400, data: { sub_columns: ['A column can have at most 4 sub-columns.'] } } })
     const { onSaved, onCancel } = renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    expect(await screen.findByText('A stage can have at most 4 sub-columns.')).toHaveAttribute('role', 'alert')
+    expect(await screen.findByText('A column can have at most 4 sub-columns.')).toHaveAttribute('role', 'alert')
     // After a failed save focus returns to Save, and the live regions stay mounted (WCAG 4.1.3).
     expect(screen.getByRole('button', { name: 'Save stage' })).toHaveFocus()
     expect(screen.getAllByRole('status').length).toBeGreaterThanOrEqual(2)

@@ -394,7 +394,6 @@ export default function DimensionMatrixView({
         <button type="button" className={QUIET} aria-pressed={!keyVisible} onClick={() => setKeyVisible((v) => !v)}>
           {keyVisible ? "Hide key" : "Show key"}
         </button>
-        <HelpLink topic="checks" />
         {viewCustom && (
           <button type="button" className={QUIET} aria-label="Reset view to defaults (sort, group and checks)" onClick={resetView}>Reset view</button>
         )}
@@ -819,6 +818,7 @@ function MatrixKey() {
       <span className={`${item} text-warning font-semibold`}><ClockIcon />Stale: unchanged past the board&apos;s threshold</span>
       <span className={item}><MatrixLock />Required to enter the next column</span>
       <span className={item}>Unassigned: no plan owner</span>
+      <HelpLink topic="checks" variant="text" />
     </div>
   );
 }

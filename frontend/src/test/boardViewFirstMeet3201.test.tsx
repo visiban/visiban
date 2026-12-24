@@ -624,13 +624,24 @@ describe('BoardView — dimensions and child cards tips wiring (#3494)', () => {
   })
 
   it('a card with children and no pinned dimension brings the child cards tip', () => {
-    show({ children_rollup: { visible: false, total: 2 } }, { custom_field_definitions: [] })
+    show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } }, { custom_field_definitions: [] })
     expect(screen.getByTestId('first-meet-tip')).toHaveTextContent('have child cards on another board')
   })
 
   it('compact cards draw neither, so there is no tip', () => {
     localStorage.setItem('user:prefs:card-layout', 'compact')
-    show({ children_rollup: { visible: false, total: 2 } })
+    show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+
+  it('a hidden rollup brings no child cards tip: the viewer gets no done count or Children list', () => {
+    show({ children_rollup: { visible: false, total: 2 } }, { custom_field_definitions: [] })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+
+  it('cards in a collapsed swimlane are not drawn, so they bring no tip', () => {
+    const lane = { ...makeBoard().swimlanes[0], is_collapsed: true }
+    show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } }, { swimlanes: [lane] })
     expect(screen.queryByTestId('first-meet-tip')).toBeNull()
   })
 })

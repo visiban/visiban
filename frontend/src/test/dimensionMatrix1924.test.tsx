@@ -992,7 +992,8 @@ describe('dimension matrix #2746', () => {
   })
 })
 
-it('the matrix toolbar links the dimensions help topic (#3494)', async () => {
+it('the matrix key, not the dense toolbar, links the dimensions help topic (#3494)', async () => {
   renderMatrix()
-  expect(await screen.findByRole('link', { name: 'Learn more about how checks work, opens docs' })).toBeInTheDocument()
+  const link = await screen.findByRole('link', { name: 'Learn more about how checks work, opens docs' })
+  expect(screen.getByTestId('matrix-key')).toContainElement(link)
 })
