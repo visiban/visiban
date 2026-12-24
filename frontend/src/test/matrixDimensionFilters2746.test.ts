@@ -59,7 +59,10 @@ describe('matrix dimension filters (#2746)', () => {
       'parent (depends on which boards you can open)', 'parent lane (depends on which boards you can open)',
     ])
     expect(matrixIgnoredFilterNames(f, defs, { laneFilterApplied: false })).toContain('lane filter (keeps more than 100 lanes)')
-    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, parentFilter: 'any' }, defs)).toEqual([])
+    // "any" is Any parent (has a parent), a real filter; no filter is undefined (#3495).
+    for (const parentFilter of ['any', 'none', 9] as const)
+      expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, parentFilter }, defs)).toEqual(['parent (depends on which boards you can open)'])
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, parentFilter: undefined }, defs)).toEqual([])
   })
 
   it('applies plain dimension keys and leaves exact choices, other operators and other fields unapplied', () => {

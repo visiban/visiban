@@ -1813,7 +1813,7 @@ class BoardViewSet(
             404: OpenApiResponse(description="No such board, no access, or `lane` is not a lane of this board."),
         },
         description=(
-            "Children mode (#2370, since 1.3): all work in progress on this parent-tier board, "
+            "Children view (#2370, since 1.3): all work in progress on this parent-tier board, "
             "by lane and parent, computed for the caller. Lane rollups count only children the "
             "caller can open; children on boards the caller can't open are only counted "
             "(`hidden`), and their parents are locked rows with a count. 20 parent rows per "

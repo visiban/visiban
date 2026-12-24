@@ -134,7 +134,7 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 | **Logistics Exceptions** | shipment |
 | **Product Roadmap (Trello import)** | one lane, via the [Trello importer](../features/trello-import.md) |
 | **Simple Kanban** | one lane (Team), four columns |
-| **Customer Implementation** | child board of Sales Territory (Overlay) |
+| **Customer Implementation** | customer; many of its cards are children of cards on Sales Territory (Overlay) |
 | **Platform Program** | parent board of Software Team |
 | **Rollout Waves** | rollout wave (batches of customer sites cut over together) |
 | **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |

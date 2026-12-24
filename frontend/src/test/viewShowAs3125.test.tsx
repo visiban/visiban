@@ -136,7 +136,7 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
     const { trigger } = renderMenu({ childBoards: hint, childBoardsBadge: badge })
     expect(trigger).not.toHaveAttribute('aria-label')
     // jsdom applies no CSS, so the hidden form still counts: the name is "View", the full text, then the badge words.
-    // The exact per-width names ("View · 4 child boards", "View 4 child boards") are pinned in the e2e (#3123 spec).
+    // The exact per-width names ("View · Children on 4 boards", "View 4 boards with children") are pinned in the e2e (#3123 spec).
     expect(trigger).toHaveAccessibleName(`View ${full} ${count}`)
     const text = screen.getByTestId('view-child-boards-hint')
     const pill = screen.getByTestId('view-child-boards-badge')

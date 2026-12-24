@@ -434,7 +434,7 @@ export default function BoardViewMenu(props: Props) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         // #3252: no aria-label. The name is the button's content, so it always contains the visible label (WCAG 2.5.3):
-        // "View · 4 child boards" in the full form, "View 4 child boards" in the badge form (sr-only words after the count).
+        // "View · Children on 4 boards" in the full form, "View 4 boards with children" in the badge form (sr-only words after the count).
         data-testid="view-menu-trigger"
         className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-[599px]:h-11 max-[599px]:min-w-11 max-[599px]:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
@@ -444,7 +444,7 @@ export default function BoardViewMenu(props: Props) {
         {!phone && props.icon}
         <span className={phone ? undefined : "max-[599px]:sr-only"}>View</span>
         {hint && (
-          // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
+          // Full form "View · Children on 4 boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
           // never the active-filter tint).
           <>
             <span data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-[599px]:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>

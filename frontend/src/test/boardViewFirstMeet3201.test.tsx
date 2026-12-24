@@ -4,6 +4,7 @@ import React from 'react'
 import userEvent from '@testing-library/user-event'
 import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import type { BoardFull, Card, Column, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -103,6 +104,7 @@ vi.mock('../components/Card/CardItem', () => ({
 vi.mock('../components/Card/CardDetail', () => ({
   default: ({ card, onClose, onMoveCard, onForceMoveCard, onUpdated, childCardsPointer }: { childCardsPointer?: { isAdmin: boolean; onSetUp: () => void; onDismiss: () => void }; card: Record<string, unknown> & { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (...a: number[]) => Promise<unknown>; onUpdated?: (c: unknown) => void }) => (
     <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button>
+      <button data-card-checklist-toggle>Checklist</button>
       {childCardsPointer && (
         <div data-testid="pointer" data-admin={String(childCardsPointer.isAdmin)}>
           <button onClick={childCardsPointer.onSetUp}>Set up child cards</button>
@@ -124,11 +126,18 @@ vi.mock('../components/Board/AddColumnModal', () => ({
 vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
   default: () => <div data-testid="add-swimlane-modal" />,
 }))
-// Exposes the deep-link props "Change in board settings" sets (#2931).
+// Exposes the deep-link props "Change in board settings" sets (#2931), and returns focus on close as the real
+// modal does: ModalWrapper's own focus trap, given BoardView's `restoreFocusTo` (#3492).
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: ({ initialTab, initialSetting }: { initialTab?: string; initialSetting?: string }) => (
-    <div data-testid="settings-modal" data-initial-tab={initialTab ?? ''} data-initial-setting={initialSetting ?? ''} />
-  ),
+  default: function SettingsDouble({ initialTab, initialSetting, onClose, restoreFocusTo }: { initialTab?: string; initialSetting?: string; onClose: () => void; restoreFocusTo?: () => HTMLElement | null }) {
+    const ref = React.useRef<HTMLDivElement>(null)
+    useFocusTrap(ref, true, restoreFocusTo)
+    return (
+      <div ref={ref} data-testid="settings-modal" data-initial-tab={initialTab ?? ''} data-initial-setting={initialSetting ?? ''}>
+        <button onClick={onClose}>Close settings</button>
+      </div>
+    )
+  },
 }))
 vi.mock('../components/Board/FilterBar', () => ({
   default: () => <div data-testid="filter-bar">FilterBar</div>,
@@ -568,5 +577,27 @@ describe('BoardView — child cards pointer (#3492)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss child cards tip' }))
     expect(screen.queryByTestId('pointer')).toBeNull()
     expect(mockDismiss.mock.calls.filter(([k]) => k === 'tip_child_cards')).toHaveLength(1)
+  })
+
+  it('closing Settings focuses the checklist heading when turning the switch on removed the pointer', async () => {
+    const user = userEvent.setup()
+    const view = await open({ current_user_role: 'admin' })
+    await user.click(screen.getByRole('button', { name: 'Set up child cards' }))
+    await screen.findByTestId('settings-modal')
+    // The save lands: the board says the switch is on, so the pointer that opened Settings is gone.
+    mockBoardContextValue = { ...mockBoardContextValue, board: { ...mockBoardContextValue.board!, cards_can_have_children: true } }
+    view.rerender(<BoardView currentUser={member()} />)
+    expect(screen.queryByTestId('pointer')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Close settings' }))
+    expect(screen.queryByTestId('settings-modal')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Checklist' })).toHaveFocus()
+  })
+
+  it('closing Settings with the switch still off returns focus to the pointer link', async () => {
+    const user = userEvent.setup()
+    await open({ current_user_role: 'admin' })
+    await user.click(screen.getByRole('button', { name: 'Set up child cards' }))
+    await user.click(await screen.findByRole('button', { name: 'Close settings' }))
+    expect(screen.getByRole('button', { name: 'Set up child cards' })).toHaveFocus()
   })
 })
