@@ -170,6 +170,16 @@ export function entryMode(column: Pick<Column, "entry_enforcement" | "entry_requ
   return column.entry_enforcement;
 }
 
+/**
+ * What an unmet requirement is called for a column: the pop-up's title and the
+ * card sheet's marker, so the two never disagree. "Required to enter" would be
+ * untrue on a Warn column, which lets the card in. Never "Finish these": the
+ * card's "To finish" list does not block a move (#2974).
+ */
+export function entryNeedLabel(columnName: string, warnOnly: boolean): string {
+  return warnOnly ? `Needed for ${columnName}` : `Required to enter ${columnName}`;
+}
+
 type CardInput = Pick<Card, "custom_field_values">;
 type LaneInput = Pick<Swimlane, "id" | "not_applicable_field_ids">;
 
@@ -224,7 +234,7 @@ export function cardEntryUnmetCount(
 /**
  * The field ids the card must still fill for its own column's requirements
  * (#2571): a field rule's field, or a set-complete rule's empty fields. The
- * card sheet marks each "Required to enter {column}". A rule whose field the
+ * card sheet marks each with `entryNeedLabel`. A rule whose field the
  * board no longer defines marks nothing (the count line still counts it).
  */
 export function cardEntryUnmetFieldIds(

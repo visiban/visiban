@@ -92,7 +92,8 @@ the same form, titled "Needed for {column}", with **Save** only.
 
 Under the column name, the card says "1 entry requirement for Proposal not
 met", or "Moved in anyway · 2 not met" after an override. Each field the
-column still needs is marked "Required to enter Proposal".
+column still needs is marked "Required to enter Proposal", or "Needed for
+Proposal" when the column only warns.
 
 A field set that holds one opens to at least its summary, which names the
 fields, so a collapsed set never hides the reason; you can still collapse it

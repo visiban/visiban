@@ -746,7 +746,7 @@ describe("Field sets: entry requirements a change widens (#1923, owner Q3)", () 
 // #2571: the card's column still requires these fields.
 describe("FieldSetBlocks: Required to enter (#2571)", () => {
   beforeEach(() => localStorage.clear());
-  const requiredFor = { columnName: "Proposal", fieldIds: new Set([2, 5]) };
+  const requiredFor = { label: "Required to enter Proposal", fieldIds: new Set([2, 5]) };
 
   it("a collapsed block holding an unmet field opens to Summary and names it; a later collapse is kept", () => {
     renderBlocks({ sets: [fset(1, "MEDDIC", [1, 2, 3], { default_size: "collapsed" }), fset(2, "Money", [4], { default_size: "collapsed" })], requiredFor });
