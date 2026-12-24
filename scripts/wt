@@ -39,8 +39,10 @@
 #                                        Refuses to remove worktrees with uncommitted
 #                                        work. Also with --force, it keeps a locked
 #                                        worktree (`git worktree lock`), one with no commit
-#                                        since it was created (a new worktree on a reused
-#                                        branch), and one whose status cannot be read. A
+#                                        made in it since it was created (a reused branch,
+#                                        or one only moved onto commits made elsewhere;
+#                                        `wt remove` still removes it), and one whose
+#                                        status cannot be read. A
 #                                        failed removal does not end the run: the worktree
 #                                        is kept, or, if git already stopped tracking it,
 #                                        reported as partly removed for you to delete.
@@ -892,19 +894,36 @@ worktree_is_unregistered() {
   [[ $'\n'"$list"$'\n' != *$'\n'"worktree $1"$'\n'* ]]
 }
 
-# True (0) if nothing was committed in the worktree at path $1 since it was
-# created: HEAD's committer date is older than the first entry of the worktree's
-# own HEAD reflog. prune keeps the branch ref and `wt new` reuses it, so a
-# reopened issue starts on a tip that already counts as landed, and landed work
-# alone cannot tell that new worktree from a finished one. Equal is not older
-# (the dates have one-second resolution). Unreadable means true: keep.
+# True (0) if worktree $1 holds no commit made in it since it was created: prune must keep it,
+# because its session may not have committed yet. Two checks on the worktree's own HEAD reflog,
+# and either one keeps it:
+#   - HEAD's commit is older than the first entry, the worktree's creation. A reopened issue
+#     starts so: prune keeps the branch ref, `wt new` reuses it, and its tip already landed.
+#     An equal time is not older.
+#   - no entry made a commit here that the branch still carries. A session that moved a new
+#     worktree onto a sibling's newer commits (merge --ff-only, reset, rebase) has none. A rebase
+#     entry does not count: it replays a sibling's commits too. A move that does not build on the
+#     old HEAD (reset, switching branch, update-ref) leaves earlier commits behind, so the count
+#     starts again; any message not known to build on it is treated as such a move.
+# If anything cannot be read the answer is true: a false keep only wastes disk.
 worktree_has_no_new_commit() {
-  local log created committed
-  log="$(git -C "$1" rev-parse --path-format=absolute --git-path logs/HEAD 2>/dev/null)" || return 0
-  created="$(sed -n '1s/^[^>]*> \([0-9][0-9]*\) .*/\1/p' "$log" 2>/dev/null)" || return 0
-  committed="$(git -C "$1" log -1 --format=%ct 2>/dev/null)" || return 0
-  [[ "$created" =~ ^[0-9]+$ && "$committed" =~ ^[0-9]+$ ]] || return 0
-  (( committed < created ))
+  local path="$1" log head_time created made
+  head_time="$(git -C "$path" log -1 --format=%ct 2>/dev/null)" || return 0
+  log="$(git -C "$path" rev-parse --path-format=absolute --git-path logs/HEAD 2>/dev/null)" || return 0
+  created="$(LC_ALL=C sed -n '1s/^[^>]*> \([0-9][0-9]*\) .*/\1/p' "$log" 2>/dev/null)" || return 0
+  [[ "$head_time" =~ ^[0-9]+$ && "$created" =~ ^[0-9]+$ ]] || return 0
+  (( head_time >= created )) || return 0
+  # An entry is "<old sha> <new sha> <ident> <time> <zone><TAB><message>".
+  made="$(LC_ALL=C awk '
+    { tab = index($0, "\t"); msg = tab ? substr($0, tab + 1) : "" }
+    msg ~ /^checkout: / { split(msg, w, " "); if (w[4] != w[6]) made = 0; next }
+    $1 != $2 && msg !~ /^(commit|cherry-pick|revert|am|merge|pull|rebase)[: ]/ { made = 0 }
+    msg == "cherry-pick: fast-forward" { next }
+    msg ~ /^(commit|commit [(]initial[)]|commit [(]amend[)]|cherry-pick|revert|am): / { made = 1 }
+    END { print made + 0 }
+  ' "$log" 2>/dev/null)" || return 0
+  [[ "$made" == "1" ]] || return 0
+  return 1
 }
 
 # True (0) if never-pushed branch $1 has commits of its own and every one is

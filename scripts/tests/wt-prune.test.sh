@@ -382,10 +382,16 @@ unpushed_repo "$TMP/c11b" 2
 bundle "$(git -C "$P" rev-parse HEAD~1)"
 keep_unpushed "one patch missing" "$NEVER"
 
+# Only the merge guard may keep this one: the merge brings in another file, so it
+# is no empty commit, and the pick comes after it, so `git cherry` still calls the
+# branch's patch landed.
 unpushed_repo "$TMP/c11c" 1
 ONE="$(git -C "$P" rev-parse HEAD)"
 git -C "$P" merge -q --no-ff main -m "merge main into the branch"
 bundle "$ONE"
+check "a merge commit: precondition, it changes the tree" "$(if [[ "$(git -C "$P" rev-parse 'HEAD^{tree}')" != "$(git -C "$P" rev-parse 'HEAD^1^{tree}')" ]]; then echo 0; else echo 1; fi)"
+CHERRY="$(git -C "$D" cherry main feat/10-bundled)"
+check "a merge commit: precondition, cherry calls the branch landed" "$(if [[ "$CHERRY" == "- $ONE" ]]; then echo 0; else echo 1; fi)"
 keep_unpushed "a merge commit" "$NEVER"
 
 unpushed_repo "$TMP/c11d" 1
@@ -707,6 +713,103 @@ squash_two "$TMP/c21b"
 prune_in "$D" "$(mr_row "$TIP")"
 check "twin: the same list with exit 0: removed"        "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
 check "…and the list call did not eat the later one"    "$(if [[ ! -d "$P2" ]]; then echo 0; else echo 1; fi)"
+
+# --- Case 22: which HEAD reflog entries count as a commit made here ----------
+echo "Case 22: reflog messages"
+# A bundled worktree whose reflog is rewritten, so only the reflog decides.
+# entry <time> <message> [old sha digit]: one reflog line; the new sha is always 1.
+entry() { printf '%040d %040d t <t@example.com> %s +0000\t%s\n' "${3:-0}" 1 "$1" "$2"; }
+relog() { # relog — sets D, P, LOG and T (HEAD's commit time)
+  unpushed_repo "$TMP/c22-$((pass + fail))" 1
+  bundle feat/10-bundled
+  LOG="$(git -C "$P" rev-parse --path-format=absolute --git-path logs/HEAD)"
+  T="$(git -C "$P" log -1 --format=%ct)"
+}
+log_removed() { # log_removed <desc> — prune removes $P
+  prune_in "$D"
+  check "$1: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+}
+log_kept() { # log_kept <desc>
+  keep_unpushed "$1" "feat/10-bundled: $NOCOMMIT"
+}
+for msg in "commit: x" "commit (initial): x" "commit (amend): x" "cherry-pick: x" 'revert: Revert "x"' "am: x"; do
+  relog; { entry "$T" ""; entry "$T" "$msg"; } > "$LOG"
+  log_removed "'$msg' is a commit made here"
+done
+for msg in "" "rebase (pick): x" "rebase (finish): returning to refs/heads/x" "commit (merge): x" \
+  "merge x: Fast-forward" "reset: moving to x" "checkout: moving from x to y" "pull: Fast-forward" \
+  "pull --rebase (pick): x" "cherry-pick: fast-forward"; do
+  relog; { entry "$T" ""; entry "$T" "$msg"; } > "$LOG"
+  log_kept "'$msg' is not a commit made here"
+done
+# After a commit made here, these moves still carry it.
+for msg in "merge x: Fast-forward" "rebase (start): checkout x" "pull --rebase (pick): x" \
+  "commit (merge): x" "checkout: moving from x to x"; do
+  relog; { entry "$T" ""; entry "$T" "commit: mine"; entry "$T" "$msg"; } > "$LOG"
+  log_removed "a commit made here, then '$msg'"
+done
+relog; { entry "$T" ""; entry "$T" "commit: mine"; entry "$T" "reset: moving to HEAD" 1; } > "$LOG"
+log_removed "a commit made here, then a reset that moves nothing"
+
+# --- Case 23: a worktree holding only commits made elsewhere -----------------
+# Its dates are new, so only the reflog tells them from its own.
+echo "Case 23: commits made elsewhere"
+# moved <dir> — P, a new worktree on feat/10-bundled with no commit, then a
+# sibling branch `sib` with two commits made after it. Sets D and P.
+moved() {
+  unpushed_repo "$1" 0
+  git -C "$D" checkout -q -b sib; commit_in "$D" s1; commit_in "$D" s2; git -C "$D" checkout -q main
+  # main moves on, or a pick in the same second reproduces the sibling's SHAs.
+  commit_in "$D" after-sib
+}
+n=0
+for how in "merge --ff-only" "reset --hard" "rebase"; do
+  n=$((n + 1)); moved "$TMP/c23-$n"
+  # shellcheck disable=SC2086  # $how is a command and its option
+  git -C "$P" $how sib >/dev/null 2>&1
+  bundle main..sib
+  CHERRY="$(git -C "$D" cherry main feat/10-bundled)"
+  check "$how onto a sibling: precondition, on its tip with every patch landed" "$(if [[ "$(git -C "$P" rev-parse HEAD)" == "$(git -C "$D" rev-parse sib)" && "$CHERRY" == "- "* && "$CHERRY" != *"+ "* ]]; then echo 0; else echo 1; fi)"
+  keep_unpushed "$how onto a sibling that landed" "feat/10-bundled: $NOCOMMIT"
+done
+
+moved "$TMP/c23p"
+git -C "$P" reset -q --hard sib; commit_in "$D" newer; git -C "$P" rebase -q main >/dev/null 2>&1
+commit_in "$D" later; bundle main..feat/10-bundled
+check "rebased sibling commits: precondition, real picks" "$(grep -q 'rebase (pick): s2' "$(git -C "$P" rev-parse --path-format=absolute --git-path logs/HEAD)"; echo $?)"
+keep_unpushed "a sibling's commits rebased onto a newer main" "feat/10-bundled: $NOCOMMIT"
+
+D="$TMP/c23o"; mk_repo "$D"; P="$(add_wt "$D" feat/28-pushed 0)"
+commit_in "$D" newer; git -C "$P" merge -q --ff-only main; land "$D" feat/28-pushed
+prune_in "$D"
+check "once-pushed branch moved onto a newer main: kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "once-pushed branch moved onto a newer main: says why" "$(grep -qF "feat/28-pushed: $NOCOMMIT" <<<"$RUN_OUT"; echo $?)"
+
+# Own commits left behind: the branch again holds only the sibling's.
+n=0
+for how in "reset -q --hard sib" "checkout -q -B feat/29-next sib" "update-ref HEAD sib"; do
+  n=$((n + 1)); moved "$TMP/c23l-$n"; commit_in "$P" mine
+  # shellcheck disable=SC2086  # $how is a command and its options
+  git -C "$P" $how; git -C "$P" reset -q --hard
+  bundle main..sib
+  prune_in "$D"
+  check "own commit, then '$how': kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+  check "own commit, then '$how': says why" "$(grep -qF "$NOCOMMIT" <<<"$RUN_OUT"; echo $?)"
+done
+
+# Twins: the session made a commit of its own, and all of it landed.
+moved "$TMP/c23t"
+git -C "$P" merge -q --ff-only sib; commit_in "$P" mine
+bundle main..feat/10-bundled
+prune_in "$D"
+check "moved onto a sibling, then a commit made here, all landed: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+
+moved "$TMP/c23a"
+commit_in "$P" mine; echo more >> "$P/mine.txt"; git -C "$P" commit -qam mine --amend
+commit_in "$D" newer; git -C "$P" rebase -q main >/dev/null 2>&1
+commit_in "$D" later; bundle main..feat/10-bundled
+prune_in "$D"
+check "committed, amended and rebased here, landed: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
 
 echo ""
 echo "wt-prune: $pass passed, $fail failed"
