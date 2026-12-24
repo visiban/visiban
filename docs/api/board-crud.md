@@ -75,6 +75,61 @@ Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error
 - **`unknown_template`:** *(Changed in 1.2)* a stale or mistyped `template` answers this `400` and creates no board. This is deliberately distinct from a per-field validation error.
 - **Unknown `group`:** a group that does not exist and one the caller does not administer return the same body.
 
+**Who can call it:** any signed-in user; you become the board's admin. A token needs the `write` scope. Without a valid credential the answer is `401`, and `403` without the scope. `name` is at most 255 characters; a missing one returns `400` with `{"name": ["This field is required."]}`.
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 1, "uid": "650b5ae6864c130b", "name": "Customer onboarding", "description": "",
+  "owner": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+  "group": null, "group_name": null, "group_detail": null, "member_count": 1, "card_count": 0,
+  "archived_card_count": 0,
+  "stage_counts": [
+    {
+      "uid": "b0fd9f3ace2c1205", "name": "Backlog", "color": "#6B7280", "wip_limit": null,
+      "card_count": 0
+    },
+    {
+      "uid": "ae239a785fa9240e", "name": "To Do", "color": "#3B82F6", "wip_limit": null,
+      "card_count": 0
+    },
+    {
+      "uid": "6722ec48e7118083", "name": "Doing", "color": "#F59E0B", "wip_limit": null,
+      "card_count": 0
+    },
+    {
+      "uid": "4bc1236df2f66c0f", "name": "Review", "color": "#8B5CF6", "wip_limit": null,
+      "card_count": 0
+    },
+    {
+      "uid": "32e7032bafbcb2e0", "name": "Done", "color": "#10B981", "wip_limit": null,
+      "card_count": 0
+    }
+  ],
+  "staleness_threshold_days": 7, "stale_warning_pct": 50, "allowed_priorities": [],
+  "enforce_wip_limits": true, "enforce_wip_hard": false, "enforce_weight_limits": true,
+  "allow_assignee_override": false, "export_min_role": "viewer", "card_density": "comfortable",
+  "show_wip_at_limit": false, "always_show_column_rules": false,
+  "show_row_chip_field_names": true, "lane_details_cap": 6,
+  "created_at": "2026-12-23T21:52:56.401988Z", "updated_at": "2026-12-23T21:52:56.401994Z",
+  "last_activity_at": "2026-12-23T21:52:56.401994Z", "is_starred": false, "health_status": null,
+  "effective_health_status": null, "health_status_source": null,
+  "health_status_changed_at": null, "health_status_changed_by": null, "health_status_note": null,
+  "default_preset": null, "health_review_days": null, "health_review_due_at": null,
+  "health_auto_enabled": false, "health_off_track_cards": 3, "computed_health_status": null,
+  "health_computed_at": null, "health_computed_counts": null, "health_status_origin": null,
+  "swimlane_rollup_field": null, "commitment_column_uid": null, "time_zone": null,
+  "cards_can_have_children": false, "default_child_board": null, "parent_name_singular": "",
+  "parent_name_plural": "",
+  "card_sections": {
+    "priority": true, "due_date": true, "weight": true, "checklist": true, "relations": true,
+    "pull_requests": true, "dimensions": true, "child_cards": false
+  },
+  "weight_limits_suspended": false
+}
+```
+
 ### `GET /api/v1/boards/{id}/`
 Get board summary. Response includes:
 
@@ -313,6 +368,118 @@ Since 1.2, also includes `custom_field_definitions` (the board's card custom fie
 - **`BoardFull`:** since 1.2 the schema documents `/full/` as its own `BoardFull` component; before that it was documented as `Board`. This was a schema-only correction that did not change the response body.
 
 **`?expand=group`:** populates `group_detail` with a `GroupBrief` object: `id`, `name`, `parent` (parent group FK ID or `null`), `parent_name` (or `null`), and `ancestors` (root-first `[{ id, name }]`). Without it, `group_detail` is `null`.
+
+**Who can call it:** any board role, viewers included. No request body.
+
+```bash
+curl -s http://localhost:8000/api/v1/boards/1/full/ \
+  -H "Authorization: Token $KEY"
+```
+
+**Response** `200 OK`
+
+```json
+{
+  "id": 1, "uid": "650b5ae6864c130b", "name": "Customer onboarding", "description": "",
+  "owner": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+  "group": null, "group_name": null, "group_detail": null,
+  "columns": [
+    {
+      "id": 1, "uid": "b0fd9f3ace2c1205", "name": "Backlog", "position": 0, "color": "#6B7280",
+      "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "is_done": false,
+      "policy": null, "sub_columns": [], "tracks": [], "entry_enforcement": null,
+      "entry_requirements": [], "staleness_threshold_days": null, "never_stale": false,
+      "effective_staleness_threshold_days": 7, "staleness_source": "board"
+    }
+  ],
+  "swimlanes": [
+    {
+      "id": 1, "uid": "0e0f96e66bbfd481", "name": "Acme Corp", "contact_email": "", "notes": "",
+      "position": 0, "color": "#6B7280", "is_collapsed": false,
+      "created_at": "2026-12-23T21:52:56.403615Z", "custom_field_values": [], "wip_limit": null,
+      "weight_limit": null, "limit_enforcement": null, "limit_column_ids": null,
+      "health_status": null, "effective_health_status": null, "health_status_origin": null,
+      "computed_health_status": null, "health_computed_at": null, "health_computed_counts": null,
+      "not_applicable_field_ids": [], "default_team": [], "default_team_members": [],
+      "health_status_changed_at": null, "health_status_changed_by": null,
+      "health_status_note": null, "health_review_due_at": null
+    }
+  ],
+  "cards": [
+    {
+      "id": 1, "uid": "6d229b9960e77ae8", "column": 1, "swimlane": 1, "title": "Fix login bug",
+      "description": "", "priority": "high", "assignee": null,
+      "labels": [{"id": 1, "uid": "f9ffb681e4e064bb", "name": "Bug", "color": "#EF4444"}],
+      "due_date": "2027-01-15", "weight": 2, "position": 0,
+      "created_by": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+      "created_at": "2026-12-23T21:52:56.514826Z", "updated_at": "2026-12-23T21:52:56.514836Z",
+      "last_moved_at": "2026-12-23T21:52:56.516147Z", "last_move_is_creation": true,
+      "column_entered_at": "2026-12-23T21:52:56.516147Z", "attachment_count": 0,
+      "reference_count": 0, "checklist_total": 1, "checklist_done": 0,
+      "checklist_open_due_dates": [], "checklist_open_assignee_ids": [], "is_stale": false,
+      "archived_at": null, "version": 1, "custom_field_values": [], "dimension_plans": [],
+      "dimension_states": [], "blocker_count": 0, "external_ref": null, "assigned_by": null,
+      "is_blocked": false, "blocked_at": null, "blocked_reason": "", "blocked_until": null,
+      "entry_override_at": null, "entry_override_reason": "", "gates_passed": 0, "parent": null,
+      "planned": false, "needed_now": false, "needed_at_column": null,
+      "needed_at_column_name": null, "planned_released_at": null, "needed_now_reason": null,
+      "next_action": ""
+    }
+  ],
+  "labels": [{"id": 1, "uid": "f9ffb681e4e064bb", "name": "Bug", "color": "#EF4444"}],
+  "members": [
+    {
+      "id": 1,
+      "user": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+      "role": "admin", "joined_at": "2026-12-23T21:52:56.402530Z", "is_moderator": false,
+      "is_site_admin": false, "has_all_content_access": false
+    }
+  ],
+  "custom_field_definitions": [
+    {
+      "id": 1, "uid": "7e18d43e64d3a69e", "name": "Array Type", "field_type": "dropdown",
+      "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false,
+      "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null,
+      "choice_colors": {}, "number_style": "plain", "threshold_direction": "",
+      "threshold_warn": null, "threshold_alert": null, "threshold_warn_days": null,
+      "threshold_alert_days": null, "created_at": "2026-12-23T21:52:56.480260Z",
+      "has_values": false, "is_dimension": false, "choice_resolutions": {}, "field_set": null
+    }
+  ],
+  "swimlane_custom_field_definitions": [], "staleness_threshold_days": 7,
+  "stale_warning_pct": 50, "allowed_priorities": [], "enforce_wip_limits": true,
+  "enforce_wip_hard": false, "enforce_weight_limits": true, "allow_assignee_override": false,
+  "export_min_role": "viewer", "card_density": "comfortable", "show_wip_at_limit": false,
+  "always_show_column_rules": false, "show_row_chip_field_names": true, "lane_details_cap": 6,
+  "created_at": "2026-12-23T21:52:56.401988Z", "updated_at": "2026-12-23T21:52:56.401994Z",
+  "current_user_role": "admin", "is_starred": false, "share_token": null,
+  "share_token_expires_at": null, "capabilities": {"movement_export": false},
+  "archived_card_count": 0, "share_link_active": false, "event_cursor": 7, "health_status": null,
+  "effective_health_status": null, "health_status_source": null,
+  "health_status_changed_at": null, "health_status_changed_by": null, "health_status_note": null,
+  "default_preset": null, "health_review_days": null, "health_review_due_at": null,
+  "health_auto_enabled": false, "health_off_track_cards": 3, "computed_health_status": null,
+  "health_computed_at": null, "health_computed_counts": null, "health_status_origin": null,
+  "swimlane_rollup_field": null, "commitment_column_uid": null, "time_zone": null,
+  "cards_can_have_children": false, "default_child_board": null, "parent_name_singular": "",
+  "parent_name_plural": "", "custom_field_sets": [],
+  "card_sections": {
+    "priority": true, "due_date": true, "weight": true, "checklist": true, "relations": true,
+    "pull_requests": true, "dimensions": true, "child_cards": false
+  },
+  "weight_limits_suspended": false
+}
+```
+
+This example is for a board admin, with each list cut to its first entry.
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | The token lacks the `read` scope. |
+| `404 Not Found` | The board does not exist or you have no access to it. |
 
 ### `POST /api/v1/boards/{id}/star/`
 Star (favorite) a board. Takes no body. Returns `200 OK` with the updated board object, whether or not it was already starred.
