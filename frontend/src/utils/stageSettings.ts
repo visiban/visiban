@@ -4,7 +4,9 @@ import { appliesInLane, requirementLaneIds } from "./entryRequirements";
 
 export const SUB_COLUMN_MIN = 2;
 export const SUB_COLUMN_MAX = 4;
-/** "Add track" creates a dimension dropdown with these choices (#1921). */
+/** The most card fields a board can have (checks included). */
+export const CARD_FIELD_CAP = 30;
+/** "Create and add" creates a dimension dropdown with these choices (#1921). */
 export const NEW_TRACK_CHOICES = ["Done", "Not applicable"] as const;
 export const NEW_TRACK_RESOLUTIONS = { Done: "satisfied", "Not applicable": "not_applicable" } as const;
 
@@ -14,19 +16,19 @@ export function stageErrorMessage(err: unknown): string {
     | { code?: string; detail?: string } & Record<string, unknown>
     | undefined;
   const status = (err as { response?: { status?: number } })?.response?.status;
-  if (data?.code === "version_conflict") return "Someone changed this stage or its cards while you were editing. Close and try again.";
+  if (data?.code === "version_conflict") return "Someone changed this column or its cards while you were editing. Close and try again.";
   if (data?.code === "column_not_found") return "This column was deleted.";
-  if (status === 403) return "Only board admins can change stage settings.";
+  if (status === 403) return "Only board admins can change column settings.";
   if (data && typeof data === "object") {
     // name / choices / field_type come from creating a new track's field first.
     for (const key of ["sub_columns", "tracks", "not_applicable", "name", "choices", "field_type", "non_field_errors", "detail"]) {
       const v = data[key];
       const msg = typeof v === "string" ? v : Array.isArray(v) && typeof v[0] === "string" ? v[0] : null;
-      if (msg) return key === "name" ? `Track name: ${msg}` : msg;
+      if (msg) return key === "name" ? `Check name: ${msg}` : msg;
     }
-    if (status !== undefined && status >= 400 && status < 500) return "The stage didn't save. Check the settings and try again.";
+    if (status !== undefined && status >= 400 && status < 500) return "The column didn't save. Check the settings and try again.";
   }
-  return "The stage didn't save. Check your connection and try again.";
+  return "The column didn't save. Check your connection and try again.";
 }
 
 /** A field whose last stage track a save or column delete removes, with what that re-applies (#2836). */
@@ -104,6 +106,6 @@ function joinNames(names: string[]): string {
 export function reappliedRequirementLine(w: ReappliedRequirementWarning): string {
   const one = w.lanes.length === 1;
   const marks = one ? `mark on swimlane ${w.lanes[0]} will be` : `marks on swimlanes ${joinNames(w.lanes)} will be`;
-  return `No stage will track ${w.fieldName}, so its "not applicable" ${marks} removed. `
+  return `No column will show ${w.fieldName}, so its "not applicable" ${marks} removed. `
     + `The entry requirements on ${joinNames(w.stages)} that need ${w.fieldName} done will then apply to cards in ${one ? "that swimlane" : "those swimlanes"}.`;
 }

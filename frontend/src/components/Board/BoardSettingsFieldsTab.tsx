@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CARD_FIELD_CAP } from "../../utils/stageSettings";
 import type { ReactNode } from "react";
 import { ChevronDownIcon, PencilIcon } from "../Layout/shellIcons";
 import { CUSTOM_FIELD_TYPE_LABEL as TYPE_LABEL } from "../../utils/customFieldValue";
@@ -118,7 +119,7 @@ function hasChoices(t: CustomFieldType): boolean {
 
 
 const PIN_ERROR = "Couldn't change that pin. The list now shows what is pinned.";
-const FIELD_CAP = 30;
+const FIELD_CAP = CARD_FIELD_CAP;
 const PIN_CAP = 2;
 
 interface FormState {

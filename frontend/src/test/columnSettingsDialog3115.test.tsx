@@ -302,11 +302,11 @@ describe('ColumnSettingsDialog (#3115)', () => {
     await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('tab', { name: /Limits & aging/ })).toHaveFocus()
     await user.keyboard('{End}')
-    expect(screen.getByRole('tab', { name: /Stage/ })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: /Sub-columns & checks/ })).toHaveFocus()
     await user.keyboard('{Home}')
     expect(general).toHaveFocus()
     await user.keyboard('{ArrowUp}{Enter}')
-    expect(screen.getByRole('tab', { name: /Stage/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /Sub-columns & checks/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByTestId('stage-section')).toBeVisible()
   })
 
@@ -319,13 +319,13 @@ describe('ColumnSettingsDialog (#3115)', () => {
 describe('ColumnSettingsDialog read-only member form (#3115)', () => {
   it('hides the Stage section from a member when the column has no sub-columns and no tracks (#3289)', () => {
     render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
-    expect(screen.queryByRole('tab', { name: /Stage/ })).toBeNull()
+    expect(screen.queryByRole('tab', { name: /Sub-columns & checks/ })).toBeNull()
     expect(screen.getAllByRole('tab')).toHaveLength(4)
   })
   it('keeps the Stage section for a member when the column has tracks (#3289)', () => {
     const tracks = [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }]
     render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks } as Partial<Column>) })} />)
-    expect(screen.getByRole('tab', { name: /Stage/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Sub-columns & checks/ })).toBeInTheDocument()
   })
   it('opens on General when a deep link asks a member for a hidden Stage (#3289)', () => {
     render(<ColumnSettingsDialog {...props({ readOnly: true, initialSection: 'stage', column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
@@ -335,21 +335,21 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     const tracks = [{ id: 1, field_id: 9, field_uid: 'f9', name: 'Design', position: 0 }]
     const user = userEvent.setup()
     const { rerender } = render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks } as Partial<Column>) })} />)
-    await user.click(screen.getByRole('tab', { name: /Stage/ }))
+    await user.click(screen.getByRole('tab', { name: /Sub-columns & checks/ }))
     rerender(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
-    expect(screen.queryByRole('tab', { name: /Stage/ })).toBeNull()
+    expect(screen.queryByRole('tab', { name: /Sub-columns & checks/ })).toBeNull()
     expect(screen.getByRole('tab', { name: /General/ })).toHaveAttribute('aria-selected', 'true')
   })
   it('an admin still sees Stage on a column with neither (#3289)', () => {
     render(<ColumnSettingsDialog {...props({ column: makeColumn({ sub_columns: [], tracks: [] } as Partial<Column>) })} />)
-    expect(screen.getByRole('tab', { name: /Stage/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Sub-columns & checks/ })).toBeInTheDocument()
   })
   it('shows values without edit controls, no Board settings link, no Save, and never asks for stage card counts', async () => {
     const user = userEvent.setup()
     render(<ColumnSettingsDialog {...props({ readOnly: true, onOpenBoardRules: vi.fn(), requirementsSummary: 'Warn, every swimlane' })} />)
     expect(screen.getByRole('dialog', { name: 'Column details' })).toBeInTheDocument()
     expect(screen.getByText('View only. Only board admins can change this.')).toBeInTheDocument()
-    for (const tab of [/General/, /Limits & aging/, /Entering this column/, /Completion/, /Stage/]) {
+    for (const tab of [/General/, /Limits & aging/, /Entering this column/, /Completion/, /Sub-columns & checks/]) {
       await user.click(screen.getByRole('tab', { name: tab }))
       const panel = screen.getByRole('tabpanel')
       expect(within(panel).queryAllByRole('textbox')).toHaveLength(0)
@@ -362,7 +362,7 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     expect(screen.getByTestId('column-settings-requirements')).toHaveTextContent('Warn, every swimlane')
     expect(screen.queryByRole('button', { name: /Board settings/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-    await user.click(screen.getByRole('tab', { name: /Stage/ }))
+    await user.click(screen.getByRole('tab', { name: /Sub-columns & checks/ }))
     expect(screen.getByText('Doing, Done')).toBeInTheDocument()
     expect(getStageCardCounts).not.toHaveBeenCalled()
     expect(updateColumn).not.toHaveBeenCalled()
