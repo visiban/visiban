@@ -739,12 +739,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           </div>
           {tracks.length > 0 && (
             <>
-            <ul className="mt-2 space-y-1.5" aria-label="Tracks">
+            <ul className="mt-2 space-y-1.5" aria-label={currentColumn ? `Checks in ${currentColumn.name}` : "Checks in this column"}>
               {tracks.map((t) => (
                 <li key={t.id} className="flex justify-between rounded-md border border-line px-3 py-1.5 text-sm">
                   <span>{t.name}</span>
                   <span className="font-semibold">
-                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? "Open" : "Not applicable"}
+                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? (t.notSet ? "Not set" : "Open") : "Not applicable"}
                     {t.fromLane && <span className="font-normal text-fg-secondary"> for this swimlane</span>}
                   </span>
                 </li>

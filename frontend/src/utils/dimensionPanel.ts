@@ -30,6 +30,8 @@ export interface DimensionBlock {
   state: TrackState;
   /** Not applicable because the swimlane says so; the stored value is kept. */
   fromLane: boolean;
+  /** No value and no swimlane rule: drawn as "Not set", still counts as open (#2974). */
+  notSet?: boolean;
   /** The card's own stored value, `""` when none. */
   value: string;
   plan: CardDimensionPlan | null;
@@ -54,7 +56,7 @@ export function buildDimensionBlocks(
       const value = card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "";
       // The lane rule wins: a lane-N/A track never needs attention.
       const needsAttention = state === "open" && !!plan?.target_date && plan.target_date < today;
-      return { def, state, fromLane, value, plan, needsAttention };
+      return { def, state, fromLane, value, plan, needsAttention, ...(!value && !fromLane ? { notSet: true } : {}) };
     });
 }
 
@@ -129,14 +131,14 @@ export interface ReadinessFact {
 
 /** The key-fact table of #2617: every case, never a guessed count while loading or on error. */
 export function readinessFact(r: Readiness | null, status: "ready" | "loading" | "error" = "ready"): ReadinessFact {
-  if (status === "loading") return { text: "Readiness", label: "Readiness, loading. Jump to Dimensions", tone: "neutral" };
-  if (status === "error" || !r) return { text: "Readiness unavailable", label: "Readiness unavailable. Jump to Dimensions", tone: "neutral" };
-  if (r.total === 0) return { text: "Readiness: not applicable", label: "Readiness: not applicable. Jump to Dimensions", tone: "quiet" };
+  if (status === "loading") return { text: "Checks", label: "Checks, loading. Jump to Checks", tone: "neutral" };
+  if (status === "error" || !r) return { text: "Checks unavailable", label: "Checks unavailable. Jump to Checks", tone: "neutral" };
+  if (r.total === 0) return { text: "Checks: not applicable", label: "Checks: not applicable. Jump to Checks", tone: "quiet" };
   const line = readinessLine(r);
   const tone: ReadinessTone = r.attention > 0 ? "warning" : r.done === r.total ? "success" : "neutral";
   return {
-    text: `Readiness: ${line}`,
-    label: `Readiness: ${r.done} of ${r.total} dimensions done${r.attention > 0 ? `, ${attentionWords(r.attention)}` : ""}. Jump to Dimensions`,
+    text: `Checks: ${line}`,
+    label: `Checks: ${r.done} of ${r.total} done${r.attention > 0 ? `, ${attentionWords(r.attention)}` : ""}. Jump to Checks`,
     tone,
   };
 }

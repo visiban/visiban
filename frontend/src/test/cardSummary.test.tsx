@@ -1276,3 +1276,16 @@ describe('CardSummary stale Move pick (#3471)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('CardSummary checks (#2974)', () => {
+  const checkBoard = {
+    ...board,
+    columns: board.columns.map((c) => (c.id === 2 ? { ...c, tracks: [{ id: 1, field_id: 1, field_uid: 'f1', name: 'Legal', position: 0 }] } : c)),
+  } as unknown as BoardFull
+
+  it('names the list after the column and tells Not set from Open', () => {
+    setup({ board: checkBoard, card: { ...card, custom_field_values: [] } as Card })
+    const name = checkBoard.columns.find((c) => c.id === 2)!.name
+    expect(screen.getByRole('list', { name: `Checks in ${name}` })).toHaveTextContent('LegalNot set')
+  })
+})

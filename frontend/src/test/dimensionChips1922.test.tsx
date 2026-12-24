@@ -70,7 +70,7 @@ describe("DimensionChips (#1922)", () => {
     const icon = item.querySelector("svg");
     expect(icon).not.toBeNull();
     expect(icon?.getAttribute("aria-hidden")).toBe("true");
-    expect(item).toHaveAttribute("title", "Open dimensions past their target date: Security, Budget");
+    expect(item).toHaveAttribute("title", "Open checks past their target date: Security, Budget");
   });
   it("renders nothing with no pinned dimension and no attention", () => {
     const { container } = render(<DimensionChips dimensions={[]} attention={[]} />);
@@ -130,5 +130,30 @@ describe("pinned chips and the lane's not-applicable mark (#3092)", () => {
   it("shows the card's own value when no lane ids are given", () => {
     const states = pinnedDimensionStates(card({ 1: "Pending" }), defs);
     expect(states.map((s) => [s.state, s.fromLane])).toEqual([["open", false], ["open", false]]);
+  });
+});
+
+describe("Not set chip (#2974)", () => {
+  const check = { id: 1, name: "Legal", state: "open" as const, fromLane: false };
+
+  it("says not set in words and tooltip, keeps the name visible, and draws a dashed shape", () => {
+    render(<DimensionChips dimensions={[{ ...check, notSet: true }]} attention={[]} />);
+    const chip = screen.getByRole("listitem");
+    expect(screen.getByText("Legal: not set")).toHaveClass("sr-only");
+    expect(chip).toHaveAttribute("title", "Legal: not set. Set in the card's Custom fields.");
+    expect(chip).toHaveAttribute("data-dimension-state", "open");
+    expect(chip).toHaveClass("border-dashed");
+    expect(chip.querySelectorAll("svg circle")).toHaveLength(2);
+  });
+
+  it("draws an open check with a value as before", () => {
+    render(<DimensionChips dimensions={[check]} attention={[]} />);
+    expect(screen.getByRole("listitem")).not.toHaveClass("border-dashed");
+    expect(screen.getByRole("listitem").querySelectorAll("svg circle")).toHaveLength(1);
+  });
+
+  it("prints the words at phone width", () => {
+    render(<DimensionChips dimensions={[{ ...check, notSet: true }]} attention={[]} spelledOut />);
+    expect(screen.getAllByText("Legal: not set")).toHaveLength(2);
   });
 });

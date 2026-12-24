@@ -7,7 +7,7 @@ import { todayInTimezone, formatDateStr, isPlausibleDateInput, onPageHide } from
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
-import { trackStateLabel } from "../../utils/stages";
+import { checkStateLabel } from "../../utils/stages";
 import { trackToneClass } from "../../utils/dimensionChips";
 import { isStaleCard } from "../../utils/cardVersion";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -525,7 +525,7 @@ function DimensionBlockView({
   const bodyId = `${uid}-body`;
   const countId = `${uid}-count`;
   const counter = counterText(nextAction.length);
-  const stateText = block.fromLane && laneName ? `Not applicable in ${laneName}` : trackStateLabel(state).replace(/^./, (c) => c.toUpperCase());
+  const stateText = block.fromLane && laneName ? `Not applicable in ${laneName}` : checkStateLabel({ state, notSet: block.notSet }).replace(/^./, (c) => c.toUpperCase());
   const valueName = block.fromLane ? undefined : block.value;
 
   return (
@@ -549,12 +549,12 @@ function DimensionBlockView({
             <span className="break-words">{def.name}</span>
           </button>
         </h4>
-        <span data-testid={`dimension-chip-${def.id}`} className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(state)}`}>
-          <TrackIcon state={state} />
+        <span data-testid={`dimension-chip-${def.id}`} className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(state, block.notSet)}`}>
+          <TrackIcon state={state} notSet={block.notSet} />
           {stateText}
         </span>
         <span className="min-w-0 break-words text-sm text-fg-secondary">
-          {valueName ? valueName : "No value yet"}
+          {valueName ? valueName : "Not set"}
         </span>
         {canEdit && (
           <button
@@ -581,7 +581,7 @@ function DimensionBlockView({
         <div id={bodyId} className="mt-2 flex flex-col gap-3">
           {block.fromLane && (
             <p className="text-xs text-fg-secondary">
-              {`The ${laneName ?? "swimlane"} swimlane marks this track not applicable. This card's own value, ${block.value ? block.value : "Open"}, is kept and shows again if the card moves to another lane or the rule is removed.`}
+              {`The ${laneName ?? "swimlane"} swimlane marks this check not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
             </p>
           )}
 
@@ -810,9 +810,9 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   return (
     <section data-fact-section="dimensions" aria-labelledby="card-dimensions-heading" className="flex flex-col gap-2" data-testid="card-dimensions">
       <div>
-        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Dimensions</h3>
+        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Checks</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">Plans save when you leave a field. Last value change and Value history list value changes only.</p>
+        <p className="text-xs text-fg-muted">The same checks are on every card. Values save when you pick one; owner, date and next action save when you leave the field.</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
           {"Plan edits are in "}
@@ -822,11 +822,11 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
           .
         </p>
       </div>
-      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading dimensions</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading checks</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>Dimensions didn't load.</span>
+          <span>Checks didn't load.</span>
           <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}

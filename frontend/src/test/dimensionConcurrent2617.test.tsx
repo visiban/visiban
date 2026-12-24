@@ -374,7 +374,7 @@ describe("retry after a teammate's newer change", () => {
     screen.getByRole("button", { name: "Retry" }).focus();
     retry();
     await waitFor(() => expect(owner).toBeDisabled());
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Checks" }));
   });
 
   it("leaves focus where it is when Retry did not have it", async () => {
@@ -589,20 +589,20 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
 });
 
 describe("history read states", () => {
-  it("announces Loading dimensions on the first read only", async () => {
+  it("announces Loading checks on the first read only", async () => {
     const view = render(<CardDimensionsSection {...props} card={card(plan())} />);
-    expect(screen.getByText("Loading dimensions")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Loading dimensions")).toBeNull());
+    expect(screen.getByText("Loading checks")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Loading checks")).toBeNull());
     getActivities.mockReturnValue(new Promise(() => {}));
     view.rerender(<CardDimensionsSection {...props} card={card(plan({ updated_at: T1 }))} />);
     expect(screen.getByText("Last value change: loading")).toBeInTheDocument();
-    expect(screen.queryByText("Loading dimensions")).toBeNull();
+    expect(screen.queryByText("Loading checks")).toBeNull();
   });
 
   it("shows the error with its icon and re-reads when the browser comes back online", async () => {
     getActivities.mockRejectedValueOnce(new Error("offline"));
     render(<CardDimensionsSection {...props} card={card(plan())} />);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Dimensions didn't load."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Checks didn't load."));
     expect(screen.getByTestId("dimension-history-error-icon").querySelector('[data-status-icon="warning"]')).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -622,7 +622,7 @@ describe("History pointer", () => {
   it("says Plan edits are in History and links to it", () => {
     const onOpenHistory = vi.fn();
     render(<CardDimensionsSection {...props} onOpenHistory={onOpenHistory} card={card(plan())} />);
-    expect(screen.getByText("Plans save when you leave a field. Last value change and Value history list value changes only.")).toBeInTheDocument();
+    expect(screen.getByText("The same checks are on every card. Values save when you pick one; owner, date and next action save when you leave the field.")).toBeInTheDocument();
     expect(screen.getByText(/Plan edits are in/)).toHaveTextContent("Plan edits are in History.");
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(onOpenHistory).toHaveBeenCalled();
