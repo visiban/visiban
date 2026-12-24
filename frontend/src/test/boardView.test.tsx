@@ -334,7 +334,7 @@ const archivedPanelUnarchive = vi.hoisted(() => ({ current: undefined as ((card:
 vi.mock('../components/Board/ArchivedCardsPanel', async () => {
   const { useEffect } = await import('react')
   function ArchivedPanelMock({ subscribeCardEvents, onUnarchived }: { subscribeCardEvents?: (l: (e: { event: string }) => void) => () => void; onUnarchived?: (card: unknown) => void }) {
-    archivedPanelUnarchive.current = onUnarchived
+    useEffect(() => { archivedPanelUnarchive.current = onUnarchived }, [onUnarchived])
     useEffect(
       () => subscribeCardEvents?.((e) => { archivedPanelCalls.push(`panel:${e.event}`) }),
       [subscribeCardEvents],
