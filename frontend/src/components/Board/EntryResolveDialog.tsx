@@ -22,7 +22,10 @@ interface Props {
    * `warn`: the move went through (Warn column); "Save" only saves.
    */
   mode: "move" | "warn";
-  /** PATCHes the full `custom_field_values` array. Rejects on a refused save. */
+  /**
+   * PATCHes the given `custom_field_values` entries, only those changed in this
+   * dialog; fields not named are left alone. Rejects on a refused save.
+   */
   save: (values: { field_definition: number; value: string }[]) => Promise<unknown>;
   /** Sends the refused move again without force (useBoard.retryMoveCard). Unused in `warn`. */
   retry?: () => Promise<MoveOutcome>;
@@ -33,13 +36,18 @@ interface Props {
 
 /**
  * "Fill in and move" (#2571): one editor per unmet entry requirement. Saves
- * the values, then sends the move again. A failed save keeps the values and
+ * the changed values, then sends the move again. A failed save keeps the values and
  * says so inline; a second entry refusal shows "Still needed:" in place; a
  * refusal for another reason closes the dialog, and the host adds "Your values
  * were saved." to that refusal's toast.
  */
 export default function EntryResolveDialog({ open, card, columnName, unmet, definitions, sets, mode, save, retry, onClose, onSurfaced }: Props) {
   const [values, setValues] = useState(card.custom_field_values);
+  // What the card held when the dialog opened, then what was last saved: only
+  // entries that differ are sent, so an untouched field never overwrites a
+  // teammate's newer value.
+  const [baseline, setBaseline] = useState(card.custom_field_values);
+  const [saved, setSaved] = useState(false);
   const [remaining, setRemaining] = useState<EntryUnmetItem[]>(unmet);
   const [stillNeeded, setStillNeeded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,6 +57,8 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
   useEffect(() => {
     if (!open) return;
     setValues(card.custom_field_values);
+    setBaseline(card.custom_field_values);
+    setSaved(false);
     setRemaining(unmet);
     setStillNeeded(false);
     setError("");
@@ -64,16 +74,22 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     setBusy(true);
     setError("");
     try {
-      try {
-        await save(values);
-      } catch (err) {
-        setError(`Your values could not be saved: ${failureReason(err)}.`);
-        return;
+      const changed = values.filter((v) => v.value !== (baseline.find((b) => b.field_definition === v.field_definition)?.value ?? ""));
+      if (changed.length > 0) {
+        try {
+          await save(changed);
+        } catch (err) {
+          setError(`Your values could not be saved: ${failureReason(err)}.`);
+          return;
+        }
+        setBaseline(values);
+        setSaved(true);
       }
+      const anySaved = saved || changed.length > 0;
       if (mode === "warn" || !retry) { onClose(); return; }
       const outcome = await retry();
       if (outcome.ok) { onClose(); return; }
-      if (outcome.surfaced) { onSurfaced?.(); onClose(); return; }
+      if (outcome.surfaced) { if (anySaved) onSurfaced?.(); onClose(); return; }
       const again = entryRefusal(outcome.error);
       if (again) {
         setRemaining(again.unmet);
@@ -81,7 +97,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
         setError("");
         return;
       }
-      setError(`Your values were saved, but the card could not be moved: ${failureReason(outcome.error)}.`);
+      setError(`${anySaved ? "Your values were saved, but the" : "The"} card could not be moved: ${failureReason(outcome.error)}.`);
     } finally {
       setBusy(false);
     }

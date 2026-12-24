@@ -186,6 +186,17 @@ describe("the chip on the card face", () => {
     expect(dismiss).toHaveBeenCalledWith("check-save-7-1");
   });
 
+  it("a new pick dismisses the old failure toast before its own save answers", async () => {
+    await failPick(new Error("net"));
+    dismiss.mockClear();
+    const save = deferred<Card>();
+    updateCard.mockReturnValueOnce(save.promise);
+    fireEvent.click(chip("Legal: not set"));
+    fireEvent.click(screen.getByRole("option", { name: "Waived" }));
+    expect(dismiss).toHaveBeenCalledWith("check-save-7-1");
+    await act(async () => { save.resolve(makeCard({ 1: "Waived" })); });
+  });
+
   it("Retry sends nothing once someone else has changed the value", async () => {
     const { toast, rerender } = await failPick(new Error("net"));
     rerender(ui(makeCard({ 1: "Waived" }, { version: 2 })));
@@ -315,6 +326,17 @@ describe("the value picker in the card sheet", () => {
     await screen.findByText(/Couldn't change the value to Approved/);
     rerender(ui(makeCard({ 1: "Waived" })));
     expect(screen.queryByText(/Couldn't change the value/)).not.toBeInTheDocument();
+  });
+
+  it("shows no Retry line when the value changes while the failing save is in flight", async () => {
+    const save = deferred<void>();
+    onSaveValue.mockReturnValueOnce(save.promise);
+    const { rerender } = render(ui(makeCard()));
+    pickOption(picker(), "Approved");
+    rerender(ui(makeCard({ 1: "Waived" })));
+    await act(async () => { save.reject(new Error("net")); });
+    expect(screen.queryByText(/Couldn't change the value/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("a 403 disables the block and explains, without Retry", async () => {
