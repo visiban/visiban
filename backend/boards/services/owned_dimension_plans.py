@@ -77,8 +77,9 @@ def owned_open_checks(user):
     dimension's value, or None when it has none).
 
     Soonest target date first, no date last. Checks on a board that hides its
-    Dimensions card section are left out: that board shows them nowhere, so a
-    row here would open a card without the check on it.
+    Dimensions card section are left out: the opened card on that board has no
+    Dimensions section, so a row here would open a card without the check on it
+    (the Matrix layout still shows it).
     """
     # Imported here: views import services, so a module-level import is a cycle.
     from ..views._helpers import get_accessible_boards_queryset
