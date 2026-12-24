@@ -2,7 +2,7 @@ import type { CardParentVisible } from "../../types";
 
 /**
  * A visible parent as "Title · Board › Column" (#3498), shared by the card face,
- * the read-only summary and the editable summary. The symbols are decoration:
+ * the hover summary and the card summary. The symbols are decoration:
  * a screen reader hears "board", "column" and "archived" as words. Nothing
  * truncates, because the column (the part that changes) comes last and would be
  * the first thing cut. A missing name drops its segment, never an empty separator.
