@@ -232,13 +232,22 @@ _LONE_SURROGATE_RE = re.compile("[\ud800-\udfff]")
 
 
 def _cell(row, name):
-    """Return a stripped CSV cell, treating a missing cell as empty.
+    """Return a stripped, unescaped CSV cell, treating a missing cell as empty.
+
+    Every cell the importer reads comes through here, so the export's formula
+    escaping (#3420) is undone in one place. The escape is recognized only at
+    the start of the raw cell, which is the only place the export writes it: a
+    value such as ``" '-5"`` is exported unchanged and must keep its apostrophe.
+    An escaped cell is not left-stripped after unescaping, because the value
+    may itself start with a tab or CR, which must survive.
 
     ``csv.DictReader`` fills the trailing cells of a row shorter than the
     header with ``None`` (not an absent key), so ``row.get(name, "")`` returns
     ``None`` and ``.strip()`` raises (#1496).
     """
-    return (row.get(name) or "").strip()
+    raw = row.get(name) or ""
+    value = _unescape_csv_field(raw)
+    return value.strip() if value == raw else value.rstrip()
 
 
 def _imported_board_name(source_name, user, group):
@@ -1554,9 +1563,8 @@ def _csv_custom_columns(fieldnames):
 # accepted, so inference changes a field's type and never a value.
 _CSV_INFER_MIN_CELLS = 3
 # A plain decimal: no ``+``, no exponent, and no leading zero, so an identifier
-# like ``007`` or a ZIP code like ``02134`` stays text. ``-`` is allowed because
-# a number field's canonical negative value is exported unsanitized (#1449),
-# while a text field's ``-5`` is exported as ``5``.
+# like ``007`` or a ZIP code like ``02134`` stays text. ``-`` is allowed: a
+# negative value comes back whole from an export (#1449, #3420).
 _CSV_INFER_NUMBER_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?")
 _CSV_INFER_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -1630,8 +1638,8 @@ def _csv_cell_value(definition, cell, hook_name, where, warnings):
     A dropped (NUL-bearing, over-length or refused) value adds a warning naming
     *where*. A NUL byte is dropped because PostgreSQL text columns reject it,
     which would otherwise 500 the whole import (and roll it back).
-    Cells are stored exactly as exported (#1449): no un-escaping, since the
-    export's formula sanitizing is irreversible.
+    *cell* comes from ``_cell``, so the export's formula escaping is already
+    undone (#3420); nothing else is changed before normalizing.
     """
     if not cell:
         return None
@@ -1832,19 +1840,36 @@ def _relation_pairs(entries, card_count):
     return pairs
 
 
-def _sanitize_csv_field(value: str) -> str:
-    """Strip leading characters that spreadsheet applications interpret as formula prefixes.
+# CSV formula-injection escaping (#3420). A spreadsheet runs a cell that starts
+# with =, +, -, @, tab or CR as a formula, so the export prefixes such a value
+# with a single quote and the CSV importer removes it. Apostrophes already in
+# front of a trigger count as part of the pattern: without that, a typed "'=x"
+# would be exported as is and lose its apostrophe on import. The two patterns
+# differ only in ``*`` / ``+``, which makes the round trip exact.
+_CSV_NEEDS_ESCAPE_RE = re.compile(r"'*[=+\-@\t\r]")
+_CSV_IS_ESCAPED_RE = re.compile(r"'+[=+\-@\t\r]")
 
-    Spreadsheet programs (Excel, Google Sheets, LibreOffice Calc) execute any
-    cell value that starts with =, +, -, @, tab, or carriage-return as a
-    formula.  User-controlled strings in a CSV export (card titles, descriptions,
-    usernames, etc.) could exploit this to run arbitrary macros when the CSV is
-    opened.  Stripping those prefix characters neutralizes the injection vector
-    without distorting the actual content in any meaningful way.
+
+def _sanitize_csv_field(value: str) -> str:
+    """Neutralize a spreadsheet formula prefix without losing any character.
+
+    Applied to every user-controlled string cell of a CSV export. The result
+    never starts with a formula character; ``_unescape_csv_field`` returns the
+    original value. Non-strings pass through.
     """
-    if not isinstance(value, str):
-        return value
-    return value.lstrip("=+-@\t\r")
+    if isinstance(value, str) and _CSV_NEEDS_ESCAPE_RE.match(value):
+        return "'" + value
+    return value
+
+
+def _unescape_csv_field(value: str) -> str:
+    """Undo ``_sanitize_csv_field`` on an imported cell.
+
+    A CSV carries no version marker, so this also applies to hand-written files
+    and to exports of earlier releases: only a cell of apostrophes followed by a
+    formula character changes, and it loses one apostrophe.
+    """
+    return value[1:] if _CSV_IS_ESCAPED_RE.match(value) else value
 
 
 def _is_canonical_number(value):
@@ -1862,15 +1887,15 @@ def _csv_custom_field_cell(definition, value):
 
     A ``multi_select`` value is stored as a JSON array string (#1391); a
     spreadsheet reader wants the entries, not JSON, so they are joined with
-    ``"; "`` — the separator the Movement History column already uses. Each
-    entry is sanitized and so is the joined cell, so no entry can smuggle a
-    formula prefix to the start of the cell. Every other type is the stored
-    string, sanitized as before. The JSON export keeps the stored string
+    ``"; "`` — the separator the Movement History column already uses. The
+    joined cell is escaped once: only its start can be read as a formula, and
+    escaping entries too would leave apostrophes inside the imported text.
+    Every other type is the stored string, escaped the same way. The JSON export keeps the stored string
     unchanged: that format is read by tools, and its values are strings.
 
     ``number`` and ``checkbox`` values are written as stored when they have
     their canonical shape (#1449). A stored number like ``-5`` begins with a
-    formula character, and stripping it exported ``5`` — a different number.
+    formula character, and escaping it would make a spreadsheet read text.
     The normalizer only stores a finite ``Decimal`` string (never one starting
     with ``=``, ``@``, a tab or a CR) and a checkbox only ``true``/``false``, so
     neither can carry a formula; a value that is not of that shape (written
@@ -1882,9 +1907,7 @@ def _csv_custom_field_cell(definition, value):
     if definition.field_type == T.CHECKBOX and value in ("true", "false"):
         return value
     if definition.field_type == T.MULTI_SELECT:
-        value = "; ".join(
-            _sanitize_csv_field(entry) for entry in parse_multi_select(value)
-        )
+        value = "; ".join(parse_multi_select(value))
     return _sanitize_csv_field(value)
 
 
@@ -5059,10 +5082,13 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
         # Last, so the budget locks are held only from here to COMMIT and
         # every file write and row insert above runs without them (#3355).
         # The board was created in this transaction, so its stored rows are
-        # the incoming bytes and are not read back. A refusal rolls the
+        # the incoming bytes and are not read back. Charged per row, as every
+        # later budget sum counts them: ``stored_bytes`` counts a file shared
+        # by many cards once (#3464). A refusal rolls the
         # import back and ``_import_archive`` removes the written files.
         from ..services.storage_budget import storage_budget_refusal
-        refusal = storage_budget_refusal(board.pk, stored_bytes, board_is_new=True)
+        attached_bytes = sum(row.size for _, _, row in attachment_rows)
+        refusal = storage_budget_refusal(board.pk, attached_bytes, board_is_new=True)
         if refusal is not None:
             raise _archive.ArchiveRefusal(refusal.code, refusal.detail)
 
@@ -6950,23 +6976,24 @@ class BoardImportExportMixin:
             # Sorted in Python, not .order_by(): labels are prefetched, and Label has no
             # Meta.ordering, so the DB returns them in arbitrary order. A stable
             # order keeps exports diffable and the CSV shape tests deterministic.
-            label_names = ", ".join(s(n) for n in sorted(lb.name for lb in _prefetched(card, "labels")))
+            label_names = s(", ".join(sorted(lb.name for lb in _prefetched(card, "labels"))))
             last_moved = movements[-1].moved_at.isoformat() if movements else ""
+            # Names inside Movement History are written as they are (#3420): the
+            # cell always starts with a timestamp, so none can start a formula.
             history_parts = []
             for mv in movements:
                 # Snapshot fallback (#2052): a deleted column leaves the FK null.
-                from_col = s(mv.from_column.name if mv.from_column else mv.from_column_name)
-                to_col = s(mv.to_column.name if mv.to_column else mv.to_column_name)
-                moved_by = s(mv.moved_by.username) if mv.moved_by else ""
+                from_col = mv.from_column.name if mv.from_column else mv.from_column_name
+                to_col = mv.to_column.name if mv.to_column else mv.to_column_name
+                moved_by = mv.moved_by.username if mv.moved_by else ""
                 # An imported row (#1675) names its importer, then the source
                 # file's username, inside the same segment. The source name is
                 # free text from an import file, so the record and segment
                 # separators (and line breaks) are replaced in it: the record
                 # must keep its four pipe-delimited parts.
                 if mv.imported_from_username is not None:
-                    # Sanitize before the emptiness check: a name made only of
-                    # formula prefix characters ("==") sanitizes to "".
-                    source = s(" ".join(_CSV_HISTORY_SEPARATORS_RE.sub(" ", mv.imported_from_username).split()))
+                    # A name made only of separators collapses to "".
+                    source = " ".join(_CSV_HISTORY_SEPARATORS_RE.sub(" ", mv.imported_from_username).split())
                     moved_by += f" (imported, originally {source})" if source else " (imported)"
                 history_parts.append(
                     f"{mv.moved_at.isoformat()}|{from_col}|{to_col}|{moved_by}"

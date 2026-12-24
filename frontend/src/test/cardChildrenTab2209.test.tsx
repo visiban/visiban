@@ -323,6 +323,13 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     expect(face).toHaveTextContent(/High/)
   })
 
+  it("shows a child's label name in full, not cut at a character count (#2747)", () => {
+    const name = 'Customer escalation follow-up'
+    const first = row({ id: 11, title: 'Kickoff', column_id: 100, position: 1, labels: [{ id: 1, name, color: '#EF4444' }] })
+    renderTab(state({ data: read([first]) }))
+    expect(screen.getByText(name)).toHaveClass('break-words', 'min-w-0')
+  })
+
   describe('narrow sheet', () => {
     const RO = globalThis.ResizeObserver
     beforeEach(() => {

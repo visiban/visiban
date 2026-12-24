@@ -332,7 +332,10 @@ class AttentionCountsEndpointTests(_Boards, TestCase):
         self.assertEqual(one, queries_for(20))
         # Auth and the token scope, then: accessible ids, columns, the one aggregate.
         # A count, not a latency: the per-card cost is the nightly home_attention_counts scenario (#3187).
-        self.assertLessEqual(one, 6)
+        # PostgreSQL adds three settings statements around the aggregate inside a
+        # test's transaction (read jit, turn it off, put it back; #3335).
+        jit_statements = 3 if connection.vendor == "postgresql" else 0
+        self.assertLessEqual(one, 6 + jit_statements)
 
     def test_throttled_429(self):
         from boards.views.boards import BoardAttentionCountsThrottle

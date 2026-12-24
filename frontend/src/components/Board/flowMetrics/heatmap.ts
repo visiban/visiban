@@ -228,16 +228,16 @@ export function saveViewMode(boardId: number, mode: ViewMode) {
 }
 
 /**
- * One CSV field. Strings (swimlane and column names are member-controlled) have
- * leading spreadsheet formula characters stripped, then are quoted per RFC 4180
- * when they contain a comma, quote, CR or LF. The strip rule is kept consistent
- * with the backend's `_sanitize_csv_field` in boards/views/import_export.py:
- * `lstrip("=+-@\t\r")`. Numbers are written as-is (the backend also leaves
+ * One CSV field. Strings (swimlane and column names are member-controlled) that
+ * start with a spreadsheet formula character are prefixed with an apostrophe, so
+ * no character is lost (#3420), then are quoted per RFC 4180 when they contain a
+ * comma, quote, CR or LF. The rule is the backend's `_sanitize_csv_field` in
+ * boards/views/import_export.py. Numbers are written as-is (the backend also leaves
  * canonical numbers alone), so a negative value is not altered.
  */
 export function csvField(value: string | number): string {
   if (typeof value === "number") return String(value);
-  const clean = value.replace(/^[=+\-@\t\r]+/, "");
+  const clean = /^'*[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(clean) ? `"${clean.replace(/"/g, '""')}"` : clean;
 }
 

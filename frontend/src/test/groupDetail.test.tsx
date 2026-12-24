@@ -886,7 +886,7 @@ describe('GroupDetail', () => {
     await screen.findByText('Design')
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Remove Design from group' }))
-    expect(announced()).toBe('Remove Design from this group?')
+    await waitFor(() => expect(announced()).toBe('Remove Design from this group?'))
     expectNoLiveRegionAncestor(screen.getByRole('group', { name: 'Remove' }))
     await user.click(screen.getByRole('button', { name: 'Remove' }))
     // The prompt closed, so the trigger is back while the DELETE is pending.
@@ -2461,7 +2461,7 @@ describe('GroupDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove Alice Smith from group' }))
 
       expect(screen.getByText(/from this group\?/).textContent).toBe('Remove Alice Smith from this group? They lose access to its boards.')
-      expect(announced()).toBe('Remove Alice Smith from this group?')
+      await waitFor(() => expect(announced()).toBe('Remove Alice Smith from this group?'))
       expectNoLiveRegionAncestor(screen.getByRole('group', { name: 'Remove' }))
       expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()

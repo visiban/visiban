@@ -395,7 +395,7 @@ class ImportedHistoryCsvSeparatorTests(TestCase):
 
 
 class ImportedHistoryCsvFormulaPrefixTests(TestCase):
-    def test_name_of_only_formula_prefixes_exports_as_imported(self):
+    def test_name_of_formula_prefixes_is_kept_inside_the_record(self):
         user = User.objects.create_user(username="importer", password="x")
         board = Board.objects.create(name="B", owner=user)
         BoardMembership.objects.create(
@@ -419,4 +419,5 @@ class ImportedHistoryCsvFormulaPrefixTests(TestCase):
         body = client.get(f"/api/v1/boards/{board.id}/export/").getvalue().decode()
         [row] = list(csv.DictReader(io.StringIO(body)))
         [record] = row["Movement History"].split("; ")
-        self.assertEqual(record.split("|")[3], "importer (imported)")
+        self.assertEqual(record.split("|")[3], "importer (imported, originally ==)")
+        self.assertNotIn(row["Movement History"][:1], "=+-@\t\r")
