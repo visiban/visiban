@@ -583,7 +583,7 @@ The feature doc's ["Upgrade path to enterprise"](../features/mcp-server.md#upgra
     - An unset or invalid `min_role` means `admin` (fail closed, changed in 1.2).
     - The callable signature `(board, request) -> dict` is unchanged.
 - **`SWIMLANE_CUSTOM_FIELD_VALIDATORS` list:** a separate list from the card one, not a widening of it: a validator registered against the card signature may read card-only attributes, so feeding it a swimlane definition could raise. A validator that is generic across both levels registers in both lists.
-- **`custom_field_value_changed` signal:** sent from `boards/services/custom_fields.py`. Not sent by bulk import; see [Board import](#board-import-oss-vs-migration-wizard-enterprise).
+- **`custom_field_value_changed` signal:** sent from `boards/services/custom_fields.py`, once per changed value. Since 1.3 a dimension choice rename that updates its cards also sends it, once per card, archived cards included, all in one transaction. Not sent by bulk import; see [Board import](#board-import-oss-vs-migration-wizard-enterprise).
 - **`swimlane_custom_field_value_changed` signal:**
     - Sent from `boards/services/custom_fields.py`. Not sent by bulk import; see [Board import](#board-import-oss-vs-migration-wizard-enterprise).
     - Separate from the card signal for the same reason as the validator list above: reusing it would mean sending `card=None` to receivers that guarantee a card.

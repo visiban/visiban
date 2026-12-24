@@ -24,7 +24,7 @@ While **Dimension** is on, the field's type cannot be changed.
 You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/board-custom-fields.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
 - **Pins:** turning **Dimension** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
-- **Choices:** renaming one keeps its done/open setting but does not rewrite card values, so cards with the old name read as open. Removing one drops its setting.
+- **Choices:** a renamed choice keeps its done/open setting; see [Rename a choice](#rename-a-choice). Removing one drops its setting, and cards that hold it read as open.
 - **Tracks:** a stage's tracks are dimension fields bound to a column. A board admin can mark a dimension not applicable for a whole swimlane, which overrides card values for display and keeps them. Tracks count toward the 30-field limit.
 
 ### When a value last changed
@@ -35,12 +35,41 @@ Age in state uses when a card's value last really changed (`dimension_states` in
 - Values written by CSV import or the seed and demo commands record no time and read as unknown.
 - JSON export and import carry the time.
 
+## Rename a choice
+
+A card stores the name of its choice. When you rename a choice that cards use, the editor lists each rename with the number of cards that hold the old name, for example "Approved → Signed off: 12 cards and 3 archived cards".
+
+- **Update these cards to the new name** is on by default. **Save field** then updates the cards with the choice, so a done card stays done. Each card gets a history entry with the old and new name, and its [age in state](#when-a-value-last-changed) does not restart. Archived cards are updated too.
+- **Turn it off** and the cards keep the old name and read as open until someone changes their value.
+- **You can swap two names** in one save, and rename one choice while removing another.
+- **You cannot merge two choices.** If the new name is already a choice on the field, cards that hold the old name are not updated. Rename that choice too, or pick another name.
+
+Two things do not follow a rename:
+
+- **Color:** the renamed choice starts [automatic](custom-fields.md#choice-colors) again. A color belongs to the choice's name, as on every other field, and no card depends on it. The editor shows the reset color next to the new name, so you can set it again before you save.
+- **Filters** that pick the choice by its exact name, saved ones included, keep the old name until you pick the new one. The filters in use are kept in each person's browser, where the save cannot change them, and updating only the saved ones would leave the two different. Following a rename is tracked in [#3500](https://gitlab.com/visiban/visiban/-/issues/3500).
+    - **is any of** the old name no longer finds the updated cards.
+    - **is none of** the old name no longer hides them, so they show again.
+    - Filters on open, done or not applicable keep working.
+
+This applies to card dimensions. On other fields, [renaming a choice](custom-fields.md#renaming-or-removing-a-choice) never changes card values.
+
 ## Turn a dimension off
 
-!!! warning "Turning a dimension off deletes its plans"
-    Saving deletes every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field and writes no history entry. The editor asks you to confirm.
+Turning **Dimension** off hides every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field; it does not delete them. Turn it on again and each plan comes back as it was. The editor asks you to confirm.
 
-    Card values are kept. Deleting the field deletes its plans too.
+| | While Dimension is off | When you turn it on again |
+|---|---|---|
+| **Card values** | Kept and shown | Unchanged |
+| **Plans** | Kept, but not shown, editable or exported | Back, with the same owner, next action, target date and last edit |
+| **Open, done or not applicable, per choice** | Cleared | Every choice reads as **Open** until you set it again |
+
+- **Exports:** a JSON export made while **Dimension** is off leaves the hidden plans out. Turn it on before you export to include them.
+- **Owners:** a plan whose owner's account was deleted meanwhile comes back Unassigned.
+- **Past target dates:** an open dimension whose plan comes back past its target date counts as needing attention.
+
+!!! warning "Deleting the field deletes its plans"
+    Deleting the field deletes its values and plans for good, hidden ones included, and writes no card history. Plan edits made before then stay in each card's history.
 
 **Yes, but:** the switch stays on, and says why, while:
 
@@ -60,7 +89,7 @@ In the [Filter panel](filtering.md#filter-panel), a dimension filters by where i
 | **Stale** | Open or not set, unchanged for the [staleness threshold](notifications.md#staleness-threshold) or more |
 | **Pick exact states** | The field's choices |
 
-- **Resolution** follows the choice mapping: unmapped, removed or renamed values are **Open**, empty is **Not set**, and a lane marked not applicable makes every card **Not applicable**.
+- **Resolution** follows the choice mapping: unmapped or removed values, and values left on a choice's old name, are **Open**, empty is **Not set**, and a lane marked not applicable makes every card **Not applicable**.
 - **Stale** counts from [the last value change](#when-a-value-last-changed), or from column entry if cleared or unknown. A card with neither time is never stale.
 - **Combining:** resolutions and exact states are **or**-ed, then **Unassigned** and **Stale** narrow them. Different fields are **and**-ed.
 - **Chips:** one per part (`Security review: open, not set`, `Budget: unassigned`, `Legal: stale`); removing one keeps the others. The filter bar's control is read-only meanwhile: change it in the Filter panel, click it to open its editor, or remove its chip.
@@ -80,9 +109,9 @@ Each dimension on a card can have an owner (an assignable board member), a next 
 
 **Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/card-moves.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
 
-**History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) or deleting the field writes none.
+**History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) hides the plan and turning it on shows it again, with no entry; deleting the field writes none either.
 
-**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.
+**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. Plans hidden because **Dimension** is off are left out. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.
 
 CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in, with target dates shifted along with the board.
 

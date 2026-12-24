@@ -10,7 +10,7 @@ const DIMENSION_OFF_CONFIRM_ESCAPE_PRIORITY = 40.75;
 interface Props {
   checked: boolean;
   onChange: (next: boolean) => void;
-  /** The saved field is already a dimension, so turning it off deletes plans and needs a confirmation. */
+  /** The saved field is already a dimension, so turning it off hides its card plans and needs a confirmation. */
   saved: boolean;
   /** Why the saved dimension cannot be turned off, or null. */
   lockReason: string | null;
@@ -28,7 +28,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
   const locked = lockReason !== null && saved && checked;
   const showConfirm = confirming && checked && !locked;
 
-  const message = `Turn off dimension? Saving will delete every card's dimension plan (owner, next action, target date) for ${fieldName}, with no history entry. Card values are kept.`;
+  const message = `Turn off dimension? Every card's dimension plan (owner, next action, target date) for ${fieldName} is hidden, not deleted, and comes back if you turn dimension on again. Card values are kept. Each choice's open, done or not applicable setting is cleared.`;
   useConfirmAnnouncement(showConfirm ? message : null);
 
   // The prompt takes focus on Cancel; closing it hands focus back to the switch (#1367).
@@ -63,9 +63,9 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
           }}
         />
       </div>
-      {/* The deletion happens on Save, so it stays said until then (#2730). */}
+      {/* The change happens on Save, so it stays said until then (#2730). */}
       <p role="status" className="text-xs text-warning mt-1 empty:mt-0">
-        {saved && !checked ? "Saving deletes every card's dimension plan for this field." : ""}
+        {saved && !checked ? "Saving hides every card's dimension plan for this field. They come back if you turn it on again." : ""}
       </p>
       {locked && <p id={reasonId} className="text-xs text-fg-secondary mt-1">{lockReason}</p>}
       {showConfirm && (

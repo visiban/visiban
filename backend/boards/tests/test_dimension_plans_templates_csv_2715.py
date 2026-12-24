@@ -123,7 +123,7 @@ class CsvCarriesNoDimensionPlanTests(TestCase):
             CustomFieldValue.objects.get(card__board=board, field_definition=field).value,
             "Pending",
         )
-        self.assertFalse(CardDimensionPlan.objects.filter(card__board=board).exists())
+        self.assertFalse(CardDimensionPlan.all_objects.filter(card__board=board).exists())
 
     def test_plan_like_csv_columns_are_ignored_not_refused(self, *_):
         content = _csv(
@@ -136,7 +136,7 @@ class CsvCarriesNoDimensionPlanTests(TestCase):
             list(CustomFieldDefinition.objects.filter(board=board).values_list("name", flat=True)),
             ["Security"],
         )
-        self.assertFalse(CardDimensionPlan.objects.filter(card__board=board).exists())
+        self.assertFalse(CardDimensionPlan.all_objects.filter(card__board=board).exists())
 
 
 class TemplateCarriesNoDimensionPlanTests(TestCase):
@@ -161,4 +161,4 @@ class TemplateCarriesNoDimensionPlanTests(TestCase):
         self.assertEqual(field.name, "Security")
         self.assertTrue(field.is_dimension)
         self.assertFalse(Card.objects.filter(board=board).exists())
-        self.assertFalse(CardDimensionPlan.objects.filter(field_definition__board=board).exists())
+        self.assertFalse(CardDimensionPlan.all_objects.filter(field_definition__board=board).exists())

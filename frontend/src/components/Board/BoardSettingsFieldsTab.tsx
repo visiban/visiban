@@ -29,11 +29,13 @@ import { EMPTY_NUMBER_FORMAT, EMPTY_THRESHOLD_DRAFT, thresholdDraftFrom, thresho
 import ChoiceColorPicker from "./ChoiceColorPicker";
 import SortableChoiceList from "./SortableChoiceList";
 import DimensionSettings from "./DimensionSettings";
+import ChoiceRenameOffer from "./ChoiceRenameOffer";
 import SelectDropdown from "../Common/SelectDropdown";
 import { resolveChoiceColor } from "../../constants/choiceColors";
 import { typeLockedMessage } from "../../constants/customFields";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ownResolution } from "../../utils/choiceResolution";
+import { choiceRenames } from "../../utils/choiceRenames";
 
 interface Props {
   board: BoardFull;
@@ -101,7 +103,7 @@ function dimensionLockReason(board: BoardFull, field: { id: number; uid: string 
 
 /** The server's own words for a refused dimension or pin change, or null for any other failure. */
 function dimensionRefusal(data: Record<string, unknown> | undefined): string | null {
-  for (const key of ["is_dimension", "choice_resolutions", "show_on_card", "field_type"]) {
+  for (const key of ["is_dimension", "choices", "choice_resolutions", "choice_renames", "show_on_card", "field_type"]) {
     const raw = data?.[key];
     const text = Array.isArray(raw) ? raw[0] : raw;
     if (typeof text === "string" && (key !== "field_type" || text.includes("dimension"))) return text;
@@ -138,14 +140,20 @@ interface FormState {
   is_dimension: boolean;
   /** Parallel to `choices`: each row's resolution, `null` when it has none (reads as open). */
   choice_states: (DimensionResolution | null)[];
+  /** Parallel to `choices`: each row's saved name, `null` for a row added in this session (#3489). */
+  choice_origins: (string | null)[];
+  /** #3489: the definition this edit started from, so the save can tell what the user changed. Null for a new field. */
+  started_from: CustomFieldDefinition | null;
+  /** Save also moves cards from a renamed choice's old name to its new one (#3489). */
+  update_cards: boolean;
 }
 
 function emptyForm(): FormState {
-  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, show_on_card: false, pin_chosen: false, is_dimension: false, choice_states: [] };
+  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, show_on_card: false, pin_chosen: false, is_dimension: false, choice_states: [], choice_origins: [], update_cards: true, started_from: null };
 }
 
 function formFromDefinition(d: CustomFieldDefinition): FormState {
-  return { name: d.name, field_type: d.field_type, choices: [...d.choices], help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), show_on_card: d.show_on_card, pin_chosen: false, is_dimension: isDimensionField(d), choice_states: d.choices.map((c) => ownResolution(d.choice_resolutions, c) ?? null) };
+  return { name: d.name, field_type: d.field_type, choices: [...d.choices], help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), show_on_card: d.show_on_card, pin_chosen: false, is_dimension: isDimensionField(d), choice_states: d.choices.map((c) => ownResolution(d.choice_resolutions, c) ?? null), choice_origins: [...d.choices], update_cards: true, started_from: d };
 }
 
 const TYPE_LOCKED_MESSAGE = typeLockedMessage("cards");
@@ -165,6 +173,11 @@ function resolutionsPayload(choices: string[], states: (DimensionResolution | nu
     if (state != null && name !== "") entries.push([name, state]);
   });
   return Object.fromEntries(entries);
+}
+
+function sameEntries(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
 }
 
 /**
@@ -397,7 +410,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     }
   };
 
-  const addChoice = () => setForm((f) => ({ ...f, choices: [...f.choices, ""], choice_states: [...f.choice_states, null] }));
+  const addChoice = () => setForm((f) => ({ ...f, choices: [...f.choices, ""], choice_states: [...f.choice_states, null], choice_origins: [...f.choice_origins, null] }));
   // #1391: the color is keyed by the choice text, so removing or renaming a
   // choice drops its color from the draft ("Renaming a choice resets its color").
   const removeChoice = (i: number) => setForm((f) => ({
@@ -405,6 +418,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     choices: f.choices.filter((_, idx) => idx !== i),
     // The row's resolution goes with it, so it is not carried onto the save payload.
     choice_states: f.choice_states.filter((_, idx) => idx !== i),
+    choice_origins: f.choice_origins.filter((_, idx) => idx !== i),
     choice_colors: withoutChoiceColor(f.choice_colors, f.choices[i]),
   }));
   const updateChoice = (i: number, value: string) =>
@@ -414,7 +428,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       choice_colors: f.choices[i] === value ? f.choice_colors : withoutChoiceColor(f.choice_colors, f.choices[i]),
     }));
   const moveChoice = (from: number, to: number) =>
-    setForm((f) => ({ ...f, choices: arrayMove(f.choices, from, to), choice_states: arrayMove(f.choice_states, from, to) }));
+    setForm((f) => ({ ...f, choices: arrayMove(f.choices, from, to), choice_states: arrayMove(f.choice_states, from, to), choice_origins: arrayMove(f.choice_origins, from, to) }));
 
   /**
    * Move whatever is in the "Paste a list" box into the choices and close it,
@@ -426,7 +440,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   const takePastedChoices = (): string[] => {
     if (!pasteListOpen || !pasteListText.trim()) return form.choices;
     const added = pastedChoicesToAdd(pasteListText, form.choices);
-    setForm((f) => ({ ...f, choices: [...f.choices, ...added], choice_states: [...f.choice_states, ...added.map(() => null)] }));
+    setForm((f) => ({ ...f, choices: [...f.choices, ...added], choice_states: [...f.choice_states, ...added.map(() => null)], choice_origins: [...f.choice_origins, ...added.map(() => null)] }));
     setPasteListText("");
     setPasteListOpen(false);
     return [...form.choices, ...added];
@@ -517,18 +531,33 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         const pinBody = needsSwap
           ? current?.show_on_card ? { show_on_card: false } : {}
           : pinChanged ? { show_on_card: effectivePin } : {};
+        // #3489: sent even when no card held the old name at the count, since one may have taken it since.
+        const { renames } = choiceRenames(current?.choices ?? [], choices, form.choice_origins);
+        const renamesBody = isDimension && form.update_cards && renames.length > 0
+          ? { choice_renames: Object.fromEntries(renames.map((r) => [r.from, r.to])) }
+          : {};
+        // #3489: the choice list and its two maps are sent only when this edit changed them. Another tab or admin may
+        // have renamed a choice since the editor opened, and sending the old list back would undo that.
+        const start = form.started_from?.field_type === form.field_type ? form.started_from : null;
+        const sameChoices = start !== null && start.choices.length === cleanedChoices.length
+          && start.choices.every((c, i) => c === cleanedChoices[i]);
+        const choiceColors = choiceColorsPayload(choices, form.choice_colors);
+        const sameColors = start !== null && sameEntries(choiceColors, choiceColorsPayload(start.choices, start.choice_colors ?? {}));
+        // Always sent with a rename: without it the server moves the stored settings to the new names itself.
+        const sameResolutions = start !== null && !renamesBody.choice_renames
+          && sameEntries(dimensionBody.choice_resolutions ?? {}, start.choice_resolutions ?? {});
         const updated = await updateCustomFieldDefinition(board.id, editingId, {
           name,
           field_type: form.field_type,
-          choices: hasChoices(form.field_type) ? cleanedChoices : undefined,
-          choice_colors: hasChoices(form.field_type) ? choiceColorsPayload(choices, form.choice_colors) : undefined,
+          choices: hasChoices(form.field_type) && !sameChoices ? cleanedChoices : undefined,
+          choice_colors: hasChoices(form.field_type) && !sameColors ? choiceColors : undefined,
           help_text: form.help_text.trim() || undefined,
           ...numberFormat,
           ...thresholds,
           // Sent only when it changed, so a rename never overwrites another admin's toggle.
           ...(poolChanged ? { is_dimension: isDimension } : {}),
-          // Sent for a dimension so a rename keeps its resolution; omitted, the server keeps the old map by the old name.
-          ...dimensionBody,
+          ...(sameResolutions ? {} : dimensionBody),
+          ...renamesBody,
           ...pinBody,
         });
         commit(fields.map((f) => (f.id === editingId ? updated : f)));
@@ -687,6 +716,15 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
                     {...dimensionProps}
                     typeLocked={fieldHasValues(def)}
                     isNew={false}
+                    renameOffer={isDimensionDraft && (
+                      <ChoiceRenameOffer
+                        boardId={board.id}
+                        fieldId={def.id}
+                        {...choiceRenames(def.choices, form.choices, form.choice_origins)}
+                        checked={form.update_cards}
+                        onChange={(next) => setForm((f) => ({ ...f, update_cards: next }))}
+                      />
+                    )}
                     formError={formError}
                     saving={saving}
                     onSave={() => void handleSave()}
@@ -757,7 +795,12 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           <p className="text-fg-tertiary text-sm mb-1">
             <span className="text-fg font-medium">{deleteTarget.name}</span> will be permanently deleted.
           </p>
-          <p className="text-danger text-sm mb-1">This removes the field and any values stored on cards for it.</p>
+          <p className="text-danger text-sm mb-1">
+            {/* Any dropdown can hold plans hidden since its Dimension switch was turned off (#3488). */}
+            {deleteTarget.field_type === "dropdown"
+              ? "This removes the field and any values and dimension plans stored on cards for it."
+              : "This removes the field and any values stored on cards for it."}
+          </p>
           <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
           <div className="mb-5">
             <label htmlFor="delete-field-confirm-input" className="block text-xs text-fg-muted mb-1">
@@ -958,6 +1001,8 @@ interface FieldEditPanelProps {
   /** The field has values, so every other type is disabled (#2202). */
   typeLocked: boolean;
   isNew: boolean;
+  /** #3489: the offer to update cards that hold a renamed choice; saved dimensions only. */
+  renameOffer?: ReactNode;
   formError: string | null;
   saving: boolean;
   onSave: () => void;
@@ -971,7 +1016,7 @@ function FieldEditPanel({
   addChoice, removeChoice, updateChoice, moveChoice,
   pasteListOpen, setPasteListOpen, pasteListText, setPasteListText, applyPastedChoices,
   pinnedCount, typeLocked, isNew, formError, saving, onSave, onCancel, onDelete,
-  savedDimension, onDimensionChange, dimensionLock, pinChecked, pinLocked, pinNotice,
+  savedDimension, onDimensionChange, dimensionLock, pinChecked, pinLocked, pinNotice, renameOffer,
 }: FieldEditPanelProps) {
   const isDimension = form.field_type === "dropdown" && form.is_dimension;
   // Only a dropdown can be a dimension, so the other types wait until it is off.
@@ -1136,9 +1181,7 @@ function FieldEditPanel({
           {form.choices.some((c) => resolveChoiceColor(draftChoiceColor(form.choice_colors, c)) !== null) && (
             <p className="text-xs text-fg-muted mb-1.5">Renaming a choice resets its color.</p>
           )}
-          {isDimension && !isNew && (
-            <p className="text-xs text-fg-muted mb-1.5">A renamed choice keeps its setting, but cards that already hold the old name read as open until their value is updated. Removing a choice drops its setting.</p>
-          )}
+          {renameOffer}
           <div className="flex items-center gap-3">
             <button onClick={addChoice} className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">+ Add choice</button>
             <button onClick={() => { if (pasteListOpen) { applyPastedChoices(); setPasteListOpen(false); setPasteListText(""); } else { setPasteListOpen(true); } }} className="text-xs text-info underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Paste a list</button>

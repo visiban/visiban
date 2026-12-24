@@ -139,7 +139,8 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(save());
     await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
     expect(body().choices).toEqual(["Approved", "Pending", "Waived"]);
-    expect(body().choice_resolutions).toEqual({ Approved: "satisfied", Waived: "not_applicable" });
+    // #3489: the map is keyed by name and did not change, so it is left out and the server keeps it.
+    expect(body()).not.toHaveProperty("choice_resolutions");
   });
 
   it("an unsaved dimension turns off again without a confirmation", async () => {
@@ -154,11 +155,11 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(body()).not.toHaveProperty("choice_resolutions");
   });
 
-  it("turning off a saved dimension confirms first, names what is deleted, and Cancel keeps it", async () => {
+  it("turning off a saved dimension confirms first, names what is hidden, and Cancel keeps it", async () => {
     const user = await edit(board([dimension()]));
     await user.click(toggle());
     const confirm = screen.getByRole("group", { name: "Turn off dimension" });
-    expect(confirm).toHaveTextContent("delete every card's dimension plan (owner, next action, target date) for Security, with no history entry. Card values are kept.");
+    expect(confirm).toHaveTextContent("Every card's dimension plan (owner, next action, target date) for Security is hidden, not deleted, and comes back if you turn dimension on again. Card values are kept. Each choice's open, done or not applicable setting is cleared.");
     expect(confirm).not.toHaveTextContent("Entry requirements");
     await waitFor(() => expect(announced()).toContain("Turn off dimension?"));
     expectNoLiveRegionAncestor(screen.getByText(/Turn off dimension\?/));
@@ -186,7 +187,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
     expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(toggle()).toHaveFocus();
-    expect(screen.getByText("Saving deletes every card's dimension plan for this field.")).toBeInTheDocument();
+    expect(screen.getByText("Saving hides every card's dimension plan for this field. They come back if you turn it on again.")).toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
     expect(body()).toMatchObject({ is_dimension: false });

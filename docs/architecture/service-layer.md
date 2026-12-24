@@ -80,6 +80,8 @@ For one state transition, a service function owns:
     Related orders:
 
     - Turning the switch off locks the board row and then the same definition row.
+    - Turning it on locks the board row, then every card with a hidden plan for the field (`services.custom_fields.lock_field_cards`, one pk-ordered statement, `FOR NO KEY UPDATE`), then the definition row (#3488). Cards after the definition could deadlock with a dimension plan write.
+    - A save with `choice_renames` takes the same order; the cards are those holding an old choice name (#3489).
     - The entry requirement save locks its fields in pk order too (board -> column -> fields).
     - A dimension plan write locks card -> field.
 
@@ -433,6 +435,7 @@ WIP and weight limits and `allow_card_creation` *are* applied since 1.2: `CardAd
 - Validation and per-type casting stay at the serializer boundary (`CustomFieldValuesField`).
 - The **diff** (which submitted values actually changed) and the `custom_field_value_changed` signal fan-out live in the service. That keeps a client echoing back the representation it was given from firing an enterprise audit-log entry for a change nobody made.
 - It is called from `CardSerializer.create`/`update`, inside `update_card`'s and `create_card`'s transaction, so the values roll back with the card and the deferred `card.updated` broadcast already reflects them.
+- `rename_choice_values` (#3489) is the one other writer of existing card values. The definition update view calls it to move cards from a dimension's old choice name to its new one. It writes the same history row and signal as an edit, and leaves `value_changed_at` alone.
 
 ## Adding to this layer
 

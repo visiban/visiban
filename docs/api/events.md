@@ -320,6 +320,16 @@ Two consequences worth knowing:
       deleting a single card that blocks them): re-read the board. See
       [Deleting a container deletes its cards](websockets.md#deleting-a-container-deletes-its-cards).
 
+- **A choice rename is one definition event plus its cards (since 1.3).** A `PATCH`
+  or `PUT` with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice)
+  records `custom_field.updated`, then a `card.updated` row per updated card, or one
+  `card.bulk_updated` row above 100 cards. Archived cards are updated without a row.
+- **Returning dimension plans are one row (since 1.3).** Turning `is_dimension` on for a
+  field whose cards kept plans records `custom_field.updated`, then one
+  `card.bulk_updated` row, whatever the number of cards (none if they are all archived).
+  A save that also renames choices records that one row for the renamed cards too,
+  instead of the rows above.
+
 ### Fields that depend on who is reading
 
 - `is_moderator` is stripped from `member.added` and `member.updated` payloads

@@ -124,6 +124,8 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     # #2772: feature suites for code that landed after the list was written
     # (dimension plans #1922, their history #2703, position collisions #2562/#2563).
     "test_dimension_plans_1922.py",
+    "test_dimension_plans_hidden_3488.py",
+    "test_choice_renames_3489.py",
     "test_dimension_plan_history_2703.py",
     "test_position_collisions_2562_2563.py",
     # #3276: the 1.3 block-category (#3020) and blocked-peer fan-out (#2234)

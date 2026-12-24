@@ -17,7 +17,10 @@ from .models import Board, CardMovement, Card, Column, Notification, Swimlane
 #
 # Sent from ``boards.services.custom_fields.apply_custom_field_values`` inside
 # the card-mutation transaction, once per value that actually changed — a
-# submitted value identical to the stored one sends nothing. Receivers run
+# submitted value identical to the stored one sends nothing. Since #3489 also
+# from ``rename_choice_values``, once per card, when an admin renames a
+# dimension's choice and has its cards updated: that can be many sends in one
+# transaction, so a receiver should not do slow work per call. Receivers run
 # inside that transaction, so a receiver that raises rolls the card update back;
 # a receiver that must not be able to do that should defer its own work with
 # ``transaction.on_commit``.

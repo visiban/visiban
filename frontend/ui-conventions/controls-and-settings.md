@@ -65,10 +65,11 @@ When a feature has both a self-service control (Settings) and an admin-initiated
 ## Dimension controls in the card-field editor (#2730)
 
 - **A dimension's list row shows a "Dimension" badge in the type cell in place of "Dropdown"**, so the row gets no wider on a phone.
-- **A switch whose "off" deletes data confirms in place before the draft changes** (`DimensionSettings`): `InlineConfirm` under the switch, message announced, Escape cancels it (40.75), focus returns to the switch either way. The deletion itself happens on Save, and the message says so. An unsaved "on" turns off with no prompt.
+- **A switch whose "off" hides or deletes card data confirms in place before the draft changes** (`DimensionSettings`): `InlineConfirm` under the switch, message announced, Escape cancels it (40.75), focus returns to the switch either way. The change itself happens on Save, and a status line under the switch says so until then. The message says whether the data is kept and what brings it back (#3488). An unsaved "on" turns off with no prompt.
 - **A switch the server would refuse to turn off is `ariaDisabled`, with the reason as visible text in its `aria-describedby`**, naming the stages and the way out. Never let the save fail to say it.
 - **A per-choice setting is a `size="xs"` `SelectDropdown` on the choice row**, named "Resolution for {choice}", and its value travels with the row through rename, reorder and remove.
 - **A setting that blocks another control says why under that control** (the type buttons are disabled while Dimension is on).
+- **A rename that would strand card data offers to carry it, in place and before Save** (`ChoiceRenameOffer`, #3489): one line per rename with the card count from the server, archived cards named separately, and one checkbox, on by default, because declining is what changes what cards show. Unchecked, the consequence shows in `text-warning`. Only the count line is a live region, so typing a name is not read out key by key. A failed count keeps the checkbox and adds **Retry**. No affected cards, no offer.
 - **A save that will drop another setting says so before Save** (a pin whose new pool is full): a persistent `role="status"` line in `text-warning`. Derive the dropped state from the user's request and the current pool at render and save time, never freeze it at toggle time. A confirmed destructive draft change keeps a warning line until Save.
 
 ## Entry requirements (#1923)

@@ -146,7 +146,7 @@ Card
  ├── weight (int, default 1 — used for column weight budget enforcement)
  ├── position (int — sort order within the cell)
  ├── created_by (→ User, nullable — set to null if the creator account is deleted)
- ├── version (int, default 1 — optimistic concurrency control; incremented by a field update (`update_card`), a block or unblock (`block_card` / `unblock_card`, since 1.3), a dimension plan change (`set_dimension_plan`, since 1.3), a move (`move_card`) or any Django admin change save (`CardAdmin.save_model`, since 1.3, including one that only archives or restores) only — the API's archive/unarchive, comments, attachments, checklists and relations leave it unchanged, and it never decreases; clients send the version they have; 409 returned if the card has been modified in the meantime)
+ ├── version (int, default 1 — optimistic concurrency control; incremented by a field update (`update_card`), a block or unblock (`block_card` / `unblock_card`, since 1.3), a dimension plan change (`set_dimension_plan`, since 1.3), a move (`move_card`), the return of a hidden dimension plan when a field's Dimension switch is turned on again (since 1.3), a choice rename that carries the card's value to the new name (`choice_renames`, since 1.3) or any Django admin change save (`CardAdmin.save_model`, since 1.3, including one that only archives or restores) only — the API's archive/unarchive, comments, attachments, checklists and relations leave it unchanged, and it never decreases; clients send the version they have; 409 returned if the card has been modified in the meantime)
  ├── assignee → User (nullable)
  ├── assigned_by → User (nullable, SET_NULL — who set the current assignee; read-only; 1.3+, #1923)
  ├── labels → Label (M2M)
@@ -577,7 +577,7 @@ Tables not drawn in [Core entities](#core-entities):
 | Model | App | What a row holds |
 |---|---|---|
 | `CustomFieldSet` | `boards` | A named, ordered group of a board's card custom fields, for display only; each field definition is in at most one set |
-| `CardDimensionPlan` | `boards` | A card's owner, next action and target date for one dimension field |
+| `CardDimensionPlan` | `boards` | A card's owner, next action and target date for one dimension field. Kept but hidden while the field is not a dimension: the default manager filters those rows out, `all_objects` includes them |
 | `ComputedValueDefinition` | `boards` | A per-board aggregate (sum, average, minimum, maximum or count) over a card number field |
 | `CardReference` | `boards` | A link on a card: a URL with a title and optional description |
 | `SwimlaneTeamMember` | `boards` | One person on a swimlane's default team |

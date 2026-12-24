@@ -16,7 +16,8 @@ Role boundary, which differs per action and is the whole point of the split:
 """
 
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Count, F, Max, Q
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers as drf_serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -33,27 +34,33 @@ from visiban.permissions import (
 from visiban.request_shape import is_json_id, require_json_object
 
 from ..services.card_links import announce_child_board_shown_changed
+from ..services.cards import _fire_hooks, record_cards_updated_or_reload
+from ..services.custom_fields import lock_field_cards, rename_choice_values
 from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
 from ..services import computed_values
 from ..models import (
     ComputedValueDefinition,
-    Board, BoardMembership, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition, StageTrack,
+    Board, BoardMembership, Card, Column, ColumnEntryRequirement, CustomFieldDefinition,
+    CustomFieldValue, StageTrack,
     Swimlane, SwimlaneTrackException,
 )
 from ..permissions import SITE_ADMIN
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
+    ChoiceUsageListSerializer,
     CustomFieldDefinitionSerializer,
     annotate_has_values,
     assert_definition_caps,
     assert_dimension_can_turn_off,
+    clean_choice_renames,
 )
 from ._helpers import (
     get_board_for_user,
     lock_board_and_row_or_404,
     lock_board_row_or_404,
+    render_card_payloads,
     serialize_boards_for_broadcast,
 )
 
@@ -185,6 +192,27 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         board = self._require_admin()
         with transaction.atomic():
+            cards, turning_on = [], False
+            renames = serializer.choice_renames
+            if serializer.validated_data.get("is_dimension") or renames:
+                # Turning Dimension on brings back the plans kept from before
+                # (#3488), and a choice rename rewrites the values of the cards
+                # holding the old name (#3489), so those cards are locked for
+                # the writes below: board -> cards -> definition. The flag is
+                # read under the board lock, which every writer of it takes; a
+                # field that is not a dimension takes no new plan, and a card
+                # value write takes the board row first. So neither the answer
+                # nor the set of cards can change before the save.
+                lock_board_row_or_404(board, no_key=True)
+                turning_on = bool(serializer.validated_data.get("is_dimension")) and (
+                    CustomFieldDefinition.objects.filter(
+                        pk=serializer.instance.pk, is_dimension=False,
+                    ).exists()
+                )
+                cards = lock_field_cards(
+                    board_id=board.pk, field_id=serializer.instance.pk,
+                    planned=turning_on, holding=renames,
+                )
             # Board row, then the definition row (#1602): a PATCH queued behind
             # a DELETE of the same definition UPDATEd 0 rows and fell back to
             # an INSERT under the same pk, resurrecting it. Now it answers 404.
@@ -193,6 +221,18 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             # instance predates the lock (a rename queued behind a reorder
             # must keep the new position).
             serializer.instance.refresh_from_db()
+            self._keep_stored_choices(serializer)
+            if renames:
+                # Again under the locks: the map was checked against choices
+                # another admin may have changed since.
+                renames = clean_choice_renames(
+                    renames,
+                    stored_choices=serializer.instance.choices_json,
+                    new_choices=serializer.validated_data["choices_json"],
+                    is_dimension=serializer.validated_data.get(
+                        "is_dimension", serializer.instance.is_dimension
+                    ),
+                )
             assert_definition_caps(
                 board,
                 instance=serializer.instance,
@@ -213,15 +253,24 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 # so a track or requirement saved after validation is seen here.
                 assert_dimension_can_turn_off(serializer.instance)
             definition = serializer.save()
-            if was_dimension and not definition.is_dimension:
-                # A plan belongs to a dimension (#1922): "one entry per planned
-                # dimension" is the documented shape of ``dimension_plans``,
-                # and ``set_dimension_plan`` refuses to write one for a field
-                # that is not a dimension. Dropping the rows here, under the
-                # same lock as the flip, keeps the two paths consistent and
-                # stops a stale plan from reappearing if the flag is turned
-                # back on. The cascade on field delete covers the other exit.
-                CardDimensionPlan.objects.filter(field_definition=definition).delete()
+            renamed = rename_choice_values(
+                definition=definition, renames=renames, cards=cards, actor=self.request.user,
+            ) if renames else []
+            renamed_ids = {card.pk for card in renamed}
+            planned_only = [card.pk for card in cards if card.pk not in renamed_ids]
+            if planned_only:
+                # A card loaded while the plan was hidden shows an empty one,
+                # and a plan PUT is a full replace, so an open card sheet could
+                # overwrite the plan that just came back. Clients keep their
+                # copy of a card whose version is unchanged. ``updated_at`` is
+                # left alone: nobody edited these cards. A card the rename
+                # changed already has its new version.
+                Card.objects.filter(pk__in=planned_only).update(
+                    version=F("version") + 1,
+                )
+            # Turning Dimension off leaves the field's card plans in place
+            # (#3488): CardDimensionPlan's default manager hides them until the
+            # field is a dimension again. Deleting the field removes them.
             orphan_lane_ids = []
             if was_dimension and not definition.is_dimension:
                 # No track is left (asserted above), so any lane exception
@@ -239,6 +288,22 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 board_id, _broadcast.EVT_CUSTOM_FIELD_UPDATED, payload,
                 actor_id=self.request.user.id,
             )
+            # No frame and no hook for archived cards, which no open board shows.
+            live_renamed = [card.pk for card in renamed if card.archived_at is None]
+            if turning_on:
+                if any(card.archived_at is None for card in cards):
+                    # One reload frame whatever the number of cards. It covers
+                    # the cards a rename in the same save changed.
+                    _broadcast.record_board_event(
+                        board_id, _broadcast.EVT_CARD_BULK_UPDATED,
+                        {"card_ids": [], "reload": True}, actor_id=self.request.user.id,
+                    )
+            else:
+                record_cards_updated_or_reload(
+                    board, live_renamed, self.request.user.id, render_card_payloads,
+                )
+            for card_id in live_renamed:
+                _fire_hooks("card.updated", card_id, board_id, self.request.user.id)
             record_lane_updates(board_id, orphan_lane_ids, self.request.user.id)
             # #3244: a field an entry requirement names shows by name in each
             # parent board's Children Move dialog ("Needs Design link"), so a
@@ -248,6 +313,33 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 field_definition=definition,
             ).exists():
                 announce_child_board_shown_changed(board, actor_id=self.request.user.id)
+
+    @staticmethod
+    def _keep_stored_choices(serializer):
+        """Do not write back a choice list the request never sent (#3489).
+
+        ``validate()`` fills ``choices_json`` and the two maps keyed by it from
+        the row as it was before the locks. A pin toggle queued behind a choice
+        rename would put the old names back, and the cards just moved to the new
+        name would read as open. A body may repeat the type or ``is_dimension``
+        the row already has (the field editor always sends the type). Skipped
+        when ``choices`` was sent or the type really changes: those decide the
+        lists. When only ``is_dimension`` changes, the stored choices and colors
+        still stand, but the computed resolutions are written, because the flag's
+        rules decide that map (turning it off clears it). Call with ``serializer.instance`` reloaded under the locks.
+        """
+        sent, stored = serializer.initial_data, serializer.instance
+        data = serializer.validated_data
+        if "choices" in sent or data.get("field_type", stored.field_type) != stored.field_type:
+            return
+        flag_changes = data.get("is_dimension", stored.is_dimension) != stored.is_dimension
+        for name, source in (
+            ("choices", "choices_json"),
+            ("choice_colors", "choice_colors"),
+            ("choice_resolutions", "choice_resolutions"),
+        ):
+            if name not in sent and not (flag_changes and source == "choice_resolutions"):
+                data.pop(source, None)
 
     def perform_destroy(self, instance):
         board = self._require_admin()
@@ -387,6 +479,39 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                     broadcast_group_event(gid, _broadcast.EVT_BOARD_UPDATED, pl, actor_id=aid)
 
         transaction.on_commit(_send)
+
+    @extend_schema(
+        summary="Count the cards holding each choice",
+        description=(
+            "Admin only, dropdown fields only. One entry per current choice, in "
+            "choice order, zeros included. The field editor shows it before a "
+            "rename that would update those cards."
+        ),
+        responses=ChoiceUsageListSerializer,
+    )
+    @action(detail=True, methods=["get"], url_path="choice-usage", pagination_class=None)
+    def choice_usage(self, request, board_pk=None, pk=None):
+        """Live and archived card counts per choice of a dropdown field (admin only, #3489)."""
+        board = self._require_admin()
+        definition = get_object_or_404(
+            CustomFieldDefinition, pk=pk, board=board,
+            field_type=CustomFieldDefinition.FieldType.DROPDOWN,
+        )
+        counts = {
+            row["value"]: row
+            for row in CustomFieldValue.objects.filter(
+                field_definition=definition, value__in=definition.choices_json,
+            ).values("value").annotate(
+                cards=Count("pk", filter=Q(card__archived_at__isnull=True)),
+                archived_cards=Count("pk", filter=Q(card__archived_at__isnull=False)),
+            ).order_by()
+        }
+        empty = {"cards": 0, "archived_cards": 0}
+        return Response(ChoiceUsageListSerializer({
+            "choices": [
+                {**counts.get(choice, empty), "choice": choice} for choice in definition.choices_json
+            ],
+        }).data)
 
     @extend_schema(
         summary="Reorder custom field definitions",

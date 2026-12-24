@@ -1528,7 +1528,7 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
 })
 
 describe('BoardView — a dimension turned off or on re-reads the board (#2830)', () => {
-  // The server deletes plans on turn-off and sends `dimension_states` on turn-on, with no card frame.
+  // The server hides plans on turn-off, and sends them and `dimension_states` on turn-on, with no frame per card.
   // The definitions change through custom_field.updated or the Fields tab's own save; both land here
   // as a new `board.custom_field_definitions`.
   const defs = (list: { id: number; name?: string; is_dimension?: boolean }[]) =>

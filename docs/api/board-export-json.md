@@ -63,7 +63,7 @@ Since 1.3 each card also carries `custom_field_values_changed_at`, keyed the sam
 
 A file without the key imports every value with `null`. CSV export and import do not carry it.
 
-Since 1.3 each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`.
+Since 1.3 each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`. Plans [hidden](../features/dimension-fields.md#turn-a-dimension-off) because the field's `is_dimension` is off are not exported: turn it on first to include them.
 
 JSON import restores plans with the `cards` option, recorded as updated by the importer:
 

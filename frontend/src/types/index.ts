@@ -814,6 +814,19 @@ export type CustomFieldType =
   // `parseMultiSelect` in utils/customFieldValue.ts.
   | "multi_select";
 
+/** How many cards hold one choice of a dropdown field (#3489). Mirrors `ChoiceUsageSerializer`. */
+export interface ChoiceUsage {
+  choice: string;
+  /** Archived cards not included. */
+  cards: number;
+  archived_cards: number;
+}
+
+/** The `choice-usage` response: one entry per current choice, in choice order. */
+export interface ChoiceUsageList {
+  choices: ChoiceUsage[];
+}
+
 /**
  * A board's declaration of one typed custom field (#371). Mirrors
  * `CustomFieldDefinitionSerializer`; arrives with the board on `/full/`.

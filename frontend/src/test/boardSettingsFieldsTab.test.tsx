@@ -14,6 +14,7 @@ vi.mock("../api/boards", () => ({
   reorderCustomFields: vi.fn(),
   listCustomFieldDefinitions: vi.fn(),
   getCustomFieldDefinition: vi.fn(),
+  getChoiceUsage: vi.fn(),
 }));
 
 const fakeUser: User = {
@@ -529,6 +530,25 @@ describe("BoardSettingsFieldsTab (#371)", () => {
 
     await user.type(within(dialog).getByLabelText(/Type/), "Sprint");
     expect(deleteButton).toBeEnabled();
+  });
+
+  it("the delete dialog names dimension plans for a dropdown only (#3488)", async () => {
+    const user = userEvent.setup();
+    // Not a dimension now: it may still hold plans hidden when Dimension was turned off.
+    const board = makeBoard([
+      makeDefinition({ id: 1, name: "Security", field_type: "dropdown", choices: ["Pending"] }),
+      makeDefinition({ id: 2, name: "Notes", field_type: "text" }),
+    ]);
+    render(<BoardSettingsFieldsTab board={board} isAdmin onFieldsUpdated={vi.fn()} />);
+    const textFor = async (name: string) => {
+      await user.click(screen.getByTitle(`Delete ${name}`));
+      const dialog = await screen.findByRole("dialog", { name: "Delete field?" });
+      const text = dialog.textContent;
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      return text;
+    };
+    expect(await textFor("Security")).toContain("This removes the field and any values and dimension plans stored on cards for it.");
+    expect(await textFor("Notes")).toContain("This removes the field and any values stored on cards for it.");
   });
 
   it("confirming deletion calls deleteCustomFieldDefinition and updates the list", async () => {
@@ -1077,8 +1097,9 @@ describe("BoardSettingsFieldsTab — Paste a list (#2192)", () => {
     await user.click(screen.getByRole("button", { name: "Edit Other" }));
     expect(screen.queryByPlaceholderText("One choice per line")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save field" }));
+    // #3489: an untouched list is not sent at all, so nothing leaked into it.
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(
-      1, 6, expect.objectContaining({ choices: ["X"] }),
+      1, 6, expect.objectContaining({ name: "Other", choices: undefined }),
     ));
   });
 
@@ -1349,15 +1370,15 @@ describe("BoardSettingsFieldsTab — track (dimension) fields (#2278)", () => {
     vi.mocked(boardsApi.updateCustomFieldDefinition).mockResolvedValue(def);
     render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByTitle("Edit Approval"));
-    // "Reviewed" -> "Review" (matches the sibling) -> "Reviewe" -> "Reviewed": the sibling's entry must survive the detour.
+    // "Reviewed" -> "Review" (matches the sibling) -> "Reviewe" -> "Reviewed ok": the sibling's entry must survive the detour.
     const input = screen.getByDisplayValue("Reviewed");
     await user.type(input, "{Backspace}{Backspace}");
     expect(input).toHaveValue("Review");
-    await user.type(input, "ed");
+    await user.type(input, "ed ok");
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledTimes(1));
     expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(1, 7, expect.objectContaining({
-      choice_resolutions: { Review: "open", Reviewed: "satisfied" },
+      choice_resolutions: { Review: "open", "Reviewed ok": "satisfied" },
     }));
   });
 
@@ -1384,7 +1405,7 @@ describe("BoardSettingsFieldsTab — track (dimension) fields (#2278)", () => {
     vi.mocked(boardsApi.updateCustomFieldDefinition).mockResolvedValue(def);
     render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByTitle("Edit Approval"));
-    expect(screen.getByText(/cards that already hold the old name read as open until their value is updated/)).toBeInTheDocument();
+    expect(screen.getByText(/Cards that hold the old name read as open unless you update them/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove choice Waived" }));
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledTimes(1));

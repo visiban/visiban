@@ -399,4 +399,4 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 |---|---|
 | `400` | `owner_id` is not an assignable member; `next_action` over 200 characters or containing a NUL character; `target_date` is not a date |
 | `403` | Viewer or collaborator, or a member planning another user's card |
-| `404` | The card is not on this board or is archived, or `field_id` is not a dimension field on this board |
+| `404` | The card is not on this board or is archived, or `field_id` is not a dimension field on this board. A plan hidden because `is_dimension` was turned off cannot be read or changed until it is on again |

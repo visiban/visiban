@@ -648,7 +648,7 @@ describe("BoardSettingsFieldsTab — choice colors (#1391)", () => {
     expect(screen.getByRole("button", { name: "Color for High: Red" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(1, 1, expect.objectContaining({
-      choices: ["Low", "High"], choice_colors: { Low: "green", High: "red" },
+      choices: undefined, choice_colors: { Low: "green", High: "red" }, // #3489: the untouched list is not sent
     })));
   });
 

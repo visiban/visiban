@@ -165,6 +165,8 @@ Get a single card. The response includes two read-only values:
 - the card's fields are updated (including its labels and custom-field values)
 - the card is blocked or unblocked (since 1.3)
 - the card is moved
+- a field's Dimension switch is turned on again and the card's hidden dimension plan returns (since 1.3)
+- a dimension choice is renamed with `choice_renames` and the card's value moves to the new name (since 1.3)
 - the card is saved in the Django admin, including a save that only archives or restores it (since 1.3)
 
 Archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes, leave it unchanged.
@@ -242,7 +244,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`is_stale`, upgrade:** *changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - **`is_stale`, Done column:** such a card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 - **`is_stale`, waiting:** a card waiting until a date is not stale until that date.
-- **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), or the card is moved.
+- **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), the card is moved, a field's Dimension switch is turned on again and returns the card's hidden dimension plan (since 1.3), or a `choice_renames` choice rename changes the card's value (since 1.3).
 - **`version`, admin saves:** every Django admin save of the card increments it, including one that only archives or restores it (since 1.3). A move sent with the `version` read before an admin save gets `409 version_conflict`.
 - **`version`, unchanged by:** archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes.
 - **`version`, use:** it never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass it as `version` in the [move endpoint](card-moves.md#move) to enable OCC; PATCH and PUT do not accept or check `version`.
@@ -250,6 +252,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`dimension_plans`:**
     - The shape is `[{ field_id, owner, next_action, target_date, updated_at }]`. `owner` is a user object or `null`, and `target_date` is `YYYY-MM-DD` or `null`.
     - Read-only here; written through the [dimension plan endpoint](card-moves.md#dimension-plans-since-13). Empty array when nothing is planned. Not part of the public share payload.
+    - Only fields that are a dimension now have an entry. Turning `is_dimension` off hides a field's plans and turning it on [brings them back](board-custom-fields.md#custom-fields-since-12).
 - **`dimension_states`:** the shape is `[{ field_id, changed_at }]`, one entry per dimension field that has a value, in the board's field order.
 - **`dimension_states`, `changed_at`:** an ISO 8601 timestamp, or `null` when the time is unknown (a value set before 1.3 with no matching history entry, or one written on 1.3 by CSV import or the seed and demo commands, which record no time).
 - **`dimension_states`, changes:** only a real change moves `changed_at`: saving the value a card already has does not. Clearing a value removes its entry; a dimension with no value is "not set", and its age is the card's `column_entered_at`.

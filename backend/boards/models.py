@@ -3282,7 +3282,9 @@ class CustomFieldValue(models.Model):
     # When ``value`` last really changed (#2651): age in state for the
     # dimension matrix and the health roll-up. Written by
     # ``boards.services.custom_fields`` only when the stored value differs, so
-    # re-saving the same choice keeps the clock. Kept on the value row rather
+    # re-saving the same choice keeps the clock. A choice rename (#3489) is the
+    # exception: it rewrites ``value`` and leaves this alone, because the card's
+    # state did not change. Kept on the value row rather
     # than in a table of its own so the card read carries it in the
     # ``custom_field_values`` prefetch it already runs (no added query).
     # Clearing a value deletes the row, so a cleared field has no time here;
@@ -3304,10 +3306,9 @@ class CustomFieldValue(models.Model):
         # explicitly in its Prefetch queryset instead, paying for the join once.
         unique_together = [("card", "field_definition")]
         indexes = [
-            # Supports "which cards have <value> for <field>" lookups. No OSS
-            # query uses it yet — server-side filtering is not in this phase —
-            # but the table is empty today, so building it now is free, and
-            # building it later on a populated table is not.
+            # Supports "which cards have <value> for <field>" lookups: locking
+            # the cards a choice rename moves, the rename itself and the
+            # per-choice card counts (#3489).
             models.Index(
                 fields=["field_definition", "value"], name="cfv_definition_value_idx"
             ),
@@ -3315,6 +3316,29 @@ class CustomFieldValue(models.Model):
 
     def __str__(self):
         return f"{self.card_id} / {self.field_definition_id}"
+
+
+class CardDimensionPlanManager(models.Manager):
+    """Only the plans whose field is a dimension now (#3488).
+
+    Turning Dimension off keeps a field's plans and hides them, so that turning
+    it back on brings them back. The filter is here, on the default manager,
+    and not a queryset method each reader calls: ``card.dimension_plans`` and a
+    bare ``Prefetch`` use the default manager, so a new reader cannot show a
+    hidden plan by forgetting it.
+
+    A filtering default manager has three limits to know about:
+
+    * a lookup *across* the relation (``Card.objects.filter(dimension_plans__...)``)
+      joins the table and never sees this filter; add ``is_dimension`` there;
+    * cascades and ``SET_NULL`` go through the base manager, which must stay
+      unfiltered (do not set ``Meta.base_manager_name``), or deleting a card
+      would fail on the hidden plan still pointing at it;
+    * ``manage.py dumpdata`` leaves hidden plans out unless ``--all`` is passed.
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(field_definition__is_dimension=True)
 
 
 class CardDimensionPlan(models.Model):
@@ -3330,9 +3354,19 @@ class CardDimensionPlan(models.Model):
     ``target_date`` drives the card face's "N need attention" count: an open
     dimension past its target date needs attention. A card nobody has planned
     therefore never reads as needing attention.
+
+    A plan outlives its field's Dimension switch: while the field is not a
+    dimension the row is kept but hidden (:class:`CardDimensionPlanManager`).
+    It goes when the card or the field is deleted.
     """
 
     NEXT_ACTION_MAX_LENGTH = 200
+
+    # Declared first, so it is the default manager that related managers and
+    # prefetches use.
+    objects = CardDimensionPlanManager()
+    # Hidden plans included. Say why at each use.
+    all_objects = models.Manager()
 
     card = models.ForeignKey(
         Card, on_delete=models.CASCADE, related_name="dimension_plans"
