@@ -5,7 +5,7 @@
 !!! info "New in 1.3"
 
 Entry requirements let a column say what a card needs before it enters: an
-amount above a threshold, a field filled in, a dimension satisfied, or a whole
+amount above a threshold, a field filled in, a dimension done, or a whole
 field set complete. They are the enforceable form of a [column policy's](column-policies.md)
 entry criteria.
 
@@ -16,7 +16,7 @@ entry criteria.
 | Text, URL, date, dropdown | is filled |
 | Number | is filled, is more than, is at least, is less than, is at most |
 | Multi-select | is filled, has at least N choices |
-| Dimension | is satisfied, is filled. *Not applicable* in a swimlane counts as satisfied. |
+| Dimension | is done, is filled. *Not applicable* in a swimlane counts as done. |
 | Checkbox | Can't be required yet. |
 | A [field set](swimlane-fields.md#field-sets) | every field in the set is filled (checkbox fields are ignored) |
 
@@ -110,7 +110,7 @@ selection to the held cards, so you can open each one and fill it in.
 - Restoring an archived card into the column.
 
 They are not checked when a card moves backward, changes swimlane inside the
-same column, moves between sub-columns of a stage, or changes weight. A card
+same column, moves between sub-columns of a column, or changes weight. A card
 already in the column is not affected when a requirement is added, and
 clearing a required field later is allowed.
 
@@ -177,7 +177,7 @@ for "entry requirements" to jump there.
    mode: a plain ring for off, a warning icon for Warn, a lock for Block and a blocked icon for Hard.
 2. Add conditions with **+ Field condition** (choose a field, then *is filled*,
    *is more than*, *is at least*, *is less than*, *is at most*, *has at least
-   N choices* or *is satisfied*, depending on the field's type) or **+ Whole
+   N choices* or *is done*, depending on the field's type) or **+ Whole
    field set complete**.
 
     A number condition's value box shows the field's format, such as `%` or

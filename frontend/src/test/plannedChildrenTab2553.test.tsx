@@ -116,8 +116,8 @@ describe("Children tab: a planned child's date is inactive (#2553)", () => {
       row({ id: 11, title: 'Workshop', planned: true }),
     ])))
     const faces = screen.getAllByTestId('child-card-face')
-    expect(faces[0]).toHaveTextContent('Planned for a later stage · Dec 4, counts once needed')
-    expect(faces[1]).toHaveTextContent('Planned for a later stage')
+    expect(faces[0]).toHaveTextContent('Planned for a later column · Dec 4, counts once needed')
+    expect(faces[1]).toHaveTextContent('Planned for a later column')
   })
   it('an ordinary child with a past date is still Overdue', () => {
     renderTab(state(read([row({ due_date: '2020-01-02' })])))

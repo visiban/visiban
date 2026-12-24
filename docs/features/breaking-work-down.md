@@ -6,7 +6,7 @@ Visiban has seven ways to break work down or track progress inside a column. Pic
 
 **Why it matters:** the seven look alike on the board. A sign-off every card in Review needs can end up hand-typed into each card's checklist, and a piece of work that needs its own team and board can end up as a checklist item nobody else sees.
 
-**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A dimension belongs to the board, so every card on it carries the same check. A column is also called a **stage**, and a stage split into sub-columns is a **column with sub-columns** (see [Split a column into steps and tracks](sub-columns.md)). Neither sub-columns nor tracks block a move.
+**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A dimension belongs to the board, so every card on it carries the same check. A column is also called a **stage**, and a column split into sub-columns is a **column with sub-columns** (see [Split a column into steps and tracks](sub-columns.md)). Neither sub-columns nor tracks block a move.
 
 ## Compare the seven
 
@@ -61,7 +61,7 @@ Each card shows a chip per track, and its value is set in the card's **Custom fi
 
 Nothing changes on the card; the criteria show on the column header and when a card is dropped in. They are a prompt in the web app, not a rule the server enforces.
 
-**Entry requirements.** A card may only enter **Review** once its "Estimate" field is filled and its "Legal" dimension is satisfied.
+**Entry requirements.** A card may only enter **Review** once its "Estimate" field is filled and its "Legal" dimension is done.
 
 Pick this over entry criteria when the check must hold no matter who moves the card or how (the API and MCP included), and over sub-columns when the check is about the card's data, not the order of steps. Set the conditions per column in **Board settings** and choose Warn, Block or Hard. See [Entry requirements](entry-requirements.md).
 

@@ -49,7 +49,7 @@ describe('CardItem — planned child status line (#2371)', () => {
 
   it('comfortable renders the line in its own row', () => {
     render(<CardItem card={makeCard({ planned: true, needed_at_column_name: null })} density="comfortable" />)
-    expect(screen.getByTestId('card-status-line')).toHaveTextContent('Planned for a later stage')
+    expect(screen.getByTestId('card-status-line')).toHaveTextContent('Planned for a later column')
   })
 
   it('a planned child with a passed date is never overdue: the warning line replaces it', () => {

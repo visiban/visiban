@@ -114,7 +114,7 @@ A **stage** is a column. A stage split into sub-columns is a **column with sub-c
 
 <a id="concept-sub-column"></a>
 
-A **sub-column** is one ordered step inside a stage. The steps run from left to right; leaving early warns but does not block. A stage has no sub-columns or 2 to 4 of them.
+A **sub-column** is one ordered step inside a column. The steps run from left to right; leaving early warns but does not block. A column has no sub-columns or 2 to 4 of them.
 
 - **Belongs to:** the column.
 - **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Sub-columns & checks**, then **Sub-columns, in order**.
@@ -226,10 +226,10 @@ A **child board** is the board where child cards live: another board that holds 
 
 <a id="concept-planned-child"></a>
 
-A **planned child** is a child card for work the parent will need at a later stage. It waits in the child board's first column and its due date does not count until the parent reaches the stage it is **Needed** at (or someone pulls it out of To do).
+A **planned child** is a child card for work the parent will need once it reaches a later column. It waits in the child board's first column and its due date does not count until the parent reaches the column it is **Needed** at (or someone pulls it out of To do).
 
 - **Belongs to:** the parent card.
-- **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later stage".
+- **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later column".
 - **Full section:** [Planned children](planned-children.md#planned-child).
 
 ## Fields

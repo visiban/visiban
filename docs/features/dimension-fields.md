@@ -23,9 +23,9 @@ While **Use as a check** is on, the field's type cannot be changed.
 
 You can also use **Add track** in [Stage settings](sub-columns.md#sub-columns-and-tracks) (choices "Done" and "Not applicable"), or the [custom fields API](../api/board-custom-fields.md#custom-fields-since-12): `is_dimension: true` and `choice_resolutions`, mapping choices to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
-- **Pins:** turning **Use as a check** on or off moves a pinned field to the other pin pool. If that pool is full (3 dimensions, or 2 other fields), saving unpins it.
+- **Pins:** turning **Use as a check** on or off moves a pinned field to the other pin pool. If that pool is full (3 checks, or 2 other fields), saving unpins it.
 - **Choices:** a renamed choice keeps its done/open setting; see [Rename a choice](#rename-a-choice). Removing one drops its setting, and cards that hold it read as open.
-- **Tracks:** a stage's tracks are dimension fields bound to a column. A board admin can mark a dimension not applicable for a whole swimlane, which overrides card values for display and keeps them. Tracks count toward the 30-field limit.
+- **Checks in a column:** a column can show any of the board's checks. A board admin can mark a check not applicable for a whole swimlane, which overrides card values for display and keeps them. They count toward the 30-field limit.
 
 ### When a value last changed
 
@@ -73,7 +73,7 @@ Turning **Use as a check** off hides every card's [plan](#dimension-plans-owner-
 
 **Yes, but:** the switch stays on, and says why, while:
 
-- **A stage's [entry requirement](entry-requirements.md) needs the check to be done:** change it in **Rules & limits** first.
+- **A column's [entry requirement](entry-requirements.md) needs the check to be done:** change it in **Rules & limits** first.
 - **A column shows the check:** remove it in **Column settings** first.
 
 Taking a check off the last column that shows it also removes its swimlane "not applicable" marks. Stray marks left by a pre-release build are removed by the 1.3 upgrade or by turning **Use as a check** off, and dropped on import.

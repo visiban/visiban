@@ -108,7 +108,7 @@ Top to bottom it shows:
 
 - the swimlane name and a **Close** button, then the title and a short description;
 - a banner when the card is overdue (**Was due Nov 12**) or stale (**In Review for 39 days**);
-- **Status**: the previous stage, the current stage (marked, with a border and bold text, not color alone) and the next stage;
+- **Status**: the previous column, the current column (marked, with a border and bold text, not color alone) and the next column;
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
 - **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card). A picker you have not touched follows the card if someone else moves it while the picker is open.
 
@@ -125,7 +125,7 @@ The open card is marked on the board with the same ring as the detail panel.
 
 Click a card to open its **detail panel** (from the summary, click **Open card**; focus lands on that button when the summary opens). Where it opens depends on the window width.
 
-- **1280 px and wider:** the panel opens next to the card's column (on a stage with sub-columns, next to its sub-column), to its right if there is room, otherwise to its left.
+- **1280 px and wider:** the panel opens next to the card's column (on a column with sub-columns, next to its sub-column), to its right if there is room, otherwise to its left.
     - A small tail on the panel's outer edge points at the card, which gets a thick blue border and ring while it is open. The board is not dimmed.
     - If neither side has room, the card's column is scrolled off to the side, or the card isn't on the board (filtered out, or its swimlane collapsed), the panel opens at the right edge instead.
     - A card scrolled out of view keeps the panel next to its column; the tail becomes a wedge near the panel's top or bottom corner.
@@ -136,7 +136,7 @@ Click a card to open its **detail panel** (from the summary, click **Open card**
 
 **Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls (on a phone's **Card** tab it scrolls with the card). In order, it shows:
 
-- the card's column, with the [sub-column](sub-columns.md) on a split stage (**Build · Review**; the breadcrumb under the title names it too) and the swimlane when the board has more than one
+- the card's column, with the [sub-column](sub-columns.md) on a split column (**Build · Review**; the breadcrumb under the title names it too) and the swimlane when the board has more than one
 - the assignee and the due date (marked with ⚑ when overdue)
 - the card's **Weight**, when the board enforces a weight limit
 - a **Priority** other than Medium
@@ -212,7 +212,7 @@ After posting, the line above the box reads "Posted · You, just now" with a lin
 - The row is one Tab stop: <kbd>←</kbd> and <kbd>→</kbd> move between chips (wrapping), <kbd>Home</kbd> and <kbd>End</kbd> go to the first or last.
 - A loading count shows no number. A section with nothing in it has no chip (see below).
 
-**Time per stage <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** lists every stay of the card in a column, oldest first, with how long it lasted and when, under one bar split in proportion.
+**Time per column <span class="vb-version" title="Added in 1.3">1.3+</span>:** **Progress** lists every stay of the card in a column, oldest first, with how long it lasted and when, under one bar split in proportion.
 
 The current stay is in bold and marked **(current)**. If the card comes back to a column, each return says which visit it is and the total time in that column. The total is left out when any stay in that column was not measured.
 
@@ -234,7 +234,7 @@ Cards can't be dragged while it is open. The tail follows the card as you scroll
 
 The panel contains all editable fields in two tabs (three on a card that can have children, which adds **Children** after **Card**):
 
-- **Card** — the parent link, blocker, Next action, assignee and due date, then the sections: **About** (description, priority, labels, custom fields, dimensions, weight and any extension sections), **Progress** (the column's definition of done, the checklist and **Time per stage**), **Links and files**, and **Connected** (relations). The title, key facts, tabs and footer stay in place while details scroll. While checklist, attachments and comments load, those sections show placeholders and **Archive card** waits.
+- **Card** — the parent link, blocker, Next action, assignee and due date, then the sections: **About** (description, priority, labels, custom fields, dimensions, weight and any extension sections), **Progress** (the column's definition of done, the checklist and **Time per column**), **Links and files**, and **Connected** (relations). The title, key facts, tabs and footer stay in place while details scroll. While checklist, attachments and comments load, those sections show placeholders and **Archive card** waits.
     - <span class="vb-version" title="Added in 1.3">1.3+</span> An empty checklist, **Links and files** or **Connected** shows no heading; one **Add to this card** row has a button for each (**Checklist**, **Link**, **File or image**, **Related card**) that shows the section ready to add to. You only see buttons for what you can add (a viewer sees no row; the public demo shows only **Checklist**). A section still loading or failed to load keeps its heading, and one you emptied stays until you open another card.
 - **Comments and history** — the card's discussion thread, then the movement and activity timeline under it. See [Card History](card-history.md).
 

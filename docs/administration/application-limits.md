@@ -32,7 +32,7 @@ No setting changes these. Each value was read from the code on `main` when this 
 | Active site invite links per instance | 50 | Creating another is refused until one is revoked or expires. See [Admin panel](admin-panel.md). | `backend/accounts/models.py:62`, enforced at `backend/accounts/admin_views.py:1869` |
 | Swimlane custom fields per board | 30 | Saving more is refused. See [Swimlane fields](../features/swimlane-fields.md). | `backend/boards/models.py:3250`, checked at `backend/boards/serializers.py:848` |
 | Computed-value Summary widgets per board | 8 | Creating another is refused. See [Computed values](../features/computed-values.md). | `backend/boards/models.py:4295` (`MAX_SUMMARY_PER_BOARD`) |
-| Sub-columns per stage | 4 | Saving a stage with more is refused. See [Sub-columns](../features/sub-columns.md). | `backend/boards/models.py:3892`, checked at `backend/boards/services/stages.py:64` |
+| Sub-columns per column | 4 | Saving a column with more is refused. See [Sub-columns](../features/sub-columns.md). | `backend/boards/models.py:3892`, checked at `backend/boards/services/stages.py:64` |
 | Entry requirements per column | 10 | Saving more is refused. See [Entry requirements](../features/entry-requirements.md). | `backend/boards/models.py:4189`, checked at `backend/boards/services/entry_requirements.py:335` |
 | Column policy criteria | 8 | A policy with more is refused. See [Column policies](../features/column-policies.md). | `backend/boards/column_policy.py:28` (`POLICY_MAX_CRITERIA`) |
 | Cards in one bulk reassignment | 100 | A larger request is refused. See [Needs reassignment](../features/needs-reassignment.md). | `backend/boards/views/reassignment.py:59` (`MAX_BULK_CARDS`) |

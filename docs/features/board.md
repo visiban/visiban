@@ -6,9 +6,9 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Th
 
 **Why it matters:** This is the core workspace for anyone who works a board day to day, from quick status checks to full admin control.
 
-**The big picture:** the board is a grid. Columns are pipeline stages, swimlanes are the entities moving through them (customers, projects, epics), and each card sits in exactly one cell. Every move is logged to the audit trail.
+**The big picture:** the board is a grid. Columns are the steps of a pipeline, swimlanes are the entities moving through them (customers, projects, epics), and each card sits in exactly one cell. Every move is logged to the audit trail.
 
-**Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a stage split into sub-columns is a **column with sub-columns**.
+**Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a column split into sub-columns is a **column with sub-columns**.
 
 !!! note "Small screens"
     Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 600 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)).
@@ -146,7 +146,7 @@ Click the chevron at the left of a column header (it appears on hover and on key
 
 <a id="board-columns"></a>
 
-Columns represent pipeline stages. Each column has:
+Columns represent the steps of a pipeline. Each column has:
 
 - **Name** and **color** — a preset or a [custom color](#custom-colors)
 - <a id="wip-limit"></a>**WIP limit** — maximum number of active cards allowed. Leave it empty for no limit; a limit of `0` also means no limit and is saved as empty (since 1.3).
@@ -254,7 +254,7 @@ Dragging a column reorders it. Deleting by drag needs ⌥ (Alt); the column `⋮
 
 - The drag overlay shows **Hold ⌥ to delete**. Holding ⌥ reveals a red **Delete** drop target at the right edge of the board and the hint reads **Drop on trash to delete**; release to hide it.
 - Dropping there opens the same confirmation as `Delete column…`: type the column name if it holds cards, or delete an empty column with one click.
-- If the column is the last stage tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another stage needs that field done, the confirmation names those swimlanes and stages: deleting the column removes the marks, so the requirements apply there.
+- If the column is the last column tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another column needs that field done, the confirmation names those swimlanes and columns: deleting the column removes the marks, so the requirements apply there.
 
 ### Hard WIP enforcement
 
@@ -413,8 +413,8 @@ A board admin chooses the card sections in **Board settings → Cards**. Turning
 - **Due date:** **Overdue** and **Due soon** still show (without the date) and still come from the stored date, and due-soon emails still send.
 - **Relations:** a card blocked by another card still shows **Blocked**, on the card face and in the opened card's key facts.
 - **Dimensions:**
-    - Turning it off is refused while an entry requirement needs a dimension to be done, or while a stage tracks a dimension; change the requirement or remove the stage tracks first.
-    - While it is off, a new entry requirement that a dimension is satisfied and a new stage track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on.
+    - Turning it off is refused while an entry requirement needs a dimension to be done, or while a column tracks a dimension; change the requirement or remove the column tracks first.
+    - While it is off, a new entry requirement that a dimension is done and a new column track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on.
 
 - **Start from a setup** sets several switches at once: *Dates and checklist* (due date and checklist), *Everything* (all on) or *Minimal* (due date only). A setup is not saved; changing any switch afterward shows *Custom*.
 - When a section is off and cards still hold values in it, the row says how many. Quick search still matches hidden values, but filters stop offering a hidden section; an applied or saved filter on one still shows so it can be removed.

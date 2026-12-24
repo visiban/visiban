@@ -168,7 +168,7 @@ test('a viewer with no widgets sees nothing; an admin sees the note with Add a w
   await openSummary(page, { role: 'viewer' })
   // The swimlane table has loaded, so the widgets' slot has had its chance to render.
   await expect(page.getByText(SWIMLANE.name).first()).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText('Stage Distribution')).toBeVisible()
+  await expect(page.getByText('Column Distribution')).toBeVisible()
   await expect(page.getByTestId('summary-widgets')).toHaveCount(0)
   await expect(page.getByText('No Summary widgets yet.', { exact: false })).toHaveCount(0)
 })

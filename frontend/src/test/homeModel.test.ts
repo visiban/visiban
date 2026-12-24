@@ -232,7 +232,7 @@ describe('stage bar (#2483)', () => {
     expect(m.total).toBe(4)
     expect(m.first).toBe('Backlog')
     expect(m.last).toBe('Done')
-    expect(m.label).toBe('Cards by stage: Backlog 0, Doing 3, Review 0, Done 1')
+    expect(m.label).toBe('Cards by column: Backlog 0, Doing 3, Review 0, Done 1')
   })
 
   it('names a single stage once', () => {
@@ -275,7 +275,7 @@ describe('status provenance caption (#3028)', () => {
   })
 })
 
-describe('stages over WIP limit (#471)', () => {
+describe('columns over WIP limit (#471)', () => {
   const st = (card_count: number, wip_limit?: number | null) => ({ uid: 'u', name: 'n', color: '#112233', card_count, wip_limit })
 
   it.each([

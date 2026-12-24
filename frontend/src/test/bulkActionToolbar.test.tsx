@@ -1314,7 +1314,7 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
 
   it('counts several cards that left early', async () => {
     await run([100, 101], 'Done')
-    expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent('2 cards left a stage before its last sub-column')
+    expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent('2 cards left a column before its last sub-column')
   })
 
   it('does not warn when the move stays inside the stage', async () => {

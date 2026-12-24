@@ -17,7 +17,7 @@ Click **New board** (**Create a board** if you have none yet). The Create Board 
 
 ## Customizing columns
 
-Columns are the stages in your pipeline, for example Backlog, In Progress, Review, Done. If a template already gave you the right ones, skip to [Marking the Done column](#marking-the-done-column).
+Columns are the steps in your pipeline, for example Backlog, In Progress, Review, Done. If a template already gave you the right ones, skip to [Marking the Done column](#marking-the-done-column).
 
 - **Add a column:** only board admins can add columns. The **Add Column** dialog says where the new column will go. There are three ways, and the first two work from the keyboard:
 
@@ -34,7 +34,7 @@ Columns are the stages in your pipeline, for example Backlog, In Progress, Revie
 Mark every column where work finishes as **done** (for example "Done", "Closed", or "Released") before your team moves its first card.
 
 !!! warning "Required for accurate analytics"
-    Until at least one column is marked as done, the dwell-time heatmap includes all columns: closed work stays in the data and distorts stage timing. Mark your completion column before your team starts moving cards.
+    Until at least one column is marked as done, the dwell-time heatmap includes all columns: closed work stays in the data and distorts column timing. Mark your completion column before your team starts moving cards.
 
 <a id="why-this-matters"></a>
 
@@ -46,7 +46,7 @@ Mark every column where work finishes as **done** (for example "Done", "Closed",
 
 **How it works:** Marking a column done tells Visiban to:
 
-- **Exclude it from the dwell-time heatmap**, so completed work doesn't inflate time-in-stage figures for active stages
+- **Exclude it from the dwell-time heatmap**, so completed work doesn't inflate time-in-column figures for active columns
 - **Count a card's first entry into it as completion**, which powers the **Finished (7d)** and **Finished (30d)** figures in the Summary view and the [flow metric](../features/analytics.md#flow-metrics) charts
 
 Archived cards use their archive timestamp as the exit time, so they don't accumulate dwell time after archiving.

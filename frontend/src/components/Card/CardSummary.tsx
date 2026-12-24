@@ -619,7 +619,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             : "text-fg-secondary border-line"
         }`}
       >
-        <span className="sr-only">{kind === "previous" ? "Previous stage: " : kind === "next" ? "Next stage: " : "Current stage: "}</span>
+        <span className="sr-only">{kind === "previous" ? "Previous column: " : kind === "next" ? "Next column: " : "Current column: "}</span>
         {name}
       </span>
     ) : null;

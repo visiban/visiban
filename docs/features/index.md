@@ -10,9 +10,9 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 |---|---|---|
 | **Everyday tasks** | Short steps for cards, columns, swimlanes, labels and sign-in | [Everyday tasks](basics/index.md) |
 | **FAQ** | Get quick answers to common questions | [FAQ](basics/faq.md) |
-| **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of stage columns and swimlane rows | [Lay out the board](board.md) · [Work with cards](cards.md) |
-| **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, tracks and entry criteria | [Breaking work down](breaking-work-down.md) |
-| **Concepts <span class="vb-version" title="Added in 1.3">1.3+</span>** | Look up what a term means, such as stage settings, track, child card or field set | [Concepts at a glance](concepts.md) |
+| **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of columns and swimlane rows | [Lay out the board](board.md) · [Work with cards](cards.md) |
+| **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, checks and entry criteria | [Breaking work down](breaking-work-down.md) |
+| **Concepts <span class="vb-version" title="Added in 1.3">1.3+</span>** | Look up what a term means, such as column settings, check, child card or field set | [Concepts at a glance](concepts.md) |
 | **Board templates**<a id="board-creation-templates"></a> | Start from one of ten ready-made layouts, or a blank board | [Board creation](board.md#board-creation) |
 | **Sample boards <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="start-from-a-sample"></a> | Try a fully populated board without hunting for a file | [Sample Boards](../getting-started/sample-boards.md) |
 | **Card detail**<a id="card-detail"></a><a id="card-information-at-a-glance"></a><a id="move-to-from-the-card-detail-panel"></a> | Edit, discuss and move a card from one panel | [Card detail panel](cards.md#card-detail-panel) · [Cards](cards.md#cards) |
@@ -26,7 +26,7 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 | **Column policies <span class="vb-version" title="Added in 1.3">1.3+</span>** | Write down each column's entry criteria and definition of done | [Column Policies](column-policies.md) |
 | **Entry requirements <span class="vb-version" title="Added in 1.3">1.3+</span>** | Require conditions before a card enters a column | [Entry Requirements](entry-requirements.md) |
 | **Child cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Break a card into work on another board | [Child cards](child-cards.md#child-cards-setting) |
-| **Sub-columns and tracks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a stage into steps and parallel checks | [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) |
+| **Sub-columns and tracks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a column into steps and parallel checks | [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) |
 | **Card relations <span class="vb-version" title="Added in 1.2">1.2+</span>** | Show which cards block each other | [Card Relations](card-relations.md) |
 | **Blocked cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Record why work is stuck, and for how long | [Blocked Cards](blocked-cards.md) |
 | **Pull and merge request links <span class="vb-version" title="Added in 1.2">1.2+</span>** | Link a card to its GitHub or GitLab change | [Pull & Merge Request Links](card-links.md) |

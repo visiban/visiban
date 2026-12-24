@@ -121,8 +121,8 @@ The split comes from the recorded gate history: the sub-column a card entered in
 The API reports the split as additive fields, and no existing number changes:
 
 - each cycle-time sample carries `wait_days` (its time in the last sub-column of columns with sub-columns, 0 when it crossed none or when those columns count it as work) and `work_days` (`value_days` minus `wait_days`);
-- each dwell column carries `work_percentiles` and `wait_percentiles`, null for a stage with no sub-columns, and for every stage when the filters select no cards.
-- <span class="vb-version" title="Added in 1.3">1.3+</span> Each work-in-progress age sample's `dwell_by_column` entry for a split stage carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
+- each dwell column carries `work_percentiles` and `wait_percentiles`, null for a column with no sub-columns, and for every column when the filters select no cards.
+- <span class="vb-version" title="Added in 1.3">1.3+</span> Each work-in-progress age sample's `dwell_by_column` entry for a split column carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
     - `work_days` and `wait_days` are null when none of its time there has a sub-column record
     - a sub-column in which the card had no time and no blocked time has no row in `sub_columns` (the totals still count every sub-column)
 - each heatmap swimlane carries `throughput_wait_avg_days_per_column` (In period) and `age_wait_avg_days_per_column` (Age), keyed only by columns with sub-columns.
@@ -136,45 +136,45 @@ The API reports the split as additive fields, and no existing number changes:
     - `sample_size` and `percentiles` of the time closed visits spent there
     - `blocked_days`: its blocked time in the range
 
-    A stage with no sub-columns has no `sub_columns` key, so a board with no sub-columns gets the same response as before. The spans and counts come from the gate history the dwell load already reads, with no extra query, however long that history is; `blocked_days` uses the block rows the Overview's blocked section already reads.
+    A column with no sub-columns has no `sub_columns` key, so a board with no sub-columns gets the same response as before. The spans and counts come from the gate history the dwell load already reads, with no extra query, however long that history is; `blocked_days` uses the block rows the Overview's blocked section already reads.
 
-**Cumulative flow does not split by sub-column**. A board with three columns of three sub-columns each would need nine more bands on one color ramp, too close to tell apart, and the question a split would answer (is work queuing at the end of a stage?) is already answered by the sub-column counts on the flow row and in the column drawer. A column with sub-columns stays one band.
+**Cumulative flow does not split by sub-column**. A board with three columns of three sub-columns each would need nine more bands on one color ramp, too close to tell apart, and the question a split would answer (is work queuing at the end of a column?) is already answered by the sub-column counts on the flow row and in the column drawer. A column with sub-columns stays one band.
 
 Cycle-time samples carry the same two fields: `wait_days` is 0 and `work_days` equals `value_days` when the card crossed no column with sub-columns. The gate history is read for the board's cards and is not limited to the selected date range, so its load grows with the board's gate-transition history.
 
 Time a card spends archived inside a cycle counts as work time: only visits are split into work and wait, and archiving closes the visit, so an archived span is never wait. This is a known simplification.
 
-Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the stage's last sub-column is wait (work, when the column counts it as work), and one earlier is work, as every other measure keeps it.
+Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the column's last sub-column is wait (work, when the column counts it as work), and one earlier is work, as every other measure keeps it.
 
 It stays its own metric too (**Blocked time** above): each sub-column's `blocked_days` reports it, and the column drawer says, for example, "Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened."
 
-**Visits from before gate recording are left out** of the per-sub-column numbers. A visit whose entering move predates 1.3 or came before the stage had sub-columns, with no gate change during it, has no record of which sub-column the card was in.
+**Visits from before gate recording are left out** of the per-sub-column numbers. A visit whose entering move predates 1.3 or came before the column had sub-columns, with no gate change during it, has no record of which sub-column the card was in.
 
 - It adds nothing to `sub_columns` but `current_count`.
-- It is left out of the stage's `work_percentiles` and `wait_percentiles` and of the heatmap's wait means (`throughput_wait_avg_days_per_column`, `age_wait_avg_days_per_column`).
-- It still counts in the stage's own dwell time and in the heatmap's dwell means, so on a board with such history a wait mean and its dwell mean cover different visits and are not a subtraction pair.
+- It is left out of the column's `work_percentiles` and `wait_percentiles` and of the heatmap's wait means (`throughput_wait_avg_days_per_column`, `age_wait_avg_days_per_column`).
+- It still counts in the column's own dwell time and in the heatmap's dwell means, so on a board with such history a wait mean and its dwell mean cover different visits and are not a subtraction pair.
 - A cycle-time sample counts its time as work, and the cycle-time wait share leaves that card out.
 
-Counting it in the first sub-column would make that sub-column's median the whole stage's time on every upgraded board.
+Counting it in the first sub-column would make that sub-column's median the whole column's time on every upgraded board.
 
-A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the stage (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
+A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the column (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
 
-Which sub-column is "last" is read from the stage as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the stage: if the stage gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
+Which sub-column is "last" is read from the column as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the column: if the column gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
 
-Two positions have no sub-column on record and are judged by their place in today's stage instead:
+Two positions have no sub-column on record and are judged by their place in today's column instead:
 
-- a card that entered a stage at its first sub-column, until its first gate change
+- a card that entered a column at its first sub-column, until its first gate change
 - history recorded before 1.3, until the visit's first gate change
 
-For those, an edit that adds, removes or reorders sub-columns after the history was written can move time between work and wait. A gate changed while a card moves to another swimlane inside the stage counts from that move, and a restored card picks up in the sub-column it was archived in.
+For those, an edit that adds, removes or reorders sub-columns after the history was written can move time between work and wait. A gate changed while a card moves to another swimlane inside the column counts from that move, and a restored card picks up in the sub-column it was archived in.
 
 ## Dwell time and archived cards
 
 Analytics includes archived cards as part of the historical record.
 
-- **Archived card:** dwell time in its most recent stage uses the **archive timestamp** as the exit time, not the current date. Dwell stops accumulating when the card is archived.
-- **Active card:** keeps accumulating dwell time in its current stage until it moves again.
-- **Archive and restore events:** archiving ends a stay and restoring starts a new one, so the archived period is not counted as time in the stage, in either mode.
+- **Archived card:** dwell time in its most recent column uses the **archive timestamp** as the exit time, not the current date. Dwell stops accumulating when the card is archived.
+- **Active card:** keeps accumulating dwell time in its current column until it moves again.
+- **Archive and restore events:** archiving ends a stay and restoring starts a new one, so the archived period is not counted as time in the column, in either mode.
 - **Swimlane moves:** moving a card to another swimlane does not end its stay, in either mode.
 
 > **Changed in 1.3** — **Current** and **In period** (the [table modes](analytics.md#table-modes-current-vs-in-period)) follow the [flow metric definitions](../adr/0014-flow-metric-definitions.md): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.

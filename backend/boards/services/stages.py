@@ -59,11 +59,11 @@ def _clean_sub_columns(column, raw, existing):
         raise StageValidationError({"sub_columns": "Must be a list."})
     if len(raw) == 1:
         raise StageValidationError({
-            "sub_columns": "A stage has no sub-columns or at least two.",
+            "sub_columns": "A column has no sub-columns or at least two.",
         })
     if len(raw) > SubColumn.MAX_PER_COLUMN:
         raise StageValidationError({
-            "sub_columns": f"A stage can have at most {SubColumn.MAX_PER_COLUMN} sub-columns.",
+            "sub_columns": f"A column can have at most {SubColumn.MAX_PER_COLUMN} sub-columns.",
         })
     by_id = {s.pk: s for s in existing}
     out, names = [], set()
@@ -375,7 +375,7 @@ def save_stage(*, actor, board, column_id, data):
         except _CellGainedCard:
             continue
     raise VersionConflict(None, detail=(
-        "Cards kept moving into this column while its stage was being saved. "
+        "Cards kept moving into this column while its settings were being saved. "
         "Nothing was changed. Please try again."
     ))
 
