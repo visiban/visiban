@@ -825,7 +825,8 @@ lint-selftests-alpine:
 #     (modulo HSTS, which is HTTPS-only, and ws:// vs wss://);
 #   * --runtime: boots each template (and the frontend image's own default
 #     config) in this job's image, the frontend image's nginx base (the
-#     static step fails if the two differ, #3409), against a stub upstream, and asserts the headers on /, an SPA deep link,
+#     static step fails if it differs from that base or from
+#     docker-compose.prod.yml's nginx image, #3409), against a stub upstream, and asserts the headers on /, an SPA deep link,
 #     a static asset, a 404 asset, /api/, /accounts/, /admin/, /static/,
 #     /media/ and /mcp, then proves a location add_header is caught (negative
 #     control). No image is built: kaniko cannot run what it builds, and the
@@ -851,6 +852,7 @@ nginx-security-headers:
         - frontend/nginx.default.conf
         - frontend/Dockerfile
         - frontend/Dockerfile.prod
+        - docker-compose.prod.yml
         - scripts/check-nginx-security-headers.sh
         - scripts/render-nginx-hsts.sh
         - .gitlab-ci.yml

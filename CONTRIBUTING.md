@@ -76,9 +76,9 @@ To develop without Docker, see [Run Visiban from source](docs/development/run-fr
 ```bash
 cd backend
 pip install -r requirements.txt -r requirements-test.txt
-pytest -q                                      # everything except the two optional apps
-GIT_LENS_ENABLED=true pytest git_lens -q       # skipped without the flag
-MCP_SERVER_ENABLED=true pytest mcp_server -q   # skipped without the flag
+pytest -q                                      # all apps; some git_lens and most mcp_server tests skip
+GIT_LENS_ENABLED=true pytest git_lens -q       # the full git_lens suite
+MCP_SERVER_ENABLED=true pytest mcp_server -q   # the full mcp_server suite
 ```
 
 For coverage:

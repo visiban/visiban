@@ -49,7 +49,8 @@
 #                  curl, openssl, envsubst.
 #
 #   (no argument)  also fails when the CI job's nginx image differs from the base
-#                  frontend/Dockerfile(.prod) ships (#3409).
+#                  frontend/Dockerfile(.prod) ships or the one
+#                  docker-compose.prod.yml pins to serve the templates (#3409).
 #
 #   --self-test    Replays the static check against mutated copies of the real
 #                  templates (a location add_header in either template, the
@@ -225,7 +226,9 @@ check_static() {
 
 # ---------------------------------------------------------------------------
 # The --runtime job must run the nginx that ships (#3409). GitLab cannot read a
-# job image from a Dockerfile, so compare the two. A tag that cannot be found on
+# job image from a Dockerfile or Compose file, so compare them: the last nginx
+# `FROM` of a Dockerfile, or the nginx `image:` line of a Compose file
+# (docker-compose.prod.yml serves the templates). A tag that cannot be found on
 # either side fails: an unreadable input is not a match.
 # ---------------------------------------------------------------------------
 check_image_tag() {
@@ -237,7 +240,7 @@ check_image_tag() {
     echo "FAIL $ci: no nginx image found on the nginx-security-headers job"; return 1
   fi
   for f in "$@"; do
-    base="$(awk '$1 == "FROM" && $2 ~ /\/nginx:/ { sub(/.*\/nginx:/, "nginx:", $2); tag = $2 } END { print tag }' "$f")"
+    base="$(awk '($1 == "FROM" || $1 == "image:") && $2 ~ /(^|\/)nginx:/ { sub(/.*nginx:/, "nginx:", $2); tag = $2 } END { print tag }' "$f")"
     [ "$base" = "$job" ] \
       || { echo "FAIL $f ships ${base:-no nginx base} but the nginx-security-headers job runs $job (.gitlab-ci.yml)"; bad=1; }
   done
@@ -323,6 +326,10 @@ self_test() {
   printf 'FROM ${B}/nginx:1.31-alpine\n' > "$tmp/Dockerfile.newer"
   printf 'FROM ${B}/node:22\n' > "$tmp/Dockerfile.none"
   printf 'other-job:\n  image: ${M}/nginx:1.30-alpine\n' > "$tmp/ci-nojob.yml"
+  printf 'services:\n  nginx:\n    image: nginx:1.30-alpine\n' > "$tmp/compose.yml"
+  printf 'services:\n  nginx:\n    image: nginx:1.31-alpine\n' > "$tmp/compose-newer.yml"
+  tag_expect pass "job image matches the Compose nginx image" "$tmp/ci.yml" "$tmp/compose.yml"
+  tag_expect fail "Compose nginx image moved, job image did not" "$tmp/ci.yml" "$tmp/compose-newer.yml"
   tag_expect pass "job image matches the Dockerfile base" "$tmp/ci.yml" "$tmp/Dockerfile"
   tag_expect fail "Dockerfile base moved, job image did not" "$tmp/ci.yml" "$tmp/Dockerfile.newer"
   tag_expect fail "Dockerfile with no nginx base" "$tmp/ci.yml" "$tmp/Dockerfile.none"
@@ -476,12 +483,13 @@ case "${1:-}" in
   --self-test) self_test ;;
   --runtime) runtime ;;
   "")
-    check_image_tag "$CI_FILE" "$ROOT/frontend/Dockerfile" "$ROOT/frontend/Dockerfile.prod" || exit 1
+    check_image_tag "$CI_FILE" "$ROOT/frontend/Dockerfile" "$ROOT/frontend/Dockerfile.prod" \
+      "$ROOT/docker-compose.prod.yml" || exit 1
     if check_static "$TLS_TEMPLATE" "$HTTP_TEMPLATE"; then
       echo "PASS nginx templates: full security-header set at server level, no location drops it, templates agree"
     else
       exit 1
     fi ;;
-  -h|--help) sed -n '2,73p' "$0" ;;
+  -h|--help) sed -n '2,74p' "$0" ;;
   *) echo "Usage: $0 [--self-test | --runtime]" >&2; exit 1 ;;
 esac
