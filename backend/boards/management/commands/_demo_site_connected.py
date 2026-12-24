@@ -1,19 +1,20 @@
 """Connected boards, the flagship sales overlay and the full activity vocabulary (#2598, #2599, #2607).
 
-Used only by ``seed_demo_data --demo-site``, after every board in
-``_demo_site_data.BOARDS`` exists. Three things happen, in this order:
+Used by ``seed_demo_data --demo-site``, after every board in
+``_demo_site_data.BOARDS`` exists, and by the sample exporter through the same
+helper (#3507). Three things happen, in this order:
 
 1. **The overlay board is built out** (#2599). Its spec,
    ``_demo_site_gallery.SALES_OVERLAY``, is also the ``sales_overlay`` gallery
-   sample, which is exported before this layer runs, so the sample file does
-   not carry it (#2774). The seeder adds on top: about 90 more deals
-   (the largest of the demo site's own boards; the gallery boards are import
-   templates and are not compared), a dwell hot spot in Commercial, stages with
+   sample, exported with this layer (#3507). The seeder adds on top: about 90
+   more deals (the largest board of the demo site), a dwell hot spot in Commercial, stages with
    sub-columns, tracks, field sets, WIP and weight limits, entry requirements
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
 2. **Boards are connected** (#2598): the overlay board gets Customer
-   Implementation below it, and Platform Program gets Software Team below it.
+   Implementation below it, Platform Program gets Software Team below it,
+   Product Roadmap gets Software Development and Sales Pipeline gets Project
+   Delivery (#3507).
    Links are written directly (the seed is not a request), with the same rows
    the link service writes: a ``CardParentLink`` and one ``parent_linked`` /
    ``child_linked`` activity per end. Children mode reads real work.
@@ -60,13 +61,16 @@ from ._seed_history import history_window, write_activity_trail
 
 OVERLAY = "Sales Territory (Overlay)"
 SOFTWARE = "Software Team"
+ROADMAP = "Product Roadmap"
+DEVELOPMENT = "Software Development"
+PIPELINE = "Sales Pipeline"
+DELIVERY = "Project Delivery"
 
 # --- The overlay board (#2599) ----------------------------------------------
 
 #: How many generated deals land in each column of the overlay board, on top
-#: of the spec's 42 cards: 131 in all, the largest of the demo site's own boards
-#: (Visiban Demo Board has 122; Software Team 90). The gallery boards are import
-#: templates sized for the gallery and are not compared (#2774). Validate and Commercial end over their limits (8 and 3, from
+#: of the spec's 42 cards: 131 in all, the largest board of the demo site.
+#: Validate and Commercial end over their limits (8 and 3, from
 #: the spec); the limits below sit at or above their counts (Discover holds
 #: 16 of its 16).
 OVERLAY_COLUMN_COUNTS = {
@@ -292,10 +296,43 @@ LINKS = (
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Structured JSON logging", None, None),
     (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Rate limit auth endpoints", None, None),
     (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Audit endpoints for IDOR", None, None),
+    # The gallery's pairs (#3507). A feature and the engineering work behind it.
+    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Webhook retry with exponential backoff", None, None),
+    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Background job dashboard for stuck tasks", None, None),
+    (ROADMAP, "Offline-first card editing", DEVELOPMENT, "Offline queue for card edits on flaky connections", None, None),
+    (ROADMAP, "Role-based API key scoping", DEVELOPMENT, "Audit API tokens older than one year", None, None),
+    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Typed client SDK generated from the OpenAPI schema", None, None),
+    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Add curl examples to every endpoint page", None, None),
+    (ROADMAP, "Tablet split-view for board and card detail", DEVELOPMENT, "Tablet layout for the board view", None, None),
+    (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "Audit log writer shared by every service", None, None),
+    (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Move board filters into a saveable view", None, None),
+    (ROADMAP, "Content Security Policy headers", DEVELOPMENT, "Add CSP headers to the web app", None, None),
+    (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "SOC 2 evidence collection for access reviews", "Launched", "planned"),
+    (ROADMAP, "Push notification preferences", DEVELOPMENT, "Push notification for cards assigned to me", "In Build", "planned"),
+    (ROADMAP, "Keyboard-driven command palette for navigation", DEVELOPMENT, "Keyboard shortcut cheat sheet overlay", "In Build", "planned"),
+    # A deal and what was promised in it; the planned ones start once it is won.
+    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "SSO deep-link for portal (SAML assertions)", None, None),
+    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Support ticket submission flow", None, None),
+    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "SOC 2 evidence package assembly", None, None),
+    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Access control evidence collection", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Offline mode — sync queue architecture", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Push notification integration with Firebase", None, None),
+    (PIPELINE, "Jakarta Logistics -- Last-Mile Delivery Board", DELIVERY, "Equipment inventory tracking integration", None, None),
+    (PIPELINE, "Alpine Engineering GmbH -- Manufacturing Board", DELIVERY, "Compliance certificate tracking — SOC 2, ISO", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DELIVERY, "Data export — CSV and JSON download", "Closed Won", "planned"),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DELIVERY, "Role-based portal access — admin vs viewer", "Closed Won", "planned"),
+    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DELIVERY, "API key management self-service", "Closed Won", "planned"),
 )
 
 #: Which board is each board's default child board ("Add child" starts there).
-DEFAULT_CHILD_BOARDS = {OVERLAY: IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME: SOFTWARE}
+#: One entry per connected pair: ``LINKS`` joins no other boards.
+DEFAULT_CHILD_BOARDS = {
+    OVERLAY: IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DELIVERY,
+}
+
+#: The boards the flagship layer and the activity vocabulary are written on. All
+#: or nothing, because the vocabulary spans the four.
+FLAGSHIP_BOARDS = (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE)
 
 
 class _Activities:
@@ -332,16 +369,18 @@ def _at(card, frac):
     return start + (end - start) * frac
 
 
-def _link_boards(seeded, users, acts):
-    """Write the parent/child links, planned children and their activity (#2598)."""
+def _link_boards(seeded, users, acts, pairs):
+    """Write the parent/child links, planned children and their activity (#2598), for these board ``pairs``."""
     admin, maya, jordan = users["admin"], users["maya"], users["jordan"]
     actors = (admin, maya, jordan)
     columns = {
-        name: {c.name: c for c in seeded[name][0].columns.all()} for name in (OVERLAY, PROGRAM_BOARD_NAME)
+        name: {c.name: c for c in seeded[name][0].columns.all()} for name, _child in pairs
     }
     cards = {name: seeded[name][1] for name in seeded}
     ET = CardActivity.EventType
     for n, (pboard, ptitle, cboard, ctitle, needed, kind) in enumerate(LINKS):
+        if (pboard, cboard) not in pairs:
+            continue
         parent, child = cards[pboard][ptitle], cards[cboard][ctitle]
         actor = actors[n % len(actors)]
         # Linked after both cards existed, never before either.
@@ -772,29 +811,36 @@ def seed_connected(cmd, seeded, users, anchor):
     """Build out the overlay, connect the boards and complete the activity vocabulary.
 
     Idempotent the way the rest of the demo seed is: a board that already
-    existed is skipped by the caller, and nothing here runs unless every board
-    it touches was created in this run (``--wipe`` recreates them all).
+    existed is skipped by the caller, and nothing here touches a board that was
+    not created in this run (``--wipe`` recreates them all). The flagship
+    boards are all or nothing; any other pair is linked when both its boards
+    are new.
     """
-    needed = (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE)
-    if not all(name in seeded for name in needed):
+    acts = _Activities()
+    flagship = all(name in seeded for name in FLAGSHIP_BOARDS)
+    if flagship:
+        board, cards = seeded[OVERLAY]
+        new = _build_overlay(cmd, board, cards, users, anchor)
+        _seed_entry_requirement_cases(board, new, users, acts)
+    else:
         cmd.stdout.write(cmd.style.WARNING(
             "Skipping the connected boards, the flagship overlay build-out and the activity "
             "vocabulary: some of the boards they build on already existed and were not "
             "recreated. Re-run with --wipe to seed them."
         ))
-        return
-    board, cards = seeded[OVERLAY]
-    new = _build_overlay(cmd, board, cards, users, anchor)
-    acts = _Activities()
-    _seed_entry_requirement_cases(board, new, users, acts)
-    _link_boards(seeded, users, acts)
-    _seed_vocabulary(seeded, users, acts, anchor)
-    _seed_dimension_plans(board, users, acts, anchor)
+    pairs = [
+        (parent, child) for parent, child in DEFAULT_CHILD_BOARDS.items()
+        if parent in seeded and child in seeded and (flagship or parent not in FLAGSHIP_BOARDS)
+    ]
+    _link_boards(seeded, users, acts, pairs)
+    if flagship:
+        _seed_vocabulary(seeded, users, acts, anchor)
+        _seed_dimension_plans(board, users, acts, anchor)
     acts.flush()
-
-    names = {name: seeded[name][0] for name in seeded}
-    for parent_name, child_name in DEFAULT_CHILD_BOARDS.items():
-        Board.objects.filter(pk=names[parent_name].pk).update(default_child_board=names[child_name], cards_can_have_children=True)
+    for parent, child in pairs:
+        Board.objects.filter(pk=seeded[parent][0].pk).update(
+            default_child_board=seeded[child][0], cards_can_have_children=True,
+        )
 
 
 def keep_overlay_board_first(seeded):

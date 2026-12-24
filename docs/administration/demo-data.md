@@ -14,7 +14,7 @@ Run `python manage.py seed_demo_data` to populate a board with realistic fake da
 
 ## Overview
 
-> **Changed in 1.2** — the board also belongs to a demo Group, and carries a custom field value, a file attachment, a `SavedFilter`, a group invite link (default seed only; `--demo-site` seeds none), and a group label.
+> **Changed in 1.2** — the board also belongs to a demo Group, and carries a custom field value, a file attachment, a `SavedFilter`, a group invite link, and a group label.
 
 It creates a "Visiban Demo Board":
 
@@ -47,11 +47,11 @@ python manage.py seed_demo_data --wipe --force --seed 42
 | `--wipe` | off | Deletes the demo board and recreates it |
 | `--force` | off | Overrides the `DEBUG=False` guard |
 | `--seed N` | `42` | Sets the random seed |
-| `--demo-site` | off | Adds the [hosted demo content](#hosted-demo-instance) |
+| `--demo-site` | off | Seeds the [hosted demo content](#hosted-demo-instance) instead of the default board |
 | `--reset-database` | off | [Empties every table](#resetting-the-whole-database), then seeds |
 | `--scale N` | `1` | Seeds a load-test board instead |
 | `--extra-boards M` | `0` | Adds M small boards owned by `demo3` |
-| `--with-notifications` | off | Adds unread notifications for `demo2` |
+| `--with-notifications` | off | Adds unread notifications for `demo2` (not with `--demo-site`) |
 | `--aged-generations N` | `0` | Adds a separate board with N archived generations |
 | `--linked-boards` | off | Adds the card-parent-link fixture |
 | `--computed-values-board` | off | Adds the computed-values fixture: a 5,000-card board with the maximum 8 computed-value definitions (#2858) |
@@ -106,69 +106,54 @@ The seed command creates five user accounts with unusable passwords (they cannot
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-`seed_demo_data --demo-site` additionally seeds the content a public demo (such as try.visiban.com) needs. Without the flag the command behaves as described above.
+`seed_demo_data --demo-site` seeds the content a public demo (such as try.visiban.com) needs, in place of the default "Visiban Demo Board" and its `demo1` to `demo5` accounts. Without the flag the command behaves as described above.
+
+**The boards are the import dialog's samples.** Every board on the demo site is also a [sample board](../getting-started/sample-boards.md) under the same name, and every sample is a board on the demo site. A visitor who likes a board can import it by that name.
+
+> **Changed in 1.3** — the demo site no longer creates the "Visiban Demo Board" or the Trello import board.
 
 ```bash
 python manage.py seed_demo_data --force --wipe --demo-site
 ```
 
-`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded.
+`--wipe` deletes the demo site's boards before recreating them, including the Marketing Campaigns, Hiring Pipeline and Product Roadmap (Trello import) boards that older releases seeded.
 
 - A board is deleted only if its name matches one of these and the demo `admin` account owns it. Another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it.
 - Any board with one of these names that `admin` owns is deleted, whoever created its content.
-- The command also wipes the main demo board by name, as it does without `--demo-site`.
+- The command also deletes the default "Visiban Demo Board" by name, as it does without `--demo-site`, and does not recreate it.
 - Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
 
 The flag also seeds an "Acme Co" group tree (four subgroups that hold the showcase boards; see [Group tree](../maintainers/demo-site-content.md#group-tree)). `--wipe` deletes that tree too, but only the one the demo `admin` owns; another user's group of the same name is kept.
 
 ### Boards
 
-| Board | Swimlane is a… |
-|---|---|
-| **Software Team** | service area |
-| **Property Management** | property |
-| **Construction** | project |
-| **Sales Territory** | account |
-| **Sales Territory (Overlay)** | account, from the [Sales Overlay sample](../getting-started/sample-boards.md) |
-| **Content Moderation** | content queue |
-| **Logistics Exceptions** | shipment |
-| **Product Roadmap (Trello import)** | one lane, via the [Trello importer](../features/trello-import.md) |
-| **Simple Kanban** | one lane (Team), four columns |
-| **Customer Implementation** | customer; many of its cards are children of cards on Sales Territory (Overlay) |
-| **Platform Program** | parent board of Software Team |
-| **Rollout Waves** | rollout wave (batches of customer sites cut over together) |
-| **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |
-| **Legal & Compliance** | practice area; also the gallery's Legal & Compliance sample |
-| **Team Board** | team or workstream; also the gallery's Simple Kanban sample (not the one-lane Simple Kanban above) |
-| **Sales Pipeline** | region; also the gallery's Sales Pipeline sample |
-| **Customer Support** | customer account; also the gallery's Customer Support sample |
-| **Customer Success** | segment; also the gallery's Customer Success sample |
-| **Project Delivery** | project; also the gallery's Project Delivery sample |
-| **Content Production** | channel; also the gallery's Content Production sample |
-| **Hiring & Recruiting** | department; also the gallery's Hiring & Recruiting sample |
-| **Infrastructure & DevOps** | system; also the gallery's Infrastructure & DevOps sample |
-| **Product Roadmap** | product area; also the gallery's Product Roadmap sample |
+| id | Board | Swimlane is a… |
+|---:|---|---|
+| 1 | **Product Roadmap** | product area; parent board of Software Development |
+| 2 | **Software Team** | service area |
+| 3 | **Property Management** | property |
+| 4 | **Construction** | project |
+| 5 | **Sales Territory** | account |
+| 6 | **Sales Territory (Overlay)** | account; parent board of Customer Implementation |
+| 7 | **Content Moderation** | content queue |
+| 8 | **Logistics Exceptions** | shipment |
+| 9 | **Infrastructure & DevOps** | system |
+| 10 | **Simple Kanban** | one lane (Team), four columns |
+| 11 | **Customer Implementation** | customer |
+| 12 | **Platform Program** | initiative theme; parent board of Software Team |
+| 13 | **Rollout Waves** | rollout wave (batches of customer sites cut over together) |
+| 14 | **Software Development** | squad |
+| 15 | **Legal & Compliance** | practice area |
+| 16 | **Team Board** | team or workstream |
+| 17 | **Sales Pipeline** | region; parent board of Project Delivery |
+| 18 | **Customer Support** | customer account |
+| 19 | **Customer Success** | segment |
+| 20 | **Project Delivery** | project |
+| 21 | **Content Production** | channel |
+| 22 | **Hiring & Recruiting** | department |
 
-- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`.
-
-    | Board | id |
-    |---|---|
-    | Customer Implementation | 11 |
-    | Platform Program | 12 |
-    | Rollout Waves | 13 |
-    | Software Development | 14 |
-    | Legal & Compliance | 15 |
-    | Team Board | 16 |
-    | Sales Pipeline | 17 |
-    | Customer Support | 18 |
-    | Customer Success | 19 |
-    | Project Delivery | 20 |
-    | Content Production | 21 |
-    | Hiring & Recruiting | 22 |
-    | Infrastructure & DevOps | 23 |
-    | Product Roadmap | 24 |
-
-    Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
+- **Stable URLs:** the reset restarts the id sequences and creates the boards in this order, so each board's `/boards/<id>` stays the same and Sales Territory (Overlay) stays at `/boards/6`. A new board goes last.
+- **Board structure:** every board except Simple Kanban shows sub-columns, a check, field sets and a health status, in its own vocabulary.
 - **List order:** Sales Territory (Overlay) is listed first.
 - **Content:** [What `--demo-site` seeds](../maintainers/demo-site-content.md) lists what each board shows, and the visitor's saved filters and notifications.
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
@@ -176,10 +161,11 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 
 ### Gallery sample exporter
 
-The [import gallery's samples](../getting-started/sample-boards.md) are exported from the demo boards (#2774); the separate sample generator (`boards/seed_data/`) is gone. A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, given its Analytics history, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables).
+The [import gallery's samples](../getting-started/sample-boards.md) are exported from the demo boards (#2774); the separate sample generator (`boards/seed_data/`) is gone. The exporter seeds the boards the way `--demo-site` does, dated from the fixed anchor `2026-03-15`, exports each one through the real board exporter and writes it as a sample (JSON, CSV, manifest entry and the generated docs tables).
 
-- **All 12 samples** are defined in `boards/management/commands/_demo_site_gallery.py`. `sales_overlay` is `SALES_OVERLAY`, seeded on the demo site as **Sales Territory (Overlay)** at `/boards/6`; `software_development` and `legal_compliance` are seeded under those names; `simple_kanban` is seeded as **Team Board** and exported under its gallery title, Simple Kanban; the others are appended after the demo's own boards. Their archived Analytics history comes from the demo seed's one history path (`_analytics_plan.py`, written by `_analytics_history.py`), like every other demo board.
-- **Exported before the demo's extras.** Each sample is exported right after its own spec and history are written, so what the demo adds afterwards (the overlay's flagship build-out, cross-board links) is not in the sample.
+- **All 22 samples** come from the demo site's board list, `BOARDS` in `boards/management/commands/_demo_site_data.py`. Each definition carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`). The `title` must be the board's name; the export fails if it is not.
+- **An `id` never changes.** It is the file name and part of the API, so the Team Board sample keeps the id `simple_kanban`, and the one-lane Simple Kanban board has `simple_kanban_one_lane`.
+- **One seed for both.** `--demo-site` and the exporter call the same helper, so a sample carries everything its board shows. The exceptions are listed in [What differs from the demo](../getting-started/sample-boards.md#what-differs-from-the-demo).
 
 ```bash
 cd backend
@@ -189,12 +175,12 @@ python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging
 ```
 
 - **Development and CI only.** Like `seed_demo_data`, the command (`--check` included) refuses to run when `DEBUG` is `False` unless `--force` is passed. The export seeds the demo boards and accounts into the database it runs against, and the seeder re-applies the passwords of any existing `admin`, `maya`, `jordan` and `visitor` accounts before the rollback undoes it, so never point it at a live database.
-- An exported sample ships placeholder users from `demo1` to `demo3`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
+- An exported sample ships placeholder users from `demo1` to `demo3`; the demo accounts are renamed in every user field and `@mention` (the visitor's few mentions and past assignments go to one of those three), and no real email address is written.
 - No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
 - `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). It catches a change to a demo board that carries a `gallery` entry, to the exporter or to the seed history helpers that is committed without re-exporting.
 - The spec seeder writes open and closed blocks, limit overrides, next actions, checklist item assignees and due dates, dimension plans and custom-field-change activity rows (the optional `blocks`, `overrides`, `next_actions`, `checklist_plans`, `dimension_plans` and `custom_field_changes` keys).
-- `test_it_is_the_largest_board_on_the_site` compares Sales Territory (Overlay) with the demo site's own boards only: the gallery boards are import templates sized for the gallery and are exempt (owner decision on #2774). `customer_success` therefore keeps all 129 of its cards; an earlier port had trimmed three (Cascade Consulting, Frontier Retail and Horizon Aerospace) to keep the overlay ahead of it.
+- `test_it_is_the_largest_board_on_the_site` keeps Sales Territory (Overlay) the board with the most cards on its face.
 
 ### Accounts
 

@@ -26,7 +26,9 @@ The seed creates eight showcase boards, each a different workflow with a differe
 
 Software Team has 90 cards, Property Management 71, Construction 76, Sales Territory 66, Content Moderation 86 and Logistics Exceptions 66 (a hand-written core plus generated cards, see 1.3 board structure below), and Rollout Waves 16 (all hand-written), with comments, assignees, labels, and movement history.
 
-**Sales Territory (Overlay) is the [Sales Overlay sample board](../getting-started/sample-boards.md)** (#1889, #2774). Both come from one definition, `SALES_OVERLAY` in `_demo_site_gallery.py`: the demo seeds it like every other board, and `export_sample_boards` exports the sample from it before the flagship layer below is added. It carries:
+**Every board here is also an [import sample](../getting-started/sample-boards.md) under the same name** (#3507). The demo seed and `export_sample_boards` create the boards through one helper, so a sample carries what its board shows, less the links to other boards ([what differs](../getting-started/sample-boards.md#what-differs-from-the-demo)). `test_demo_boards_are_the_samples_3507.py` compares the two card by card.
+
+**Sales Territory (Overlay)** is defined by `SALES_OVERLAY` in `_demo_site_gallery.py` (#1889, #2774), with the flagship layer below added on top. The definition carries:
 
 - 42 cards over ten accounts (the 1.3 flagship build-out below adds 89 deals, 131 cards in all)
 - a full history on every card, like every other seeded board
@@ -50,7 +52,7 @@ The seven other boards each also show off (#1363):
 
 **Analytics history** ([#2759](https://gitlab.com/visiban/visiban/-/issues/2759)). Every showcase board also carries about 180 days of finished work behind the cards it shows, so the Analytics **Swimlanes** tab has something to say on its default 90-day view:
 
-- **Lane verdicts:** on boards with three or more lanes, one lane slower than the board and one faster; the one-lane boards, Simple Kanban and the Trello import, get a verdict and a trend.
+- **Lane verdicts:** on boards with three or more lanes, one lane slower than the board and one faster; the one-lane board, Simple Kanban, gets a verdict and a trend.
 - **Trends:** boards with four or more lanes show trends in both directions; of the three-lane boards, Property Management and Construction show trends both ways, while Software Team and Content Moderation show steady and faster lanes but no slower one.
 - Blocked time in most lanes.
 
@@ -66,11 +68,11 @@ The seven other boards each also show off (#1363):
 
 **Archived:** These cards are archived (they show in the **Archived** tab, titled "*lane* -- finished item *nn*"), so the card counts above, the age mix and the stale and overdue cues are unchanged; they finish at least a day before the reset, counted from the reset day like every other date.
 
-**Smaller boards:** Simple Kanban and the Trello import get the same 20 cards per lane, so each of their lanes has a verdict and a trend; the seed marks the Trello import's **Done** list as its done column.
+**Smaller boards:** Simple Kanban gets the same 20 cards in its one lane, so it has a verdict and a trend.
 
-The generic demo board gets 8 finished cards per lane (6 in the last 90 days), enough for a lane median.
+The default seed's board (not on the demo site) gets 8 finished cards per lane (6 in the last 90 days), enough for a lane median.
 
-Every card on every demo board, the generic demo board included, has a **complete history** (#1889). Its first movement is its creation, each move starts where the previous one ended, and a lost deal never passes through Won. Everything a card holds is backed by the entry the API writes when a person makes that change:
+Every card on every demo board, and on the default seed's board, has a **complete history** (#1889). Its first movement is its creation, each move starts where the previous one ended, and a lost deal never passes through Won. Everything a card holds is backed by the entry the API writes when a person makes that change:
 
 - a `+Label` activity for each label
 - an assignee, priority, weight and due-date change for each value set
@@ -80,62 +82,72 @@ Every card on every demo board, the generic demo board included, has a **complet
 
 Custom-field values and attachments have no card activity in Visiban yet ([#1909](https://gitlab.com/visiban/visiban/-/issues/1909)), so none is seeded for them.
 
-Beyond the showcase boards, **Product Roadmap (Trello import)** is a Trello export, imported ([#1908](https://gitlab.com/visiban/visiban/-/issues/1908)). The command feeds the Trello export under `backend/boards/tests/fixtures/` through the real [Trello importer](../features/trello-import.md), so the board carries genuine **import provenance**: each comment keeps the Trello author's name as text and starts "(imported from Trello)", and the cards keep their exported creation dates.
+**Retired in #3507:** the demo site no longer creates the default "Visiban Demo Board" or the Trello import board (#1908), so that every board on the demo can be imported under its own name. Product Roadmap (id 1) and Infrastructure & DevOps (id 9) took their places in the creation order, so no other board's URL moved. `--wipe` still deletes both old boards from a database that has them.
 
-- **Created after the first seven showcase boards** (ids 2 to 8), as id 9, so Sales Territory (Overlay) stays at `/boards/6`. Simple Kanban is appended after it (see below), then the two connected boards, then Rollout Waves, then Software Development, Legal & Compliance and Team Board.
-- **History:** the importer deliberately writes no movement or activity history, so the seed adds what the API would have written (a creation movement per card, an archive movement for the archived card, and an activity for each value a card holds), credited to the importing admin. The board passes the same history check as the others.
-- **Dates are not moved** to the reset day: the cards keep the export's historical dates, so they read as old.
-- **Shape:** the importer's test fixture (`backend/boards/tests/fixtures/trello_export.json`), so editing that fixture changes the demo.
-- **Members:** the accounts seated on the showcase boards are seated here too, the visitor as a plain member.
-
-**Software Development** is the import gallery's Software Development sample, defined as a demo board (#2774) in `_demo_site_gallery.py` and appended after Rollout Waves (id 14), so no earlier URL moves. It has 79 cards across eight squad lanes, its sample's column limits (In Progress over its WIP limit, with a weight limit), lane notes, seven card fields, four row fields, checklists, comments and merge request links, plus the same Analytics history as every other demo board. `export_sample_boards` exports it as `software_development.json`, so the board and the sample cannot drift apart.
+**Software Development** is the import gallery's Software Development sample, defined as a demo board (#2774) in `_demo_site_gallery.py` and created after Rollout Waves (id 14). It has 79 cards across eight squad lanes, its sample's column limits (In Progress over its WIP limit, with a weight limit), lane notes, seven card fields, four row fields, checklists, comments and merge request links, plus the same Analytics history as every other demo board. `export_sample_boards` exports it as `software_development.json`, so the board and the sample cannot drift apart.
 
 **Legal & Compliance** is the gallery's Legal & Compliance sample, defined the same way (id 15): 108 cards across ten practice-area lanes with its sample's column limits, lane notes, card and row fields, checklists and comments. A card in **Denied** or **Closed** has no earlier stop in an outcome it did not reach. Two copy strings say "transfer documentation" and "intercompany transfers" where the generated sample said "transfer pricing", because demo copy carries no pricing words.
 
-**Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap** (ids 17 to 24, in that order) are the gallery's samples of the same names, defined the same way and exported by `export_sample_boards` (#2774).
+**Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production and Hiring & Recruiting** (ids 17 to 22, in that order), with **Product Roadmap** (id 1) and **Infrastructure & DevOps** (id 9), are defined the same way (#2774).
 
 Each keeps its sample's column limits, lane notes, card and row fields, checklists, comments and links.
 
 - Product Roadmap also carries a dimension plan on its Design review field and a RICE score change in its History (the spec's `dimension_plans` and `custom_field_changes` keys).
 - A card on a board with a lost-type outcome never passes through a winning one first.
-- Every gallery sample, Sales Overlay included, is exported from its demo board.
 
-**Team Board** is the gallery's Simple Kanban sample (id 16): 113 cards across ten team lanes. It also carries one open block, two closed blocks, one limit override, one next action and one checklist item with an assignee and a due date. The one-lane **Simple Kanban** board is a different board and is not exported.
+**Team Board** (id 16) keeps the sample id `simple_kanban` it had when the gallery called it Simple Kanban: 113 cards across ten team lanes. It also carries one open block, two closed blocks, one limit override, one next action and one checklist item with an assignee and a due date. The one-lane **Simple Kanban** board is a different board, exported as `simple_kanban_one_lane`.
 
-**Simple Kanban** ([#2600](https://gitlab.com/visiban/visiban/-/issues/2600), id 10) is the dead-simple first-run board for a visitor who just wants to see a Kanban board: one swimlane (Team), four columns (Backlog, To Do, Doing, Done) and ten cards with a few assignees and labels, a couple of comments and a short movement history, so the Activity tab is not empty. It has no custom fields, checklists, relations, links, sub-columns, tracks or overlays; simple is the feature.
+**Simple Kanban** ([#2600](https://gitlab.com/visiban/visiban/-/issues/2600), id 10) is the dead-simple first-run board for a visitor who just wants to see a Kanban board: one swimlane (Team), four columns (Backlog, To Do, Doing, Done) and ten cards with a few assignees and labels, a couple of comments and a short movement history, so the Activity tab is not empty. It has no custom fields, checklists, relations, links, sub-columns, checks or overlays; simple is the feature.
 
-- **Created after the Trello import,** ahead of the connected boards.
-
-    The reset restarts the id sequences, so appending keeps Sales Territory (Overlay) at `/boards/6`. The connected boards (ids 11 and 12) are appended after it, and Rollout Waves (id 13) after them.
-
-    Because the board list is ordered by most recently updated, the seeder touches Sales Territory (Overlay) last, so the flagship is listed first, ahead of Simple Kanban and the other boards ([#2456](https://gitlab.com/visiban/visiban/-/issues/2456): the account to opportunity to execution story leads; this reverses the Simple-Kanban-first order from #2600).
+- **Listed after the overlay.** Because the board list is ordered by most recently updated, the seeder touches Sales Territory (Overlay) last, so the flagship is listed first, ahead of Simple Kanban and the other boards ([#2456](https://gitlab.com/visiban/visiban/-/issues/2456): the account to opportunity to execution story leads; this reverses the Simple-Kanban-first order from #2600).
 - **Reset:** it is part of the same board list the hourly reset seeds (`seed_demo_data --force --wipe --demo-site --reset-database`), so it is recreated on every reset. Its columns follow the Simple Kanban [template](../getting-started/board-setup.md) without the Review column.
 - **Members:** the demo accounts are seated as on the showcase boards, the visitor as a plain member.
 
-**1.3 board structure** ([#2597](https://gitlab.com/visiban/visiban/-/issues/2597)). Six of the hand-built showcase boards (Software Team, Property Management, Construction, Sales Territory, Content Moderation, Logistics Exceptions) each carry structure in their own vocabulary, defined in the `_STRUCTURE` table at the end of the boards list in `backend/boards/management/commands/_demo_site_data.py`. Rollout Waves has no `_STRUCTURE` entry: no generated cards, WIP limits, sub-columns, tracks, field sets or health status.
+**1.3 board structure** ([#2597](https://gitlab.com/visiban/visiban/-/issues/2597)). Six of the hand-built showcase boards (Software Team, Property Management, Construction, Sales Territory, Content Moderation, Logistics Exceptions) each carry structure in their own vocabulary, defined in the `_STRUCTURE` table at the end of the boards list in `backend/boards/management/commands/_demo_site_data.py`. Rollout Waves and the boards of `_demo_site_gallery.py` are under **Structure of the hand-written boards** below.
 
 - **Volume:** 66 to 90 cards per board (the hand-written core plus deterministic generated cards, same age and due rules), so WIP limits and card aging have something to show. Simple Kanban stays at ten.
 - **Limits:** WIP limits on the two busiest working columns of each board. Software Team (In Progress, Review) and Construction (In Progress) also carry weight limits; the other four boards have none. One per board sits slightly over its limit on purpose (about 1.1 to 1.3 times), so the visitor sees the over-limit state next to a column that is at or under its limit; the seed writes the cards directly, so no limit blocks it.
 - **Stages in columns:** one stage per board is split into sub-columns, for example Content Moderation's In Review into Triage, Policy check and Decision, with each card sitting in one and the gates it passed recorded.
-- **Tracks and field sets:** a dimension field (for example QA sign-off, Tenant notified) shown as a track on a stage, and the board's custom fields grouped into named field sets.
+- **Checks and field sets:** a dimension field (for example QA sign-off, Tenant notified) shown as a check on a stage, and the board's custom fields grouped into named field sets.
 - **Health:** a board health status with a note and a history entry.
-- **Time zone:** no board time zone on these boards (they use the site default); the flagship overlay board below has one set. Column entry requirements are seeded on the flagship overlay board and the two connected boards (below).
+- **Time zone:** no board time zone on these boards (they use the site default); the flagship overlay board below has one set. These six have no entry requirements; the other boards except Simple Kanban do.
 
-**Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Two hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
+**Structure of the hand-written boards** ([#3507](https://gitlab.com/visiban/visiban/-/issues/3507)). The other twelve boards have no generated cards. `_demo_site_structure.py` says where each card stands and what its check says; a title that matches no card, an empty sub-column or a card that does not meet a Block requirement fails the seed. The health note states facts about the cards, and a test counts them.
+
+| Board | Sub-columns on | Check (stage) | Entry requirement |
+|---|---|---|---|
+| Software Development | In Review | Security review (In Review) | Testing: Environments (Block) |
+| Legal & Compliance | Under Review | Privacy review (Under Review) | Approved: Document (Warn) |
+| Team Board | Doing | Design sign-off (Review) | Review: Spec (Warn) |
+| Sales Pipeline | Proposal Sent | Security questionnaire (Negotiation) | Negotiation: Deal value, Expected close (Block) |
+| Customer Support | Investigating | Customer updated (Escalated) | Escalated: Severity, Ticket (Block) |
+| Customer Success | Renewal | Executive review (Renewal) | Renewal: ARR at stake, Health score (Block) |
+| Project Delivery | Execution | Budget approval (Milestone Review) | Milestone Review: Milestone date (Warn) |
+| Content Production | Internal Review | Legal check (Final Approval) | Scheduled: Publish date (Warn) |
+| Hiring & Recruiting | Interview | Scorecards (Interview) | Offer Extended: Level, Candidate profile (Block) |
+| Infrastructure & DevOps | Testing | Change approval (Change Window) | Change Window: Maintenance window (Warn) |
+| Product Roadmap | In Build | Design review (In Build) | In Build: PRD (Warn) |
+| Rollout Waves | Preparing | Site readiness (Cutover) | Cutover: Runbook (Warn) |
+
+Each also has two or three field sets and a board health status; Customer Support, Project Delivery, Infrastructure & DevOps and Rollout Waves have health on some lanes. A card that is in a Warn column without the field carries the warning on the move that brought it in.
+
+**Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Four hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
 
 - **Customer Implementation** (a delivery board, id 11) sits under Sales Territory (Overlay): 11 delivery cards are children of won deals, four planned children wait for their deal to be won (the Needed stage is Won), one planned child was released because its deal reached Commit, and one pair was linked, unlinked and linked again so the timeline shows both directions. One child is blocked, so Children mode shows done, doing, to do and blocked.
 - **Platform Program** (initiatives, id 12) sits above Software Team: eleven of that team's cards are children of four initiatives, two of them planned for In Delivery. Software Team stays the child tier.
+- **Product Roadmap** sits above **Software Development** (#3507): a feature and the engineering work behind it, ten linked cards and three planned ones.
+- **Sales Pipeline** sits above **Project Delivery** (#3507): a deal and what was promised in it, eight linked cards and three planned ones that wait for Closed Won.
 - **Structure on both** ([#2599](https://gitlab.com/visiban/visiban/-/issues/2599)), in their own vocabulary and without generated cards (their cards are the linked children Children mode counts).
 
     - Customer Implementation (21 cards):
         - Build split into Configure, Integrate and Verify and UAT into Customer testing, Fixes and Sign-off.
         - WIP limits on Build and UAT (Build also has a weight limit; card weight is the effort).
         - Go-live date, Customer sponsor and Environment fields in an Implementation field set.
-        - Customer sign-off as a track on UAT.
+        - Customer sign-off as a check on UAT.
         - Entry requirements: UAT blocks a card without a go-live date and an environment, and Live warns when the Implementation set is incomplete. "Cutover plan and rollback" has no go-live date yet, so it is held in Build.
-    - Platform Program (8 cards): In Delivery split into Design, Build and Rollout with a WIP limit, Target quarter, Executive sponsor and Design doc in an Initiative field set, and In Delivery warns when that set is incomplete; "Operational readiness" has no design doc yet.
-- **Where new child cards go:** Sales Territory (Overlay) sends them to Customer Implementation and Platform Program to Software Team, where Add child starts.
-- **Visitor access:** every seeded board, these two included, seats the visitor as a plain member. Platform Program sits in the Engineering group and Sales Territory (Overlay) and Customer Implementation in Revenue (see [Group tree](#group-tree)); the visitor still opens each board, and Children mode on the two parent boards, through the direct membership, which outranks the group-inherited role.
+    - Platform Program (8 cards): In Delivery split into Design, Build and Rollout with a WIP limit, Target quarter, Executive sponsor and Design doc in an Initiative field set, a Funding check on In Delivery, and In Delivery warns when the Initiative set is incomplete; "Operational readiness" has no design doc yet.
+- **Where new child cards go:** Sales Territory (Overlay) sends them to Customer Implementation Platform Program to Software Team, Product Roadmap to Software Development and Sales Pipeline to Project Delivery, where Add child starts.
+- **Visitor access:** every seeded board, these two included, seats the visitor as a plain member. Platform Program sits in the Engineering group and Sales Territory (Overlay) and Customer Implementation in Revenue (see [Group tree](#group-tree)); the visitor still opens each board, and Children mode on the parent boards, through the direct membership, which outranks the group-inherited role.
 
 **Rollout Waves** ([#1406](https://gitlab.com/visiban/visiban/-/issues/1406), id 13). A multi-site rollout showcase, deliberately separate from Customer Implementation (which has one lane per customer) and from Property Management and Sales Territory.
 
@@ -147,17 +159,17 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
 
 **Showcase rules:** It meets the same showcase rules as the other hand-built boards (above): five cards with partly done checklists, three blocking relations whose blocking card is still open plus a related pair, an age mix of fresh, aging and stale cards, and due dates that are overdue (one), due today (the pilot data reconciliation sign-off, which is also in the visitor's inbox as a due-soon alert), upcoming or unset. It also carries the same Analytics history as every other board.
 
-It is defined in `_demo_site_data.py` with no randomness and sits last in `BOARDS`, so no earlier board id moves.
+It is defined in `_demo_site_data.py` with no randomness.
 
 **Sales Territory (Overlay) as the flagship** ([#2599](https://gitlab.com/visiban/visiban/-/issues/2599)).
 
-On top of its spec's 42 cards the seed adds 89 generic deals (131 cards, the largest of the demo site's own boards, ahead of the 122-card Visiban Demo Board; the gallery boards are import templates and are not compared, owner decision on #2774). It also sets:
+On top of its spec's 42 cards the seed adds 89 generic deals (131 cards, the largest board of the demo site). It also sets:
 
 - Card weight as deal size.
 - WIP limits on Discover, Qualify and Shape alongside the sample's Validate and Commercial limits (Validate and Commercial run over on purpose).
 - Per-lane WIP limits on three account lanes (Harborview Bank and Copperline Telecom run over theirs on purpose).
 - Stages with sub-columns on Validate and Commercial.
-- Security review and Legal review as tracks.
+- Security review and Legal review as checks.
 - Three field sets (Deal, Coverage, Next action).
 - Soft limit enforcement and an at-risk health status.
 
@@ -201,7 +213,7 @@ Every link (merge requests, permit portals, CRM records, tracking pages) points 
 
 The boards above sit in one group tree (#3196), so a visitor can see a group page, subgroups, inherited access and a shared label library.
 
-**Access:** `admin` owns every group. `visitor`, `maya` and `jordan` are plain **MEMBERs** of the top group only and reach every subgroup by inheritance; nobody but `admin` is a group admin, and no invite link is seeded (the default seed's link exists for schema-fuzz reachability and would be unusable here).
+**Access:** `admin` owns every group. `visitor`, `maya` and `jordan` are plain **MEMBERs** of the top group only and reach every subgroup by inheritance; nobody but `admin` is a group admin, and no invite link is seeded (the default seed's link exists for schema-fuzz reachability; the demo site does not create that board).
 
 The per-board memberships stay as well, because an explicit board role outranks a group-inherited one, so the visitor's ability to move cards is unchanged.
 
@@ -213,7 +225,7 @@ The per-board memberships stay as well, because an explicit board role outranks 
 | Revenue | Sales Territory, Sales Territory (Overlay), Customer Implementation |
 | Trust & Safety | Content Moderation |
 
-Simple Kanban, the Trello import and every gallery board stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
+Simple Kanban and every board of `_demo_site_gallery.py` except Sales Territory (Overlay) stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
 
 ## Visitor extras
 

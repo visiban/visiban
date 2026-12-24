@@ -1,7 +1,8 @@
 """Write, or check, the gallery sample files exported from the demo boards (#2774).
 
-Every demo spec with a ``gallery`` dict is seeded on its own, exported through
-the real board exporter and written to ``boards/sample_boards/`` (JSON and
+The demo boards are seeded the way ``seed_demo_data --demo-site`` seeds them
+(#3507), and every spec with a ``gallery`` dict is exported through the real
+board exporter and written to ``boards/sample_boards/`` (JSON and
 manifest), ``sample-boards/`` (CSV) and the generated docs tables. See
 ``_sample_export`` for the details.
 

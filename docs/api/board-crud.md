@@ -511,7 +511,7 @@ List the sample boards in gallery order.
 [
   {
     "id": "sales_overlay",
-    "title": "Sales Overlay",
+    "title": "Sales Territory (Overlay)",
     "description": "See which accounts have coverage gaps under an enterprise overlay sales model.",
     "swimlane_theme": "account",
     "card_count": 42,

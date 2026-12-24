@@ -1,8 +1,9 @@
-"""Demo boards that are also import-gallery samples (#2774).
+"""The demo boards written for the import gallery (#2774).
 
-The demo boards are the single source of truth for the gallery: each spec here
-carries a ``gallery`` dict, is seeded on the demo site after the boards in
-``_demo_site_data.BOARDS`` (so no earlier board id moves), and is exported to
+Every demo board is also an import-gallery sample (#3507); these are the ones
+whose specs were written for the gallery first. Each carries its ``gallery``
+dict (the title is the board's name), takes its place in
+``_demo_site_data.BOARDS`` (the order there fixes each board's URL) and is exported to
 ``boards/sample_boards/<id>.json`` and ``sample-boards/<id>.csv`` by
 ``export_sample_boards`` (``_sample_export.py``). Edit a board here, then run
 ``manage.py export_sample_boards``; ``SampleBoardDriftTests`` fails until the
@@ -35,21 +36,23 @@ def days_from_today(days):
 
 
 # Sales Territory (Overlay), gallery id ``sales_overlay`` (#1412, #1889). It is
-# not in ``GALLERY_BOARDS``: ``_demo_site_data.BOARDS`` lists it FIFTH so the
+# not in ``GALLERY_BOARDS``: ``_demo_site_data.BOARDS`` lists it SIXTH so the
 # hosted demo keeps it at /boards/6. It was the hand-written
 # ``seed_data/sales_overlay.py`` until #2774 ported it here; the four archived
 # wins and losses that file put on the face of the board were dropped, since
 # every demo board's finished work comes from ``_analytics_history``, and the
 # generator's two extra sample users (demo4, demo5) were folded into maya and
-# jordan. ``_demo_site_connected`` builds the flagship layer on top of it on the
-# demo site only (sub-columns, more cards, cross-board links), after the export.
+# jordan. ``_demo_site_connected`` builds the flagship layer on top of it
+# (sub-columns, more cards, links to the boards it connects to), and the sample
+# is exported with that layer (#3507); only the links stay behind, because a
+# single-board file cannot name a card on another board.
 SALES_OVERLAY = {
     "name": "Sales Territory (Overlay)",
     "description": "Account coverage under an enterprise overlay model: each row is an account with its primary team (AD, AE, SA, services) and an overlay pod (overlay AE + overlay SA). Which accounts have a coverage gap, and which deals does it put at risk?",
     "gallery": {
         "id": "sales_overlay",
         "order": 2,
-        "title": "Sales Overlay",
+        "title": "Sales Territory (Overlay)",
         "summary": "See which accounts have coverage gaps under an enterprise overlay sales model.",
         "swimlane_theme": "account",
         "highlights": "Enterprise overlay coverage: AD, AE, SA, overlay AE/SA pods and services lead per account. Uses every custom field type and 15 swimlane fields. One account is partly covered and one has no overlay coverage",
@@ -1133,7 +1136,7 @@ TEAM_BOARD = {
     "gallery": {
         "id": "simple_kanban",
         "order": 3,
-        "title": "Simple Kanban",
+        "title": "Team Board",
         "summary": "A general-purpose team board with story points and merge request links.",
         "swimlane_theme": "team",
         "highlights": "Story points, sprint, GitLab merge request links",

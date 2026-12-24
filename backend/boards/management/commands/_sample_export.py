@@ -2,8 +2,9 @@
 
 The demo boards are the single source of truth: a demo spec that carries a
 ``gallery`` dict is also an import-gallery sample. This module seeds those
-specs, exports each one through the real board exporter and writes (or
-compares) the committed files, so the two sets of boards cannot drift:
+specs the way ``seed_demo_data --demo-site`` does, exports each board through
+the real board exporter and writes (or compares) the committed files, so the
+two sets of boards cannot drift:
 
 * ``boards/sample_boards/<id>.json`` and ``sample-boards/<id>.csv``
 * the gallery ``manifest.json`` entry
@@ -15,9 +16,20 @@ by ``SampleBoardDriftTests``) fails when the committed files differ from what
 the specs export. It replaced the separate sample generator (#2774), so every
 gallery sample, and both generated tables, come from here.
 
+A sample is its demo board, less what a single-board file cannot carry (#3507).
+Those differences are all made here, by ``_single_board``:
+
+* no link to a card on another board, and no activity row about one, or about a
+  file or reference the format has no payload for (``NOT_CARRIED_EVENT_TYPES``);
+* no uid of the seeded database inside a Warn record;
+* nothing dated after the anchor: the seed links boards a few hours after a
+  card's last move, which on the demo is still in the past;
+* the generic cast instead of the demo accounts (``PERSONA_TO_SAMPLE_USER``,
+  ``_recast_visitor``), and no member list.
+
 A ``gallery`` dict is ``{"id", "order", "title", "summary", "swimlane_theme",
 "highlights"}``; ``id`` is the manifest id and the file name, a persisted
-contract that is never renamed.
+contract that is never renamed, and ``title`` is the board's name.
 """
 
 import csv
@@ -33,6 +45,8 @@ from django.db import transaction
 from django.test.utils import override_settings
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from boards.models import CardActivity
+
 #: Every sample is dated from this day (the manifest's ``date_anchor``), passed
 #: to the seeder explicitly so the files never depend on the day they were
 #: exported. Midnight UTC, the same shape the demo site's own anchor has.
@@ -47,9 +61,26 @@ MANIFEST_NAME = "manifest.json"
 
 #: A sample ships the generic cast ``demo1``..``demo3`` only (import resolves
 #: assignees against the importer's team, Rule 5 of security-invariants), so
-#: the demo site's own accounts are renamed on the way out. ``admin`` and
-#: ``visitor`` never appear in a sample.
-PERSONA_TO_SAMPLE_USER = {"maya": "demo1", "jordan": "demo2", "admin": "demo3", "visitor": "demo4"}
+#: the demo site's own accounts are renamed on the way out. The published
+#: visitor has no counterpart: ``_recast_visitor`` hands its few mentions and
+#: past assignments to one of these three first.
+PERSONA_TO_SAMPLE_USER = {"maya": "demo1", "jordan": "demo2", "admin": "demo3"}
+_VISITOR = "visitor"
+
+#: Activity types a single-board sample leaves out. A file or a reference has no
+#: payload in a plain JSON export, and a parent or child is a card on another
+#: board, so each row would describe something the imported card does not have.
+NOT_CARRIED_EVENT_TYPES = frozenset({
+    CardActivity.EventType.ATTACHMENT_ADDED, CardActivity.EventType.ATTACHMENT_DELETED,
+    CardActivity.EventType.ATTACHMENT_CHANGED,
+    CardActivity.EventType.REFERENCE_ADDED, CardActivity.EventType.REFERENCE_REMOVED,
+    CardActivity.EventType.REFERENCE_CHANGED,
+    CardActivity.EventType.PARENT_LINKED, CardActivity.EventType.PARENT_UNLINKED,
+    CardActivity.EventType.CHILD_LINKED, CardActivity.EventType.CHILD_UNLINKED,
+    CardActivity.EventType.PARENT_REMOVED_BOARD_DELETED,
+    CardActivity.EventType.CHILDREN_REMOVED_BOARD_DELETED,
+    CardActivity.EventType.PLANNED_RELEASED, CardActivity.EventType.NEEDED_CHANGED,
+})
 _PERSONA_RE = re.compile(r"\b(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")
 _MENTION_RE = re.compile(r"@(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")
 
@@ -94,6 +125,71 @@ def sort_choice_maps(value):
     return value
 
 
+def _recast_visitor(card):
+    """Hand the visitor's part in ``card`` to one of the cast who has no other part in it.
+
+    The visitor is every demo visitor at once, so it means nothing in a sample.
+    On the demo it is only ever mentioned in a comment or was a card's first
+    assignee. Its stand-in is the first of maya, jordan and admin who did not
+    write the mentioning comment, did not assign the card to the visitor and is
+    not who it passed to, so nobody mentions themselves or hands a card to its
+    own assignee. Having passed the card on is fine: people hand off their own work.
+    """
+    mention = re.compile(rf"@{_VISITOR}\b")
+    taken = {c["author"] for c in card["comments"] if mention.search(c["body"])}
+    involved = bool(taken)
+    for row in card["activities"]:
+        if row["event_type"] == "assignee_change" and _VISITOR in (row["from_value"], row["to_value"]):
+            involved = True
+            taken |= {row["from_value"], row["to_value"]}
+            if row["to_value"] == _VISITOR:
+                taken.add(row["actor"])
+    if not involved:
+        return card
+    stand_in = next((name for name in PERSONA_TO_SAMPLE_USER if name not in taken), None)
+    if stand_in is None:
+        raise ValueError(f"{card['title']!r}: every sample user already has a part in the visitor's history")
+
+    def recast(value, key=None):
+        if isinstance(value, dict):
+            return {k: recast(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [recast(v, key) for v in value]
+        if isinstance(value, str):
+            return stand_in if value == _VISITOR and key not in _PROSE_KEYS else mention.sub(f"@{stand_in}", value)
+        return value
+
+    return recast(card)
+
+
+def _clamp_to_anchor(value, key=None):
+    """Bring every ``*_at`` time after the anchor back to it; an import shifts the anchor to its own day."""
+    if isinstance(value, dict):
+        return {k: _clamp_to_anchor(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clamp_to_anchor(v, key) for v in value]
+    if isinstance(value, str) and key and key.endswith("_at") and "T" in value:
+        if datetime.datetime.fromisoformat(value) > SAMPLE_DATE_ANCHOR:
+            return SAMPLE_DATE_ANCHOR.isoformat()
+    return value
+
+
+_UNMET_UID_KEYS = ("requirement_uid", "field_uid", "field_set_uid")
+
+
+def _single_board(data):
+    """The exported board without what only the demo can hold (see the module docstring)."""
+    for card in data["cards"]:
+        card["activities"] = [a for a in card["activities"] if a["event_type"] not in NOT_CARRIED_EVENT_TYPES]
+        for movement in card["movements"]:
+            for item in movement["entry_unmet"] or ():
+                # Random per seed, and they name a requirement of the seeded
+                # board; the import ignores the record's uids.
+                item.update({k: None for k in _UNMET_UID_KEYS if k in item})
+    data["cards"] = [_recast_visitor(card) for card in data["cards"]]
+    return _clamp_to_anchor(data)
+
+
 def gallery_specs(specs):
     """The demo specs that are also gallery samples, validated."""
     found = [s for s in specs if "gallery" in s]
@@ -101,6 +197,10 @@ def gallery_specs(specs):
         missing = [k for k in _REQUIRED_GALLERY_KEYS if k not in spec["gallery"]]
         if missing:
             raise ValueError(f"{spec['name']}: gallery is missing {missing}")
+        # One name per board (#3507): a visitor who likes a demo board looks for
+        # that name in the import dialog.
+        if spec["gallery"]["title"] != spec["name"]:
+            raise ValueError(f"{spec['name']}: gallery title is {spec['gallery']['title']!r}, not the board's name")
     ids = [s["gallery"]["id"] for s in found]
     if len(ids) != len(set(ids)):
         raise ValueError(f"duplicate gallery ids: {sorted(ids)}")
@@ -156,12 +256,10 @@ def _csv_bytes(raw, archived_ids):
     return out.getvalue().encode("utf-8")
 
 
-def sample_files(board, admin, gallery):
+def sample_files(board, admin):
     """Export one seeded board as ``(json_bytes, csv_bytes)`` exactly as the gallery ships them."""
-    data = json.loads(_call_export(board, admin, "json"))
+    data = _single_board(json.loads(_call_export(board, admin, "json")))
     data = sort_choice_maps(remap_personas(data))
-    # The gallery title, not the demo board's name, is the sample's name.
-    data["name"] = gallery["title"]
     # The exporter does not know the anchor; the writer adds it, right after
     # schema_version, as the importer reads it (#1949).
     data = {
@@ -210,12 +308,12 @@ def manifest_entry(gallery, json_bytes):
 
 
 def export_gallery_boards(specs, command=None):
-    """Seed each gallery spec on its own and export it; return ``{id: (json, csv)}``.
+    """Seed the gallery specs as the demo site does and export each; return ``{id: (json, csv)}``.
 
-    Each board is exported right after its own spec and history are written,
-    before the connected layer adds cross-board links, so a sample is that
-    board alone. The seed runs in a transaction that is always rolled back:
-    nothing is left in the database it ran against.
+    Every board is seeded before the first is exported, because the connected
+    layer writes to boards already seeded (#3507). The seed runs in a
+    transaction that is always rolled back: nothing is left in the database it
+    ran against.
     """
     from boards.management.commands.seed_demo_data import Command
 
@@ -231,9 +329,11 @@ def export_gallery_boards(specs, command=None):
     }
     with override_settings(**secrets_), transaction.atomic():
         users = command._ensure_demo_site_users()
+        seeded = command._seed_demo_site_boards(specs, users, SAMPLE_DATE_ANCHOR)
         for spec in specs:
-            board, _cards = command._create_demo_site_board(spec, users, SAMPLE_DATE_ANCHOR)
-            out[spec["gallery"]["id"]] = sample_files(board, users["admin"], spec["gallery"])
+            board, _cards = seeded[spec["name"]]
+            board.refresh_from_db()
+            out[spec["gallery"]["id"]] = sample_files(board, users["admin"])
         transaction.set_rollback(True)
     return out
 

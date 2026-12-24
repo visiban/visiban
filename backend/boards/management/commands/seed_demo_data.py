@@ -64,13 +64,14 @@ Usage:
         other user's board list or access changes.
 
     python manage.py seed_demo_data --force --wipe --demo-site
-        Hosted demo instance (#1034, try.visiban.com). In addition to the
-        normal demo board, seeds eight showcase boards (plus a Trello import
-        board, #1908, a Simple Kanban board, #2600, and two connected boards,
-        #2598), each with a different swimlane entity (#1389, #1412, #1406):
-        Software Team, Property Management, Construction, Sales Territory,
-        Sales Territory (Overlay), Content Moderation, Logistics Exceptions and
-        Rollout Waves (a hand-written core of 16-20 cards each, with comments, assignees, labels,
+        Hosted demo instance (#1034, try.visiban.com). Seeds the boards of
+        ``_demo_site_data.BOARDS`` instead of the normal demo board (#3507):
+        the same boards, under the same names, as the import dialog's samples.
+        Eight are the showcase boards, each with a different swimlane entity
+        (#1389, #1412, #1406): Software Team, Property Management, Construction,
+        Sales Territory, Sales Territory (Overlay), Content Moderation,
+        Logistics Exceptions and Rollout Waves (a hand-written core of 16-20
+        cards each, with comments, assignees, labels,
         movement history, checklists, card and swimlane custom fields, card
         relations and, on Software Team, MR/PR links; #1363 also gives them a
         fresh/aging/stale and due-date mix and seeds the visitor's
@@ -106,13 +107,11 @@ from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.core.files.base import ContentFile
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.test import APIRequestFactory, force_authenticate
 
 from accounts.credentials import lock_user_row, revoke_auth_token
 from accounts.models import SiteSetting, User
@@ -708,14 +707,12 @@ class Command(BaseCommand):
             "--demo-site",
             action="store_true",
             help=(
-                "Also seed the hosted-demo content (#1034, #1389, #1412, #1406): eight showcase "
-                "boards (Software Team, Property Management, Construction, Sales "
-                "Territory, Sales Territory (Overlay), Content Moderation, Logistics Exceptions, Rollout Waves), "
-                "a Trello import (#1908), a Simple Kanban board (#2600) and two connected boards (#2598) plus a site "
-                "admin, the published visitor account and two member accounts, and an Acme Co group tree (#3196; --wipe deletes it). Passwords are read from "
+                "Seed the hosted demo instead of the default demo board (#1034, #3507): the same "
+                "boards as the import dialog's samples, plus a site admin, the published visitor "
+                "account and two member accounts, and an Acme Co group tree (#3196; --wipe deletes "
+                "it). Passwords are read from "
                 "DEMO_LOGIN_PASSWORD / DEMO_ADMIN_PASSWORD / "
-                "DEMO_MEMBER_PASSWORD. Off by default — the default output "
-                "is unchanged."
+                "DEMO_MEMBER_PASSWORD. Off by default."
             ),
         )
         parser.add_argument(
@@ -804,6 +801,10 @@ class Command(BaseCommand):
                 )
             if options["scale"] != 1:
                 raise CommandError("--demo-site cannot be combined with --scale.")
+            # Those notifications are about the default demo board, which the
+            # demo site does not create (#3507); it seeds the visitor's own inbox.
+            if options["with_notifications"]:
+                raise CommandError("--demo-site cannot be combined with --with-notifications.")
         if options.get("reset_database"):
             # Scoped to the demo so a copy-pasted command can never empty a real
             # install: --demo-site (validated above) already demands DEMO_MODE.
@@ -929,6 +930,12 @@ class Command(BaseCommand):
             if deleted:
                 self.stdout.write(f"Deleted existing '{board_name}' and all related data.")
 
+        if options.get("demo_site"):
+            # The demo site is its own board list and nothing else (#3507):
+            # _seed_demo_site creates it. Everything above still ran, so --wipe
+            # clears a default board (and its group) an older release left.
+            return
+
         if Board.objects.filter(name=board_name).exists():
             self.stdout.write(
                 self.style.WARNING(
@@ -972,9 +979,7 @@ class Command(BaseCommand):
             # board only — the --scale load-test board (#1082) is ephemeral
             # CI fixture data with no schemathesis route dependency on these
             # rows.
-            self._create_demo_group(
-                board, users[0], users[1:], invite_link=not options.get("demo_site"),
-            )
+            self._create_demo_group(board, users[0], users[1:])
             self._create_custom_field(board, cards)
             self._create_saved_filter(board, users[0])
             self._create_attachment(cards, users[0])
@@ -1070,9 +1075,8 @@ class Command(BaseCommand):
     def _seed_demo_site(self, options):
         """Seed the try.visiban.com boards and accounts.
 
-        Runs after the normal seed and never draws from ``random`` — it is
-        fully deterministic and cannot perturb the default dataset. The
-        production guard already ran in ``_seed``.
+        Never draws from ``random``: fully deterministic. The production
+        guard already ran in ``_seed``, which creates no board of its own here.
         """
         # Every showcase board is created or imported as the demo admin, so a
         # board is the seed's only if that account owns it. Names like "Team
@@ -1096,29 +1100,36 @@ class Command(BaseCommand):
 
         users = self._ensure_demo_site_users()
         self._lock_down_site_settings()
-        # Let the demo accounts see the main demo board too, alongside the
-        # showcase boards.
-        main = Board.objects.filter(name=BOARD_NAME).first()
-        if main:
-            for key, user in users.items():
-                BoardMembership.objects.get_or_create(
-                    board=main, user=user, defaults=self._demo_site_membership(key),
-                )
-
         # One instant for the whole run, passed down rather than re-read, so a
         # caller can date a board from a fixed day instead (#2774).
         anchor = self._demo_site_anchor()
-        seeded = {}
+        specs = []
         for spec in DEMO_SITE_BOARDS:
             if demo_boards.filter(name=spec["name"]).exists():
                 self.stdout.write(
                     self.style.WARNING(f"'{spec['name']}' already exists — skipping. Use --wipe to recreate.")
                 )
                 continue
-            if "trello" in spec:
-                board, cards = self._import_demo_site_trello(spec, users, anchor)
-            else:
-                board, cards = self._create_demo_site_board(spec, users, anchor)
+            specs.append(spec)
+        seeded = self._seed_demo_site_boards(specs, users, anchor)
+        self._create_demo_site_saved_filters(seeded, users["visitor"])
+        n = self._create_demo_site_notifications(seeded, users, anchor)
+        if n:
+            self.stdout.write(self.style.SUCCESS(f"Seeded {n} notifications for the published visitor."))
+        self._seed_demo_site_groups(users, demo_boards)
+        connected.keep_overlay_board_first(seeded)
+
+    def _seed_demo_site_boards(self, specs, users, anchor):
+        """Create ``specs`` in order and connect them; return ``{name: (board, {title: card})}``.
+
+        The one path to a demo board, shared by ``--demo-site`` and
+        ``export_sample_boards`` (#3507): a sample is exported from the same
+        rows the demo shows, so the two cannot differ except where
+        ``_sample_export`` says so.
+        """
+        seeded = {}
+        for spec in specs:
+            board, cards = self._create_demo_site_board(spec, users, anchor)
             seeded[spec["name"]] = (board, cards)
             self.stdout.write(self.style.SUCCESS(f"Seeded '{spec['name']}': {len(cards)} cards."))
         # The flagship overlay board, the links between boards and the rest of the
@@ -1129,12 +1140,7 @@ class Command(BaseCommand):
         # gate passes here (#2759).
         if connected.OVERLAY in seeded:
             add_history_gates(seeded[connected.OVERLAY][0], actor=users["admin"])
-        self._create_demo_site_saved_filters(seeded, users["visitor"])
-        n = self._create_demo_site_notifications(seeded, users, anchor)
-        if n:
-            self.stdout.write(self.style.SUCCESS(f"Seeded {n} notifications for the published visitor."))
-        self._seed_demo_site_groups(users, demo_boards)
-        connected.keep_overlay_board_first(seeded)
+        return seeded
 
     def _seed_demo_site_groups(self, users, demo_boards):
         """Group the showcase boards under one tree (#3196).
@@ -1298,6 +1304,7 @@ class Command(BaseCommand):
         )
         self._add_demo_site_extras(board, spec, cards, lanes, users, anchor)
         self._add_demo_site_structure(board, spec, columns, cards, users, anchor)
+        self._record_unmet_entries(board, columns, cards)
         # Last, once each card is in its final state (#1889): every label,
         # weight, checklist item and comment it holds gets the activity the
         # API would have written for it.
@@ -1420,8 +1427,9 @@ class Command(BaseCommand):
             column = by_name[col_name]
             subs = [SubColumn.objects.create(column=column, position=i, name=n) for i, n in enumerate(names)]
             stage_cards = sorted((c for c in cards.values() if c.column_id == column.pk), key=lambda c: c.pk)
+            placement = structure.get("placement", {}).get(col_name, {})
             for n, card in enumerate(stage_cards):
-                passed = n % len(subs)
+                passed = placement.get(card.title, n % len(subs))
                 Card.objects.filter(pk=card.pk).update(gates_passed=passed)
                 for gate in range(1, passed + 1):
                     CardGateTransition.objects.create(
@@ -1434,14 +1442,17 @@ class Command(BaseCommand):
 
         # Tracks (#1920): a dimension field bound to the stage it gates, with
         # a value on every card currently in that stage. Values cycle through
-        # the choices so open, satisfied and not-applicable all show.
+        # the choices so open, satisfied and not-applicable all show, unless the
+        # spec gives each card its own (then the dimension has no choices here).
         definitions = {d.name: d for d in CustomFieldDefinition.objects.filter(board=board)}
         for col_name, dim_names in structure["tracks"].items():
             column = by_name[col_name]
             stage_cards = sorted((c for c in cards.values() if c.column_id == column.pk), key=lambda c: c.pk)
             for pos, dim_name in enumerate(dim_names):
                 StageTrack.objects.create(column=column, field_definition=definitions[dim_name], position=pos)
-                choices = structure["dimension_choices"][dim_name]
+                choices = structure["dimension_choices"].get(dim_name)
+                if choices is None:
+                    continue
                 for n, card in enumerate(stage_cards):
                     CustomFieldValue.objects.update_or_create(
                         card=card, field_definition=definitions[dim_name],
@@ -1534,85 +1545,31 @@ class Command(BaseCommand):
             Column.objects.filter(pk=column.pk).update(entry_enforcement=enforcement)
             column.entry_enforcement = enforcement
 
-    def _import_demo_site_trello(self, spec, users, anchor):
-        """Create a demo board by importing a Trello export (#1908).
+    @staticmethod
+    def _record_unmet_entries(board, columns, cards):
+        """Give each card the entry record its column's requirements would have left (#3507).
 
-        Goes through the real Trello importer (``import_trello``), so the
-        board carries genuine import provenance: the Trello author's name kept
-        as text on each comment, ``(imported from Trello)`` bodies, restored
-        ``created_at`` dates. The view body is called directly, past DRF's
-        dispatch, for the same reason as the sample import: this is the seed,
-        not a request, and must not spend the demo admin's import throttle.
-
-        The export lives at ``boards/tests/fixtures/``. Both the release and
-        production images ``COPY . .`` the backend tree and ``.dockerignore``
-        does not exclude ``tests/``, so it is present at seed time.
+        A Warn column records what a card was missing on the move that brought
+        it in; a Block column would have refused the move, so a card that does
+        not meet one is a mistake in the spec and fails the seed. The unmet
+        lists come from the evaluator a real move uses.
         """
-        from pathlib import Path
+        from boards.services.entry_requirements import unmet_requirements
 
-        from boards.views.boards import BoardViewSet
-
-        admin = users["admin"]
-        # Coupled to the importer's test fixture on purpose: editing it changes
-        # the demo board (test_the_board_is_the_export pins its shape).
-        fixture = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / spec["trello"]
-        django_request = APIRequestFactory().post(
-            "/api/v1/boards/import/trello/?confirm=true",
-            {
-                "file": SimpleUploadedFile(fixture.name, fixture.read_bytes(), content_type="application/json"),
-                "name": spec["name"],
-            },
-            format="multipart",
-        )
-        force_authenticate(django_request, user=admin)
-        view = BoardViewSet(action_map={"post": "import_trello"}, format_kwarg=None, args=(), kwargs={})
-        request = view.initialize_request(django_request)
-        view.request = request
-        response = view.import_trello(request)
-        if response.status_code != 201:
-            raise CommandError(f"Importing the Trello export {spec['trello']!r} failed: {response.data}")
-        board = Board.objects.get(pk=response.data["board"]["id"])
-
-        # The importer made the admin the board's admin; seat everyone else the
-        # demo seats on a showcase board, so the visitor can open it.
-        for key, user in users.items():
-            BoardMembership.objects.get_or_create(board=board, user=user, defaults=self._demo_site_membership(key))
-
-        self._complete_trello_history(board, admin)
-        # The importer marks no column done, and Analytics counts finished work
-        # only in a done column (#2774), so the seed marks Done as an admin would.
-        if not Column.objects.filter(board=board, name="Done").update(is_done=True):
-            raise CommandError(f"The Trello export {spec['trello']!r} has no 'Done' list.")
-        cards = {card.title: card for card in board.cards.order_by("id")}
-        self._add_demo_site_analytics_history(board, users, anchor)
-        return board, cards
-
-    def _complete_trello_history(self, board, admin):
-        """Give each imported card the history the Trello importer does not write.
-
-        The importer bulk-creates cards, comments and checklists and writes no
-        movements or activity on purpose (it must not notify or fire card
-        hooks), so a Trello board is, as imported, a set of cards with nothing
-        recording how they came to be. The demo holds every card to the
-        history reconciler (#1889), so the seed writes the same rows the API
-        would have: a creation movement at the card's restored ``created_at``,
-        an archive movement for an archived card, and an activity for each
-        value the card holds, all credited to the importing admin, the way
-        the sample import credits its history. Each comment's activity keeps the Trello
-        author's name as import provenance, as the comment does.
-        """
-        cards = board.cards.select_related("column", "swimlane", "assignee", "created_by")
-        now = timezone.now()
-        for card in cards.order_by("id"):
-            record_creation(card, column=card.column, swimlane=card.swimlane, actor=admin, at=card.created_at)
-            if card.archived_at:
-                at = max(card.archived_at, card.created_at + datetime.timedelta(hours=1))
-                record_archive(card, actor=admin, at=min(at, now - datetime.timedelta(seconds=30)))
-            write_activity_trail(card, actors=[admin])
-            comments = card.comments.order_by("created_at", "id")
-            events = card.activities.filter(event_type="comment_added").order_by("created_at", "id")
-            for event, comment in zip(events, comments):
-                CardActivity.objects.filter(pk=event.pk).update(imported_from_username=comment.imported_from_username)
+        Enforcement = Column.EntryEnforcement
+        for column in columns:
+            if not column.entry_requirements.exists():
+                continue
+            for card in cards.values():
+                if card.column_id != column.pk:
+                    continue
+                unmet = unmet_requirements(column=column, card=card, swimlane_id=card.swimlane_id)
+                if not unmet:
+                    continue
+                if column.entry_enforcement == Enforcement.BLOCK:
+                    raise CommandError(f"{board.name} / {column.name}: {card.title!r} does not meet a blocking requirement")
+                movement = card.movements.filter(to_column=column).order_by("-moved_at", "-id").first()
+                CardMovement.objects.filter(pk=movement.pk).update(entry_unmet=unmet)
 
     @staticmethod
     def _demo_site_anchor():
@@ -2501,7 +2458,7 @@ class Command(BaseCommand):
             created.append(notif)
         return created
 
-    def _create_demo_group(self, board, owner, members=(), invite_link=True):
+    def _create_demo_group(self, board, owner, members=()):
         """Create a demo Group and attach the demo board to it (#1125).
 
         `seed_demo_data` previously left `Board.group` null, so the
@@ -2550,19 +2507,15 @@ class Command(BaseCommand):
                 group=group, user=member, defaults={"role": GroupMembership.Role.MEMBER},
             )
         GroupLabel.objects.create(group=group, name="Demo", color="#6366F1")
-        # --demo-site seeds no invite link (#3196): the hosted demo refuses
-        # invites, so a visible link would be unusable. The link uses
-        # `secrets`, not `random`, so skipping it leaves the seeded random
-        # stream untouched. Expires like any shareable link created through
-        # the API (#1727), so the demo never shows a "Never" row.
-        if invite_link:
-            GroupInviteLink.generate(
-                group=group,
-                created_by=owner,
-                name="Demo invite link",
-                role=GroupInviteLink.Role.MEMBER,
-                expires_at=timezone.now() + datetime.timedelta(days=GROUP_INVITE_LINK_MAX_EXPIRY_DAYS),
-            )
+        # Expires like any shareable link created through the API (#1727), so
+        # the demo never shows a "Never" row.
+        GroupInviteLink.generate(
+            group=group,
+            created_by=owner,
+            name="Demo invite link",
+            role=GroupInviteLink.Role.MEMBER,
+            expires_at=timezone.now() + datetime.timedelta(days=GROUP_INVITE_LINK_MAX_EXPIRY_DAYS),
+        )
         return group
 
     def _create_member_fixture_card(self, board, member):
