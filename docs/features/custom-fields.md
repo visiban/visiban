@@ -191,7 +191,7 @@ A choice named **Blocked** is only a chip; cards have a built-in [blocked state]
 
 ## Hover peek
 
-Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). It lists every custom field with a value: pinned ones under **Pinned fields**, the rest on their own line (prefixed **Other fields —** when the board pins any), up to 6 with `+N more`. Dimension fields are not listed there: the preview counts them in its own [Dimensions row](dimension-fields.md#dimensions-in-the-card-sheet). Hover an entry for the full value and help text.
+Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). It lists every custom field with a value: pinned ones under **Pinned fields**, the rest on their own line (prefixed **Other fields —** when the board pins any), up to 6 with `+N more`. [Checks](dimension-fields.md#dimensions-in-the-card-sheet) are not listed there: the preview counts them in a row of their own. Hover an entry for the full value and help text.
 
 ## Filtering by custom fields
 
