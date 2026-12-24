@@ -10,6 +10,7 @@ Home lists your boards, your cards and your groups. You land on it after signing
 |---|---|
 | **Jump back in** | Boards you opened recently on this device |
 | **My cards** | Open cards assigned to you, soonest due first |
+| **My checks** | Open [dimension](../dimension-fields.md) checks you own on any card, soonest target date first; not shown when you own none |
 | **Needs attention** | Boards and subgroups with stale or blocked cards, or overdue for review |
 | **Your groups** | Starred and recent groups, plus **New group** |
 | **All boards** | The boards you can open |

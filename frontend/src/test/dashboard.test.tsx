@@ -41,10 +41,11 @@ vi.mock('../api/boards', () => ({
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
 
-// Home's My cards section (#3138) loads on its own; an empty list keeps it out of these tests' way.
+// Home's My cards (#3138) and My checks (#3497) load on their own; empty lists keep them out of these tests' way.
 vi.mock('../api/cards', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/cards')>()),
   listMyCards: vi.fn().mockResolvedValue({ count: 0, results: [] }),
+  listMyChecks: vi.fn().mockResolvedValue({ count: 0, results: [] }),
 }))
 
 vi.mock('../api/groups', () => ({
