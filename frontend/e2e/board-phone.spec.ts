@@ -1507,7 +1507,12 @@ for (const width of [390, 320]) {
       expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
       await item.click()
       const dialog = page.getByRole('dialog', { name: 'Add Column' })
-      await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
+      // #3477 — where it goes, read with the Name field.
+      const last = BOARD_FULL.columns[BOARD_FULL.columns.length - 1].name
+      await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveAccessibleDescription(`Goes at the end, after “${last}”.`)
+      // One unbroken name, so the line that names it has to wrap inside the dialog (#3477).
+      const long = 'Supercalifragilisticexpialidocious_handoff_to_implementation_team'
+      await dialog.getByPlaceholder('e.g. In Progress').fill(long)
       const addAnother = dialog.getByRole('button', { name: 'Add and add another' })
       for (const button of [dialog.getByRole('button', { name: 'Cancel' }), addAnother, dialog.getByRole('button', { name: 'Add Column', exact: true })]) {
         const b = (await button.boundingBox())!
@@ -1516,8 +1521,13 @@ for (const width of [390, 320]) {
         expect(b.x + b.width).toBeLessThanOrEqual(width)
       }
       await addAnother.click()
-      await expect(dialog.getByRole('status')).toHaveText('Added “Review”.')
+      await expect(dialog.getByRole('status')).toHaveText(`Added “${long}”.`)
       await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveValue('')
+      const where = dialog.locator('#add-column-position')
+      await expect(where).toContainText(long)
+      expect(await where.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      const box = (await where.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
       await dialog.getByRole('button', { name: 'Done' }).click()
       await expect(dialog).toBeHidden()
       await expect(actions).toBeFocused()
