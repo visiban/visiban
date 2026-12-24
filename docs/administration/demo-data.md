@@ -199,7 +199,7 @@ Passwords come only from the environment and are re-applied on every run. A re-s
 - `DEMO_MODE=true` is not set, or `DEMO_LOGIN_PASSWORD`, `DEMO_ADMIN_PASSWORD` or `DEMO_MEMBER_PASSWORD` is missing
 - the admin password equals the published one
 - `DEMO_LOGIN_USERNAME` names another seeded account
-- it is combined with `--scale`
+- it is combined with `--scale` or `--with-notifications`
 
 **Onboarding tour:** every run marks it **completed** for the published visitor, because the fence refuses the save that finishing it makes. The unpublished accounts get it again on their first login after each reset.
 

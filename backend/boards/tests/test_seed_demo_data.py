@@ -90,6 +90,16 @@ def _demo_site_without_gallery(keep=()):
     return mock.patch.object(seed_module, "DEMO_SITE_BOARDS", subset)
 
 
+def _delivered_deals(board_name):
+    """Titles of the board's won deals whose delivery work has begun on another board (#3507).
+
+    They closed before that work started, so they are older than other done cards.
+    """
+    from boards.management.commands._demo_site_connected import LINKS, OVERLAY
+
+    return {row[1] for row in LINKS if row[0] == board_name == OVERLAY and row[4] is None}
+
+
 class _PinnedDemoSiteSeed:
     """Seed the demo site once per class and run each test at that instant.
 
@@ -1385,6 +1395,9 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             ("Project Delivery", "Milestone Review"): "warn", ("Content Production", "Scheduled"): "warn",
             ("Hiring & Recruiting", "Offer Extended"): "block", ("Infrastructure & DevOps", "Change Window"): "warn",
             ("Product Roadmap", "In Build"): "warn", ("Rollout Waves", "Cutover"): "warn",
+            ("Software Team", "Review"): "warn", ("Property Management", "Scheduled"): "warn",
+            ("Construction", "In Progress"): "warn", ("Sales Territory", "In Progress"): "warn",
+            ("Content Moderation", "Escalated"): "warn", ("Logistics Exceptions", "Awaiting Carrier"): "warn",
         }
         seeded = {
             (c.board.name, c.name): c.entry_enforcement
@@ -1412,6 +1425,12 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             ("Infrastructure & DevOps", "Change Window"): [("Maintenance window", "filled", None)],
             ("Product Roadmap", "In Build"): [("PRD", "filled", None)],
             ("Rollout Waves", "Cutover"): [("Runbook", "filled", None)],
+            ("Software Team", "Review"): [("Target release", "filled", None)],
+            ("Property Management", "Scheduled"): [("Vendor", "filled", None)],
+            ("Construction", "In Progress"): [("Permit #", "filled", None)],
+            ("Sales Territory", "In Progress"): [("Deal value", "filled", None)],
+            ("Content Moderation", "Escalated"): [("Report reason", "filled", None)],
+            ("Logistics Exceptions", "Awaiting Carrier"): [("Tracking link", "filled", None)],
         }
         self.assertEqual(set(expected_rows), set(modes))
         for (board_name, column_name), rows in expected_rows.items():
@@ -1494,7 +1513,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
                     self.assertEqual(link.needed_at_column.board_id, board.pk)
                     self.assertGreater(link.needed_at_column.position, link.parent.column.position)
                     # Work that is not needed yet has not started.
-                    self.assertFalse(link.child.column.is_done)
+                    self.assertEqual(link.child.column.position, 0, link.child.title)
         others = Board.objects.exclude(name__in=DEFAULT_CHILD_BOARDS)
         self.assertFalse(others.filter(cards_can_have_children=True).exists())
 
@@ -1527,8 +1546,9 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         from boards.models import SwimlaneHealthChange
 
         sales = {"Sales Territory", OVERLAY}
-        leaked = SwimlaneHealthChange.objects.filter(note__icontains="Champion left").exclude(swimlane__board__name__in=sales)
-        self.assertFalse(leaked.exists())
+        flavored = SwimlaneHealthChange.objects.filter(note__icontains="champion")
+        self.assertTrue(flavored.filter(swimlane__board__name__in=sales).exists())
+        self.assertFalse(flavored.exclude(swimlane__board__name__in=sales).exists())
 
     def test_visitor_is_not_attributed_seeded_content(self):
         visitor = User.objects.get(username="visitor")
@@ -1764,7 +1784,9 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
             buckets = {"fresh": 0, "aging": 0, "stale": 0}
             # Archived cards are off the board, so they show no tint (#1889:
             # the overlay board archives some closed deals).
-            for card in self._cards(name).filter(archived_at__isnull=True).select_related("column"):
+            # Nor does a done card, so a won deal may be older than its delivery work (#3507).
+            shown = self._cards(name).filter(archived_at__isnull=True).exclude(title__in=_delivered_deals(name))
+            for card in shown.select_related("column"):
                 last = card.movements.filter(movement_type="move").order_by("-moved_at").first().moved_at
                 days = (now - last).total_seconds() / 86400
                 bucket = "stale" if days >= threshold else "aging" if days >= warn else "fresh"
@@ -2177,7 +2199,8 @@ class DemoSiteDataModuleTests(TestCase):
                 self.assertNotIn(last_moved, (3, 7), title)
                 if col_i in done:
                     self.assertIsNone(due, title)
-                    self.assertLessEqual(last_moved, 2, title)
+                    if title not in _delivered_deals(spec["name"]):
+                        self.assertLessEqual(last_moved, 2, title)
 
 
     def test_every_in_flight_column_mixes_fresh_and_long_dwelling_cards(self):
@@ -3084,8 +3107,11 @@ class DemoSiteBoardStructureTests(TestCase):
         board = Board.objects.get(name=OVERLAY)
         commit = board.columns.get(name="Commit")
         warned = CardMovement.objects.filter(card__board=board, entry_unmet__isnull=False)
-        self.assertEqual(warned.count(), 1)
-        movement = warned.get()
+        # The open deal whose champion was cleared, and the lost deals that never had one (#3507).
+        movement = warned.exclude(card__column__is_done=True).get()
+        self.assertEqual(warned.count(), 3)
+        for other in warned:
+            self.assertEqual((other.to_column_id, [i["field_name"] for i in other.entry_unmet]), (commit.pk, ["Champion"]))
         self.assertEqual(movement.to_column_id, commit.pk)
         # PostgreSQL JSONB does not preserve key order, so compare key sets.
         self.assertEqual([set(item) for item in movement.entry_unmet], [set(UNMET_ITEM_KEYS)])
@@ -3184,7 +3210,7 @@ class DemoSiteSubsetSlowTests(_PinnedDemoSiteSeed, TestCase):
         for name in SeedDemoSiteTests.BOARD_NAMES:
             board = Board.objects.get(name=name)
             rule = StaleRule.for_board(board, timezone.now())
-            live = self._cards(name).filter(archived_at__isnull=True)
+            live = self._cards(name).filter(archived_at__isnull=True).exclude(title__in=_delivered_deals(name))
             stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
             self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
             self.assertFalse(stale.filter(column__is_done=True).exists(), name)

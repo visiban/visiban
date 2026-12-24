@@ -131,6 +131,7 @@ from boards.models import (
     CardExternalRef,
     CardGateTransition,
     CardMovement,
+    CardOverride,
     CardRelation,
     Column,
     ColumnEntryRequirement,
@@ -1305,6 +1306,7 @@ class Command(BaseCommand):
         self._add_demo_site_extras(board, spec, cards, lanes, users, anchor)
         self._add_demo_site_structure(board, spec, columns, cards, users, anchor)
         self._record_unmet_entries(board, columns, cards)
+        self._record_check_history(board, cards, users, anchor)
         # Last, once each card is in its final state (#1889): every label,
         # weight, checklist item and comment it holds gets the activity the
         # API would have written for it.
@@ -1549,29 +1551,93 @@ class Command(BaseCommand):
     def _record_unmet_entries(board, columns, cards):
         """Give each card the entry record its column's requirements would have left (#3507).
 
-        A Warn column records what a card was missing on the move that brought
-        it in; a Block column would have refused the move, so a card that does
-        not meet one is a mistake in the spec and fails the seed. The unmet
+        Every active card that entered the column is checked, on its last move
+        into it, whether or not it has moved on since. A Warn column records
+        what the card was missing on that move; a Block column would have
+        refused it, so a card that does not meet one is a mistake in the spec
+        and fails the seed, unless it was forced in with an override. The unmet
         lists come from the evaluator a real move uses.
+
+        A card still lacks a value it never had, but a number moves with the
+        deal: a lost deal is at 0% now and was not when it entered Commit. So a
+        card that has left the column is not judged on a comparison.
         """
         from boards.services.entry_requirements import unmet_requirements
 
         Enforcement = Column.EntryEnforcement
+        Op = ColumnEntryRequirement.Operator
+        comparisons = {Op.GT, Op.GTE, Op.LT, Op.LTE}
+        forced = set(CardOverride.objects.filter(
+            board_id=board.pk, kind=CardOverride.Kind.ENTRY_REQUIREMENTS,
+        ).values_list("card_id", "column_id"))
         for column in columns:
             if not column.entry_requirements.exists():
                 continue
+            entries = {
+                move.card_id: move for move in CardMovement.objects.filter(
+                    card__board=board, to_column=column, movement_type=CardMovement.MovementType.MOVE,
+                ).order_by("moved_at", "id")
+            }
             for card in cards.values():
-                if card.column_id != column.pk:
+                movement, here = entries.get(card.pk), card.column_id == column.pk
+                if card.archived_at is not None or not (here or movement):
                     continue
-                unmet = unmet_requirements(column=column, card=card, swimlane_id=card.swimlane_id)
-                if not unmet:
+                unmet = [
+                    item for item in unmet_requirements(column=column, card=card, swimlane_id=card.swimlane_id)
+                    if here or item["operator"] not in comparisons
+                ]
+                if not unmet or (card.pk, column.pk) in forced:
                     continue
                 if column.entry_enforcement == Enforcement.BLOCK:
                     raise CommandError(f"{board.name} / {column.name}: {card.title!r} does not meet a blocking requirement")
-                movement = card.movements.filter(to_column=column).order_by("-moved_at", "-id").first()
                 if movement is None:
                     raise CommandError(f"{board.name} / {column.name}: {card.title!r} has no move into its column")
                 CardMovement.objects.filter(pk=movement.pk).update(entry_unmet=unmet)
+
+    @staticmethod
+    def _record_check_history(board, cards, users, anchor):
+        """Date each check's answer, and write the history row that goes with it (#3507).
+
+        The row is the one ``apply_custom_field_values`` writes, and the value's
+        ``value_changed_at`` is its time, as there. It falls halfway through the
+        card's first stay in a column that shows the check, which is when
+        somebody answers it; an answer given ahead of that stage (a Product
+        Roadmap feature with its design review done) falls in the card's stay in
+        the column it is in now. Check values only: the board's other fields are
+        part of the card as it was made up.
+        """
+        columns_of = {}
+        for column_id, field_id in StageTrack.objects.filter(column__board=board).values_list("column_id", "field_definition_id"):
+            columns_of.setdefault(field_id, set()).add(column_id)
+        by_id = {card.pk: card for card in cards.values() if card.archived_at is None}
+        moves = {}
+        for card_id, to_column_id, at in CardMovement.objects.filter(card_id__in=by_id).order_by("moved_at", "id").values_list(
+            "card_id", "to_column_id", "moved_at",
+        ):
+            moves.setdefault(card_id, []).append((to_column_id, at))
+        values = list(
+            CustomFieldValue.objects.filter(card_id__in=by_id, field_definition_id__in=columns_of)
+            .select_related("field_definition").order_by("card_id", "field_definition__position")
+        )
+        rows = []
+        for value in values:
+            card, path = by_id[value.card_id], moves[value.card_id]
+            i = next(
+                (i for i, (column_id, _at) in enumerate(path) if column_id in columns_of[value.field_definition_id]),
+                len(path) - 1,
+            )
+            arrived = path[i][1]
+            left = path[i + 1][1] if i + 1 < len(path) else anchor
+            value.value_changed_at = arrived + (left - arrived) / 2
+            rows.append(CardActivity(
+                card=card, event_type=CardActivity.EventType.CUSTOM_FIELD_CHANGED, from_value="", to_value=value.value,
+                actor=card.assignee or users["admin"], item_text=value.field_definition.name,
+            ))
+        CustomFieldValue.objects.bulk_update(values, ["value_changed_at"])
+        # created_at is auto_now_add, so it is set after the insert.
+        for value, row in zip(values, CardActivity.objects.bulk_create(rows)):
+            row.created_at = value.value_changed_at
+        CardActivity.objects.bulk_update(rows, ["created_at"])
 
     @staticmethod
     def _demo_site_anchor():

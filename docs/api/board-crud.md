@@ -514,9 +514,9 @@ List the sample boards in gallery order.
     "title": "Sales Territory (Overlay)",
     "description": "See which accounts have coverage gaps under an enterprise overlay sales model.",
     "swimlane_theme": "account",
-    "card_count": 42,
+    "card_count": 131,
     "includes": ["labels", "checklists", "comments", "history"],
-    "order": 1,
+    "order": 2,
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   }
@@ -544,7 +544,7 @@ List the sample boards in gallery order.
 ### `GET /api/v1/boards/samples/{id}/`
 Return one sample as the raw Visiban JSON export (`Content-Type: application/json`), with a strong `ETag`. Send it back in `If-None-Match` to get `304 Not Modified` with no body.
 
-The bundled nginx (Compose and the Helm frontend) gzips `application/json` for clients that send `Accept-Encoding: gzip`, so a fetch is roughly 30-60 KB on the wire against 265-560 KB raw. A deployment behind a different proxy gets the raw size unless that proxy compresses.
+The bundled nginx (Compose and the Helm frontend) gzips `application/json` for clients that send `Accept-Encoding: gzip`, so a fetch is roughly 10-140 KB on the wire against 0.1-2 MB raw. A deployment behind a different proxy gets the raw size unless that proxy compresses.
 
 | Status | When |
 |---|---|

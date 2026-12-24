@@ -79,8 +79,9 @@ Every card on every demo board, and on the default seed's board, has a **complet
 - a checklist-item added (and checked) entry for each item
 - a comment-added entry at each comment's time
 - an archive movement for each archived card
+- a custom-field change for each check's answer, dated while the card was on the stage that shows the check; the same time is the value's "changed" date
 
-Custom-field values and attachments have no card activity in Visiban yet ([#1909](https://gitlab.com/visiban/visiban/-/issues/1909)), so none is seeded for them.
+The app also records a change of any other custom field and of an attachment. The seed writes no entry for those: the other field values are part of each card as it was made up, apart from Product Roadmap's one RICE score change (below).
 
 **Retired in #3507:** the demo site no longer creates the default "Visiban Demo Board" or the Trello import board (#1908), so that every board on the demo can be imported under its own name. Product Roadmap (id 1) and Infrastructure & DevOps (id 9) took their places in the creation order, so no other board's URL moved. `--wipe` still deletes both old boards from a database that has them.
 
@@ -110,7 +111,19 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
 - **Stages in columns:** one stage per board is split into sub-columns, for example Content Moderation's In Review into Triage, Policy check and Decision, with each card sitting in one and the gates it passed recorded.
 - **Checks and field sets:** a dimension field (for example QA sign-off, Tenant notified) shown as a check on a stage, and the board's custom fields grouped into named field sets.
 - **Health:** a board health status with a note and a history entry.
-- **Time zone:** no board time zone on these boards (they use the site default); the flagship overlay board below has one set. These six have no entry requirements; the other boards except Simple Kanban do.
+- **Time zone:** no board time zone on these boards (they use the site default); the flagship overlay board below has one set.
+- **Entry requirements:** every board except Simple Kanban has at least one; these six have:
+
+    | Board | Entry requirement (all Warn) |
+    |---|---|
+    | Software Team | Review: Target release |
+    | Property Management | Scheduled: Vendor |
+    | Construction | In Progress: Permit # |
+    | Sales Territory | In Progress: Deal value |
+    | Content Moderation | Escalated: Report reason |
+    | Logistics Exceptions | Awaiting Carrier: Tracking link |
+
+- **Field values:** a generated card's values follow from its subject, column and lane (`_demo_site_fill.py`), so a drain goes to the plumber and only a finished review shows a deal as closed won. The same module says which sub-column a hand-written card is in and what its check says, where its checklist or comments already tell.
 
 **Structure of the hand-written boards** ([#3507](https://gitlab.com/visiban/visiban/-/issues/3507)). The other twelve boards have no generated cards. `_demo_site_structure.py` says where each card stands and what its check says; a title that matches no card, an empty sub-column or a card that does not meet a Block requirement fails the seed. The health note states facts about the cards, and a test counts them.
 
@@ -129,7 +142,7 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
 | Product Roadmap | In Build | Design review (In Build) | In Build: PRD (Warn) |
 | Rollout Waves | Preparing | Site readiness (Cutover) | Cutover: Runbook (Warn) |
 
-Each also has two or three field sets and a board health status; Customer Support, Project Delivery, Infrastructure & DevOps and Rollout Waves have health on some lanes. A card that is in a Warn column without the field carries the warning on the move that brought it in.
+Each also has two or three field sets and a board health status; Customer Support, Project Delivery, Infrastructure & DevOps and Rollout Waves have health on some lanes. On every board, a card that entered a Warn column without the field carries the warning on the move that brought it in, also after it has moved on.
 
 **Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Four hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
 
@@ -137,6 +150,7 @@ Each also has two or three field sets and a board health status; Customer Suppor
 - **Platform Program** (initiatives, id 12) sits above Software Team: eleven of that team's cards are children of four initiatives, two of them planned for In Delivery. Software Team stays the child tier.
 - **Product Roadmap** sits above **Software Development** (#3507): a feature and the engineering work behind it, ten linked cards and three planned ones.
 - **Sales Pipeline** sits above **Project Delivery** (#3507): a deal and what was promised in it, eight linked cards and three planned ones that wait for Closed Won.
+- **Children fit their parent:** delivery work under a won deal starts after the deal was won (so five of the overlay's won deals are 6 to 19 days old; a board shows no stale mark in a done column), every child of a shipped initiative is done, a planned child has not left its first column, and a feature close to release has no untouched child. A test holds these rules.
 - **Structure on both** ([#2599](https://gitlab.com/visiban/visiban/-/issues/2599)), in their own vocabulary and without generated cards (their cards are the linked children Children mode counts).
 
     - Customer Implementation (21 cards):
@@ -146,7 +160,7 @@ Each also has two or three field sets and a board health status; Customer Suppor
         - Customer sign-off as a check on UAT.
         - Entry requirements: UAT blocks a card without a go-live date and an environment, and Live warns when the Implementation set is incomplete. "Cutover plan and rollback" has no go-live date yet, so it is held in Build.
     - Platform Program (8 cards): In Delivery split into Design, Build and Rollout with a WIP limit, Target quarter, Executive sponsor and Design doc in an Initiative field set, a Funding check on In Delivery, and In Delivery warns when the Initiative set is incomplete; "Operational readiness" has no design doc yet.
-- **Where new child cards go:** Sales Territory (Overlay) sends them to Customer Implementation Platform Program to Software Team, Product Roadmap to Software Development and Sales Pipeline to Project Delivery, where Add child starts.
+- **Where new child cards go:** Sales Territory (Overlay) sends them to Customer Implementation, Platform Program to Software Team, Product Roadmap to Software Development and Sales Pipeline to Project Delivery, where Add child starts.
 - **Visitor access:** every seeded board, these two included, seats the visitor as a plain member. Platform Program sits in the Engineering group and Sales Territory (Overlay) and Customer Implementation in Revenue (see [Group tree](#group-tree)); the visitor still opens each board, and Children mode on the parent boards, through the direct membership, which outranks the group-inherited role.
 
 **Rollout Waves** ([#1406](https://gitlab.com/visiban/visiban/-/issues/1406), id 13). A multi-site rollout showcase, deliberately separate from Customer Implementation (which has one lane per customer) and from Property Management and Sales Territory.

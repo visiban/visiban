@@ -21,10 +21,10 @@ activity per change, each in the exact shape the API's own writers use:
 A card is modeled as created with its title and description (the creation
 movement is the record of both; the API writes no activity for values sent
 on create) and then edited into its current state, so every other value it
-holds is backed by an activity. Custom-field values, attachments, relations
-and MR/PR links have no card activity in the open-source API (it writes only a
-``card.updated`` change-feed row with no field diff), so nothing is written
-for them here either.
+holds is backed by an activity. The API also records a custom-field change; the
+seeder writes that row for a check's answer only (``_record_check_history`` in
+``seed_demo_data``), and nothing is written here for the other field values,
+attachments, relations and MR/PR links.
 
 No ``random``: every choice is derived from the card, so a re-seed writes the
 same history and no caller's random stream is disturbed.

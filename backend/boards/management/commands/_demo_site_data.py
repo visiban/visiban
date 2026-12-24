@@ -68,6 +68,7 @@ A field value is the string the API would store, except that a
 normalizer the API uses, so a value the API would refuse fails the seed.
 """
 
+from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, VALUES, CardFacts
 from ._demo_site_gallery import GALLERY_BOARDS, INFRA_DEVOPS, PRODUCT_ROADMAP, SALES_OVERLAY
 from ._demo_site_structure import STRUCTURE as HAND_WRITTEN_STRUCTURE
 from ._demo_site_structure import apply_structure
@@ -1380,22 +1381,6 @@ def _filler_cards(spec, count, subjects, places, column_counts, label_names):
     return out
 
 
-def _filler_value(field, title, n):
-    """A deterministic value of the field's type for generated card ``n``."""
-    name, field_type, choices = field[0], field[1], field[2]
-    if field_type == "number":
-        return str(1 + (n * 3) % 9) if "points" in name.lower() else str(100 + (n * 70) % 900)
-    if field_type == "dropdown":
-        return choices[n % len(choices)]
-    if field_type == "multi_select":
-        return [choices[n % len(choices)]]
-    if field_type == "url":
-        return f"https://example.com/records/{1000 + n}"
-    if field_type == "date":
-        return days_from_today(1 + n % 12)
-    return title.split(": ", 1)[-1] if n % 2 else f"{name} {1 + n % 40}"
-
-
 def _resolutions(**by_choice):
     return {"is_dimension": True, "choice_resolutions": dict(by_choice)}
 
@@ -1418,15 +1403,16 @@ _STRUCTURE = {
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Passed": "satisfied"}),
         )],
         "tracks": {"Review": ["QA sign-off"]},
+        "entry_requirements": {"Review": ("warn", [("Target release", "filled", None)])},
         "field_sets": [
             ("Planning", "Sizing and release target", ["Story points", "Target release"]),
             ("Quality", "Sign-offs before a change ships", ["QA sign-off"]),
         ],
         "lane_health": {
-            "API": [(None, "on_track", 14, None), ("on_track", "on_track", 4, "Reconfirmed after the 1.4 freeze")],
-            "Infrastructure": [(None, "at_risk", 10, "Waiting on the new staging cluster"), ("at_risk", "on_track", 3, "Staging cluster is up")],
+            "API": [(None, "on_track", 14, None), ("on_track", "on_track", 4, "Cursor pagination is in review")],
+            "Infrastructure": [(None, "at_risk", 10, "No tested restore of a backup"), ("at_risk", "on_track", 3, "Nightly backups upload and the restore drill is booked")],
         },
-        "health": ("on_track", "Release 1.4 is on schedule; review is the busiest stage."),
+        "health": ("at_risk", "Seven open items for release 1.4 are past due, and In Progress is two over its limit."),
     },
     "Property Management": {
         "filler": (
@@ -1445,12 +1431,13 @@ _STRUCTURE = {
             _resolutions(Yes="satisfied", No="open", **{"Not needed": "not_applicable"}),
         )],
         "tracks": {"Scheduled": ["Tenant notified"]},
+        "entry_requirements": {"Scheduled": ("warn", [("Vendor", "filled", None)])},
         "field_sets": [
             ("Work order", "Where the work is and who does it", ["Unit", "Vendor"]),
             ("Cost", "What the repair is expected to cost", ["Cost estimate"]),
             ("Tenant", "Access and notice", ["Tenant notified"]),
         ],
-        "health": ("at_risk", "Two properties have repairs waiting on parts."),
+        "health": ("at_risk", "Two properties have repairs waiting on parts, and In Progress is two over its limit."),
     },
     "Construction": {
         "filler": (
@@ -1469,11 +1456,12 @@ _STRUCTURE = {
             _resolutions(**{"Not required": "not_applicable", "Scheduled": "open", "Passed": "satisfied"}),
         )],
         "tracks": {"In Progress": ["Inspection status"]},
+        "entry_requirements": {"In Progress": ("warn", [("Permit #", "filled", None)])},
         "field_sets": [
             ("Permitting", "Permit and inspection record", ["Permit #", "Permit portal", "Inspection status"]),
             ("Trade", "Who does the work", ["Subcontractor"]),
         ],
-        "health": ("off_track", "Elm Street is behind: framing waits on a revised permit."),
+        "health": ("off_track", "Elm Street is behind: the amended permit for its footings is past due."),
     },
     "Sales Territory": {
         "filler": (
@@ -1492,16 +1480,17 @@ _STRUCTURE = {
             _resolutions(Yes="satisfied", No="open"),
         )],
         "tracks": {"Waiting on Customer": ["Next step booked"]},
+        "entry_requirements": {"In Progress": ("warn", [("Deal value", "filled", None)])},
         "field_sets": [
             ("Opportunity", "What the deal is worth and where it stands", ["Deal value", "CRM record", "Stage"]),
             ("Follow-up", "Keeping the account warm", ["Next step booked"]),
         ],
         "lane_health": {
-            "Brightwater Health": [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
-            "Kestrel Aerospace": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
-            "Pinecrest Manufacturing": [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
+            "Brightwater Health": [(None, "at_risk", 20, "No pilot environment yet"), ("at_risk", "on_track", 6, "The pilot environment is ready")],
+            "Kestrel Aerospace": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Three more engineering teams want in")],
+            "Pinecrest Manufacturing": [(None, "at_risk", 9, "Decisions are slow"), ("at_risk", "off_track", 2, "Our champion moved to another role")],
         },
-        "health": ("at_risk", "Pinecrest has had no contact in two weeks."),
+        "health": ("at_risk", "Pinecrest has three open items past due, more than any other account."),
     },
     "Content Moderation": {
         "filler": (
@@ -1520,15 +1509,17 @@ _STRUCTURE = {
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Cleared": "satisfied"}),
         )],
         "tracks": {"Escalated": ["Legal review"]},
+        # Warn: an automated takedown escalates with no reporter's reason to fill in.
+        "entry_requirements": {"Escalated": ("warn", [("Report reason", "filled", None)])},
         "field_sets": [
             ("Report", "What was reported and how often", ["Report reason", "Reporter count"]),
             ("Legal", "Counsel sign-off", ["Legal review"]),
         ],
         "lane_health": {
-            "Comments": [(None, "at_risk", 9, "Spam wave outpacing reviewers"), ("at_risk", "on_track", 2, "Backlog cleared after the filter update")],
-            "Live streams": [(None, "on_track", 7, None), ("on_track", "at_risk", 1, "Escalations arriving faster than reviewers can clear them")],
+            "Comments": [(None, "at_risk", 9, "Spam wave outpacing reviewers"), ("at_risk", "on_track", 2, "No report in review has waited a week")],
+            "Live streams": [(None, "on_track", 7, None), ("on_track", "at_risk", 1, "Four reports are escalated, two of them past due")],
         },
-        "health": ("on_track", "The review queue is inside its target; escalations are the thing to watch."),
+        "health": ("at_risk", "In Review is two over its limit of 12, and four escalations wait on legal review."),
     },
     "Logistics Exceptions": {
         "filler": (
@@ -1547,16 +1538,17 @@ _STRUCTURE = {
             _resolutions(Yes="satisfied", No="open", **{"Not needed": "not_applicable"}),
         )],
         "tracks": {"Investigating": ["Customer notified"], "Awaiting Carrier": ["Customer notified"]},
+        "entry_requirements": {"Awaiting Carrier": ("warn", [("Tracking link", "filled", None)])},
         "field_sets": [
             ("Exception", "What went wrong and when it lands", ["Exception type", "ETA"]),
             ("Tracking", "Where to follow it", ["Tracking link"]),
             ("Customer", "Communication with the customer", ["Customer notified"]),
         ],
         "lane_health": {
-            "SHP-25102": [(None, "on_track", 8, None), ("on_track", "on_track", 2, "Carrier confirmed the new delivery window")],
-            "SHP-25544": [(None, "at_risk", 6, "Waiting on the carrier for a pickup time"), ("at_risk", "off_track", 1, "Cold-chain window is about to close")],
+            "SHP-25102": [(None, "on_track", 8, None), ("on_track", "on_track", 2, "The customer chose a replacement shipment")],
+            "SHP-25544": [(None, "at_risk", 6, "The dock door was wrong on the paperwork"), ("at_risk", "off_track", 1, "The delivery is past due: the store was closed on arrival")],
         },
-        "health": ("at_risk", "A temperature-controlled shipment is waiting on the carrier."),
+        "health": ("at_risk", "SHP-25390 is temperature-controlled and has four exceptions waiting on the carrier."),
     },
     # The connected boards (#2599): structure in their own vocabulary, no filler.
     IMPLEMENTATION_BOARD_NAME: {
@@ -1573,6 +1565,10 @@ _STRUCTURE = {
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Signed": "satisfied"}),
         )],
         "tracks": {"UAT": ["Customer sign-off"]},
+        "check_values": {"Customer sign-off": {
+            "Connect network telemetry feeds": "Pending", "Accessibility acceptance testing": "Pending",
+            "Claims portal acceptance run": "Signed",
+        }},
         "field_sets": [
             ("Implementation", "Go-live plan and the customer's sponsor", ["Go-live date", "Customer sponsor", "Environment"]),
             ("Acceptance", "Customer sign-off before go-live", ["Customer sign-off"]),
@@ -1603,7 +1599,7 @@ _STRUCTURE = {
         "tracks": {"In Delivery": ["Funding"]},
         # Set per initiative rather than cycled, the shipped one included.
         "check_values": {"Funding": {
-            "Zero-downtime upgrades": "Approved", "Faster board loads": "Requested", "Search that scales": "Not needed",
+            "Zero-downtime upgrades": "Requested", "Faster board loads": "Approved", "Search that scales": "Not needed",
             "Secure by default": "Approved",
         }},
         "field_sets": [
@@ -1619,42 +1615,76 @@ _STRUCTURE = {
 }
 
 
+def _card_facts(spec):
+    """Every card of ``spec`` as ``CardFacts``, in spec order."""
+    turn = {}
+    facts = []
+    for n, card in enumerate(spec["cards"]):
+        turn[card[2]] = turn.get(card[2], -1) + 1
+        facts.append(CardFacts(
+            title=card[0], column=spec["columns"][card[2]][0], lane=spec["swimlanes"][card[3]][0], age=card[8],
+            k=turn[card[2]], n=n,
+        ))
+    return facts
+
+
+def _place_cards(name, structure, facts):
+    """``{column: {title: sub-column index}}``: where ``PLACES`` puts a card, else in turn."""
+    placement = {}
+    for column, subs in structure["sub_columns"].items():
+        named = PLACES[name][column]
+        cards = [f for f in facts if f.column == column]
+        unknown = set(named) - {f.title for f in cards} - {f.subject for f in facts}
+        if unknown:
+            raise ValueError(f"{name} / {column}: no card is called {sorted(unknown)}")
+        placement[column] = {f.title: named.get(f.title, named.get(f.subject, f.k % len(subs))) for f in cards}
+        if set(placement[column].values()) != set(range(len(subs))):
+            raise ValueError(f"{name} / {column}: a sub-column holds no card")
+    return placement
+
+
 def _apply_structure():
     by_name = {spec["name"]: spec for spec in BOARDS}
     for name, structure in _STRUCTURE.items():
         spec = by_name[name]
+        generated = set()
         if "filler" in structure:
             count, subjects, places, cycle, labels = structure["filler"]
             spec["cards"] = list(spec["cards"]) + _filler_cards(spec, count, subjects, places, cycle, labels)
-            # Give each generated card a value for every plain field, so the
-            # board's fields do not go empty past the hand-written cards.
-            valued = spec["cards"][-count:]
+            generated = {card[0] for card in spec["cards"][-count:]}
         else:
             # A connected board (#2599): its own fields, valued on every card.
             spec["card_fields"] = list(spec["card_fields"]) + list(structure["fields"])
-            valued = spec["cards"]
         for dim_name, choices, help_text, display in structure["dimensions"]:
             spec["card_fields"] = list(spec["card_fields"]) + [(dim_name, "dropdown", choices, False, help_text, display)]
-        plain = [f for f in spec["card_fields"] if not (len(f) > 5 and f[5].get("is_dimension"))]
-        for n, card in enumerate(valued):
-            values = spec["card_field_values"].setdefault(card[0], {})
-            for field in plain:
-                values.setdefault(field[0], _filler_value(field, card[0], n))
+        facts = _card_facts(spec)
+        values = spec["card_field_values"]
+        by_title = {card[0]: card for card in spec["cards"]}
+        for card in facts:
+            if card.title in generated:
+                values[card.title] = VALUES[name](card)
+            elif name in CONNECTED_VALUES:
+                values[card.title] = CONNECTED_VALUES[name](card, due=by_title[card.title][9], labels=by_title[card.title][6])
         for title, field_name in structure.get("held", ()):
-            del spec["card_field_values"][title][field_name]
-        check_values = structure.get("check_values", {})
-        for dim_name, by_title in check_values.items():
-            for title, value in by_title.items():
-                spec["card_field_values"][title][dim_name] = value
+            del values[title][field_name]
+        placement = _place_cards(name, structure, facts)
+        # The check's answer is part of the card like any other value, so the
+        # seeder has nothing left to choose.
+        for dim_name, answers in structure.get("check_values", {}).items():
+            for title, value in answers.items():
+                values[title][dim_name] = value
+        if name in CHECKS:
+            for column, checks in structure["tracks"].items():
+                for card in (f for f in facts if f.column == column):
+                    sub = placement.get(column, {}).get(card.title)
+                    for check in checks:
+                        values.setdefault(card.title, {})[check] = CHECKS[name](card, sub)
         spec["structure"] = {
             k: v for k, v in structure.items() if k not in ("filler", "dimensions", "fields", "held", "check_values")
         }
-        spec["structure"]["dimensions"] = [d[0] for d in structure["dimensions"]]
-        # The choices the seeder cycles over a stage's cards; a dimension whose
-        # values are set above is left out.
-        spec["structure"]["dimension_choices"] = {
-            d[0]: d[1] for d in structure["dimensions"] if d[0] not in check_values
-        }
+        spec["structure"].update(
+            placement=placement, dimensions=[d[0] for d in structure["dimensions"]], dimension_choices={},
+        )
     for name, structure in HAND_WRITTEN_STRUCTURE.items():
         apply_structure(by_name[name], structure)
 

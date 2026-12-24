@@ -6,6 +6,7 @@ and export the samples for real.
 """
 
 import collections
+import copy
 import datetime
 import json
 import re
@@ -21,11 +22,12 @@ from django.utils import timezone
 from boards.management.commands import _demo_site_connected as connected
 from boards.management.commands import _sample_export as sample_export
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
-from boards.management.commands._demo_site_data import BOARDS
+from boards.management.commands._demo_site_data import _STRUCTURE, BOARDS
 from boards.management.commands._demo_site_structure import NA, OK, OPEN, STRUCTURE, Pick, apply_structure
 from boards.management.commands.seed_demo_data import Command as SeedCommand
 from boards.models import (
-    Board, Card, CardMovement, CardParentLink, Column, ColumnEntryRequirement, CustomFieldDefinition, Swimlane,
+    Board, Card, CardMovement, CardOverride, CardParentLink, Column, ColumnEntryRequirement,
+    CustomFieldDefinition, CustomFieldValue, Swimlane,
 )
 
 MANIFEST = json.loads((sample_export.SAMPLE_DIR / sample_export.MANIFEST_NAME).read_text(encoding="utf-8"))
@@ -53,6 +55,27 @@ def _sample(name):
 
 def _active(data):
     return [c for c in data["cards"] if not c["archived_at"]]
+
+
+def _sub_column(data, card):
+    subs = next(c["sub_columns"] for c in data["columns"] if c["name"] == card["column"])
+    return subs[card["gates_passed"]] if subs else None
+
+
+def _past_due(card):
+    return bool(card["due_date"]) and card["due_date"] < sample_export.SAMPLE_DATE_ANCHOR.date().isoformat()
+
+
+_DATE = re.compile(r"\b\d{4}-\d\d-\d\d(T[\d:.]+(\+\d\d:\d\d|Z)?)?")
+
+
+def _undated(value):
+    """``value`` with every date replaced by a mark: the demo counts from today, a sample from its anchor."""
+    if isinstance(value, dict):
+        return {k: _undated(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_undated(v) for v in value]
+    return _DATE.sub("<date>", value) if isinstance(value, str) else value
 
 
 class OneListOfBoardsTests(SimpleTestCase):
@@ -94,6 +117,7 @@ class StructureOnEverySampleTests(SimpleTestCase):
                 self.assertGreaterEqual(len(data["field_sets"]), 2)
                 self.assertTrue(data["health_status"])
                 self.assertTrue(data["health_status_note"])
+                self.assertTrue([c for c in data["columns"] if c["entry_requirements"]])
                 fields = {f["name"] for f in data["custom_fields"]}
                 grouped = [f for s in data["field_sets"] for f in s["fields"]]
                 self.assertEqual(len(grouped), len(set(grouped)))
@@ -206,6 +230,124 @@ class StructureOnEverySampleTests(SimpleTestCase):
         _note, cards, limit = facts("Content Production", "Internal Review")
         self.assertEqual(len(cards), limit + 1)
 
+    def test_the_showcase_boards_health_notes_state_facts_too(self):
+        """Every count in a ``_STRUCTURE`` board's note is counted here, so a wrong one fails."""
+        boards = {name: _sample(name) for name in _STRUCTURE}
+        note = {name: data["health_status_note"] for name, data in boards.items()}
+        cards = {
+            name: [c for c in _active(data) if not next(x["is_done"] for x in data["columns"] if x["name"] == c["column"])]
+            for name, data in boards.items()
+        }
+
+        def over(name, column):
+            limit = next(c["wip_limit"] for c in boards[name]["columns"] if c["name"] == column)
+            return sum(c["column"] == column for c in cards[name]) - limit
+
+        name = "Software Team"
+        self.assertEqual(note[name], "Seven open items for release 1.4 are past due, and In Progress is two over its limit.")
+        self.assertEqual(sum(_past_due(c) and c["custom_field_values"].get("Target release") == "1.4" for c in cards[name]), 7)
+        self.assertEqual(over(name, "In Progress"), 2)
+
+        name = "Property Management"
+        self.assertEqual(note[name], "Two properties have repairs waiting on parts, and In Progress is two over its limit.")
+        self.assertEqual(len({c["swimlane"] for c in cards[name] if _sub_column(boards[name], c) == "Awaiting parts"}), 2)
+        self.assertEqual(over(name, "In Progress"), 2)
+
+        name = "Construction"
+        self.assertEqual(note[name], "Elm Street is behind: the amended permit for its footings is past due.")
+        permit = next(c for c in cards[name] if c["title"] == "Permit amendment for revised footings")
+        self.assertTrue(permit["swimlane"].startswith("Elm Street") and _past_due(permit))
+
+        name = "Sales Territory"
+        self.assertEqual(note[name], "Pinecrest has three open items past due, more than any other account.")
+        late = collections.Counter(c["swimlane"] for c in cards[name] if _past_due(c)).most_common(2)
+        self.assertEqual(late[0], ("Pinecrest Manufacturing", 3))
+        self.assertLess(late[1][1], 3)
+
+        name = "Content Moderation"
+        self.assertEqual(note[name], "In Review is two over its limit of 12, and four escalations wait on legal review.")
+        self.assertEqual(over(name, "In Review"), 2)
+        self.assertEqual(sum(c["column"] == "In Review" for c in cards[name]), 14)
+        self.assertEqual(
+            sum(c["column"] == "Escalated" and c["custom_field_values"]["Legal review"] == "Pending" for c in cards[name]), 4,
+        )
+
+        name = "Logistics Exceptions"
+        self.assertEqual(note[name], "SHP-25390 is temperature-controlled and has four exceptions waiting on the carrier.")
+        self.assertEqual(sum(c["swimlane"] == "SHP-25390" and c["column"] == "Awaiting Carrier" for c in cards[name]), 4)
+        self.assertTrue(any(c["swimlane"] == "SHP-25390" and "emperature" in c["title"] for c in cards[name]))
+
+        name = "Customer Implementation"
+        self.assertEqual(note[name], "Two implementations wait on the customer: data-sharing terms and a cutover window.")
+        waiting = " ".join(
+            " ".join([c["blocked_reason"], c["title"], c["description"], *(x["body"] for x in c["comments"])]) for c in cards[name]
+        ).lower()
+        for words in ("data-sharing terms", "cutover window"):
+            self.assertIn(words, waiting)
+
+        name = "Platform Program"
+        self.assertEqual(note[name], "Three initiatives are in delivery; Operational readiness still needs its design doc.")
+        self.assertEqual(sum(c["column"] == "In Delivery" for c in cards[name]), 3)
+        ready = next(c for c in cards[name] if c["title"] == "Operational readiness")
+        self.assertNotIn("Design doc", ready["custom_field_values"])
+        self.assertEqual(set(note), set(boards))
+
+    def test_the_showcase_lanes_health_notes_state_facts_too(self):
+        """The latest note of every lane, with the card (or the count) it rests on."""
+        def cards(name, lane):
+            return [c for c in _active(_sample(name)) if c["swimlane"] == lane]
+
+        def text(card):
+            return " ".join([
+                card["title"], card["description"], *(c["body"] for c in card["comments"]), *(i["text"] for i in card["checklist"]),
+            ]).lower()
+
+        rests_on = {
+            ("Software Team", "API"): ("Cursor pagination is in review", "Paginate movement history", "cursor pagination"),
+            ("Software Team", "Infrastructure"): (
+                "Nightly backups upload and the restore drill is booked", "Automated database backups to S3", "restore",
+            ),
+            ("Sales Territory", "Brightwater Health"): ("The pilot environment is ready", "Radiology department pilot", "pilot environment"),
+            ("Sales Territory", "Kestrel Aerospace"): ("Three more engineering teams want in", "Engineering org expansion", "three more"),
+            ("Sales Territory", "Pinecrest Manufacturing"): ("Our champion moved to another role", None, "champion"),
+            ("Logistics Exceptions", "SHP-25102"): ("The customer chose a replacement shipment", "Pallet damaged at cross-dock", "replacement"),
+            ("Logistics Exceptions", "SHP-25544"): (
+                "The delivery is past due: the store was closed on arrival", "Consignee closed on arrival", "closed",
+            ),
+        }
+        counted = {
+            ("Content Moderation", "Comments"): "No report in review has waited a week",
+            ("Content Moderation", "Live streams"): "Four reports are escalated, two of them past due",
+        }
+        notes = {
+            (name, lane): rows[-1][3]
+            for name, structure in _STRUCTURE.items() for lane, rows in structure.get("lane_health", {}).items()
+        }
+        self.assertEqual(notes, {**{k: v[0] for k, v in rests_on.items()}, **counted})
+        for (name, lane), (_note, title, words) in rests_on.items():
+            found = [c for c in cards(name, lane) if title in (None, c["title"]) and words in text(c)]
+            self.assertTrue(found, f"{name} / {lane}: no card says {words!r}")
+        self.assertTrue(_past_due(next(
+            c for c in cards("Logistics Exceptions", "SHP-25544") if c["title"] == "Consignee closed on arrival"
+        )))
+        anchor = sample_export.SAMPLE_DATE_ANCHOR
+        for card in cards("Content Moderation", "Comments"):
+            if card["column"] == "In Review":
+                self.assertLess((anchor - datetime.datetime.fromisoformat(card["movements"][-1]["moved_at"])).days, 7, card["title"])
+        escalated = [c for c in cards("Content Moderation", "Live streams") if c["column"] == "Escalated"]
+        self.assertEqual((len(escalated), sum(map(_past_due, escalated))), (4, 2))
+
+    def test_the_overlay_lanes_health_notes_state_facts_too(self):
+        data = _sample(connected.OVERLAY)
+        done = {c["name"] for c in data["columns"] if c["is_done"]}
+        rows = connected.OVERLAY_STRUCTURE["lane_health"]
+        copper = next(s for s in data["swimlanes"] if s["name"] == "Copperline Telecom")
+        self.assertEqual(rows["Copperline Telecom"][-1][3], "Nine open deals against a limit of five")
+        self.assertEqual(copper["wip_limit"], 5)
+        self.assertEqual(sum(c["swimlane"] == copper["name"] and c["column"] not in done for c in _active(data)), 9)
+        self.assertIn("redlines on the telemetry deal", rows["Granite Peak Energy"][-1][3])
+        self.assertTrue(any("redlines" in json.dumps(c) for c in _active(data) if c["swimlane"] == "Granite Peak Energy"))
+
     def test_lane_health_notes_state_facts_about_the_lane(self):
         # Lane health history is not exported, so the notes are read from the structure.
         anchor = sample_export.SAMPLE_DATE_ANCHOR
@@ -243,6 +385,128 @@ class StructureOnEverySampleTests(SimpleTestCase):
             }) + " ".join(c["help"] for c in structure["checks"] if "help" in c)
             for banned in ("pric", "per seat", "seats", "plan tier", "subscription", "dimension", " track "):
                 self.assertNotIn(banned, words.lower(), name)
+
+
+class LinkedCardsAgreeTests(SimpleTestCase):
+    """A child card's progress makes sense under its parent (#3507)."""
+
+    #: The parent's stage at which its children's work goes on.
+    UNDER_WAY = {
+        connected.OVERLAY: "Won", connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build",
+        connected.PIPELINE: "Closed Won",
+    }
+
+    def test_every_pair(self):
+        data = {name: _sample(name) for name in set(connected.DEFAULT_CHILD_BOARDS) | set(connected.DEFAULT_CHILD_BOARDS.values())}
+        card = {(name, c["title"]): c for name, d in data.items() for c in _active(d)}
+        order = {name: [c["name"] for c in d["columns"]] for name, d in data.items()}
+        done = {name: {c["name"] for c in d["columns"] if c["is_done"]} for name, d in data.items()}
+
+        def reached(c, column):
+            return min(m["moved_at"] for m in c["movements"] if m["to_column"] == column)
+
+        for parent_board, parent_title, child_board, child_title, needed, state in connected.LINKS:
+            parent, child = card[parent_board, parent_title], card[child_board, child_title]
+            at, under_way = order[parent_board].index(parent["column"]), order[parent_board].index(self.UNDER_WAY[parent_board])
+            started = [m["moved_at"] for m in child["movements"][1:] if m["movement_type"] == "move"]
+            untouched = order[child_board].index(child["column"]) == 0
+            with self.subTest(parent=parent_title, child=child_title):
+                if state in ("planned", "relinked"):
+                    self.assertTrue(untouched)
+                    self.assertLess(at, order[parent_board].index(needed))
+                elif state == "released":
+                    self.assertGreaterEqual(at, order[parent_board].index(needed))
+                    self.assertGreater(min(started, default="9"), reached(parent, needed))
+                elif parent_board in (connected.OVERLAY, connected.PIPELINE):
+                    # Delivery work starts after the deal is won.
+                    self.assertEqual(at, under_way)
+                    self.assertGreater(min(started, default="9"), reached(parent, parent["column"]))
+                elif parent["column"] in done[parent_board]:
+                    self.assertIn(child["column"], done[child_board])
+                elif at < under_way:
+                    self.assertLessEqual(order[child_board].index(child["column"]), 1)
+                elif at > under_way or _sub_column(data[parent_board], parent) == "Rollout":
+                    self.assertFalse(untouched)
+
+    def test_an_initiative_or_feature_under_way_has_a_child_under_way(self):
+        for board in (connected.PROGRAM_BOARD_NAME, connected.ROADMAP):
+            data, child_data = _sample(board), _sample(connected.DEFAULT_CHILD_BOARDS[board])
+            first = child_data["columns"][0]["name"]
+            column = {c["title"]: c["column"] for c in _active(child_data)}
+            for card in _active(data):
+                children = [row[3] for row in connected.LINKS if row[:2] == (board, card["title"]) and row[5] is None]
+                if children and card["column"] == self.UNDER_WAY[board]:
+                    self.assertTrue(any(column[t] != first for t in children), card["title"])
+
+
+class FieldValuesArePlausibleTests(SimpleTestCase):
+    """Values vary by card and agree with the card's column and subject (#3507)."""
+
+    def _values(self, name, field):
+        out = collections.defaultdict(list)
+        for card in _active(_sample(name)):
+            if card["custom_field_values"].get(field) is not None:
+                out[card["column"]].append(card["custom_field_values"][field])
+        return out
+
+    def test_an_open_deal_is_not_closed_and_gets_likelier_by_stage(self):
+        forecast, chance = self._values("Sales Pipeline", "Forecast"), self._values("Sales Pipeline", "Win probability")
+        means = []
+        for column in ("Prospect", "Qualified", "Discovery", "Demo", "Proposal Sent", "Negotiation"):
+            values = [float(v) for v in chance[column]]
+            self.assertGreater(len(set(values)), 2, column)
+            self.assertLess(max(values), 100, column)
+            self.assertNotIn("Closed won", forecast[column])
+            means.append(sum(values) / len(values))
+        self.assertEqual(means, sorted(means))
+        self.assertEqual(set(forecast["Closed Won"]), {"Closed won"})
+        stages = self._values("Sales Territory", "Stage")
+        for column, values in stages.items():
+            self.assertEqual("Closed won" in values, column == "Done", column)
+
+    def test_project_progress_differs_from_card_to_card(self):
+        done = self._values("Project Delivery", "Percent complete")
+        means = []
+        for column in ("Planning", "Kickoff", "Execution", "Milestone Review", "Wrap-up", "Retro"):
+            values = [float(v) for v in done[column]]
+            if column not in ("Planning", "Retro"):
+                self.assertGreater(len(set(values)), 2, column)
+                self.assertTrue(0 < min(values) and max(values) < 100, column)
+            means.append(sum(values) / len(values))
+        self.assertEqual(means, sorted(means))
+
+    def test_a_generated_cards_values_follow_from_its_subject(self):
+        from boards.management.commands import _demo_site_fill as fill
+
+        for card in _active(_sample("Logistics Exceptions")):
+            subject = card["title"].split(": ")[0]
+            if subject in fill._EXCEPTIONS:
+                self.assertEqual(card["custom_field_values"]["Exception type"], fill._EXCEPTIONS[subject], card["title"])
+                self.assertIn(card["swimlane"], card["custom_field_values"]["Tracking link"])
+        for card in _active(_sample("Property Management")):
+            subject, _, place = card["title"].partition(": ")
+            if subject in fill._REPAIRS:
+                values = card["custom_field_values"]
+                self.assertEqual(values["Unit"].lower(), place.removeprefix("unit ").lower())
+                self.assertIn(values.get("Vendor"), (None, fill._REPAIRS[subject][0]))
+        for card in _active(_sample("Sales Territory")):
+            self.assertGreaterEqual(float(card["custom_field_values"].get("Deal value", 24000)), 24000, card["title"])
+        for card in _active(_sample("Customer Implementation")):
+            environment = card["custom_field_values"].get("Environment")
+            self.assertEqual(environment == "Production", card["column"] == "Live", card["title"])
+
+    def test_a_card_stands_in_the_sub_column_its_own_words_put_it_in(self):
+        for name, title, sub in (
+            ("Property Management", "Rooftop condenser making grinding noise", "Awaiting parts"),
+            ("Property Management", "Kitchen sink leaking under cabinet", "Awaiting parts"),
+            ("Software Team", "Paginate movement history", "Code review"),
+            ("Construction", "Soil compaction testing", "Inspection"),
+            ("Sales Territory", "Proposal for the APAC plants", "Proposal out"),
+            ("Logistics Exceptions", "Pallet damaged at cross-dock", "Contact carrier"),
+        ):
+            data = _sample(name)
+            card = next(c for c in data["cards"] if c["title"] == title)
+            self.assertTrue(_sub_column(data, card).lower().startswith(sub.lower()), (title, _sub_column(data, card)))
 
 
 class StructureRulesTests(SimpleTestCase):
@@ -304,6 +568,72 @@ class SampleIsTheBoardLessItsLinksTests(SimpleTestCase):
                         self.assertEqual([item[k] for k in ("requirement_uid", "field_uid", "field_set_uid")], [None] * 3)
         self.assertGreater(records, 20)
 
+    def test_every_entry_into_a_warn_column_carries_what_the_card_lacks(self):
+        """Also on a card that has moved on, on every board (#3507)."""
+        moved_on = 0
+        for name in SPECS:
+            data = _sample(name)
+            fields_of = {s["name"]: s["fields"] for s in data["field_sets"]}
+            for column in data["columns"]:
+                filled = [r["field"] for r in column["entry_requirements"] if r["operator"] == "filled"]
+                sets = [r["field_set"] for r in column["entry_requirements"] if r["operator"] == "set_complete"]
+                for card in _active(data):
+                    entries = [m for m in card["movements"] if m["movement_type"] == "move" and m["to_column"] == column["name"]]
+                    if not entries:
+                        continue
+                    values = card["custom_field_values"]
+                    lacks = {f for f in filled if values.get(f) in (None, "", [])}
+                    lacks |= {s for s in sets if any(values.get(f) in (None, "", []) for f in fields_of[s])}
+                    recorded = {i["field_name"] or i["field_set_name"] for i in entries[-1]["entry_unmet"] or ()}
+                    where = f"{name} / {column['name']} / {card['title']}"
+                    if column["entry_enforcement"] == "block":
+                        # The one forced card; its override record is not in a sample.
+                        self.assertEqual(bool(lacks), name == connected.OVERLAY and bool(lacks) and card["column"] == "Commercial", where)
+                        self.assertFalse(recorded, where)
+                    else:
+                        self.assertEqual(recorded, lacks, where)
+                        moved_on += bool(recorded) and card["column"] != column["name"]
+        self.assertGreater(moved_on, 20)
+
+    def test_every_check_answer_has_its_history_row(self):
+        """One ``custom_field_changed`` per answer, as the API writes it, at the value's own time (#3507)."""
+        rows, others = 0, set()
+        for name in SPECS:
+            data = _sample(name)
+            stages = collections.defaultdict(set)
+            for column in data["columns"]:
+                for check in column["tracks"]:
+                    stages[check].add(column["name"])
+            for card in _active(data):
+                changes = [a for a in card["activities"] if a["event_type"] == "custom_field_changed"]
+                others |= {(name, card["title"], a["item_text"]) for a in changes if a["item_text"] not in stages}
+                changes = [a for a in changes if a["item_text"] in stages]
+                values = card["custom_field_values"]
+                where = f"{name} / {card['title']}"
+                self.assertEqual(
+                    sorted((a["item_text"], a["from_value"], a["to_value"]) for a in changes),
+                    sorted((f, "", v) for f, v in values.items() if f in stages), where,
+                )
+                moves = card["movements"]
+                for row in changes:
+                    rows += 1
+                    self.assertEqual(row["created_at"], card["custom_field_values_changed_at"][row["item_text"]], where)
+                    self.assertTrue(row["actor"], where)
+                    at = next((i for i, m in enumerate(moves) if m["to_column"] in stages[row["item_text"]]), len(moves) - 1)
+                    self.assertGreaterEqual(row["created_at"], moves[at]["moved_at"], where)
+                    if at + 1 < len(moves):
+                        self.assertLessEqual(row["created_at"], moves[at + 1]["moved_at"], where)
+        self.assertGreater(rows, 300)
+        # Any other field's row is one somebody wrote out for a card.
+        self.assertEqual(others, {
+            (connected.ROADMAP, "Admin audit log with search and export", "RICE score"),
+            *((connected.OVERLAY, title, "Forecast") for title in (
+                "Core ledger modernization", "Grid telemetry observability", "Clinical data platform expansion",
+                "Security analytics add-on",
+            )),
+            (connected.OVERLAY, "Grid telemetry observability", "Deal value"),
+        })
+
     def test_only_the_generic_cast_appears(self):
         for name in SPECS:
             sample_id = ID_BY_NAME[name]
@@ -328,49 +658,58 @@ class DemoSiteEqualsTheSamplesTests(TestCase):
         )
 
     def test_each_board_shows_what_its_sample_imports(self):
-        cast = {**sample_export.PERSONA_TO_SAMPLE_USER, None: None}
+        """The demo board, exported as a sample is, is the committed file but for the dates.
+
+        Every key of the file is compared: lanes with their notes, colors, limits
+        and values, labels, field definitions and sets, checks, requirements,
+        relations, and each card with its values, checklist, comments and history.
+        ``_undated`` keeps whether there is a date and drops which one.
+        """
+        admin = get_user_model().objects.get(username="admin")
         for name in SPECS:
-            data = _sample(name)
-            with self.subTest(name):
-                board = Board.objects.get(name=name)
-                cards = board.cards.select_related("column", "swimlane", "assignee").prefetch_related(
-                    "custom_field_values__field_definition",
-                )
-                dates = {f["name"] for f in data["custom_fields"] if f["field_type"] == "date"}
+            sample = _undated(_sample(name))
+            json_bytes, _csv = sample_export.sample_files(Board.objects.get(name=name), admin)
+            shown = _undated(json.loads(json_bytes))
+            self.assertEqual(sorted(shown), sorted(sample), name)
+            for key in sample:
+                with self.subTest(name, key=key):
+                    if key == "cards":
+                        self.assertEqual([c["title"] for c in shown[key]], [c["title"] for c in sample[key]])
+                        for ours, theirs in zip(shown[key], sample[key]):
+                            self.assertEqual(ours, theirs, theirs["title"])
+                    else:
+                        self.assertEqual(shown[key], sample[key])
 
-                def shown(values):
-                    # A date counts from the day of the seed; whether there is one must agree.
-                    return {k: (bool(v) if k in dates else v) for k, v in values.items()}
 
-                self.assertEqual(
-                    {
-                        c.title: (
-                            c.column.name, c.swimlane.name, c.gates_passed, c.priority, c.weight,
-                            cast[c.assignee.username if c.assignee else None], c.archived_at is None,
-                            shown({v.field_definition.name: v.value for v in c.custom_field_values.all()}),
-                        ) for c in cards
-                    },
-                    {
-                        c["title"]: (
-                            c["column"], c["swimlane"], c["gates_passed"], c["priority"], c["weight"], c["assignee"],
-                            c["archived_at"] is None, shown(c["custom_field_values"]),
-                        ) for c in data["cards"]
-                    },
-                )
-                self.assertEqual(
-                    [
-                        (c.name, c.wip_limit, c.weight_limit, list(c.sub_columns.order_by("position").values_list("name", flat=True)),
-                         c.entry_enforcement, c.entry_requirements.count())
-                        for c in board.columns.order_by("position")
-                    ],
-                    [
-                        (c["name"], c["wip_limit"], c["weight_limit"], c["sub_columns"], c["entry_enforcement"], len(c["entry_requirements"]))
-                        for c in data["columns"]
-                    ],
-                )
-                self.assertEqual((board.health_status, board.health_status_note or ""), (data["health_status"], data["health_status_note"] or ""))
-                self.assertEqual(board.description, data["description"])
-                self.assertEqual(board.cards_can_have_children, data["cards_can_have_children"])
+class TheComparisonSeesEveryDifferenceTests(SimpleTestCase):
+    """What ``_undated`` drops is dates only: each of these edits to a file still shows (#3507)."""
+
+    def test_each_kind_of_edit_shows(self):
+        def lane(key, value):
+            return lambda d: d["swimlanes"][0].update({key: value})
+
+        def on_card(key, value):
+            return lambda d: next(c for c in d["cards"] if c[key]).update({key: value})
+
+        edits = {
+            "lane notes": lane("notes", "Something else"), "lane color": lane("color", "#000000"), "lane limit": lane("wip_limit", 99),
+            "lane values": lane("custom_field_values", {}), "added lane": lambda d: d["swimlanes"].append(dict(d["swimlanes"][0], name="New")),
+            "labels": lambda d: d["labels"].clear(), "relations": lambda d: d["relations"].clear(),
+            "field sets": lambda d: d["field_sets"].clear(), "card labels": on_card("labels", []),
+            "checklist": on_card("checklist", []), "comments": on_card("comments", []), "a due date": on_card("due_date", None),
+            "checks": lambda d: next(c for c in d["columns"] if c["tracks"]).update(tracks=[]),
+            "field help": lambda d: d["custom_fields"][0].update(help_text="Something else"),
+            "field choices": lambda d: next(f for f in d["custom_fields"] if f["choices"])["choices"].append("New"),
+            "requirement": lambda d: next(c for c in d["columns"] if c["entry_requirements"])["entry_requirements"].clear(),
+            "card value": lambda d: next(c for c in d["cards"] if c["custom_field_values"])["custom_field_values"].popitem(),
+        }
+        for name in ("Software Team", "Sales Pipeline"):
+            sample = _sample(name)
+            for what, edit in edits.items():
+                with self.subTest(name, edit=what):
+                    edited = copy.deepcopy(sample)
+                    edit(edited)
+                    self.assertNotEqual(_undated(edited), _undated(sample))
 
 
 @override_settings(**_DEMO_SETTINGS)
@@ -428,6 +767,30 @@ class EntryRecordRulesTests(TestCase):
     def test_a_warn_column_records_what_was_missing_on_the_move(self):
         self._record(Column.EntryEnforcement.WARN)
         self.assertIn("Spec", json.dumps(self.move.entry_unmet))
+
+    def test_a_card_that_has_moved_on_keeps_its_record_but_is_not_judged_on_a_number(self):
+        later = Column.objects.create(board=self.board, name="Later", position=2)
+        chance = CustomFieldDefinition.objects.create(board=self.board, name="Chance", field_type="number", position=1)
+        ColumnEntryRequirement.objects.create(
+            column=self.gated, field_definition=chance, operator=ColumnEntryRequirement.Operator.GTE, operand=75, position=1,
+        )
+        CustomFieldValue.objects.create(card=self.card, field_definition=chance, value="0")
+        CardMovement.objects.create(
+            card=self.card, from_column=self.gated, to_column=later, from_swimlane=self.card.swimlane,
+            to_swimlane=self.card.swimlane, moved_by=self.card.created_by,
+        )
+        Card.objects.filter(pk=self.card.pk).update(column=later)
+        self.card.refresh_from_db()
+        self._record(Column.EntryEnforcement.WARN)
+        self.assertEqual([i["field_name"] for i in self.move.entry_unmet], ["Spec"])
+
+    def test_a_card_forced_into_a_block_column_is_left_to_its_override(self):
+        CardOverride.objects.create(
+            board=self.board, card=self.card, column=self.gated, movement=self.move, actor=self.card.created_by,
+            actor_basis=CardOverride.ActorBasis.ADMIN, kind=CardOverride.Kind.ENTRY_REQUIREMENTS, reason="Agreed", unmet=[],
+        )
+        self._record(Column.EntryEnforcement.BLOCK)
+        self.assertFalse(self.move.entry_unmet)
 
     def test_a_card_that_does_not_meet_a_block_column_fails_the_seed(self):
         with self.assertRaisesMessage(CommandError, "does not meet a blocking requirement"):

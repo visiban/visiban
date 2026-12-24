@@ -149,8 +149,8 @@ OVERLAY_STRUCTURE = {
     },
     "lane_health": {
         "Harborview Bank": [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
-        "Granite Peak Energy": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
-        "Copperline Telecom": [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
+        "Granite Peak Energy": [(None, "on_track", 12, None), ("on_track", "on_track", 2, "Counsel is turning the redlines on the telemetry deal")],
+        "Copperline Telecom": [(None, "at_risk", 9, "Open deals passed the limit"), ("at_risk", "off_track", 2, "Nine open deals against a limit of five")],
     },
     "health": (
         "at_risk",
@@ -248,6 +248,8 @@ def _build_overlay(cmd, board, cards, users, anchor):
 
     cmd._add_demo_site_structure(board, {"cards": [], "structure": OVERLAY_STRUCTURE}, columns, cards, users, anchor)
 
+    cmd._record_check_history(board, cards, users, anchor)
+
     # Soft limits on, so an over-limit column is a decision somebody made and
     # the overrides seeded below have something to have overridden.
     Board.objects.filter(pk=board.pk).update(
@@ -267,7 +269,8 @@ def _build_overlay(cmd, board, cards, users, anchor):
 #: ``kind``: None is a plain link ("Needed: Now"); ``planned`` is child work
 #: for a later parent stage (#2371); ``released`` is a planned child whose
 #: parent has reached the stage; ``relinked`` was linked, unlinked and linked
-#: again, so the timeline shows both directions.
+#: again, so the timeline shows both directions. A child's progress fits its
+#: parent's stage: ``LinkedCardsAgreeTests`` holds the rules.
 LINKS = (
     (OVERLAY, "Branch analytics renewal", IMPLEMENTATION_BOARD_NAME, "Migrate branch reporting data", None, None),
     (OVERLAY, "Branch analytics renewal", IMPLEMENTATION_BOARD_NAME, "Train branch analysts", None, None),
@@ -288,39 +291,40 @@ LINKS = (
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Upgrade PostgreSQL 15 to 16", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Automated database backups to S3", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Add health check for the load balancer", None, None),
-    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Reduce frontend bundle below 200 KB gzipped", None, None),
-    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Paginate movement history", None, None),
+    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Cache board summary: swimlane settings", None, None),
+    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Profile slow query: attachments", None, None),
     (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Fix pagination cursors on Safari", None, None),
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Write the on-call runbook", "In Delivery", "planned"),
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Set up preview environments for merge requests", "In Delivery", "planned"),
-    (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Structured JSON logging", None, None),
-    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Rate limit auth endpoints", None, None),
-    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Audit endpoints for IDOR", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Structured JSON logging", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Tighten validation: attachments", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Update dependency: board header", None, None),
     # The gallery's pairs (#3507). A feature and the engineering work behind it.
     (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Webhook retry with exponential backoff", None, None),
-    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Background job dashboard for stuck tasks", None, None),
+    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Idempotency keys for card creation", None, None),
     (ROADMAP, "Offline-first card editing", DEVELOPMENT, "Offline queue for card edits on flaky connections", None, None),
     (ROADMAP, "Role-based API key scoping", DEVELOPMENT, "Audit API tokens older than one year", None, None),
     (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Typed client SDK generated from the OpenAPI schema", None, None),
     (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Add curl examples to every endpoint page", None, None),
-    (ROADMAP, "Tablet split-view for board and card detail", DEVELOPMENT, "Tablet layout for the board view", None, None),
+    (ROADMAP, "Tablet split-view for board and card detail", DEVELOPMENT, "Column header collapse remembers its state", None, None),
     (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "Audit log writer shared by every service", None, None),
-    (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Move board filters into a saveable view", None, None),
+    (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Add an updated_since filter to the card list", None, None),
     (ROADMAP, "Content Security Policy headers", DEVELOPMENT, "Add CSP headers to the web app", None, None),
     (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "SOC 2 evidence collection for access reviews", "Launched", "planned"),
     (ROADMAP, "Push notification preferences", DEVELOPMENT, "Push notification for cards assigned to me", "In Build", "planned"),
     (ROADMAP, "Keyboard-driven command palette for navigation", DEVELOPMENT, "Keyboard shortcut cheat sheet overlay", "In Build", "planned"),
-    # A deal and what was promised in it; the planned ones start once it is won.
-    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "SSO deep-link for portal (SAML assertions)", None, None),
-    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Support ticket submission flow", None, None),
-    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "SOC 2 evidence package assembly", None, None),
-    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Access control evidence collection", None, None),
-    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Offline mode — sync queue architecture", None, None),
-    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Push notification integration with Firebase", None, None),
-    (PIPELINE, "Jakarta Logistics -- Last-Mile Delivery Board", DELIVERY, "Equipment inventory tracking integration", None, None),
+    # A deal and what was promised in it. Delivery starts once the deal is won: the
+    # planned ones wait for it, and nothing below a won deal left Planning before it closed.
+    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Role-based portal access — admin vs viewer", None, None),
+    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Notification preferences center", None, None),
+    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Cloud security posture review — CIS benchmarks", None, None),
+    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Network segmentation review with diagrams", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Spend tracking dashboard — by vendor and category", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Customer feedback widget embedded in portal", None, None),
+    (PIPELINE, "Jakarta Logistics -- Last-Mile Delivery Board", DELIVERY, "Usage dashboard — users and API calls", None, None),
     (PIPELINE, "Alpine Engineering GmbH -- Manufacturing Board", DELIVERY, "Compliance certificate tracking — SOC 2, ISO", None, None),
     (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DELIVERY, "Data export — CSV and JSON download", "Closed Won", "planned"),
-    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DELIVERY, "Role-based portal access — admin vs viewer", "Closed Won", "planned"),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DELIVERY, "Procurement approval workflow — multi-tier", "Closed Won", "planned"),
     (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DELIVERY, "API key management self-service", "Closed Won", "planned"),
 )
 
@@ -568,7 +572,8 @@ def _seed_dimension_plans(board, users, acts, anchor):
         card, actor = row.card, (users["maya"], users["jordan"])[n % 2]
         owner = (users["jordan"], users["maya"])[n % 2]
         target = (anchor.date() + datetime.timedelta(days=days)).isoformat()
-        planned_at = min(_at(card, 0.65), acts.latest)
+        # Planned once the check had its answer, never before.
+        planned_at = min(max(_at(card, 0.65), row.value_changed_at), acts.latest)
         plan = CardDimensionPlan.objects.create(
             card=card, field_definition=row.field_definition, owner=owner,
             next_action=action, target_date=target, updated_by=actor,
@@ -744,7 +749,8 @@ def add_card_states(spec, cards, users, anchor):
         card = cards[title]
         definition = CustomFieldDefinition.objects.get(board=card.board, name=dimension, is_dimension=True)
         target = (anchor.date() + datetime.timedelta(days=days)).isoformat()
-        planned_at = _at(card, 0.65)
+        value = CustomFieldValue.objects.get(card=card, field_definition=definition)
+        planned_at = max(_at(card, 0.65), value.value_changed_at)
         plan = CardDimensionPlan.objects.create(
             card=card, field_definition=definition, owner=users[owner], next_action=action,
             target_date=target, updated_by=users[owner],
@@ -822,6 +828,8 @@ def seed_connected(cmd, seeded, users, anchor):
         board, cards = seeded[OVERLAY]
         new = _build_overlay(cmd, board, cards, users, anchor)
         _seed_entry_requirement_cases(board, new, users, acts)
+        # After the cases, so a cleared value and the forced move are both seen.
+        cmd._record_unmet_entries(board, list(board.columns.order_by("position")), cards)
     else:
         cmd.stdout.write(cmd.style.WARNING(
             "Skipping the flagship overlay build-out, its connected boards and the activity "

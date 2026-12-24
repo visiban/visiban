@@ -50,7 +50,10 @@ A sample carries what its board shows, except for what one board's file cannot h
 - **Links to cards on other boards.** On the demo, four boards have child cards on another board (for example Sales Pipeline and Project Delivery). A sample is one board, so those links and their history entries are left out. The four parent boards still allow child cards, but an imported one has no default child board until you choose it in the board's settings.
 - **People.** The demo's accounts become `demo1` to `demo3`, and a sample lists no members.
 - **Dates.** They count from the day you import, not from the demo's last reset.
-- **History of attached files and references, and swimlane health history.** Board exports do not carry them.
+- **History of attached files and references.** Board exports do not carry it.
+- **Health history and swimlane health notes.** The board's health status and note and each swimlane's status are in the sample; the earlier changes and the swimlane notes are not.
+- **Override records.** On the demo, a card forced past a limit or an entry requirement has a record of who did it and why. In the sample the card is in the same column without that record, for example one card in **Commercial** of Sales Territory (Overlay) that has no next step.
+- **Saved filters and notifications.** They belong to the demo's visitor account, not to a board.
 
 ## How to import
 
@@ -152,7 +155,7 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
     Sales Territory (Overlay) uses all of them on one board. At most two per template are pinned to the card face.
 - **Swimlane fields.** (Not on Customer Implementation, Platform Program or Simple Kanban.) Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.
 - **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban splits one or more columns into sub-columns, shows a check on a column (for example Security review on Software Development, with some cards cleared, some waiting and some that don't need it) and groups its card fields into sets.
-- **Entry requirements.** *(1.3+)* Most templates name fields a card needs before it enters a column. Some block the move and some only warn; a card that came in without a field keeps the warning in its history.
+- **Entry requirements.** *(1.3+)* Every template except Simple Kanban names fields a card needs before it enters a column. Some block the move and some only warn; a card that came in without a field keeps the warning in its history.
 - **Health.** *(1.3+)* A status for the board, with a note that says why.
 - **Column limits.** WIP and weight limits on the busy columns. On most templates a column is deliberately just over its limit, so you can see how that's flagged. Rollout Waves, Customer Implementation, Platform Program and Simple Kanban have none over.
 - **A full audit trail on every card.** Creation, assignments and reassignments, labels added and removed, priority escalations, due-date changes, renames, description edits, checklist items added, checked, unchecked, and deleted, and comments. Each entry has the user and time it happened, written in the same form the app writes it. So every label, assignee, and checked item on a card traces back to the entry that set it.

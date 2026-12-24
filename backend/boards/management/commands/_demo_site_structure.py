@@ -15,9 +15,10 @@ Read by ``_demo_site_data._apply_structure`` through ``apply_structure``. Per bo
                         are spread over the sub-columns in spec order. A card
                         whose check on that column is still open is never
                         spread into the last sub-column.
-    stage_values        {column: (field, [value per sub-column])}; for a field
+    stage_values        {column: (field, [values per sub-column])}; for a field
                         that measures progress through the column, so the value
-                        agrees with the sub-column
+                        agrees with the sub-column. A sub-column with several
+                        values gives them to its cards in turn
     checks              [{"name", "column", "choices": (not applicable, open,
                         satisfied), "help", "here": rule, "past": rule,
                         "past_columns"}]; a dropdown dimension field shown as a
@@ -189,7 +190,7 @@ STRUCTURE = {
     "Customer Support": {
         "sub_columns": {"Investigating": ["Reproduce", "Find the cause", "Prepare the fix"]},
         # A fault is only looked into once somebody has reproduced it.
-        "stage_values": {"Investigating": ("Reproduced", ["false", "true", "true"])},
+        "stage_values": {"Investigating": ("Reproduced", [("false",), ("true",), ("true",)])},
         "checks": [{
             "name": "Customer updated", "column": "Escalated", "choices": ("Not needed", "Due", "Sent"),
             "help": "Has the customer had this week's update on the escalation?",
@@ -238,7 +239,7 @@ STRUCTURE = {
     },
     "Project Delivery": {
         "sub_columns": {"Execution": ["In progress", "Internal QA", "Ready for review"]},
-        "stage_values": {"Execution": ("Percent complete", ["30", "45", "60"])},
+        "stage_values": {"Execution": ("Percent complete", [("30", "25", "35"), ("45", "50", "40"), ("60", "55")])},
         "checks": [{
             "name": "Budget approval", "column": "Milestone Review", "choices": ("Not needed", "Requested", "Approved"),
             "help": "Has the sponsor approved the budget for this piece of work?",
@@ -332,6 +333,11 @@ STRUCTURE = {
     },
     "Product Roadmap": {
         "sub_columns": {"In Build": ["Building", "Internal testing", "Beta ready"]},
+        # The webhook dashboard's engineering work is still under way (its child cards), so it is in Building.
+        "placement": {"In Build": Pick(0, {
+            1: ("Camera-to-checklist", "Cycle time histogram", "Custom date range selector", "Multi-tenant isolation"),
+            2: ("Mandatory 2FA", "Search within card comments"),
+        })},
         "checks": [{
             "name": "Design review", "column": "In Build", "choices": ("Not needed", "In review", "Approved"),
             "existing": True,
@@ -433,8 +439,10 @@ def apply_structure(spec, structure):
         placement[col_name] = placed
         if col_name in structure.get("stage_values", {}):
             field, per_sub = structure["stage_values"][col_name]
+            turn = [0] * len(per_sub)
             for title, index in placed.items():
-                values[title][field] = per_sub[index]
+                values[title][field] = per_sub[index][turn[index] % len(per_sub[index])]
+                turn[index] += 1
 
     spec["structure"] = {
         "wip": {}, "sub_columns": structure["sub_columns"], "placement": placement, "tracks": tracks,
