@@ -241,7 +241,7 @@ describe('EntryResolveDialog (#2571)', () => {
 
   it('shows one editor per unmet field with its rule', () => {
     setup()
-    expect(screen.getByRole('dialog', { name: 'Finish these to enter Proposal' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Required to enter Proposal' })).toBeInTheDocument()
     expect(screen.getByText('Must be more than 50,000')).toBeInTheDocument()
   })
 
@@ -341,7 +341,7 @@ describe('EntryResolveDialog (#2571)', () => {
   it('warn mode saves only', async () => {
     const user = userEvent.setup()
     const props = setup({ mode: 'warn', columnName: 'Negotiation' })
-    expect(screen.getByRole('dialog', { name: 'Finish these for Negotiation' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Needed for Negotiation' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(props.onClose).toHaveBeenCalled())
     expect(props.retry).not.toHaveBeenCalled()

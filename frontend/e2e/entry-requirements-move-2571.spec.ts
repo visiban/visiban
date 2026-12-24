@@ -110,7 +110,7 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
     await expect(toast).toContainText('Needs:')
 
     await toast.getByRole('button', { name: 'Fill in and move' }).click()
-    const dialog = page.getByRole('dialog', { name: `Finish these to enter ${PROPOSAL.name}` })
+    const dialog = page.getByRole('dialog', { name: `Required to enter ${PROPOSAL.name}` })
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText('Must be more than 50,000')
     await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).fill('90000')
@@ -143,7 +143,7 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
     await page.getByTestId('toast-region').getByRole('button', { name: /dismiss/i }).click()
     await popover.getByRole('button', { name: 'Fill in', exact: true }).click()
 
-    const dialog = page.getByRole('dialog', { name: `Finish these to enter ${PROPOSAL.name}` })
+    const dialog = page.getByRole('dialog', { name: `Required to enter ${PROPOSAL.name}` })
     await expect(dialog).toBeVisible()
     // On top: the point at the middle of its Save button hits the dialog, not the card panel.
     const save = dialog.getByRole('button', { name: 'Save and move' })
@@ -216,7 +216,7 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
       }
       await fill.click()
       await expect(sheet).toHaveCount(0)
-      const dialog = page.getByRole('dialog', { name: `Finish these to enter ${PROPOSAL.name}` })
+      const dialog = page.getByRole('dialog', { name: `Required to enter ${PROPOSAL.name}` })
       await expect(dialog).toBeVisible()
       await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).fill('90000')
       await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).blur()
@@ -232,7 +232,7 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
       await routeMove(page, [])
       const toast = await dragToProposal(page)
       await toast.getByRole('button', { name: 'Fill in and move' }).click()
-      const dialog = page.getByRole('dialog', { name: `Finish these to enter ${PROPOSAL.name}` })
+      const dialog = page.getByRole('dialog', { name: `Required to enter ${PROPOSAL.name}` })
       await expect(dialog).toBeVisible()
       // The toast left as the sheet opened: the toast region sits above every modal and
       // would cover Save and move.
