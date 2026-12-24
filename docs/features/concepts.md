@@ -226,7 +226,7 @@ A **child board** is the board where child cards live: another board that holds 
 
 <a id="concept-planned-child"></a>
 
-A **planned child** is a child card for work the parent will need once it reaches a later column. It waits in the child board's first column and its due date does not count until the parent reaches the column it is **Needed** at (or someone pulls it out of To do).
+A **planned child** is a child card for work the parent will need once it reaches a later column. It waits in the child's board's first column and its due date does not count until the parent reaches the column it is **Needed** at (or someone pulls it out of To do).
 
 - **Belongs to:** the parent card.
 - **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later column".
