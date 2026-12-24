@@ -570,7 +570,7 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(h.onClearFilters).toHaveBeenCalled()
   })
 
-  it('shows the load error with Try again and Back to Cards', async () => {
+  it('shows the load error with Try again and Back to Cards view', async () => {
     getDimensionMatrix.mockRejectedValueOnce(new Error('down'))
     const h = renderMatrix()
     expect(await screen.findByText(/Couldn.t load the matrix/)).toBeInTheDocument()
