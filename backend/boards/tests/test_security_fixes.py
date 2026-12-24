@@ -40,26 +40,9 @@ def _make_board(owner, name="Board"):
 # ---------------------------------------------------------------------------
 
 class SanitizeCsvFieldTests(TestCase):
-    def test_strips_equals_prefix(self):
-        self.assertEqual(_sanitize_csv_field("=1+1"), "1+1")
-
-    def test_strips_plus_prefix(self):
-        self.assertEqual(_sanitize_csv_field("+1"), "1")
-
-    def test_strips_minus_prefix(self):
-        self.assertEqual(_sanitize_csv_field("-1"), "1")
-
-    def test_strips_at_prefix(self):
-        self.assertEqual(_sanitize_csv_field("@SUM(A1)"), "SUM(A1)")
-
-    def test_strips_tab_prefix(self):
-        self.assertEqual(_sanitize_csv_field("\t1"), "1")
-
-    def test_strips_cr_prefix(self):
-        self.assertEqual(_sanitize_csv_field("\r1"), "1")
-
-    def test_strips_multiple_prefixes(self):
-        self.assertEqual(_sanitize_csv_field("===bad"), "bad")
+    def test_quotes_every_formula_prefix(self):
+        for value in ("=1+1", "+1", "-1", "@SUM(A1)", "\t1", "\r1", "===bad"):
+            self.assertEqual(_sanitize_csv_field(value), "'" + value)
 
     def test_leaves_normal_text_unchanged(self):
         self.assertEqual(_sanitize_csv_field("Normal title"), "Normal title")
@@ -68,8 +51,8 @@ class SanitizeCsvFieldTests(TestCase):
         # Non-string values (integers, None) are passed through as-is
         self.assertEqual(_sanitize_csv_field(42), 42)
 
-    def test_sanitized_values_appear_in_csv_export(self):
-        """Titles starting with = are stripped in the exported CSV rows."""
+    def test_quoted_values_appear_in_csv_export(self):
+        """Titles starting with = are quoted in the exported CSV rows."""
         owner = User.objects.create_user(username="csvowner", password="pass")
         board, col, swim = _make_board(owner)
         Card.objects.create(
@@ -85,8 +68,8 @@ class SanitizeCsvFieldTests(TestCase):
         r = client.get(f"/api/v1/boards/{board.id}/export/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         content = r.getvalue().decode("utf-8")
-        # The leading = must be stripped in the CSV output.
-        self.assertNotIn("=HYPERLINK", content)
+        # The title cell starts with a quote, not with =.
+        self.assertIn('"\'=HYPERLINK', content)
         # Python's csv module escapes double-quotes by doubling them, so the
         # literal " in the original title appears as "" in the raw CSV bytes.
         self.assertIn('HYPERLINK(""evil.example.com"")', content)

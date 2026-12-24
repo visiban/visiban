@@ -19,10 +19,15 @@ describe("heatmap CSV fields", () => {
   it("doubles embedded quotes", () => expect(csvField('Say "hi"')).toBe('"Say ""hi"""'));
   it("quotes newlines", () => expect(csvField("a\nb")).toBe('"a\nb"'));
   it("leaves plain text alone", () => expect(csvField("Plain")).toBe("Plain"));
-  it.each(["=", "+", "-", "@", "\t", "\r"])("strips leading %j like the backend", (c) => {
-    expect(csvField(`${c}${c}SUM(A1)`)).toBe("SUM(A1)");
+  it.each(["=", "+", "-", "@", "\t", "\r"])("quotes a leading %j like the backend", (c) => {
+    const quoted = (v: string) => (c === "\r" ? `"${v}"` : v);
+    expect(csvField(`${c}${c}SUM(A1)`)).toBe(quoted(`'${c}${c}SUM(A1)`));
+    expect(csvField(`'${c}x`)).toBe(quoted(`''${c}x`));
   });
-  it("does not strip mid-string characters", () => expect(csvField("a=b-c")).toBe("a=b-c"));
+  it("leaves mid-string characters and other apostrophes alone", () => {
+    expect(csvField("a=b-c")).toBe("a=b-c");
+    expect(csvField("'hello")).toBe("'hello");
+  });
   it("keeps numbers, including negative, unchanged", () => {
     expect(csvField(-1.5)).toBe("-1.5");
     expect(csvField(0)).toBe("0");
@@ -38,9 +43,9 @@ describe("buildCsv", () => {
     const header = buildCsv(data("Lane", 'Q,"A"'), "age").split("\n")[0];
     expect(header).toBe('Swimlane,"Current (Q,""A"", days)",Velocity (days),Stalled cards');
   });
-  it("strips a leading formula character from swimlane names", () => {
+  it("quotes a leading formula character in swimlane names", () => {
     const [, r] = buildCsv(data("=Lane", "Col"), "age").split("\n");
-    expect(r.startsWith("Lane,")).toBe(true);
+    expect(r.startsWith("'=Lane,")).toBe(true);
   });
   it("keeps a formula-looking column name inside the header cell", () => {
     // Every header cell starts with a fixed label ("Current ("), so a column

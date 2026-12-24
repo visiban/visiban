@@ -180,10 +180,11 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onInsertColumn?: (colId: number) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
+        {onInsertColumn && <button data-testid={`lane-sep-before-11-${swimlane.id}`} onClick={() => onInsertColumn(11)}>LaneSepMock</button>}
         {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
         <button data-testid={`exit-focus-btn-${swimlane.id}`} onClick={() => onExitFocus?.()}>ExitFocusMock</button>
@@ -225,10 +226,11 @@ let stubAddedColumnId = 99
 vi.mock('../components/Board/AddColumnModal', async () => {
   const { default: RealAddColumnModal } = await vi.importActual<typeof import('../components/Board/AddColumnModal')>('../components/Board/AddColumnModal')
   return {
-    default: (props: { onAdded: (col: { id: number; name: string; position: number; color: string; wip_limit: null; weight_limit: null; allow_card_creation: true; is_done: false }) => void }) => {
+    default: (props: { positionText?: string | null; onAdded: (col: { id: number; name: string; position: number; color: string; wip_limit: null; weight_limit: null; allow_card_creation: true; is_done: false }) => void }) => {
       if (renderRealColumnModals) return <RealAddColumnModal {...(props as unknown as React.ComponentProps<typeof RealAddColumnModal>)} />
       return (
         <div data-testid="add-column-modal">
+          <p data-testid="add-column-position">{props.positionText}</p>
           <button onClick={() => props.onAdded({ id: stubAddedColumnId, name: 'New Column', position: 2, color: '#000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false })}>
             Confirm Add
           </button>
@@ -2842,6 +2844,123 @@ describe('BoardView', () => {
       expect((await confirm(ctx)).indexOf(99)).toBe(1)
       await userEvent.setup().click(screen.getByRole('button', { name: `Add right of ${second.name}` }))
       expect((await confirm(ctx)).indexOf(99)).toBe(2)
+    })
+
+    // #3477 — the dialog says where the column goes, from the same index the insert uses.
+    describe('position line (#3477)', () => {
+      const line = () => screen.getByTestId('add-column-position').textContent
+      const end = 'Goes at the end, after “Done”.'
+      const start = 'Goes at the start, before “To Do”.'
+      const between = 'Goes between “To Do” and “Done”.'
+      const column = (id: number, name: string) => ({ ...makeBoard().columns[0], id, name })
+      async function renderBoard() {
+        mockBoardContextValue = defaultContext()
+        const view = render(<BoardView {...defaultProps()} />)
+        await act(async () => {})
+        return view
+      }
+      const setColumns = async (view: ReturnType<typeof render>, columns: BoardFull['columns']) => {
+        mockBoardContextValue = defaultContext({ board: makeBoard({ columns }) })
+        view.rerender(<BoardView {...defaultProps()} />)
+        await act(async () => {})
+      }
+      const click = (name: string) => userEvent.setup().click(screen.getByRole('button', { name }))
+
+      it('says the end for Board actions and ⌘K', async () => {
+        await renderBoard()
+        await openBoardActions()
+        await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Add column…' }))
+        expect(line()).toBe(end)
+        act(() => { getPageActions()[0].run() })
+        expect(line()).toBe(end)
+      })
+
+      it('says the end for the phone board\'s "+ Add column"', async () => {
+        const original = window.matchMedia
+        Object.defineProperty(window, 'matchMedia', {
+          configurable: true,
+          writable: true,
+          value: vi.fn((q: string) => ({ matches: /max-width: (599|639)px/.test(q), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+        })
+        try {
+          await renderBoard()
+          await click('+ Add column')
+          expect(line()).toBe(end)
+        } finally {
+          Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: original })
+        }
+      })
+
+      it('names the neighbors for the column menu, the header separators and a lane separator', async () => {
+        const { container } = await renderBoard()
+        await click('Add left of To Do')
+        expect(line()).toBe(start)
+        await click('Add right of To Do')
+        expect(line()).toBe(between)
+        await click('Add right of Done')
+        expect(line()).toBe(end)
+        const seps = container.querySelectorAll('[data-testid="column-separator"]')
+        for (const [i, text] of [start, between, end].entries()) {
+          fireEvent.mouseDown(seps[i], { clientX: 100 })
+          fireEvent.mouseUp(window, { clientX: 100 })
+          expect(line()).toBe(text)
+        }
+        await userEvent.setup().click(screen.getByTestId('lane-sep-before-11-20'))
+        expect(line()).toBe(between)
+      })
+
+      it('moves on after each add, for an append and for an insert', async () => {
+        const [todo, done] = makeBoard().columns
+        const added = column(99, 'New Column')
+        const view = await renderBoard()
+        act(() => { getPageActions()[0].run() })
+        await click('Confirm Add')
+        await setColumns(view, [todo, done, added])
+        expect(line()).toBe('Goes at the end, after “New Column”.')
+
+        await setColumns(view, [todo, done])
+        await click('Add right of To Do')
+        await click('Confirm Add')
+        await setColumns(view, [todo, added, done])
+        expect(line()).toBe('Goes between “New Column” and “Done”.')
+      })
+
+      it('follows another user\'s add, rename, reorder and delete while open, and matches where the column lands', async () => {
+        const [todo, done] = makeBoard().columns
+        const qa = column(12, 'QA')
+        const view = await renderBoard()
+        await click('Add right of To Do')
+        await setColumns(view, [todo, qa, done])
+        expect(line()).toBe('Goes between “To Do” and “QA”.')
+        await setColumns(view, [todo, { ...qa, name: 'Testing' }, done])
+        expect(line()).toBe('Goes between “To Do” and “Testing”.')
+        await setColumns(view, [done, todo, qa])
+        expect(line()).toBe('Goes between “Done” and “To Do”.')
+        await setColumns(view, [qa])
+        expect(line()).toBe('Goes at the end, after “QA”.')
+        await setColumns(view, [done, todo])
+        expect(line()).toBe('Goes between “Done” and “To Do”.')
+        await click('Confirm Add')
+        expect(vi.mocked(mockBoardContextValue.reorderColumns).mock.calls.at(-1)![0]).toEqual([done.id, 99, todo.id])
+      })
+
+      it('stays right of the just-added column when another user adds one at the start', async () => {
+        const [todo, done] = makeBoard().columns
+        const added = column(99, 'New Column')
+        const view = await renderBoard()
+        await click('Add right of To Do')
+        await click('Confirm Add')
+        await setColumns(view, [todo, added, done])
+        await setColumns(view, [column(12, 'QA'), todo, added, done])
+        expect(line()).toBe('Goes between “New Column” and “Done”.')
+      })
+
+      it('draws no line on a board with no columns', async () => {
+        const view = await renderBoard()
+        act(() => { getPageActions()[0].run() })
+        await setColumns(view, [])
+        expect(line()).toBe('')
+      })
     })
 
     it('non-admins get no insert entries on the column headers', async () => {

@@ -77,6 +77,37 @@ Column objects returned by all endpoints include the following fields:
 >
 > Since 1.2 (#1428) limits are checked on every API card write path except board import (REST, MCP, and the Django admin), not just the move endpoint. Board import and the operator seed commands are exempt by design: import restores a board as exported, so an imported column can hold more than its limit — see [Field Enforcement](../architecture/field-enforcement.md).
 
+**Request fields**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | Yes | At most 255 characters, unique on the board. |
+| `color` | No | `#RRGGBB` or `#RGB`; default `#6B7280`. |
+| `wip_limit`, `weight_limit` | No | Integer or `null` (no limit). |
+| `allow_card_creation`, `is_done` | No | Booleans; both default `false`. |
+| `policy`, `staleness_threshold_days`, `never_stale` | No | See the field table above. |
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 6, "uid": "e23a806615f00a34", "name": "QA", "position": 5, "color": "#8B5CF6",
+  "wip_limit": 3, "weight_limit": null, "allow_card_creation": false, "is_done": false,
+  "policy": null, "sub_columns": [], "tracks": [], "entry_enforcement": null,
+  "entry_requirements": [], "staleness_threshold_days": null, "never_stale": false,
+  "effective_staleness_threshold_days": 7, "staleness_source": "board"
+}
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | `name` missing (`{"name": ["This field is required."]}`) or already used (`{"name": ["A column with this name already exists on this board."]}`), or another field is invalid. |
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | The token lacks the `write` scope, or your board role is below admin. |
+| `404 Not Found` | The board does not exist or you have no access to it. |
+
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
 Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 

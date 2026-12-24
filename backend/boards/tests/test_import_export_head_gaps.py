@@ -332,8 +332,8 @@ class ImportOpenApiTests(TestCase):
 
 
 class SanitizeCsvFieldTests(TestCase):
-    def test_strips_only_formula_prefix_characters(self):
-        self.assertEqual(_sanitize_csv_field("=+-@\t\r=x"), "x")
+    def test_quotes_only_formula_prefix_characters(self):
+        self.assertEqual(_sanitize_csv_field("=+-@\t\r=x"), "'=+-@\t\r=x")
         self.assertEqual(_sanitize_csv_field("XYZ"), "XYZ")
         self.assertEqual(_sanitize_csv_field("x=y-z"), "x=y-z")
         self.assertEqual(_sanitize_csv_field(" =x"), " =x")
