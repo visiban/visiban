@@ -265,6 +265,12 @@ Confirm an email address from the key in a confirmation link. The link in the em
 
 **Response** `200 OK` — `{ "detail": "ok" }`
 
+**Effect on the account `email`** (**changed in 1.3**, #3446):
+
+- Confirming an additional address adds it to the account and keeps the account `email`.
+- An account with a blank `email` takes the first address it confirms.
+- Confirming a pending [email change](auth-profile.md#patch-apiv1authme) switches `email` to the new address.
+
 | Status | Reason |
 |---|---|
 | `400 Bad Request` | `key` is missing |

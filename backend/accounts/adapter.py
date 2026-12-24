@@ -413,6 +413,23 @@ class RegistrationAdapter(DefaultAccountAdapter):
 
         return get_client_ip(request)
 
+    def confirm_email(self, request, email_address):
+        """Confirm an address without letting it replace the account email (#3446).
+
+        Every confirmation link (the REST endpoint and allauth's own page)
+        comes through here. An address with no account is refused: there is
+        nothing to confirm it for. An address that cannot be verified, because
+        another account holds it verified, goes straight to allauth, which
+        reports the failure, so a failed confirmation writes nothing.
+        """
+        from .email_change import ensure_primary_row_for_account_email
+
+        if email_address.user_id is None:
+            return False
+        if email_address.can_set_verified():
+            ensure_primary_row_for_account_email(email_address)
+        return super().confirm_email(request, email_address)
+
     def get_email_confirmation_url(self, request, emailconfirmation):
         """Build the email-confirmation link pointing at the frontend SPA.
 

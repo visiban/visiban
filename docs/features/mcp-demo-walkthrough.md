@@ -48,27 +48,10 @@ The seeded `demo1` to `demo5` accounts have unusable passwords, so use the site 
 
 1. Get the one-time admin password: `docker compose exec backend cat /tmp/visiban_admin_password` (if the file is missing, see [First Boot](../getting-started/first-boot.md)).
 2. Open `http://localhost:5173`, sign in as `admin`, and choose a new password when asked. Do this first: until you do, `/mcp` answers `403`, and a password change revokes every token issued before it.
-3. Log in through the API to get a session token (use your new password):
+3. Open **Settings > Access tokens**, name the token `demo-agent`, tick **mcp:read**, untick **read** and **write**, and generate it.
+4. Copy the `vbn_...` value now; it is shown once.
 
-    ```bash
-    curl -s -X POST http://localhost:8000/api/v1/auth/login/ \
-      -H "Content-Type: application/json" \
-      -d '{"username": "admin", "password": "<your-new-password>"}'
-    # {"key": "<session-token>"}
-    ```
-
-4. Create a token that carries **only** the `mcp:read` scope:
-
-    ```bash
-    curl -s -X POST http://localhost:8000/api/v1/auth/tokens/ \
-      -H "Authorization: Token <session-token>" \
-      -H "Content-Type: application/json" \
-      -d '{"name": "demo-agent", "scopes": ["mcp:read"]}'
-    ```
-
-    The response's `token` field is the `vbn_...` value. Copy it now; it is shown once.
-
-**Yes, but:** this step uses the API so the walkthrough is scriptable. In the web app you would tick **mcp:read** under Settings > Access tokens instead (see the [API Reference](../api/mcp.md)).
+**Yes, but:** *(1.3+)* an `mcp:*` scope is granted from a signed-in session only, so this step can't be scripted with an API token (see the [API Reference](../api/mcp.md)).
 
 A token with only `mcp:read` can list and read boards, columns, swimlanes, cards, and card history. Calling a write tool (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) fails with a structured error. Scopes are not hierarchical; see [Personal Access Tokens](personal-access-tokens.md#scopes).
 

@@ -706,6 +706,8 @@ lint-selftests-alpine:
         bash scripts/check-compose-image-pins.sh
         bash scripts/check-compose-project-names.sh --self-test
         bash scripts/check-compose-project-names.sh
+        bash scripts/check-compose-dev-bind.sh --self-test
+        bash scripts/check-compose-dev-bind.sh
         # Backup/restore failure handling (#2626): failed, empty, truncated
         # dumps exit non-zero and keep nothing; retention; restore refusals.
         apk add --no-cache gzip tar coreutils findutils >/dev/null 2>&1 || true
