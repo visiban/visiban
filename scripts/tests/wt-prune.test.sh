@@ -25,15 +25,16 @@
 # URL to look like a GitLab remote, so the stub repos' origins are named with
 # "gitlab" in the path.
 #
-# Run: bash scripts/tests/wt-prune.test.sh
+# Run: bash scripts/tests/wt-prune.test.sh   (WT_UNDER_TEST=<path> points it at a mutated copy)
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-WT="$REPO_ROOT/scripts/wt"
+WT="${WT_UNDER_TEST:-$REPO_ROOT/scripts/wt}"
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+# u+w: a failed run can leave case 19's read-only directory behind.
+trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 
 fail=0
 pass=0
@@ -58,8 +59,12 @@ check() {
 # label/note writes clear_lock makes — succeeds and does nothing. Every call is
 # appended to $GLAB_STUB_LOG when set.
 #
-# `git` is shimmed too: it fails `worktree remove` for $GIT_STUB_FAIL_REMOVE and
-# `status` in $GIT_STUB_FAIL_STATUS, and is the real git for everything else.
+# `git` is shimmed too, and is the real git for everything but these: it fails
+# `worktree remove` for $GIT_STUB_FAIL_REMOVE; `status` in $GIT_STUB_FAIL_STATUS,
+# except a call limited to tracked files, so a check split over two calls is
+# caught when only its second one fails; `rev-parse` of the ref
+# $GIT_STUB_FAIL_REF; and, with $GIT_STUB_CHERRY_PARTIAL set, `cherry` prints one
+# landed line and then exits 1.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/glab" <<'EOF'
 #!/usr/bin/env bash
@@ -101,7 +106,13 @@ if [[ -n "${GIT_STUB_FAIL_REMOVE:-}" && " $* " == *" worktree remove "* ]]; then
   [[ "${!#}" != *"$GIT_STUB_FAIL_REMOVE" ]] || { echo "stub: remove failed" >&2; exit 128; }
 fi
 if [[ -n "${GIT_STUB_FAIL_STATUS:-}" && "${1:-}" == "-C" && "${3:-}" == "status" ]]; then
-  [[ "$2" != *"$GIT_STUB_FAIL_STATUS" ]] || exit 128
+  [[ "$2" != *"$GIT_STUB_FAIL_STATUS" || " $* " == *" --untracked-files=no "* ]] || exit 128
+fi
+if [[ -n "${GIT_STUB_FAIL_REF:-}" && "${3:-}" == "rev-parse" ]]; then
+  [[ "${!#}" != "$GIT_STUB_FAIL_REF" ]] || exit 128
+fi
+if [[ -n "${GIT_STUB_CHERRY_PARTIAL:-}" && "${3:-}" == "cherry" ]]; then
+  echo "- 1111111111111111111111111111111111111111"; exit 1
 fi
 exec "$REAL_GIT" "$@"
 EOF
@@ -135,7 +146,8 @@ commit_in() {
 }
 
 # add_wt <repo> <branch> <commits> — a worktree on <branch> with N commits,
-# pushed WITH an upstream (prune skips never-pushed branches). Prints the path.
+# pushed WITH an upstream (prune decides a never-pushed branch by its patches
+# alone; cases 10 and 11 cover that). Prints the path.
 add_wt() {
   local d="$1" b="$2" n="$3" p i
   p="$d.wt.${b//\//-}"
@@ -427,14 +439,16 @@ two_landed() {
   git -C "$D" cherry-pick feat/21-first feat/22-second >/dev/null
   git -C "$D" push -q origin main 2>/dev/null
 }
+no_unlabel() { # 0 when the run logged to $D.glab.log changed no label on issue $1
+  [[ -s "$D.glab.log" ]] && ! grep -q "issue update $1 " "$D.glab.log"
+}
 survived_first() { # survived_first <desc> <line for the first worktree>
   check "$1: the first is kept"         "$(if [[ -d "$P1" ]]; then echo 0; else echo 1; fi)"
   check "$1: says why"                  "$(grep -qF "$2" <<<"$RUN_OUT"; echo $?)"
   check "$1: the second is removed"     "$(if [[ ! -d "$P2" ]]; then echo 0; else echo 1; fi)"
   check "$1: exit 0"                    "$RUN_RC"
   check "$1: summary line, one kept"    "$(grep -qF 'Pruned: 1. Skipped (had local work): 0. Kept: 1.' <<<"$RUN_OUT"; echo $?)"
-  check "$1: no lock released for it"   "$(if grep -q 'issue update 21 ' "$D.glab.log"; then echo 1; else echo 0; fi)"
-  check "$1: the second's lock is released" "$(grep -q 'issue update 22 --unlabel' "$D.glab.log"; echo $?)"
+  check "$1: no lock released for it"   "$(no_unlabel 21; echo $?)"
 }
 
 echo "Case 14: a locked worktree"
@@ -463,9 +477,206 @@ GIT_STUB_FAIL_REMOVE="/c15.wt.a first" GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
 survived_first "failed remove" 'feat/21-first: could not remove the worktree — kept'
 
 echo "Case 16: a worktree whose status cannot be read"
-two_landed "$TMP/c16"
-GIT_STUB_FAIL_STATUS="/c16.wt.a first" GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+corrupt_index() { # corrupt_index <worktree>
+  echo junk > "$(git -C "$1" rev-parse --path-format=absolute --git-path index)"
+}
+two_landed "$TMP/c16a"
+echo scratch > "$P1/scratch.txt"
+GIT_STUB_FAIL_STATUS="/c16a.wt.a first" GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
 survived_first "failed status" 'feat/21-first: could not read the worktree status — kept'
+for arg in "" --force; do
+  two_landed "$TMP/c16b$arg"
+  echo scratch > "$P1/scratch.txt"
+  corrupt_index "$P1"
+  GLAB_STUB_LOG="$D.glab.log" prune_in "$D" '[]' $arg
+  survived_first "corrupt index $arg" 'feat/21-first: could not read the worktree status — kept'
+done
+
+unpushed_repo "$TMP/c16c" 1
+bundle feat/10-bundled
+git -C "$D" config status.showUntrackedFiles no
+echo scratch > "$P/scratch.txt"
+check "precondition: the config hides the file" "$(if [[ -z "$(git -C "$P" status --porcelain)" ]]; then echo 0; else echo 1; fi)"
+keep_unpushed "untracked file, showUntrackedFiles=no" "feat/10-bundled: merged but has local work (tracked=0, untracked=1)"
+
+# `wt remove` reads the same status.
+remove_in() { # remove_in <repo> <needle>
+  set +e
+  RUN_OUT="$( cd "$1" && WT_BASE="$1.wts" bash "$WT" remove "$2" 2>&1 )"
+  RUN_RC=$?
+  set -e
+}
+remove_repo() { # remove_repo <dir> — a clean worktree 24-remove. Sets D and P.
+  D="$1"; mk_repo "$D"
+  P="$D.wts/24-remove"
+  git -C "$D" worktree add -q --no-track -b feat/24-remove "$P" main 2>/dev/null
+}
+remove_repo "$TMP/c16d"
+remove_in "$D" 24
+check "wt remove: a clean worktree is removed" "$(if [[ ! -d "$P" && "$RUN_RC" -eq 0 ]]; then echo 0; else echo 1; fi)"
+remove_repo "$TMP/c16e"
+git -C "$D" config status.showUntrackedFiles no
+echo scratch > "$P/scratch.txt"
+remove_in "$D" 24
+check "wt remove: a file hidden by config is kept" "$(if [[ -f "$P/scratch.txt" && "$RUN_RC" -ne 0 ]]; then echo 0; else echo 1; fi)"
+remove_repo "$TMP/c16f"
+echo scratch > "$P/scratch.txt"
+GIT_STUB_FAIL_STATUS="/24-remove" remove_in "$D" 24
+check "wt remove: an unreadable status is kept" "$(if [[ -f "$P/scratch.txt" && "$RUN_RC" -ne 0 ]]; then echo 0; else echo 1; fi)"
+check "…and says why" "$(grep -qF 'could not read the status of' <<<"$RUN_OUT"; echo $?)"
+
+# --- Case 17: a new worktree on a reused, already-landed branch ref ----------
+# prune keeps the ref and `wt new` reuses it, so the tip already counts as landed
+# before anything is committed in the new worktree. reuse gives the tip an old
+# committer date and makes the worktree again, as time passing would.
+echo "Case 17: a new worktree on a reused, landed branch"
+PAST="2001-02-03T04:05:06Z"
+NOCOMMIT='no commit since this worktree was created — skipped'
+backdate() { # backdate — give HEAD in $P an old committer date
+  GIT_COMMITTER_DATE="$PAST" git -C "$P" commit -q --amend --no-edit
+}
+reuse() { # reuse <branch> — remove the worktree and make it again on the same ref
+  git -C "$D" worktree remove --force "$P"
+  git -C "$D" worktree add -q "$P" "$1" 2>/dev/null
+}
+reused_landed() { # reused_landed <path-name> <commit in it? 0|1> — sets D, P, B, JSON, VERS
+  local how="$1" again="$2"
+  D="$TMP/c17-$((pass + fail))"; JSON='[]'; VERS='[]'
+  if [[ "$how" == version ]]; then
+    rebased_repo "$D"; B=feat/8-rebased
+    backdate; reuse "$B"
+    [[ "$again" == 0 ]] || commit_in "$P" again
+    JSON="$(mr_row "$NEW")"; VERS="$(versions "$NEW" "$(git -C "$P" rev-parse HEAD)")"
+    return
+  fi
+  mk_repo "$D"; P="$D.wt.reused"; B=feat/17-reused
+  git -C "$D" worktree add -q --no-track -b "$B" "$P" main 2>/dev/null
+  commit_in "$P" first
+  [[ "$how" != squash ]] || commit_in "$P" second
+  backdate
+  [[ "$how" == bundled ]] || git -C "$P" push -q -u origin "$B" 2>/dev/null
+  reuse "$B"
+  [[ "$again" == 0 ]] || commit_in "$P" again
+  commit_in "$D" elsewhere
+  case "$how" in
+    ancestor) git -C "$D" merge -q --no-ff "$B" -m "Merge $B" ;;
+    patch)    git -C "$D" cherry-pick "main..$B" >/dev/null ;;
+    bundled)  git -C "$D" cherry-pick "main..$B" >/dev/null; git -C "$D" push -q origin main 2>/dev/null; return ;;
+    squash)   git -C "$D" merge -q --squash "$B" >/dev/null 2>&1; git -C "$D" commit -qm squashed
+              JSON="$(mr_row "$(git -C "$P" rev-parse HEAD)")" ;;
+  esac
+  land "$D" "$B"
+}
+for how in ancestor patch squash version bundled; do
+  for arg in "" --force; do
+    reused_landed "$how" 0
+    GLAB_STUB_VERSIONS="$VERS" prune_in "$D" "$JSON" $arg
+    check "reused ref, $how $arg: kept"           "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+    check "reused ref, $how $arg: says why"       "$(grep -qF "  $B: $NOCOMMIT" <<<"$RUN_OUT"; echo $?)"
+    check "reused ref, $how $arg: counts as kept" "$(grep -qF 'Pruned: 0. Skipped (had local work): 0. Kept: 1.' <<<"$RUN_OUT"; echo $?)"
+  done
+  reused_landed "$how" 1
+  GLAB_STUB_VERSIONS="$VERS" prune_in "$D" "$JSON"
+  check "reused ref with a commit made in it, $how: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+done
+
+# Same second: the commit may have been made in this worktree, so it counts.
+D="$TMP/c17eq"; mk_repo "$D"; P="$D.wt.equal"
+GIT_COMMITTER_DATE="$PAST" git -C "$D" worktree add -q --no-track -b feat/18-equal "$P" main 2>/dev/null
+commit_in "$P" equal
+backdate
+commit_in "$D" elsewhere
+git -C "$D" cherry-pick feat/18-equal >/dev/null
+git -C "$D" push -q origin main 2>/dev/null
+check "precondition: created and committed in the same second" "$(
+  log="$(git -C "$P" rev-parse --path-format=absolute --git-path logs/HEAD)"
+  if [[ "$(sed -n '1s/^[^>]*> \([0-9]*\) .*/\1/p' "$log")" == "$(git -C "$P" log -1 --format=%ct)" ]]; then echo 0; else echo 1; fi)"
+prune_in "$D"
+check "a commit in the creation second is removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+
+for how in missing empty; do
+  unpushed_repo "$TMP/c17-reflog-$how" 1
+  bundle feat/10-bundled
+  LOG="$(git -C "$P" rev-parse --path-format=absolute --git-path logs/HEAD)"
+  if [[ "$how" == missing ]]; then rm -f "$LOG"; else : > "$LOG"; fi
+  keep_unpushed "worktree reflog $how" "feat/10-bundled: $NOCOMMIT"
+done
+
+echo "Case 18: git output that must not read as landed"
+unpushed_repo "$TMP/c18a" 0
+git -C "$P" commit -q --allow-empty -m "empty on the branch"
+git -C "$D" commit -q --allow-empty -m "empty on main"
+git -C "$D" push -q origin main 2>/dev/null
+CHERRY="$(git -C "$D" cherry main feat/10-bundled)"
+check "precondition: cherry reads the empty commit as landed" "$(if [[ "$CHERRY" == "- "* ]]; then echo 0; else echo 1; fi)"
+keep_unpushed "an empty commit on each side" "$NEVER"
+
+unpushed_repo "$TMP/c18b" 1
+export GIT_STUB_CHERRY_PARTIAL=1
+keep_unpushed "never pushed, git cherry fails after a landed line" "$NEVER"
+unset GIT_STUB_CHERRY_PARTIAL
+
+D="$TMP/c18c"; mk_repo "$D"
+P="$(add_wt "$D" feat/18-partial 1)"
+land "$D" feat/18-partial
+GIT_STUB_CHERRY_PARTIAL=1 prune_in "$D"
+check "pushed, git cherry fails after a landed line: kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…with the not-in-main warning" "$(grep -q 'feat/18-partial: remote gone but commits NOT in origin/main' <<<"$RUN_OUT"; echo $?)"
+
+D="$TMP/c18d"; mk_repo "$D"
+P="$(add_wt "$D" feat/18-ref 1)"
+git -C "$D" merge -q --no-ff feat/18-ref -m "Merge feat/18-ref"
+git -C "$D" push -q origin main 2>/dev/null
+GIT_STUB_FAIL_REF=origin/feat/18-ref prune_in "$D"
+check "still on origin, but the ref cannot be read: kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…and says why" "$(grep -qF 'feat/18-ref: could not read origin/feat/18-ref — kept' <<<"$RUN_OUT"; echo $?)"
+
+echo "Case 19: a removal that fails halfway"
+if [[ "$(id -u)" -eq 0 ]]; then
+  echo "  skipped: root ignores directory modes"
+else
+  two_landed "$TMP/c19"
+  echo 'stuck/' >> "$(git -C "$D" rev-parse --path-format=absolute --git-path info/exclude)"
+  mkdir "$P1/stuck"; echo x > "$P1/stuck/file"; chmod 555 "$P1/stuck"
+  GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+  chmod 755 "$P1/stuck"
+  survived_first "partly removed" "feat/21-first: only partly removed; git no longer tracks it — delete $(cd "$P1" && pwd -P) by hand"
+  check "…and git really no longer lists it" "$(if git -C "$D" worktree list --porcelain | grep -F "$P1" >/dev/null; then echo 1; else echo 0; fi)"
+fi
+
+echo "Case 20: the issue lock"
+two_landed "$TMP/c20a"
+GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+check "bundled: both worktrees are removed"        "$(if [[ ! -d "$P1" && ! -d "$P2" ]]; then echo 0; else echo 1; fi)"
+check "bundled: the issue lock is not released"    "$(no_unlabel 21 && no_unlabel 22; echo $?)"
+check "bundled: no released comment either"        "$(if grep -q 'issue note' "$D.glab.log"; then echo 1; else echo 0; fi)"
+D="$TMP/c20b"; mk_repo "$D"
+P="$(add_wt "$D" feat/25-merge 1)"
+git -C "$D" merge -q --no-ff feat/25-merge -m "Merge feat/25-merge"
+land "$D" feat/25-merge
+GLAB_STUB_LOG="$D.glab.log" prune_in "$D"
+check "pushed and merged: the issue lock is released" "$(grep -q 'issue update 25 --unlabel' "$D.glab.log"; echo $?)"
+
+# --- Case 21: the exact-head lookup's exit code and stdin --------------------
+echo "Case 21: the MR list call of the exact-head lookup"
+squash_two() { # squash_two <dir> — a squash-merged worktree, then a merged one. Sets D, P, P2, TIP.
+  D="$1"; mk_repo "$D"
+  P="$(add_wt "$D" feat/26-asquash 2)"
+  git -C "$D" merge -q --squash feat/26-asquash >/dev/null && git -C "$D" commit -qm "squashed"
+  land "$D" feat/26-asquash
+  TIP="$(git -C "$D" rev-parse feat/26-asquash)"
+  P2="$(add_wt "$D" feat/27-merge 1)"
+  git -C "$D" merge -q --no-ff feat/27-merge -m "Merge feat/27-merge"
+  land "$D" feat/27-merge
+}
+squash_two "$TMP/c21a"
+GLAB_STUB_LIST_RC=124 prune_in "$D" "$(mr_row "$TIP")"
+check "a timed-out list whose row is the tip: kept"     "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…with the not-in-main warning"                   "$(grep -q 'feat/26-asquash: remote gone but commits NOT in origin/main' <<<"$RUN_OUT"; echo $?)"
+squash_two "$TMP/c21b"
+prune_in "$D" "$(mr_row "$TIP")"
+check "twin: the same list with exit 0: removed"        "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+check "…and the list call did not eat the later one"    "$(if [[ ! -d "$P2" ]]; then echo 0; else echo 1; fi)"
 
 echo ""
 echo "wt-prune: $pass passed, $fail failed"

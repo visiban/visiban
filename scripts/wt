@@ -30,17 +30,24 @@
 #                                        local tip is an earlier version of that merged MR;
 #                                        and a never-pushed branch with commits of its own,
 #                                        no merge commits, whose every patch is already in
-#                                        the default branch (bundled into another MR).
+#                                        the default branch (bundled into another MR; an
+#                                        empty commit does not count as landed).
 #                                        A branch rebased locally before its first push and
 #                                        changed by a conflict is kept, and so is a bundled
 #                                        commit whose patch changed: check those with
 #                                        `git range-diff`. The local branch ref is kept.
 #                                        Refuses to remove worktrees with uncommitted
-#                                        work. A locked worktree (`git worktree lock`) is
-#                                        kept, also with --force. A worktree that cannot be
-#                                        read or removed is kept and the run goes on.
-#                                        Clears each pruned worktree's status::wip
-#                                        lock, then sweeps the tracker: removes status::wip
+#                                        work. Also with --force, it keeps a locked
+#                                        worktree (`git worktree lock`), one with no commit
+#                                        since it was created (a new worktree on a reused
+#                                        branch), and one whose status cannot be read. A
+#                                        failed removal does not end the run: the worktree
+#                                        is kept, or, if git already stopped tracking it,
+#                                        reported as partly removed for you to delete.
+#                                        Clears the status::wip lock of each pruned worktree
+#                                        whose branch was pushed (a bundled branch had no MR
+#                                        of its own, so its issue may still be open), then
+#                                        sweeps the tracker: removes status::wip
 #                                        from EVERY closed issue still carrying it (bare
 #                                        `wt claim`, a branch that closed several issues,
 #                                        a worktree removed another way). Open issues are
@@ -738,6 +745,23 @@ cmd_list() {
   fi
 }
 
+# Count the local work in the worktree at path $1: LOCAL_TRACKED changes to
+# tracked files, and LOCAL_UNTRACKED files not matching $2 (auto_created_regex).
+# Returns 1 when either cannot be read; the caller must then keep the worktree,
+# never read it as clean. `git status` runs once, so there is one exit code to
+# check, and --untracked-files is explicit because status.showUntrackedFiles=no
+# would otherwise hide new files.
+LOCAL_TRACKED=0
+LOCAL_UNTRACKED=0
+read_local_work() {
+  local status
+  status="$(git -C "$1" status --porcelain --untracked-files=normal 2>/dev/null)" || return 1
+  LOCAL_TRACKED="$(printf '%s\n' "$status" | awk 'NF && !/^\?\? /{n++} END{print n + 0}')" || return 1
+  LOCAL_UNTRACKED="$(printf '%s\n' "$status" \
+    | WT_RE="$2" awk '/^\?\? / && substr($0, 4) !~ ENVIRON["WT_RE"]{n++} END{print n + 0}')" || return 1
+  [[ "$LOCAL_TRACKED" =~ ^[0-9]+$ && "$LOCAL_UNTRACKED" =~ ^[0-9]+$ ]]
+}
+
 cmd_remove() {
   [[ $# -ge 1 ]] || die "usage: wt remove <issue|name>"
   local needle="$1"
@@ -746,18 +770,13 @@ cmd_remove() {
 
   local force="${2:-}"
   if [[ -d "$path" ]]; then
-    local tracked_dirty
-    tracked_dirty="$(git -C "$path" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')"
-    if (( tracked_dirty > 0 )) && [[ "$force" != "--force" ]]; then
-      die "$path has $tracked_dirty uncommitted change(s) to tracked files. Commit/push first, or re-run with --force."
+    read_local_work "$path" "$(auto_created_regex)" \
+      || die "could not read the status of $path — not removed. Repair it, or run: git worktree remove --force '$path'"
+    if (( LOCAL_TRACKED > 0 )) && [[ "$force" != "--force" ]]; then
+      die "$path has $LOCAL_TRACKED uncommitted change(s) to tracked files. Commit/push first, or re-run with --force."
     fi
-    local re; re="$(auto_created_regex)"
-    local unexpected_untracked
-    unexpected_untracked="$( ( git -C "$path" status --porcelain 2>/dev/null \
-      | awk '/^\?\? /{print $2}' \
-      | grep -Ev "$re" || true ) | wc -l | tr -d ' ')"
-    if (( unexpected_untracked > 0 )) && [[ "$force" != "--force" ]]; then
-      die "$path has $unexpected_untracked untracked file(s) beyond the auto-created set. Stash/commit them, or re-run with --force."
+    if (( LOCAL_UNTRACKED > 0 )) && [[ "$force" != "--force" ]]; then
+      die "$path has $LOCAL_UNTRACKED untracked file(s) beyond the auto-created set. Stash/commit them, or re-run with --force."
     fi
   fi
 
@@ -860,17 +879,49 @@ worktree_is_locked() {
         END{exit !found}'
 }
 
+# True (0) if git answered and no longer lists a worktree at path $1. A failed
+# `git worktree remove` can still unregister the worktree (a read-only ignored
+# directory stops the delete halfway), and then no later prune will see it.
+worktree_is_unregistered() {
+  local list
+  list="$(git -C "$REPO_ROOT" worktree list --porcelain)" || return 1
+  [[ $'\n'"$list"$'\n' != *$'\n'"worktree $1"$'\n'* ]]
+}
+
+# True (0) if nothing was committed in the worktree at path $1 since it was
+# created: HEAD's committer date is older than the first entry of the worktree's
+# own HEAD reflog. prune keeps the branch ref and `wt new` reuses it, so a
+# reopened issue starts on a tip that already counts as landed, and landed work
+# alone cannot tell that new worktree from a finished one. Equal is not older
+# (the dates have one-second resolution). Unreadable means true: keep.
+worktree_has_no_new_commit() {
+  local log created committed
+  log="$(git -C "$1" rev-parse --path-format=absolute --git-path logs/HEAD 2>/dev/null)" || return 0
+  created="$(sed -n '1s/^[^>]*> \([0-9][0-9]*\) .*/\1/p' "$log" 2>/dev/null)" || return 0
+  committed="$(git -C "$1" log -1 --format=%ct 2>/dev/null)" || return 0
+  [[ "$created" =~ ^[0-9]+$ && "$committed" =~ ^[0-9]+$ ]] || return 0
+  (( committed < created ))
+}
+
 # True (0) if never-pushed branch $1 has commits of its own and every one is
 # already in origin/$DEFAULT_BRANCH by patch (cherry-picked into another MR). A
 # branch with no commits is a fresh `wt new`, not landed work, so being an
 # ancestor is deliberately NOT enough here. `git cherry` omits merge commits,
-# so one makes the answer unknown. A failing git command is "not landed".
+# so one makes the answer unknown. An empty commit matches any other empty
+# commit, so one with its parent's tree is not landed work either. A failing git
+# command is "not landed".
 unpushed_branch_landed() {
-  local branch="$1" cherry merges
+  local branch="$1" cherry merges commits commit tree parent_tree
   cherry="$(git -C "$REPO_ROOT" cherry "origin/$DEFAULT_BRANCH" "$branch" 2>/dev/null)" || return 1
   [[ -n "$cherry" && $'\n'"$cherry" != *$'\n+'* ]] || return 1
   merges="$(git -C "$REPO_ROOT" rev-list --merges --count "origin/$DEFAULT_BRANCH..$branch" 2>/dev/null)" || return 1
-  [[ "$merges" == "0" ]]
+  [[ "$merges" == "0" ]] || return 1
+  commits="$(git -C "$REPO_ROOT" rev-list "origin/$DEFAULT_BRANCH..$branch" 2>/dev/null)" || return 1
+  for commit in $commits; do
+    tree="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${commit}^{tree}" 2>/dev/null)" || return 1
+    parent_tree="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${commit}^1^{tree}" 2>/dev/null)" || return 1
+    [[ "$tree" != "$parent_tree" ]] || return 1
+  done
 }
 
 # How branch $1's work reached origin/$DEFAULT_BRANCH, or empty if that cannot
@@ -908,8 +959,9 @@ branch_merged_how() {
   # `+` marks a commit whose patch is NOT in the default branch. Matched with a
   # pattern, not `printf | grep -q`: under pipefail grep's early exit can
   # SIGPIPE the printf, and a negated failing pipeline would read as "no +
-  # lines" — a false prune.
-  cherry="$(git -C "$REPO_ROOT" cherry "origin/$DEFAULT_BRANCH" "$branch" 2>/dev/null || true)"
+  # lines" — a false prune. A failed run may have printed only some of its
+  # lines, so its output is dropped.
+  cherry="$(git -C "$REPO_ROOT" cherry "origin/$DEFAULT_BRANCH" "$branch" 2>/dev/null)" || cherry=""
   if [[ -n "$cherry" && $'\n'"$cherry" != *$'\n+'* ]]; then
     printf 'patch'; return 0
   fi
@@ -1014,8 +1066,13 @@ cmd_prune() {
       fi
       never_pushed=1
     fi
-    if git -C "$REPO_ROOT" rev-parse --verify --quiet "origin/${branch}" >/dev/null; then
+    # Only rc 1 means "no such ref"; any other failure is not proof it is gone.
+    local ref_rc=0
+    git -C "$REPO_ROOT" rev-parse --verify --quiet "origin/${branch}" >/dev/null || ref_rc=$?
+    if (( ref_rc == 0 )); then
       dim "  $branch: still on origin — skipped"; kept=$((kept + 1)); continue
+    elif (( ref_rc != 1 )); then
+      warn "  $branch: could not read origin/$branch — kept"; kept=$((kept + 1)); continue
     fi
 
     local merged_how="" merged_note=""
@@ -1030,23 +1087,27 @@ cmd_prune() {
       version) merged_note="; local tip is an earlier version of the merged MR" ;;
     esac
 
-    local tracked_dirty unexpected_untracked
+    if worktree_has_no_new_commit "$path"; then
+      dim "  $branch: no commit since this worktree was created — skipped"; kept=$((kept + 1)); continue
+    fi
+
     # Every step in this loop must fail into "kept": under `set -e` an unguarded
     # failure ends the run, skipping later worktrees and the tracker sweep.
-    if ! tracked_dirty="$(git -C "$path" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')"; then
+    if ! read_local_work "$path" "$re"; then
       warn "  $branch: could not read the worktree status — kept"
       kept=$((kept + 1)); continue
     fi
-    unexpected_untracked="$( ( git -C "$path" status --porcelain 2>/dev/null \
-      | awk '/^\?\? /{print $2}' \
-      | grep -Ev "$re" || true ) | wc -l | tr -d ' ')"
-    if [[ "$force" != "--force" ]] && (( tracked_dirty > 0 || unexpected_untracked > 0 )); then
-      warn "  $branch: merged but has local work (tracked=$tracked_dirty, untracked=$unexpected_untracked) — skipped (use --force to drop)"
+    if [[ "$force" != "--force" ]] && (( LOCAL_TRACKED > 0 || LOCAL_UNTRACKED > 0 )); then
+      warn "  $branch: merged but has local work (tracked=$LOCAL_TRACKED, untracked=$LOCAL_UNTRACKED) — skipped (use --force to drop)"
       skipped=$((skipped + 1)); continue
     fi
 
     if ! git -C "$REPO_ROOT" worktree remove --force "$path"; then
-      warn "  $branch: could not remove the worktree — kept"
+      if worktree_is_unregistered "$path"; then
+        warn "  $branch: only partly removed; git no longer tracks it — delete $path by hand"
+      else
+        warn "  $branch: could not remove the worktree — kept"
+      fi
       kept=$((kept + 1)); continue
     fi
     if [[ -n "$never_pushed" ]]; then
@@ -1057,6 +1118,9 @@ cmd_prune() {
     fi
     pruned=$((pruned + 1))
 
+    # A bundled branch had no MR of its own, so its issue may still be open. The
+    # closing sweep releases it if the issue is closed.
+    [[ -z "$never_pushed" ]] || continue
     local issue; issue="$(issue_from_branch "$branch")"
     if [[ -n "$issue" ]] && lock_available; then
       if clear_lock "$issue" "$branch"; then
