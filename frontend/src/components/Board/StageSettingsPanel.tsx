@@ -159,9 +159,9 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   // A new track creates a board field, and field names are unique per board.
   const typedTrack = newTrackName.trim().toLowerCase();
   const sameName = (x: { name: string }) => x.name.trim().toLowerCase() === typedTrack;
-  const listedRow = typedTrack === "" ? undefined : tracks.find(sameName);
-  const offeredCheck = typedTrack === "" ? undefined : unboundDimensions.find(sameName);
-  const otherField = typedTrack === "" ? undefined : definitions.find(sameName);
+  const listedRow = typedTrack === "" ? undefined : tracks.find((x) => sameName(x));
+  const offeredCheck = typedTrack === "" ? undefined : unboundDimensions.find((x) => sameName(x));
+  const otherField = typedTrack === "" ? undefined : definitions.find((x) => sameName(x));
   const trackNameRefusal = listedRow
     ? `This column already shows ${listedRow.name.trim()}.`
     : offeredCheck

@@ -64,7 +64,7 @@ for (const [width, phone] of [[1440, false], [768, false], [390, true], [320, tr
       await dialog.getByRole('tab', { name: /^General/ }).click()
       await dialog.getByLabel('Name *').fill('Backlog')
       if (phone) await dialog.getByRole('button', { name: 'Sections' }).click()
-      await dialog.getByRole('tab', { name: /^Stage/ }).click()
+      await dialog.getByRole('tab', { name: /^Sub-columns & checks/ }).click()
       await dialog.getByRole('button', { name: 'Remove all sub-columns' }).click()
       await expect(dialog.getByTestId('stage-consequences')).toHaveText('2 cards and 1 archived card will move from Ready back to the plain To Do column.')
       const save = dialog.getByRole('button', { name: 'Save and move 3 cards' })

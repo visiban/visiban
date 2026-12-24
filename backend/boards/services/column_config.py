@@ -146,7 +146,7 @@ def _tracks_fields_shape(raw):
     if not isinstance(raw, list):
         return ["Must be a list."]
     if len(raw) > TRACKS_FIELDS_MAX:
-        return [f"At most {TRACKS_FIELDS_MAX} track fields per save."]
+        return [f"At most {TRACKS_FIELDS_MAX} new or renamed checks per save."]
     refs, ids = set(), set()
     for entry in raw:
         if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
@@ -174,7 +174,7 @@ def _check_stage_refs(stage, refs):
     errors = {}
     tracks = stage.get("tracks")
     if isinstance(tracks, list) and any(isinstance(t, str) and t not in refs for t in tracks):
-        errors["tracks"] = ["A track names a ref that is not in tracks_fields."]
+        errors["tracks"] = ["A check names a ref that is not in tracks_fields."]
     pairs = stage.get("not_applicable")
     if isinstance(pairs, list) and any(
         isinstance(p, dict) and isinstance(p.get("field_id"), str) and p["field_id"] not in refs for p in pairs
@@ -332,7 +332,7 @@ def _write_track_fields(*, board, column, stage, entries, context, serializer_cl
                 board=board, pk=entry["id"], is_dimension=True,
             ).first()
             if definition is None:
-                errors[key] = {"id": ["Not a dimension field on this board."]}
+                errors[key] = {"id": ["Not a check on this board."]}
                 continue
             ser = serializer_cls(definition, data={"name": entry["name"]}, partial=True, context=context)
             if not ser.is_valid():

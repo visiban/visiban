@@ -421,8 +421,8 @@ def clean_requirements(*, board, column, data, lock=True):
 
 
 DIMENSIONS_OFF_REQUIREMENT_MSG = (
-    "Dimensions is off on this board, so a requirement that a dimension is "
-    "satisfied can't be added. Turn Dimensions on in Board settings, Cards first."
+    "Checks is off on this board, so a requirement that a check is done "
+    "can't be added. Turn Checks on in Board settings, Cards first."
 )
 
 

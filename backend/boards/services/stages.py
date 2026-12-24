@@ -118,12 +118,12 @@ def _check_track_ids(raw):
     ):
         raise StageValidationError({"tracks": "Must be a list of field ids."})
     if len(set(raw)) != len(raw):
-        raise StageValidationError({"tracks": "A track can appear once."})
+        raise StageValidationError({"tracks": "A check can appear once."})
     if not all(id_in_db_range(x) for x in raw):
         # Same 400 as an unknown id; an out-of-range int would overflow the
         # integer parameter in the queries that follow (a 500).
         raise StageValidationError({
-            "tracks": "Each track must be a dimension field on this board.",
+            "tracks": "Each entry must be a check on this board.",
         })
     return raw
 
@@ -173,7 +173,7 @@ def _clean_tracks(board, raw):
     }
     if len(fields) != len(raw):
         raise StageValidationError({
-            "tracks": "Each track must be a dimension field on this board.",
+            "tracks": "Each entry must be a check on this board.",
         })
     return [fields[x] for x in raw]
 
@@ -192,7 +192,7 @@ def _clean_exceptions(board, raw, track_field_ids):
             })
         if field not in track_field_ids:
             raise StageValidationError({
-                "not_applicable": "A not-applicable entry must name one of this stage's tracks.",
+                "not_applicable": "A not-applicable entry must name one of this column's checks.",
             })
         pairs.add((lane, field))
     lane_ids = {lane for lane, _ in pairs}
@@ -381,8 +381,8 @@ def save_stage(*, actor, board, column_id, data):
 
 
 DIMENSIONS_OFF_TRACK_MSG = (
-    "Dimensions is off on this board, so a stage can't track a dimension. "
-    "Turn Dimensions on in Board settings, Cards first."
+    "Checks is off on this board, so a column can't show one. "
+    "Turn Checks on in Board settings, Cards first."
 )
 
 

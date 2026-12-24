@@ -34,8 +34,8 @@ test.describe('dimension toggle in Card fields (#2730)', () => {
     await page.getByRole('button', { name: '+ Add field' }).click()
     await page.getByPlaceholder('e.g. Sprint').fill('Security review')
     await page.getByRole('group', { name: 'Field type' }).getByRole('button', { name: /Dropdown/ }).click()
-    await page.getByRole('switch', { name: 'Dimension' }).click()
-    await expect(page.getByRole('switch', { name: 'Dimension' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('switch', { name: 'Use as a check' }).click()
+    await expect(page.getByRole('switch', { name: 'Use as a check' })).toHaveAttribute('aria-checked', 'true')
     await page.getByRole('button', { name: 'Paste a list' }).click()
     await page.getByPlaceholder('One choice per line').fill('Pending\nApproved')
     await page.getByRole('button', { name: 'Add 2 choices' }).click()
@@ -48,6 +48,6 @@ test.describe('dimension toggle in Card fields (#2730)', () => {
       name: 'Security review', field_type: 'dropdown', choices: ['Pending', 'Approved'],
       is_dimension: true, choice_resolutions: { Approved: 'satisfied' },
     })
-    await expect(page.getByText('Dimension', { exact: true })).toBeVisible()
+    await expect(page.getByText('Check', { exact: true })).toBeVisible()
   })
 })
