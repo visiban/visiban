@@ -118,7 +118,7 @@ import counts the two pools the same way.
 - **`threshold_direction`:** `"number"` and `"date"` fields only; see [Threshold marking](#threshold-marking).
 - **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
 - **`has_values`:** while it is `true`, `field_type` cannot be changed.
-- **`is_dimension`:** refused on any other type, and cannot be turned off while the field is a stage track or a swimlane marks it not applicable.
+- **`is_dimension`:** refused on any other type, and cannot be turned off while the field is a column track or a swimlane marks it not applicable.
 - **`choice_resolutions`:**
     - A choice with no entry is open.
     - Dimensions only: a non-empty map on another field is a `400`, and entries for removed choices are dropped.
@@ -492,14 +492,14 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   the map.
 - `400 Bad Request` with a `choice_renames` key for a map that cannot be applied; see [Renaming a dimension's choice](#renaming-a-dimensions-choice).
 - `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
-  [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a stage still depends
-  on: it is one of the stage's tracks, or *(since 1.3)* a column's
+  [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a column still depends
+  on: it is one of the column's tracks, or *(since 1.3)* a column's
   [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
     - The requirement message names those columns, for example `"Entry requirements on Build,
       Release need this check to be done. Change them in Rules & limits first, then turn
       this off."` The field and its requirements are left unchanged: change or remove the
       requirement first.
-    - *(since 1.3)* A swimlane not-applicable exception left on a field that no stage tracks no
+    - *(since 1.3)* A swimlane not-applicable exception left on a field that no column tracks no
       longer refuses the change; it is deleted with the flag, and the lane emits `swimlane.updated`.
     - An `is_dimension` value equal to the stored one is never refused.
 

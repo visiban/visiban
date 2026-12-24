@@ -169,7 +169,7 @@ ANALYTICS_EXTENSIONS.append(delivery_risk)
 ---
 
 ## `GET /api/v1/boards/{id}/analytics/`
-Time-in-stage heatmap derived from `CardMovement` records.
+Time-in-column heatmap derived from `CardMovement` records.
 
 **Errors:** besides `400` for a bad query parameter, `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3*.
 
@@ -412,10 +412,10 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - A threshold of `0` counts as 1 day for every tier, so at threshold `0` a 0.96-day mean (served as `1.0`) is `"ok"` even though `age_is_outlier` is `true`.
 - **`swimlanes[].throughput_wait_avg_days_per_column`:**
     - Keyed only by columns that have sub-columns; `{}` on a board with no column that has sub-columns.
-    - The mean is over visits with a gate record only, while `throughput_avg_days_per_column` counts every visit. On a board with history from before the stage had sub-columns the two cover different visits and are not a subtraction pair: the wait mean can exceed the dwell mean.
+    - The mean is over visits with a gate record only, while `throughput_avg_days_per_column` counts every visit. On a board with history from before the column had sub-columns the two cover different visits and are not a subtraction pair: the wait mean can exceed the dwell mean.
 - **`swimlanes[].throughput_work_avg_days_per_column`:**
     - Covers the same visits as `throughput_wait_avg_days_per_column`, keyed by column name, only for columns that have sub-columns; `{}` on a board with no column that has sub-columns.
-    - The two add up (before rounding) to the mean time of the visits with a gate record, which need not equal `throughput_avg_days_per_column`. `null` when the swimlane has no such visit in that stage.
+    - The two add up (before rounding) to the mean time of the visits with a gate record, which need not equal `throughput_avg_days_per_column`. `null` when the swimlane has no such visit in that column.
 - **`swimlanes[].throughput_sub_column_medians`:**
     - The median of the total time this swimlane's In period visits spent in that sub-column, with the same samples as `sub_columns[]` on [`metrics/dwell`](board-flow-metrics.md#get-apiv1boardsidmetricsdwell). A visit with no sub-column record, and one that spent no time there, is no sample.
     - `median_days` is in days to one decimal, `null` under 5 samples. A sub-column with no sample, and a column with none, has no entry, so `{}` on a board with no split column. The medians need not add up to the column's time.

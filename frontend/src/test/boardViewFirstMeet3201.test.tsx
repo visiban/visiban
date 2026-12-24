@@ -120,6 +120,8 @@ vi.mock('../components/Card/CardDetail', () => ({
     </div>
   ),
 }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-view" /> }))
+vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-view" /> }))
 vi.mock('../components/Board/AddColumnModal', () => ({
   default: () => <div data-testid="add-column-modal" />,
 }))
@@ -649,5 +651,78 @@ describe('BoardView — dimensions and child cards tips wiring (#3494)', () => {
     localStorage.setItem('board:1:view-prefs', JSON.stringify({ hiddenSwimlaneIds: [20] }))
     show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } })
     expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+})
+
+// #3494: a tip that is not drawn must not be recorded as the visit's message, which would block every other one.
+describe('BoardView — no first-meet message is claimed for a tip or note that is not drawn (#3494)', () => {
+  const DIMENSION = { id: 9, uid: 'f9', name: 'Security review', field_type: 'dropdown', choices: [], position: 0, show_on_card: true, is_dimension: true }
+  const claimed = () => Object.keys(sessionStorage).filter((k) => sessionStorage.getItem(k)?.includes('tip_'))
+  const show = (cardOver: Partial<Card>, boardOver: Partial<BoardFull> = {}, columns: Column[] = [col(10, 0)]) => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns, current_user_role: 'member', custom_field_definitions: [DIMENSION] as never, cards: [{ ...CARD, column: 10, custom_field_values: [], ...cardOver } as Card], ...boardOver }) })
+    return render(<BoardView currentUser={member()} />)
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+  })
+
+  const LAYOUTS: [string, string, Partial<BoardFull>][] = [
+    ['Matrix', 'layout=matrix', {}],
+    ['Children', 'show=children', { cards_can_have_children: true }],
+  ]
+  const CONCEPTS: [string, Column[], Partial<Card>][] = [
+    ['sub-columns', [col(10, 0, { sub_columns: SUBS })], {}],
+    ['tracks', [col(10, 0, { tracks: TRACKS })], {}],
+    ['dimensions', [col(10, 0)], {}],
+    ['child cards', [col(10, 0)], { children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } }],
+  ]
+  for (const [layout, params, boardOver] of LAYOUTS) {
+    it.each(CONCEPTS)(`${layout}: the %s tip does not claim the visit`, (_name, columns, cardOver) => {
+      mockSearchParams = new URLSearchParams(params)
+      show(cardOver, boardOver, columns)
+      expect(claimed()).toEqual([])
+    })
+
+    it(`${layout}: the Compact marks note does not claim the visit`, () => {
+      mockSearchParams = new URLSearchParams(params)
+      localStorage.setItem('user:prefs:card-layout', 'compact')
+      show({ is_stale: true }, boardOver)
+      expect(claimed()).toEqual([])
+    })
+  }
+
+  it('the same board in Cards view does claim it (control for the cases above)', () => {
+    show({}, {}, [col(10, 0, { sub_columns: SUBS })])
+    expect(claimed()).toHaveLength(1)
+  })
+
+  it('Dense cards draw no chips and no child count, so there is no tip', () => {
+    localStorage.setItem('board:1:card-density-override', 'dense')
+    show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+
+  it('the board\'s dimensions section switched off brings no dimensions tip', () => {
+    show({}, { card_sections: { dimensions: false } as never })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+
+  it('a card filtered out of the board brings no tip', () => {
+    mockSearchParams = new URLSearchParams('f_blocked=1')
+    show({ children_rollup: { visible: true, total: 2, done: 1, doing: 0, todo: 1, blocked: 0, last_moved_at: null } })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+
+  it('changing a check on a card retires the dimensions tip; another edit does not', async () => {
+    mockSearchParams = new URLSearchParams('card=500')
+    show({})
+    await act(async () => { fireEvent.click(await screen.findByText('Rename')) })
+    expect(mockDismiss).not.toHaveBeenCalledWith('tip_dimensions')
+    await act(async () => { fireEvent.click(screen.getByText('Set Track')) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_dimensions'))
   })
 })

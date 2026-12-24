@@ -38,7 +38,7 @@ A non-integer omits `max_gates_passed`. Every gate change bumps the card's `vers
 | `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid` | | Snapshots; readable after the column or sub-column is deleted |
 | `card_uid`, `card_title`, `reason`, `actor`, `created_at`, `imported_from_username` | | |
 
-On an in-stage move the body has no `movement` key. Leaving a stage with gates open is allowed (phase 1 warns and records only).
+On a move within one column the body has no `movement` key. Leaving a column with gates open is allowed (phase 1 warns and records only).
 
 ### New read fields
 

@@ -4410,7 +4410,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (it draws Expanded faces), so there the note would explain marks that are not on screen, and claiming the visit
   // would retire it on the account before the viewer ever meets Compact on a desktop.
   const compactMarksOnScreen = useMemo(() => {
-    if (isPhone || view !== "board" || cardLayout !== "compact") return false;
+    if (isPhone || view !== "board" || !cardsShown || cardLayout !== "compact") return false;
     const doneIds = new Set(board.columns.filter((c) => c.is_done).map((c) => c.id));
     const now = Date.now();
     return board.cards.some((c) => {
@@ -4421,7 +4421,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const kind = classifyCardUrgency({ due_date: activeDueDate(c), closed: false, is_stale: false, last_moved_at: null }, now)?.kind;
       return c.is_stale || kind === "overdue" || kind === "due-soon";
     });
-  }, [isPhone, view, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
+  }, [isPhone, view, cardsShown, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
   const cardSections = useResolvedCardSections(board.card_sections);
   // #3494: the dimensions and child cards tips anchor only under a column whose cards draw the concept: chips need
   // a pinned dimension outside Compact and Dense (tracks have their own chips and tip), a child count needs the full face.
@@ -4453,7 +4453,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     hiddenColumnIds,
     collapsedColumnIds,
     onUserUpdated,
-    onlyColumnId: isPhone ? phoneColumnId : undefined,
+    // #3494: tips anchor under Cards view's column headers. Any other view or layout (Children, Matrix) draws
+    // none, so none may claim the visit's one message.
+    onlyColumnId: view !== "board" || !cardsShown ? null : isPhone ? phoneColumnId : undefined,
     // #3127: the "Moved here" notes are first-meet messages too. Board actions ⋮ is drawn in every view; View's note
     // names the Show as modes, so it is a candidate only where View shows them.
     boardActionsOnScreen: true,

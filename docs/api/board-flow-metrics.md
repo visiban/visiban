@@ -516,7 +516,7 @@ The mean wait time in a column's last sub-column (`0` when the column counts it 
 
 All four are `null` for a stage with no sub-columns, and for every stage when the request selected no cards. The first three are also `null` while `percentiles.p50` is withheld, when fewer than 5 visits have a sub-column record (`split_sample_size` < 5, the same floor as the percentiles), and when the recorded visits have no time to split.
 
-*Added in 1.3* (#2752, additive): each column that has sub-columns also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a stage with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
+*Added in 1.3* (#2752, additive): each column that has sub-columns also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a column with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
 
 ```json
 {
