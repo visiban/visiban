@@ -33,7 +33,7 @@ import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
-import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
+import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { updateCard } from "../../api/cards";
@@ -777,9 +777,10 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
 
   const commitCustomFieldValue = async (fieldId: number, value: string) => {
     if (boardId === undefined || !onCardUpdated) return;
-    const nextValues = withCustomFieldValue(card.custom_field_values, fieldId, value);
     try {
-      const updated = await updateCard(boardId, card.id, { custom_field_values: nextValues });
+      // Only the edited field: the server leaves unnamed fields alone, so a second quick edit made before this one
+      // answers cannot write the first field's old value back (#3487).
+      const updated = await updateCard(boardId, card.id, { custom_field_values: [{ field_definition: fieldId, value }] });
       onCardUpdated(updated);
     } catch {
       // Silent rollback — matches the existing label/priority quick-toggle

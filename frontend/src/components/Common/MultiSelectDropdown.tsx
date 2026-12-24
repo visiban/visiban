@@ -13,7 +13,7 @@ export interface MultiSelectDropdownProps {
   /** The committed selection. Entries not in `options` are shown as orphans. */
   selected: string[];
   /**
-   * Called once when the menu closes with a changed selection (compared as a
+   * Called once when the menu closes (or unmounts while open) with a changed selection (compared as a
    * set — order is the caller's to canonicalize). Return the save promise to
    * get revert-on-failure plus `saveErrorMessage`; a form surface that only
    * updates local state may return nothing.
@@ -114,6 +114,7 @@ export default function MultiSelectDropdown({
   const [orphans, setOrphans] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const openRef = useRef(false);
   // The last selection handed to onCommit, shown until `selected` catches up
   // (or the save fails), so the trigger does not flash the old selection.
   const [pending, setPending] = useState<string[] | null>(null);
@@ -154,10 +155,12 @@ export default function MultiSelectDropdown({
     setQuery("");
     setActive(0);
     setError(null);
+    openRef.current = true;
     setOpen(true);
   };
 
   const closeMenu = () => {
+    openRef.current = false;
     setOpen(false);
     setAnchor(null);
     if (sameSet(draft, current)) return;
@@ -175,6 +178,9 @@ export default function MultiSelectDropdown({
   const closeRef = useRef(closeMenu);
   closeRef.current = closeMenu;
   const closeFromViewport = useCallback(() => closeRef.current(), []);
+  // Unmounting with the list open (the card or dialog goes away) is a close too, or the picks are lost (#3487).
+  // A ref rather than `open`: a close and an unmount in one batch must not commit twice.
+  useEffect(() => () => { if (openRef.current) closeRef.current(); }, []);
   // The side chosen at open is kept while filtering shrinks the list (#1457).
   const top = useAnchoredPlacement(menuRef, {
     anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,

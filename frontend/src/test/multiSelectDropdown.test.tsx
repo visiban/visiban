@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import MultiSelectDropdown from "../components/Common/MultiSelectDropdown";
@@ -228,5 +229,44 @@ describe("MultiSelectDropdown phone targets (#2350)", () => {
     expect(search).toHaveClass("max-sm:min-h-11");
     expect(screen.getAllByRole("option")[0]).toHaveClass("max-sm:min-h-11");
     expect(screen.getByRole("button", { name: "Done" })).toHaveClass("max-sm:min-h-11");
+  });
+});
+
+// #3487: picks were kept only until the list closed, so a card that went away with it open lost them.
+describe("MultiSelectDropdown unmounted while open (#3487)", () => {
+  const mount = (strict = false) => {
+    const onCommit = vi.fn();
+    const ui = <MultiSelectDropdown label="Tags" options={OPTIONS} selected={[]} onCommit={onCommit} escapePriority={39} />;
+    const view = render(strict ? <StrictMode>{ui}</StrictMode> : ui);
+    return { onCommit, ...view };
+  };
+  const pick = (name: string) => fireEvent.mouseDown(screen.getByRole("option", { name }));
+
+  it.each([false, true])("commits the picks once (StrictMode %s)", async (strict) => {
+    const { onCommit, unmount } = mount(strict);
+    await open();
+    pick("beta");
+    expect(onCommit).not.toHaveBeenCalled();
+    unmount();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith(["beta"]);
+  });
+
+  it("does not commit again after a normal close, in the same batch or later", async () => {
+    const { onCommit, unmount } = mount();
+    await open();
+    pick("beta");
+    act(() => { fireEvent.mouseDown(document.body); unmount(); });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits nothing when nothing changed, open or closed", async () => {
+    const first = mount();
+    await open();
+    first.unmount();
+    expect(first.onCommit).not.toHaveBeenCalled();
+    const second = mount(true);
+    second.unmount();
+    expect(second.onCommit).not.toHaveBeenCalled();
   });
 });
