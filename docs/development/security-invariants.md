@@ -731,7 +731,7 @@ access described in Rule 2.
 - The new address always has a row, added unverified if there is none.
 - Confirming a secondary address never changes `User.email` (#3446). `accounts/adapter.py` `RegistrationAdapter.confirm_email`, which every confirmation link goes through, calls `ensure_primary_row_for_account_email` to keep a primary row for the account email. An account with no email takes the first address it confirms (`accounts/tests/test_confirm_keeps_account_email_3446.py`).
 - On `/accounts/email/`, the address matching `User.email` is removed only when it is the account's only address (`RegistrationAdapter.can_delete_email`, `accounts/tests/test_manage_email_remove.py`).
-- allauth's by-code flows (login, password reset) confirm an address without the adapter. They're off here: `accounts.E002` refuses the password-reset one and `accounts.W004` warns about the login one. Turning one on needs the same call.
+- allauth's by-code flows (login, password reset) are unsupported and off: `accounts.E002` refuses the password-reset one and `accounts.W004` warns about the login one.
 - `apply_confirmed_email_change` and the already-confirmed branch of `request_email_change` delete the row they replace.
 - allauth's "Make Primary" keeps the other address as a secondary the user manages, if it was confirmed.
 - A confirmation that loses a race with a withdrawal can't put the row back (`refuse_recreated_address`, a `post_save` receiver on `EmailAddress`).

@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 from allauth.account.adapter import get_adapter
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from django.contrib.messages.storage import default_storage
+from django.contrib.sessions.backends.db import SessionStore
 from django.core import checks
 from django.core.cache import cache
 from django.core.management import call_command
@@ -99,7 +101,12 @@ class ConfirmSecondaryAddressTests(TestCase):
     def test_failed_confirmation_writes_nothing(self):
         other = User.objects.create_user(username="bob_3446", password=PASSWORD)
         EmailAddress.objects.create(user=other, email=SECOND, primary=True, verified=True)
-        _confirm(self._add())
+        # Through the adapter itself: the REST view refuses before reaching it.
+        address = self._add()
+        request = RequestFactory().post("/")
+        request.session = SessionStore()
+        request._messages = default_storage(request)
+        self.assertFalse(get_adapter(request).confirm_email(request, address))
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, ACCOUNT)
         self.assertEqual(_rows(self.user), {(SECOND, False, False)})
