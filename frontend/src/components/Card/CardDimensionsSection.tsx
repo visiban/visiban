@@ -62,11 +62,13 @@ interface SaveError {
 
 type Plan = NonNullable<Card["dimension_plans"]>[number] | null | undefined;
 
+/** A sent part as the server stores it (it trims the text), so it can be compared with what comes back. */
 const writePart = (p: PlanWrite, kind: SaveError["kind"]) =>
-  kind === "owner" ? p.owner_id : kind === "text" ? p.next_action : p.target_date ?? "";
+  kind === "owner" ? p.owner_id : kind === "text" ? p.next_action.trim() : p.target_date ?? "";
 const planPart = (p: Plan, kind: SaveError["kind"]) =>
   kind === "owner" ? p?.owner?.id ?? null : kind === "text" ? p?.next_action ?? "" : p?.target_date ?? "";
 
+const textFailure = (base: string): SaveError => ({ kind: "text", message: "Couldn't save. Your text is kept here.", base });
 const dateFailure = (base: string): SaveError => ({ kind: "date", message: "Couldn't save. Your date is kept here.", base });
 /**
  * What is left of an error once its text is done with. If the failed save also carried a date that is still
@@ -74,6 +76,12 @@ const dateFailure = (base: string): SaveError => ({ kind: "date", message: "Coul
  */
 const withoutText = (e: SaveError, dateDraft: string | null, savedDate: string): SaveError | null =>
   e.dateToo !== undefined && dateDraft !== null && dateDraft !== savedDate ? { ...dateFailure(e.dateToo), sentAt: e.sentAt } : null;
+
+/** An error once `landed` is saved as the date: a combined failure owes only its text, unless a newer date is held. */
+const afterDate = (e: SaveError, dateDraft: string | null, landed: string): SaveError => {
+  if (e.dateToo === undefined) return e;
+  return dateDraft !== null && dateDraft !== landed ? { ...e, dateToo: landed } : { ...textFailure(e.base as string), sentAt: e.sentAt };
+};
 
 /** The text-input tier inside the card sheet (CustomFieldValueInput's 44); see useEscapeStack. */
 const NEXT_ACTION_ESCAPE_PRIORITY = 44;
@@ -229,7 +237,7 @@ function DimensionBlockView({
   };
   const serverPlan = (): PlanWrite => ({ owner_id: ownerId, next_action: serverNext, target_date: plan?.target_date ?? null });
 
-  const send = async (mine: Partial<PlanWrite>, onOk: () => void, fail: SaveError, from: PlanWrite = serverPlan()) => {
+  const send = async (mine: Partial<PlanWrite>, onOk: (saved: Plan) => void, fail: SaveError, from: PlanWrite = serverPlan()) => {
     if (forbidden) return;
     const entry = planWrite(mine, from);
     inFlight.current.add(entry);
@@ -243,12 +251,16 @@ function DimensionBlockView({
       for (const kind of entry.kinds) lastSaved.current[kind] = { value: writePart(entry.plan, kind), at };
       // Only this field's error: a failed owner change must not vanish because the date saved. Nor does an
       // earlier save clear the failure of a later one; it only moves what that failure compares against.
-      setError((e) => (!e || !entry.kinds.has(e.kind) ? e : (e.sentAt ?? 0) > sentAt ? { ...e, base: writePart(entry.plan, e.kind) }
-        : entry.kinds.has("date") ? null : withoutText(e, drafts.current.date, saved?.target_date ?? "")));
+      setError((was) => {
+        const e = was && entry.kinds.has("date") ? afterDate(was, drafts.current.date, entry.plan.target_date ?? "") : was;
+        if (!e || !entry.kinds.has(e.kind)) return e;
+        if ((e.sentAt ?? 0) > sentAt) return { ...e, base: writePart(entry.plan, e.kind) };
+        return entry.kinds.has("date") ? null : withoutText(e, drafts.current.date, saved?.target_date ?? "");
+      });
       // A part this save only carried is saved too: its draft must not linger and read as a conflict later.
-      if (entry.kinds.has("text") && mine.next_action === undefined) settleText(entry.plan.next_action);
+      if (entry.kinds.has("text") && mine.next_action === undefined) settleText(entry.plan.next_action, saved);
       if (entry.kinds.has("date") && mine.target_date === undefined) settleDate(entry.plan.target_date ?? "");
-      onOk();
+      onOk(saved);
       onCardUpdated(updated);
     } catch (err) {
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
@@ -259,6 +271,8 @@ function DimensionBlockView({
         return;
       }
       const own = lastSaved.current[fail.kind];
+      // A save sent meanwhile carried this very value and landed: it is saved, so nothing failed for the person.
+      if (own && own.at > sentAt && own.value === writePart(entry.plan, fail.kind)) return;
       const next = { ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base };
       // The text failing again on its own keeps the date the earlier combined save still owes.
       setError((e) => (e && fail.kind === "text" && fail.dateToo === undefined && withoutText(e, drafts.current.date, serverDate)
@@ -268,22 +282,22 @@ function DimensionBlockView({
     }
   };
 
-  const settleText = (sent: string) => {
-    // A retry can run while the person is typing on: only a draft that was sent is dropped.
+  const settleText = (sent: string, saved: Plan) => {
+    // A retry can run while the person is typing on: only a draft that was sent is dropped. The rest is rebased
+    // on the text as stored (the server trims it), or our own save would read as someone else's change.
     if (drafts.current.next === null || drafts.current.next === sent) { setNextDraft(null); setNextBase(null); }
-    else setNextBase(sent);
+    else setNextBase(saved?.next_action ?? sent);
   };
   const settleDate = (sent: string) => {
     if (drafts.current.date === null || drafts.current.date === sent) { setDateDraft(null); setDateBase(null); }
     else setDateBase(sent);
   };
-  const textSaved = (sent: string) => { settleText(sent); flash("Saved"); };
+  const textSaved = (sent: string, saved: Plan) => { settleText(sent, saved); flash("Saved"); };
   const dateSaved = (sent: string) => { settleDate(sent); flash("Target date saved"); };
-  const textFailure = (base: string): SaveError => ({ kind: "text", message: "Couldn't save. Your text is kept here.", base });
 
   const saveText = (text: string) => {
     if (text === serverNext) { setNextDraft(null); setNextBase(null); return; }
-    void send({ next_action: text }, () => textSaved(text), textFailure(serverNext));
+    void send({ next_action: text }, (saved) => textSaved(text, saved), textFailure(serverNext));
   };
 
   const saveDate = (value: string) => {
@@ -295,7 +309,7 @@ function DimensionBlockView({
   const saveTextAndDate = (text: string, value: string) => {
     void send(
       { next_action: text, target_date: value || null },
-      () => { dateSaved(value); textSaved(text); },
+      (saved) => { dateSaved(value); textSaved(text, saved); },
       { ...textFailure(serverNext), message: "Couldn't save. Your text and date are kept here.", dateToo: serverDate },
     );
   };
@@ -372,11 +386,11 @@ function DimensionBlockView({
         // A failed combined save retries its date too, unless the date has since changed on the server.
         const date = error.dateToo !== undefined && planPart(theirs, "date") === error.dateToo ? drafts.current.date : null;
         if (date === null || !isPlausibleDateInput(date)) {
-          await send({ next_action: text }, () => textSaved(text), textFailure(now as string), latest);
+          await send({ next_action: text }, (saved) => textSaved(text, saved), textFailure(now as string), latest);
         } else {
           await send(
             { next_action: text, target_date: date || null },
-            () => { dateSaved(date); textSaved(text); },
+            (saved) => { dateSaved(date); textSaved(text, saved); },
             { ...error, base: now },
             latest,
           );
@@ -478,7 +492,7 @@ function DimensionBlockView({
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
     if (!canEdit || forbidden) return;
-    const text = !conflict && nextDraft !== null && nextDraft !== serverNext && !sending("text", nextDraft)
+    const text = !conflict && nextDraft !== null && nextDraft !== serverNext && !sending("text", nextDraft.trim())
       ? nextDraft : null;
     const date = !dateConflict && dateDraft !== null && dateDraft !== serverDate && isPlausibleDateInput(dateDraft)
       && !sending("date", dateDraft) ? dateDraft : null;

@@ -252,4 +252,101 @@ describe("dimension Next action (#3472)", () => {
     view.rerender(section(card("Theirs", "t2")));
     expect(date().value).toBe("2026-12-01");
   });
+
+  /** Two saves on their way: the text, then a date save that carries it. */
+  const textThenDate = () => {
+    let failText = (_: Error) => {};
+    let saveDate = (_: Card) => {};
+    putPlan
+      .mockReturnValueOnce(new Promise((_, no) => { failText = no; }))
+      .mockReturnValueOnce(new Promise((yes) => { saveDate = yes; }));
+    render(section());
+    type("Call Ana ");
+    fireEvent.blur(text());
+    pick("2026-12-10");
+    fireEvent.blur(date());
+    return { failText: (e: Error) => failText(e), saveDate: (c: Card) => saveDate(c) };
+  };
+
+  it("shows no failure for text that a later date save already landed", async () => {
+    const saves = textThenDate();
+    await act(async () => saves.saveDate(card("Call Ana", "t1")));
+    await act(async () => saves.failText(new Error("timeout")));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says only the text is kept once the date saved alone after a failed combined save", async () => {
+    putPlan.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(card("Draft", "t1"));
+    vi.mocked(getCard).mockResolvedValue(card());
+    render(section());
+    type("Call Ana");
+    pick("2026-12-10");
+    hidePage();
+    await settle();
+    fireEvent.blur(date());
+    await settle();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await settle();
+    expect(sent().at(-1)).toEqual(body("Call Ana"));
+  });
+
+  it("still owes a newer date picked while the date save after a failed combined save was on its way", async () => {
+    let saveDate = (_: Card) => {};
+    putPlan.mockRejectedValueOnce(new Error("offline")).mockReturnValueOnce(new Promise((yes) => { saveDate = yes; }));
+    const landed = { ...card("Draft", "t1") };
+    landed.dimension_plans = [{ ...landed.dimension_plans![0], target_date: "2026-12-10" }];
+    vi.mocked(getCard).mockResolvedValue(landed);
+    render(section());
+    type("Call Ana");
+    pick("2026-12-10");
+    hidePage();
+    await settle();
+    fireEvent.blur(date());
+    pick("2026-12-11");
+    await act(async () => saveDate(landed));
+    expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await settle();
+    expect(sent().at(-1)).toEqual(body("Call Ana", "2026-12-11"));
+  });
+
+  describe("text the server trims", () => {
+    // "Call " is sent by a page hide and stored as "Call", while the person types on.
+    const typeOn = () => {
+      let save = (_: Card) => {};
+      putPlan.mockReturnValueOnce(new Promise((yes) => { save = yes; }));
+      const view = render(section());
+      type("Call ");
+      hidePage();
+      type("Call Ana");
+      return { view, save: (c: Card) => save(c) };
+    };
+    const noNotice = () => expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull();
+
+    it("is not read as someone else's change, and the rest is sent on close", async () => {
+      const { view, save } = typeOn();
+      await act(async () => save(card("Call", "t1")));
+      view.rerender(section(card("Call", "t1")));
+      noNotice();
+      view.unmount();
+      expect(sent().slice(1)).toEqual([body("Call Ana")]);
+    });
+
+    it("is not read as someone else's change when the live update lands before the reply", () => {
+      const { view } = typeOn();
+      view.rerender(section(card("Call", "t1")));
+      noNotice();
+    });
+
+    it("keeps the Retry of a later failed text save", async () => {
+      const { view, save } = typeOn();
+      putPlan.mockRejectedValueOnce(new Error("offline"));
+      fireEvent.blur(text());
+      await settle();
+      await act(async () => save(card("Call", "t1")));
+      view.rerender(section(card("Call", "t1")));
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    });
+  });
 });

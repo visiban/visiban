@@ -42,6 +42,8 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const [error, setError] = useState<string | null>(null);
   const [seen, setSeen] = useState(typed);
   const [conflict, setConflict] = useState(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const inputRef = useRef<HTMLInputElement>(null);
   // The last value this panel sent, and whether that save is still on its way.
   const lastSent = useRef<{ value: string; pending: boolean } | null>(null);
@@ -92,7 +94,8 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
       close();
       return;
     }
-    if (await send(value)) close();
+    // Typed on while the save was on its way: stay open, so the rest is saved by its own blur or on leaving.
+    if (await send(value) && draftRef.current.trim() === value) close();
   };
 
   const send = async (value: string) => {

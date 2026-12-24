@@ -323,4 +323,18 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.queryByRole("button", { name: "Use theirs" })).toBeNull();
   });
+
+  it("stays open when typed on while a blur's save is pending, and sends the rest on close", async () => {
+    let saved = () => {};
+    const { type, input, rerender, unmount, onSave } = open(vi.fn<(v: string) => Promise<void>>()
+      .mockReturnValueOnce(new Promise((yes) => { saved = yes; })).mockResolvedValue(undefined));
+    type("New");
+    fireEvent.blur(input);
+    type("New and more");
+    rerender(panel("New", onSave));
+    await act(async () => saved());
+    expect(screen.getByRole("textbox")).toHaveValue("New and more");
+    unmount();
+    expect(onSave.mock.calls).toEqual([["New"], ["New and more"]]);
+  });
 });
