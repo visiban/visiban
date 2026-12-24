@@ -47,9 +47,9 @@ reason, so a move that would need one is refused.
 
 When a **Block** or **Hard** column refuses a move, the notice lists what the
 card still needs ("Needs: Amount more than 50,000 and Owner filled.") and
-offers **Fill in and move**. It opens a short form with one field per unmet
-requirement and the rule it must meet. **Save and move** saves the values and
-then moves the card:
+offers **Fill in and move**. It opens a short form, "Required to enter
+{column}", with one field per unmet requirement and the rule it must meet.
+**Save and move** saves the values and then moves the card:
 
 - If the save fails, the form stays open with your values and says why.
 - If something is still not met, the form stays open and shows what is still
@@ -86,7 +86,7 @@ reason in place. **Save and move** in that form makes the move you tried, even i
 you already closed the notice.
 
 In a **Warn** column the move goes through, and the notice's **Fill in** opens
-the same form, with **Save** only.
+the same form, titled "Needed for {column}", with **Save** only.
 
 ### On the card
 

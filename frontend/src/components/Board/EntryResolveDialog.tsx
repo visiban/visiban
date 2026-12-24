@@ -122,7 +122,8 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
       open={open}
       onClose={onClose}
       dismissable={!busy}
-      title={mode === "warn" ? `Finish these for ${columnName}` : `Finish these to enter ${columnName}`}
+      // Never "Finish these": that is the card's "To finish" list, which never blocks a move (#2974).
+      title={mode === "warn" ? `Needed for ${columnName}` : `Required to enter ${columnName}`}
       maxWidth="max-w-md"
       restoreFocusTo={cardNode}
       // On a phone the dialog is a bottom sheet (PhoneMove artboard): its body

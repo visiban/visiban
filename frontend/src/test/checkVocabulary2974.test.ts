@@ -21,6 +21,8 @@ const OLD_ON_CARD = [
   "Checks in this column", "`Checks in $", "Pinned checks", "Open checks past", "Checks section", "under Checks",
   "Jump to Checks", "Checks: $", "Checks: </", "Checks unavailable", "Loading checks", "Checks didn't", "checks show as chips",
   "this check not applicable",
+  // The entry-requirement dialog: "To finish" never blocks a move, that rule can.
+  "Finish these",
 ];
 
 const sources = (dir: string): string[] =>
