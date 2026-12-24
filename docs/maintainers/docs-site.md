@@ -11,8 +11,9 @@ docs.visiban.com is built with [Astro](https://astro.build) and [Starlight](http
 | `/next/` | Unreleased docs from `main` | `docs/` |
 | `/latest/*` | Permanent redirect to `/*` | `docs-site/public/_redirects` |
 
-Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version, or the version's home page when it has no such page.
+Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version. When it has no such page, it opens where the page lived then (`elsewhere` in `version-menu.mjs`), else the section index, else the version's home page.
 
+- Add to `elsewhere` when you split or rename a page.
 - `/next/` is a separate build, so `starlight-versions`' own dropdown cannot list it. `docs-site/src/components/VersionSelect.astro` replaces it, from `docs-site/scripts/version-menu.mjs`.
 - Every `/next/` page also carries a banner saying it documents unreleased changes, with a link to the latest release.
 - The build logs a `starlight-versions` warning that a `<ThemeSelect>` override is already defined; that is this dropdown, and is expected.
@@ -121,7 +122,11 @@ A page that the old snapshot had and the new one lacks needs a rule in `docs-sit
 
 ## Checks
 
-Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it:
+Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it.
+
+`docs-build` and `pages` also run when a repo file the docs link to changes; `docs-build-paths` in `.gitlab-ci.yml` lists them.
+
+The `npm run check` suite:
 
 - **`npm run check:archive`:** an archived version describes only its release. It fails on a page that did not exist under `docs/` at the version's tag, and on a newer version marker. It needs the tags (`git fetch --tags origin`).
 
@@ -139,7 +144,16 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 
     It applies the same marker rule to `docs/`, for the release after the one being written.
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
-- **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
+- **`npm run check:links`:** every internal link and `#anchor` in the built site resolves, and so does every GitLab file link into this repo at `main` or at a tag. `astro build` doesn't check any of this itself.
+
+    - External links are not checked.
+    - A link written in a page may not rely on `_redirects`.
+    - A dead `main` link on a release page (`/vX.Y/` or its root copy) is only a warning. The snapshot can't be fixed after a rename.
+    - When a page links a new repo file outside `docs/` at `main`, add its path to `docs-build`'s `changes:` list in `.gitlab-ci.yml`. A rename then runs the check in its own MR.
+    - Anchors that outside links still name are listed in `scripts/legacy-anchors.mjs`.
+
+- **`npm run check:seo`:** every page has its own description, `/vX.Y/` pages of the newest release are canonical at the root, older releases are `noindex`, and the sitemap lists no `/vX.Y/` page. `scripts/build-site.mjs` sets all of it from `scripts/seo.mjs`, so snapshots need no edits. `/next/` pages are neither: each is canonical at itself and stays indexable, but the sitemap `robots.txt` names does not list them.
+- **Build warnings:** `npm run build` fails on an `astro build` warning that is not listed in `scripts/build-warnings.mjs`. A fence language the highlighter lacks is aliased in `astro.config.mjs`.
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
 
     - It checks only the versions the build contains (`.stage/built-versions.json`) that mike published.

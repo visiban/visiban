@@ -68,6 +68,9 @@ export default defineConfig({
       // commit), because the staged copies are not tracked by git.
       lastUpdated: true,
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
+      // Fence languages the docs use that the highlighter does not ship (#3428).
+      // Archived snapshots use them too, so the alias is here, not in the pages.
+      expressiveCode: { shiki: { langAlias: { env: 'dotenv', pycon: 'python', cron: 'txt' } } },
       // custom.css: the Visiban accent on Starlight's tokens. .vb-version: the
       // inline "added in" badge (a plain <span>, so pages stay .md).
       customCss: ['./src/styles/custom.css', './src/styles/version-badge.css'],
