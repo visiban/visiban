@@ -348,12 +348,14 @@ This applies to the JSON export and is not a promise that two export files are b
 **Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897). Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
 
 ```json
-"references": [
-  { "url": "https://example.com/spec", "title": "Spec", "description": "", "pinned_at": null, "created_by": "alice", "imported_from_username": null }
-],
-"attachments": [
-  { "id": 311, "filename": "diagram.png", "title": "Diagram", "description": "", "pinned_at": null, "source": "upload", "size": 48213, "content_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "uploaded_by": "alice", "imported_from_username": null }
-]
+{
+  "references": [
+    { "url": "https://example.com/spec", "title": "Spec", "description": "", "pinned_at": null, "created_by": "alice", "imported_from_username": null }
+  ],
+  "attachments": [
+    { "id": 311, "filename": "diagram.png", "title": "Diagram", "description": "", "pinned_at": null, "source": "upload", "size": 48213, "content_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "uploaded_by": "alice", "imported_from_username": null }
+  ]
+}
 ```
 
 | Field | Type | Description |

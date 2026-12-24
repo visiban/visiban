@@ -85,6 +85,19 @@ t('include-markdown is inlined; its H1 is dropped', () => {
   assert.doesNotMatch(c, /include-markdown/)
 })
 
+t("an included file's relative links resolve from its own directory (#3427)", () => {
+  const pages = {
+    'docs/changelog.md': '# Changelog\n\n[//]: # "include-markdown ../CHANGELOG.md"\n',
+    'CHANGELOG.md': '# Changelog\n\n- [a](docs/getting-started/x.md#b) and `[c](docs/y.md)` and [d](https://e.example/) and [r][x]\n\n[x]: docs/getting-started/x.md\n',
+    'docs/getting-started/x.md': '# X\n\n## B\n',
+  }
+  const c = convertTree({ files: Object.keys(pages), read: (p) => pages[p], prefix: '/next/' }).get('changelog.md')
+  assert.match(c, /\[a\]\(\/next\/getting-started\/x\/#b\)/)
+  assert.match(c, /^\[x\]: \/next\/getting-started\/x\/$/m)
+  assert.doesNotMatch(c, /docs\/docs/)
+  assert.match(c, /`\[c\]\(docs\/y\.md\)`/)
+})
+
 t('MDX-hostile prose is made parse-clean (the #1271 cut trap)', () => {
   const src = [
     '# T',

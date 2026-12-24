@@ -20,7 +20,7 @@ Then read the grid with `GET /api/v1/git-lens/board/{board_id}/`. `PUT` needs bo
 !!! warning "Experimental feature"
     Read-only and **public repositories only**. The REST endpoints below are subject to change without a deprecation notice until the feature leaves experimental status. The contract surfaces listed under [Stable contract surfaces](#stable-contract-surfaces) are the exception.
 
-### Stable contract surfaces
+## Stable contract surfaces
 
 Four Git Lens surfaces are part of the frozen 1.x API contract and are **not** covered by the experimental notice above. They follow the standard compatibility rules: additive changes only, and removals need a deprecation release or a major version bump.
 

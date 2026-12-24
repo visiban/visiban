@@ -53,9 +53,12 @@ On a gated stage, the move also accepts `gates_passed`; see [Move: `gates_passed
 ```
 
 **Response**
+
+The example shows only two fields of `card`; the response carries the whole card object.
+
 ```json
 {
-  "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05", ... },
+  "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05" },
   "movement": {
     "id": 42,
     "card_uid": "3a9f1c2d7e4b8a05",

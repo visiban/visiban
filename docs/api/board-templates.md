@@ -12,6 +12,9 @@ List all active board templates. Requires authentication. Used by the board crea
 This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{id}/boards/`) read the same `BoardTemplate` table, so a template's listed columns are exactly the columns a new board gets (#1115).
 
 **Response**
+
+The example shows one template of the list.
+
 ```json
 [
   {
@@ -33,8 +36,7 @@ This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{
       { "name": "Closed Lost", "color": "#9CA3AF", "position": 7, "is_done": true }
     ],
     "sort_order": 1
-  },
-  ...
+  }
 ]
 ```
 

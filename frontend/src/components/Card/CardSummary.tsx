@@ -170,13 +170,17 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
     s ? (s.gatesPassed === undefined ? String(s.columnId) : `${s.columnId}:${s.gatesPassed}`) : String(card.column);
   const ownKey = stopKey(stops[ownStop]);
-  const [targetKey, setTargetKey] = useState(ownKey);
+  // #3480: null until the person picks, meaning "the card's own place", so an untouched picker follows a card
+  // someone else moves while the form is open instead of sending it back.
+  const [pickedKey, setTargetKey] = useState<string | null>(null);
+  const targetKey = pickedKey ?? ownKey;
   const target = stops.find((s) => stopKey(s) === targetKey);
   const targetColumn = target?.columnId ?? card.column;
   const targetGates = target?.gatesPassed;
   // The fifth argument only when there is a sub-column to name, so plain moves keep their shape.
   const gateArg = targetGates === undefined ? [] as [] : [targetGates] as [number];
-  const [targetSwimlane, setTargetSwimlane] = useState(card.swimlane);
+  const [pickedSwimlane, setTargetSwimlane] = useState<number | null>(null);
+  const targetSwimlane = pickedSwimlane ?? card.swimlane;
   // #2956: which columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open form pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -472,15 +476,38 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     if (submitFocusRequests > 0) moveSubmitRef.current?.focus();
   }, [submitFocusRequests]);
 
+  // A refusal is about the place it named. That place also changes when someone else moves the card under a picker
+  // nobody touched, and "Move anyway" would then force the card into a place that was never refused (#3480).
+  const refocusAfterClear = useRef(false);
+  // The place the form names now, to tell whether an answer that arrives later is still about it (#3480).
+  const placeRef = useRef("");
+  const outdatedRefusal = (sent: string, err: unknown) =>
+    sent !== placeRef.current && (limitRefusal(err) !== null || entryRefusal(err) !== null);
+  useLayoutEffect(() => {
+    placeRef.current = `${targetColumn}:${targetGates}:${targetSwimlane}`;
+    refocusAfterClear.current = moveError !== null && !!moveFormRef.current?.contains(document.activeElement);
+    setMoveError(null);
+    setMoveRefusalFrom(null);
+    setReasonOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires when the target changes only
+  }, [targetColumn, targetGates, targetSwimlane]);
+  // The override link or reason box that had focus is gone with the refusal: "Move card" takes it, as above.
+  useLayoutEffect(() => {
+    if (refocusAfterClear.current && document.activeElement === document.body) moveSubmitRef.current?.focus();
+    refocusAfterClear.current = false;
+  }, [moveError]);
+
   const forceMove = async (reason?: string) => {
     if (!onForceMoveCard || inFlightRef.current || movesPaused) return;
     inFlightRef.current = true;
     setMoving(true);
+    const sent = placeRef.current;
     try {
       const result = reason === undefined
         ? await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
         : await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason);
       if (result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) return;
         const refusal = limitRefusal(result.error);
         setMoveError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
@@ -495,6 +522,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       setMoveRefusalFrom(null);
       closeMoveFormAfterWrite();
     } catch (err) {
+      if (outdatedRefusal(sent, err)) return;
       const refusal = limitRefusal(err);
       setMoveError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
@@ -517,16 +545,19 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoving(true);
     setMoveError(null);
     setMoveRefusalFrom(null);
+    const sent = placeRef.current;
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
       const result = await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
       if (result && result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) return;
         setMoveError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
         return;
       }
       closeMoveFormAfterWrite();
     } catch (err) {
+      if (outdatedRefusal(sent, err)) return;
       setMoveError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
     } finally {
@@ -912,7 +943,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               // § Withheld actions: aria-disabled keeps it in the tab order, the reason is in text below.
               aria-disabled={movesPaused || undefined}
               aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined}
-              onClick={movesPaused ? undefined : () => { setTargetKey(ownKey); setTargetSwimlane(card.swimlane); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
+              onClick={movesPaused ? undefined : () => { setTargetKey(null); setTargetSwimlane(null); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
               className="focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent rounded-md px-4 py-2 text-sm min-h-[44px] sm:min-h-0"
             >
               Move to…

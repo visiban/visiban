@@ -1,6 +1,6 @@
 # Contributing to Visiban
 
-**Where to report bugs and request features:** Open an issue here on GitHub — it will be automatically bridged to our GitLab tracker where development happens. You'll receive a comment with the GitLab link. You can follow progress on either platform.
+**Where to report bugs and request features:** [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues), where development happens. If you open an issue on GitHub instead, it is bridged to GitLab and you'll receive a comment with the tracking link. Merge requests are accepted on GitLab only.
 
 Thank you for taking the time to contribute. This document covers how to report bugs, request features, and submit code changes.
 
@@ -19,11 +19,9 @@ Thank you for taking the time to contribute. This document covers how to report 
 
 ## Finding your first issue
 
-New contributors should look for issues labeled [**`good-first-issue`**](https://gitlab.com/visiban/visiban/-/issues?label_name=good-first-issue). These are tasks the maintainers have judged to be well-scoped, low-risk, and well-documented — a good way to get familiar with the codebase without needing deep context.
+New contributors should look for issues labeled [**`good first issue`**](https://gitlab.com/visiban/visiban/-/issues?label_name=good%20first%20issue). These are tasks the maintainers have judged to be well-scoped, low-risk, and well-documented — a good way to get familiar with the codebase without needing deep context.
 
 If you are unsure where to start or would like guidance on a specific issue, leave a comment on the issue and a maintainer will help you get oriented.
-
-Issues labeled [**`help-wanted`**](https://gitlab.com/visiban/visiban/-/issues?label_name=help-wanted) are tasks the maintainers would like community help with but that may require a bit more context. They are a good next step after your first contribution.
 
 ---
 
@@ -38,7 +36,7 @@ Open an issue at [gitlab.com/visiban/visiban/-/issues](https://gitlab.com/visiba
 
 The more detail you provide, the faster we can reproduce and fix the issue.
 
-> If you believe you have found a security vulnerability, please do **not** open a public issue. Instead, contact the maintainer directly.
+> If you believe you have found a security vulnerability, please do **not** open a public issue. Follow [SECURITY.md](SECURITY.md) instead.
 
 ---
 
@@ -54,16 +52,16 @@ Open an issue and describe:
 
 ## Setting up for development
 
-See [Installation](docs/getting-started/installation.md) for the full guide. The short version:
+See [Try Visiban locally](docs/getting-started/local-install.md) for the full guide to the development stack. The short version:
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git
 cd visiban
-cp .env.example .env
+cp .env.example .env   # set DJANGO_SECRET_KEY
 docker compose up --build
 ```
 
-For local backend development without Docker, see the **Local Development** section of the installation guide.
+To develop without Docker, see [Run Visiban from source](docs/development/run-from-source.md). The [installation guide](docs/getting-started/installation.md) covers production, which you don't need for contributing.
 
 ---
 
@@ -71,20 +69,26 @@ For local backend development without Docker, see the **Local Development** sect
 
 ### Locally
 
+Tests run on your machine, so the Docker setup alone is not enough. Set up [Run from source](docs/development/run-from-source.md), then run `pip install -r backend/requirements-test.txt` with the backend virtual environment active.
+
 **Backend:**
 
 ```bash
 cd backend
-pytest boards accounts groups -q
+pip install -r requirements.txt -r requirements-test.txt
+pytest -q                                      # all apps; some git_lens and most mcp_server tests skip
+GIT_LENS_ENABLED=true pytest git_lens -q       # the full git_lens suite
+MCP_SERVER_ENABLED=true pytest mcp_server -q   # the full mcp_server suite
 ```
 
 For coverage:
 
 ```bash
-pip install coverage
-coverage run --source=. -m pytest boards accounts groups
+coverage run --source=. -m pytest
 coverage report --skip-covered
 ```
+
+See [Testing](docs/development/testing.md) for more.
 
 **Frontend:**
 

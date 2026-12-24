@@ -125,7 +125,7 @@ import counts the two pools the same way.
 \* `field_type` is writable only while the definition has zero values (`has_values` is `false`) — see the `PATCH`
 errors below.
 
-#### URL fields
+### URL fields
 
 A `"url"` field stores a web address, on card and swimlane custom fields alike. Like every type it is text-backed: the value is the stored string.
 
@@ -146,7 +146,7 @@ A `"url"` field stores a web address, on card and swimlane custom fields alike. 
 - Enterprise `CUSTOM_FIELD_VALIDATORS` hooks receive `"url"` as the `field_type` and run
   after this validation.
 
-#### Multi-select fields
+### Multi-select fields
 
 > **Added in 1.2**
 
@@ -198,7 +198,7 @@ A `"multi_select"` field holds any number of the definition's `choices`, on card
   `swimlane_custom_field_value_changed` signals send `old_value`/`new_value` as the
   canonical strings — the whole set, not a per-entry diff.
 
-#### Number formatting
+### Number formatting
 
 > **Added in 1.2**
 
@@ -250,7 +250,7 @@ Three optional, **display-only** settings on a `"number"` definition, on card an
   `swimlane_custom_field.created` / `swimlane_custom_field.updated` carry the full
   definition, so the three fields arrive with them.
 
-#### Number format presets (since 1.3)
+### Number format presets (since 1.3)
 
 > **Added in 1.3** (#3017)
 
@@ -272,7 +272,7 @@ An optional `number_style` on a `"number"` definition, on card and swimlane cust
 - **Changing the type clears it.** Retyping a definition away from `"number"` resets `number_style` to `"plain"` along with the other format options.
 - **Export / import.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry `number_style` (additive; `schema_version` stays `2`). A file without the key imports as `"plain"`.
 
-#### Threshold marking
+### Threshold marking
 
 > **Added in 1.3**
 
@@ -332,7 +332,7 @@ The rules are the same for both, except that an admin-only swimlane field's thre
   `swimlane_custom_field.*` [events](websockets.md#custom-field-events-since-12) carry the
   full definition, so the five fields arrive with them.
 
-#### Choice colors
+### Choice colors
 
 > **Added in 1.2** · **Changed in 1.3:** a value may also be a custom `#RRGGBB` hex (#2096).
 

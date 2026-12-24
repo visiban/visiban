@@ -83,9 +83,11 @@ If the logged origin doesn't match your browser's address bar, update `.env`:
 ```bash
 CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must be the exact origin the browser uses
 ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP too
+VITE_API_URL=http://192.168.1.100:8000            # where the browser calls the API
+FRONTEND_URL=http://192.168.1.100:5173            # where sign-in redirects back to
 ```
 
-Then recreate the backend so it reads the new `.env` (a `restart` does not):
+Then recreate the containers so they read the new `.env` (a `restart` does not):
 
 ```bash
 docker compose up -d
@@ -110,7 +112,7 @@ Postgres applies `POSTGRES_PASSWORD` only on first init, so whichever stack star
 !!! warning "Upgrading from a checkout where dev defaulted to `visiban`"
     The development stack used to default to the project name `visiban`, which is also what `docker-compose.prod.yml` resolves to on a default clone. It now defaults to `visiban-dev`.
 
-    - **Production is unaffected.** `visiban` is what it already resolved to, so the new explicit pin changes nothing.
+    - **Production is unaffected if your clone's directory is called `visiban`.** That is the name it already resolved to. In any other directory, [set the old project name](upgrade.md#check-the-project-name) before you upgrade from 1.0 or 1.1.
     - **Development starts with an empty database** the first time you `docker compose up` after this change, because your containers and volumes are under the old name. The old data is still in `visiban_pgdata`. Either re-seed (the usual choice for a dev database) or copy it across:
 
     ```bash
@@ -162,21 +164,35 @@ An interpolated value would reach the Django container as the literal string `${
 
 <a id="subsequent-deploys"></a>
 
-**Subsequent deploys:** The production stack runs the released images named by `APP_VERSION` in `.env`. It builds nothing locally, and `git pull` doesn't change `.env`. To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
+**Subsequent deploys:** The production stack runs the released images named by `APP_VERSION` in `.env`. It builds nothing locally, and checking out a new release doesn't change `.env`. To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
 
 ### Updating to a new version
 
 Take a database backup first (see [Backing up and restoring](#backing-up-and-restoring)), then:
 
+**Coming from 1.0 or 1.1?** If your clone's directory isn't called `visiban`, [check the project name](upgrade.md#check-the-project-name) before the checkout, or the new release starts with an empty database.
+
 ```bash
 cd visiban
-git pull origin main                     # updated compose file, nginx templates, scripts
-# Edit .env: set APP_VERSION to the new release tag (vX.Y.Z)
+git fetch --tags origin
+git checkout vX.Y.Z                      # the release tag: compose file, nginx templates, scripts
+```
+
+If the checkout refuses because you edited a tracked file, stop: run `git stash`, check out again, then `git stash pop`. Resolve any conflict markers the pop leaves before you go on.
+
+Then:
+
+```bash
+# Edit .env: set APP_VERSION to the same tag (vX.Y.Z)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-**Watch out:** Changing `APP_VERSION` is the step that actually upgrades. Without it, `pull` fetches the version you already run.
+**Watch out:**
+
+- Check out the release tag, not `main`: `main` can hold compose and nginx changes that the released images don't support yet.
+- Changing `APP_VERSION` is the step that actually upgrades. Without it, `pull` fetches the version you already run.
+- `up -d` doesn't update the nginx config. When a release you crossed changed it, [re-render it and recreate nginx](upgrade.md#5-re-render-the-nginx-config).
 
 **How it works:** The `backend-init` service applies the new migrations before the new backend starts, and `frontend-build` copies the new SPA into place. See the [Upgrade guide](upgrade.md) for version-specific notes and rollback. Then check the backend logs:
 
@@ -204,6 +220,15 @@ Certificates are valid for 90 days and renew when fewer than 30 days remain. No 
 ```bash
 docker compose -f docker-compose.prod.yml logs certbot
 ```
+
+**Switching from `TLS_MODE=selfsigned` to `letsencrypt`:** `init-prod.sh` keeps any certificate it finds, so remove the self-signed one first:
+
+```bash
+rm -rf certbot/conf/live/yourdomain.com
+./init-prod.sh
+```
+
+This deletes the certificate and private key in that directory. Only do it for the self-signed pair, never for a Let's Encrypt certificate you want to keep.
 
 **Self-signed certificates last 365 days.** To regenerate one, delete the certificate directory and re-run the init script:
 
@@ -250,7 +275,15 @@ sudo systemctl stop nginx apache2   # or whichever service holds port 80
 
 **`Challenge failed: DNS problem: NXDOMAIN`:** Your DNS A record hasn't propagated yet. Check with `dig yourdomain.com`; it must return your server's IP before certbot can issue a certificate. Wait a few minutes and retry.
 
-**You hit the Let's Encrypt rate limit** (5 certificates per domain per week during testing): Add `--staging` to the certbot command in `init-prod.sh` to use the Let's Encrypt staging environment. Remove it once you're ready for a real certificate.
+**You hit the Let's Encrypt rate limit** (5 certificates per domain per week during testing): Add `--staging` to the certbot command in `init-prod.sh` to use the Let's Encrypt staging environment.
+
+Once you're ready for a real certificate, remove `--staging`, delete the staging certificate, and run the script again. `init-prod.sh` keeps any certificate it finds, so without the delete the staging one stays:
+
+```bash
+docker run -it --rm -v "$(pwd)/certbot/conf:/etc/letsencrypt" \
+  certbot/certbot:v5.8.0 delete --cert-name yourdomain.com
+./init-prod.sh
+```
 
 **nginx returns `502 Bad Gateway`:** The backend may still be starting. Check `docker compose -f docker-compose.prod.yml logs backend`, and wait for the `daphne` line before reloading the page.
 

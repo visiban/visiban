@@ -6748,7 +6748,8 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     describe('live lane order holds while a lane is in hand', () => {
       const lanesNow = () => screen.getAllByTestId(/^swim-\d+$/).map((el) => el.getAttribute('data-swimlane-id'))
       const renamed = (name: string) => makeBoard({ swimlanes: [sortLane(20, name), sortLane(21, 'Alpha'), sortLane(22, 'Mid')] as never })
-      const frame = () => act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }) })
+      // The frame and the change it makes land in one batch, as they do in the app.
+      const frame = (applyChange: () => void) => act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }); applyChange() })
       afterEach(() => { vi.useRealTimers() })
 
       it('a lane drag holds the re-sort until the drag ends (control: with nothing in hand it applies at once)', () => {
@@ -6758,15 +6759,13 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
         vi.useFakeTimers()
         expect(lanesNow()).toEqual(['21', '22', '20'])
         // Control: nothing in hand, no recent input — the teammate's rename re-sorts at once.
-        frame()
         mockBoardContextValue = defaultContext({ board: renamed('Beta') })
-        rerender(<BoardView {...defaultProps()} />)
+        frame(() => rerender(<BoardView {...defaultProps()} />))
         expect(lanesNow()).toEqual(['21', '20', '22'])
         // A lane drag in progress: the next change waits however long it takes.
         act(() => { capturedOnDragStart!({ active: { id: 'swim:21', data: { current: {} } } } as unknown as DragStartEvent) })
-        frame()
         mockBoardContextValue = defaultContext({ board: renamed('Aaa') })
-        rerender(<BoardView {...defaultProps()} />)
+        frame(() => rerender(<BoardView {...defaultProps()} />))
         act(() => { vi.advanceTimersByTime(10_000) })
         expect(lanesNow()).toEqual(['21', '20', '22'])
         act(() => { capturedOnDragCancel!() })
@@ -6784,12 +6783,31 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
         act(() => { handle.focus() })
         fireEvent.keyDown(handle, { key: ' ' })
         expect(handle).toHaveAttribute('aria-pressed', 'true')
-        frame()
         mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [sortLane(21, 'Alpha'), sortLane(20, 'Zed'), sortLane(22, 'Mid')] as never }) })
-        rerender(<BoardView {...defaultProps()} />)
+        frame(() => rerender(<BoardView {...defaultProps()} />))
         // Well past the 2-second input hold: only the pick-up keeps it waiting.
         act(() => { vi.advanceTimersByTime(10_000) })
         expect(lanesNow()).toEqual(['20', '21', '22'])
+      })
+
+      // #3474 — a frame that changes nothing on screen says nothing about the viewer's next sort.
+      it.each([
+        ['an unknown event', { event: 'connected', data: {} }],
+        ['an ids-only ping', { event: 'card.parent_changed', data: { card_ids: [] } }],
+        ['another member\'s saved filter', { event: 'saved_filter.created', data: { filter_id: 1, user_id: 999 } }],
+        ['a card frame the board drops as stale', { event: 'card.updated', data: { id: 999 } }],
+      ])('the viewer\'s own sort applies at once after %s (#3474)', async (_name, event) => {
+        mockSearchParams = new URLSearchParams('')
+        mockBoardContextValue = defaultContext({ board: renamed('Zed') })
+        render(<BoardView {...defaultProps()} />)
+        const user = userEvent.setup()
+        await user.click(screen.getByTestId('lanes-menu-trigger'))
+        await user.click(screen.getByRole('button', { name: /^Sort lanes by: Board order/ }))
+        const dialog = screen.getByRole('dialog', { name: 'Lane order' })
+        act(() => { capturedSocketEvent!(event) })
+        await user.click(within(dialog).getByRole('radio', { name: 'Name' }))
+        expect(lanesNow()).toEqual(['21', '22', '20'])
+        expect(screen.queryByText(/Lanes will re-sort when you pause/)).toBeNull()
       })
     })
 

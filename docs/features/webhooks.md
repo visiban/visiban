@@ -177,7 +177,7 @@ Set `WEBHOOKS_ENABLED=true` on the backend and start the dispatcher. Webhooks ca
         enabled: true
     ```
 
-    This renders a one-replica `webhook-dispatcher` Deployment. If you enforce egress NetworkPolicies, allow that pod to reach your webhook destinations; the chart adds no egress policy for it.
+    This renders a one-replica `webhook-dispatcher` Deployment. By default the chart adds no egress policy for it, so if you enforce egress NetworkPolicies, allow that pod to reach your webhook destinations. The chart also has an optional one: see [Dispatcher egress policy](#dispatcher-egress-policy-kubernetes).
 
 === "Host cron"
 

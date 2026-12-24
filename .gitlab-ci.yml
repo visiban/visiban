@@ -824,12 +824,14 @@ lint-selftests-alpine:
 #     with an add_header re-declares all of it, and the two templates agree
 #     (modulo HSTS, which is HTTPS-only, and ws:// vs wss://);
 #   * --runtime: boots each template (and the frontend image's own default
-#     config) in this nginx:1.27-alpine image, the frontend image's base,
-#     against a stub upstream, and asserts the headers on /, an SPA deep link,
-#     a static asset, a 404 asset, /api/, /accounts/, /admin/, /static/,
-#     /media/ and /mcp, then proves a location add_header is caught (negative
-#     control). No image is built: kaniko cannot run what it builds, and the
-#     job runs the same config on the same nginx instead.
+#     config) in this job's image, the frontend image's nginx base (the
+#     static step fails if it differs from that base or from
+#     docker-compose.prod.yml's nginx image, #3409), against a stub upstream,
+#     and asserts the headers on /, an SPA deep link, a static asset, a 404
+#     asset, /api/, /accounts/, /admin/, /static/, /media/ and /mcp, then
+#     proves a location add_header is caught (negative control). No image is
+#     built: kaniko cannot run what it builds, and the job runs the same config
+#     on the same nginx instead.
 #
 # The Helm ConfigMap is a separate nginx config; this script does not read it.
 # scripts/helm-structure-check.sh (helm-template, #1952, #1073) asserts the
@@ -842,13 +844,16 @@ lint-selftests-alpine:
 nginx-security-headers:
   stage: lint
   needs: []
-  image: ${DOCKERHUB_MIRROR}/nginx:1.27-alpine
+  image: ${DOCKERHUB_MIRROR}/nginx:1.30-alpine
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - nginx/**/*
         - helm/**/*
         - frontend/nginx.default.conf
+        - frontend/Dockerfile
+        - frontend/Dockerfile.prod
+        - docker-compose.prod.yml
         - scripts/check-nginx-security-headers.sh
         - scripts/render-nginx-hsts.sh
         - .gitlab-ci.yml
@@ -3759,7 +3764,6 @@ script-tests:
         - frontend/package.json
         - docs/**/*
         - README.md
-        - VISIBAN_FEATURES.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: *script-tests-paths
   before_script:
@@ -3850,7 +3854,7 @@ script-tests-glibc:
 
 # Stale version claims in the docs are silent misinformation (#1083): a
 # "Coming in 1.1" line after 1.1 shipped, or an RC banner surviving a GA tag.
-# Scans README.md, VISIBAN_FEATURES.md and docs/**, reads the current version
+# Scans README.md and docs/**, reads the current version
 # from frontend/package.json (the file scripts/release.sh rewrites), and on a
 # tag pipeline also asserts the tag equals that version. Runs on MRs, main
 # and tags so a bad release is caught at tag time, not by a user.
@@ -3976,6 +3980,18 @@ docs-build:
         - docs-site/**/*
         - docs/**/*
         - scripts/resolve-docs-version.sh
+        # Repo files the docs link on main: check:links fails on a dead one, so
+        # a rename must run this job in its own MR.
+        - .claude/agents/perf-bench.md
+        - .claude/agents/perf-check.md
+        - CLAUDE.md
+        - CONTRIBUTING.md
+        - backend/boards/sample_boards/**/*
+        - clients/python/**/*
+        - clients/typescript/**/*
+        - frontend/e2e/marketing/README.md
+        - helm/visiban/**/*
+        - sample-boards/**/*
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: *docs-build-paths
       variables:
@@ -7514,8 +7530,9 @@ schedule-config-check:
 
 # GitLab Pages: publishes docs-build's dist/ as docs.visiban.com (#2019). The
 # job name must be exactly "pages". Runs on release tags (after the guard, like
-# every publish job) and on main when the docs change, so a docs fix to either
-# the GA snapshot or docs/ is live once it merges.
+# every publish job) and on main when anything in docs-build-paths changes
+# (the docs and the repo files they link to), so a docs fix to either the GA
+# snapshot or docs/ is live once it merges.
 #
 # A deploy replaces the whole site, so a build older than what is live must not
 # publish: on main, one that left out the newest listed version (its release is

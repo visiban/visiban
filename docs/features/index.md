@@ -8,6 +8,8 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 
 | Feature | What you get | Read |
 |---|---|---|
+| **Everyday tasks** | Short steps for cards, columns, swimlanes, labels and sign-in | [Everyday tasks](basics/index.md) |
+| **FAQ** | Get quick answers to common questions | [FAQ](basics/faq.md) |
 | **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of stage columns and swimlane rows | [Lay out the board](board.md) · [Work with cards](cards.md) |
 | **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, tracks and entry criteria | [Breaking work down](breaking-work-down.md) |
 | **Concepts <span class="vb-version" title="Added in 1.3">1.3+</span>** | Look up what a term means, such as stage settings, track, child card or field set | [Concepts at a glance](concepts.md) |
