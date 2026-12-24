@@ -6979,6 +6979,61 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(props.onMoveCard).not.toHaveBeenCalled()
   })
 
+  // A teammate moves the card while our move is in flight, after the pick was removed: the reset target follows
+  // the card, so the refused move never leaves Move offering to undo theirs.
+  async function moveThenTeammate(how: string, late: BoardFull['columns'][number]) {
+    let answer!: (r: { ok: false; error: unknown }) => void
+    const onMoveCard = vi.fn(() => new Promise<{ ok: false; error: unknown }>((r) => { answer = r }))
+    const props = { ...defaultProps(), onMoveCard: onMoveCard as never }
+    const before = { ...full, columns: [...columns, late] }
+    const view = render(<CardDetail {...props} board={before} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const column = within(view.container.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[1]
+    pickOption(column, 'In Progress')
+    const move = screen.getByRole('button', { name: 'Move' })
+    await userEvent.click(move)
+    const gone = { ...before, columns: [columns[0], columns[2], late] }
+    if (how === 'separate') view.rerender(<CardDetail {...props} board={gone} />)
+    const moved = { ...props.card, version: props.card.version + 1, column: late.id }
+    view.rerender(<CardDetail {...props} card={moved} board={gone} />)
+    await act(async () => { answer({ ok: false, error: new Error('gone') }) })
+    return { onMoveCard, column, move }
+  }
+
+  it.each([
+    ['separate', col(14, 'Late', 4), 'Late'],
+    ['together', col(14, 'Late', 4), 'Late'],
+    ['separate', col(14, 'Late', 4, [{ id: 41, position: 0, name: 'Doing' }, { id: 42, position: 1, name: 'Ready' }]), 'Late: Doing'],
+    ['together', col(14, 'Late', 4, [{ id: 41, position: 0, name: 'Doing' }, { id: 42, position: 1, name: 'Ready' }]), 'Late: Doing'],
+  ])('a reset target follows a remote move made while ours is in flight (%s, %#)', async (how, late, label) => {
+    const { onMoveCard, column, move } = await moveThenTeammate(how, late)
+    expect(column).toHaveTextContent(label)
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(onMoveCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('a reset swimlane follows a remote move made while ours is in flight', async () => {
+    let answer!: (r: { ok: false; error: unknown }) => void
+    const onMoveCard = vi.fn(() => new Promise<{ ok: false; error: unknown }>((r) => { answer = r }))
+    const props = { ...defaultProps(), onMoveCard: onMoveCard as never }
+    const three = [...lanes, { ...lanes[1], id: 22, uid: 'laneuid00003', name: 'Customer C', position: 2 }]
+    const view = render(<CardDetail {...props} board={{ ...full, swimlanes: three }} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const lane = within(view.container.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[0]
+    pickOption(lane, 'Customer B')
+    const move = screen.getByRole('button', { name: 'Move' })
+    await userEvent.click(move)
+    const gone = { ...full, swimlanes: [three[0], three[2]] }
+    view.rerender(<CardDetail {...props} board={gone} />)
+    view.rerender(<CardDetail {...props} card={{ ...props.card, version: props.card.version + 1, swimlane: 22 }} board={gone} />)
+    await act(async () => { answer({ ok: false, error: new Error('gone') }) })
+    expect(lane).toHaveTextContent('Customer C')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(onMoveCard).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the picked sub-column when an earlier one is removed', async () => {
     const { props, column, swap, move } = await open()
     pickOption(column, 'Disc: Ready')

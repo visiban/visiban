@@ -1057,6 +1057,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // The location is synced too: it is our own target on success (a no-op next
       // to handleMoveSubmit), and the real location if a remote move or the
       // conflict reload lands before our request settles.
+      // #3471: a target that is still the card's own place (a removed pick was reset to it) follows the card,
+      // or a refusal would leave Move offering to undo the remote move. The key is read from what localCard
+      // will hold: gates_passed is not synced here.
+      if (moveTargetRef.current.key === ownMoveKey) {
+        const at = { ...localCardRef.current, column: card.column };
+        const stop = moveStopList[currentStopIndex(at, board.columns, moveStopList)];
+        setMoveTargetKey(stop ? moveStopKey(board.columns, stop) : String(card.column));
+      }
+      if (moveTargetRef.current.swimlane === localLocationRef.current.swimlane) setMoveTargetSwimlane(card.swimlane);
       setLocalCard((c) => (
         c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
           ? c
