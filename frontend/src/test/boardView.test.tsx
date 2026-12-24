@@ -6907,6 +6907,79 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
           act(() => { archivedPanelUnarchive.current!(restored) })
           expect(lanesNow()).toEqual(['22', '20', '21'])
         })
+
+        // Card 1 is the only card in lane 20, so dropping it (or a new card from a read) moves the lanes.
+        const sortedByCount = (context: Partial<BoardContextType>, cards: ReturnType<typeof laneCard>[]) => {
+          mockSearchParams = new URLSearchParams('lsort=card_count')
+          let rerenderBoard = () => {}
+          const show = (next: ReturnType<typeof laneCard>[]) => {
+            mockBoardContextValue = defaultContext({ ...context, board: makeBoard({ swimlanes: lanes, cards: next }) })
+            rerenderBoard()
+          }
+          mockBoardContextValue = defaultContext({ ...context, board: makeBoard({ swimlanes: lanes, cards }) })
+          const view = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+          const { rerender } = render(view())
+          rerenderBoard = () => rerender(view())
+          return show
+        }
+
+        it("the viewer's own delete re-sorts at once when its echo arrived first", async () => {
+          const before = [laneCard(1, 20), laneCard(4, 20), laneCard(2, 22), laneCard(3, 22)]
+          let show: (next: typeof before) => void = () => {}
+          const evictCardByUid = vi.fn(() => show(before.slice(1)))
+          show = sortedByCount({ evictCardByUid }, before)
+          let respond = () => {}
+          vi.mocked(deleteCard).mockImplementation(() => new Promise((resolve) => { respond = () => resolve(undefined as never) }))
+          vi.useFakeTimers()
+          act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'delete' } })) })
+          fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete this card?' })).getByRole('button', { name: 'Delete' }))
+          act(() => { capturedSocketEvent!({ event: 'card.deleted', data: { card_id: 1, card_uid: 'lanecard0001' } }) })
+          expect(evictCardByUid).toHaveBeenCalled()
+          expect(lanesNow()).toEqual(['20', '22', '21'])
+          await act(async () => { respond(); await vi.advanceTimersByTimeAsync(80) })
+          expect(lanesNow()).toEqual(['22', '20', '21'])
+        })
+
+        // The rollup apply stands in for any change a rollup read brings that reorders the lanes.
+        const rollupReorders = () => {
+          const before = [laneCard(1, 20), laneCard(2, 22), laneCard(3, 22)]
+          let show: (next: typeof before) => void = () => {}
+          const applyCardChildrenRollups = vi.fn(() => show([...before, laneCard(5, 20), laneCard(6, 20)]))
+          const unarchiveCard = vi.fn()
+          show = sortedByCount({ applyCardChildrenRollups, unarchiveCard }, before)
+          fireEvent.keyDown(document, { key: 'y' })
+          vi.mocked(getCardParentState).mockImplementation(() => new Promise(() => {}))
+          vi.mocked(getCardChildrenRollup).mockImplementation(() => new Promise((resolve) => {
+            setTimeout(() => resolve({ total: 1, done: 0 } as never), 50)
+          }))
+          vi.useFakeTimers()
+          expect(lanesNow()).toEqual(['22', '20', '21'])
+          fireEvent.keyDown(window, { key: 'a' })
+          return { applyCardChildrenRollups, card: before[0] }
+        }
+
+        it("holds the re-sort from a teammate's rollup re-read while the viewer types", async () => {
+          const { applyCardChildrenRollups } = rollupReorders()
+          act(() => { capturedSocketEvent!({ event: 'card.children_changed', data: { parent_id: 1 } }) })
+          await act(async () => { await vi.advanceTimersByTimeAsync(80) })
+          await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+          expect(applyCardChildrenRollups).toHaveBeenCalled()
+          expect(lanesNow()).toEqual(['22', '20', '21'])
+        })
+
+        it.each([
+          ['alone', false],
+          ["with a ping's read superseding it", true],
+        ])("applies the viewer's own restore rollup read at once (%s)", async (_n, echo) => {
+          const { applyCardChildrenRollups, card } = rollupReorders()
+          act(() => {
+            archivedPanelUnarchive.current!(card)
+            if (echo) capturedSocketEvent!({ event: 'card.children_changed', data: { parent_id: 1 } })
+          })
+          await act(async () => { await vi.advanceTimersByTimeAsync(80) })
+          expect(applyCardChildrenRollups).toHaveBeenCalled()
+          expect(lanesNow()).toEqual(['20', '22', '21'])
+        })
       })
 
       // #3474 — a frame that changes nothing on screen says nothing about the viewer's next sort.

@@ -159,6 +159,17 @@ vi.mock('../components/Board/FilterBar', () => ({
 }))
 vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/BulkActionToolbar', () => ({ default: () => <div /> }))
+vi.mock('../api/cards', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/cards')>()),
+  archiveCard: vi.fn(() => Promise.resolve()),
+  deleteCard: vi.fn(() => Promise.resolve()),
+  getCardParentState: vi.fn(() => new Promise(() => {})),
+  getCardChildrenRollup: vi.fn(() => new Promise(() => {})),
+}))
+const archivedPanel = vi.hoisted(() => ({ restore: undefined as ((card: unknown) => void) | undefined }))
+vi.mock('../components/Board/ArchivedCardsPanel', () => ({
+  default: ({ onUnarchived }: { onUnarchived?: (card: unknown) => void }) => { archivedPanel.restore = onUnarchived; return <div /> },
+}))
 // Hoisted spies so saved_filter.* socket tests can assert on the hook's
 // refreshFilters / onSavedFilterEvicted callbacks (#1054).
 const { mockRefreshFilters, mockOnSavedFilterEvicted } = vi.hoisted(() => ({
@@ -779,5 +790,44 @@ describe('BoardView — a re-read that re-sorts lanes waits while the viewer is 
     fireEvent.click(screen.getByTestId('stale-11'))
     await settle()
     expect(order()).toEqual(['lane-20', 'lane-21'])
+  })
+
+  // No socket frame and no data change follows these (the context is a stub), so only the action's own
+  // re-read can use up its mark before a teammate's change arrives.
+  it.each(['archive', 'delete', 'restore'])("holds a teammate's re-sort after the viewer's own %s that changed nothing here", async (action) => {
+    vi.clearAllMocks()
+    const counts = (a: number, b: number): ComputedValueResult[] => [{ ...lanes(0)[0], lanes: [a, b].map((value, i) => ({ swimlane_id: 20 + i, value, cards: value, without_number: 0 })) }]
+    cv.list.mockResolvedValue([def(1, { aggregate: 'count', field: null, label: 'Cards' })])
+    cv.results.mockResolvedValue(counts(1, 5))
+    mockSearchParams = new URLSearchParams('lsort=card_count')
+    const base = makeBoard()
+    const lane = base.swimlanes[0]
+    const card = makeCard({ id: 1 })
+    mockBoardContextValue = makeContext({ board: makeBoard({ swimlanes: [{ ...lane, id: 20, name: 'A', position: 0 }, { ...lane, id: 21, name: 'B', position: 1 }], cards: [card] }) })
+    const order = () => screen.getAllByTestId(/^lane-\d+$/).map((el) => el.getAttribute('data-testid'))
+    vi.useFakeTimers()
+    render(<ToastProvider><BoardView /></ToastProvider>)
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await settle(); await settle()
+    const before = order()
+    const reads = cv.results.mock.calls.length
+    if (action === 'restore') {
+      fireEvent.keyDown(document, { key: 'y' })
+      act(() => { archivedPanel.restore!(card) })
+    } else {
+      act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action } })) })
+      if (action === 'delete') fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete this card?' })).getByRole('button', { name: 'Delete' }))
+    }
+    // The response lands and renders on its own, so the re-read below is requested after the mark is set.
+    await act(async () => {})
+    await settle(); await settle()
+    expect(cv.results.mock.calls.length).toBeGreaterThan(reads)
+    const input = document.body.appendChild(document.createElement('input'))
+    input.dataset.busy = ''
+    input.focus()
+    cv.results.mockResolvedValue(counts(9, 5))
+    act(() => { getOnEvent.dispatch({ event: 'card.parent_changed', data: { card_ids: [] } }) })
+    await settle()
+    expect(order()).toEqual(before)
   })
 })

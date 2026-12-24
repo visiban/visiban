@@ -827,11 +827,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Delete and archive both remove the card from local state, but archive also
   // moves it into archived_card_count, which the settings modal's delete gate
   // reads (#1289) — so they are distinct handlers.
-  const onCardDeleted = removeCard;
-  // The card.archived echo can beat this response; the archive then changes nothing here (#3486).
+  // The socket echo can beat the response; the delete or archive then changes nothing here (#3486).
+  // The values re-read consumes the own-change mark, which would otherwise cover a teammate's later read.
+  const onCardDeleted = useCallback((id: number) => {
+    removeCard(id);
+    liveLanesRef.current?.noteOwnChange();
+    refreshValuesRef.current();
+  }, [removeCard]);
   const onCardArchived = useCallback((id: number) => {
     archiveCard(id);
     liveLanesRef.current?.noteOwnChange();
+    refreshValuesRef.current();
   }, [archiveCard]);
   // #3202 — Preview as… a member. While a preview is on, the board is read-only: every
   // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
@@ -1263,7 +1269,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onCardUnarchived = useCallback((card: Card, own = false) => {
     unarchiveCard(card);
     // As for archive: the echo may already have restored it (#3486).
-    if (own) liveLanesRef.current?.noteOwnChange();
+    if (own) {
+      liveLanesRef.current?.noteOwnChange();
+      refreshValuesRef.current();
+    }
     refetchCardParents([card.id], own);
     refetchChildrenRollup(card.id, own);
   }, [unarchiveCard, refetchCardParents, refetchChildrenRollup]);

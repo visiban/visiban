@@ -330,7 +330,10 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     const own = ownChangeAt.current !== null && valuesReadAt >= ownChangeAt.current;
     if (own) ownChangeAt.current = null;
     remoteRead.current = reread && !own;
-  }, [valuesReadAt]);
+    // The echo's own re-read, requested before the write was confirmed, may be held already. The read
+    // that carries the viewer's change often has the same order, so no order change would release it.
+    if (own && holdTimer.current) applyOrder(targetRef.current, false);
+  }, [valuesReadAt, applyOrder]);
 
   // A new wanted order: apply an own change at once, hold a remote one.
   useEffect(() => {
