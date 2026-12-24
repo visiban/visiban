@@ -67,6 +67,8 @@ describe('Column configuration footer and conflict text (#3116)', () => {
     expect(configurationValueText('is_done', true)).toBe('Yes')
     expect(configurationValueText('allow_card_creation', false)).toBe('No')
     expect(configurationValueText('wip_limit', 5)).toBe('5')
+    expect(configurationValueText('last_sub_column_is_work', true)).toBe('Work')
+    expect(configurationValueText('last_sub_column_is_work', false)).toBe('Waiting')
     expect(configurationValueText('sub_columns', [])).toBe('none')
     expect(configurationValueText('sub_columns', [{ id: 1, name: 'A' }, { name: 'B' }])).toBe('A, B')
     expect(configurationValueText('tracks', [41, 42, 'row-3'], (id) => (id === 41 ? 'Technical' : undefined))).toBe('Technical, field 42, row-3')

@@ -534,7 +534,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           {subError && <p id={`${uid}-suberr`} className="mt-1 text-xs text-danger" role="alert">{subError}</p>}
           {/* #3493: named after the last row's live draft, so a reorder or an add shows which sub-column takes it. */}
           {onLastIsWorkChange && subs.length >= SUB_COLUMN_MIN && (
-            <fieldset className="mt-3 min-w-0" aria-describedby={`${uid}-last-hint`} data-testid="last-sub-column-choice">
+            <fieldset className="mt-3 min-w-0" data-testid="last-sub-column-choice">
               <legend className="text-sm text-fg-secondary break-words">
                 Time in the last sub-column{lastSubName ? ` ("${lastSubName}")` : ""} counts as
               </legend>
@@ -547,6 +547,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
                       name={`${uid}-last`}
                       checked={lastIsWork === isWork}
                       onChange={() => onLastIsWorkChange(isWork)}
+                      aria-describedby={`${uid}-last-hint`}
                     />
                     {label}
                   </label>

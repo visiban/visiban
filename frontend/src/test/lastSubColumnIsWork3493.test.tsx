@@ -97,7 +97,8 @@ describe('the choice in the Stage section', () => {
     const group = screen.getByRole('group', { name: 'Time in the last sub-column ("Publish") counts as' })
     expect(within(group).getByRole('radio', { name: 'Waiting' })).toBeChecked()
     expect(within(group).getByRole('radio', { name: 'Work' })).not.toBeChecked()
-    expect(group).toHaveAccessibleDescription(NOTICE)
+    expect(group).not.toHaveAttribute('aria-describedby')
+    for (const radio of within(group).getAllByRole('radio')) expect(radio).toHaveAccessibleDescription(NOTICE)
     expect(group.textContent).not.toMatch(/stage/i)
     expect(group.className).toContain('min-w-0')
     await userEvent.click(within(group).getByRole('radio', { name: 'Work' }))
@@ -158,7 +159,7 @@ describe('Column settings saves it as a column field', () => {
     open({ column: makeColumn({ last_sub_column_is_work: true }) })
     await userEvent.click(screen.getByRole('radio', { name: 'Waiting' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText(/Last sub-column counts as work: theirs Yes, yours No\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Time in the last sub-column: theirs Work, yours Waiting\./)).toBeInTheDocument()
     expect(railStage()).toHaveTextContent('Not saved')
   })
 
