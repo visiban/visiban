@@ -52,6 +52,7 @@ from boards.models import (
     CardMovement,
     CardDimensionPlan,
     CardParentLink,
+    Column,
     ColumnEntryRequirement,
     SubColumn,
     Swimlane,
@@ -657,8 +658,7 @@ def seed_dimension_matrix_boards(owner, create_columns):
     Skip is not applicable, the rest open); 11 of every 12 cells hold a value (the rest are not
     set), dated 1 to 60 days back so ``sort=<id>:age`` and ``sitting`` have a spread; every third
     cell has a plan, a third of those past their target date (needs attention). One swimlane has a
-    not-applicable exception on the first field, and the second column has an entry requirement on
-    it, so the not-ready tallies and ``blocks_column_id`` run. Owned by ``owner`` alone, like the
+    not-applicable exception on the first field, and the second column blocks entry on it, so the not-ready tallies and ``blocks_column_id`` run. Owned by ``owner`` alone, like the
     other fixtures. Returns ``[(board, card_count), ...]``.
     """
     out = []
@@ -682,6 +682,9 @@ def seed_dimension_matrix_boards(owner, create_columns):
         ]
         SwimlaneTrackException.objects.create(swimlane=lanes[-1], field_definition=fields[0])
         ColumnEntryRequirement.objects.create(column=columns[1], field_definition=fields[0], operator="satisfied")
+        # Without a mode the requirement is never evaluated (#3519).
+        columns[1].entry_enforcement = Column.EntryEnforcement.BLOCK
+        columns[1].save(update_fields=["entry_enforcement"])
         cards = Card.objects.bulk_create([
             Card(board=board, column=columns[i % len(columns)], swimlane=lanes[i % len(lanes)],
                  title=f"Matrix {i + 1}", position=i, created_by=owner)

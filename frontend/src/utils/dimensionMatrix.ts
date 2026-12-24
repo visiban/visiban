@@ -1,4 +1,5 @@
 import type { Column, CustomFieldDefinition, DimensionMatrixCell, DimensionMatrixCounts, DimensionMatrixGroup, DimensionMatrixResolution, DimensionMatrixRow } from "../types";
+import { entryMode } from "./entryRequirements";
 
 /**
  * The dimension matrix (#1924): the pure rules behind `DimensionMatrixView`, kept out of the component so they stay
@@ -207,9 +208,10 @@ export function countsLine(c: DimensionMatrixCounts | undefined): string {
   return COUNT_SEGMENTS.map((s) => `${c[s.key]} ${s.word}`).join(" · ");
 }
 
-/** "Entry to Demo, Ship" or "No entry requirement": the columns whose entry requirements name this dimension. */
-export function entryText(def: Pick<CustomFieldDefinition, "uid">, columns: Pick<Column, "name" | "entry_requirements">[]): string {
-  const names = columns.filter((c) => c.entry_requirements?.some((r) => r.field_uid === def.uid)).map((c) => c.name);
+/** "Entry to Demo, Ship" or "No entry requirement": the columns whose entry requirements name this dimension.
+ *  A column whose requirements are off keeps them saved but never checks them, so it is not named (#3519). */
+export function entryText(def: Pick<CustomFieldDefinition, "uid">, columns: Pick<Column, "name" | "entry_enforcement" | "entry_requirements">[]): string {
+  const names = columns.filter((c) => entryMode(c) !== null && c.entry_requirements?.some((r) => r.field_uid === def.uid)).map((c) => c.name);
   return names.length ? `Entry to ${names.join(", ")}` : "No entry requirement";
 }
 

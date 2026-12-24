@@ -186,12 +186,12 @@ its own rows. Page 1 (no `cursor`) always recomputes from current data.
     - `changed_at` is when the value last changed (`null` when unknown or unset). `owner_id` and `target_date` come from the [dimension plan](cards.md#dimension-plans-since-13).
     - `needs_attention` is open or not set, and the plan's target date is before today in [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone), UTC by default (*since 1.3*).
     - `lane_rule` means the card's lane marks this dimension not applicable, so `resolution` is `not_applicable`.
-    - `blocks_column_id`, when open or not set, is the nearest later column whose [entry requirements](cards.md#entry-requirements-since-13-1923) this cell does not meet in the card's lane, else `null`.
+    - `blocks_column_id`, when open or not set, is the nearest later column whose [entry requirements](cards.md#entry-requirements-since-13-1923) this cell does not meet in the card's lane, else `null`. Only a column whose `entry_enforcement` is `block` or `hard` counts: a `warn` column lets the card in.
 - **`counts[id]`:**
     - It ignores that field's own `seg` filter (so the header can show every segment), but applies every other filter.
     - With `join=or` (*1.3*) the same holds: a card counts in its own segment of that field when it would match with that field's `seg` letting its state through.
 - **`groups[]`:**
-    - Each has `key` (its id), `total` (matching cards in it) and `not_ready` (matching cards that do not meet a dimension entry requirement of the next column).
+    - Each has `key` (its id), `total` (matching cards in it) and `not_ready` (matching cards that do not meet a dimension entry requirement of the next column, whether it warns or blocks). A column whose `entry_enforcement` is `null` keeps its requirements but does not check them, so it counts none.
     - Column groups add `next_column_id` (`null` for the last column) and, *added in 1.3*, `not_ready_field_ids` (the shown dimensions, in `dims` order, whose entry requirement for the next column a matching card in the group does not meet).
     - Lane groups add `not_applicable_field_ids` (the dimensions the lane marks not applicable).
 - **`next_cursor`:**

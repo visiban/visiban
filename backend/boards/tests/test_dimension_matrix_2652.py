@@ -32,7 +32,8 @@ class _Base(TestCase):
         self.client.force_authenticate(self.admin)
         self.board = _make_board(self.admin, staleness_threshold_days=5)
         self.todo = Column.objects.create(board=self.board, name="To do", position=0)
-        self.demo = Column.objects.create(board=self.board, name="Demo", position=1)
+        # A requirement only counts on a column with a mode (#3519).
+        self.demo = Column.objects.create(board=self.board, name="Demo", position=1, entry_enforcement="block")
         self.done = Column.objects.create(board=self.board, name="Done", position=2)
         self.lane = Swimlane.objects.create(board=self.board, name="A", position=0)
         self.lane_b = Swimlane.objects.create(board=self.board, name="B", position=1)
@@ -180,6 +181,39 @@ class DimensionMatrixShapeTests(_Base):
         self.assertEqual(lanes[self.lane_b.pk]["not_applicable_field_ids"], [self.fit.pk])
         self.assertEqual(lanes[self.lane.pk]["total"], 2)
 
+
+    def _rule_mode_read(self, mode):
+        """``(blocks_column_id, To do group)`` for one To do card that fails Demo's rule under ``mode``."""
+        Column.objects.filter(pk=self.demo.pk).update(entry_enforcement=mode)
+        resp = self.get(group="column")
+        self.assertEqual(resp.status_code, 200)
+        cell = resp.data["rows"][0]["dimensions"][str(self.fit.pk)]
+        return cell["blocks_column_id"], next(g for g in resp.data["groups"] if g["key"] == self.todo.pk)
+
+    def test_only_a_rule_that_blocks_locks_the_cell(self):
+        # A Warn column lets the card in, so nothing is locked; the card is still not ready for it.
+        # A rule that is turned off keeps its rows but is never evaluated: no lock, nothing counted.
+        ColumnEntryRequirement.objects.create(column=self.demo, field_definition=self.fit, operator="satisfied")
+        self.card("Open", fit=("No", None))
+        for mode, locks, not_ready in (
+            ("block", self.demo.pk, 1), ("hard", self.demo.pk, 1), ("warn", None, 1), (None, None, 0),
+        ):
+            with self.subTest(mode=mode):
+                blocks, group = self._rule_mode_read(mode)
+                self.assertEqual(blocks, locks)
+                self.assertEqual(group["not_ready"], not_ready)
+                self.assertEqual(group["not_ready_field_ids"], [self.fit.pk] if not_ready else [])
+                lanes = {g["key"]: g for g in self.get(group="lane").data["groups"]}
+                self.assertEqual(lanes[self.lane.pk]["not_ready"], not_ready)
+
+    def test_a_warning_or_off_column_does_not_hide_a_later_one_that_blocks(self):
+        Column.objects.filter(pk=self.done.pk).update(entry_enforcement="block")
+        for column in (self.demo, self.done):
+            ColumnEntryRequirement.objects.create(column=column, field_definition=self.fit, operator="satisfied")
+        self.card("Open", fit=("No", None))
+        for mode, expected in (("warn", self.done.pk), (None, self.done.pk), ("block", self.demo.pk)):
+            with self.subTest(mode=mode):
+                self.assertEqual(self._rule_mode_read(mode)[0], expected)
 
     def test_lane_scoped_entry_requirement_only_blocks_its_lanes(self):
         # A SWIMLANES-scope field set limited to lane A: the requirement it
