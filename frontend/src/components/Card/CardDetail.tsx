@@ -109,7 +109,7 @@ import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
-import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds, entryMode, entryNeedLabel } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { importedNote } from "../../utils/importedHistory";
@@ -532,7 +532,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [customFieldsOpen, setCustomFieldsOpen] = useState(
     () => card.custom_field_values.some((v) => v.value !== "")
       // #2571: open when the card's column still requires a field, so the
-      // collapsed section never hides "Required to enter {column}".
+      // collapsed section never hides the marker (`entryNeedLabel`).
       || cardEntryUnmetFieldIds(card, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }).size > 0
   );
   const panelRef = useRef<HTMLDivElement>(null);
@@ -1956,7 +1956,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   );
   // #2571: each field the column still requires is marked on the sheet.
   const entryRequiredFor = column && entryDetailLine
-    ? { columnName: column.name, fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
+    ? { label: entryNeedLabel(column.name, entryMode(column) === "warn"), fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
     : null;
   // Rule A (#3175): a section held open also counts as revealed on this card
   // (never stored), so it stays open when the state clears. Otherwise filling
@@ -2000,7 +2000,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // "Fill in" without a dialog host (#2571): the first unmet field this card can fill on its own sheet. Its
-  // "Required to enter" marker names the card's current column, so with a host the dialog is used instead.
+  // marker (`entryNeedLabel`) names the card's current column, so with a host the dialog is used instead.
   const firstUnmetFieldId = moveEntryRefusal && canEdit
     ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
     : null;
@@ -3613,7 +3613,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   userTimezone={userTimezone}
                                   onSave={(v) => saveCustomField(definition.id, v)}
                                 />
-                                {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={entryRequiredFor.columnName} />}
+                                {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={entryRequiredFor.label} />}
                               </div>
                             );
                           })}

@@ -646,6 +646,26 @@ describe('CardDetail entry requirements (#2571)', () => {
     expect(screen.getByTestId('field-set-required')).toHaveTextContent(`Required to enter Review: ${dealField.name}`)
   })
 
+  // A Warn column lets the card in, so "Required to enter" would be untrue there (#2974).
+  it('says "Needed for" on a column that only warns, on the field and in a set summary', () => {
+    const warns = requiring()
+    warns.columns[0].entry_enforcement = 'warn'
+    const { unmount } = render(<CardDetail {...baseProps()} board={warns} />)
+    expect(screen.getByTestId('required-to-enter')).toHaveTextContent(/^Needed for Review$/)
+    unmount()
+    localStorage.clear()
+    const fieldSet = { id: 1, uid: 'fsuid1', name: 'Deal', description: null, position: 0, default_size: 'collapsed' as const, scope: 'all' as const, swimlanes: [], field_ids: [dealField.id], created_at: '' }
+    render(<CardDetail {...baseProps()} board={{ ...warns, custom_field_sets: [fieldSet] }} />)
+    expect(screen.getByTestId('field-set-required')).toHaveTextContent(`Needed for Review: ${dealField.name}`)
+  })
+
+  it('says "Required to enter" on a hard column', () => {
+    const hard = requiring()
+    hard.columns[0].entry_enforcement = 'hard'
+    render(<CardDetail {...baseProps()} board={hard} />)
+    expect(screen.getByTestId('required-to-enter')).toHaveTextContent(/^Required to enter Review$/)
+  })
+
   it('marks nothing once the field is filled', () => {
     render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: dealField.id, value: 'x' }] })} board={requiring()} />)
     expect(screen.queryByTestId('card-entry-status')).toBeNull()

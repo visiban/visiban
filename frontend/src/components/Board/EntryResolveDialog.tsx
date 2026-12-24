@@ -6,6 +6,7 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CustomFieldValueInput from "../Card/CustomFieldValueInput";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
+import { entryNeedLabel } from "../../utils/entryRequirements";
 import { failureReason } from "../../utils/moveFailure";
 import { entryRefusal, unmetRequirementLabel } from "./moveBlockedMessages";
 import { ENTRY_RESOLVE_EDITOR_ESCAPE, requirementHint, unmetEditors } from "./entryResolve";
@@ -110,8 +111,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
       open={open}
       onClose={onClose}
       dismissable={!busy}
-      // Never "Finish these": that is the card's "To finish" list, which never blocks a move (#2974).
-      title={mode === "warn" ? `Needed for ${columnName}` : `Required to enter ${columnName}`}
+      title={entryNeedLabel(columnName, mode === "warn")}
       maxWidth="max-w-md"
       restoreFocusTo={cardNode}
       // On a phone the dialog is a bottom sheet (PhoneMove artboard): its body

@@ -50,16 +50,16 @@ interface Props {
   onRevealed?: () => void;
   /**
    * #2571: the fields the card must still fill to meet its column's entry
-   * requirements. Each is marked "Required to enter {columnName}", and a block
+   * requirements. Each is marked with `label` (`entryNeedLabel`), and a block
    * holding one opens to at least Summary when the sheet opens, so a collapsed
    * block never hides the reason. A later collapse by the viewer is kept.
    */
-  requiredFor?: { columnName: string; fieldIds: Set<number> } | null;
+  requiredFor?: { label: string; fieldIds: Set<number> } | null;
 }
 
 /** The hint under a field the card's column requires (#2571). */
-export function RequiredToEnter({ columnName }: { columnName: string }) {
-  return <p className="mt-1 text-xs text-warning-on-tint" data-testid="required-to-enter">Required to enter {columnName}</p>;
+export function RequiredToEnter({ label }: { label: string }) {
+  return <p className="mt-1 text-xs text-warning-on-tint" data-testid="required-to-enter">{label}</p>;
 }
 
 /** The set's fill bar and count. `position` (Maximize, #2672) spells the
@@ -217,7 +217,7 @@ function FieldGrid({ block, values, props, gridClass, cellClass }: {
             onSave={(v) => props.onSave(definition.id, v)}
             fieldSetCell
           />
-          {props.requiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={props.requiredFor.columnName} />}
+          {props.requiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={props.requiredFor.label} />}
         </div>
       ))}
     </div>
@@ -439,7 +439,7 @@ export default function FieldSetBlocks(props: Props) {
                   const required = block.definitions.filter((d) => requiredIds?.has(d.id));
                   return required.length > 0 && props.requiredFor ? (
                     <p className="px-3 pb-2 text-xs text-warning-on-tint" data-testid="field-set-required">
-                      Required to enter {props.requiredFor.columnName}: {required.map((d) => d.name).join(", ")}
+                      {props.requiredFor.label}: {required.map((d) => d.name).join(", ")}
                     </p>
                   ) : null;
                 })()}
