@@ -1565,7 +1565,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1738,6 +1738,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1774,7 +1785,7 @@
         "Content type": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1976,6 +1987,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2019,7 +2041,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2198,6 +2220,17 @@
           "created_at": "2026-02-04T00:57:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -3192,7 +3225,7 @@
         "Publish date": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3447,6 +3480,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3490,7 +3534,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-02-25T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3636,6 +3680,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-02-25T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3676,7 +3731,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-05T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3852,6 +3907,17 @@
           "created_at": "2026-02-05T00:57:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-05T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -4660,7 +4726,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4897,6 +4963,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4941,7 +5018,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-02-25T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5161,6 +5238,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-02-25T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5204,7 +5292,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5345,7 +5433,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Publish date",
+              "field_set_uid": null,
+              "field_set_name": "Publishing"
+            }
+          ]
         },
         {
           "from_column": "Scheduled",
@@ -5471,6 +5569,17 @@
           "created_at": "2026-02-28T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -6415,7 +6524,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-09T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6679,6 +6788,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-09T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6721,7 +6841,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6969,6 +7089,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -7014,7 +7145,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7269,6 +7400,17 @@
           "created_at": "2026-03-04T16:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -8143,7 +8285,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8426,6 +8568,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -8464,7 +8617,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8688,6 +8841,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -8739,7 +8903,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8909,6 +9073,17 @@
           "created_at": "2026-02-16T08:38:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -9714,7 +9889,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-03T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9854,6 +10029,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-03T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -9896,7 +10082,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-02-28T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10194,6 +10380,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-02-28T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -10246,7 +10443,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-09T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10535,6 +10732,17 @@
           "created_at": "2026-03-07T16:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-09T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -11222,7 +11430,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11472,6 +11680,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -11516,7 +11735,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-03T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11734,6 +11953,17 @@
           "created_at": "2026-02-23T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-03T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -12748,7 +12978,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12921,6 +13151,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -12964,7 +13205,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -13199,6 +13440,17 @@
           "created_at": "2026-02-28T16:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -14052,7 +14304,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14214,6 +14466,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "With legal",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -14254,7 +14517,7 @@
         "Publish date": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14517,6 +14780,17 @@
           "created_at": "2026-02-26T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -15626,7 +15900,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -15831,6 +16105,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -15871,7 +16156,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -16140,6 +16425,17 @@
           "created_at": "2026-03-01T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo2",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -17063,7 +17359,7 @@
         "Content type": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-06T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17222,6 +17518,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-06T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -17265,7 +17572,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17522,6 +17829,17 @@
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -18521,7 +18839,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -18815,6 +19133,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -18856,7 +19185,7 @@
         "Word count": null,
         "Channels": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -19010,6 +19339,17 @@
           "created_at": "2026-02-25T16:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -20101,7 +20441,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -20311,6 +20651,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -20352,7 +20703,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-02-18T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -20526,6 +20877,17 @@
           "created_at": "2026-01-26T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-02-18T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         },
@@ -21522,7 +21884,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -21662,6 +22024,17 @@
           "created_at": "2026-02-15T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -22696,7 +23069,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-04T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -22825,6 +23198,17 @@
           "created_at": "2026-02-09T06:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "With legal",
+          "actor": "demo3",
+          "created_at": "2026-03-04T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -23687,7 +24071,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-03T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -23816,6 +24200,17 @@
           "created_at": "2026-02-01T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }
@@ -24702,7 +25097,7 @@
         "Channels": null,
         "Draft doc": null,
         "SEO reviewed": null,
-        "Legal check": null
+        "Legal check": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -24950,6 +25345,17 @@
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "With legal",
+          "actor": "demo1",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal check",
           "assigned_by": null,
           "column_name": null
         }

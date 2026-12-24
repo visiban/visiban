@@ -26,7 +26,7 @@
   "swimlane_rollup_field": null,
   "default_preset": null,
   "health_status": "off_track",
-  "health_status_note": "Elm Street is behind: framing waits on a revised permit.",
+  "health_status_note": "Elm Street is behind: the amended permit for its footings is past due.",
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
@@ -91,8 +91,15 @@
       "tracks": [
         "Inspection status"
       ],
-      "entry_enforcement": null,
-      "entry_requirements": [],
+      "entry_enforcement": "warn",
+      "entry_requirements": [
+        {
+          "field": "Permit #",
+          "field_set": null,
+          "operator": "filled",
+          "operand": null
+        }
+      ],
       "staleness_threshold_days": null,
       "never_stale": false,
       "last_sub_column_is_work": false
@@ -677,7 +684,7 @@
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -727,7 +734,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         }
       ],
       "activities": [
@@ -761,6 +778,17 @@
           "created_at": "2026-03-07T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
           "assigned_by": null,
           "column_name": null
         }
@@ -845,7 +873,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         },
         {
           "from_column": "In Progress",
@@ -1378,11 +1416,11 @@
       "archived_at": null,
       "custom_field_values": {
         "Subcontractor": "Clearwater Mechanical",
-        "Inspection status": "Scheduled"
+        "Inspection status": "Not required"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1460,7 +1498,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         }
       ],
       "activities": [
@@ -1553,6 +1601,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -1568,22 +1627,8 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 1,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Progress",
-          "sub_column": "Inspection",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-03-15T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },
@@ -1673,7 +1718,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         },
         {
           "from_column": "In Progress",
@@ -2029,11 +2084,11 @@
       "archived_at": null,
       "custom_field_values": {
         "Subcontractor": "Summit Roofing",
-        "Inspection status": "Passed"
+        "Inspection status": "Not required"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2083,7 +2138,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         }
       ],
       "activities": [
@@ -2130,41 +2195,25 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Progress",
-          "sub_column": "Inspection",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "In Progress",
-          "sub_column": "Punch list",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },
@@ -2233,7 +2282,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         },
         {
           "from_column": "In Progress",
@@ -2494,11 +2553,11 @@
       "archived_at": null,
       "custom_field_values": {
         "Subcontractor": "Groundwork Testing Labs",
-        "Inspection status": "Not required"
+        "Inspection status": "Scheduled"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2548,7 +2607,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Permit #",
+              "field_set_uid": null,
+              "field_set_name": "Permitting"
+            }
+          ]
         }
       ],
       "activities": [
@@ -2606,14 +2675,39 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Scheduled",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "In Progress",
+          "sub_column": "Inspection",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -2723,9 +2817,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 2",
-        "Permit #": "level 2",
-        "Permit portal": "https://example.com/records/1001"
+        "Subcontractor": "Timberline Framing",
+        "Permit #": "BP-2026-05319",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05319"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -3070,9 +3164,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 1",
-        "Permit #": "Permit # 1",
-        "Permit portal": "https://example.com/records/1000"
+        "Subcontractor": "Bedrock Concrete",
+        "Permit #": "BP-2026-05312",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05312"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -3162,16 +3256,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 5",
-        "Permit #": "Permit # 5",
-        "Permit portal": "https://example.com/records/1004",
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "PL-2026-05340",
+        "Permit portal": "https://permits.example.com/records/PL-2026-05340",
         "Inspection status": "Scheduled"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3257,6 +3351,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Scheduled",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3300,9 +3405,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "lobby",
-        "Permit #": "lobby",
-        "Permit portal": "https://example.com/records/1007"
+        "Subcontractor": "Summit Roofing",
+        "Permit #": "BP-2026-05361",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05361"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -3437,9 +3542,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 3",
-        "Permit #": "Permit # 3",
-        "Permit portal": "https://example.com/records/1002"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05326",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05326"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -3555,14 +3660,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "stairwell A",
-        "Permit #": "stairwell A",
-        "Permit portal": "https://example.com/records/1003"
+        "Subcontractor": "Northside Interiors"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3647,9 +3748,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 3",
-        "Permit #": "level 3",
-        "Permit portal": "https://example.com/records/1011"
+        "Subcontractor": "Timberline Framing",
+        "Permit #": "BP-2026-05389",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05389"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -3784,16 +3885,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 13",
-        "Permit #": "Permit # 13",
-        "Permit portal": "https://example.com/records/1012",
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05396",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05396",
         "Inspection status": "Passed"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3901,6 +4002,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3957,9 +4069,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "north elevation",
-        "Permit #": "north elevation",
-        "Permit portal": "https://example.com/records/1005"
+        "Subcontractor": "Keystone Steel Erectors",
+        "Permit #": "BP-2026-05347",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05347"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -4071,9 +4183,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 9",
-        "Permit #": "Permit # 9",
-        "Permit portal": "https://example.com/records/1008"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "ME-2026-05368",
+        "Permit portal": "https://permits.example.com/records/ME-2026-05368"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -4200,9 +4312,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "roof deck",
-        "Permit #": "roof deck",
-        "Permit portal": "https://example.com/records/1017"
+        "Subcontractor": "Summit Roofing",
+        "Permit #": "BP-2026-05431",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05431"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -4337,16 +4449,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "stairwell A",
-        "Permit #": "stairwell A",
-        "Permit portal": "https://example.com/records/1021",
-        "Inspection status": "Not required"
+        "Subcontractor": "Timberline Framing",
+        "Permit #": "BP-2026-05459",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05459",
+        "Inspection status": "Scheduled"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4432,6 +4544,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Scheduled",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4461,9 +4584,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 7",
-        "Permit #": "Permit # 7",
-        "Permit portal": "https://example.com/records/1006"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05354",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05354"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -4553,9 +4676,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 15",
-        "Permit #": "Permit # 15",
-        "Permit portal": "https://example.com/records/1014"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "PL-2026-05410",
+        "Permit portal": "https://permits.example.com/records/PL-2026-05410"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -4638,9 +4761,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 23",
-        "Permit #": "Permit # 23",
-        "Permit portal": "https://example.com/records/1022"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05466",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05466"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -4775,16 +4898,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 31",
-        "Permit #": "Permit # 31",
-        "Permit portal": "https://example.com/records/1030",
+        "Subcontractor": "Bedrock Concrete",
+        "Permit #": "BP-2026-05522",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05522",
         "Inspection status": "Scheduled"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4870,6 +4993,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Scheduled",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4913,14 +5047,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "loading dock",
-        "Permit #": "loading dock",
-        "Permit portal": "https://example.com/records/1009"
+        "Subcontractor": "Northside Interiors"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5005,9 +5135,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 1",
-        "Permit #": "level 1",
-        "Permit portal": "https://example.com/records/1019"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05445",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05445"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -5112,9 +5242,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "loading dock",
-        "Permit #": "loading dock",
-        "Permit portal": "https://example.com/records/1027"
+        "Subcontractor": "Summit Roofing",
+        "Permit #": "BP-2026-05501",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05501"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -5238,16 +5368,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 39",
-        "Permit #": "Permit # 39",
-        "Permit portal": "https://example.com/records/1038",
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "ME-2026-05578",
+        "Permit portal": "https://permits.example.com/records/ME-2026-05578",
         "Inspection status": "Passed"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5333,6 +5463,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5389,9 +5530,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 11",
-        "Permit #": "Permit # 11",
-        "Permit portal": "https://example.com/records/1010"
+        "Subcontractor": "Bedrock Concrete",
+        "Permit #": "BP-2026-05382",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05382"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -5492,9 +5633,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 25",
-        "Permit #": "Permit # 25",
-        "Permit portal": "https://example.com/records/1024"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "PL-2026-05480",
+        "Permit portal": "https://permits.example.com/records/PL-2026-05480"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -5599,9 +5740,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 33",
-        "Permit #": "Permit # 33",
-        "Permit portal": "https://example.com/records/1032"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05536",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05536"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -5747,16 +5888,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 2",
-        "Permit #": "level 2",
-        "Permit portal": "https://example.com/records/1047",
+        "Subcontractor": "Summit Roofing",
+        "Permit #": "BP-2026-05641",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05641",
         "Inspection status": "Not required"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5864,6 +6005,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5893,9 +6045,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "mechanical room",
-        "Permit #": "mechanical room",
-        "Permit portal": "https://example.com/records/1013"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05403",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05403"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -5996,9 +6148,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 2",
-        "Permit #": "level 2",
-        "Permit portal": "https://example.com/records/1029"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05515",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05515"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -6114,9 +6266,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 1",
-        "Permit #": "level 1",
-        "Permit portal": "https://example.com/records/1037"
+        "Subcontractor": "Summit Roofing",
+        "Permit #": "BP-2026-05571",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05571"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -6262,16 +6414,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 1",
-        "Permit #": "level 1",
-        "Permit portal": "https://example.com/records/1055",
+        "Subcontractor": "Keystone Steel Erectors",
+        "Permit #": "BP-2026-05697",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05697",
         "Inspection status": "Scheduled"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
         "Permit #": null,
         "Permit portal": null,
-        "Inspection status": null
+        "Inspection status": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6368,6 +6520,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Scheduled",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Inspection status",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6411,14 +6574,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "south elevation",
-        "Permit #": "south elevation",
-        "Permit portal": "https://example.com/records/1015"
+        "Subcontractor": "Keystone Steel Erectors"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6525,9 +6684,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "roof deck",
-        "Permit #": "roof deck",
-        "Permit portal": "https://example.com/records/1035"
+        "Subcontractor": "Keystone Steel Erectors",
+        "Permit #": "BP-2026-05557",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05557"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -6621,9 +6780,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 3",
-        "Permit #": "Permit # 3",
-        "Permit portal": "https://example.com/records/1042"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05606",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05606"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -6758,9 +6917,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 17",
-        "Permit #": "Permit # 17",
-        "Permit portal": "https://example.com/records/1016"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05424",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05424"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -6861,9 +7020,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 1",
-        "Permit #": "Permit # 1",
-        "Permit portal": "https://example.com/records/1040"
+        "Subcontractor": "Bedrock Concrete",
+        "Permit #": "BP-2026-05592",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05592"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -6990,9 +7149,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 9",
-        "Permit #": "Permit # 9",
-        "Permit portal": "https://example.com/records/1048"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "ME-2026-05648",
+        "Permit portal": "https://permits.example.com/records/ME-2026-05648"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7127,9 +7286,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 19",
-        "Permit #": "Permit # 19",
-        "Permit portal": "https://example.com/records/1018"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "ME-2026-05438",
+        "Permit portal": "https://permits.example.com/records/ME-2026-05438"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7230,9 +7389,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "loading dock",
-        "Permit #": "loading dock",
-        "Permit portal": "https://example.com/records/1045"
+        "Subcontractor": "Keystone Steel Erectors",
+        "Permit #": "BP-2026-05627",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05627"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7348,9 +7507,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 13",
-        "Permit #": "Permit # 13",
-        "Permit portal": "https://example.com/records/1052"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05676",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05676"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7485,14 +7644,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 21",
-        "Permit #": "Permit # 21",
-        "Permit portal": "https://example.com/records/1020"
+        "Subcontractor": "Bedrock Concrete"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7588,9 +7743,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "south elevation",
-        "Permit #": "south elevation",
-        "Permit portal": "https://example.com/records/1051"
+        "Subcontractor": "Timberline Framing",
+        "Permit #": "BP-2026-05669",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05669"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7695,9 +7850,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 19",
-        "Permit #": "Permit # 19",
-        "Permit portal": "https://example.com/records/1058"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "ME-2026-05718",
+        "Permit portal": "https://permits.example.com/records/ME-2026-05718"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7843,9 +7998,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "north elevation",
-        "Permit #": "north elevation",
-        "Permit portal": "https://example.com/records/1023"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05473",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05473"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -7946,9 +8101,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 3",
-        "Permit #": "level 3",
-        "Permit portal": "https://example.com/records/1057"
+        "Subcontractor": "Summit Roofing",
+        "Permit #": "BP-2026-05711",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05711"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -8256,9 +8411,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "lobby",
-        "Permit #": "lobby",
-        "Permit portal": "https://example.com/records/1025"
+        "Subcontractor": "Keystone Steel Erectors",
+        "Permit #": "BP-2026-05487",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05487"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -8540,14 +8695,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 27",
-        "Permit #": "Permit # 27",
-        "Permit portal": "https://example.com/records/1026"
+        "Subcontractor": "Brightwire Electrical"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8801,9 +8952,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 29",
-        "Permit #": "Permit # 29",
-        "Permit portal": "https://example.com/records/1028"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "ME-2026-05508",
+        "Permit portal": "https://permits.example.com/records/ME-2026-05508"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -9040,9 +9191,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "mechanical room",
-        "Permit #": "mechanical room",
-        "Permit portal": "https://example.com/records/1031"
+        "Subcontractor": "Timberline Framing",
+        "Permit #": "BP-2026-05529",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05529"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -9324,14 +9475,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "south elevation",
-        "Permit #": "south elevation",
-        "Permit portal": "https://example.com/records/1033"
+        "Subcontractor": "Northside Interiors"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9619,9 +9766,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 35",
-        "Permit #": "Permit # 35",
-        "Permit portal": "https://example.com/records/1034"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "PL-2026-05550",
+        "Permit portal": "https://permits.example.com/records/PL-2026-05550"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -9892,9 +10039,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 37",
-        "Permit #": "Permit # 37",
-        "Permit portal": "https://example.com/records/1036"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05564",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05564"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -10187,14 +10334,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "level 3",
-        "Permit #": "level 3",
-        "Permit portal": "https://example.com/records/1039"
+        "Subcontractor": "Northside Interiors"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10460,9 +10603,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "north elevation",
-        "Permit #": "north elevation",
-        "Permit portal": "https://example.com/records/1041"
+        "Subcontractor": "Timberline Framing",
+        "Permit #": "BP-2026-05599",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05599"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -10744,9 +10887,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "lobby",
-        "Permit #": "lobby",
-        "Permit portal": "https://example.com/records/1043"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05613",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05613"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -11028,14 +11171,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 5",
-        "Permit #": "Permit # 5",
-        "Permit portal": "https://example.com/records/1044"
+        "Subcontractor": "Clearwater Mechanical"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11301,9 +11440,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 7",
-        "Permit #": "Permit # 7",
-        "Permit portal": "https://example.com/records/1046"
+        "Subcontractor": "Brightwire Electrical",
+        "Permit #": "EL-2026-05634",
+        "Permit portal": "https://permits.example.com/records/EL-2026-05634"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -11540,9 +11679,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "stairwell A",
-        "Permit #": "stairwell A",
-        "Permit portal": "https://example.com/records/1049"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05655",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05655"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -11768,14 +11907,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 11",
-        "Permit #": "Permit # 11",
-        "Permit portal": "https://example.com/records/1050"
+        "Subcontractor": "Bedrock Concrete"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12029,9 +12164,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "roof deck",
-        "Permit #": "roof deck",
-        "Permit portal": "https://example.com/records/1053"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05683",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05683"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -12313,9 +12448,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 15",
-        "Permit #": "Permit # 15",
-        "Permit portal": "https://example.com/records/1054"
+        "Subcontractor": "Clearwater Mechanical",
+        "Permit #": "PL-2026-05690",
+        "Permit portal": "https://permits.example.com/records/PL-2026-05690"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,
@@ -12552,14 +12687,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "Subcontractor 17",
-        "Permit #": "Permit # 17",
-        "Permit portal": "https://example.com/records/1056"
+        "Subcontractor": "Brightwire Electrical"
       },
       "custom_field_values_changed_at": {
-        "Subcontractor": null,
-        "Permit #": null,
-        "Permit portal": null
+        "Subcontractor": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12791,9 +12922,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Subcontractor": "mechanical room",
-        "Permit #": "mechanical room",
-        "Permit portal": "https://example.com/records/1059"
+        "Subcontractor": "Northside Interiors",
+        "Permit #": "BP-2026-05725",
+        "Permit portal": "https://permits.example.com/records/BP-2026-05725"
       },
       "custom_field_values_changed_at": {
         "Subcontractor": null,

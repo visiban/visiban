@@ -350,14 +350,14 @@
       "custom_field_values": {
         "Target quarter": "Q4",
         "Executive sponsor": "VP Engineering",
-        "Design doc": "https://example.com/records/1000",
-        "Funding": "Approved"
+        "Design doc": "https://docs.example.com/initiatives/zero-downtime-upgrades",
+        "Funding": "Requested"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
         "Executive sponsor": null,
         "Design doc": null,
-        "Funding": null
+        "Funding": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -496,14 +496,39 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Funding",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "In Delivery",
+          "sub_column": "Build",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -525,8 +550,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Target quarter": "Q2",
-        "Executive sponsor": "Head of Security"
+        "Target quarter": "Q1",
+        "Executive sponsor": "VP Engineering"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
@@ -643,15 +668,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Target quarter": "Q4",
-        "Executive sponsor": "VP Engineering",
-        "Design doc": "https://example.com/records/1003",
+        "Executive sponsor": "Head of Security",
+        "Design doc": "https://docs.example.com/initiatives/secure-by-default",
         "Funding": "Approved"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
         "Executive sponsor": null,
         "Design doc": null,
-        "Funding": null
+        "Funding": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -752,6 +777,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Funding",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -783,7 +819,7 @@
       "custom_field_values": {
         "Target quarter": "Q1",
         "Executive sponsor": "Head of Platform",
-        "Design doc": "https://example.com/records/1004"
+        "Design doc": "https://docs.example.com/initiatives/keyboard-first-navigation"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
@@ -873,16 +909,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Target quarter": "Q1",
+        "Target quarter": "Q4",
         "Executive sponsor": "Head of Platform",
-        "Design doc": "https://example.com/records/1001",
-        "Funding": "Requested"
+        "Design doc": "https://docs.example.com/initiatives/faster-board-loads",
+        "Funding": "Approved"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
         "Executive sponsor": null,
         "Design doc": null,
-        "Funding": null
+        "Funding": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1001,13 +1037,24 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Funding",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 1,
+      "gates_passed": 2,
       "gate_transitions": [
         {
           "kind": "pass",
@@ -1015,6 +1062,19 @@
           "to_index": 1,
           "column": "In Delivery",
           "sub_column": "Build",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        },
+        {
+          "kind": "pass",
+          "from_index": 1,
+          "to_index": 2,
+          "column": "In Delivery",
+          "sub_column": "Rollout",
           "reason": "",
           "cause": "move",
           "actor": "demo1",
@@ -1044,9 +1104,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Target quarter": "Q2",
-        "Executive sponsor": "Head of Security",
-        "Design doc": "https://example.com/records/1005"
+        "Target quarter": "Q1",
+        "Executive sponsor": "Head of Platform",
+        "Design doc": "https://docs.example.com/initiatives/accessible-by-default"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
@@ -1125,9 +1185,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Target quarter": "Q4",
-        "Executive sponsor": "VP Engineering",
-        "Design doc": "https://example.com/records/1006"
+        "Target quarter": "Q1",
+        "Executive sponsor": "Head of Security",
+        "Design doc": "https://docs.example.com/initiatives/audit-log-retention"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
@@ -1424,16 +1484,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Target quarter": "Q1",
+        "Target quarter": "Q4",
         "Executive sponsor": "Head of Platform",
-        "Design doc": "https://example.com/records/1007",
+        "Design doc": "https://docs.example.com/initiatives/search-that-scales",
         "Funding": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Target quarter": null,
         "Executive sponsor": null,
         "Design doc": null,
-        "Funding": null
+        "Funding": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1530,41 +1590,25 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Funding",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Delivery",
-          "sub_column": "Build",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo2",
-          "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "In Delivery",
-          "sub_column": "Rollout",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo2",
-          "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },

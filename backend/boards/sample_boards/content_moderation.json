@@ -25,8 +25,8 @@
   "commitment_column": null,
   "swimlane_rollup_field": null,
   "default_preset": null,
-  "health_status": "on_track",
-  "health_status_note": "The review queue is inside its target; escalations are the thing to watch.",
+  "health_status": "at_risk",
+  "health_status_note": "In Review is two over its limit of 12, and four escalations wait on legal review.",
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
@@ -91,8 +91,15 @@
       "tracks": [
         "Legal review"
       ],
-      "entry_enforcement": null,
-      "entry_requirements": [],
+      "entry_enforcement": "warn",
+      "entry_requirements": [
+        {
+          "field": "Report reason",
+          "field_set": null,
+          "operator": "filled",
+          "operand": null
+        }
+      ],
       "staleness_threshold_days": null,
       "never_stale": false,
       "last_sub_column_is_work": false
@@ -714,7 +721,7 @@
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -903,6 +910,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
           "assigned_by": null,
           "column_name": null
         }
@@ -1375,7 +1393,7 @@
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1481,6 +1499,17 @@
           "created_at": "2026-02-26T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
           "assigned_by": null,
           "column_name": null
         }
@@ -1953,7 +1982,7 @@
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2172,6 +2201,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2254,7 +2294,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Report reason",
+              "field_set_uid": null,
+              "field_set_name": "Report"
+            }
+          ]
         },
         {
           "from_column": "Escalated",
@@ -2502,8 +2552,22 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "In Review",
+          "sub_column": "Policy check",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo2",
+          "created_at": "2026-03-05T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -2525,8 +2589,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "240"
+        "Report reason": "[\"Impersonation\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -2671,14 +2735,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "450",
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "45",
         "Legal review": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2784,6 +2848,17 @@
           "created_at": "2026-03-02T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
           "assigned_by": null,
           "column_name": null
         }
@@ -3022,8 +3097,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "660"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -3169,13 +3244,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Scam\"]",
-        "Reporter count": "110",
+        "Reporter count": "56",
         "Legal review": "Pending"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3272,6 +3347,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3302,7 +3388,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Spam\"]",
-        "Reporter count": "100"
+        "Reporter count": "4"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -3391,8 +3477,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "310"
+        "Report reason": "[\"Scam\"]",
+        "Reporter count": "17"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -3523,8 +3609,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "250"
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "12"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -3669,14 +3755,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "740",
+        "Report reason": "[\"Impersonation\"]",
+        "Reporter count": "20",
         "Legal review": "Cleared"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3773,6 +3859,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3803,7 +3900,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Harassment\"]",
-        "Reporter count": "170"
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -3914,8 +4011,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "870"
+        "Report reason": "[\"Harassment\"]",
+        "Reporter count": "6"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4019,8 +4116,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "600"
+        "Report reason": "[\"Spam\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4154,14 +4251,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "400",
+        "Report reason": "[\"Spam\"]",
+        "Reporter count": "28",
         "Legal review": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4247,6 +4344,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4276,8 +4384,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "380"
+        "Report reason": "[\"Graphic content\"]",
+        "Reporter count": "9"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4366,8 +4474,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "460"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "12"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4496,8 +4604,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "950"
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "9"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4642,14 +4750,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "130",
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "37",
         "Legal review": "Pending"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4735,6 +4843,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4764,8 +4883,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "520"
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "2"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4854,8 +4973,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "190"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "17"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -4987,7 +5106,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "540"
+        "Reporter count": "11"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -5132,14 +5251,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "690",
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "45",
         "Legal review": "Cleared"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5247,6 +5366,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5276,8 +5406,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "590"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -5366,8 +5496,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "750"
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "6"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -5460,8 +5590,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "890"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -5606,14 +5736,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "420",
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "54",
         "Legal review": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5699,6 +5829,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5728,8 +5869,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "730"
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "6"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -5818,8 +5959,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "340"
+        "Report reason": "[\"Impersonation\"]",
+        "Reporter count": "12"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -5937,8 +6078,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "480"
+        "Report reason": "[\"Graphic content\"]",
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6072,14 +6213,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "980",
+        "Report reason": "[\"Graphic content\"]",
+        "Reporter count": "20",
         "Legal review": "Pending"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
         "Reporter count": null,
-        "Legal review": null
+        "Legal review": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6176,6 +6317,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6205,8 +6357,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "800"
+        "Report reason": "[\"Spam\"]",
+        "Reporter count": "9"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6306,8 +6458,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "830"
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "13"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6430,8 +6582,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "970"
+        "Report reason": "[\"Harassment\"]",
+        "Reporter count": "17"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6562,8 +6714,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "940"
+        "Report reason": "[\"Impersonation\"]",
+        "Reporter count": "2"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6675,7 +6827,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "280"
+        "Reporter count": "4"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6798,8 +6950,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "560"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "8"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6914,8 +7066,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "180"
+        "Report reason": "[\"Graphic content\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -6982,8 +7134,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "770"
+        "Report reason": "[\"Harassment\"]",
+        "Reporter count": "9"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -7128,8 +7280,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "220"
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "12"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -7258,8 +7410,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "320"
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -7359,8 +7511,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "290"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "13"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -7495,7 +7647,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "390"
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -7742,8 +7894,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "530"
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -7979,8 +8131,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "670"
+        "Report reason": "[\"Harassment\"]",
+        "Reporter count": "4"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -8216,8 +8368,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "810"
+        "Report reason": "[\"Scam\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -8498,8 +8650,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "880"
+        "Report reason": "[\"Graphic content\"]",
+        "Reporter count": "8"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -8735,8 +8887,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "120"
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "1"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -9028,8 +9180,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "260"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -9265,8 +9417,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "330"
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -9513,8 +9665,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "470"
+        "Report reason": "[\"Harassment\"]",
+        "Reporter count": "9"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -9761,8 +9913,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "610"
+        "Report reason": "[\"Scam\"]",
+        "Reporter count": "2"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -10020,8 +10172,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "680"
+        "Report reason": "[\"Graphic content\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -10257,8 +10409,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "820"
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "6"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -10551,7 +10703,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "960"
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -10787,8 +10939,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "200"
+        "Report reason": "[\"Spam\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -11080,8 +11232,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "270"
+        "Report reason": "[\"Harassment\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -11328,8 +11480,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "410"
+        "Report reason": "[\"Scam\"]",
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -11610,8 +11762,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "550"
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "8"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -11858,8 +12010,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "620"
+        "Report reason": "[\"Harassment\",\"Hate speech\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -12095,8 +12247,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "760"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "4"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -12377,8 +12529,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "900"
+        "Report reason": "[\"Spam\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -12670,8 +12822,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "140"
+        "Report reason": "[\"Impersonation\"]",
+        "Reporter count": "9"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -12918,8 +13070,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "210"
+        "Report reason": "[\"Scam\"]",
+        "Reporter count": "1"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -13166,8 +13318,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "350"
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "5"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -13414,8 +13566,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Harassment\"]",
-        "Reporter count": "490"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "6"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -13673,8 +13825,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Misinformation\"]",
-        "Reporter count": "630"
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -13899,8 +14051,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Impersonation\"]",
-        "Reporter count": "700"
+        "Report reason": "[\"Spam\"]",
+        "Reporter count": "2"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -14147,8 +14299,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "840"
+        "Report reason": "[\"Impersonation\"]",
+        "Reporter count": "3"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -14384,8 +14536,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Spam\"]",
-        "Reporter count": "910"
+        "Report reason": "[\"Scam\"]",
+        "Reporter count": "6"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -14621,8 +14773,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Hate speech\"]",
-        "Reporter count": "150"
+        "Report reason": "[\"Spam\",\"Scam\"]",
+        "Reporter count": "7"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -14869,8 +15021,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Graphic content\"]",
-        "Reporter count": "360"
+        "Report reason": "[\"Misinformation\"]",
+        "Reporter count": "1"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,
@@ -15128,8 +15280,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Report reason": "[\"Scam\"]",
-        "Reporter count": "430"
+        "Report reason": "[\"Spam\",\"Misinformation\"]",
+        "Reporter count": "4"
       },
       "custom_field_values_changed_at": {
         "Report reason": null,

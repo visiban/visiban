@@ -813,7 +813,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "10",
         "Budget": "207500",
         "Workstreams": "[\"Legal\"]",
         "Needs sponsor sign-off": "false"
@@ -1104,7 +1104,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "75",
         "Budget": "47500",
         "Milestone date": "2026-05-13",
         "Workstreams": "[\"Legal\"]",
@@ -1118,7 +1118,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1280,6 +1280,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1323,7 +1334,7 @@
         "Budget": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1397,7 +1408,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Milestone date",
+              "field_set_uid": null,
+              "field_set_name": "Status"
+            }
+          ]
         },
         {
           "from_column": "Milestone Review",
@@ -1472,6 +1493,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -1525,7 +1557,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1654,6 +1686,17 @@
           "created_at": "2026-02-24T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -1806,7 +1849,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "22",
+        "Percent complete": "5",
         "Budget": "180000",
         "Workstreams": "[\"Legal\",\"Vendor\"]",
         "Needs sponsor sign-off": "false"
@@ -2143,7 +2186,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "65",
         "Budget": "40000",
         "Milestone date": "2026-03-27",
         "Workstreams": "[\"Design\",\"Vendor\"]",
@@ -2157,7 +2200,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-08T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2275,6 +2318,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-08T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2306,7 +2360,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "90",
+        "Percent complete": "95",
         "Budget": "240000",
         "Milestone date": "2026-03-17",
         "Workstreams": "[\"Legal\",\"Change mgmt\"]",
@@ -2320,7 +2374,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-04T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2504,6 +2558,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-04T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -2558,7 +2623,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2757,6 +2822,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -2902,7 +2978,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "15",
         "Workstreams": "[\"Change mgmt\"]",
         "Needs sponsor sign-off": "true"
       },
@@ -3261,7 +3337,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "80",
         "Milestone date": "2026-04-28",
         "Workstreams": "[\"Legal\"]",
         "Needs sponsor sign-off": "false",
@@ -3273,7 +3349,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3405,6 +3481,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3433,7 +3520,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "90",
+        "Percent complete": "92",
         "Milestone date": "2026-04-05",
         "Workstreams": "[\"Engineering\",\"Legal\"]",
         "Needs sponsor sign-off": "false",
@@ -3445,7 +3532,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3561,6 +3648,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3604,7 +3702,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3750,6 +3848,17 @@
           "created_at": "2026-02-23T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         },
@@ -3920,7 +4029,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "22",
+        "Percent complete": "20",
         "Budget": "75000",
         "Milestone date": "2026-04-07",
         "Workstreams": "[\"Change mgmt\"]",
@@ -4108,7 +4217,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "30",
+        "Percent complete": "25",
         "Budget": "220000",
         "Milestone date": "2026-05-28",
         "Workstreams": "[\"Engineering\",\"Legal\"]",
@@ -4366,7 +4475,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "70",
         "Budget": "117500",
         "Milestone date": "2026-04-01",
         "Workstreams": "[\"Engineering\"]",
@@ -4380,7 +4489,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4544,6 +4653,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4574,7 +4694,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "90",
+        "Percent complete": "97",
         "Budget": "205000",
         "Milestone date": "2026-05-08",
         "Workstreams": "[\"Design\",\"Change mgmt\"]",
@@ -4588,7 +4708,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4853,6 +4973,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -4915,7 +5046,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5055,6 +5186,17 @@
           "created_at": "2026-02-14T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -5233,7 +5375,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "22",
+        "Percent complete": "10",
         "Budget": "192500",
         "Milestone date": "2026-06-18",
         "Workstreams": "[\"Engineering\"]",
@@ -5388,7 +5530,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "45",
+        "Percent complete": "50",
         "Milestone date": "2026-05-20",
         "Workstreams": "[\"Legal\"]",
         "Needs sponsor sign-off": "true"
@@ -5641,7 +5783,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "85",
         "Budget": "202500",
         "Milestone date": "2026-03-14",
         "Workstreams": "[\"Legal\"]",
@@ -5655,7 +5797,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5756,6 +5898,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5799,7 +5952,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5915,6 +6068,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5960,7 +6124,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6100,6 +6264,17 @@
           "created_at": "2026-02-24T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -6266,7 +6441,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "5",
         "Milestone date": "2026-04-03",
         "Workstreams": "[\"Engineering\"]",
         "Needs sponsor sign-off": "true"
@@ -6398,7 +6573,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "60",
+        "Percent complete": "55",
         "Milestone date": "2026-06-10",
         "Workstreams": "[\"Vendor\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "true"
@@ -6594,7 +6769,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "75",
         "Budget": "145000",
         "Milestone date": "2026-03-07",
         "Workstreams": "[\"Engineering\",\"Vendor\"]",
@@ -6608,7 +6783,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6805,6 +6980,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6836,7 +7022,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "90",
+        "Percent complete": "95",
         "Milestone date": "2026-04-20",
         "Workstreams": "[\"Engineering\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false",
@@ -6848,7 +7034,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-02-27T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6994,6 +7180,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-02-27T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -7059,7 +7256,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7205,6 +7402,17 @@
           "created_at": "2026-02-14T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         },
@@ -7471,7 +7679,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "15",
         "Budget": "45000",
         "Milestone date": "2026-04-15",
         "Workstreams": "[\"Engineering\",\"Vendor\"]",
@@ -7714,7 +7922,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "30",
+        "Percent complete": "35",
         "Milestone date": "2026-05-08",
         "Workstreams": "[\"Legal\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false"
@@ -7987,7 +8195,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "65",
         "Budget": "210000",
         "Milestone date": "2026-05-06",
         "Workstreams": "[\"Engineering\",\"Design\"]",
@@ -8001,7 +8209,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8243,6 +8451,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -8274,7 +8493,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "90",
+        "Percent complete": "92",
         "Milestone date": "2026-03-21",
         "Workstreams": "[\"Engineering\"]",
         "Needs sponsor sign-off": "false",
@@ -8286,7 +8505,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8435,6 +8654,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -8488,7 +8718,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8617,6 +8847,17 @@
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -8805,7 +9046,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "20",
         "Budget": "147500",
         "Milestone date": "2026-04-23",
         "Workstreams": "[\"Design\"]",
@@ -9014,7 +9255,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "45",
+        "Percent complete": "40",
         "Budget": "122500",
         "Workstreams": "[\"Engineering\"]",
         "Needs sponsor sign-off": "true"
@@ -9190,7 +9431,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "80",
         "Budget": "10000",
         "Milestone date": "2026-03-12",
         "Workstreams": "[\"Legal\"]",
@@ -9204,7 +9445,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9450,6 +9691,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -9823,7 +10075,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "10",
         "Milestone date": "2026-06-11",
         "Workstreams": "[\"Legal\",\"Vendor\"]",
         "Needs sponsor sign-off": "true"
@@ -10264,7 +10516,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "70",
         "Budget": "227500",
         "Workstreams": "[\"Vendor\"]",
         "Needs sponsor sign-off": "true",
@@ -10276,7 +10528,7 @@
         "Budget": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10521,6 +10773,17 @@
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -10957,7 +11220,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "5",
         "Budget": "22500",
         "Milestone date": "2026-03-05",
         "Workstreams": "[\"Change mgmt\"]",
@@ -11277,7 +11540,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "85",
         "Milestone date": "2026-03-19",
         "Workstreams": "[\"Engineering\"]",
         "Needs sponsor sign-off": "false",
@@ -11289,7 +11552,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11516,6 +11779,17 @@
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -11925,7 +12199,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "22",
+        "Percent complete": "15",
         "Milestone date": "2026-04-13",
         "Workstreams": "[\"Design\",\"Vendor\"]",
         "Needs sponsor sign-off": "true"
@@ -12306,7 +12580,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "75",
         "Budget": "210000",
         "Milestone date": "2026-04-20",
         "Workstreams": "[\"Engineering\",\"Design\"]",
@@ -12320,7 +12594,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12469,6 +12743,17 @@
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -12777,7 +13062,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "20",
         "Budget": "42500",
         "Milestone date": "2026-05-09",
         "Workstreams": "[\"Engineering\"]",
@@ -12941,7 +13226,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "60",
+        "Percent complete": "55",
         "Milestone date": "2026-04-07",
         "Workstreams": "[\"Legal\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false"
@@ -13153,7 +13438,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "65",
         "Budget": "115000",
         "Milestone date": "2026-05-09",
         "Workstreams": "[\"Design\",\"Legal\"]",
@@ -13167,7 +13452,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -13255,6 +13540,17 @@
           "created_at": "2026-03-02T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -13583,7 +13879,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "22",
+        "Percent complete": "10",
         "Budget": "62500",
         "Milestone date": "2026-05-18",
         "Workstreams": "[\"Vendor\",\"Change mgmt\"]",
@@ -13717,7 +14013,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "30",
+        "Percent complete": "25",
         "Budget": "177500",
         "Milestone date": "2026-03-17",
         "Workstreams": "[\"Design\",\"Legal\"]",
@@ -13865,7 +14161,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "80",
         "Milestone date": "2026-04-24",
         "Workstreams": "[\"Vendor\"]",
         "Needs sponsor sign-off": "false",
@@ -13877,7 +14173,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -13976,6 +14272,17 @@
           "created_at": "2026-03-02T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -14315,7 +14622,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "5",
         "Milestone date": "2026-06-07",
         "Workstreams": "[\"Legal\",\"Vendor\"]",
         "Needs sponsor sign-off": "true"
@@ -14596,7 +14903,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "45",
+        "Percent complete": "50",
         "Budget": "192500",
         "Milestone date": "2026-05-28",
         "Workstreams": "[\"Engineering\",\"Legal\"]",
@@ -14770,7 +15077,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "70",
         "Milestone date": "2026-05-19",
         "Workstreams": "[\"Engineering\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false",
@@ -14782,7 +15089,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14923,6 +15230,17 @@
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -15313,7 +15631,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "15",
         "Budget": "155000",
         "Milestone date": "2026-04-19",
         "Workstreams": "[\"Engineering\"]",
@@ -15796,7 +16114,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "85",
         "Budget": "162500",
         "Milestone date": "2026-03-21",
         "Workstreams": "[\"Engineering\",\"Change mgmt\"]",
@@ -15810,7 +16128,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -15986,6 +16304,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -16394,7 +16723,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "20",
         "Budget": "97500",
         "Milestone date": "2026-06-20",
         "Workstreams": "[\"Legal\"]",
@@ -16577,7 +16906,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "30",
+        "Percent complete": "35",
         "Budget": "37500",
         "Milestone date": "2026-03-30",
         "Workstreams": "[\"Design\",\"Change mgmt\"]",
@@ -16846,7 +17175,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "75",
         "Budget": "225000",
         "Workstreams": "[\"Engineering\"]",
         "Needs sponsor sign-off": "false",
@@ -16858,7 +17187,7 @@
         "Budget": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -16998,6 +17327,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -17405,12 +17745,12 @@
       "due_date": "2026-04-20",
       "weight": 6,
       "position": 16,
-      "created_at": "2026-02-26T00:00:00+00:00",
+      "created_at": "2026-03-08T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "10",
         "Budget": "160000",
         "Milestone date": "2026-03-09",
         "Workstreams": "[\"Vendor\",\"Change mgmt\"]",
@@ -17466,7 +17806,7 @@
           "from_swimlane": null,
           "to_swimlane": "Customer Portal v2",
           "moved_by": "demo3",
-          "moved_at": "2026-02-26T00:00:00+00:00",
+          "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -17481,7 +17821,7 @@
           "from_swimlane": "Customer Portal v2",
           "to_swimlane": "Customer Portal v2",
           "moved_by": "demo1",
-          "moved_at": "2026-03-04T00:00:00+00:00",
+          "moved_at": "2026-03-14T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -17497,7 +17837,7 @@
           "from_value": "1",
           "to_value": "6",
           "actor": "demo3",
-          "created_at": "2026-02-26T17:16:48+00:00",
+          "created_at": "2026-03-08T17:16:48+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17508,7 +17848,7 @@
           "from_value": "",
           "to_value": "2026-04-20",
           "actor": "demo2",
-          "created_at": "2026-02-26T21:36:00+00:00",
+          "created_at": "2026-03-08T21:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17519,7 +17859,7 @@
           "from_value": "",
           "to_value": "Archive project artifacts",
           "actor": "demo3",
-          "created_at": "2026-02-27T01:55:12+00:00",
+          "created_at": "2026-03-09T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17530,7 +17870,7 @@
           "from_value": "",
           "to_value": "Conduct risk assessment",
           "actor": "demo3",
-          "created_at": "2026-02-27T05:22:33.600000+00:00",
+          "created_at": "2026-03-09T05:22:33.600000+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17541,7 +17881,7 @@
           "from_value": "",
           "to_value": "Prepare stakeholder update",
           "actor": "demo3",
-          "created_at": "2026-02-27T08:49:55.200000+00:00",
+          "created_at": "2026-03-09T08:49:55.200000+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17552,7 +17892,7 @@
           "from_value": "",
           "to_value": "Define acceptance criteria",
           "actor": "demo3",
-          "created_at": "2026-02-27T12:17:16.800000+00:00",
+          "created_at": "2026-03-09T12:17:16.800000+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17563,7 +17903,7 @@
           "from_value": "",
           "to_value": "Run go/no-go decision meeting",
           "actor": "demo3",
-          "created_at": "2026-02-27T15:44:38.400000+00:00",
+          "created_at": "2026-03-09T15:44:38.400000+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17574,7 +17914,7 @@
           "from_value": "",
           "to_value": "Archive project artifacts",
           "actor": "demo2",
-          "created_at": "2026-02-28T09:36:00+00:00",
+          "created_at": "2026-03-10T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17585,7 +17925,7 @@
           "from_value": "",
           "to_value": "Prepare stakeholder update",
           "actor": "demo1",
-          "created_at": "2026-03-01T14:24:00+00:00",
+          "created_at": "2026-03-11T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17596,7 +17936,7 @@
           "from_value": "",
           "to_value": "Define acceptance criteria",
           "actor": "demo2",
-          "created_at": "2026-03-02T04:48:00+00:00",
+          "created_at": "2026-03-12T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17629,7 +17969,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "45",
+        "Percent complete": "40",
         "Budget": "77500",
         "Milestone date": "2026-03-13",
         "Workstreams": "[\"Vendor\"]",
@@ -17821,7 +18161,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "65",
         "Budget": "82500",
         "Milestone date": "2026-03-07",
         "Workstreams": "[\"Legal\"]",
@@ -17835,7 +18175,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17984,6 +18324,17 @@
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -18337,7 +18688,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "22",
+        "Percent complete": "5",
         "Budget": "105000",
         "Milestone date": "2026-05-05",
         "Workstreams": "[\"Change mgmt\"]",
@@ -18501,7 +18852,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "60",
+        "Percent complete": "55",
         "Milestone date": "2026-04-22",
         "Workstreams": "[\"Design\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "true"
@@ -18666,7 +19017,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "80",
         "Milestone date": "2026-03-24",
         "Workstreams": "[\"Design\"]",
         "Needs sponsor sign-off": "true",
@@ -18678,7 +19029,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-09T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -18884,6 +19235,17 @@
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -19249,7 +19611,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "22",
+        "Percent complete": "15",
         "Budget": "182500",
         "Milestone date": "2026-04-23",
         "Workstreams": "[\"Design\"]",
@@ -19614,7 +19976,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "70",
         "Budget": "55000",
         "Milestone date": "2026-06-02",
         "Workstreams": "[\"Design\",\"Vendor\"]",
@@ -19628,7 +19990,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -19857,6 +20219,17 @@
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -20369,7 +20742,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "85",
         "Budget": "10000",
         "Milestone date": "2026-04-14",
         "Workstreams": "[\"Engineering\"]",
@@ -20383,7 +20756,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-02T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -20532,6 +20905,17 @@
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-02T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -21224,7 +21608,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "75",
         "Budget": "140000",
         "Milestone date": "2026-06-22",
         "Workstreams": "[\"Legal\"]",
@@ -21238,7 +21622,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -21381,6 +21765,17 @@
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -21790,7 +22185,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "30",
+        "Percent complete": "25",
         "Budget": "185000",
         "Workstreams": "[\"Legal\"]",
         "Needs sponsor sign-off": "false"
@@ -21895,7 +22290,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "65",
         "Milestone date": "2026-03-13",
         "Workstreams": "[\"Legal\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "true",
@@ -21907,7 +22302,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -22056,6 +22451,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -22515,7 +22921,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "45",
+        "Percent complete": "50",
         "Budget": "225000",
         "Milestone date": "2026-04-25",
         "Workstreams": "[\"Engineering\",\"Vendor\"]",
@@ -22718,7 +23124,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "80",
         "Budget": "245000",
         "Workstreams": "[\"Legal\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false",
@@ -22730,7 +23136,7 @@
         "Budget": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -22907,6 +23313,17 @@
           "created_at": "2026-03-05T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -23282,7 +23699,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "60",
+        "Percent complete": "55",
         "Budget": "247500",
         "Milestone date": "2026-03-17",
         "Workstreams": "[\"Legal\"]",
@@ -23551,7 +23968,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "70",
         "Workstreams": "[\"Engineering\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false",
         "Budget approval": "Not needed"
@@ -23561,7 +23978,7 @@
         "Percent complete": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-03T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -23690,6 +24107,17 @@
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -24091,7 +24519,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "30",
+        "Percent complete": "35",
         "Budget": "132500",
         "Milestone date": "2026-06-10",
         "Workstreams": "[\"Change mgmt\"]",
@@ -24262,7 +24690,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Red",
-        "Percent complete": "67",
+        "Percent complete": "85",
         "Budget": "100000",
         "Workstreams": "[\"Legal\"]",
         "Needs sponsor sign-off": "false",
@@ -24274,7 +24702,7 @@
         "Budget": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -24533,6 +24961,17 @@
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -24892,7 +25331,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "45",
+        "Percent complete": "40",
         "Budget": "142500",
         "Milestone date": "2026-06-10",
         "Workstreams": "[\"Engineering\",\"Change mgmt\"]",
@@ -25054,7 +25493,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "75",
         "Budget": "160000",
         "Milestone date": "2026-05-13",
         "Workstreams": "[\"Design\",\"Vendor\"]",
@@ -25068,7 +25507,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -25176,6 +25615,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -25751,7 +26201,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Amber",
-        "Percent complete": "67",
+        "Percent complete": "65",
         "Workstreams": "[\"Vendor\",\"Change mgmt\"]",
         "Needs sponsor sign-off": "false",
         "Budget approval": "Not needed"
@@ -25761,7 +26211,7 @@
         "Percent complete": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -25881,6 +26331,17 @@
           "created_at": "2026-02-27T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -26403,7 +26864,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "80",
         "Budget": "135000",
         "Milestone date": "2026-05-30",
         "Workstreams": "[\"Legal\"]",
@@ -26417,7 +26878,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -26613,6 +27074,17 @@
           "created_at": "2026-03-03T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -26993,7 +27465,7 @@
       "archived_at": null,
       "custom_field_values": {
         "RAG": "Green",
-        "Percent complete": "67",
+        "Percent complete": "70",
         "Milestone date": "2026-06-03",
         "Workstreams": "[\"Legal\"]",
         "Needs sponsor sign-off": "false",
@@ -27005,7 +27477,7 @@
         "Milestone date": null,
         "Workstreams": null,
         "Needs sponsor sign-off": null,
-        "Budget approval": null
+        "Budget approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -27135,6 +27607,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Budget approval",
           "assigned_by": null,
           "column_name": null
         }

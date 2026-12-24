@@ -821,7 +821,7 @@
         "Release": null,
         "Environments": null,
         "Needs migration": null,
-        "Security review": null
+        "Security review": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -954,6 +954,17 @@
           "created_at": "2026-02-14T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -1139,7 +1150,7 @@
         "Environments": null,
         "Needs migration": null,
         "Spec": null,
-        "Security review": null
+        "Security review": "2026-03-02T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -1329,6 +1340,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-02T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1371,7 +1393,7 @@
         "Environments": null,
         "Needs migration": null,
         "Spec": null,
-        "Security review": null
+        "Security review": "2026-03-03T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -1489,6 +1511,17 @@
           "created_at": "2026-02-22T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-03T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -1973,7 +2006,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -2258,6 +2291,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2316,7 +2360,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -2434,6 +2478,17 @@
           "created_at": "2026-03-03T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -2623,7 +2678,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2758,6 +2813,17 @@
           "created_at": "2026-02-22T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         },
@@ -3182,7 +3248,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-04T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3428,6 +3494,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-04T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3472,7 +3549,7 @@
         "Environments": null,
         "Needs migration": null,
         "Spec": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -3662,6 +3739,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3842,7 +3930,7 @@
         "Release": null,
         "Environments": null,
         "Needs migration": null,
-        "Security review": null
+        "Security review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -3975,6 +4063,17 @@
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -4386,7 +4485,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -4552,6 +4651,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4709,7 +4819,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4825,6 +4935,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4870,7 +4991,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5010,6 +5131,17 @@
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo3",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -5468,7 +5600,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -5602,6 +5734,17 @@
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -5804,7 +5947,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-02-18T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6054,6 +6197,17 @@
           "created_at": "2026-02-16T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-02-18T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         },
@@ -6625,7 +6779,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6893,6 +7047,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -7798,7 +7963,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -8037,6 +8202,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -8783,7 +8959,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9010,6 +9186,17 @@
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -9958,7 +10145,7 @@
         "Release": null,
         "Environments": null,
         "Needs migration": null,
-        "Security review": null
+        "Security review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -10111,6 +10298,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -10681,7 +10879,7 @@
         "Release": null,
         "Environments": null,
         "Needs migration": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -10784,6 +10982,17 @@
           "created_at": "2026-03-05T08:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -11585,7 +11794,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -11699,6 +11908,17 @@
           "created_at": "2026-03-03T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Cleared",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -12505,7 +12725,7 @@
         "Environments": null,
         "Needs migration": null,
         "Spec": null,
-        "Security review": null
+        "Security review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -12650,6 +12870,17 @@
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -13409,7 +13640,7 @@
         "Environments": null,
         "Needs migration": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -13578,6 +13809,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -14312,7 +14554,7 @@
         "Release": null,
         "Environments": null,
         "Needs migration": null,
-        "Security review": null
+        "Security review": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -14446,6 +14688,17 @@
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -15052,7 +15305,7 @@
         "Needs migration": null,
         "Spec": null,
         "Target date": null,
-        "Security review": null
+        "Security review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -15166,6 +15419,17 @@
           "created_at": "2026-02-24T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }

@@ -796,8 +796,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "175000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "60",
         "Expected close": "2026-03-05",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1000"
@@ -1113,8 +1113,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "215000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "30",
         "Expected close": "2026-05-12",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "true",
@@ -1244,8 +1244,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "55000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "80",
         "Expected close": "2026-05-05",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1002",
@@ -1258,7 +1258,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1398,6 +1398,17 @@
           "created_at": "2026-02-13T18:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Returned",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
           "assigned_by": null,
           "column_name": null
         }
@@ -1557,8 +1568,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "255000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "20",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1006"
@@ -1797,7 +1808,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1943,6 +1954,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1971,8 +1993,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "415000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-04-02",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1016"
@@ -2420,8 +2442,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "465000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-03-21",
         "Competitors": "[\"Low-cost rival\",\"Build in-house\"]",
         "Multi-year": "false",
@@ -2592,8 +2614,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "115000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "75",
         "Expected close": "2026-07-01",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "true",
@@ -2608,7 +2630,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2800,6 +2822,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In progress",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2830,8 +2863,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "350000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Expected close": "2026-05-11",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "true",
@@ -2993,8 +3026,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "390000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "15",
         "Expected close": "2026-07-06",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1012"
@@ -3139,7 +3172,7 @@
       "custom_field_values": {
         "Deal value": "320000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "5",
         "Expected close": "2026-07-06",
         "Competitors": "[\"Incumbent\",\"Build in-house\"]",
         "Multi-year": "true",
@@ -3270,8 +3303,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "340000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Expected close": "2026-05-29",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1024"
@@ -3491,7 +3524,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3655,6 +3688,17 @@
           "created_at": "2026-02-14T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
           "assigned_by": null,
           "column_name": null
         },
@@ -3926,8 +3970,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "35000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-06-18",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1008"
@@ -4063,8 +4107,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "40000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "90",
         "Expected close": "2026-05-25",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1009",
@@ -4077,7 +4121,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4208,6 +4252,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Returned",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4238,8 +4293,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "45000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-04-15",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "true",
@@ -4505,7 +4560,7 @@
       "custom_field_values": {
         "Deal value": "140000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "15",
         "Expected close": "2026-07-04",
         "Competitors": "[\"Incumbent\"]",
         "Multi-year": "false",
@@ -4624,8 +4679,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "475000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "65",
         "Expected close": "2026-06-03",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1027"
@@ -4949,8 +5004,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "145000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-06-05",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1030"
@@ -5128,7 +5183,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5373,6 +5428,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -5601,8 +5667,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "325000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "35",
         "Expected close": "2026-05-27",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1011"
@@ -5877,7 +5943,7 @@
       "custom_field_values": {
         "Deal value": "160000",
         "Forecast": "Best case",
-        "Win probability": "28",
+        "Win probability": "30",
         "Expected close": "2026-07-07",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1019"
@@ -6001,8 +6067,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "280000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "70",
         "Expected close": "2026-03-30",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -6017,7 +6083,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6233,6 +6299,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In progress",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6263,8 +6340,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "285000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Commit",
+        "Win probability": "70",
         "Expected close": "2026-04-27",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "true",
@@ -6620,8 +6697,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "450000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1038"
       },
@@ -6819,7 +6896,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7048,6 +7125,17 @@
           "created_at": "2026-03-06T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Returned",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
           "assigned_by": null,
           "column_name": null
         }
@@ -7382,8 +7470,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "100000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-03-14",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1014"
@@ -7647,8 +7735,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "275000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "20",
         "Expected close": "2026-06-19",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -7860,8 +7948,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "320000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Expected close": "2026-05-06",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1031"
@@ -8033,8 +8121,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "460000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "85",
         "Expected close": "2026-03-18",
         "Competitors": "[\"Incumbent\",\"Regional reseller\"]",
         "Multi-year": "false",
@@ -8049,7 +8137,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8180,6 +8268,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -8212,7 +8311,7 @@
       "custom_field_values": {
         "Deal value": "325000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "5",
         "Expected close": "2026-06-04",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1037"
@@ -8346,8 +8445,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "445000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-04-09",
         "Competitors": "[\"Incumbent\",\"Build in-house\"]",
         "Multi-year": "true",
@@ -8511,6 +8610,7 @@
         "Deal value": "385000",
         "Forecast": "Closed won",
         "Win probability": "100",
+        "Expected close": "2026-03-13",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1094",
@@ -8520,10 +8620,11 @@
         "Deal value": null,
         "Forecast": null,
         "Win probability": null,
+        "Expected close": null,
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8796,6 +8897,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Returned",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -8847,8 +8959,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "455000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "30",
         "Expected close": "2026-04-29",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1017"
@@ -9116,8 +9228,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "330000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "15",
         "Expected close": "2026-02-27",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1033"
@@ -9238,8 +9350,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "230000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "60",
         "Expected close": "2026-06-15",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1036"
@@ -9425,7 +9537,7 @@
       "custom_field_values": {
         "Deal value": "215000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "15",
         "Expected close": "2026-05-12",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "false",
@@ -9563,8 +9675,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "225000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "80",
         "Expected close": "2026-06-29",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1052",
@@ -9577,7 +9689,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-09T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9708,6 +9820,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In progress",
+          "actor": "demo3",
+          "created_at": "2026-03-09T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -9739,8 +9862,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "365000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Expected close": "2026-04-24",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1059"
@@ -9944,7 +10067,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10198,6 +10321,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10228,8 +10362,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "110000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-06-12",
         "Competitors": "[\"Incumbent\",\"Regional reseller\"]",
         "Multi-year": "false",
@@ -10466,8 +10600,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "75000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-07-04",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1039"
@@ -10590,8 +10724,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "435000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Expected close": "2026-05-04",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "false",
@@ -10762,8 +10896,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "20000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "75",
         "Expected close": "2026-04-29",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1058",
@@ -10776,7 +10910,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10946,6 +11080,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Returned",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10974,8 +11119,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "260000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-04-29",
         "Competitors": "[\"Build in-house\",\"Regional reseller\"]",
         "Multi-year": "false",
@@ -11612,8 +11757,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "460000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-03-29",
         "Competitors": "[\"Low-cost rival\",\"Build in-house\"]",
         "Multi-year": "false",
@@ -11801,7 +11946,7 @@
       "custom_field_values": {
         "Deal value": "20000",
         "Forecast": "Best case",
-        "Win probability": "28",
+        "Win probability": "30",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1043"
       },
@@ -11962,8 +12107,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "115000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "65",
         "Expected close": "2026-05-03",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1045"
@@ -12182,8 +12327,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "175000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "90",
         "Expected close": "2026-06-25",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -12198,7 +12343,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12329,6 +12474,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -12360,8 +12516,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "120000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Expected close": "2026-05-05",
         "Competitors": "[\"Incumbent\"]",
         "Multi-year": "false",
@@ -12549,7 +12705,7 @@
       "custom_field_values": {
         "Deal value": "395000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "5",
         "Expected close": "2026-04-16",
         "Competitors": "[\"Low-cost rival\",\"Regional reseller\"]",
         "Multi-year": "true",
@@ -12924,8 +13080,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "355000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "35",
         "Expected close": "2026-05-06",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1025"
@@ -13075,8 +13231,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "385000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "20",
         "Expected close": "2026-05-22",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -13313,8 +13469,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "345000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Commit",
+        "Win probability": "70",
         "Expected close": "2026-05-12",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "false",
@@ -13649,7 +13805,7 @@
       "custom_field_values": {
         "Deal value": "75000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "15",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1076"
@@ -13852,8 +14008,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "40000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "70",
         "Expected close": "2026-05-02",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -13868,7 +14024,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14090,6 +14246,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Returned",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -14120,8 +14287,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "20000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-05-20",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1090"
@@ -14497,8 +14664,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "270000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-04-16",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1029"
@@ -14637,8 +14804,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "20000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Expected close": "2026-05-19",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1050"
@@ -14824,8 +14991,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "55000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "15",
         "Expected close": "2026-04-06",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -15210,8 +15377,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "35000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "85",
         "Expected close": "2026-03-15",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1092",
@@ -15224,7 +15391,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -15446,6 +15613,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -15474,8 +15652,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "95000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Expected close": "2026-04-02",
         "Competitors": "[\"Incumbent\",\"Regional reseller\"]",
         "Multi-year": "false",
@@ -15835,8 +16013,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "145000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "30",
         "Expected close": "2026-07-04",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1035"
@@ -16013,8 +16191,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "190000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-02-23",
         "Competitors": "[\"Incumbent\"]",
         "Multi-year": "true",
@@ -16171,8 +16349,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "195000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "60",
         "Expected close": "2026-05-24",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1057"
@@ -16365,7 +16543,7 @@
       "custom_field_values": {
         "Deal value": "320000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "5",
         "Expected close": "2026-03-28",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -16634,8 +16812,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "320000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "80",
         "Expected close": "2026-05-18",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -16650,7 +16828,7 @@
         "Competitors": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -16823,6 +17001,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -16853,8 +17042,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "260000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-06-24",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1101"
@@ -17200,8 +17389,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "425000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-05-24",
         "Competitors": "[\"Incumbent\",\"Regional reseller\"]",
         "Multi-year": "false",
@@ -17373,8 +17562,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "205000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Expected close": "2026-04-26",
         "Competitors": "[\"Incumbent\"]",
         "Multi-year": "true",
@@ -17603,7 +17792,7 @@
       "custom_field_values": {
         "Deal value": "95000",
         "Forecast": "Best case",
-        "Win probability": "28",
+        "Win probability": "30",
         "Expected close": "2026-05-28",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -17812,7 +18001,7 @@
       "custom_field_values": {
         "Deal value": "160000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "15",
         "Expected close": "2026-06-13",
         "Competitors": "[\"Low-cost rival\",\"Regional reseller\"]",
         "Multi-year": "true",
@@ -18072,8 +18261,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "445000",
-        "Forecast": "Commit",
-        "Win probability": "64",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Expected close": "2026-05-01",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -18237,8 +18426,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "275000",
-        "Forecast": "Closed won",
-        "Win probability": "100",
+        "Forecast": "Commit",
+        "Win probability": "75",
         "Expected close": "2026-06-25",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1108",
@@ -18251,7 +18440,7 @@
         "Expected close": null,
         "Multi-year": null,
         "CRM opportunity": null,
-        "Security questionnaire": null
+        "Security questionnaire": "2026-03-01T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -18573,6 +18762,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo2",
+          "created_at": "2026-03-01T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security questionnaire",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -18827,8 +19027,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "75000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-03-06",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "true",
@@ -18985,8 +19185,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "210000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "65",
         "Expected close": "2026-03-14",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -19230,8 +19430,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "195000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "20",
         "Expected close": "2026-03-11",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1078"
@@ -19700,8 +19900,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "280000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "35",
         "Expected close": "2026-06-02",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "true",
@@ -19916,8 +20116,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "20000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Commit",
+        "Win probability": "70",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1073"
       },
@@ -20098,8 +20298,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "210000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "15",
         "Expected close": "2026-06-14",
         "Competitors": "[\"Regional reseller\"]",
         "Multi-year": "false",
@@ -20225,7 +20425,7 @@
       "custom_field_values": {
         "Deal value": "150000",
         "Forecast": "Pipeline",
-        "Win probability": "10",
+        "Win probability": "5",
         "Expected close": "2026-06-28",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1104"
@@ -20588,8 +20788,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "440000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-06-27",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "true",
@@ -20809,8 +21009,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "150000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Expected close": "2026-04-04",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -21075,8 +21275,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "70000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-04-29",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1095"
@@ -21516,8 +21716,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "330000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "30",
         "Expected close": "2026-03-28",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -21678,8 +21878,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "305000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "60",
         "Expected close": "2026-07-04",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -21900,7 +22100,7 @@
       "custom_field_values": {
         "Deal value": "210000",
         "Forecast": "Best case",
-        "Win probability": "28",
+        "Win probability": "30",
         "Expected close": "2026-04-02",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -22258,8 +22458,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "300000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-03-18",
         "Competitors": "[\"Build in-house\",\"Regional reseller\"]",
         "Multi-year": "false",
@@ -22436,8 +22636,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "45000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "50",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1091"
@@ -22609,8 +22809,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "35000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "20",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1100"
       },
@@ -23017,8 +23217,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "85000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-06-14",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1075"
@@ -23193,8 +23393,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "285000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "15",
         "Expected close": "2026-03-29",
         "Competitors": "[\"Incumbent\",\"Build in-house\"]",
         "Multi-year": "false",
@@ -23397,8 +23597,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "420000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "65",
         "Expected close": "2026-05-13",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1111"
@@ -23817,8 +24017,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "280000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "35",
         "Expected close": "2026-06-18",
         "Competitors": "[\"Low-cost rival\",\"Build in-house\"]",
         "Multi-year": "false",
@@ -24047,8 +24247,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "270000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1110"
       },
@@ -24267,8 +24467,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "65000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Commit",
+        "Win probability": "70",
         "Competitors": "[\"Incumbent\",\"Build in-house\"]",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1113"
@@ -24660,8 +24860,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "200000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-03-13",
         "Competitors": "[\"Build in-house\"]",
         "Multi-year": "false",
@@ -24961,7 +25161,7 @@
       "custom_field_values": {
         "Deal value": "375000",
         "Forecast": "Best case",
-        "Win probability": "28",
+        "Win probability": "30",
         "Expected close": "2026-05-24",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "true",
@@ -25170,8 +25370,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "430000",
-        "Forecast": "Closed won",
-        "Win probability": "82",
+        "Forecast": "Best case",
+        "Win probability": "55",
         "Expected close": "2026-03-12",
         "Competitors": "[\"Incumbent\",\"Low-cost rival\"]",
         "Multi-year": "false",
@@ -25610,8 +25810,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "375000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "30",
         "Competitors": "[\"Incumbent\",\"Build in-house\"]",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1086"
@@ -25738,8 +25938,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "315000",
-        "Forecast": "Best case",
-        "Win probability": "28",
+        "Forecast": "Pipeline",
+        "Win probability": "20",
         "Expected close": "2026-03-12",
         "Competitors": "[\"Incumbent\"]",
         "Multi-year": "false",
@@ -26118,8 +26318,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "105000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Pipeline",
+        "Win probability": "25",
         "Expected close": "2026-05-20",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1093"
@@ -26558,8 +26758,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "255000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "40",
         "Expected close": "2026-04-20",
         "Competitors": "[\"Low-cost rival\"]",
         "Multi-year": "true",
@@ -26976,8 +27176,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "275000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "35",
         "Expected close": "2026-06-01",
         "Multi-year": "false",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1107"
@@ -27387,8 +27587,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "415000",
-        "Forecast": "Commit",
-        "Win probability": "46",
+        "Forecast": "Best case",
+        "Win probability": "45",
         "Expected close": "2026-06-19",
         "Multi-year": "true",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-1109"

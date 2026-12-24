@@ -26,7 +26,7 @@
   "swimlane_rollup_field": null,
   "default_preset": null,
   "health_status": "at_risk",
-  "health_status_note": "A temperature-controlled shipment is waiting on the carrier.",
+  "health_status_note": "SHP-25390 is temperature-controlled and has four exceptions waiting on the carrier.",
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
@@ -93,8 +93,15 @@
       "tracks": [
         "Customer notified"
       ],
-      "entry_enforcement": null,
-      "entry_requirements": [],
+      "entry_enforcement": "warn",
+      "entry_requirements": [
+        {
+          "field": "Tracking link",
+          "field_set": null,
+          "operator": "filled",
+          "operand": null
+        }
+      ],
       "staleness_threshold_days": null,
       "never_stale": false,
       "last_sub_column_is_work": false
@@ -474,7 +481,7 @@
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-04T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -662,6 +669,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-04T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -703,7 +721,7 @@
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -785,14 +803,39 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "Investigating",
+          "sub_column": "Contact carrier",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -1030,12 +1073,12 @@
       "custom_field_values": {
         "Exception type": "Damage",
         "Tracking link": "https://tracking.example.com/shipments/SHP-25102",
-        "Customer notified": "No"
+        "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1241,6 +1284,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1289,7 +1343,7 @@
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1339,7 +1393,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Tracking link",
+              "field_set_uid": null,
+              "field_set_name": "Tracking"
+            }
+          ]
         }
       ],
       "activities": [
@@ -1351,6 +1415,17 @@
           "created_at": "2026-03-03T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -1545,7 +1620,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Tracking link",
+              "field_set_uid": null,
+              "field_set_name": "Tracking"
+            }
+          ]
         },
         {
           "from_column": "Awaiting Carrier",
@@ -1639,13 +1724,13 @@
         "Exception type": "Temperature excursion",
         "ETA": "2026-03-17",
         "Tracking link": "https://tracking.example.com/shipments/SHP-25390",
-        "Customer notified": "Not needed"
+        "Customer notified": "No"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1812,6 +1897,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo3",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -1827,7 +1923,7 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
+      "gates_passed": 1,
       "gate_transitions": [
         {
           "kind": "pass",
@@ -1835,19 +1931,6 @@
           "to_index": 1,
           "column": "Investigating",
           "sub_column": "Contact carrier",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo3",
-          "created_at": "2026-03-15T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "Investigating",
-          "sub_column": "Decide remedy",
           "reason": "",
           "cause": "move",
           "actor": "demo3",
@@ -2049,7 +2132,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Tracking link",
+              "field_set_uid": null,
+              "field_set_name": "Tracking"
+            }
+          ]
         },
         {
           "from_column": "Awaiting Carrier",
@@ -2185,13 +2278,13 @@
         "Exception type": "Delay",
         "ETA": "2026-03-17",
         "Tracking link": "https://tracking.example.com/shipments/SHP-25390",
-        "Customer notified": "Not needed"
+        "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2288,6 +2381,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2322,7 +2426,7 @@
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2382,6 +2486,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2416,7 +2531,7 @@
       "custom_field_values_changed_at": {
         "Exception type": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-03T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2500,6 +2615,17 @@
           "created_at": "2026-02-26T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -2620,8 +2746,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Customs hold",
-        "ETA": "2026-03-18",
-        "Tracking link": "https://example.com/records/1002"
+        "ETA": "2026-03-17",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -2915,15 +3041,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Address issue",
-        "ETA": "2026-03-19",
-        "Tracking link": "https://example.com/records/1003",
+        "ETA": "2026-03-17",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544",
         "Customer notified": "No"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3009,6 +3135,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3039,15 +3176,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Temperature excursion",
-        "ETA": "2026-03-20",
-        "Tracking link": "https://example.com/records/1004",
+        "ETA": "2026-03-22",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817",
         "Customer notified": "No"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3118,6 +3255,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3161,9 +3309,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Customs hold",
-        "ETA": "2026-03-24",
-        "Tracking link": "https://example.com/records/1008"
+        "Exception type": "Damage",
+        "ETA": "2026-03-22",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -3310,8 +3458,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Delay",
-        "ETA": "2026-03-16",
-        "Tracking link": "https://example.com/records/1000"
+        "ETA": "2026-03-23",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -3401,16 +3549,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Address issue",
-        "ETA": "2026-03-25",
-        "Tracking link": "https://example.com/records/1009",
+        "Exception type": "Delay",
+        "ETA": "2026-03-20",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102",
         "Customer notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3496,6 +3644,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3525,16 +3684,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Delay",
-        "ETA": "2026-03-16",
-        "Tracking link": "https://example.com/records/1012",
+        "Exception type": "Address issue",
+        "ETA": "2026-03-23",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817",
         "Customer notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3627,6 +3786,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3683,9 +3853,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Customs hold",
-        "ETA": "2026-03-18",
-        "Tracking link": "https://example.com/records/1014"
+        "Exception type": "Missed pickup",
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -3799,8 +3969,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Damage",
-        "ETA": "2026-03-17",
-        "Tracking link": "https://example.com/records/1001"
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -3913,15 +4083,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Address issue",
-        "ETA": "2026-03-19",
-        "Tracking link": "https://example.com/records/1015",
+        "ETA": "2026-03-16",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544",
         "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4029,6 +4199,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4059,8 +4240,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Damage",
-        "ETA": "2026-03-23",
-        "Tracking link": "https://example.com/records/1019"
+        "ETA": "2026-03-16",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -4185,15 +4366,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Customs hold",
-        "ETA": "2026-03-24",
-        "Tracking link": "https://example.com/records/1020",
+        "ETA": "2026-03-21",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817",
         "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4275,14 +4456,39 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "Investigating",
+          "sub_column": "Contact carrier",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -4305,8 +4511,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Missed pickup",
-        "ETA": "2026-03-21",
-        "Tracking link": "https://example.com/records/1005"
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -4419,15 +4625,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Temperature excursion",
-        "ETA": "2026-03-26",
-        "Tracking link": "https://example.com/records/1022",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390",
         "Customer notified": "No"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-03T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4524,6 +4730,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo3",
+          "created_at": "2026-03-03T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4553,9 +4770,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Damage",
-        "ETA": "2026-03-17",
-        "Tracking link": "https://example.com/records/1025"
+        "Exception type": "Delay",
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -4701,16 +4918,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Missed pickup",
-        "ETA": "2026-03-21",
-        "Tracking link": "https://example.com/records/1029",
+        "Exception type": "Customs hold",
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102",
         "Customer notified": "No"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4792,6 +5009,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4835,9 +5063,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Delay",
-        "ETA": "2026-03-22",
-        "Tracking link": "https://example.com/records/1006"
+        "Exception type": "Address issue",
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -4927,16 +5155,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Address issue",
-        "ETA": "2026-03-19",
-        "Tracking link": "https://example.com/records/1027",
+        "Exception type": "Delay",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544",
         "Customer notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5022,6 +5250,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5051,9 +5290,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Damage",
-        "ETA": "2026-03-23",
-        "Tracking link": "https://example.com/records/1031"
+        "Exception type": "Temperature excursion",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -5189,15 +5428,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Damage",
-        "ETA": "2026-03-17",
-        "Tracking link": "https://example.com/records/1037",
-        "Customer notified": "Not needed"
+        "ETA": "2026-03-20",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102",
+        "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5279,6 +5518,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5335,9 +5585,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Damage",
-        "ETA": "2026-03-23",
-        "Tracking link": "https://example.com/records/1007"
+        "Exception type": "Delay",
+        "ETA": "2026-03-16",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -5427,16 +5677,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Temperature excursion",
-        "ETA": "2026-03-26",
-        "Tracking link": "https://example.com/records/1034",
+        "Exception type": "Delay",
+        "ETA": "2026-03-17",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390",
         "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5522,6 +5772,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5552,8 +5813,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Delay",
-        "ETA": "2026-03-16",
-        "Tracking link": "https://example.com/records/1036"
+        "ETA": "2026-03-21",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -5699,16 +5960,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Address issue",
-        "ETA": "2026-03-25",
-        "Tracking link": "https://example.com/records/1045",
+        "Exception type": "Delay",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102",
         "Customer notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5790,6 +6051,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5819,9 +6091,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Temperature excursion",
-        "ETA": "2026-03-26",
-        "Tracking link": "https://example.com/records/1010"
+        "Exception type": "Damage",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -5923,15 +6195,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Temperature excursion",
-        "ETA": "2026-03-20",
-        "Tracking link": "https://example.com/records/1040",
+        "ETA": "2026-03-22",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817",
         "Customer notified": "No"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6039,6 +6311,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6068,9 +6351,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Delay",
-        "ETA": "2026-03-22",
-        "Tracking link": "https://example.com/records/1042"
+        "Exception type": "Address issue",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -6205,9 +6488,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Missed pickup",
-        "ETA": "2026-03-27",
-        "Tracking link": "https://example.com/records/1011"
+        "Exception type": "Customs hold",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -6297,16 +6580,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Temperature excursion",
-        "ETA": "2026-03-26",
-        "Tracking link": "https://example.com/records/1046",
+        "Exception type": "Damage",
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390",
         "Customer notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
         "ETA": null,
         "Tracking link": null,
-        "Customer notified": null
+        "Customer notified": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6392,6 +6675,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6421,9 +6715,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Delay",
-        "ETA": "2026-03-16",
-        "Tracking link": "https://example.com/records/1048"
+        "Exception type": "Address issue",
+        "ETA": "2026-03-23",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -6558,9 +6852,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Damage",
-        "ETA": "2026-03-17",
-        "Tracking link": "https://example.com/records/1013"
+        "Exception type": "Temperature excursion",
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -6808,9 +7102,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Temperature excursion",
-        "ETA": "2026-03-20",
-        "Tracking link": "https://example.com/records/1016"
+        "Exception type": "Delay",
+        "ETA": "2026-03-22",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -7058,9 +7352,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Missed pickup",
-        "ETA": "2026-03-21",
-        "Tracking link": "https://example.com/records/1017"
+        "Exception type": "Damage",
+        "ETA": "2026-03-20",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -7343,8 +7637,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Delay",
-        "ETA": "2026-03-22",
-        "Tracking link": "https://example.com/records/1018"
+        "ETA": "2026-03-17",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -7593,8 +7887,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Address issue",
-        "ETA": "2026-03-25",
-        "Tracking link": "https://example.com/records/1021"
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -7832,8 +8126,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Missed pickup",
-        "ETA": "2026-03-27",
-        "Tracking link": "https://example.com/records/1023"
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -8081,9 +8375,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Delay",
-        "ETA": "2026-03-16",
-        "Tracking link": "https://example.com/records/1024"
+        "Exception type": "Address issue",
+        "ETA": "2026-03-21",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -8354,9 +8648,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Customs hold",
+        "Exception type": "Damage",
         "ETA": "2026-03-18",
-        "Tracking link": "https://example.com/records/1026"
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -8649,9 +8943,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Temperature excursion",
-        "ETA": "2026-03-20",
-        "Tracking link": "https://example.com/records/1028"
+        "Exception type": "Damage",
+        "ETA": "2026-03-23",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -8922,9 +9216,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Delay",
-        "ETA": "2026-03-22",
-        "Tracking link": "https://example.com/records/1030"
+        "Exception type": "Address issue",
+        "ETA": "2026-03-17",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -9195,9 +9489,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Customs hold",
-        "ETA": "2026-03-24",
-        "Tracking link": "https://example.com/records/1032"
+        "Exception type": "Missed pickup",
+        "ETA": "2026-03-22",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -9446,8 +9740,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Address issue",
-        "ETA": "2026-03-25",
-        "Tracking link": "https://example.com/records/1033"
+        "ETA": "2026-03-20",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -9706,9 +10000,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Missed pickup",
-        "ETA": "2026-03-27",
-        "Tracking link": "https://example.com/records/1035"
+        "Exception type": "Damage",
+        "ETA": "2026-03-16",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -9936,7 +10230,7 @@
       "custom_field_values": {
         "Exception type": "Customs hold",
         "ETA": "2026-03-18",
-        "Tracking link": "https://example.com/records/1038"
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25390"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -10208,8 +10502,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Address issue",
-        "ETA": "2026-03-19",
-        "Tracking link": "https://example.com/records/1039"
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -10447,8 +10741,8 @@
       "archived_at": null,
       "custom_field_values": {
         "Exception type": "Missed pickup",
-        "ETA": "2026-03-21",
-        "Tracking link": "https://example.com/records/1041"
+        "ETA": "2026-03-18",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -10696,9 +10990,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Damage",
-        "ETA": "2026-03-23",
-        "Tracking link": "https://example.com/records/1043"
+        "Exception type": "Delay",
+        "ETA": "2026-03-17",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -10980,9 +11274,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Customs hold",
-        "ETA": "2026-03-24",
-        "Tracking link": "https://example.com/records/1044"
+        "Exception type": "Damage",
+        "ETA": "2026-03-23",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-24817"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -11253,9 +11547,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Missed pickup",
-        "ETA": "2026-03-27",
-        "Tracking link": "https://example.com/records/1047"
+        "Exception type": "Customs hold",
+        "ETA": "2026-03-16",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25544"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,
@@ -11548,9 +11842,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Exception type": "Damage",
-        "ETA": "2026-03-17",
-        "Tracking link": "https://example.com/records/1049"
+        "Exception type": "Temperature excursion",
+        "ETA": "2026-03-19",
+        "Tracking link": "https://tracking.example.com/shipments/SHP-25102"
       },
       "custom_field_values_changed_at": {
         "Exception type": null,

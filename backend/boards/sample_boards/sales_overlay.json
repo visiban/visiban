@@ -1343,7 +1343,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1653,6 +1653,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -2275,7 +2286,7 @@
       "due_date": null,
       "weight": 2,
       "position": 0,
-      "created_at": "2026-01-31T00:00:00+00:00",
+      "created_at": "2026-01-26T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
@@ -2286,6 +2297,7 @@
         "Overlay engaged": "true",
         "Champion": "VP Retail Banking",
         "Primary competitor": "None identified",
+        "Next step": "Review branch adoption with the customer sponsor",
         "Services": "Sam Ortega",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5003"
       },
@@ -2297,6 +2309,7 @@
         "Overlay engaged": null,
         "Champion": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -2306,7 +2319,7 @@
         {
           "author": "demo2",
           "body": "Signed on unchanged terms for two more years.",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -2339,7 +2352,7 @@
           "from_swimlane": null,
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-01-31T00:00:00+00:00",
+          "moved_at": "2026-01-26T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2354,7 +2367,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-02-06T00:00:00+00:00",
+          "moved_at": "2026-02-01T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2369,7 +2382,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-02-12T00:00:00+00:00",
+          "moved_at": "2026-02-07T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2384,7 +2397,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-02-18T00:00:00+00:00",
+          "moved_at": "2026-02-13T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2399,7 +2412,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-02-24T00:00:00+00:00",
+          "moved_at": "2026-02-19T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2414,7 +2427,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-03-02T00:00:00+00:00",
+          "moved_at": "2026-02-25T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2429,7 +2442,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-03-08T00:00:00+00:00",
+          "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2444,7 +2457,7 @@
           "from_swimlane": "Harborview Bank",
           "to_swimlane": "Harborview Bank",
           "moved_by": "demo3",
-          "moved_at": "2026-03-14T00:00:00+00:00",
+          "moved_at": "2026-03-09T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -2460,7 +2473,7 @@
           "from_value": "Unassigned",
           "to_value": "demo2",
           "actor": "demo1",
-          "created_at": "2026-02-02T02:24:00+00:00",
+          "created_at": "2026-01-28T02:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2471,7 +2484,7 @@
           "from_value": "",
           "to_value": "+Renewal",
           "actor": "demo2",
-          "created_at": "2026-02-03T08:38:24+00:00",
+          "created_at": "2026-01-29T08:38:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2482,7 +2495,7 @@
           "from_value": "medium",
           "to_value": "low",
           "actor": "demo3",
-          "created_at": "2026-02-04T04:48:00+00:00",
+          "created_at": "2026-01-30T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2493,7 +2506,7 @@
           "from_value": "1",
           "to_value": "2",
           "actor": "demo2",
-          "created_at": "2026-02-05T00:57:36+00:00",
+          "created_at": "2026-01-31T00:57:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2504,7 +2517,7 @@
           "from_value": "",
           "to_value": "Usage review",
           "actor": "demo2",
-          "created_at": "2026-02-07T13:26:24+00:00",
+          "created_at": "2026-02-02T13:26:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2515,7 +2528,7 @@
           "from_value": "",
           "to_value": "Renewal paperwork",
           "actor": "demo2",
-          "created_at": "2026-02-09T05:45:36+00:00",
+          "created_at": "2026-02-04T05:45:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2526,7 +2539,7 @@
           "from_value": "",
           "to_value": "Signed",
           "actor": "demo2",
-          "created_at": "2026-02-10T22:04:48+00:00",
+          "created_at": "2026-02-05T22:04:48+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2537,7 +2550,7 @@
           "from_value": "",
           "to_value": "Usage review",
           "actor": "demo1",
-          "created_at": "2026-02-16T19:12:00+00:00",
+          "created_at": "2026-02-11T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2548,7 +2561,7 @@
           "from_value": "",
           "to_value": "Renewal paperwork",
           "actor": "demo2",
-          "created_at": "2026-02-23T19:12:00+00:00",
+          "created_at": "2026-02-18T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2559,7 +2572,7 @@
           "from_value": "",
           "to_value": "Signed",
           "actor": "demo3",
-          "created_at": "2026-03-02T19:12:00+00:00",
+          "created_at": "2026-02-25T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2570,7 +2583,7 @@
           "from_value": "",
           "to_value": "",
           "actor": "demo2",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2790,7 +2803,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3093,6 +3106,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
           "assigned_by": null,
           "column_name": null
         }
@@ -3417,6 +3441,7 @@
         "Overlay products": "[\"AI Services\"]",
         "Overlay engaged": "true",
         "Primary competitor": "Incumbent",
+        "Next step": "Check in before the incumbent's next renewal",
         "Services": "Dana Whitfield",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5027"
       },
@@ -3427,6 +3452,7 @@
         "Overlay products": null,
         "Overlay engaged": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -3547,7 +3573,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Champion",
+              "field_set_uid": null,
+              "field_set_name": "Coverage"
+            }
+          ]
         },
         {
           "from_column": "Commit",
@@ -3664,7 +3700,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {
         "Security review": {
@@ -3926,39 +3962,6 @@
           "column_name": null
         },
         {
-          "event_type": "dimension_owner_changed",
-          "from_value": "",
-          "to_value": "demo2",
-          "actor": "demo1",
-          "created_at": "2026-03-09T19:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Security review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "dimension_next_action_changed",
-          "from_value": "",
-          "to_value": "Send the completed security questionnaire",
-          "actor": "demo1",
-          "created_at": "2026-03-09T19:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Security review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "dimension_target_date_changed",
-          "from_value": "",
-          "to_value": "2026-03-13",
-          "actor": "demo1",
-          "created_at": "2026-03-09T19:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Security review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -3988,6 +3991,50 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In progress",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_owner_changed",
+          "from_value": "",
+          "to_value": "demo2",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_next_action_changed",
+          "from_value": "",
+          "to_value": "Send the completed security questionnaire",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_target_date_changed",
+          "from_value": "",
+          "to_value": "2026-03-13",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -4522,7 +4569,7 @@
       "due_date": null,
       "weight": 2,
       "position": 1,
-      "created_at": "2026-01-30T00:00:00+00:00",
+      "created_at": "2026-01-20T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
@@ -4533,6 +4580,7 @@
         "Overlay engaged": "true",
         "Champion": "Director of IT",
         "Primary competitor": "None identified",
+        "Next step": "Agree the cutover window with their network team",
         "Services": "Sam Ortega",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5013"
       },
@@ -4544,6 +4592,7 @@
         "Overlay engaged": null,
         "Champion": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -4558,7 +4607,7 @@
           "from_swimlane": null,
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo3",
-          "moved_at": "2026-01-30T00:00:00+00:00",
+          "moved_at": "2026-01-20T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4573,7 +4622,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-02-05T00:00:00+00:00",
+          "moved_at": "2026-01-26T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4588,7 +4637,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-02-11T00:00:00+00:00",
+          "moved_at": "2026-02-01T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4603,7 +4652,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-02-17T00:00:00+00:00",
+          "moved_at": "2026-02-07T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4618,7 +4667,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-02-23T00:00:00+00:00",
+          "moved_at": "2026-02-13T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4633,7 +4682,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-03-01T00:00:00+00:00",
+          "moved_at": "2026-02-19T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4648,7 +4697,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-03-07T00:00:00+00:00",
+          "moved_at": "2026-02-25T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4663,7 +4712,7 @@
           "from_swimlane": "Copperline Telecom",
           "to_swimlane": "Copperline Telecom",
           "moved_by": "demo2",
-          "moved_at": "2026-03-13T00:00:00+00:00",
+          "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -4679,7 +4728,7 @@
           "from_value": "Unassigned",
           "to_value": "demo2",
           "actor": "demo1",
-          "created_at": "2026-02-01T02:24:00+00:00",
+          "created_at": "2026-01-22T02:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4690,7 +4739,7 @@
           "from_value": "",
           "to_value": "+Renewal",
           "actor": "demo2",
-          "created_at": "2026-02-02T08:38:24+00:00",
+          "created_at": "2026-01-23T08:38:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4701,7 +4750,7 @@
           "from_value": "medium",
           "to_value": "low",
           "actor": "demo3",
-          "created_at": "2026-02-03T04:48:00+00:00",
+          "created_at": "2026-01-24T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4712,7 +4761,7 @@
           "from_value": "1",
           "to_value": "2",
           "actor": "demo2",
-          "created_at": "2026-02-04T00:57:36+00:00",
+          "created_at": "2026-01-25T00:57:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -5263,7 +5312,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {
         "Legal review": {
@@ -5543,39 +5592,6 @@
           "column_name": null
         },
         {
-          "event_type": "dimension_owner_changed",
-          "from_value": "",
-          "to_value": "demo1",
-          "actor": "demo2",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Legal review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "dimension_next_action_changed",
-          "from_value": "",
-          "to_value": "Follow up with customer counsel on the redlines",
-          "actor": "demo2",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Legal review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "dimension_target_date_changed",
-          "from_value": "",
-          "to_value": "2026-03-20",
-          "actor": "demo2",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Legal review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -5594,6 +5610,50 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Redlines out",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_owner_changed",
+          "from_value": "",
+          "to_value": "demo1",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_next_action_changed",
+          "from_value": "",
+          "to_value": "Follow up with customer counsel on the redlines",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_target_date_changed",
+          "from_value": "",
+          "to_value": "2026-03-20",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
           "assigned_by": null,
           "column_name": null
         }
@@ -5646,6 +5706,7 @@
         "Overlay products": "[\"Data Platform\"]",
         "Overlay engaged": "false",
         "Primary competitor": "Regional reseller",
+        "Next step": "Ask for a debrief on the reseller bundle",
         "Services": "Ines Moreau",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5040"
       },
@@ -5656,6 +5717,7 @@
         "Overlay products": null,
         "Overlay engaged": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -5776,7 +5838,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Champion",
+              "field_set_uid": null,
+              "field_set_name": "Coverage"
+            }
+          ]
         },
         {
           "from_column": "Commit",
@@ -6049,7 +6121,7 @@
       "due_date": null,
       "weight": 2,
       "position": 2,
-      "created_at": "2026-02-21T00:00:00+00:00",
+      "created_at": "2026-02-08T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
@@ -6060,6 +6132,7 @@
         "Overlay engaged": "true",
         "Champion": "Paratransit director",
         "Primary competitor": "None identified",
+        "Next step": "Close out acceptance testing with the paratransit team",
         "Services": "Sam Ortega",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5018"
       },
@@ -6071,6 +6144,7 @@
         "Overlay engaged": null,
         "Champion": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -6085,7 +6159,7 @@
           "from_swimlane": null,
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo3",
-          "moved_at": "2026-02-21T00:00:00+00:00",
+          "moved_at": "2026-02-08T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6100,7 +6174,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-02-24T00:00:00+00:00",
+          "moved_at": "2026-02-11T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6115,7 +6189,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-02-27T00:00:00+00:00",
+          "moved_at": "2026-02-14T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6130,7 +6204,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-03-02T00:00:00+00:00",
+          "moved_at": "2026-02-17T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6145,7 +6219,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-03-05T00:00:00+00:00",
+          "moved_at": "2026-02-20T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6160,7 +6234,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-03-08T00:00:00+00:00",
+          "moved_at": "2026-02-23T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6175,7 +6249,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-03-11T00:00:00+00:00",
+          "moved_at": "2026-02-26T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6190,7 +6264,7 @@
           "from_swimlane": "Orion State Transit Authority",
           "to_swimlane": "Orion State Transit Authority",
           "moved_by": "demo1",
-          "moved_at": "2026-03-14T00:00:00+00:00",
+          "moved_at": "2026-03-01T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -6206,7 +6280,7 @@
           "from_value": "Unassigned",
           "to_value": "demo2",
           "actor": "demo3",
-          "created_at": "2026-02-22T01:12:00+00:00",
+          "created_at": "2026-02-09T01:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6217,7 +6291,7 @@
           "from_value": "",
           "to_value": "+Expansion",
           "actor": "demo1",
-          "created_at": "2026-02-22T16:19:12+00:00",
+          "created_at": "2026-02-09T16:19:12+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6228,7 +6302,7 @@
           "from_value": "medium",
           "to_value": "low",
           "actor": "demo2",
-          "created_at": "2026-02-23T02:24:00+00:00",
+          "created_at": "2026-02-10T02:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6239,7 +6313,7 @@
           "from_value": "1",
           "to_value": "2",
           "actor": "demo1",
-          "created_at": "2026-02-23T12:28:48+00:00",
+          "created_at": "2026-02-10T12:28:48+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6299,7 +6373,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6518,6 +6592,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -7162,7 +7247,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7409,6 +7494,17 @@
           "item_text": "Customer wants pricing this week.",
           "assigned_by": null,
           "column_name": "Commercial"
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Signed off",
+          "actor": "demo2",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -7563,7 +7659,7 @@
       "due_date": null,
       "weight": 3,
       "position": 3,
-      "created_at": "2026-02-13T00:00:00+00:00",
+      "created_at": "2026-01-27T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
@@ -7574,6 +7670,7 @@
         "Overlay engaged": "true",
         "Champion": "VP Population Health",
         "Primary competitor": "None identified",
+        "Next step": "Schedule the clinician training sessions",
         "Services": "Dana Whitfield",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5023"
       },
@@ -7585,6 +7682,7 @@
         "Overlay engaged": null,
         "Champion": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -7599,7 +7697,7 @@
           "from_swimlane": null,
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-02-13T00:00:00+00:00",
+          "moved_at": "2026-01-27T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7614,7 +7712,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-02-17T00:00:00+00:00",
+          "moved_at": "2026-01-31T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7629,7 +7727,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-02-21T00:00:00+00:00",
+          "moved_at": "2026-02-04T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7644,7 +7742,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-02-25T00:00:00+00:00",
+          "moved_at": "2026-02-08T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7659,7 +7757,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-03-01T00:00:00+00:00",
+          "moved_at": "2026-02-12T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7674,7 +7772,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-03-05T00:00:00+00:00",
+          "moved_at": "2026-02-16T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7689,7 +7787,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-03-09T00:00:00+00:00",
+          "moved_at": "2026-02-20T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7704,7 +7802,7 @@
           "from_swimlane": "Evergreen Health System",
           "to_swimlane": "Evergreen Health System",
           "moved_by": "demo3",
-          "moved_at": "2026-03-13T00:00:00+00:00",
+          "moved_at": "2026-02-24T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -7720,7 +7818,7 @@
           "from_value": "Unassigned",
           "to_value": "demo3",
           "actor": "demo3",
-          "created_at": "2026-02-14T09:36:00+00:00",
+          "created_at": "2026-01-28T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -7731,7 +7829,7 @@
           "from_value": "",
           "to_value": "+Expansion",
           "actor": "demo1",
-          "created_at": "2026-02-15T05:45:36+00:00",
+          "created_at": "2026-01-29T05:45:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -7742,7 +7840,7 @@
           "from_value": "1",
           "to_value": "3",
           "actor": "demo1",
-          "created_at": "2026-02-16T08:38:24+00:00",
+          "created_at": "2026-01-30T08:38:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -8059,7 +8157,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8258,6 +8356,17 @@
           "created_at": "2026-02-26T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -8849,7 +8958,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9096,6 +9205,17 @@
           "item_text": "Exec sponsor asked for it by Friday.",
           "assigned_by": null,
           "column_name": "Commercial"
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -9270,7 +9390,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9543,6 +9663,17 @@
           "item_text": "Pilot window closes at month end.",
           "assigned_by": null,
           "column_name": "Validate"
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In progress",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10013,7 +10144,7 @@
       "due_date": null,
       "weight": 1,
       "position": 4,
-      "created_at": "2026-02-14T00:00:00+00:00",
+      "created_at": "2026-01-31T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
@@ -10023,6 +10154,7 @@
         "Overlay engaged": "false",
         "Champion": "Head of Research IT",
         "Primary competitor": "None identified",
+        "Next step": "Get the data-sharing terms confirmed",
         "Services": "Ines Moreau",
         "CRM opportunity": "https://crm.example.com/opportunities/OPP-5035"
       },
@@ -10033,6 +10165,7 @@
         "Overlay engaged": null,
         "Champion": null,
         "Primary competitor": null,
+        "Next step": null,
         "Services": null,
         "CRM opportunity": null
       },
@@ -10047,7 +10180,7 @@
           "from_swimlane": null,
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-02-14T00:00:00+00:00",
+          "moved_at": "2026-01-31T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10062,7 +10195,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-02-18T00:00:00+00:00",
+          "moved_at": "2026-02-04T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10077,7 +10210,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-02-22T00:00:00+00:00",
+          "moved_at": "2026-02-08T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10092,7 +10225,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-02-26T00:00:00+00:00",
+          "moved_at": "2026-02-12T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10107,7 +10240,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-03-02T00:00:00+00:00",
+          "moved_at": "2026-02-16T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10122,7 +10255,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-03-06T00:00:00+00:00",
+          "moved_at": "2026-02-20T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10137,7 +10270,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-03-10T00:00:00+00:00",
+          "moved_at": "2026-02-24T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10152,7 +10285,7 @@
           "from_swimlane": "Halcyon Pharma",
           "to_swimlane": "Halcyon Pharma",
           "moved_by": "demo3",
-          "moved_at": "2026-03-14T00:00:00+00:00",
+          "moved_at": "2026-02-28T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -10168,7 +10301,7 @@
           "from_value": "Unassigned",
           "to_value": "demo2",
           "actor": "demo1",
-          "created_at": "2026-02-15T09:36:00+00:00",
+          "created_at": "2026-02-01T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -10179,7 +10312,7 @@
           "from_value": "",
           "to_value": "+Renewal",
           "actor": "demo2",
-          "created_at": "2026-02-16T05:45:36+00:00",
+          "created_at": "2026-02-02T05:45:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -10190,7 +10323,7 @@
           "from_value": "medium",
           "to_value": "low",
           "actor": "demo3",
-          "created_at": "2026-02-16T19:12:00+00:00",
+          "created_at": "2026-02-02T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -10647,7 +10780,7 @@
         "Primary competitor": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10828,6 +10961,17 @@
           "item_text": "Customer committed to the next step on the call; the CRM update is pending.",
           "assigned_by": null,
           "column_name": "Commercial"
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Redlines out",
+          "actor": "demo3",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10896,7 +11040,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11162,6 +11306,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -12498,7 +12653,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12668,6 +12823,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Signed off",
+          "actor": "demo3",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -12749,7 +12915,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12968,6 +13134,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -14040,7 +14217,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Legal review": null
+        "Legal review": "2026-03-03T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14219,6 +14396,17 @@
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Legal review",
           "assigned_by": null,
           "column_name": null
         }
@@ -14659,7 +14847,7 @@
         "Primary competitor": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14795,6 +14983,17 @@
           "created_at": "2026-02-24T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In progress",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -16397,7 +16596,7 @@
         "Primary competitor": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -16533,6 +16732,17 @@
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }
@@ -17766,7 +17976,7 @@
         "Next step": null,
         "Services": null,
         "CRM opportunity": null,
-        "Security review": null
+        "Security review": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17902,6 +18112,17 @@
           "created_at": "2026-02-28T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not required",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Security review",
           "assigned_by": null,
           "column_name": null
         }

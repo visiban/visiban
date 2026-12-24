@@ -1624,7 +1624,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -1860,6 +1860,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1905,7 +1916,7 @@
         "Customer requests": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-02T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -2020,7 +2031,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -2148,6 +2169,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-02T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2193,7 +2225,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -2354,6 +2386,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2398,7 +2441,7 @@
         "Customer requests": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-26T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -2524,7 +2567,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -2691,6 +2744,17 @@
           "created_at": "2026-02-21T01:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-02-26T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -3310,7 +3374,7 @@
         "Platforms": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-01T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -3440,6 +3504,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-01T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3500,7 +3575,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3727,6 +3802,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -3783,7 +3869,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -4032,6 +4118,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -4095,7 +4192,7 @@
         "Platforms": null,
         "Customer requests": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-27T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4192,7 +4289,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -4282,6 +4389,17 @@
           "created_at": "2026-02-06T07:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-02-27T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -4915,7 +5033,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -5076,6 +5194,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5118,7 +5247,7 @@
         "Customer requests": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-05T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -5232,7 +5361,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -5307,6 +5446,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-05T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -5373,7 +5523,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -5534,6 +5684,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5580,7 +5741,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-23T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -5838,6 +5999,17 @@
           "created_at": "2026-02-07T14:12:28.800000+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-02-23T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -6490,7 +6662,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -6732,41 +6904,25 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Build",
-          "sub_column": "Internal testing",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-02-28T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "In Build",
-          "sub_column": "Beta ready",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-02-28T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },
@@ -6806,7 +6962,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -6963,6 +7119,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -7017,7 +7184,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7228,6 +7395,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -7292,7 +7470,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -7572,6 +7750,17 @@
           "created_at": "2026-02-11T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-02-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -8393,7 +8582,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -8587,6 +8776,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -8632,7 +8832,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8785,6 +8985,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -8838,7 +9049,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -9007,6 +9218,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -9071,7 +9293,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -9254,6 +9476,17 @@
           "created_at": "2026-01-17T07:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-02-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -9986,7 +10219,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -10167,6 +10400,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10224,7 +10468,7 @@
         "Platforms": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-01T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -10348,7 +10592,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -10478,6 +10732,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-01T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -10531,7 +10796,7 @@
         "Customer requests": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -10615,7 +10880,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -10670,6 +10945,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10715,7 +11001,7 @@
         "Customer requests": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-26T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -10808,7 +11094,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -10887,6 +11183,17 @@
           "created_at": "2026-02-04T00:57:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-02-26T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -11622,7 +11929,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -11849,6 +12156,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -11903,7 +12221,7 @@
         "Platforms": null,
         "Customer requests": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -12035,7 +12353,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -12154,6 +12482,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -12220,7 +12559,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-28T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12425,6 +12764,17 @@
           "created_at": "2026-02-14T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-02-28T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -13408,7 +13758,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -13563,6 +13913,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -13634,7 +13995,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -13765,6 +14126,17 @@
           "created_at": "2026-02-28T06:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -14704,7 +15076,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14859,6 +15231,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -14906,7 +15289,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-20T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -15096,6 +15479,17 @@
           "created_at": "2026-02-08T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-02-20T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -16187,7 +16581,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-08T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -16404,6 +16798,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-08T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -16465,7 +16870,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-09T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -16598,6 +17003,17 @@
           "created_at": "2026-02-26T06:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-09T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -17536,7 +17952,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17663,6 +18079,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -17736,7 +18163,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17887,6 +18314,17 @@
           "created_at": "2026-02-16T18:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -18852,7 +19290,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -18999,6 +19437,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -19041,7 +19490,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -19163,6 +19612,17 @@
           "created_at": "2026-02-14T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -20076,7 +20536,7 @@
         "Platforms": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -20160,7 +20620,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "PRD",
+              "field_set_uid": null,
+              "field_set_name": "Delivery"
+            }
+          ]
         },
         {
           "from_column": "In Build",
@@ -20220,6 +20690,17 @@
           "created_at": "2026-02-12T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -21058,7 +21539,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -21265,6 +21746,17 @@
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -22012,7 +22504,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -22134,6 +22626,17 @@
           "created_at": "2026-02-09T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -22970,7 +23473,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -23123,6 +23626,17 @@
           "created_at": "2026-02-15T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -23814,7 +24328,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-02-17T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -23958,6 +24472,17 @@
           "created_at": "2026-01-30T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": "RICE score",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-02-17T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }
@@ -24812,7 +25337,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -24984,6 +25509,17 @@
           "created_at": "2026-02-15T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo2",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -25741,7 +26277,7 @@
         "Customer requests": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -25902,6 +26438,17 @@
           "created_at": "2026-02-15T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo1",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         },
@@ -28146,7 +28693,7 @@
         "Customer requests": null,
         "Beta start": null,
         "Enterprise only": null,
-        "Design review": null
+        "Design review": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {
         "Design review": {
@@ -28242,39 +28789,6 @@
           "column_name": null
         },
         {
-          "event_type": "dimension_owner_changed",
-          "from_value": "",
-          "to_value": "demo1",
-          "actor": "demo1",
-          "created_at": "2026-03-12T06:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Design review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "dimension_next_action_changed",
-          "from_value": "",
-          "to_value": "Walk through the revised mockups with the design lead",
-          "actor": "demo1",
-          "created_at": "2026-03-12T06:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Design review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "dimension_target_date_changed",
-          "from_value": "",
-          "to_value": "2026-03-25",
-          "actor": "demo1",
-          "created_at": "2026-03-12T06:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": "Design review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -28293,6 +28807,50 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "In review",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_owner_changed",
+          "from_value": "",
+          "to_value": "demo1",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_next_action_changed",
+          "from_value": "",
+          "to_value": "Walk through the revised mockups with the design lead",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "dimension_target_date_changed",
+          "from_value": "",
+          "to_value": "2026-03-25",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Design review",
           "assigned_by": null,
           "column_name": null
         }

@@ -26,7 +26,7 @@
   "swimlane_rollup_field": null,
   "default_preset": null,
   "health_status": "at_risk",
-  "health_status_note": "Two properties have repairs waiting on parts.",
+  "health_status_note": "Two properties have repairs waiting on parts, and In Progress is two over its limit.",
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
@@ -70,8 +70,15 @@
       "tracks": [
         "Tenant notified"
       ],
-      "entry_enforcement": null,
-      "entry_requirements": [],
+      "entry_enforcement": "warn",
+      "entry_requirements": [
+        {
+          "field": "Vendor",
+          "field_set": null,
+          "operator": "filled",
+          "operand": null
+        }
+      ],
       "staleness_threshold_days": null,
       "never_stale": false,
       "last_sub_column_is_work": false
@@ -640,8 +647,22 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "In Progress",
+          "sub_column": "Awaiting parts",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -672,7 +693,7 @@
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -867,6 +888,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -1054,7 +1086,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Vendor",
+              "field_set_uid": null,
+              "field_set_name": "Work order"
+            }
+          ]
         },
         {
           "from_column": "Scheduled",
@@ -1416,22 +1458,8 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 1,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Progress",
-          "sub_column": "Awaiting parts",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-03-10T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },
@@ -1534,13 +1562,13 @@
         "Unit": "3D",
         "Vendor": "Voltline Electric",
         "Cost estimate": "275",
-        "Tenant notified": "No"
+        "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1653,6 +1681,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1722,7 +1761,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Vendor",
+              "field_set_uid": null,
+              "field_set_name": "Work order"
+            }
+          ]
         },
         {
           "from_column": "Scheduled",
@@ -2032,7 +2081,7 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
+      "gates_passed": 1,
       "gate_transitions": [
         {
           "kind": "pass",
@@ -2040,19 +2089,6 @@
           "to_index": 1,
           "column": "In Progress",
           "sub_column": "Awaiting parts",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo2",
-          "created_at": "2026-03-05T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "In Progress",
-          "sub_column": "Final walkthrough",
           "reason": "",
           "cause": "move",
           "actor": "demo2",
@@ -2091,7 +2127,7 @@
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2234,6 +2270,17 @@
           "created_at": "2026-03-13T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -2391,7 +2438,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Vendor",
+              "field_set_uid": null,
+              "field_set_name": "Work order"
+            }
+          ]
         },
         {
           "from_column": "Scheduled",
@@ -2670,7 +2727,7 @@
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2761,6 +2818,17 @@
           "created_at": "2026-03-06T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -2893,9 +2961,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 3",
-        "Vendor": "Vendor 3",
-        "Cost estimate": "240"
+        "Unit": "3C",
+        "Vendor": "Voltline Electric",
+        "Cost estimate": "150"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -3107,16 +3175,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 2B",
-        "Vendor": "unit 2B",
-        "Cost estimate": "170",
+        "Unit": "2B",
+        "Cost estimate": "195",
         "Tenant notified": "No"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3151,7 +3217,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Vendor",
+              "field_set_uid": null,
+              "field_set_name": "Work order"
+            }
+          ]
         }
       ],
       "activities": [
@@ -3209,6 +3285,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3238,9 +3325,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 6B",
-        "Vendor": "unit 6B",
-        "Cost estimate": "450"
+        "Unit": "6B",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "155"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -3359,22 +3446,8 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 1,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Progress",
-          "sub_column": "Awaiting parts",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },
@@ -3396,9 +3469,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 9",
-        "Vendor": "Vendor 9",
-        "Cost estimate": "660"
+        "Unit": "Laundry room",
+        "Vendor": "Summit Heating and Air",
+        "Cost estimate": "95"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -3544,14 +3617,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 1",
-        "Vendor": "Vendor 1",
-        "Cost estimate": "100"
+        "Unit": "1A"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3636,16 +3705,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 7",
-        "Vendor": "Vendor 7",
-        "Cost estimate": "520",
-        "Tenant notified": "Not needed"
+        "Unit": "7C",
+        "Vendor": "Floorcraft Interiors",
+        "Cost estimate": "290",
+        "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3716,6 +3785,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3745,9 +3825,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 15",
-        "Vendor": "Vendor 15",
-        "Cost estimate": "180"
+        "Unit": "7C",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "170"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -3860,9 +3940,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 17",
-        "Vendor": "Vendor 17",
-        "Cost estimate": "320"
+        "Unit": "Laundry room",
+        "Vendor": "Keystone Locksmiths",
+        "Cost estimate": "150"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -4020,13 +4100,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 4D",
-        "Vendor": "unit 4D",
-        "Cost estimate": "310"
+        "Unit": "4D",
+        "Cost estimate": "365"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -4112,16 +4190,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 11",
-        "Vendor": "Vendor 11",
-        "Cost estimate": "800",
-        "Tenant notified": "Yes"
+        "Unit": "3C",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "210",
+        "Tenant notified": "No"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4203,6 +4281,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "No",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4232,9 +4321,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 4D",
-        "Vendor": "unit 4D",
-        "Cost estimate": "530"
+        "Unit": "4D",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "225"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -4358,9 +4447,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 4D",
-        "Vendor": "unit 4D",
-        "Cost estimate": "190"
+        "Unit": "4D",
+        "Vendor": "Voltline Electric",
+        "Cost estimate": "85"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -4457,8 +4546,35 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 2,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "In Progress",
+          "sub_column": "Awaiting parts",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        },
+        {
+          "kind": "pass",
+          "from_index": 1,
+          "to_index": 2,
+          "column": "In Progress",
+          "sub_column": "Final walkthrough",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -4480,14 +4596,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 5",
-        "Vendor": "Vendor 5",
-        "Cost estimate": "380"
+        "Unit": "5A"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4572,16 +4684,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 6B",
-        "Vendor": "unit 6B",
-        "Cost estimate": "110",
-        "Tenant notified": "No"
+        "Unit": "6B",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "425",
+        "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4663,6 +4775,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4692,9 +4815,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 25",
-        "Vendor": "Vendor 25",
-        "Cost estimate": "880"
+        "Unit": "Laundry room",
+        "Vendor": "Floorcraft Interiors",
+        "Cost estimate": "260"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -4818,9 +4941,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 39",
-        "Vendor": "Vendor 39",
-        "Cost estimate": "960"
+        "Unit": "7C",
+        "Vendor": "Voltline Electric",
+        "Cost estimate": "150"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -4917,7 +5040,7 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 1,
+      "gates_passed": 2,
       "gate_transitions": [
         {
           "kind": "pass",
@@ -4925,6 +5048,19 @@
           "to_index": 1,
           "column": "In Progress",
           "sub_column": "Awaiting parts",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        },
+        {
+          "kind": "pass",
+          "from_index": 1,
+          "to_index": 2,
+          "column": "In Progress",
+          "sub_column": "Final walkthrough",
           "reason": "",
           "cause": "move",
           "actor": "demo3",
@@ -4954,13 +5090,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "lobby",
-        "Vendor": "lobby",
-        "Cost estimate": "590"
+        "Unit": "Lobby",
+        "Cost estimate": "195"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -5046,16 +5180,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "parking garage",
-        "Vendor": "parking garage",
-        "Cost estimate": "390",
+        "Unit": "Parking garage",
+        "Vendor": "Summit Heating and Air",
+        "Cost estimate": "110",
         "Tenant notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5137,6 +5271,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5166,9 +5311,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 31",
-        "Vendor": "Vendor 31",
-        "Cost estimate": "400"
+        "Unit": "7C",
+        "Vendor": "Brightline Painting",
+        "Cost estimate": "350"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -5303,9 +5448,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "parking garage",
-        "Vendor": "parking garage",
-        "Cost estimate": "830"
+        "Unit": "Parking garage",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "425"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -5391,35 +5536,8 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
-      "gate_transitions": [
-        {
-          "kind": "pass",
-          "from_index": 0,
-          "to_index": 1,
-          "column": "In Progress",
-          "sub_column": "Awaiting parts",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo2",
-          "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "In Progress",
-          "sub_column": "Final walkthrough",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo2",
-          "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        }
-      ],
+      "gates_passed": 0,
+      "gate_transitions": [],
       "references": [],
       "attachments": []
     },
@@ -5441,13 +5559,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 2B",
-        "Vendor": "unit 2B",
-        "Cost estimate": "730"
+        "Unit": "2B",
+        "Cost estimate": "55"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -5533,16 +5649,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 6B",
-        "Vendor": "unit 6B",
-        "Cost estimate": "670",
+        "Unit": "6B",
+        "Vendor": "Brightline Painting",
+        "Cost estimate": "335",
         "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5613,6 +5729,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5642,9 +5769,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "courtyard",
-        "Vendor": "courtyard",
-        "Cost estimate": "750"
+        "Unit": "Courtyard",
+        "Vendor": "Summit Heating and Air",
+        "Cost estimate": "140"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -5768,13 +5895,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 4D",
-        "Vendor": "unit 4D",
-        "Cost estimate": "870"
+        "Unit": "4D",
+        "Cost estimate": "165"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -5860,16 +5985,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "parking garage",
-        "Vendor": "parking garage",
-        "Cost estimate": "950",
-        "Tenant notified": "No"
+        "Unit": "Parking garage",
+        "Vendor": "Keystone Locksmiths",
+        "Cost estimate": "165",
+        "Tenant notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5951,6 +6076,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5980,9 +6116,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 3",
-        "Vendor": "Vendor 3",
-        "Cost estimate": "340"
+        "Unit": "Roof",
+        "Vendor": "Floorcraft Interiors",
+        "Cost estimate": "290"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -6117,14 +6253,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 13",
-        "Vendor": "Vendor 13",
-        "Cost estimate": "940"
+        "Unit": "5A"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6231,16 +6363,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 6B",
-        "Vendor": "unit 6B",
-        "Cost estimate": "330",
-        "Tenant notified": "Not needed"
+        "Unit": "6B",
+        "Vendor": "Voltline Electric",
+        "Cost estimate": "135",
+        "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6322,6 +6454,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6351,9 +6494,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 7",
-        "Vendor": "Vendor 7",
-        "Cost estimate": "620"
+        "Unit": "7C",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "210"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -6488,13 +6631,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "lobby",
-        "Vendor": "lobby",
-        "Cost estimate": "250"
+        "Unit": "Lobby",
+        "Cost estimate": "305"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -6602,16 +6743,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "parking garage",
-        "Vendor": "parking garage",
-        "Cost estimate": "610",
-        "Tenant notified": "Yes"
+        "Unit": "Parking garage",
+        "Vendor": "Floorcraft Interiors",
+        "Cost estimate": "275",
+        "Tenant notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6704,6 +6845,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6733,9 +6885,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 13",
-        "Vendor": "Vendor 13",
-        "Cost estimate": "140"
+        "Unit": "1A",
+        "Vendor": "Keystone Locksmiths",
+        "Cost estimate": "150"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
@@ -6870,14 +7022,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 19",
-        "Vendor": "Vendor 19",
-        "Cost estimate": "460"
+        "Unit": "3C"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6973,16 +7121,14 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 6B",
-        "Vendor": "unit 6B",
-        "Cost estimate": "890",
-        "Tenant notified": "No"
+        "Unit": "6B",
+        "Cost estimate": "195",
+        "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7017,7 +7163,17 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": null
+          "entry_unmet": [
+            {
+              "requirement_uid": null,
+              "operator": "filled",
+              "operand": null,
+              "field_uid": null,
+              "field_name": "Vendor",
+              "field_set_uid": null,
+              "field_set_name": "Work order"
+            }
+          ]
         }
       ],
       "activities": [
@@ -7062,6 +7218,17 @@
           "created_at": "2026-03-11T11:31:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -7274,14 +7441,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 21",
-        "Vendor": "Vendor 21",
-        "Cost estimate": "600"
+        "Unit": "5A"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7377,16 +7540,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "parking garage",
-        "Vendor": "parking garage",
-        "Cost estimate": "270",
+        "Unit": "Parking garage",
+        "Vendor": "Clearflow Plumbing",
+        "Cost estimate": "155",
         "Tenant notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7466,6 +7629,17 @@
           "created_at": "2026-03-07T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -7678,14 +7852,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 23",
-        "Vendor": "Vendor 23",
-        "Cost estimate": "740"
+        "Unit": "7C"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7781,16 +7951,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 5",
-        "Vendor": "Vendor 5",
-        "Cost estimate": "480",
+        "Unit": "1A",
+        "Vendor": "Summit Heating and Air",
+        "Cost estimate": "95",
         "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7859,6 +8029,17 @@
           "created_at": "2026-03-10T07:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -8037,13 +8218,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "lobby",
-        "Vendor": "lobby",
-        "Cost estimate": "810"
+        "Unit": "Lobby",
+        "Cost estimate": "185"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -8140,16 +8319,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 9",
-        "Vendor": "Vendor 9",
-        "Cost estimate": "760",
-        "Tenant notified": "No"
+        "Unit": "Laundry room",
+        "Vendor": "Brightline Painting",
+        "Cost estimate": "320",
+        "Tenant notified": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8229,6 +8408,17 @@
           "created_at": "2026-03-11T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -8441,14 +8631,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 27",
-        "Vendor": "Vendor 27",
-        "Cost estimate": "120"
+        "Unit": "Roof"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8555,16 +8741,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 2B",
-        "Vendor": "unit 2B",
-        "Cost estimate": "210",
-        "Tenant notified": "Not needed"
+        "Unit": "2B",
+        "Vendor": "Summit Heating and Air",
+        "Cost estimate": "110",
+        "Tenant notified": "Yes"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
         "Vendor": null,
         "Cost estimate": null,
-        "Tenant notified": null
+        "Tenant notified": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8644,6 +8830,17 @@
           "created_at": "2026-03-10T11:31:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Tenant notified",
           "assigned_by": null,
           "column_name": null
         }
@@ -8822,14 +9019,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 29",
-        "Vendor": "Vendor 29",
-        "Cost estimate": "260"
+        "Unit": "5A"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9061,13 +9254,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "lobby",
-        "Vendor": "lobby",
-        "Cost estimate": "470"
+        "Unit": "Lobby",
+        "Cost estimate": "455"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -9311,14 +9502,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 33",
-        "Vendor": "Vendor 33",
-        "Cost estimate": "540"
+        "Unit": "Laundry room"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9595,14 +9782,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 35",
-        "Vendor": "Vendor 35",
-        "Cost estimate": "680"
+        "Unit": "Roof"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9834,14 +10017,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 37",
-        "Vendor": "Vendor 37",
-        "Cost estimate": "820"
+        "Unit": "5A"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10129,13 +10308,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "lobby",
-        "Vendor": "lobby",
-        "Cost estimate": "130"
+        "Unit": "Lobby",
+        "Cost estimate": "365"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -10368,14 +10545,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 1",
-        "Vendor": "Vendor 1",
-        "Cost estimate": "200"
+        "Unit": "Laundry room"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10629,13 +10802,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "courtyard",
-        "Vendor": "courtyard",
-        "Cost estimate": "410"
+        "Unit": "Courtyard",
+        "Cost estimate": "195"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -10879,13 +11050,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "unit 6B",
-        "Vendor": "unit 6B",
-        "Cost estimate": "550"
+        "Unit": "6B",
+        "Cost estimate": "55"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -11129,13 +11298,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "lobby",
-        "Vendor": "lobby",
-        "Cost estimate": "690"
+        "Unit": "Lobby",
+        "Cost estimate": "165"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -11390,14 +11557,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 11",
-        "Vendor": "Vendor 11",
-        "Cost estimate": "900"
+        "Unit": "Roof"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11685,13 +11848,11 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "courtyard",
-        "Vendor": "courtyard",
-        "Cost estimate": "970"
+        "Unit": "Courtyard",
+        "Cost estimate": "305"
       },
       "custom_field_values_changed_at": {
         "Unit": null,
-        "Vendor": null,
         "Cost estimate": null
       },
       "dimension_plans": {},
@@ -11958,14 +12119,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Unit": "Unit 15",
-        "Vendor": "Vendor 15",
-        "Cost estimate": "280"
+        "Unit": "7C"
       },
       "custom_field_values_changed_at": {
-        "Unit": null,
-        "Vendor": null,
-        "Cost estimate": null
+        "Unit": null
       },
       "dimension_plans": {},
       "external_ref": null,

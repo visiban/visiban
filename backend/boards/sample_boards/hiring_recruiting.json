@@ -1238,7 +1238,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1389,6 +1389,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1447,7 +1458,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-09T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1574,6 +1585,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-09T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -1626,7 +1648,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-09T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1870,6 +1892,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo2",
+          "created_at": "2026-02-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "checklist_item_checked",
           "from_value": "",
           "to_value": "Schedule panel interview",
@@ -1933,7 +1966,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-28T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2160,6 +2193,17 @@
           "created_at": "2026-02-28T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-02-28T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         },
@@ -2994,7 +3038,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3134,6 +3178,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -3188,7 +3243,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-01T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3445,6 +3500,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo2",
+          "created_at": "2026-03-01T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -3496,7 +3562,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-28T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3725,6 +3791,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-02-28T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -3788,7 +3865,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-28T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3930,6 +4007,17 @@
           "created_at": "2026-02-14T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-02-28T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         },
@@ -4665,7 +4753,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4851,6 +4939,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -4922,7 +5021,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5168,6 +5267,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -5211,7 +5321,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5368,6 +5478,17 @@
           "created_at": "2026-02-24T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         },
@@ -6318,7 +6439,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6530,6 +6651,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -6586,7 +6718,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-08T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6702,6 +6834,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-08T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -6756,7 +6899,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-21T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6964,6 +7107,17 @@
           "created_at": "2026-02-19T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-02-21T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -7602,7 +7756,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7764,6 +7918,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -7818,7 +7983,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-19T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7945,6 +8110,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo2",
+          "created_at": "2026-02-19T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -7996,7 +8172,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-17T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8136,6 +8312,17 @@
           "created_at": "2026-02-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-02-17T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -8982,7 +9169,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9185,6 +9372,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -9254,7 +9452,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-04T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9474,6 +9672,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-04T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -9538,7 +9747,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-25T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9803,6 +10012,17 @@
           "created_at": "2026-02-16T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo2",
+          "created_at": "2026-02-25T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         },
@@ -10578,7 +10798,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10809,6 +11029,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -10866,7 +11097,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11008,6 +11239,17 @@
           "created_at": "2026-02-26T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         },
@@ -11864,7 +12106,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12106,6 +12348,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -12162,7 +12415,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -12274,6 +12527,17 @@
           "created_at": "2026-02-26T22:04:48+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         },
@@ -13094,7 +13358,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -13342,6 +13606,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo2",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -13412,7 +13687,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-02T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -13526,6 +13801,17 @@
           "created_at": "2026-02-15T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-02T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -14274,7 +14560,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14425,6 +14711,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -14484,7 +14781,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-02-17T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14706,6 +15003,17 @@
           "created_at": "2026-02-15T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-02-17T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -15464,7 +15772,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -15594,6 +15902,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -16240,7 +16559,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-02T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -16461,6 +16780,17 @@
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-02T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -17147,7 +17477,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -17266,6 +17596,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -18087,7 +18428,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -18282,6 +18623,17 @@
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -19027,7 +19379,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -19137,6 +19489,17 @@
           "created_at": "2026-02-25T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -20090,7 +20453,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -20336,6 +20699,17 @@
           "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -21271,7 +21645,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -21359,6 +21733,17 @@
           "created_at": "2026-02-25T16:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -22147,7 +22532,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -22296,6 +22681,17 @@
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -22846,7 +23242,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -23006,6 +23402,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -23574,7 +23981,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -23673,6 +24080,17 @@
           "created_at": "2026-03-02T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -24096,7 +24514,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -24245,6 +24663,17 @@
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -24694,7 +25123,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -24867,6 +25296,17 @@
           "created_at": "2026-02-25T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -25166,7 +25606,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -25367,6 +25807,17 @@
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -25619,7 +26070,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-09T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -25878,6 +26329,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -26127,7 +26589,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-09T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -26322,6 +26784,17 @@
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo2",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -26575,7 +27048,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-09T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -26685,6 +27158,17 @@
           "created_at": "2026-02-20T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -26938,7 +27422,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-03T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -27076,6 +27560,17 @@
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -27329,7 +27824,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -27513,6 +28008,17 @@
           "created_at": "2026-03-05T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -27778,7 +28284,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-01T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -27973,6 +28479,17 @@
           "created_at": "2026-02-12T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-01T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -28225,7 +28742,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -28454,6 +28971,17 @@
           "created_at": "2026-03-11T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo1",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -28702,7 +29230,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-04T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -28821,6 +29349,17 @@
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo1",
+          "created_at": "2026-03-04T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -29072,7 +29611,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -29287,6 +29826,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -29524,7 +30074,7 @@
         "Interview loop": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -29758,6 +30308,17 @@
           "created_at": "2026-03-11T23:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -30008,7 +30569,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-07T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -30107,6 +30668,17 @@
           "created_at": "2026-02-17T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-07T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -30343,7 +30915,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -30544,6 +31116,17 @@
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -30796,7 +31379,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-08T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -30906,6 +31489,17 @@
           "created_at": "2026-02-13T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -31144,7 +31738,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -31285,6 +31879,17 @@
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }
@@ -31537,7 +32142,7 @@
         "Available from": null,
         "Visa sponsorship": null,
         "Candidate profile": null,
-        "Scorecards": null
+        "Scorecards": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -31645,6 +32250,17 @@
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "All in",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scorecards",
           "assigned_by": null,
           "column_name": null
         }

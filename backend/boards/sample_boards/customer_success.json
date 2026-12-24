@@ -1401,7 +1401,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1623,6 +1623,17 @@
           "created_at": "2026-03-08T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -2555,7 +2566,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2689,6 +2700,17 @@
           "created_at": "2026-03-05T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -3721,7 +3743,7 @@
         "Products adopted": null,
         "Risk driver": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3857,6 +3879,17 @@
           "created_at": "2026-02-28T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -4900,7 +4933,7 @@
         "Next QBR": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5099,6 +5132,17 @@
           "created_at": "2026-02-27T16:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -6000,7 +6044,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-08T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6125,6 +6169,17 @@
           "created_at": "2026-02-19T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo3",
+          "created_at": "2026-03-08T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -7098,7 +7153,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7312,6 +7367,17 @@
           "created_at": "2026-02-27T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -8274,7 +8340,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8465,6 +8531,17 @@
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -9485,7 +9562,7 @@
         "Products adopted": null,
         "Risk driver": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9621,6 +9698,17 @@
           "created_at": "2026-02-16T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -10598,7 +10686,7 @@
         "Next QBR": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10836,6 +10924,17 @@
           "created_at": "2026-02-21T07:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-05T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -11781,7 +11880,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -11980,6 +12079,17 @@
           "created_at": "2026-02-21T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo3",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -12969,7 +13079,7 @@
         "Products adopted": null,
         "Risk driver": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -13168,6 +13278,17 @@
           "created_at": "2026-02-27T16:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -14303,7 +14424,7 @@
         "Next QBR": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-02T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -14448,6 +14569,17 @@
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo2",
+          "created_at": "2026-03-02T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -15397,7 +15529,7 @@
         "Next QBR": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -15691,6 +15823,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Complete",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -16663,7 +16806,7 @@
         "ARR at stake": null,
         "Products adopted": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -16879,6 +17022,17 @@
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }
@@ -17858,7 +18012,7 @@
         "Products adopted": null,
         "Risk driver": null,
         "Exec sponsor engaged": null,
-        "Executive review": null
+        "Executive review": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -18124,6 +18278,17 @@
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Requested",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Executive review",
           "assigned_by": null,
           "column_name": null
         }

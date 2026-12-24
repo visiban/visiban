@@ -416,9 +416,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-16",
+        "Go-live date": "2026-03-29",
         "Customer sponsor": "VP Operations",
-        "Environment": "Sandbox"
+        "Environment": "Staging"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -546,8 +546,22 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 0,
-      "gate_transitions": [],
+      "gates_passed": 1,
+      "gate_transitions": [
+        {
+          "kind": "pass",
+          "from_index": 0,
+          "to_index": 1,
+          "column": "Build",
+          "sub_column": "Integrate",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        }
+      ],
       "references": [],
       "attachments": []
     },
@@ -569,9 +583,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-17",
-        "Customer sponsor": "Director of Data",
-        "Environment": "Staging"
+        "Go-live date": "2026-03-30",
+        "Customer sponsor": "VP Operations",
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -687,16 +701,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-18",
-        "Customer sponsor": "Head of IT",
-        "Environment": "Production",
-        "Customer sign-off": "Not needed"
+        "Go-live date": "2026-03-25",
+        "Customer sponsor": "Director of Data",
+        "Environment": "Staging",
+        "Customer sign-off": "Pending"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
-        "Customer sign-off": null
+        "Customer sign-off": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -839,6 +853,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -868,9 +893,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-20",
-        "Customer sponsor": "VP Operations",
-        "Environment": "Staging"
+        "Go-live date": "2026-03-14",
+        "Customer sponsor": "Head of IT",
+        "Environment": "Production"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -1020,9 +1045,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-27",
-        "Customer sponsor": "Finance Director",
-        "Environment": "Production"
+        "Go-live date": "2026-04-15",
+        "Customer sponsor": "VP Operations",
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -1134,8 +1159,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer sponsor": "Finance Director",
-        "Environment": "Sandbox"
+        "Customer sponsor": "Director of Data",
+        "Environment": "Staging"
       },
       "custom_field_values_changed_at": {
         "Customer sponsor": null,
@@ -1327,7 +1352,7 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 1,
+      "gates_passed": 2,
       "gate_transitions": [
         {
           "kind": "pass",
@@ -1335,6 +1360,19 @@
           "to_index": 1,
           "column": "Build",
           "sub_column": "Integrate",
+          "reason": "",
+          "cause": "move",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "movement_index": null
+        },
+        {
+          "kind": "pass",
+          "from_index": 1,
+          "to_index": 2,
+          "column": "Build",
+          "sub_column": "Verify",
           "reason": "",
           "cause": "move",
           "actor": "demo3",
@@ -1364,16 +1402,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-21",
-        "Customer sponsor": "Director of Data",
-        "Environment": "Production",
+        "Go-live date": "2026-03-23",
+        "Customer sponsor": "Head of IT",
+        "Environment": "Staging",
         "Customer sign-off": "Pending"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
-        "Customer sign-off": null
+        "Customer sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1474,6 +1512,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1517,9 +1566,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-23",
+        "Go-live date": "2026-03-15",
         "Customer sponsor": "Finance Director",
-        "Environment": "Staging"
+        "Environment": "Production"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -1669,9 +1718,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-24",
-        "Customer sponsor": "VP Operations",
-        "Environment": "Production"
+        "Go-live date": "2026-04-01",
+        "Customer sponsor": "Finance Director",
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -1787,8 +1836,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-16",
-        "Customer sponsor": "VP Operations",
+        "Go-live date": "2026-04-11",
+        "Customer sponsor": "Director of Data",
         "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
@@ -1890,9 +1939,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-22",
-        "Customer sponsor": "Head of IT",
-        "Environment": "Sandbox"
+        "Go-live date": "2026-03-31",
+        "Customer sponsor": "Finance Director",
+        "Environment": "Staging"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -2077,7 +2126,7 @@
       "blocked_reason": "",
       "blocked_until": null,
       "blocks": [],
-      "gates_passed": 2,
+      "gates_passed": 1,
       "gate_transitions": [
         {
           "kind": "pass",
@@ -2085,19 +2134,6 @@
           "to_index": 1,
           "column": "Build",
           "sub_column": "Integrate",
-          "reason": "",
-          "cause": "move",
-          "actor": "demo1",
-          "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null,
-          "movement_index": null
-        },
-        {
-          "kind": "pass",
-          "from_index": 1,
-          "to_index": 2,
-          "column": "Build",
-          "sub_column": "Verify",
           "reason": "",
           "cause": "move",
           "actor": "demo1",
@@ -2127,9 +2163,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-25",
+        "Go-live date": "2026-03-13",
         "Customer sponsor": "Director of Data",
-        "Environment": "Sandbox"
+        "Environment": "Production"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -2290,9 +2326,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-17",
-        "Customer sponsor": "Director of Data",
-        "Environment": "Staging"
+        "Go-live date": "2026-04-08",
+        "Customer sponsor": "Finance Director",
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -2382,8 +2418,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-19",
-        "Customer sponsor": "Finance Director",
+        "Go-live date": "2026-03-27",
+        "Customer sponsor": "Director of Data",
         "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
@@ -2489,16 +2525,16 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-24",
+        "Go-live date": "2026-04-01",
         "Customer sponsor": "VP Operations",
-        "Environment": "Production",
+        "Environment": "Staging",
         "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
-        "Customer sign-off": null
+        "Customer sign-off": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2619,6 +2655,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Signed",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2675,8 +2722,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-26",
-        "Customer sponsor": "Head of IT",
+        "Go-live date": "2026-03-27",
+        "Customer sponsor": "Director of Data",
         "Environment": "Staging"
       },
       "custom_field_values_changed_at": {
@@ -2862,9 +2909,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-18",
-        "Customer sponsor": "Head of IT",
-        "Environment": "Production"
+        "Go-live date": "2026-04-22",
+        "Customer sponsor": "VP Operations",
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -2976,8 +3023,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-21",
-        "Customer sponsor": "Director of Data",
+        "Go-live date": "2026-03-14",
+        "Customer sponsor": "VP Operations",
         "Environment": "Production"
       },
       "custom_field_values_changed_at": {
@@ -3139,9 +3186,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-23",
-        "Customer sponsor": "Finance Director",
-        "Environment": "Staging"
+        "Go-live date": "2026-04-02",
+        "Customer sponsor": "VP Operations",
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -3257,9 +3304,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-20",
+        "Go-live date": "2026-03-29",
         "Customer sponsor": "VP Operations",
-        "Environment": "Staging"
+        "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
@@ -3548,8 +3595,8 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Go-live date": "2026-03-22",
-        "Customer sponsor": "Head of IT",
+        "Go-live date": "2026-03-26",
+        "Customer sponsor": "Director of Data",
         "Environment": "Sandbox"
       },
       "custom_field_values_changed_at": {
