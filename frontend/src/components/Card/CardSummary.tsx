@@ -170,13 +170,17 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const stopKey = (s: { columnId: number; gatesPassed?: number } | undefined) =>
     s ? (s.gatesPassed === undefined ? String(s.columnId) : `${s.columnId}:${s.gatesPassed}`) : String(card.column);
   const ownKey = stopKey(stops[ownStop]);
-  const [targetKey, setTargetKey] = useState(ownKey);
+  // #3480: null until the person picks, meaning "the card's own place", so an untouched picker follows a card
+  // someone else moves while the form is open instead of sending it back.
+  const [pickedKey, setTargetKey] = useState<string | null>(null);
+  const targetKey = pickedKey ?? ownKey;
   const target = stops.find((s) => stopKey(s) === targetKey);
   const targetColumn = target?.columnId ?? card.column;
   const targetGates = target?.gatesPassed;
   // The fifth argument only when there is a sub-column to name, so plain moves keep their shape.
   const gateArg = targetGates === undefined ? [] as [] : [targetGates] as [number];
-  const [targetSwimlane, setTargetSwimlane] = useState(card.swimlane);
+  const [pickedSwimlane, setTargetSwimlane] = useState<number | null>(null);
+  const targetSwimlane = pickedSwimlane ?? card.swimlane;
   // #2956: which columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open form pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -912,7 +916,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               // § Withheld actions: aria-disabled keeps it in the tab order, the reason is in text below.
               aria-disabled={movesPaused || undefined}
               aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined}
-              onClick={movesPaused ? undefined : () => { setTargetKey(ownKey); setTargetSwimlane(card.swimlane); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
+              onClick={movesPaused ? undefined : () => { setTargetKey(null); setTargetSwimlane(null); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
               className="focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent rounded-md px-4 py-2 text-sm min-h-[44px] sm:min-h-0"
             >
               Move to…

@@ -190,6 +190,53 @@ describe('CardSummary', () => {
     expect(p.onClose).not.toHaveBeenCalled()
   })
 
+  // #3480: the pickers hold "no choice yet" until the person picks, and that means the card's own place.
+  describe('a card moved by someone else while the Move form is open (#3480)', () => {
+    const openThenMoved = async (moved: Partial<Card>, pick?: () => void) => {
+      const props = { card, board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }) }
+      const { rerender } = render(<CardSummary {...props} />)
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+      pick?.()
+      rerender(<CardSummary {...props} card={{ ...card, version: 4, ...moved } as Card} />)
+      return props
+    }
+
+    it('an untouched form shows its new place and moves nothing', async () => {
+      const p = await openThenMoved({ column: 3, swimlane: 6 })
+      expect(screen.getByLabelText('Discovery, Column')).toHaveTextContent('Discovery')
+      expect(screen.getByLabelText('APAC, Swimlane')).toHaveTextContent('APAC')
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      expect(p.onMoveCard).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
+    })
+
+    it('picking only a swimlane keeps the column the card is in now', async () => {
+      const p = await openThenMoved({ column: 3 }, () => pickOption(screen.getByLabelText(/, Swimlane$/), 'APAC'))
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      expect(p.onMoveCard).toHaveBeenCalledWith(9, 3, 6, 9999)
+    })
+
+    it('picking only a column keeps the swimlane the card is in now', async () => {
+      const p = await openThenMoved({ swimlane: 6 }, () => pickOption(screen.getByLabelText(/, Column$/), 'Prospect'))
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      expect(p.onMoveCard).toHaveBeenCalledWith(9, 1, 6, 9999)
+    })
+
+    it('a picked place is kept, even when the card leaves it', async () => {
+      const p = await openThenMoved({ column: 3 }, () => pickOption(screen.getByLabelText(/, Column$/), 'Qualified'))
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999)
+    })
+
+    it('a pick does not outlive the form: reopened, it starts at the card\'s own place', async () => {
+      const p = await openThenMoved({ column: 3 }, () => pickOption(screen.getByLabelText(/, Column$/), 'Prospect'))
+      await userEvent.keyboard('{Escape}')
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      expect(p.onMoveCard).not.toHaveBeenCalled()
+    })
+  })
+
   it('shows a refused or thrown move inline', async () => {
     const p = setup({ onMoveCard: vi.fn().mockResolvedValueOnce({ ok: false, error: new Error('limit') }).mockRejectedValueOnce(new Error('boom')) })
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
