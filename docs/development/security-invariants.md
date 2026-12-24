@@ -109,6 +109,7 @@ write the same data over MCP, a socket, an invite link or an import.
 **WebSocket ticket mint:**
 
 - The explicit `permission_classes` are `IsAuthenticated`, both pending-change gates and `TokenHasScope`.
+- A scoped token needs `read` as well as `write`: the view declares `required_scopes = [SCOPE_READ]` on top of the `write` that `PATAuthentication` requires of any `POST` (#3348, `accounts/tests/test_pat_scopes.py` `WSTicketScopeTests`). The sockets accept no token directly, so this is where a token's scopes are checked for them.
 - The ticket is bound to the login session only when `accounts/ws_auth.py` `credential_for_request` finds the request authenticated by a session (the positive check in `accounts/credentials.py` `request_is_interactive_session`, #1839).
 - So an authenticator that returns no credential object, even on a request carrying a session cookie, gets a 403.
 
@@ -549,6 +550,8 @@ access described in Rule 2.
 - Deactivation: `_revoke_invite_links`, also from `VisibanUserAdmin.save_model` through `apply_access_loss_revocations`.
 - A password change or reset through the web interface, the API, the Django admin or the operator command line goes through the helpers in `accounts/credentials.py` (see the next rows), which delete all of the user's PATs.
 - Token creation (`PersonalAccessTokenListCreateView.post`) and those helpers are serialized on the user row (`accounts/credentials.py` `lock_user_row`). Creation re-reads its credential under the lock (`accounts/tests/test_credential_row_lock.py`).
+- Creation grants an `mcp:*` scope to an interactive session only (`accounts/credentials.py` `mcp_scopes_require_session`, #3349, `accounts/tests/test_pat_scopes.py` `McpScopeNeedsSessionTests`). A legacy token or the DRF `Token` can still create tokens with the other scopes, and a scoped token can create none (`PATAuthentication`).
+- `PersonalAccessTokenListCreateView.post` is the only route that creates a token for a user. No route changes the scopes of an existing one, and `provision_fuzz_token` is an operator command.
 - Creation also enforces the site token lifetime policy (`SiteSetting.pat_max_lifetime_days`, `accounts/serializers.py` `pat_expiry_policy_error`, #1572). The `provision_fuzz_token` command is exempt.
 
 **Password change sources:** who calls `finalize_password_change`.
@@ -726,7 +729,10 @@ access described in Rule 2.
 - Password reset (`accounts/forms.py`), sign-in matching (`accounts/social_connect.py` `find_accounts_for_email`) and account notices read these rows.
 - A move of `User.email` to another address, on any route that saves the column, is reconciled: the `post_save` receiver `notify_previous_email` (`accounts/signals.py`) calls `reconcile_addresses_after_email_write`.
 - That deletes the previous primary row and any row for the previous address, makes the row for the new address the primary one, and withdraws a pending change (#3343).
-- If there is no row for the new address it is added, unverified, so that the next address confirmed does not replace `User.email`.
+- The new address always has a row, added unverified if there is none.
+- Confirming a secondary address never changes `User.email` (#3446). `accounts/adapter.py` `RegistrationAdapter.confirm_email`, which every confirmation link goes through, calls `ensure_primary_row_for_account_email` to keep a primary row for the account email. An account with no email takes the first address it confirms (`accounts/tests/test_confirm_keeps_account_email_3446.py`).
+- On `/accounts/email/`, the address matching `User.email` is removed only when it is the account's only address (`RegistrationAdapter.can_delete_email`, `accounts/tests/test_manage_email_remove.py`).
+- allauth's by-code flows (login, password reset) are unsupported and off: `accounts.E002` refuses the password-reset one and `accounts.W004` warns about the login one.
 - `apply_confirmed_email_change` and the already-confirmed branch of `request_email_change` delete the row they replace.
 - allauth's "Make Primary" keeps the other address as a secondary the user manages, if it was confirmed.
 - A confirmation that loses a race with a withdrawal can't put the row back (`refuse_recreated_address`, a `post_save` receiver on `EmailAddress`).

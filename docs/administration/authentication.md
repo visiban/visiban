@@ -122,6 +122,8 @@ The upgrade changes nothing here: a provider sign-in made shortly before the upg
 
 The same five-minute provider sign-in applies when a user without a password adds or changes an email address, in **Settings → Profile** and on the backend's `/accounts/email/` page. Outside it, Settings asks them to sign out, sign in again with their provider, and change the address straight away. Users with a password confirm it as before.
 
+On `/accounts/email/`, the account's own email address can be removed only when it is the account's only address.
+
 <a id="generic-oidc"></a>
 
 ## Generic OIDC <span style="background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;vertical-align:middle;letter-spacing:0.3px;">BETA</span>

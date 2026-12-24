@@ -163,6 +163,6 @@ docker compose -f docker-compose.yml -f docker-compose.oidc.yml up
 127.0.0.1 keycloak
 ```
 
-Log in at http://localhost:5173 with the **Keycloak** SSO button as `testuser` / `testpassword`. The Keycloak admin console is at http://localhost:8080 (`admin` / `admin`).
+Log in at http://localhost:5173 with the **Keycloak** SSO button as `testuser` / `testpassword`. The Keycloak admin console is at http://localhost:8080 (`admin` / `admin`), on this machine only unless you set [`DEV_BIND_ADDRESS`](../administration/compose-operations.md#dev-bind-address).
 
 **Go deeper:** Account linking, invite-only registration, and password behavior are in [Authentication](../administration/authentication.md). Invite links carry through OAuth sign-up; see [Inviting your team](first-boot.md#inviting-your-team).
