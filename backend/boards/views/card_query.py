@@ -44,13 +44,14 @@ from visiban.request_shape import query_text
 
 from ..models import Card
 from ..serializers import (
-    CardDimensionPlanSerializer, CustomFieldValueSerializer, MyCardRowSerializer, _my_cards_queryset, DimensionStateSerializer, ExternalRefSerializer,
+    CardDimensionPlanSerializer, CustomFieldValueSerializer, MyCardRowSerializer, MyDimensionPlanRowSerializer, _my_cards_queryset, DimensionStateSerializer, ExternalRefSerializer,
     LabelSerializer, ParkedCustomFieldValueListSerializer, ParkedDimensionPlanListSerializer,
     ParkedDimensionStateListSerializer, ParkedLabelListSerializer, _blocker_count,
     _attachment_count, _reference_count, _is_blocked, _card_checklist_items, _card_queryset, _row_is_stale,
     _checklist_open_assignee_ids, _checklist_open_due_dates, _column_entered_at,
     _last_moved_at, _last_move_is_creation, _entry_override,
 )
+from ..services.owned_dimension_plans import owned_open_checks
 from ._helpers import BoundedDateTimeFilter, BoundedIdFilter, get_accessible_boards_queryset
 
 
@@ -559,4 +560,39 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         return Response({
             "count": count,
             "results": MyCardRowSerializer(rows, many=True, context={"request": request}).data,
+        })
+
+    @extend_schema(
+        summary="List the open checks (dimensions) you own, across every board you can open",
+        operation_id="api_v1_cards_dimension_plans_mine_list",
+        # No parameters on purpose, as on ``mine`` (#3138): a fixed scope and cap.
+        parameters=[],
+        responses=inline_serializer(
+            "MyDimensionPlansPage",
+            {
+                "count": serializers.IntegerField(),
+                "results": MyDimensionPlanRowSerializer(many=True),
+            },
+        ),
+    )
+    @action(
+        detail=False, methods=["get"], url_path="dimension-plans/mine", pagination_class=None, filter_backends=[],
+    )
+    def dimension_plans_mine(self, request):
+        """GET /api/v1/cards/dimension-plans/mine/ — the caller's open checks across boards (#3497).
+
+        Backs Home's "My checks". Separate from ``mine``, whose rows and
+        ``count`` are cards assigned to the caller: a check is often owned by
+        someone other than the assignee, and one card can carry several.
+
+        Always the caller's own checks; any query parameter is ignored. The
+        access scope, the open rule, the order and the cap are in
+        ``services/owned_dimension_plans.py``.
+        """
+        if getattr(self, "swagger_fake_view", False):
+            return Response({"count": 0, "results": []})
+        count, plans = owned_open_checks(request.user)
+        return Response({
+            "count": count,
+            "results": MyDimensionPlanRowSerializer(plans, many=True, context={"request": request}).data,
         })

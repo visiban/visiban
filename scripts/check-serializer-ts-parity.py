@@ -398,6 +398,9 @@ COMPONENT_MAP = {
     # Home "My cards" (#3138): GET /cards/mine/ and its rows.
     "MyCardRow": "MyCardRow",
     "MyCardsPage": "MyCardsPage",
+    # Home "My checks" (#3497): GET /cards/dimension-plans/mine/ and its rows.
+    "MyDimensionPlanRow": "MyCheckRow",
+    "MyDimensionPlansPage": "MyChecksPage",
     "OwnedBoardSummary": "OwnedBoardSummary",
     "PersonalAccessToken": "PersonalAccessToken",
     "PersonalAccessTokenCreateResponse": "CreatedPersonalAccessToken",

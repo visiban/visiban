@@ -220,7 +220,7 @@ re-checks.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | REST | `boards/permissions.py` `get_board_role`; `groups/models.py` `user_has_group_access`, `group_access_resolver` | Role resolved from current membership on every request |
-| REST board list, detail, star, update/destroy, cross-board card query and Home's attention counts | `boards/views/_helpers.py` `get_accessible_boards_queryset` and its predicate `board_access_q`; `groups/models.py` `get_group_ids_for_board_access` | Group-derived access from current `GroupMembership` rows only |
+| REST board list, detail, star, update/destroy, cross-board card query, Home's My checks and attention counts | `boards/views/_helpers.py` `get_accessible_boards_queryset` and its predicate `board_access_q`; `groups/models.py` `get_group_ids_for_board_access` | Group-derived access from current `GroupMembership` rows only |
 | REST needs-reassignment queue, bulk assign and the in-board cue | `boards/views/reassignment.py` `administered_boards`, `bulk_assign`, `BoardNeedsReassignmentView` | `get_board_roles`, re-read on every request |
 | REST authentication | `PATAuthentication`; DRF `SessionAuthentication`, `TokenAuthentication` | Each checks `user.is_active` on every request |
 | Login and session issuance | `accounts/views.py` `ThrottledLoginView`; `accounts/backends.py` `EmailBackend` | `user_can_authenticate` refuses inactive users at login; allauth `respond_user_inactive` handles existing social accounts |
@@ -258,9 +258,10 @@ re-checks.
 - A `GroupSerializer` with no viewer in its context also renders navigation-only, and full-detail callers opt out with `full_group_access`.
 - `groups/tests/test_group_serializer_context_guard.py` requires every construction to pass `context`.
 
-**REST board list, detail, star, update/destroy, cross-board card query and Home's attention counts:**
+**REST board list, detail, star, update/destroy, cross-board card query, Home's My checks and attention counts:**
 
 - The queryset and predicate are used by `boards/views/boards.py` `BoardViewSet.get_queryset` and `BoardViewSet.attention_counts` (#3186, `test_revoked_access_drops_the_board_at_once`) and by `boards/views/card_query.py` `CardQueryViewSet`.
+- Home's My checks (#3497, `CardQueryViewSet.dimension_plans_mine`) applies it in `boards/services/owned_dimension_plans.py` `owned_open_checks`, and checks the loaded rows against the same board ids. Removing a member does not clear the checks they own, so ownership alone never lists one (`boards/tests/test_my_checks_3497.py` `test_removed_member_loses_list_and_count`).
 - `board_access_q` is applied by `groups/views.py` `GroupViewSet.boards` GET, `descendant_boards` and `descendant_boards_paged`.
 - Group-derived board access is read from current `GroupMembership` rows only (the same source as `get_board_role`, with the same depth reach), so removing a membership ends access.
 
@@ -1305,6 +1306,7 @@ depend on whether a board id exists.
 | Board detail | `boards/views/boards.py` `BoardViewSet.get_queryset` | Queryset scoped to accessible boards (`get_accessible_boards_queryset`; a board is in it exactly when `get_board_role` returns a role), so `retrieve`, update, destroy and `star` answer `404` |
 | Media | `boards/views/media.py` `ServeMediaView` | `404` for a non-member |
 | Home attention counts (#3186) | `boards/views/boards.py` `BoardViewSet.attention_counts` (`GET /boards/attention-counts/?ids=`) | Requested ids intersected with `get_accessible_boards_queryset` |
+| Home's My checks (#3497) | `boards/services/owned_dimension_plans.py` `owned_open_checks` (`GET /cards/dimension-plans/mine/`) | Plans filtered to boards in `get_accessible_boards_queryset` |
 | MCP | `mcp_server/tools.py` | `404`-equivalent not-found result for inaccessible boards |
 | Cross-board card links (#1104) | `boards/services/card_links.py` `resolve_card_for_user`; `boards/views/cards.py` `CardViewSet.child_detail` | A missing, malformed or inaccessible card id raises the same `NotFound` |
 
@@ -1313,6 +1315,11 @@ depend on whether a board id exists.
 - This is not a board-scoped route, so no `404`: a hidden board and a missing one are both simply absent from a `200`.
 - There is no status, error or timing difference; counting runs on allowed ids only.
 - Tests: `boards/tests/test_home_attention_counts_3186.py` `test_boards_the_caller_cannot_open_are_left_out`.
+
+**Home's My checks (#3497):**
+
+- Not a board-scoped route either: a check you own on a board you cannot open is absent from a `200`, and `count` does not include it.
+- Tests: `boards/tests/test_my_checks_3497.py` `MyChecksAccessTests`.
 
 **Cross-board card links (#1104):** link and unlink.
 

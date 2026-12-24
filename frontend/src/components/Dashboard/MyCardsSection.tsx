@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { listMyCards } from "../../api/cards";
-import type { MyCardRow, MyCardsPage } from "../../types";
+import type { MyCardRow } from "../../types";
 import { Button, CardHeading } from "../Page";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import UrgencyGlyph from "../Card/UrgencyGlyph";
@@ -11,6 +11,7 @@ import { formatDueDate } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { capSideList } from "./homeModel";
 import SideListToggle from "./SideListToggle";
+import { useHomeList } from "./useHomeList";
 
 export const MY_CARDS_EMPTY_COPY = "No open cards are assigned to you. Cards assigned to you on any board show up here.";
 export const MY_CARDS_ERROR_COPY = "Couldn't load your cards.";
@@ -85,47 +86,8 @@ function MyCardItem({ row, timezone, dateFormat }: { row: MyCardRow; timezone: s
 export default function MyCardsSection({ timezone = "", dateFormat = "MM/DD/YYYY", cap }: { timezone?: string; dateFormat?: string; cap: number }) {
   // The user's zone, else the instance's: a blank one would otherwise judge "overdue" in UTC.
   const zone = timezone || instanceTimezone();
-  const [page, setPage] = useState<MyCardsPage | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [retrying, setRetrying] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const retryRef = useRef<HTMLButtonElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
-  const focusAfterRecovery = useRef(false);
-
-  const load = useCallback(() => {
-    let live = true;
-    listMyCards()
-      .then((data) => {
-        if (!live) return;
-        setPage(data);
-        setFailed(false);
-      })
-      .catch(() => {
-        if (live) setFailed(true);
-      })
-      .finally(() => {
-        if (live) setRetrying(false);
-      });
-    return () => { live = false; };
-  }, []);
-
-  useEffect(() => load(), [load]);
-
-  // Retry stays mounted while retrying; once the list is back, focus moves from it to the section.
-  useEffect(() => {
-    if (page && !failed && focusAfterRecovery.current) {
-      focusAfterRecovery.current = false;
-      sectionRef.current?.focus();
-    }
-  }, [page, failed]);
-
-  const retry = () => {
-    if (retrying) return;
-    if (document.activeElement === retryRef.current) focusAfterRecovery.current = true;
-    setRetrying(true);
-    load();
-  };
+  const { page, failed, retrying, retry, retryRef, sectionRef } = useHomeList(listMyCards);
 
   const rows = page?.results ?? [];
   const loading = !page && !failed;
