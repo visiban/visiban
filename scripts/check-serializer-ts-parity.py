@@ -321,6 +321,9 @@ COMPONENT_MAP = {
     "AdminUser": "AdminUser",
     "Board": "Board",
     "BoardExportLog": "BoardExportLogEntry",
+    # Card counts per dropdown choice, for the rename offer (#3489).
+    "ChoiceUsage": "ChoiceUsage",
+    "ChoiceUsageList": "ChoiceUsageList",
     # Preview as… history row (#3202): BoardPreviewLogSerializer -> BoardPreviewLogEntry.
     "BoardPreviewLog": "BoardPreviewLogEntry",
     "BoardPreviewDescriptor": "BoardPreviewDescriptor",

@@ -14,6 +14,7 @@ vi.mock("../api/boards", () => ({
   reorderCustomFields: vi.fn(),
   listCustomFieldDefinitions: vi.fn(),
   getCustomFieldDefinition: vi.fn(),
+  getChoiceUsage: vi.fn(),
 }));
 
 const fakeUser: User = {
@@ -1403,7 +1404,7 @@ describe("BoardSettingsFieldsTab — track (dimension) fields (#2278)", () => {
     vi.mocked(boardsApi.updateCustomFieldDefinition).mockResolvedValue(def);
     render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByTitle("Edit Approval"));
-    expect(screen.getByText(/cards that already hold the old name read as open until their value is updated/)).toBeInTheDocument();
+    expect(screen.getByText(/Cards that hold the old name read as open unless you update them/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove choice Waived" }));
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledTimes(1));

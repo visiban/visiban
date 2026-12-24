@@ -68,7 +68,7 @@ import {
   deleteSwimlaneCustomFieldDefinition,
   reorderSwimlaneCustomFields,
   getStalenessChanges,
-  getBoardExportHistory, startBoardPreview, getBoardPreviewHistory, listCustomFieldDefinitions, createCustomFieldDefinition, updateCustomFieldDefinition, deleteCustomFieldDefinition, reorderCustomFields,
+  getBoardExportHistory, startBoardPreview, getBoardPreviewHistory, listCustomFieldDefinitions, createCustomFieldDefinition, updateCustomFieldDefinition, deleteCustomFieldDefinition, reorderCustomFields, getChoiceUsage,
 } from '../api/boards'
 import { moveCard, createCard } from '../api/cards'
 
@@ -752,6 +752,12 @@ describe('export history and card custom field definitions (#1759)', () => {
     vi.mocked(client.patch).mockResolvedValueOnce({ data: { id: 7 } })
     await expect(updateCustomFieldDefinition(3, 7, { show_on_card: true })).resolves.toEqual({ id: 7 })
     expect(client.patch).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/7/', { show_on_card: true })
+  })
+
+  it('getChoiceUsage GETs the counts of one field (#3489)', async () => {
+    vi.mocked(client.get).mockResolvedValueOnce({ data: { choices: [] } })
+    await expect(getChoiceUsage(3, 7)).resolves.toEqual({ choices: [] })
+    expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/7/choice-usage/')
   })
 
   it('deleteCustomFieldDefinition DELETEs the one field', async () => {
