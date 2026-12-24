@@ -241,7 +241,8 @@ class ChoiceRenameRefusalTests(_RenameFixture, TestCase):
         values = self.values()
         resp = self.patch(body, field=field)
         self.assertEqual(resp.status_code, 400, resp.data)
-        self.assertIn(text, str(resp.data["choice_renames"]))
+        self.assertEqual(len(resp.json()["choice_renames"]), 1)
+        self.assertIn(text, resp.json()["choice_renames"][0])
         self.assertEqual(
             CustomFieldDefinition.objects.filter(pk=(field or self.dim).pk).values().get(), before,
         )
@@ -313,7 +314,9 @@ class ChoiceRenameRefusalTests(_RenameFixture, TestCase):
                 "choices": ["Pending", "Signed off", "Blocked"], "choice_renames": {"Approved": "Signed off"},
             })
         self.assertEqual(resp.status_code, 400, resp.data)
-        self.assertIn("choices have changed", str(resp.data["choice_renames"]))
+        self.assertEqual(
+            resp.json()["choice_renames"], ["This field's choices have changed. Reload and try again."],
+        )
         self.expect_values("Pending", "Approved", "Blocked")
         self.assertEqual(self.events(), [])
 

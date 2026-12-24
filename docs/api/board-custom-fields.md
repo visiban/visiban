@@ -505,7 +505,7 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
 
 *(since 1.3, #3488)* **`is_dimension` and card plans:** turning it off hides every card's [`dimension_plans`](card-crud.md#get-apiv1boardsboard_idcardsid) entry for the field and keeps it; turning it on again brings the entries back unchanged.
 
-- **Turning off** clears `choice_resolutions`, writes no card history and changes no card's `version`. Only `custom_field.updated` is sent.
+- **Turning off** clears `choice_resolutions`, writes no card history and changes no card's `version`. No `card.*` event is sent for the hidden plans.
 - **Turning on** with plans to bring back adds 1 to the `version` of each card holding one, archived cards included, and leaves its `updated_at`. After `custom_field.updated`, one [`card.bulk_updated`](websockets.md) `{ "card_ids": [], "reload": true }` is sent if any of those cards is not archived, whatever their number: re-read the board. `choice_resolutions` is not restored; send it in the same request.
 
 *(1.3+, #3244)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.

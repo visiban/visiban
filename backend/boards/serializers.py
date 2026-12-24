@@ -2212,7 +2212,9 @@ def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
     done to open. Swaps and chains rename every name they touch, so they pass.
     """
     def refuse(message):
-        raise serializers.ValidationError({"choice_renames": message})
+        # A list, so the body has one shape whether validate() or the view's
+        # locked re-check raises it (see ``assert_dimension_can_turn_off``).
+        raise serializers.ValidationError({"choice_renames": [message]})
 
     if not isinstance(renames, dict):
         refuse("Choice renames must be an object mapping an old choice name to its new name.")
