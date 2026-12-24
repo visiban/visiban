@@ -250,6 +250,8 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(face).not.toHaveTextContent('Due Jan 15')
     expect(screen.queryByTitle('Weight: 3')).toBeNull()
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('First screen: Nothing')
+    // As the card's own "Hidden on this board" line names it, not as the switch does (#2974).
+    expect(screen.getByTestId('preview-hidden-values')).toHaveTextContent('Hidden on this board: Due date, Weight, To finish')
   })
 
   it('the preview follows the switches', () => {
