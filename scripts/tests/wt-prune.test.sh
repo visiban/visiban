@@ -63,7 +63,7 @@ check() {
 # `worktree remove` for $GIT_STUB_FAIL_REMOVE; `status` in $GIT_STUB_FAIL_STATUS,
 # except a call limited to tracked files, so a check split over two calls is
 # caught when only its second one fails; `rev-parse` of the ref
-# $GIT_STUB_FAIL_REF; and, with $GIT_STUB_CHERRY_PARTIAL set, `cherry` prints one
+# $GIT_STUB_FAIL_REF; the commit-date `log` in $GIT_STUB_FAIL_DATE; and, with $GIT_STUB_CHERRY_PARTIAL set, `cherry` prints one
 # landed line and then exits 1.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/glab" <<'EOF'
@@ -110,6 +110,9 @@ if [[ -n "${GIT_STUB_FAIL_STATUS:-}" && "${1:-}" == "-C" && "${3:-}" == "status"
 fi
 if [[ -n "${GIT_STUB_FAIL_REF:-}" && "${3:-}" == "rev-parse" ]]; then
   [[ "${!#}" != "$GIT_STUB_FAIL_REF" ]] || exit 128
+fi
+if [[ -n "${GIT_STUB_FAIL_DATE:-}" && "${3:-}" == "log" && "${!#}" == "--format=%ct" ]]; then
+  [[ "$2" != *"$GIT_STUB_FAIL_DATE" ]] || exit 128
 fi
 if [[ -n "${GIT_STUB_CHERRY_PARTIAL:-}" && "${3:-}" == "cherry" ]]; then
   echo "- 1111111111111111111111111111111111111111"; exit 1
@@ -500,9 +503,9 @@ check "precondition: the config hides the file" "$(if [[ -z "$(git -C "$P" statu
 keep_unpushed "untracked file, showUntrackedFiles=no" "feat/10-bundled: merged but has local work (tracked=0, untracked=1)"
 
 # `wt remove` reads the same status.
-remove_in() { # remove_in <repo> <needle>
+remove_in() { # remove_in <repo> <needle> [--force]
   set +e
-  RUN_OUT="$( cd "$1" && WT_BASE="$1.wts" bash "$WT" remove "$2" 2>&1 )"
+  RUN_OUT="$( cd "$1" && WT_BASE="$1.wts" bash "$WT" remove "$2" ${3:+"$3"} 2>&1 )"
   RUN_RC=$?
   set -e
 }
@@ -524,6 +527,20 @@ echo scratch > "$P/scratch.txt"
 GIT_STUB_FAIL_STATUS="/24-remove" remove_in "$D" 24
 check "wt remove: an unreadable status is kept" "$(if [[ -f "$P/scratch.txt" && "$RUN_RC" -ne 0 ]]; then echo 0; else echo 1; fi)"
 check "…and says why" "$(grep -qF 'could not read the status of' <<<"$RUN_OUT"; echo $?)"
+remove_repo "$TMP/c16g"
+echo scratch > "$P/scratch.txt"
+corrupt_index "$P"
+remove_in "$D" 24 --force
+check "wt remove --force, corrupt index: refused, nothing deleted" "$(if [[ -f "$P/scratch.txt" && -f "$P/README.md" && "$RUN_RC" -ne 0 ]]; then echo 0; else echo 1; fi)"
+check "…git still lists it" "$(git -C "$D" worktree list --porcelain | grep -F '/24-remove' >/dev/null; echo $?)"
+check "…and names the leftover step" "$(grep -qF 'scripts/wt release 24' <<<"$RUN_OUT"; echo $?)"
+D="$TMP/c16h"; mk_repo "$D"; P="$D.wts/24-remove"
+echo 'export A=1' > "$D/.envrc"
+git -C "$D" add -f .envrc && git -C "$D" commit -qm envrc
+git -C "$D" worktree add -q --no-track -b feat/24-remove "$P" main 2>/dev/null
+echo 'export A=2' > "$P/.envrc"
+remove_in "$D" 24
+check "wt remove: an edited tracked .envrc is kept" "$(if [[ -d "$P" && "$RUN_RC" -ne 0 ]] && grep -qF 'uncommitted change' <<<"$RUN_OUT"; then echo 0; else echo 1; fi)"
 
 # --- Case 17: a new worktree on a reused, already-landed branch ref ----------
 # prune keeps the ref and `wt new` reuses it, so the tip already counts as landed
@@ -602,6 +619,12 @@ for how in missing empty; do
   keep_unpushed "worktree reflog $how" "feat/10-bundled: $NOCOMMIT"
 done
 
+unpushed_repo "$TMP/c17-date" 1
+bundle feat/10-bundled
+export GIT_STUB_FAIL_DATE="$(basename "$P")"
+keep_unpushed "commit date unreadable" "feat/10-bundled: $NOCOMMIT"
+unset GIT_STUB_FAIL_DATE
+
 echo "Case 18: git output that must not read as landed"
 unpushed_repo "$TMP/c18a" 0
 git -C "$P" commit -q --allow-empty -m "empty on the branch"
@@ -642,6 +665,13 @@ else
   chmod 755 "$P1/stuck"
   survived_first "partly removed" "feat/21-first: only partly removed; git no longer tracks it — delete $(cd "$P1" && pwd -P) by hand"
   check "…and git really no longer lists it" "$(if git -C "$D" worktree list --porcelain | grep -F "$P1" >/dev/null; then echo 1; else echo 0; fi)"
+  # Hook callers hide stderr, so the line has to be on stdout.
+  two_landed "$TMP/c19b"
+  echo 'stuck/' >> "$(git -C "$D" rev-parse --path-format=absolute --git-path info/exclude)"
+  mkdir "$P1/stuck"; echo x > "$P1/stuck/file"; chmod 555 "$P1/stuck"
+  OUT="$( cd "$D" && bash "$WT" prune 2>/dev/null )" || true
+  chmod 755 "$P1/stuck"
+  check "partly removed: reported on stdout" "$(grep -qF 'feat/21-first: only partly removed' <<<"$OUT"; echo $?)"
 fi
 
 echo "Case 20: the issue lock"

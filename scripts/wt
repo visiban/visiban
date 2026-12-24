@@ -770,8 +770,12 @@ cmd_remove() {
 
   local force="${2:-}"
   if [[ -d "$path" ]]; then
-    read_local_work "$path" "$(auto_created_regex)" \
-      || die "could not read the status of $path — not removed. Repair it, or run: git worktree remove --force '$path'"
+    if ! read_local_work "$path" "$(auto_created_regex)"; then
+      local held then_release=""
+      held="$(issue_from_branch "$(git -C "$path" rev-parse --abbrev-ref HEAD 2>/dev/null || true)")"
+      [[ -z "$held" ]] || then_release=", then release its issue lock: scripts/wt release $held"
+      die "could not read the status of $path — not removed, even with --force. Repair it, or run: git worktree remove --force '$path'$then_release"
+    fi
     if (( LOCAL_TRACKED > 0 )) && [[ "$force" != "--force" ]]; then
       die "$path has $LOCAL_TRACKED uncommitted change(s) to tracked files. Commit/push first, or re-run with --force."
     fi
@@ -1066,7 +1070,8 @@ cmd_prune() {
       fi
       never_pushed=1
     fi
-    # Only rc 1 means "no such ref"; any other failure is not proof it is gone.
+    # rc 1 is read as "no such ref" (an unreadable loose ref exits 1 too); any
+    # other failure is not proof the ref is gone.
     local ref_rc=0
     git -C "$REPO_ROOT" rev-parse --verify --quiet "origin/${branch}" >/dev/null || ref_rc=$?
     if (( ref_rc == 0 )); then
@@ -1104,7 +1109,8 @@ cmd_prune() {
 
     if ! git -C "$REPO_ROOT" worktree remove --force "$path"; then
       if worktree_is_unregistered "$path"; then
-        warn "  $branch: only partly removed; git no longer tracks it — delete $path by hand"
+        # stdout: hook callers hide stderr, and no later prune lists this path again.
+        say "  $branch: only partly removed; git no longer tracks it — delete $path by hand"
       else
         warn "  $branch: could not remove the worktree — kept"
       fi
