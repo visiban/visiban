@@ -66,6 +66,8 @@ test.describe('check value (#3491)', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: 'Legal: done' })).toBeFocused()
     expect(sent).toEqual([pair('Approved')])
+    // A chip ignores keys while its value is still being saved.
+    await expect(page.getByRole('button', { name: 'Legal: done' })).not.toHaveAttribute('aria-busy')
     // Escape closes the list only and gives focus back; Space opens it too.
     await page.keyboard.press('Space')
     await expect(list(page).getByRole('option', { name: 'Approved' })).toBeFocused()
