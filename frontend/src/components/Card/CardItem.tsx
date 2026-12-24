@@ -42,7 +42,7 @@ import ExternalRefGlyph from "./ExternalRefGlyph";
 import type { CardMenuAnchor } from "./CardContextMenu";
 import TrackChips, { DimensionChips, GateProgress } from "./TrackChips";
 import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
-import { isDimensionField, trackStateLabel, type CardTrackState } from "../../utils/stages";
+import { checkStateLabel, isDimensionField, type CardTrackState } from "../../utils/stages";
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../../utils/cardAttention";
@@ -220,7 +220,7 @@ function sameTrackStates(a: CardTrackState[] | undefined, b: CardTrackState[] | 
   const x = a ?? [];
   const y = b ?? [];
   if (x.length !== y.length) return false;
-  return x.every((t, i) => t.id === y[i].id && t.name === y[i].name && t.state === y[i].state && t.fromLane === y[i].fromLane);
+  return x.every((t, i) => t.id === y[i].id && t.name === y[i].name && t.state === y[i].state && t.fromLane === y[i].fromLane && !t.notSet === !y[i].notSet);
 }
 
 function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): boolean {
@@ -328,7 +328,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   );
   const dimensionChipsVisible = !compact && density !== "dense";
   const dimensionSrText = [
-    ...pinnedDimensions.map((d) => `${d.name}: ${trackStateLabel(d.state)}.`),
+    ...pinnedDimensions.map((d) => `${d.name}: ${checkStateLabel(d)}.`),
     dimensionAttention.length > 0 ? `${attentionText(dimensionAttention.length)}: ${dimensionAttention.join(", ")}.` : "",
   ].filter(Boolean).join(" ");
   // Per-density visibility booleans (#961, #2272). The decision tree:

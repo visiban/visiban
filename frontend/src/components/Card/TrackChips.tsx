@@ -1,5 +1,5 @@
 import type { CardTrackState } from "../../utils/stages";
-import { trackStateLabel } from "../../utils/stages";
+import { checkStateLabel } from "../../utils/stages";
 import { WarningIcon } from "../Common/StatusIcons";
 import { attentionText, trackToneClass } from "../../utils/dimensionChips";
 
@@ -17,12 +17,12 @@ export default function TrackChips({ tracks, spelledOut = false }: { tracks: Car
   if (tracks.length === 0) return null;
   return (
     <>
-    <span className="sr-only">Tracks, set in the card's Custom fields.</span>
+    <span className="sr-only">Checks in this column, set in the card's Custom fields.</span>
     <ul data-testid="card-track-chips" className="mt-1 flex flex-wrap gap-1">
       {tracks.map((t) => {
         // A lane-derived state says so in words, not only in a tooltip (#2278 N1).
-        const words = `${t.name}: ${trackStateLabel(t.state)}${t.fromLane ? " for this swimlane" : ""}`;
-        const tone = trackToneClass(t.state);
+        const words = `${t.name}: ${checkStateLabel(t)}${t.fromLane ? " for this swimlane" : ""}`;
+        const tone = trackToneClass(t.state, t.notSet);
         return (
           <li
             key={t.id}
@@ -30,7 +30,7 @@ export default function TrackChips({ tracks, spelledOut = false }: { tracks: Car
             title={`${words}. Set in the card's Custom fields.`}
             className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${tone}`}
           >
-            <TrackIcon state={t.state} />
+            <TrackIcon state={t.state} notSet={t.notSet} />
             <span className="sr-only">{words}</span>
             <span aria-hidden="true">{spelledOut ? words : t.name}</span>
           </li>
@@ -41,7 +41,7 @@ export default function TrackChips({ tracks, spelledOut = false }: { tracks: Car
   );
 }
 
-export function TrackIcon({ state }: { state: CardTrackState["state"] }) {
+export function TrackIcon({ state, notSet = false }: { state: CardTrackState["state"]; notSet?: boolean }) {
   if (state === "done") {
     return (
       <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -52,7 +52,9 @@ export function TrackIcon({ state }: { state: CardTrackState["state"] }) {
   if (state === "open") {
     return (
       <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <circle cx="6" cy="6" r="3.75" />
+        {/* Not set is Matrix's shape, a dashed circle with a center dot, so it reads without color (#2974). */}
+        <circle cx="6" cy="6" r="3.75" strokeDasharray={notSet ? "2 1.5" : undefined} />
+        {notSet && <circle cx="6" cy="6" r="1" fill="currentColor" stroke="none" />}
       </svg>
     );
   }
@@ -75,11 +77,11 @@ export function DimensionChips({ dimensions, attention, spelledOut = false }: { 
   const count = attentionText(attention.length);
   return (
     <>
-    {dimensions.length > 0 && <span className="sr-only">Dimensions, set in the card's Custom fields.</span>}
+    {dimensions.length > 0 && <span className="sr-only">Pinned checks, set in the card's Custom fields.</span>}
     <ul data-testid="card-dimension-chips" className="mt-1 flex flex-wrap items-center gap-1">
       {dimensions.map((t) => {
-        const words = `${t.name}: ${trackStateLabel(t.state)}`;
-        const tone = trackToneClass(t.state);
+        const words = `${t.name}: ${checkStateLabel(t)}`;
+        const tone = trackToneClass(t.state, t.notSet);
         return (
           <li
             key={t.id}
@@ -87,7 +89,7 @@ export function DimensionChips({ dimensions, attention, spelledOut = false }: { 
             title={`${words}. Set in the card's Custom fields.`}
             className={`inline-flex min-w-0 ${spelledOut ? "" : "max-w-[10rem] "}items-center gap-1 overflow-hidden rounded border px-1.5 py-px text-xs font-semibold leading-4 ${tone}`}
           >
-            <TrackIcon state={t.state} />
+            <TrackIcon state={t.state} notSet={t.notSet} />
             <span className="sr-only">{words}</span>
             {/* Phone width spells the state out, so it is never cut. */}
             <span aria-hidden="true" className={spelledOut ? "min-w-0" : "min-w-0 truncate"}>{spelledOut ? words : t.name}</span>
@@ -97,7 +99,7 @@ export function DimensionChips({ dimensions, attention, spelledOut = false }: { 
       {count && (
         <li
           data-testid="card-dimension-attention"
-          title={`Open dimensions past their target date: ${attention.join(", ")}`}
+          title={`Open checks past their target date: ${attention.join(", ")}`}
           className="inline-flex items-center text-xs font-semibold leading-4 text-warning-on-tint"
         >
           {/* Words and the shared warning icon (#2617), amber, not the overdue red or flag (red stays for an overdue card). */}

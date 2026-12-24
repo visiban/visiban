@@ -228,7 +228,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
       icon: fact.tone === "warning" ? "warning" : fact.tone === "success" ? "check" : undefined,
       text: fact.text,
       label: fact.label,
-      staticLabel: fact.label.replace(/\. Jump to Dimensions$/, ""),
+      staticLabel: fact.label.replace(/\. Jump to Checks$/, ""),
       tone: fact.tone === "neutral" ? undefined : fact.tone,
     });
   }

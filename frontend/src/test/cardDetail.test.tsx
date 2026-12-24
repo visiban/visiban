@@ -5393,7 +5393,7 @@ describe('CardDetail track hint (#2542)', () => {
     render(<CardDetail {...defaultProps()} board={withTracks(tracks)} />)
     await userEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))
     const hint = screen.getByTestId('card-track-hint')
-    expect(hint).toHaveTextContent('Tracks show as chips on the card.')
+    expect(hint).toHaveTextContent("This column's checks show as chips on the card.")
     // #2592: the one focusable thing in the line is the help link to where tracks are set.
     const focusable = hint.querySelectorAll('a, button, input, select, textarea, [tabindex]')
     expect(focusable).toHaveLength(1)
@@ -6223,7 +6223,7 @@ describe('CardDetail Dimensions block on a board with no dimension field (#3223,
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(screen.queryByText('No dimensions on this board')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Dimensions' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Checks' })).toBeNull()
   })
 
   it('still shows the section once the board has a dimension field', async () => {

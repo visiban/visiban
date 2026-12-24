@@ -34,7 +34,8 @@ export function pinnedDimensionStates(
     .slice(0, DIMENSION_PIN_CAP)
     .map((d) => {
       const fromLane = laneNotApplicableIds.includes(d.id);
-      return { id: d.id, name: d.name, state: fromLane ? "not_applicable" as const : dimensionState(card, d), fromLane };
+      const notSet = !fromLane && !card.custom_field_values.some((v) => v.field_definition === d.id && v.value);
+      return { id: d.id, name: d.name, state: fromLane ? "not_applicable" as const : dimensionState(card, d), fromLane, ...(notSet ? { notSet } : {}) };
     });
 }
 
@@ -64,10 +65,10 @@ export function attentionText(count: number): string {
 }
 
 /** Fill and border per state, shared by track and dimension chips so they never drift. */
-export function trackToneClass(state: TrackState): string {
+export function trackToneClass(state: TrackState, notSet = false): string {
   return state === "done"
     ? "bg-success/20 text-success-on-tint border-transparent"
     : state === "open"
-      ? "bg-transparent text-fg-secondary border-line-boundary"
+      ? `bg-transparent text-fg-secondary border-line-boundary${notSet ? " border-dashed" : ""}`
       : "bg-surface-hover text-fg-secondary border-transparent";
 }
