@@ -43,7 +43,7 @@ const card = (p: unknown) => ({
 const edit = (event_type: string, created_at: string, actor = priya) =>
   ({ id: 9, event_type, item_text: "Legal review", from_value: "", to_value: "", created_at, actor }) as unknown as CardActivity;
 
-const props = { board, canEdit: true, onCardUpdated: vi.fn(), onChangeValue: vi.fn() };
+const props = { board, canEdit: true, onCardUpdated: vi.fn(), onSaveValue: vi.fn() };
 
 const OWNERS: Record<string, string> = { "": "Unassigned", "1": "Marcus Hale", "2": "Priya Raman" };
 /** Owner is a `SelectDropdown` (#3463), keyed here by user id like the fields beside it. */

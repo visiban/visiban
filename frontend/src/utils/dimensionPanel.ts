@@ -20,11 +20,6 @@ export const HISTORY_CAP = 5;
 /** At this many dimensions the done and not-applicable ones fold behind one button. */
 export const FOLD_AT = 12;
 
-/** A "Change value" jump tints the field's row for this long (#2617). */
-export const JUMP_TINT_MS = 2000;
-/** The tint, keyed on the `data-jump-tint` flag CardDetail sets on the row for {@link JUMP_TINT_MS}. */
-export const JUMP_TINT_CLASS = "rounded data-[jump-tint=true]:bg-info/10";
-
 export interface DimensionBlock {
   def: CustomFieldDefinition;
   state: TrackState;

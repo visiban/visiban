@@ -130,7 +130,7 @@ The same check shows in two ways:
 - **In a column:** a board admin can also show a check in a column. Every card in that column then has its chip, pinned or not, until the card leaves.
 
 - **Belongs to:** the board. Its value, owner, next action and target date belong to each card.
-- **Where do I find it?** The chips on the card, and **Checks** in the card's details. Set its value in the card's **Custom fields**.
+- **Where do I find it?** The chips on the card, and **Checks** in the card's details. If you can edit the card, select the chip to change its value.
     - To show one in a column, or create one there: **Column settings… › Sub-columns & checks**, then **Checks, any order**.
     - To edit its values: **Board settings → Card fields**.
 - **Full section:** [Dimension fields](dimension-fields.md#dimension-fields-13) and [Checks in a column](sub-columns.md#sub-columns-and-tracks).

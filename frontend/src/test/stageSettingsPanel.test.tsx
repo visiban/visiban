@@ -470,9 +470,9 @@ describe('TrackChips and GateProgress', () => {
     const items = screen.getAllByRole('listitem')
     expect(items.map((li) => li.getAttribute('data-track-state'))).toEqual(['done', 'open', 'not_applicable'])
     expect(screen.getByText('Technical: done')).toHaveClass('sr-only')
-    expect(items[2]).toHaveAttribute('title', "Legal: not applicable for this swimlane. Set in the card's Custom fields.")
-    // #2542: chips are not controls; an sr-only line says where a track's value is set, once per card.
-    expect(screen.getByText("Checks in this column, set in the card's Custom fields.")).toHaveClass('sr-only')
+    expect(items[2]).toHaveAttribute('title', "Legal: not applicable for this swimlane. The swimlane sets this, so it can't be changed here.")
+    // Without edit rights the chips are not controls (#3491); an sr-only line names the group, once per card.
+    expect(screen.getByText('Checks in this column.')).toHaveClass('sr-only')
     expect(items.every((li) => !li.hasAttribute('tabindex') && !li.querySelector('a, button, input'))).toBe(true)
     expect(items.every((li) => li.querySelector('svg'))).toBe(true)
   })

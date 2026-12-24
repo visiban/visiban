@@ -28,7 +28,7 @@ const card = (target_date: string | null) => ({
 
 function Section({ date, onClose }: { date: string | null; onClose?: () => void }) {
   useEscapeStack(() => { onClose?.(); }, 30);
-  return <CardDimensionsSection board={board} card={card(date)} canEdit onCardUpdated={vi.fn()} onChangeValue={vi.fn()} />;
+  return <CardDimensionsSection board={board} card={card(date)} canEdit onCardUpdated={vi.fn()} onSaveValue={vi.fn()} />;
 }
 const target = () => screen.getByLabelText("Target date (optional)") as HTMLInputElement;
 const pick = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });

@@ -57,7 +57,7 @@ describe("DimensionChips (#1922)", () => {
   it("spells out each state for screen readers and the tooltip, never color alone", () => {
     render(<DimensionChips dimensions={[{ id: 1, name: "Security", state: "open", fromLane: false }, { id: 2, name: "Budget", state: "done", fromLane: false }, { id: 3, name: "Legal", state: "not_applicable", fromLane: false }]} attention={[]} />);
     expect(screen.getByText("Security: open")).toHaveClass("sr-only");
-    expect(screen.getByText("Budget: done").closest("li")).toHaveAttribute("title", "Budget: done. Set in the card's Custom fields.");
+    expect(screen.getByText("Budget: done").closest("li")).toHaveAttribute("title", "Budget: done.");
     expect(screen.getByText("Legal: not applicable").closest("li")).toHaveAttribute("data-dimension-state", "not_applicable");
     expect(screen.queryByTestId("card-dimension-attention")).not.toBeInTheDocument();
   });
@@ -140,7 +140,7 @@ describe("Not set chip (#2974)", () => {
     render(<DimensionChips dimensions={[{ ...check, notSet: true }]} attention={[]} />);
     const chip = screen.getByRole("listitem");
     expect(screen.getByText("Legal: not set")).toHaveClass("sr-only");
-    expect(chip).toHaveAttribute("title", "Legal: not set. Set in the card's Custom fields.");
+    expect(chip).toHaveAttribute("title", "Legal: not set.");
     expect(chip).toHaveAttribute("data-dimension-state", "open");
     expect(chip).toHaveClass("border-dashed");
     expect(chip.querySelectorAll("svg circle")).toHaveLength(2);

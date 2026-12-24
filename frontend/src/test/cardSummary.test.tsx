@@ -826,11 +826,16 @@ describe('CardSummary track hint (#2542)', () => {
     columns: board.columns.map((c) => (c.id === 2 ? { ...c, tracks: [{ id: 1, field_id: 1, field_uid: 'f1', name: 'Deal value', position: 0 }] } : c)),
   } as unknown as BoardFull
 
-  it('shows a visible static where-to-set line under the tracks, with no focusable element', () => {
-    setup({ board: trackBoard })
+  it('says where to change a check, as static text with no focusable element', () => {
+    setup({ board: trackBoard, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
     const hint = screen.getByTestId('summary-track-hint')
-    expect(hint).toHaveTextContent("Set in the card's Custom fields.")
+    expect(hint).toHaveTextContent("Change a check from its chip on the card, or in the card's Checks section.")
     expect(hint.querySelector('a, button, input, [tabindex]')).toBeNull()
+  })
+
+  it('omits the line for someone who cannot change a check (#3491)', () => {
+    setup({ board: trackBoard, currentUserId: 8, card: { ...card, created_by: { id: 7 } } as unknown as Card })
+    expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
   })
 
   it('omits the line when the card has no tracks', () => {

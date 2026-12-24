@@ -48,7 +48,7 @@ const act = (id: number, event_type: string, item_text: string, from_value: stri
   ({ id, event_type, item_text, from_value, to_value, created_at, actor: user(1, "Marcus Hale") }) as unknown as CardActivity;
 
 const renderSection = (card: Card, extra: Partial<React.ComponentProps<typeof CardDimensionsSection>> = {}, b: BoardFull = board) =>
-  render(<CardDimensionsSection board={b} card={card} canEdit userTimezone="UTC" onCardUpdated={vi.fn()} onChangeValue={vi.fn()} {...extra} />);
+  render(<CardDimensionsSection board={b} card={card} canEdit userTimezone="UTC" onCardUpdated={vi.fn()} onSaveValue={vi.fn()} {...extra} />);
 
 beforeEach(() => {
   getActivities.mockReset().mockResolvedValue([]);
@@ -149,14 +149,14 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows summary, state chips, Set value for no value, and the needs-attention line", async () => {
+  it("shows summary, state chips, a Not set picker for no value, and the needs-attention line", async () => {
     renderSection(makeCard({ 2: "Approved" }, [plan(1, { target_date: "2020-01-01" })]));
     expect(screen.getByTestId("card-dimensions-summary")).toHaveTextContent("1 of 4 done · 1 needs attention");
     expect(screen.getByTestId("dimension-block-1")).toHaveAttribute("data-needs-attention", "true");
     expect(screen.getByText("Needs attention: open and the target date, Jan 1, has passed")).toBeInTheDocument();
     expect(screen.getByText("Needs attention: open and the target date, Jan 1, has passed").parentElement?.querySelector('[data-status-icon="warning"]')).not.toBeNull();
     expect(screen.getByText("Done")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Set value of Legal review in Custom fields" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Not set, Value of Legal review" })).toBeInTheDocument();
     expect(screen.getAllByText("Not set").length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByText("Loading checks")).not.toBeInTheDocument());
   });
@@ -168,13 +168,6 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByText("Unassigned · No next action · No target date")).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("Change value jumps to the field's control", () => {
-    const onChangeValue = vi.fn();
-    renderSection(makeCard({ 1: "Pending" }), { onChangeValue });
-    fireEvent.click(screen.getByRole("button", { name: "Change value of Legal review in Custom fields" }));
-    expect(onChangeValue).toHaveBeenCalledWith(1);
   });
 
   it("saves only the next action on blur, then announces Saved", async () => {
@@ -263,11 +256,10 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(box).toHaveAttribute("aria-describedby", screen.getByTestId("dimension-counter-1").id);
   });
 
-  it("viewers get read-only text: no inputs, no Change value link, no Saved", () => {
+  it("viewers get read-only text: no inputs, no value picker, no Saved", () => {
     renderSection(makeCard({ 1: "Pending" }, [plan(1, { owner: user(2, "Priya Raman"), next_action: "Chase", target_date: "2020-01-01" })]), { canEdit: false });
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Change value/ })).not.toBeInTheDocument();
     expect(screen.getByText("Priya Raman")).toBeInTheDocument();
     expect(screen.getByText("Jan 1, passed")).toBeInTheDocument();
     expect(screen.getByText("Chase")).toBeInTheDocument();
