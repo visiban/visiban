@@ -165,8 +165,8 @@ A `"multi_select"` field holds any number of the definition's `choices`, on card
 - **Clients that do not recognize `"multi_select"`** should render the value as plain text;
   it is always a string.
 - **Export.** The JSON export carries the stored string unchanged. The CSV export writes the
-  entries joined with `"; "` (`web; ios`), each entry formula-sanitized like every other CSV
-  cell.
+  entries joined with `"; "` (`web; ios`), [formula-escaped](board-export.md#csv-formula-escaping)
+  as one cell like every other CSV cell.
 - **Extension points.** Enterprise `CUSTOM_FIELD_VALIDATORS` /
   `SWIMLANE_CUSTOM_FIELD_VALIDATORS` hooks receive `field_type == "multi_select"` and the
   canonical string (for example `'["web","ios"]'`), never a list; a hook that rewrites the

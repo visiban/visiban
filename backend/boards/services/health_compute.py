@@ -33,9 +33,10 @@ list's default sort; a nightly job must not reorder it).
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from django.db import transaction
+from django.db import connections, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -96,6 +97,36 @@ def lane_counts(board):
     return {row.pop("swimlane_id"): {k: row[k] for k in COUNT_KEYS} for row in rows}
 
 
+@contextmanager
+def _jit_off(using):
+    """Run the block's queries with PostgreSQL's JIT compiler off (#3335).
+
+    The attention aggregate runs several correlated subqueries per card, so
+    the planner's estimate passes ``jit_above_cost`` at a few thousand open
+    cards, and compiling then costs many times the execution itself. A
+    cheaper query shape would only move that card count, not remove it.
+
+    ``SET LOCAL`` inside a transaction, never a session ``SET``: under
+    PgBouncer transaction pooling (and our own pool) the next transaction may
+    run on another server connection, or hand this one to another request.
+    """
+    connection = connections[using]
+    if connection.vendor != "postgresql":
+        yield
+        return
+    # Inside a caller's transaction SET LOCAL outlives our savepoint, so put
+    # the old value back. On an error the rollback does that for us.
+    nested = connection.in_atomic_block
+    with transaction.atomic(using=using), connection.cursor() as cursor:
+        if nested:
+            cursor.execute("SHOW jit")
+            previous = cursor.fetchone()[0]
+        cursor.execute("SET LOCAL jit = off")
+        yield
+        if nested:
+            cursor.execute("SELECT set_config('jit', %s, true)", [previous])
+
+
 #: Most boards one :func:`attention_counts_for_boards` call may count (#3186): the
 #: board list's largest page, so one Home page is always one request.
 ATTENTION_COUNTS_MAX_BOARDS = 200
@@ -113,7 +144,8 @@ def attention_counts_for_boards(board_ids, now=None):
     Does not check access: the caller passes only ids the viewer may open.
     Every id passed is in the result, with zeros when it has no open card, so
     a missing entry never reads as 0. One columns query and one aggregate,
-    whatever the number of boards.
+    whatever the number of boards. On PostgreSQL the aggregate runs with JIT off
+    (:func:`_jit_off`, #3335).
     """
     from ..models import Card, Column
     from ..serializers import _annotate_is_stale
@@ -135,8 +167,9 @@ def attention_counts_for_boards(board_ids, now=None):
         stale=Count("id", filter=Q(_is_stale_annotated=True)),
         blocked=Count("id", filter=actionable_blocked_q(rule.today)),
     ).order_by()
-    for row in rows:
-        out[row["board_id"]] = {"stale": row["stale"], "blocked": row["blocked"]}
+    with _jit_off(rows.db):
+        for row in rows:
+            out[row["board_id"]] = {"stale": row["stale"], "blocked": row["blocked"]}
     return out
 
 
