@@ -11,6 +11,8 @@ import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
 
 let mockSearchParams = new URLSearchParams()
+/** Navigates the mounted board, as a link would. */
+let navigateTo: (search: string) => void = () => {}
 const mockSetSearchParams = vi.fn()
 
 vi.mock('@dnd-kit/core', () => ({
@@ -38,6 +40,7 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'default' }),
   useSearchParams: () => {
     const [params, setParams] = React.useState<URLSearchParams>(() => new URLSearchParams(mockSearchParams))
+    navigateTo = (search) => setParams(new URLSearchParams(search))
     const setter = (next: URLSearchParams | Record<string, string> | ((prev: URLSearchParams) => URLSearchParams), _opts?: unknown) => {
       mockSetSearchParams(next, _opts)
       const resolved = typeof next === 'function'
@@ -337,6 +340,32 @@ describe('BoardView — filters survive a trip through Children and Matrix views
     await user.click(screen.getByRole('button', { name: /^View/ }))
     await user.click(within(screen.getByRole('group', { name: 'Show as' })).getByRole('button', { name: 'Cards' }))
     await expectAllStillOn()
+  })
+
+  it('a link into Children view, as on the card sheet, keeps the quick filters', async () => {
+    await setUp()
+    act(() => navigateTo('show=children&lane=20'))
+    expect(await screen.findByTestId('children-ignored-filters')).toHaveTextContent('quick filters (Stale)')
+    press('m')
+    press('m')
+    await expectAllStillOn()
+  })
+
+  it('does not bring back quick filters after Cards view was opened without them', async () => {
+    const user = await setUp()
+    press('m')
+    press('m')
+    expect(await screen.findByTestId('matrix-stub')).toBeInTheDocument()
+    // A link to the plain board: Cards view, no quick filters in its address.
+    act(() => navigateTo(''))
+    await waitFor(() => expect(screen.getByTestId('swim-20')).toBeInTheDocument())
+    act(() => navigateTo('show=children'))
+    expect(await screen.findByTestId('children-ignored-filters')).not.toHaveTextContent('quick filters')
+    await user.click(screen.getByRole('button', { name: /^View/ }))
+    await user.click(within(screen.getByRole('group', { name: 'Show as' })).getByRole('button', { name: 'Cards' }))
+    await waitFor(() => expect(screen.getByTestId('swim-20')).toBeInTheDocument())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(shownSet()).not.toBe('1,2,4')
   })
 
   it('Show as names what each view leaves out before switching, and describes its button', async () => {

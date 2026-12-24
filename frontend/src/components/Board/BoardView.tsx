@@ -3539,19 +3539,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     else if (remembered === "matrix" && matrixAvailable) setSearchParams((prev) => { prev.set("layout", "matrix"); return prev; }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restore the remembered mode once per board, not per URL change
   }, [board.id, childrenModeAvailable, matrixAvailable]);
-  // #3495 — quick filters live in `?show=`, which Children view overwrites and Matrix view clears: they are held
-  // here while another view is shown and written back on return. A page reload drops them (they are URL only).
-  const [heldShowChips, setHeldShowChips] = useState<{ boardId: number; chips: ShowChipFilter[] } | null>(null);
+  // #3495 — quick filters live in `?show=`, which Children view overwrites and Matrix view clears, by Show as, M, a
+  // lane action or a link. The set last seen is kept while another view is shown and written back on return; Cards
+  // view with none forgets it. A page reload drops it (URL only).
   const cardsShown = !childrenMode && !matrixMode;
-  const heldChips = !cardsShown && heldShowChips?.boardId === board.id ? heldShowChips.chips : NO_CHIPS;
-  const holdShowChips = useCallback(() => {
-    if (showChips.length > 0) setHeldShowChips({ boardId: board.id, chips: showChips });
-    else if (cardsShown) setHeldShowChips(null);
-  }, [board.id, showChips, cardsShown]);
+  const lastShowChips = useRef<{ boardId: number; chips: ShowChipFilter[] }>({ boardId: board.id, chips: NO_CHIPS });
+  if (cardsShown || showChips.length > 0) lastShowChips.current = { boardId: board.id, chips: showChips };
+  const heldChips = !cardsShown && lastShowChips.current.boardId === board.id ? lastShowChips.current.chips : NO_CHIPS;
   const setShowMode = useCallback((mode: BoardShowMode) => {
     saveShowMode(board.id, mode);
-    if (mode !== "cards") holdShowChips();
-    else setHeldShowChips(null);
     setSearchParams((prev) => {
       if (mode === "children") { prev.set("show", "children"); prev.delete("layout"); }
       else if (mode === "matrix") { prev.set("layout", "matrix"); prev.delete("show"); prev.delete("lane"); }
@@ -3562,15 +3558,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
       return prev;
     }, { replace: true });
-  }, [board.id, setSearchParams, holdShowChips, heldChips]);
+  }, [board.id, setSearchParams, heldChips]);
   // The Children lane action: Children mode at that lane (`?show=children&lane=<id>`), remembered like the switch.
   const openChildrenLane = useCallback((laneId: number) => {
     saveShowMode(board.id, "children");
-    holdShowChips();
     setChildrenLaneFocus(laneId);
     // The link opens that lane expanded with the others collapsed, every lane still drawn: Focus is cleared.
     setSearchParams((prev) => { prev.set("show", "children"); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
-  }, [board.id, setSearchParams, holdShowChips]);
+  }, [board.id, setSearchParams]);
   const showChipCountsValue = useMemo(
     () => showChipCounts(board.cards, board.columns),
     // todayStr: the clock read that moves the overdue boundary at local midnight.
