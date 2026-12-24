@@ -839,7 +839,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
-  // "Loading dimensions" is announced once, on the first read; a re-read after a save stays quiet.
+  // "Loading history" is announced once, on the first read; a re-read after a save stays quiet.
   const [loadedOnce, setLoadedOnce] = useState(false);
 
   const historyRetryRef = useRef<HTMLButtonElement>(null);
@@ -890,6 +890,10 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
 
   if (sorted.length === 0) return null;
   const r = readiness(sorted);
+  // A swimlane's not-applicable items have no picker, so values are mentioned only when one can be picked.
+  const saveNote = sorted.some((b) => !b.fromLane)
+    ? " Values save when you pick one; owner, date and next action save when you leave the field."
+    : " Owner, date and next action save when you leave the field.";
   const ordered = ids.flatMap((id) => sorted.find((b) => b.def.id === id) ?? []);
   const folded = ordered.filter((b) => foldedIds.has(b.def.id));
   const shown = showFolded ? ordered : ordered.filter((b) => !foldedIds.has(b.def.id));
@@ -900,7 +904,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       <div>
         <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">To finish</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">The same for every card on this board.{canEdit && " Values save when you pick one; owner, date and next action save when you leave the field."}</p>
+        <p className="text-xs text-fg-muted">Every card on this board has this same list.{canEdit && saveNote}</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
           {"Plan edits are in "}

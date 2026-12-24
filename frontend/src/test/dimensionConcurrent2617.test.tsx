@@ -622,15 +622,21 @@ describe("History pointer", () => {
   it("says Plan edits are in History and links to it", () => {
     const onOpenHistory = vi.fn();
     render(<CardDimensionsSection {...props} onOpenHistory={onOpenHistory} card={card(plan())} />);
-    expect(screen.getByText("The same for every card on this board. Values save when you pick one; owner, date and next action save when you leave the field.")).toBeInTheDocument();
+    expect(screen.getByText("Every card on this board has this same list. Values save when you pick one; owner, date and next action save when you leave the field.")).toBeInTheDocument();
     expect(screen.getByText(/Plan edits are in/)).toHaveTextContent("Plan edits are in History.");
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(onOpenHistory).toHaveBeenCalled();
   });
 
+  it("does not mention picking a value when the swimlane sets every item (#2974)", () => {
+    const exempt = { ...board, swimlanes: [{ ...board.swimlanes[0], not_applicable_field_ids: [1] }] } as unknown as BoardFull;
+    render(<CardDimensionsSection {...props} board={exempt} card={card(plan())} />);
+    expect(screen.getByText("Every card on this board has this same list. Owner, date and next action save when you leave the field.")).toBeInTheDocument();
+  });
+
   it("does not explain saving to someone who cannot edit (#2974)", () => {
     render(<CardDimensionsSection {...props} canEdit={false} card={card(plan())} />);
-    expect(screen.getByText("The same for every card on this board.")).toBeInTheDocument();
+    expect(screen.getByText("Every card on this board has this same list.")).toBeInTheDocument();
     expect(screen.queryByText(/Values save when/)).toBeNull();
   });
 

@@ -179,7 +179,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
     return false;
   };
 
-  const hiddenWithValues = CARD_SECTION_ROWS.filter((r) => r.key !== "child_cards" && !sections[r.key]).map((r) => r.name);
+  const hiddenWithValues = CARD_SECTION_ROWS.filter((r) => r.key !== "child_cards" && !sections[r.key]).map((r) => r.cardName ?? r.name);
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row" data-testid="card-sections-settings">
