@@ -16,7 +16,7 @@ from accounts.checks import check_login_by_code_off
 from accounts.models import User
 from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient, reauthenticate
 
-PASSWORD = "Str0ng-pass-3446"
+PASSWORD = "Fixture pass, not real 1!"
 ACCOUNT = "owner@example.com"
 SECOND = "second@example.com"
 

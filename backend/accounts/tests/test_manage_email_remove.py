@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient, reauthenticate
 
-PASSWORD = "Str0ng-pass-remove"
+PASSWORD = "Fixture pass, not real 1!"
 ACCOUNT = "owner@example.com"
 SECOND = "second@example.com"
 
