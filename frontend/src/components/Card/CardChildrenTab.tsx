@@ -852,7 +852,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
             </div>
           );
         })()}
-        {/* Tab stop 8 (#2370): the parent's whole lane in Children mode on this board. */}
+        {/* Tab stop 8 (#2370): the parent's whole lane in Children view on this board. */}
         {lane && board.cards_can_have_children === true && (() => {
           const href = `/boards/${board.id}?show=children&lane=${lane.id}`;
           const text = allChildrenLinkText(lane.name, laneCounts.get(lane.id) ?? null);

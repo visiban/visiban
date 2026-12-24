@@ -78,4 +78,4 @@ The filter strip's lane filter trigger is named **Lane filters**, so it is never
 - **All lanes** (`E`): **Collapse all** and **Expand all**. `C` collapses the lane under the pointer.
 - **Hide lanes with no matching cards**, the same setting as in the lane filters.
 
-Children mode has no Lanes menu: its lane picker is **Show lanes** in **View**.
+Children view has no Lanes menu: its lane picker is **Show lanes** in **View**.

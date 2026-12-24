@@ -333,7 +333,7 @@ A PATCH/PUT racing an archive or move is evaluated against the card's state when
 
 **Patchable fields:** `title`, `description`, `priority`, `weight`, `due_date`, `assignee_id`, `label_ids`, `custom_field_values`, `external_ref`
 
-*(1.3+, #2654)* Changing the `title` or `assignee_id` of a card that is a live child also sends `card.children_changed` `{parent_id}` to its parent's board (not for other fields), so the parent's Children tab and Children mode refresh. The same holds for a title or assignee change made through MCP or the Django admin. See [WebSockets](websockets.md).
+*(1.3+, #2654)* Changing the `title` or `assignee_id` of a card that is a live child also sends `card.children_changed` `{parent_id}` to its parent's board (not for other fields), so the parent's Children tab and Children view refresh. The same holds for a title or assignee change made through MCP or the Django admin. See [WebSockets](websockets.md).
 
 > **Links and images in a description (changed in 1.3):** on every instance, a `description` write is held to the same link and image rules as a `"markdown"` comment:
 >

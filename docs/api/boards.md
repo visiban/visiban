@@ -214,4 +214,4 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 <a id="children-setting-blockers-since-13"></a>
 <a id="default-child-board-options-since-13"></a>
 <a id="delete-impact-since-13"></a>
-[Parent boards and children mode](board-parents.md): read parent boards, flows, attention counts and the [children view](board-parents.md#children-mode-since-13), and check child settings and delete impact.
+[Parent boards and children view](board-parents.md): read parent boards, flows, attention counts and the [children view](board-parents.md#children-mode-since-13), and check child settings and delete impact.

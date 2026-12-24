@@ -112,7 +112,7 @@ Under the header, the phone toolbar is:
 **View menu**, in order:
 
 1. <span class="vb-version" title="Added in 1.3">1.3+</span> **Show column rules** (everyone but board admins, who always see the rules). It appears only once a column has its own stale threshold, "never stale" or entry requirements (your saved choice is kept while hidden), shows on and locked while **Always show column rules** is on, and on a phone is also the first item in **Board actions** ⋮.
-2. **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one; <kbd>M</kbd> cycles them), with a line saying what Children shows.
+2. **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one; <kbd>M</kbd> cycles them), with a line saying what Children view shows. When filters are on, it also says which ones a view won't apply ("Won't apply: priority, quick filters."); they are still on when you return to Cards view.
 3. **Preset**, card density and card layout (Expanded or Compact), the last two each with a line saying what it changes.
 4. **Overlay** (the select reads its current value, "None" by default).
 5. **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only with a gated stage) and **Show archived cards**.

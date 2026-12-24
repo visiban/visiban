@@ -16,7 +16,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
-      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette', 'Groups page',
+      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children view', 'Matrix view', 'History view', 'Command palette', 'Groups page',
     ])
   })
 
@@ -90,13 +90,13 @@ describe('KeyboardShortcutsOverlay', () => {
       'N | Add a subgroup under the selected group, in a row of the tree (group admins)',
     ]))
     expect(rows('Command palette')).toContain('⌘Enter | Open a board result in a new tab')
-    expect(rows('Children mode')).toEqual([
+    expect(rows('Children view')).toEqual([
       '↑ ↓ ← → | Move between parents and children',
       'Home / End | First or last cell in the row; add Ctrl for the whole grid',
       '⇧Enter | On a parent row, open the parent card',
       'Esc | Leave the grid',
     ])
-    expect(rows('Matrix')).toEqual([
+    expect(rows('Matrix view')).toEqual([
       '↑ ↓ ← → | Move between cells',
       'Home / End | First or last cell in the row; add ⌘ or Ctrl for the whole grid',
       'Page Up / Page Down | Move ten rows',
@@ -295,7 +295,7 @@ describe('KeyboardShortcutsOverlay qualifiers (#3100)', () => {
 
   it('states the Children mode limitation and that C toggles', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
-    expect(screen.getByText('E, C, F, /, J and K do nothing in Children mode.')).toBeInTheDocument()
+    expect(screen.getByText('E, C, F, /, J and K do nothing in Children view.')).toBeInTheDocument()
     expect(screen.getByText('Collapse or expand the hovered swimlane')).toBeInTheDocument()
   })
 
@@ -306,33 +306,33 @@ describe('KeyboardShortcutsOverlay qualifiers (#3100)', () => {
     it('a fresh board lists neither and names neither in the Cards note', () => {
       render(<KeyboardShortcutsOverlay onClose={() => {}} />)
       expect(headings()).not.toContain('Card Children tab')
-      expect(headings()).not.toContain('Children mode')
-      expect(headings()).not.toContain('Matrix')
+      expect(headings()).not.toContain('Children view')
+      expect(headings()).not.toContain('Matrix view')
       expect(cardsNote()).toMatch(/not on phones\. While/)
     })
 
     it('a board with both lists both and names both', () => {
       render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode hasMatrix />)
-      expect(headings()).toEqual(expect.arrayContaining(['Card Children tab', 'Children mode', 'Matrix']))
-      expect(cardsNote()).toMatch(/not on phones, in Children mode or the Matrix\./)
+      expect(headings()).toEqual(expect.arrayContaining(['Card Children tab', 'Children view', 'Matrix view']))
+      expect(cardsNote()).toMatch(/not on phones, in Children view or Matrix view\./)
     })
 
     it('a board with only one mode lists and names only that one', () => {
       const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} hasChildrenMode />)
-      expect(headings()).toContain('Children mode')
-      expect(headings()).not.toContain('Matrix')
-      expect(cardsNote()).toMatch(/not on phones or in Children mode\. While/)
+      expect(headings()).toContain('Children view')
+      expect(headings()).not.toContain('Matrix view')
+      expect(cardsNote()).toMatch(/not on phones or in Children view\. While/)
       unmount()
       render(<KeyboardShortcutsOverlay onClose={() => {}} hasMatrix />)
-      expect(headings()).toContain('Matrix')
-      expect(headings()).not.toContain('Children mode')
-      expect(cardsNote()).toMatch(/not on phones or in the Matrix\. While/)
+      expect(headings()).toContain('Matrix view')
+      expect(headings()).not.toContain('Children view')
+      expect(cardsNote()).toMatch(/not on phones or in Matrix view\. While/)
     })
 
     it('off a board lists none of the board sections', () => {
       render(<KeyboardShortcutsOverlay onClose={() => {}} onBoard={false} />)
-      expect(headings()).not.toContain('Matrix')
-      expect(headings()).not.toContain('Children mode')
+      expect(headings()).not.toContain('Matrix view')
+      expect(headings()).not.toContain('Children view')
     })
   })
 })

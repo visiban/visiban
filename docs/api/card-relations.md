@@ -212,7 +212,7 @@ The record has no
 API, export or event of its own; linking the pair again clears it, and
 deleting either card removes it.
 
-The Board tab's Children mode reads every parent's rollup and children on a board at once through [`GET /boards/{id}/children-view/`](boards.md#children-mode-since-13) (#2370).
+The Board tab's Children view reads every parent's rollup and children on a board at once through [`GET /boards/{id}/children-view/`](boards.md#children-mode-since-13) (#2370).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/children/`
 
@@ -709,6 +709,6 @@ ids only.
 - `card.children_changed` is also sent when a child changes a rollup state.
 - `card.children_bulk_changed {parent_ids}` is sent when a child-board column's `is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected.
 - Since 1.3 `card.children_changed` is also sent when a live child's title or assignee changes.
-- Since 1.3 `card.children_bulk_changed {parent_ids: []}` is sent when a child board's name, WIP enforcement or columns change (it names no parent; re-read Children mode). That includes a column's stale rule, its entry requirements, or the name of a field they name or the delete of a field set they name.
+- Since 1.3 `card.children_bulk_changed {parent_ids: []}` is sent when a child board's name, WIP enforcement or columns change (it names no parent; re-read Children view). That includes a column's stale rule, its entry requirements, or the name of a field they name or the delete of a field set they name.
 
 See [WebSockets](websockets.md).

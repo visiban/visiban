@@ -224,7 +224,9 @@ import { type LaneFieldKey, countUnusableLaneRules, isLaneFilterActive, laneFilt
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
 import ChildrenModeView from "./ChildrenModeView";
 import DimensionMatrixView from "./DimensionMatrixView";
-import { MATRIX_MAX_LANE_IDS, matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, setDimensionKeys, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
+import { MATRIX_MAX_LANE_IDS, matrixDimensionFilters, matrixLockedDimensionIds, setDimensionKeys, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
+import { InfoIcon } from "../Common/StatusIcons";
+import { ignoredFilterNames, shortFilterName } from "../../utils/viewFilters";
 import type { MatrixDimensionFilter } from "../../utils/dimensionMatrix";
 import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
@@ -545,6 +547,7 @@ const CARD_ACTION_TOAST_KEY = "card-action";
 
 /** The per-card and per-column entry counts on a board with no requirements (#2656). */
 const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
+const NO_CHIPS: ShowChipFilter[] = [];
 
 // Lanes are fixed rows during a lane drag (#2885): no neighbor shifts, the drop line says where the
 // lane lands. A null strategy is dnd-kit's "no transform for anyone".
@@ -3455,11 +3458,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const matrixAvailable = board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
-  // #3174 — the per-column stale chip filters the board grid; Children and Matrix have no column headers to
-  // clear it from, so switching to either drops it.
-  useEffect(() => {
-    if (childrenMode || matrixMode) setStaleColumnId(null);
-  }, [childrenMode, matrixMode]);
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
   // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
@@ -3489,11 +3487,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toggleMatrixResolution = useCallback((fieldId: number, res: DimensionFilterResolution) => {
     setFilters(toggleDimensionResolution(filters, fieldId, res));
   }, [filters, setFilters]);
-  // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
-  const matrixIgnoredFilters = useMemo(
-    () => matrixIgnoredFilterNames(effectiveFilters, board.custom_field_definitions, { laneFilterApplied: matrixLaneIds !== null }),
-    [effectiveFilters, board.custom_field_definitions, matrixLaneIds],
-  );
   const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
   // Focus (the band's Focus, the View menu's Show lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
@@ -3546,22 +3539,38 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     else if (remembered === "matrix" && matrixAvailable) setSearchParams((prev) => { prev.set("layout", "matrix"); return prev; }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restore the remembered mode once per board, not per URL change
   }, [board.id, childrenModeAvailable, matrixAvailable]);
+  // #3495 — quick filters live in `?show=`, which Children view overwrites and Matrix view clears: they are held
+  // here while another view is shown and written back on return. A page reload drops them (they are URL only).
+  const [heldShowChips, setHeldShowChips] = useState<{ boardId: number; chips: ShowChipFilter[] } | null>(null);
+  const cardsShown = !childrenMode && !matrixMode;
+  const heldChips = !cardsShown && heldShowChips?.boardId === board.id ? heldShowChips.chips : NO_CHIPS;
+  const holdShowChips = useCallback(() => {
+    if (showChips.length > 0) setHeldShowChips({ boardId: board.id, chips: showChips });
+    else if (cardsShown) setHeldShowChips(null);
+  }, [board.id, showChips, cardsShown]);
   const setShowMode = useCallback((mode: BoardShowMode) => {
     saveShowMode(board.id, mode);
+    if (mode !== "cards") holdShowChips();
+    else setHeldShowChips(null);
     setSearchParams((prev) => {
       if (mode === "children") { prev.set("show", "children"); prev.delete("layout"); }
       else if (mode === "matrix") { prev.set("layout", "matrix"); prev.delete("show"); prev.delete("lane"); }
-      else { prev.delete("show"); prev.delete("lane"); prev.delete("layout"); }
+      else {
+        const chips = parseShowChips(prev.get("show"));
+        prev.delete("show"); prev.delete("lane"); prev.delete("layout");
+        writeShowChips(prev, chips.length > 0 ? chips : heldChips);
+      }
       return prev;
     }, { replace: true });
-  }, [board.id, setSearchParams]);
+  }, [board.id, setSearchParams, holdShowChips, heldChips]);
   // The Children lane action: Children mode at that lane (`?show=children&lane=<id>`), remembered like the switch.
   const openChildrenLane = useCallback((laneId: number) => {
     saveShowMode(board.id, "children");
+    holdShowChips();
     setChildrenLaneFocus(laneId);
     // The link opens that lane expanded with the others collapsed, every lane still drawn: Focus is cleared.
     setSearchParams((prev) => { prev.set("show", "children"); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
-  }, [board.id, setSearchParams]);
+  }, [board.id, setSearchParams, holdShowChips]);
   const showChipCountsValue = useMemo(
     () => showChipCounts(board.cards, board.columns),
     // todayStr: the clock read that moves the overdue boundary at local midnight.
@@ -3631,10 +3640,32 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // empty set with nothing left to clear it from. `activeStaleColumnId` drops it in the same render, and the
   // effect forgets the id.
   const staleColumn = staleColumnId === null ? undefined : board.columns.find((c) => c.id === staleColumnId);
-  const activeStaleColumnId = staleColumn?.id ?? null;
+  // #3495: outside Cards view it is held, not applied, and returns with Cards.
+  const activeStaleColumnId = cardsShown ? staleColumn?.id ?? null : null;
+  const staleColumnGone = staleColumnId !== null && !staleColumn;
   useEffect(() => {
-    if (staleColumnId !== null && activeStaleColumnId === null) setStaleColumnId(null);
-  }, [staleColumnId, activeStaleColumnId]);
+    if (staleColumnGone) setStaleColumnId(null);
+  }, [staleColumnGone]);
+  // #3495 — what Children and Matrix views leave out, for View > Show as and each view's own note.
+  const viewFilterInput = {
+    filters: effectiveFilters, defs: board.custom_field_definitions, laneFilterApplied: matrixLaneIds !== null,
+    quickFilters: showChips.length > 0 ? showChips : heldChips, staleColumnName: staleColumn?.name ?? null,
+  };
+  const childrenIgnoredFilters = ignoredFilterNames("children", viewFilterInput);
+  const matrixIgnoredFilters = ignoredFilterNames("matrix", viewFilterInput);
+  const childrenNote = childrenIgnoredFilters.length > 0
+    ? `Filters not applied in Children view: ${childrenIgnoredFilters.join(", ")}. They apply again in Cards view.`
+    : null;
+  // Read once on each entry into Children view; a view switch with M moves no focus, so this is the feedback.
+  const { message: childrenAnnouncement, announce: announceChildren } = useLiveAnnouncer();
+  const childrenAnnounced = useRef(false);
+  const childrenShown = childrenMode && view === "board";
+  useEffect(() => {
+    if (!childrenShown) { childrenAnnounced.current = false; announceChildren(""); return; }
+    if (childrenAnnounced.current || childrenNote === null) return;
+    childrenAnnounced.current = true;
+    announceChildren(childrenNote);
+  }, [childrenShown, childrenNote, announceChildren]);
   // The column's stale quick filter shows every stale card in it, the ones other filters hid included.
   const filteredCardIds: Set<number> | null = useStableSet(useMemo(() => {
     if (activeStaleColumnId === null) return chipFilteredCardIds;
@@ -5148,8 +5179,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // "Hide lanes with no matching cards" is a lane setting, not a filter: it stays (#2214).
     const laneFilter = withHideUnmatched(undefined, filters.laneFilter?.hideUnmatched === true);
     changeWithUndo(laneFilter ? { ...EMPTY_FILTER, laneFilter } : EMPTY_FILTER, yourView.undoMessage, { view: { sort: null, showChips: [] } });
-    // The stale-column chip is a glance, not part of the view: cleared, and not brought back by Undo.
-    setStaleColumnId(null);
+    // The stale-column chip is a glance, not part of the view: cleared, and not brought back by Undo. In Matrix
+    // view it is only held (#3495), like the quick filters, so a Clear there leaves it.
+    if (!matrixMode) setStaleColumnId(null);
     laneSort.dismissNotice();
   };
   // Clear unmounts its own button once the URL commits, which can be a render later than the filters. Focus then goes
@@ -5707,7 +5739,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     />
                   ) : undefined}
                   onOpened={() => { if (movedNoteRef.current?.key === "moved_view") retireNoticeRef.current("moved_view"); }}
-                  showAs={showAsModes ? { modes: showAsModes, current: currentLayout, onChange: setShowMode } : undefined}
+                  showAs={showAsModes ? {
+                    modes: showAsModes, current: currentLayout, onChange: setShowMode,
+                    ignored: { children: childrenIgnoredFilters.map((n) => shortFilterName(n)), matrix: matrixIgnoredFilters.map((n) => shortFilterName(n)) },
+                  } : undefined}
                   childBoards={childBoards}
                   childBoardsBadge={giveWayStep >= 2}
                   laneExampleCount={laneExampleCount}
@@ -6221,11 +6256,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{dndAnnouncement}</div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{overlayAnnouncement}</div>
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="children-view-announcement">{childrenAnnouncement}</div>
 
       {childrenMode ? (
         <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
         {/* The Activity drawer opens over Children mode as it does over the grid (#2763). */}
-        <SectionErrorBoundary section="Children mode">
+        {childrenNote && (
+          <p role="note" data-testid="children-ignored-filters" className="px-3 max-[599px]:px-4 py-1 text-xs text-fg-secondary border-b border-line bg-surface break-words">
+            <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
+            {childrenNote}
+          </p>
+        )}
+        <SectionErrorBoundary section="Children view">
           <ChildrenModeView
             boardId={board.id}
             laneId={childrenLane}

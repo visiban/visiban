@@ -505,7 +505,7 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin.
 
-*(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children mode frame as a rename. **Every card's value for that field is deleted
+*(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children view frame as a rename. **Every card's value for that field is deleted
 with it.** *(since 1.3)* So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since #2664, groups by it.
 
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
