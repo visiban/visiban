@@ -1,6 +1,7 @@
 import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useContext, memo } from "react";
 import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
+import CardParentPath from "./CardParentPath";
 import { CardChildrenCount, CardChildrenCountSkeleton } from "./CardChildrenRollup";
 import { useRollupLoading } from "./rollupLoading";
 import { LINKED_CARD_HIDDEN } from "./cardParent";
@@ -636,7 +637,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // measured number changed, so a stable row settles after one extra pass and never loops.
   useLayoutEffect(() => { syncDenseOthers(); });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
-  // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
+  // A selected card with the ⋯ menu already reserves more than that (menuReserve at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right, shown on hover or focus at fine pointers. At coarse pointers, where both are always shown, the title always clears them.
   // #2923: at fine pointers the title reserves the box's 20px only where the box stays put: on a selected card, and on
   // keyboard focus (the card itself, or a control in it, matching :focus-visible). Never on hover or pointer focus: a
@@ -644,6 +645,12 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // re-wrap it (#2892 rule). So the hover-revealed box is transient and may overlap the first letters of the title.
   // `group/card` is named so an outer `group` (a column, a lane) can never apply it to every card inside.
   const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
+  // The title's and parent line's room for the menu on a selected or focused card: 7rem, but never so much that less
+  // than about 6rem is left (#3498). On a ~150 px card the fixed 7rem left no text width, one letter per line. The
+  // floor is the 44 px ⋯ itself. % resolves against the card body, so cards from ~228 px up keep the full 7rem.
+  const menuReserve = selected
+    ? " [@media(pointer:coarse)]:pr-[clamp(2.75rem,calc(100%-6rem),7rem)]"
+    : " [@media(pointer:coarse)]:group-focus-within:pr-[clamp(2.75rem,calc(100%-6rem),7rem)]";
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
   const RowWrap: React.ElementType = oneRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
@@ -1610,12 +1617,12 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {arrived && !compact && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
         {/* The title reserves room for the overlay controls at coarse pointers (always shown there) and, at fine pointers, on a selected or keyboard-focused card (selectionPad, #2923); hover and a mouse press never re-wrap it. */}
         {/* Parent line (#1104): one line above the title, in link color,
-            truncating. Text, not a link: the whole face is one control. A
+            wrapping, with the parent's board and column (#3498). Text, not a link: the whole face is one control. A
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && density === "comfortable" && card.parent && (
           <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
-            menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
+            menuEnabled ? menuReserve : ""
           }`}>
             {card.parent.hidden ? (
               <>
@@ -1626,7 +1633,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
               <>
                 <span className="sr-only">Parent: </span>
                 <span aria-hidden="true">↳ </span>
-                {card.parent.title}
+                <CardParentPath parent={card.parent} />
               </>
             )}
           </p>
@@ -1661,7 +1668,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           // #3314: at Dense the row's own `pr-11` (selectionPad) already clears the 44 px ⋯ at coarse pointers, and the
           // Reassign chip, weight and owner sit right of the title, so a title reserve would only push the owner out.
-          menuEnabled && !denseRow ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
+          menuEnabled && !denseRow ? menuReserve : ""
         }${oneRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />}
           {!compact ? (splitTitle ? splitTitle.head : card.title) : card.title}

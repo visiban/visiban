@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import { useRowDropPlan } from '../hooks/useRowDropPlan'
 import { MOUSE_ORDER, TOUCH_ORDER, planRowDrop, samePlan, type RowDropId } from '../components/Card/rowDrop'
 
 // #3317: the Compact row's drop order. Widths model the overdue + Reassign deal from the issue: "Overdue" 48,
@@ -129,3 +131,23 @@ describe('planRowDrop two-values guarantee (#3317)', () => {
     expect(plan.short).toBe(false)
   })
 })
+
+// #3473: the Dense row passes no signature, and must not re-read (and reflow) on a render that changed nothing.
+describe('useRowDropPlan without a signature (#3473)', () => {
+  it("re-measures only when the row's markup changes", () => {
+    const row = document.createElement("div");
+    row.innerHTML = '<span data-drop-id="v1">Acme</span>';
+    const read = vi.fn(() => ({ width: 100 }) as DOMRect);
+    row.getBoundingClientRect = read;
+    const ref = { current: row };
+    const order: RowDropId[] = [];
+    const { rerender } = renderHook(() => useRowDropPlan(ref, { enabled: true, order, titleFloorPx: 0, gapPx: 4, alwaysHidden: 0 }));
+    const after = read.mock.calls.length;
+    expect(after).toBeGreaterThan(0);
+    rerender();
+    expect(read).toHaveBeenCalledTimes(after);
+    row.firstElementChild!.textContent = "Globex";
+    rerender();
+    expect(read.mock.calls.length).toBeGreaterThan(after);
+  });
+});
