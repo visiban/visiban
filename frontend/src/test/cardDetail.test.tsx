@@ -5397,7 +5397,7 @@ describe('CardDetail track hint (#2542)', () => {
     // #2592: the one focusable thing in the line is the help link to where tracks are set.
     const focusable = hint.querySelectorAll('a, button, input, select, textarea, [tabindex]')
     expect(focusable).toHaveLength(1)
-    expect(screen.getByRole('link', { name: /About checks about where a track is set, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-check'))
+    expect(screen.getByRole('link', { name: /About checks about checks, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-check'))
   })
 
   it('puts one help link beside the Checklist toggle, outside it, and a Which tool? link in the hint (#2592, #3305)', async () => {

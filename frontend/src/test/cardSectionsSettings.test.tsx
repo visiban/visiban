@@ -117,10 +117,10 @@ describe('CardSectionsSettings (#2891)', () => {
   })
 
   it('reads the server message from an axios-shaped error and rolls back', async () => {
-    const err = Object.assign(new Error('400'), { response: { data: { card_sections: ['Dimensions cannot be turned off.'] } } })
+    const err = Object.assign(new Error('400'), { response: { data: { card_sections: ['Checks cannot be turned off.'] } } })
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn().mockResolvedValue(err)} />)
     fireEvent.click(sw('weight'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Dimensions cannot be turned off.'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Checks cannot be turned off.'))
     expect(sw('weight')).toHaveAttribute('aria-checked', 'true')
   })
 
