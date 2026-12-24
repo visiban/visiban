@@ -136,9 +136,9 @@ describe('BoardInvitesTab (#439)', () => {
       'Revoke this invite link to Launch Plan? Anyone holding it will no longer be able to join.',
     )
     expect(prompt.closest('td')).toHaveAttribute('colspan', '7')
-    expect(announced()).toBe(
+    await waitFor(() => expect(announced()).toBe(
       'Revoke this invite link to Launch Plan? Anyone holding it will no longer be able to join.',
-    )
+    ))
     await user.click(screen.getByRole('button', { name: 'Revoke invite' }))
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(1))
     await waitFor(() => expect(screen.queryByText('Launch Plan')).not.toBeInTheDocument())

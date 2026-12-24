@@ -2632,6 +2632,8 @@ One writer checks after its insert instead: the import with files creates its
 board in the same transaction and checks last, just before COMMIT, with
 `board_is_new=True` (#3355), so its file writes do not run under the instance
 lock. A refusal rolls back the rows and its written files are removed.
+It charges the sum of its rows' `size`, the unit the usage sums read, not the
+bytes it wrote: rows that share one stored copy count once each (#3464).
 
 - The refusal's `code` (`board_storage_quota_exceeded`, `instance_storage_quota_exceeded`) is the stable error code on every transport.
 - The usage is read under transaction-scoped advisory locks (board, then instance; lock order card row -> board -> instance), so two writes to different cards cannot both take the last bytes.

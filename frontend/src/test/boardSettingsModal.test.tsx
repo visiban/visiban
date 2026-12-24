@@ -320,7 +320,7 @@ describe('BoardSettingsModal — Members tab', () => {
     const removeButtons = screen.getAllByTitle('Remove direct board role')
     await user.click(removeButtons[removeButtons.length - 1])
     expect(screen.getByText(/from this board\?/).closest('[aria-live]')).toBeNull()
-    expect(announced()).toMatch(/from this board\?$/)
+    await waitFor(() => expect(announced()).toMatch(/from this board\?$/))
   })
 
   // #1828 — the server refuses to demote or remove the owner's membership, so
@@ -469,11 +469,11 @@ describe('BoardSettingsModal — Members tab', () => {
     await user.click(screen.getByRole('switch', { name: 'Hard mode (no admin override)' }))
     // The announcement must equal the prompt a sighted user reads.
     const visible = screen.getByText(/^Enable hard mode\?/)
-    expect(announced()).toBe(visible.textContent)
+    await waitFor(() => expect(announced()).toBe(visible.textContent))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
-    expect(announced()).toBe('')
+    await waitFor(() => expect(announced()).toBe(''))
     expect(screen.getByRole('switch', { name: 'Hard mode (no admin override)' })).toHaveFocus()
   })
 
@@ -553,7 +553,7 @@ describe('BoardSettingsModal — Members tab', () => {
     const { rerender } = render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} initialTab="rules" onUpdateBoardSettings={onUpdate} />)
 
     await user.click(screen.getByRole('switch', { name }))
-    expect(announced()).toBe(screen.getByText(/^Let assignees move their cards anyway\?/).textContent)
+    await waitFor(() => expect(announced()).toBe(screen.getByText(/^Let assignees move their cards anyway\?/).textContent))
     expect(onUpdate).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
@@ -717,7 +717,7 @@ describe('BoardSettingsModal — site-admin member lock (#1290)', () => {
     // The question is not itself a live region (#2232): the announcer is the only one.
     expect(prompt.closest('[aria-live]')).toBeNull()
     expect(screen.queryByText(/from this board\?/)).toBeNull()
-    expect(announced()).toBe('Remove this board role? Full access is not affected.')
+    await waitFor(() => expect(announced()).toBe('Remove this board role? Full access is not affected.'))
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
     await waitFor(() => {
       expect(mockRemoveBoardMember).toHaveBeenCalledWith(storedBoard.id, storedViewerAllContent.user.id)
