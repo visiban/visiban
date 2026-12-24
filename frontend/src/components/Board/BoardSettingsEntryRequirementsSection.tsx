@@ -427,7 +427,8 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                       disabled={ops.length === 0}
                       onChange={(v) => updateRow(r.key, { operator: v, operand: "" })}
                       options={[
-                        ...(ops.length > 0 ? ops : (["filled"] as EntryRequirementOperator[])).map((op) => ({ value: op, label: OPERATOR_LABEL[op] })),
+                        // With the field gone there are no operators to offer: the draft's own still reads as words (#3471).
+                        ...(ops.length > 0 ? ops : [r.operator]).map((op) => ({ value: op, label: OPERATOR_LABEL[op] })),
                         // The field stopped being a dimension (#2730): show what the draft still holds, so it can be changed.
                         ...(r.operator === "satisfied" && field && !field.is_dimension
                           ? [{ value: "satisfied" as EntryRequirementOperator, label: `${OPERATOR_LABEL.satisfied} (no longer a dimension)` }]

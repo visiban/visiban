@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardSettingsEntryRequirementsSection from '../components/Board/BoardSettingsEntryRequirementsSection'
-import { operatorsFor, toWrite, validateDraft } from '../utils/entryRequirementsEditor'
+import { OPERATOR_LABEL, operatorsFor, toWrite, validateDraft } from '../utils/entryRequirementsEditor'
 import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
 import { optionTexts, pickOption } from "./pickOption";
 
@@ -266,5 +266,19 @@ describe('a "satisfied" row left behind by a dimension turned off (#2730)', () =
     await userEvent.click(screen.getByRole('button', { name: /^Save/ }))
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(onSave.mock.calls[0])).toContain('"operator":"filled"')
+  })
+})
+
+// #3471: the field was deleted under a draft operator such as `gte`.
+describe('Entry requirements operator of a deleted field (#3471)', () => {
+  it('reads the draft operator in words', () => {
+    const at = col(2, 'Proposal', {
+      entry_enforcement: 'block',
+      entry_requirements: [{ uid: 'r1', field_uid: 'f1', field_set_uid: null, operator: 'gte', operand: '5', position: 0 }],
+    })
+    setup({ columns: [at], fields: fields.slice(1), initialColumnId: 2 })
+    const operator = screen.getByLabelText(/, Condition 1 operator$/)
+    expect(operator).not.toHaveTextContent(/gte|Choose an option/)
+    expect(operator).toHaveTextContent(OPERATOR_LABEL.gte)
   })
 })
