@@ -37,7 +37,7 @@ export function shareSplitOf(column: Pick<FlowDwellColumn, "work_part_days" | "w
 export interface FlowRowSubColumn {
   name: string;
   count: number;
-  /** The last sub-column, counted as wait time. */
+  /** Its time counts as wait: the last sub-column, unless the column counts it as work (#3493). */
   isWait: boolean;
   /** Its own median time; null when withheld. Medians of sub-columns need not add up to the column's. */
   median: number | null;

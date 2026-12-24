@@ -75,7 +75,7 @@ export interface SubColumnMedian {
 export interface HeatmapSubColumn {
   sub_column_uid: string;
   name: string;
-  /** The column's last sub-column, counted as wait time. */
+  /** Its time counts as wait: the last sub-column, unless the column counts it as work (#3493). */
   is_wait: boolean;
 }
 

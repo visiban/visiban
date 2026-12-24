@@ -17,7 +17,7 @@ Both apply to every card in the column; for one card's own to-dos, use its check
 **Sub-columns.** A stage has no sub-columns or 2 to 4 of them. On the board it takes one column's width per sub-column, with one drop area per sub-column and a dashed line between them.
 
 - An empty sub-column in a populated stage shows its own name, and the sub-column under a dragged card shows its name too.
-- The column header adds one row with a cell per sub-column, lined up with those dashed lines: the name in bold on one line (a long name is cut short; hover it to read it in full) above its count (screen readers hear "Doing: 5 working"). Working sub-columns show the bare count, and the last shows "N waiting".
+- The column header adds one row with a cell per sub-column, lined up with those dashed lines: the name in bold on one line (a long name is cut short; hover it to read it in full) above its count (screen readers hear "Doing: 5 working"). Working sub-columns show the bare count, and the last shows "N waiting". In a column that [counts its last sub-column as work](#last-sub-column-work), every count is bare.
 - One WIP limit covers the whole stage.
 - To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
 
@@ -51,6 +51,17 @@ The section opens with one line defining the term: "A stage is a column. This se
     Use the ↑ and ↓ buttons beside a sub-column to move it. Its cards move with it and stay in that sub-column, and the move is not recorded as a card passing or reopening a step.
 
     Removing a sub-column moves its cards back to the sub-column before it. Reorder and remove in separate saves: a save that does both is refused, and the arrow buttons are unavailable while a removal is waiting to be saved.
+- <a id="last-sub-column-work"></a>**What the last sub-column counts as:** for a column with sub-columns, choose what time in the last one counts as.
+
+    **Waiting** is the default: the card is done here and waits for the next column to take it. Choose **Work** when the last step is real work, for example Publish in Draft, Review, Publish.
+
+    With **Work**, the column header shows no "waiting", and [work and wait](flow-metrics.md#work-and-wait) count all of the column's recorded time as work: on the Analytics page, in its CSV export, in the API and in the MCP tools. The column's median time does not change.
+
+    Changing it also changes past reports: all recorded time in the last sub-column counts the way you choose, not only time from then on. Changing it back restores the earlier numbers. Reload Analytics if it is open; it does not refresh by itself.
+
+    The choice belongs to the last position, not to one sub-column. If you reorder, add a sub-column at the end or remove the last one, whichever is last then takes it; the setting names it before you save. If you remove every sub-column, the choice is kept and has no effect until you split the column again.
+
+    Members see the choice in **Column details**, and each change is recorded in the board's audit data with who made it.
 - **Tracks, any order:** **Add track** creates a dropdown field with the choices "Done" and "Not applicable".
     - You can also add a track field that already exists, such as one you [made a dimension in Card fields](custom-fields.md#make-a-field-a-dimension).
     - Edit a track's name in place to rename it: this renames its field everywhere it is used, and every card's value and swimlane exception for it stay. A track name can't be empty or match another track or field on the board.

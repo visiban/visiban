@@ -65,7 +65,7 @@ The selected view is kept in the URL (`a_tab=swimlanes`), so a reload or a copie
 - **Cards that changed swimlane** (*changed in 1.3*): finished cards and their cycle times count under the swimlane each card entered the done column in, cards in progress under the swimlane they are in now, and blocked share splits a card's time between the swimlanes it was in. A card dragged straight into done in another swimlane is finished in the new swimlane and blocked in the one it left. The board median includes every finished card, also one that finished in a swimlane since deleted.
 - **Work and wait in sub-columns:** on a board with a gated stage, the Swimlanes view draws a thin second bar under each swimlane's cycle-time bar, labeled "Sub-columns: 61% work, 39% wait".
     - A swimlane with fewer than 5 cards behind it shows "Sub-columns: not enough cards yet (4 of 5)" instead of a bar, and a board with no sub-columns shows no bar at all.
-    - `metrics/swimlanes` returns each swimlane's and the board's time in sub-columns as `split_work_days` and `split_wait_days` (the last sub-column is wait), from the visits that closed in the period, each under the swimlane the card left the column from.
+    - `metrics/swimlanes` returns each swimlane's and the board's time in sub-columns as `split_work_days` and `split_wait_days` (the last sub-column is wait, unless [the column counts it as work](sub-columns.md#last-sub-column-work)), from the visits that closed in the period, each under the swimlane the card left the column from.
     - `split_finished` counts the cards behind it; with fewer than 5 the two sums are null. All three are null on a board with no gated stage.
     - The MCP `board_flow_metrics` tool returns the board's three fields.
 - The server computes every number. See `GET /api/v1/boards/{id}/metrics/swimlanes/` in the [API reference](../api/boards.md).
@@ -168,10 +168,10 @@ A filter change refreshes every panel once. The panels keep showing the previous
 
 The panel names the column the server reports as the bottleneck (the column that is not done and whose queue grew the most across the period, the hatched band of the cumulative flow chart; the first column that is not done (where new work arrives) is never named) and states its numbers in one sentence:
 
-- **Median time:** the 50th percentile of completed time in that column ([dwell](flow-metrics.md#flow-metric-definitions)), as in "Cards spend 6.2 days here". *Changed in 1.3*: "wait" means only the time in a split column's last sub-column ([Work and wait](flow-metrics.md#work-and-wait)).
+- **Median time:** the 50th percentile of completed time in that column ([dwell](flow-metrics.md#flow-metric-definitions)), as in "Cards spend 6.2 days here". *Changed in 1.3*: "wait" means only the time in a split column's last sub-column, and nothing in a column that [counts it as work](sub-columns.md#last-sub-column-work) ([Work and wait](flow-metrics.md#work-and-wait)).
 - **Share of the cycle:** the column's median time divided by the median cycle time, in words ("about half of the whole cycle"). It is a ratio of two medians, worked out in the browser from the numbers the server returns, so it is approximate; it is left out when either median is withheld or the median cycle time is 0.
 - **Queue:** cards in the column at the start and end of the period, the column's WIP limit when one is set, and how many cards arrive and leave per week.
-- <span class="vb-version" title="Added in 1.3">1.3+</span> **Handoff**, for a column split into sub-columns with cards in its last one: "5 of the 11 are waiting in Ready for QA, which takes 7.8 cards a week, so the queue is at the handoff." The rate is how many cards leave the column each week (a card leaves a split column from its last sub-column). "So the queue is at the handoff" is added only when the last sub-column holds at least as many cards as each of the others.
+- <span class="vb-version" title="Added in 1.3">1.3+</span> **Handoff**, for a column split into sub-columns with cards waiting in its last one (never in a column that counts its last sub-column as work): "5 of the 11 are waiting in Ready for QA, which takes 7.8 cards a week, so the queue is at the handoff." The rate is how many cards leave the column each week (a card leaves a split column from its last sub-column). "So the queue is at the handoff" is added only when the last sub-column holds at least as many cards as each of the others.
 
 **See the N cards** opens the [column drawer](#column-drawer) for that column; **Open on board** goes back to the board.
 
@@ -206,7 +206,7 @@ One row, left to right, inside a box that scrolls sideways when the panel is nar
     <span class="vb-version" title="Added in 1.3">1.3+</span> A stage with [sub-columns](sub-columns.md) keeps one box of the same size:
 
     - Its squares are grouped by sub-column in board order, and a line names each sub-column's count ("Doing 3 · Review 3 · Ready 5").
-    - The queue line adds the last sub-column's change ("Queue +3 since Nov 1, Ready +4"), so cards queued at the end of a stage are visible there.
+    - The queue line adds the waiting sub-column's change ("Queue +3 since Nov 1, Ready +4"), so cards queued at the end of a stage are visible there.
     - Under its median time a split column adds its work and wait parts, "of which work 3.6d · wait 2.6d" (see [Work and wait](flow-metrics.md#work-and-wait)).
 - A final connector, the average number of cards finished per week, each card counted once at its first entry into a done column (a card moved from one done column to another is not counted again).
 - A **Done** box with the number of cards finished in the period: every card whose first entry into a done column falls in the selected range, partial weeks included.

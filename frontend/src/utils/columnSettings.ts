@@ -71,6 +71,7 @@ export const CONFIGURATION_FIELD_LABEL: Record<string, string> = {
   is_done: "Count as completed",
   policy: "Guidance or definition of done",
   sub_columns: "Sub-columns",
+  last_sub_column_is_work: "Last sub-column counts as work",
   tracks: "Tracks",
   not_applicable: "Lane exceptions",
 };
