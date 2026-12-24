@@ -81,15 +81,23 @@ claude mcp add --transport http visiban http://localhost:8000/mcp \
   --header "Authorization: Bearer <your-token>"
 ```
 
-**Claude Desktop** (or any client that reads a JSON config), in `claude_desktop_config.json`:
+**Claude Desktop**, in `claude_desktop_config.json`. That file is documented for local servers, so this entry runs the [`mcp-remote`](https://github.com/geelen/mcp-remote) bridge (third-party, needs Node.js 18 or newer):
 
 ```json
 {
   "mcpServers": {
     "visiban": {
-      "type": "streamable-http",
-      "url": "http://localhost:8000/mcp",
-      "headers": { "Authorization": "Bearer <your-token>" }
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:8000/mcp",
+        "--transport",
+        "http-only",
+        "--header",
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": { "AUTH_HEADER": "Bearer <your-token>" }
     }
   }
 }

@@ -19,13 +19,13 @@ Set `MCP_SERVER_ENABLED=true` on the backend, generate a token with the **mcp:re
 
 MCP is an open protocol that lets AI assistants call tools and read resources exposed by a server, instead of relying only on what a user types into the chat. Visiban's MCP server exposes your boards, columns, swimlanes, cards, and the movement audit trail over this protocol.
 
-Any Streamable HTTP MCP client can connect: Claude Desktop, Claude.ai (via a remote MCP connector), or a custom agent built on the MCP SDK. This guide uses Claude Desktop as the worked example.
+Any Streamable HTTP MCP client can connect: Claude Code, Claude Desktop (through a bridge), Claude.ai (via a remote MCP connector), or a custom agent built on the MCP SDK. This guide uses Claude Desktop as the worked example.
 
 ## Prerequisites
 
 - A Visiban 1.2+ self-hosted instance (Docker Compose or Helm) with `MCP_SERVER_ENABLED=true` set on the backend (Helm: `backend.settings.mcpServerEnabled: true`, available from Visiban 1.3)
 - A Visiban account to generate a Personal Access Token. Any account can generate one; which boards the token can see depends on that account's own access, not on any special admin privilege.
-- An MCP-compatible AI client: Claude Desktop, or any client supporting the Streamable HTTP transport
+- An MCP-compatible AI client: any client supporting the Streamable HTTP transport, or Claude Desktop with the bridge below
 
 ## Generating a Bearer token
 
@@ -62,23 +62,33 @@ The `must_change_password` and `must_change_username` account flags apply to MCP
 
 ## Connecting Claude Desktop
 
-Add a `visiban` entry to Claude Desktop's `claude_desktop_config.json`:
+Claude Desktop's `claude_desktop_config.json` is documented for **local** servers that the app starts as subprocesses. To reach `/mcp` from that file, run the [`mcp-remote`](https://github.com/geelen/mcp-remote) bridge, a third-party npm package that needs Node.js 18 or newer:
 
 ```json
 {
   "mcpServers": {
     "visiban": {
-      "type": "streamable-http",
-      "url": "https://<your-visiban-host>/mcp",
-      "headers": { "Authorization": "Bearer <your-token>" }
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://<your-visiban-host>/mcp",
+        "--transport",
+        "http-only",
+        "--header",
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": { "AUTH_HEADER": "Bearer <your-token>" }
     }
   }
 }
 ```
 
-Replace `<your-visiban-host>` with your instance's hostname and `<your-token>` with the token you copied. Restart Claude Desktop after saving the file.
+Replace `<your-visiban-host>` with your instance's hostname and `<your-token>` with the token you copied. Keep the header argument free of spaces, as shown: some clients split arguments on them. `mcp-remote` refuses plain `http://` except on `localhost` unless you add `--allow-http`, which sends the token unencrypted. Restart Claude Desktop after saving the file.
 
-Once connected, Claude Desktop shows Visiban as an active MCP server with a green status indicator. The server's details list:
+Claude also offers custom connectors, added in its settings rather than in this file. Anthropic's servers make that connection, so your instance must be reachable from the public internet over HTTPS. See [Anthropic's custom connector guide](https://support.claude.com/en/articles/11175166) for the current steps and authentication options.
+
+Once connected, Claude Desktop lists Visiban as an MCP server with:
 
 - **Tools** — `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values`, and, if your token carries `mcp:write`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`
 - **Resources** — the `board` and `card` resource templates (`board://{board_id}`, `card://{card_id}`)
@@ -117,7 +127,7 @@ The three flow tools answer "how is work moving?" from the flow service behind t
 
 - `board_flow_metrics` cycle time and throughput equal the REST `metrics/cycle-time` and `metrics/throughput` endpoints for the same `days` and swimlane (both default to 90), and its `lead_time` (*new in 1.3*) equals that endpoint's `lead_time` without the per-card samples; WIP and blocked time come from the same service with no REST twin for per-column WIP.
 - `blocked` is the `/analytics/` shape (rounded days by column name, reasons ranked by block count); `blocked_summary` (*new in 1.3*) is the REST `metrics/blocked` response, reasons ranked by blocked time as on the Analytics page.
-- `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap, and each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` for a stage's last sub-column; null outside a gated stage, *1.3*) rather than a second dwell comparison per sub-column. It follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*).
+- `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap, and each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` when its time there counts as waiting: the last sub-column, unless [the column counts it as work](sub-columns.md#last-sub-column-work); null outside a gated stage, *1.3*) rather than a second dwell comparison per sub-column. It follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*).
 - `needs_attention` (*1.3*) is the REST `metrics/attention` response, the Analytics page's Needs attention list, for the same days and filters.
 
 **Filters and date ranges:**
@@ -190,7 +200,7 @@ The Inspector should list the server and its tools/resources exactly as describe
 
 ## Upgrade path to enterprise
 
-The tools, resources, and Bearer-token authentication above are the full OSS (Phase 1) surface. [Visiban Enterprise](https://visiban.com/enterprise) is planned to add:
+The tools, resources, and Bearer-token authentication above are the full OSS surface. [Visiban Enterprise](https://visiban.com/enterprise) is planned to add:
 
 - OAuth 2.1, so connecting a client no longer means managing a long-lived Bearer token by hand
 - prompt templates

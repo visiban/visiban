@@ -1771,7 +1771,7 @@ Definition objects include a `uid` field — stable across renames, read-only.
 \* `field_type` is writable only while the definition has zero values — see the `PATCH`
 errors below.
 
-#### URL fields
+### URL fields
 
 A `"url"` field stores a web address. It applies to card and swimlane custom fields alike,
 and is text-backed like every other type — the value is the stored string, with no extra
@@ -1796,7 +1796,7 @@ columns or structure.
 - Enterprise `CUSTOM_FIELD_VALIDATORS` hooks receive `"url"` as the `field_type` and run
   after this validation.
 
-#### Multi-select fields
+### Multi-select fields
 
 > **Added in 1.2**
 
@@ -1851,7 +1851,7 @@ JSON array.
   `swimlane_custom_field_value_changed` signals send `old_value`/`new_value` as the
   canonical strings — the whole set, not a per-entry diff.
 
-#### Number formatting
+### Number formatting
 
 > **Added in 1.2**
 
@@ -1900,7 +1900,7 @@ the user entered.
   `swimlane_custom_field.created` / `swimlane_custom_field.updated` carry the full
   definition, so the three fields arrive with them.
 
-#### Choice colors
+### Choice colors
 
 > **Added in 1.2**
 

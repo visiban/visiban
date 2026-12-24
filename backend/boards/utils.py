@@ -73,6 +73,7 @@ def create_template_columns(board, template, actor=None):
             # malformed value yields the board default, not a failed create.
             staleness_threshold_days=staleness_days_or_none(col.get("staleness_threshold_days")),
             never_stale=col.get("never_stale") is True,
+            last_sub_column_is_work=col.get("last_sub_column_is_work") is True,
         )
         for i, col in enumerate(template.columns_json)
     ])

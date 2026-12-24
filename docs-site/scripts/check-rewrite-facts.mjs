@@ -7,70 +7,47 @@
 // listed in scripts/rewrite-facts.mjs; a fact stated only in plain prose still
 // needs a human reader.
 //
-// Two modes.
-//
-// Prototype mode (default): old = docs/<section>/*.md in the working tree,
-// new = docs-site/drafts/<section>/ (the #1271 Smart Brevity prototype, kept
-// for #2020 to port into docs/), anchors from its Markdown. With no section
-// it checks the root page (docs/index.md) and getting-started.
-//   node scripts/check-rewrite-facts.mjs [section ...]
-//
-// In-place mode, for a rewrite done in docs/ itself (the #2020-#2026 issues):
-// old = docs/<section>/*.md at a git ref, new = the working tree; mkdocs
-// syntax on both sides; anchors resolved from the new Markdown source (its
-// headings' mkdocs ids plus its <a id> shims), so no build is needed.
-//   node scripts/check-rewrite-facts.mjs --base origin/main <section|index> ...
+// For a rewrite done in docs/ itself (the #2020-#2026 issues): old =
+// docs/<section>/*.md at a git ref, new = the working tree; mkdocs syntax on
+// both sides; anchors resolved from the new Markdown source (its headings'
+// mkdocs ids plus its <a id> shims), so no build is needed. With no section it
+// checks the root page (docs/index.md) and getting-started.
+//   node scripts/check-rewrite-facts.mjs --base origin/main [<section|index> ...]
 //
 // Exit 1 when anything is lost.
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { shimIds } from './anchors.mjs'
-import { comparePage, anchorsOf, callouts, words, pageKey } from './rewrite-facts.mjs'
+import { comparePage, anchorsOf, callouts, words } from './rewrite-facts.mjs'
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = join(site, '..')
 const args = process.argv.slice(2)
 const baseIdx = args.indexOf('--base')
 const base = baseIdx >= 0 ? args.splice(baseIdx, 2)[1] : null
+if (!base) {
+  console.error('usage: check-rewrite-facts.mjs --base <ref> [<section|index> ...]')
+  process.exit(2)
+}
 const sections = args.length ? args : ['index', 'getting-started']
 const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' })
 
 // ---------- pages ----------
 function pagesOf(section) {
   if (section === 'index') return ['index.md']
-  if (base) {
-    return git('ls-tree', '-r', '--name-only', base, `docs/${section}/`)
-      .split('\n')
-      .filter((p) => p.endsWith('.md'))
-      .map((p) => p.replace(/^docs\//, ''))
-  }
-  return readdirSync(join(repo, 'docs', section))
-    .filter((n) => n.endsWith('.md'))
-    .map((n) => `${section}/${n}`)
+  return git('ls-tree', '-r', '--name-only', base, `docs/${section}/`)
+    .split('\n')
+    .filter((p) => p.endsWith('.md'))
+    .map((p) => p.replace(/^docs\//, ''))
 }
 function loadPair(docsPath) {
-  const old = base ? git('show', `${base}:docs/${docsPath}`) : readFileSync(join(repo, 'docs', docsPath), 'utf8')
-  if (base) {
-    const p = join(repo, 'docs', docsPath)
-    return { old, neu: existsSync(p) ? readFileSync(p, 'utf8') : null }
-  }
-  const stem = join(site, 'drafts', docsPath.replace(/\.md$/, ''))
-  const nf = [stem + '.md', stem + '.mdx'].find(existsSync)
-  return { old, neu: nf ? readFileSync(nf, 'utf8') : null }
+  const p = join(repo, 'docs', docsPath)
+  return { old: git('show', `${base}:docs/${docsPath}`), neu: existsSync(p) ? readFileSync(p, 'utf8') : null }
 }
-function newIds(docsPath, neu) {
-  return new Set([...anchorsOf(neu), ...shimIds(neu)])
-  const rel = pageKey(docsPath) === 'index' ? '' : pageKey(docsPath)
-  const html = join(site, 'dist', rel, 'index.html')
-  if (!existsSync(html)) {
-    console.error(`no ${html}: run \`npm run build\` first, or use --base <ref> for an in-place rewrite`)
-    process.exit(2)
-  }
-  return new Set([...readFileSync(html, 'utf8').matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))
-}
+const newIds = (neu) => new Set([...anchorsOf(neu), ...shimIds(neu)])
 
 // ---------- compare ----------
 let problems = 0
@@ -83,7 +60,7 @@ for (const section of sections) {
       problems++
       continue
     }
-    const lost = comparePage({ old, neu, docsPath, ids: newIds(docsPath, neu) })
+    const lost = comparePage({ old, neu, docsPath, ids: newIds(neu) })
     const oc = callouts(old), nc = callouts(neu)
     const nAnchors = anchorsOf(old).length
     totals.oldWords += words(old)
@@ -103,7 +80,7 @@ for (const section of sections) {
   }
 }
 console.log(
-  `${base ? `in-place vs ${base}` : 'prototype'} [${sections.join(', ')}]: prose words ${totals.oldWords} -> ${totals.newWords}; ` +
+  `in-place vs ${base} [${sections.join(', ')}]: prose words ${totals.oldWords} -> ${totals.newWords}; ` +
     `published anchors resolving ${totals.anchorsOk}/${totals.anchors}; problems ${problems}`,
 )
 process.exit(problems ? 1 : 0)

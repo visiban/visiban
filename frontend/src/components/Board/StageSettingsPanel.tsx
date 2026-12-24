@@ -81,6 +81,10 @@ interface Props {
   showCancel?: boolean;
   /** #3115: told whether the stage holds unsaved edits, for Column settings' discard guard and footer note. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** #3493: whether time in the last sub-column counts as work. A column field, not part of the stage save, so the
+   *  host owns its draft; without `onLastIsWorkChange` the choice is not shown. */
+  lastIsWork?: boolean;
+  onLastIsWorkChange?: (isWork: boolean) => void;
   /**
    * Where to render the status line and the Cancel / Save stage buttons. The
    * edit modal passes its fixed footer, so they stay put while the body
@@ -94,7 +98,7 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `row-${++rowSeq}`;
 
-export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange, onDraftChange, busy = false, showCancel = true }: Props) {
+export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange, onDraftChange, busy = false, showCancel = true, lastIsWork = false, onLastIsWorkChange }: Props) {
   const embedded = onDraftChange !== undefined;
   const uid = useId();
   const initialSubs = useMemo(() => stageSubColumns(column), [column]);
@@ -421,6 +425,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   const ARROW = "shrink-0 transition h-8 w-8 max-sm:h-11 max-sm:w-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
   const REMOVE = "shrink-0 h-8 max-sm:h-11 px-2 text-xs text-fg-secondary hover:text-danger hover:bg-surface-hover rounded disabled:opacity-40 disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
   const laneName = (id: number) => swimlanes.find((l) => l.id === id)?.name ?? "Deleted swimlane";
+  const lastSubName = subs[subs.length - 1]?.name.trim() ?? "";
   const trackName = (key: string) => tracks.find((t) => t.key === key)?.name ?? "";
 
   const footer = (
@@ -452,7 +457,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
             <h3 id={`${uid}-subs`} className="text-sm font-semibold text-fg">Sub-columns, in order</h3>
             <HelpLink topic="stage.sub-columns" />
           </div>
-          <p id={`${uid}-subs-hint`} className="mt-0.5 text-xs text-fg-muted">Steps every card in this column goes through, in order. One WIP limit covers the whole stage. Time in the last sub-column is recorded as waiting.</p>
+          <p id={`${uid}-subs-hint`} className="mt-0.5 text-xs text-fg-muted">Steps every card in this column goes through, in order. One WIP limit covers the whole column.</p>
           <HelpLink topic="work-breakdown" variant="text" className="text-xs" />
           <ol className="mt-2 flex flex-col gap-1.5">
             {subs.map((s, i) => (
@@ -527,6 +532,30 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
             </ul>
           )}
           {subError && <p id={`${uid}-suberr`} className="mt-1 text-xs text-danger" role="alert">{subError}</p>}
+          {/* #3493: named after the last row's live draft, so a reorder or an add shows which sub-column takes it. */}
+          {onLastIsWorkChange && subs.length >= SUB_COLUMN_MIN && (
+            <fieldset className="mt-3 min-w-0" data-testid="last-sub-column-choice">
+              <legend className="text-sm text-fg-secondary break-words">
+                Time in the last sub-column{lastSubName ? ` ("${lastSubName}")` : ""} counts as
+              </legend>
+              <div className="mt-1 flex flex-wrap gap-3">
+                {([[false, "Waiting"], [true, "Work"]] as const).map(([isWork, label]) => (
+                  <label key={label} className="inline-flex items-center gap-1.5 text-sm text-fg-secondary max-sm:min-h-11">
+                    <input
+                      type="radio"
+                      className="accent-primary"
+                      name={`${uid}-last`}
+                      checked={lastIsWork === isWork}
+                      onChange={() => onLastIsWorkChange(isWork)}
+                      aria-describedby={`${uid}-last-hint`}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <p id={`${uid}-last-hint`} className="mt-1 text-xs text-fg-tertiary">Changing this also changes past reports: all recorded time in this column's last sub-column counts the way you choose here.</p>
+            </fieldset>
+          )}
         </section>
 
         <section aria-labelledby={`${uid}-tracks`}>

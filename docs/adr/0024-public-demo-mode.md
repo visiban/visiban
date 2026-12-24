@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted. Tracking: #1034, #1179, #1180, #1199, #1206, #1907. |
-| **Date** | not recorded |
+| **Date** | 2026-11-30 |
 | **Issues** | #1034, #1179, #1180, #1199, #1206, #1907 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.

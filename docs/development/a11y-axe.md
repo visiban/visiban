@@ -1,7 +1,7 @@
 # Accessibility scans (axe-core)
 
 `frontend/e2e/a11y.spec.ts` runs [axe-core](https://github.com/dequelabs/axe-core) through
-`@axe-core/playwright` at WCAG 2.1 A and AA on sixteen states:
+`@axe-core/playwright` at WCAG 2.1 A and AA on the states listed in that file's `StateName` type. They include:
 
 - board view, card detail dialog, command palette, filter bar (expanded) and settings page
 - four of them on the Analytics tab (Overview, a breakdown, the drill drawer and Swimlanes, #2787)

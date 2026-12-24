@@ -97,7 +97,7 @@ Notes:
 
 The nginx configs (the two Compose templates, the Helm frontend ConfigMap, and `frontend/nginx.default.conf`) send their security headers once, at server level. CI checks this:
 
-- The `nginx-security-headers` job checks both templates statically (the full set at server level, no location that drops it, the two templates agreeing apart from HSTS). It then starts each template, and the image config, in `nginx:1.27-alpine` against a stub upstream and asserts the headers on `/`, an SPA route, a static asset, a missing asset, `/api/`, `/accounts/`, `/admin/`, `/static/`, `/media/` and `/mcp` (#1073).
+- The `nginx-security-headers` job checks both templates statically (the full set at server level, no location that drops it, the two templates agreeing apart from HSTS). It then starts each template, and the image config, in the nginx image `frontend/Dockerfile` ships (the job fails if its image differs) against a stub upstream and asserts the headers on `/`, an SPA route, a static asset, a missing asset, `/api/`, `/accounts/`, `/admin/`, `/static/`, `/media/` and `/mcp` (#1073).
 - The Helm ConfigMap doesn't have its own copy of the rules to check. `scripts/helm-structure-check.sh` compares it against `nginx/app.conf.template` (same Content-Security-Policy, `X-Frame-Options: DENY`, the Referrer-Policy map, no location-level `add_header`) in the `helm-template` job (#1952).
 
 ## CI variables and tokens

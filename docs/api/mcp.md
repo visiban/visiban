@@ -18,8 +18,7 @@ MCP_SERVER_ENABLED=true   # backend environment; restart the backend
 
 **Watch out:** `/mcp` returns `404 Not Found` unless the server starts with `MCP_SERVER_ENABLED=true`.
 
-!!! note
-    This is the Phase 1 (OSS core) surface: board discovery, full card CRUD, and the `board://`/`card://` resources below. A full setup guide is tracked separately.
+For a step-by-step client setup, see the [MCP server guide](../features/mcp-server.md).
 
 ---
 
@@ -392,4 +391,4 @@ The MCP surface is a public contract from 1.2 and follows the same compatibility
 
 ## Roadmap
 
-Phase 1 covers connectivity, authentication, board discovery, full card CRUD, and the `board://`/`card://` resources (this release). A full setup guide is tracked separately. The read-only flow-metrics tools (`board_flow_metrics`, `aging_cards`, `needs_attention`) are part of the OSS core since 1.3; OAuth 2.1 is planned for the Enterprise edition.
+OAuth 2.1, prompt templates, and role-scoped tool visibility are planned for the Enterprise edition. None of them is implemented yet.

@@ -12,13 +12,27 @@ Full operator documentation: <https://visiban.gitlab.io/visiban/getting-started/
 
 ## Install
 
-From the published OCI chart:
+From the published OCI chart. First write the two secrets to a values file that only you can
+read, so they don't end up in your shell history or the process list:
+
+```bash
+(umask 077; cat > values.secret.yaml <<EOF
+secret:
+  djangoSecretKey: "$(python3 -c 'import secrets; print(secrets.token_hex(50))')"
+postgresql:
+  auth:
+    password: "$(openssl rand -hex 24)"
+EOF
+)
+```
+
+Keep `values.secret.yaml` somewhere safe and out of version control: a later `helm upgrade`
+needs the same values. Then install:
 
 ```bash
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
-  --set-string secret.djangoSecretKey="$(python3 -c 'import secrets; print(secrets.token_hex(50))')" \
-  --set-string postgresql.auth.password="$(openssl rand -hex 24)" \
+  -f values.secret.yaml \
   --set ingress.host=boards.example.com \
   --set backend.settings.allowedHosts=boards.example.com \
   --set backend.settings.corsAllowedOrigins=https://boards.example.com \
@@ -75,7 +89,7 @@ Three shipped overlays, all linted and rendered through kubeconform in CI:
 
 ```bash
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
-  -f values-prod.yaml -f my-secrets.yaml ...
+  -f values-prod.yaml -f values.secret.yaml ...
 ```
 
 ## Values
@@ -237,8 +251,9 @@ due-date or staleness notification is ever sent. See `scheduledJobs` in
 
 `backup.enabled=true` renders a CronJob that runs the repository's
 `scripts/backup.sh` (shipped as `files/backup.sh`) every day: a plain-SQL
-`pg_dump` plus a media archive, written to the `<release>-backup` PVC, with
-retention. **Off by default.** The media PVC and the backup PVC are annotated
+`pg_dump` plus a media archive, written to the `<fullname>-backup` PVC
+(`<fullname>` is the release name if it contains `visiban`, otherwise
+`<release>-visiban`), with retention. **Off by default.** The media PVC and the backup PVC are annotated
 `helm.sh/resource-policy: keep`, so `helm uninstall` deletes neither. See
 `backup` in `values.yaml`, and
 <https://visiban.gitlab.io/visiban/administration/backup-and-restore/>.

@@ -2,7 +2,7 @@
 // Tests for scripts/version-slugs.mjs and public/_redirects, with negative controls (#1271, #2019).
 // Usage (from docs-site/): node scripts/test-version-slugs.mjs   (npm run test:versions)
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
@@ -16,7 +16,10 @@ import { shownDate } from './check-last-updated.mjs'
 import { bannerProblems } from './check-banners.mjs'
 import { checkedVersions } from './check-version-anchors.mjs'
 import { publishDecision, newestTag } from './publish-decision.mjs'
-import { NEXT_LABEL, builtVersions, currentEntry, hasSource, pageSources, pagePath, versionMenu } from './version-menu.mjs'
+import { NEXT_LABEL, builtVersions, currentEntry, hasSource, pageSources, pagePath, versionMenu, counterpart, elsewhere } from './version-menu.mjs'
+import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import { expected, unexpectedWarnings } from './build-warnings.mjs'
 import { appVersion, lookupReleases, readLookup, unpublished } from './release-lookup.mjs'
 
 let passed = 0
@@ -415,6 +418,62 @@ t('version menu: a version without the page links its home page', () => {
   // The page was added after v1.1 shipped: only v1.1 falls back.
   const has = (source) => source !== 'v1.1'
   assert.deepEqual(hrefs(versionMenu('/next/new/', 'next', menuVersions, menuLatest, has)), ['/next/new/', '/new/', '/v1.2/new/', '/v1.1/', '/v1.0/new/'])
+})
+
+t('version menu: a split or renamed page links where it lived, else its section (#3424)', () => {
+  const has = (p) => ['features/board/', 'features/', 'features/rbac/roles/'].includes(p)
+  assert.equal(counterpart('features/cards/', has), 'features/board/')
+  assert.equal(counterpart('features/permissions/', has), 'features/rbac/roles/')
+  assert.equal(counterpart('features/brand-new/', has), 'features/')
+  assert.equal(counterpart('adr/0001-x/', has), '') // no section index: home
+  assert.equal(counterpart('features/board/', has), 'features/board/')
+})
+
+t('version menu: every `elsewhere` entry and target names a real page (#3424)', () => {
+  const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
+  const has = pageSources(site, existsSync)
+  const sources = ['next', ...versions.map(({ slug }) => slug)]
+  for (const [from, targets] of Object.entries(elsewhere)) {
+    // A key is a page in /next/, or one only an old release still has.
+    assert.ok(sources.some((source) => has(source, from)) || redirects.includes(`/${from} `), from)
+    for (const target of targets) assert.ok(versions.some(({ slug }) => has(slug, target)), `${from} -> ${target}`)
+  }
+})
+
+t('version menu: a page split from a larger one opens that page in every release that has it (#3424)', () => {
+  const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
+  const has = pageSources(site, existsSync)
+  const split = readdirSync(`${site}/../docs/api`)
+    .map((f) => /^((auth|board|card|group|admin|mcp)-[a-z-]+)\.md$/.exec(f))
+    .filter(Boolean)
+  assert.ok(split.length > 30, `${split.length} split API pages`)
+  let checked = 0
+  for (const { slug } of versions) {
+    for (const [, name, prefix] of split) {
+      const page = `api/${name}/`
+      const parent = `api/${{ auth: 'authentication', mcp: 'mcp', admin: 'admin', board: 'boards', card: 'cards', group: 'groups' }[prefix]}/`
+      if (has(slug, page)) continue
+      if (!has(slug, parent)) {
+        // Older releases predate some sections; the newest must have them all.
+        assert.notEqual(slug, versions[0].slug, `${slug} has neither ${page} nor ${parent}`)
+        continue
+      }
+      checked++
+      assert.equal(counterpart(page, (p) => has(slug, p)), parent, `${slug} ${page}`)
+    }
+  }
+  assert.ok(checked > 0, 'no release had a split page to fall back from')
+})
+
+t('version menu: the entries use counterpart() for a page a release lacks (#3424)', () => {
+  const only = (source, page) => page === 'features/board/'
+  const menu = versionMenu('/next/features/cards/', 'next', versions, newestGA(versions), only)
+  assert.equal(menu.find(({ id }) => id === 'v1.2').href, '/v1.2/features/board/')
+})
+
+t('a build warning fails unless it is expected (#3428)', () => {
+  assert.deepEqual(unexpectedWarnings(`12:00:00 [WARN] [content] ${expected[0]}\n12:00:00 [build] ok\n`), [])
+  assert.equal(unexpectedWarnings('12:00:00 \x1b[33m[WARN]\x1b[39m [astro-expressive-code] language "pycon" could not be found').length, 1)
 })
 
 t('version menu: page sources map a path to .md, .mdx or index files', () => {

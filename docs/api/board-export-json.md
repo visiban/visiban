@@ -288,7 +288,7 @@ This applies to the JSON export and is not a promise that two export files are b
   "show_row_chip_field_names": false,
   "always_show_column_rules": false,
   "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
-  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "sub_columns": [], "tracks": [] }],
+  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "last_sub_column_is_work": false, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
       "name": "Acme Corp",
@@ -348,12 +348,14 @@ This applies to the JSON export and is not a promise that two export files are b
 **Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897). Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
 
 ```json
-"references": [
-  { "url": "https://example.com/spec", "title": "Spec", "description": "", "pinned_at": null, "created_by": "alice", "imported_from_username": null }
-],
-"attachments": [
-  { "id": 311, "filename": "diagram.png", "title": "Diagram", "description": "", "pinned_at": null, "source": "upload", "size": 48213, "content_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "uploaded_by": "alice", "imported_from_username": null }
-]
+{
+  "references": [
+    { "url": "https://example.com/spec", "title": "Spec", "description": "", "pinned_at": null, "created_by": "alice", "imported_from_username": null }
+  ],
+  "attachments": [
+    { "id": 311, "filename": "diagram.png", "title": "Diagram", "description": "", "pinned_at": null, "source": "upload", "size": 48213, "content_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "uploaded_by": "alice", "imported_from_username": null }
+  ]
+}
 ```
 
 | Field | Type | Description |

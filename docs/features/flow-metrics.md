@@ -89,7 +89,7 @@ Analytics says which rule a board uses: the cycle time and age panels show "Meas
 
 ## Work and wait
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> In a column split into [sub-columns](breaking-work-down.md), **wait** is the time cards spend in its last sub-column: done with this step and not yet taken by the next. The other sub-columns are **work**. Time in a whole column is its **median time**, never "wait", so the two words do not overlap.
+<span class="vb-version" title="Added in 1.3">1.3+</span> In a column split into [sub-columns](breaking-work-down.md), **wait** is the time cards spend in its last sub-column: done with this step and not yet taken by the next. The other sub-columns are **work**. A board admin can [count the last one as work too](sub-columns.md#last-sub-column-work); that column then has no wait. Time in a whole column is its **median time**, never "wait", so the two words do not overlap.
 
 **How the split is worked out.** The median time of a column and the medians of its work and wait cannot be added: each is the middle of a different ordering. So Analytics splits the median time by a share instead:
 
@@ -114,13 +114,13 @@ Where Analytics shows it:
 
 A column with no sub-columns reads exactly as before, and a board with none shows no dots, no legend entry and no **What is wait?**.
 
-**Work and wait in gated stages <span class="vb-version" title="Added in 1.3">1.3+</span>.** In a stage with [sub-columns](sub-columns.md), the sub-columns before the last count as work time and the last one counts as wait time.
+**Work and wait in gated stages <span class="vb-version" title="Added in 1.3">1.3+</span>.** In a stage with [sub-columns](sub-columns.md), the sub-columns before the last count as work time and the last one counts as wait time, unless the column [counts its last sub-column as work](sub-columns.md#last-sub-column-work). Changing that setting also changes past reports, because the split is worked out from the recorded history each time.
 
 The split comes from the recorded gate history: the sub-column a card entered in, then every gate passed or reopened while it stayed. A card reopened from the last sub-column goes back to work time, and a card that leaves with gates still open stops waiting when it leaves.
 
 The API reports the split as additive fields, and no existing number changes:
 
-- each cycle-time sample carries `wait_days` (its time in the last sub-column of gated stages, 0 when it crossed none) and `work_days` (`value_days` minus `wait_days`);
+- each cycle-time sample carries `wait_days` (its time in the last sub-column of gated stages, 0 when it crossed none or when those columns count it as work) and `work_days` (`value_days` minus `wait_days`);
 - each dwell column carries `work_percentiles` and `wait_percentiles`, null for a stage with no sub-columns, and for every stage when the filters select no cards.
 - <span class="vb-version" title="Added in 1.3">1.3+</span> Each work-in-progress age sample's `dwell_by_column` entry for a split stage carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
     - `work_days` and `wait_days` are null when none of its time there has a sub-column record
@@ -144,7 +144,7 @@ Cycle-time samples carry the same two fields: `wait_days` is 0 and `work_days` e
 
 Time a card spends archived inside a cycle counts as work time: only visits are split into work and wait, and archiving closes the visit, so an archived span is never wait. This is a known simplification.
 
-Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the stage's last sub-column is wait, and one earlier is work, as every other measure keeps it.
+Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the stage's last sub-column is wait (work, when the column counts it as work), and one earlier is work, as every other measure keeps it.
 
 It stays its own metric too (**Blocked time** above): each sub-column's `blocked_days` reports it, and the column drawer says, for example, "Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened."
 

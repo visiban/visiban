@@ -187,7 +187,7 @@ For swimlane, parent and custom-field groups, the group sizes plus `excluded` eq
 
 `excluded_incomplete_history` counts the cards left out only because their history is missing, broken or misdated. `reopened` is `true` when the card was reopened after this completion; its number does not change.
 
-*Added in 1.3* (#2750, additive): the response, and the `cycle_time` block of `metrics/overview/`, says how much of a typical cycle is waiting. Each sample's `wait_days` (*added in 1.3*, #2360) is its time in the last sub-column of stages that have sub-columns, and `work_days` is `value_days` minus `wait_days`. `lead_time` and the `grouping` groups do not carry `wait_share` or `wait_part_days`.
+*Added in 1.3* (#2750, additive): the response, and the `cycle_time` block of `metrics/overview/`, says how much of a typical cycle is waiting. Each sample's `wait_days` (*added in 1.3*, #2360) is its time in the last sub-column of stages that have sub-columns, except in columns that count that time as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)), and `work_days` is `value_days` minus `wait_days`. `lead_time` and the `grouping` groups do not carry `wait_share` or `wait_part_days`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -203,14 +203,16 @@ Both are `null` on a board with no sub-columns, when the request selected no car
 *Added in 1.3* (#2756). The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
 
 ```json
-"lead_time": {
-  "definition": "the time from when a card was created to its first entry into a done column. A card created in a done column has no lead time.",
-  "sample_size": 41,
-  "excluded_incomplete_history": 1,
-  "percentiles": { "p50": 6.3, "p85": 11.9, "p95": 17.2 },
-  "samples": [
-    { "card_uid": "3a9f1c2d7e4b8a05", "value_days": 9.4, "start": "2026-05-31T08:00:00Z", "end": "2026-06-09T12:21:36Z", "reopened": false, "group_keys": ["7"] }
-  ]
+{
+  "lead_time": {
+    "definition": "the time from when a card was created to its first entry into a done column. A card created in a done column has no lead time.",
+    "sample_size": 41,
+    "excluded_incomplete_history": 1,
+    "percentiles": { "p50": 6.3, "p85": 11.9, "p95": 17.2 },
+    "samples": [
+      { "card_uid": "3a9f1c2d7e4b8a05", "value_days": 9.4, "start": "2026-05-31T08:00:00Z", "end": "2026-06-09T12:21:36Z", "reopened": false, "group_keys": ["7"] }
+    ]
+  }
 }
 ```
 
@@ -283,7 +285,7 @@ Counts follow the swimlane at their moment and `blocked_share` the swimlane the 
     - `median_days` is `null` below 5 finished cards; `p85_days` is `null` below 7.
     - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now), so blocked share covers the same in-progress time as age and `in_progress` (*changed in 1.3*, #2297; before, the window ended at the first completion), and time a block spent in a done column never counts (#2775); `null` when no card was in progress.
     - `rolling_median` has eight `{at, median_days, sample_size}` points. Each is the median of the cards finished in a window half as long as the period, ending at `at`; the first window ends at the middle of the period and the last at its end, or at now when the period ends later (a `to_date` of today ends at tomorrow's midnight). A window with fewer than 5 cards has `median_days: null`.
-    - `split_work_days`, `split_wait_days`, `split_finished` (*added in 1.3*, #2751; also on `board`): the work/wait split of In-period visits to gated stages (stages with sub-columns), each attributed to the swimlane the card left the column from. `split_work_days` and `split_wait_days` are floats, `null` on a board with no gated stage, with no card in the range, or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no gated stage or no card in the range.
+    - `split_work_days`, `split_wait_days`, `split_finished` (*added in 1.3*, #2751; also on `board`): the work/wait split of In-period visits to gated stages (stages with sub-columns), each attributed to the swimlane the card left the column from. Wait is time in last sub-columns, except in columns that count it as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)). `split_work_days` and `split_wait_days` are floats, `null` on a board with no gated stage, with no card in the range, or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no gated stage or no card in the range.
     - `status` is `slower`, `in_line` or `faster` against the board median: more than 20% above or below, and only with at least 10 finished cards. Otherwise `null`.
     - `trend` is `{direction, first_days, last_days}` comparing the first and last rolling medians with the same 20% rule (`slower`, `steady`, `faster`). `null` with fewer than 5 finished cards or when either end point is withheld.
 - `grouping`: `null`, or with `group_by_field_id`, `{field_id, field_name, field_type, groups: [{key, name}]}` in the field's order; each swimlane's `group` is its value, `null` when it has none.
@@ -461,7 +463,7 @@ For example, `?date=2026-06-01&limit=1`:
 
 **Gated stages** *(added in 1.3)*: for a gated stage (a column with sub-columns) the `dwell_by_column` entry also carries the split of that column's share, in the same endpoint and in the `wip_age` section of `metrics/overview/`.
 
-- `work_days` is the card's time in the sub-columns before the last, and `wait_days` its time in the last sub-column. Both are over the visits that have a sub-column record and clipped to the age window, each a number or `null`.
+- `work_days` is the card's time in the sub-columns before the last, and `wait_days` its time in the last sub-column. In a column with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) the last one is work too, and `wait_days` is `0`. Both are over the visits that have a sub-column record and clipped to the age window, each a number or `null`.
 - `unrecorded_days` is `value_days` minus work minus wait, the time in visits without a record.
 - `sub_columns` lists the stage's current sub-columns in board order as `{sub_column_uid, is_wait, value_days, blocked_days}`. `blocked_days` is the block overlap with each stay inside the age window and is never subtracted from `value_days`.
 - A sub-column with no time and no blocked time for this card is omitted, so the list can be shorter than the stage's sub-columns and a card that never held a sub-column has no row for it. The omission never changes `work_days`, `wait_days` or `unrecorded_days`, which count every sub-column.
@@ -469,7 +471,7 @@ For example, `?date=2026-06-01&limit=1`:
 - When no visit has a record, `work_days` and `wait_days` are `null` (never zero) and `sub_columns` is `[]`.
 - The four keys are absent on ungated columns and on the `column_uid: null` entry. No new parameter or permission.
 
-The mean wait time in a gated stage's last sub-column, over visits with a gate record, is the analytics heatmap's `swimlanes[].age_wait_avg_days_per_column`. The split for finished work is on the cycle-time samples and the dwell columns.
+The mean wait time in a gated stage's last sub-column (`0` when the column counts it as work), over visits with a gate record, is the analytics heatmap's `swimlanes[].age_wait_avg_days_per_column`. The split for finished work is on the cycle-time samples and the dwell columns.
 
 ### `GET /api/v1/boards/{id}/metrics/dwell/`
 
@@ -497,7 +499,7 @@ The mean wait time in a gated stage's last sub-column, over visits with a gate r
 
 `columns` lists the columns that are not done, in position order, each with its own sample size and percentiles under the same sample-size rule. The individual visits are not returned.
 
-*Added in 1.3*: each column also carries `work_percentiles` and `wait_percentiles`, the same percentiles for the time before and in the stage's last sub-column. Both are `null` for a stage with no sub-columns. They are also `null` for every stage when the request selected no cards (for example a swimlane filter that matches nothing), because the stage's gates are not read in that case.
+*Added in 1.3*: each column also carries `work_percentiles` and `wait_percentiles`, the same percentiles for the time before and in the stage's last sub-column. In a column with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13), `work_percentiles` covers all the recorded time and `wait_percentiles` is zeros. Both are `null` for a stage with no sub-columns. They are also `null` for every stage when the request selected no cards (for example a swimlane filter that matches nothing), because the stage's gates are not read in that case.
 
 *Added in 1.3* (#2750, additive): each column also splits its median into a work part and a wait part. Unlike the medians in `work_percentiles` and `wait_percentiles`, the two parts add up to `percentiles.p50` (within rounding).
 
@@ -517,27 +519,29 @@ All four are `null` for a stage with no sub-columns, and for every stage when th
 *Added in 1.3* (#2752, additive): each column of a gated stage also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a stage with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
 
 ```json
-"sub_columns": [
-  {
-    "sub_column_uid": "s4d8f2h6j9l3", "name": "Doing", "is_wait": false,
-    "current_count": 3, "start_count": 2, "end_count": 4,
-    "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
-    "blocked_days": 0.8
-  },
-  {
-    "sub_column_uid": "s7k1m5p9q2w6", "name": "Ready to pull", "is_wait": true,
-    "current_count": 5, "start_count": 1, "end_count": 5,
-    "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
-    "blocked_days": 0.5
-  }
-]
+{
+  "sub_columns": [
+    {
+      "sub_column_uid": "s4d8f2h6j9l3", "name": "Doing", "is_wait": false,
+      "current_count": 3, "start_count": 2, "end_count": 4,
+      "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
+      "blocked_days": 0.8
+    },
+    {
+      "sub_column_uid": "s7k1m5p9q2w6", "name": "Ready to pull", "is_wait": true,
+      "current_count": 5, "start_count": 1, "end_count": 5,
+      "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
+      "blocked_days": 0.5
+    }
+  ]
+}
 ```
 
 | Field | Type | Description |
 |---|---|---|
 | `sub_column_uid` | string | Stable identifier of the sub-column |
 | `name` | string | Sub-column name |
-| `is_wait` | boolean | `true` for the stage's last sub-column, counted as wait time (#1102) |
+| `is_wait` | boolean | `true` when time in this sub-column counts as wait: the last one, unless the column counts it as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)). At most one per column, so a split column can have none |
 | `current_count` | integer | Cards not archived in this sub-column now |
 | `start_count` | integer or null | Cards here at the end of the range's first day, as cumulative flow's `start_count`; `null` when the range has no whole day yet (as cumulative flow), and then `null` in every entry |
 | `end_count` | integer or null | Cards here at the end of the range's last day, never past now; `null` as for `start_count` |
@@ -549,7 +553,7 @@ All four are `null` for a stage with no sub-columns, and for every stage when th
 
 - **`blocked_days`:**
     - It is never subtracted from any time.
-    - A block counts in the sub-column the card was in while blocked, so in the last sub-column it is wait and before it work.
+    - A block counts in the sub-column the card was in while blocked, so it is wait where `is_wait` is `true` and work in every other sub-column.
 
 Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles.
 

@@ -306,6 +306,8 @@ If the plugin stalls, the fallback is cheap: archived versions are plain committ
 
 ## Reproduce the numbers
 
+The prototype rewrite under `drafts/` and the fact check's prototype mode were removed in #3428; `check:facts` now needs `--base <ref>`.
+
 Run these from `docs-site/` after `npm ci && npm run build`. `npm test` runs the three `test:` scripts. None needs a new dependency: the two that parse or slug resolve `remark` and `github-slugger` through `starlight-versions`' own dependency tree.
 
 | Script | npm script | Measures | Result on this branch |

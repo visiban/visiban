@@ -164,7 +164,7 @@ Every change to these settings is recorded in `BoardSettingChange` (actor, setti
 - `commitment_column_uid` (since 1.3);
 - (since 1.3) each [card section](#card-sections-since-13) switch, as `card_sections.<key>`.
 
-**Column configuration changes** *(since 1.3)* are recorded there too, as `column:<column uid>:is_done`, `:policy`, `:entry_requirements` and `:stage` (value formats in [the data model](../architecture/data-model.md#boardsettingchange-13)).
+**Column configuration changes** *(since 1.3)* are recorded there too, as `column:<column uid>:is_done`, `:policy`, `:last_sub_column_is_work`, `:entry_requirements` and `:stage` (value formats in [the data model](../architecture/data-model.md#boardsettingchange-13)).
 
 - Lane exceptions are part of a column's stage, and the deletes that cascade into a column write its rows too: a dimension field, a field set or a swimlane (through the API or the Django admin).
 - Editing a column's lane exceptions also writes a `:stage` row for every other column that tracks an affected field.

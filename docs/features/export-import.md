@@ -133,7 +133,7 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 **Carried:**
 
 - **Board:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, lane details cap, and since 1.3 the staleness threshold and stale warning percentage, allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names, and the "always show column rules" lock)
-- **Columns:** with their limits, policies, staleness days and **Never stale** switch, sub-columns, tracks and entry requirements
+- **Columns:** with their limits, policies, staleness days and **Never stale** switch, sub-columns, what the last sub-column counts as, tracks and entry requirements
 - **Swimlanes:** with their limits, health pin, team, fields and track exceptions
 - **Definitions:** labels; card and swimlane custom fields, dimensions and field sets; computed values
 - **Cards:** with their fields, dimension plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history

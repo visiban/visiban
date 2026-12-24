@@ -2,16 +2,22 @@
 #
 # A single-node, no-TLS, throw-away install: everything in-cluster, emails to
 # stdout, no persistence to leave behind. Do NOT use this for anything holding
-# real data — it runs the bundled PostgreSQL with a password given on the
-# command line and disables secure cookies. The chart's placeholder password is
+# real data — it runs the bundled PostgreSQL and disables secure cookies. The chart's placeholder password is
 # refused, so a password is required (below).
 #
-# Usage:
+# Usage (write the secrets file first, so they stay out of shell history):
+#   (umask 077; cat > values.secret.yaml <<EOF
+#   secret:
+#     djangoSecretKey: "$(python3 -c 'import secrets;print(secrets.token_hex(50))')"
+#   postgresql:
+#     auth:
+#       password: "$(openssl rand -hex 24)"
+#   EOF
+#   )
+#
 #   curl -fsSLO https://gitlab.com/visiban/visiban/-/raw/<release-tag>/helm/visiban/values-dev.yaml
 #   helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
-#     -f values-dev.yaml \
-#     --set-string secret.djangoSecretKey="$(python3 -c 'import secrets;print(secrets.token_hex(50))')" \
-#     --set-string postgresql.auth.password="$(openssl rand -hex 24)" \
+#     -f values-dev.yaml -f values.secret.yaml \
 #     --set backend.settings.allowedHosts=visiban.localtest.me \
 #     --set backend.settings.corsAllowedOrigins=http://visiban.localtest.me \
 #     --set backend.settings.frontendUrl=http://visiban.localtest.me \

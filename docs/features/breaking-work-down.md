@@ -45,7 +45,7 @@ Add them to the card's checklist. Each item can have an assignee and a due date,
 
 **Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting.
 
-Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time: the Analytics page shows each split column's median time cut into work and wait, with the wait part dotted (see [Work and wait](flow-metrics.md#work-and-wait)). The split covers the visits with a sub-column record; visits with none count in the column's time but not in its split.
+Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time ([you can count it as work instead](sub-columns.md#last-sub-column-work)): the Analytics page shows each split column's median time cut into work and wait, with the wait part dotted (see [Work and wait](flow-metrics.md#work-and-wait)). The split covers the visits with a sub-column record; visits with none count in the column's time but not in its split.
 
 **Tracks.** Every card in **Review** needs a Legal sign-off and a Security sign-off, in either order. Add two tracks, "Legal" and "Security", in the **Stage** tab instead of typing them into each card's checklist.
 

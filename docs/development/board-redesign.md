@@ -127,7 +127,7 @@ Each header is a panel tinted with the column color: color dot, name (one line, 
 
 - **Split stage:**
     - The dividers are dashed (`border-line-boundary`). Each sub-column shows its name (bold, wraps to two lines) above its count.
-    - Working sub-columns show the bare count, and the last shows "N waiting".
+    - Working sub-columns show the bare count, and the last shows "N waiting" (a bare count when the column counts it as work, #3493).
 
 Headers stay visible when the board scrolls vertically.
 
@@ -292,7 +292,7 @@ The rule from #1102 and #1920 holds: if the order of the checks matters they are
 
 - **Sub-columns** (#1102): a stage's ordered steps. The stage takes one column's width of grid track per sub-column (two get `2fr`, four get `4fr`; floor 160px each plus the 8px gaps).
 
-    One WIP limit covers the whole stage. The last sub-column is counted as waiting.
+    One WIP limit covers the whole stage. The last sub-column is counted as waiting, unless the column counts it as work (#3493).
 - **Tracks** (#1920): facts that finish in any order. Each track on a card is done, open or not applicable, shown as a chip: check icon on a success tint, hollow circle with a border, or dash on a neutral fill. Icon and fill both change, so the state never depends on color alone.
 - The column structure is identical in every swimlane. A swimlane can only mark a track not applicable.
 - With "Show sub-columns" off, a split stage renders at normal width and each card shows a segmented progress bar, as #1102 specifies.
@@ -338,7 +338,7 @@ Screenshot: `stages-settings.png` (the panel at the bottom).
 
 Opens from the column menu. Three groups:
 
-- **Sub-columns, in order:** numbered name inputs, ↑ / ↓ reorder buttons (#2368; not in the image, a card follows its sub-column), remove buttons, "Add sub-column". Note: one WIP limit covers the whole stage; time in the last sub-column is recorded as waiting.
+- **Sub-columns, in order:** numbered name inputs, ↑ / ↓ reorder buttons (#2368; not in the image, a card follows its sub-column), remove buttons, "Add sub-column". Note: one WIP limit covers the whole column. Below the list, with two or more sub-columns, a Waiting / Work choice says what time in the last one counts as (#3493).
 - **Tracks, any order:** name inputs (a rename is saved with the stage: Column settings sends it in the configuration save's `tracks_fields`, in the same transaction, #3116), remove buttons, "Add track". Note: each track is open, done or not applicable and shows as a chip on the card.
 - **Rules and exceptions:** "Every track must be done to reach \<last sub-column\>" (checkbox; not built yet, #1920), a list of swimlane exceptions ("APAC: Business is not applicable") with remove buttons, "Add swimlane exception".
 
@@ -452,7 +452,7 @@ All additive.
 
 - **No Classic fallback.** The owner ruled on 2026-11-14 that, with no installed users to protect, the redesigned board is the only board in 1.3. The preset ids stay valid because they are stored in `Board.default_preset` and in `?preset=` links; Classic stops having its own rendering (#2279).
 - **Presets** keep bundling pinned fields, density, overlay and default filter. The picker moves into the View menu.
-- **History** stays a tab. Archived cards move from the toolbar to the Activity drawer.
+- **History** is not a tab: #2763 removed it (see § Toolbar and header). Archived cards move from the toolbar to the Activity drawer.
 - **Swimlane label panel** and its popover are replaced by the lane band.
 - **#871** is implemented as drawn here.
 
@@ -491,14 +491,14 @@ Owner decisions, 2026-11-14:
 - This design is the standard for the Board view; other board designs conform to it.
 - Sub-columns for ordered steps and track chips for parallel facts.
 - Lanes cannot change column structure; a lane may mark a track not applicable.
-- History stays a full tab; the Activity drawer is the quick look.
+- History stays a full tab; the Activity drawer is the quick look. *Superseded by #2763: History is a full view with no tab.*
 - No Classic fallback in 1.3.
 
 Evidence and its limits: a simulated persona panel (not user research) and desk research informed the History and per-lane decisions. The real usability baseline (#1590) has not been run.
 
 Decided in #2275: the lane WIP limit reuses #1150's `Swimlane.wip_limit`, and the rollup is a number field stored on the board (stale ids kept when the field is retyped, nulled when deleted), computed client-side. Open for `architect`: how tracks are stored (#1920).
 
-Open for the owner: the default card density for new boards (#2433). The measured heights, options and an implementer recommendation are in [Decision record](../adr/0016-default-card-density.md#default-card-density).
+Decided in #2433: Comfortable stays the default card density for new boards; measured heights are in [ADR 0016](../adr/0016-default-card-density.md#default-card-density).
 
 ## Review checklist
 

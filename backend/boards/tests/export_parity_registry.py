@@ -128,6 +128,7 @@ EXPORTED = {
         "weight_limit": "weight_limit", "allow_card_creation": "allow_card_creation",
         "is_done": "is_done", "policy": "policy", "entry_enforcement": "entry_enforcement",
         "staleness_threshold_days": "staleness_threshold_days", "never_stale": "never_stale",  # #2913
+        "last_sub_column_is_work": "last_sub_column_is_work",  # #3493
     },
     "SubColumn": {"name": "sub_columns"},
     "StageTrack": {"field_definition": "tracks"},

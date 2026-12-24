@@ -583,8 +583,12 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
       render(<BoardView />)
       await act(async () => {})
       const before = await settledCalls(view)
-      await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 0 } }) })
-      await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: '10' } }) })
+      // One act(): the fake clock follows the real one, so a render between two acts let the first frame's read start
+      // and the second ask for its own. Both frames must land inside one throttle window.
+      await act(async () => {
+        getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 0 } })
+        getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: '10' } })
+      })
       // In 1 s steps, each in its own act(): one 30 s jump runs a recheck's timer but not the re-render and read it
       // schedules, so a stray recheck would go unseen (#3220 proved the guard-less code passed the jump).
       for (let k = 0; k < 30; k++) await act(async () => { await vi.advanceTimersByTimeAsync(1000) })

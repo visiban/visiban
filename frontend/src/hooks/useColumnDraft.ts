@@ -5,9 +5,10 @@ import { policyFromDraft } from "../utils/columnPolicy";
 import { savedColumnStaleness } from "../utils/stalenessSettings";
 import { activeWipLimit } from "../utils/wipLimit";
 
-/** The sections of Column settings saved by its one footer Save (#3115). Stage joins the same save from its own panel (#3116). */
-export type DraftSection = "general" | "limits" | "entering" | "completion";
-export const DRAFT_SECTIONS: DraftSection[] = ["general", "limits", "entering", "completion"];
+/** The sections of Column settings saved by its one footer Save (#3115). Sub-columns, tracks and exceptions join the
+ *  same save from the Stage panel (#3116); "stage" here is only the column's own field shown in that section. */
+export type DraftSection = "general" | "limits" | "entering" | "completion" | "stage";
+export const DRAFT_SECTIONS: DraftSection[] = ["general", "limits", "entering", "completion", "stage"];
 
 export interface ColumnDraftSections {
   general: { name: string; color: string; allowCardCreation: boolean };
@@ -16,6 +17,8 @@ export interface ColumnDraftSections {
   entering: { entry: CriterionDraft[]; mode: ColumnPolicyMode };
   /** Count as completed plus the policy's Definition of done. */
   completion: { isDone: boolean; done: CriterionDraft[] };
+  /** What time in the last sub-column counts as (#3493): work, else waiting. */
+  stage: { lastSubColumnIsWork: boolean };
 }
 
 export interface ColumnDraftState {
@@ -31,6 +34,7 @@ export type ColumnDraftAction =
   | { type: "edit"; section: "limits"; patch: Partial<ColumnDraftSections["limits"]> }
   | { type: "edit"; section: "entering"; patch: Partial<ColumnDraftSections["entering"]> }
   | { type: "edit"; section: "completion"; patch: Partial<ColumnDraftSections["completion"]> }
+  | { type: "edit"; section: "stage"; patch: Partial<ColumnDraftSections["stage"]> }
   | { type: "columnChanged"; column: Column }
   /** `sent`: the draft the save sent. A field edited since (while the save was in flight) keeps its edit (#3116). */
   | { type: "rebase"; column: Column; sent?: ColumnDraftSections };
@@ -54,6 +58,7 @@ export function sectionsFromColumn(column: Column): ColumnDraftSections {
     },
     entering: { entry: toDrafts(column.policy?.entry), mode: column.policy?.mode ?? "advisory" },
     completion: { isDone: column.is_done, done: toDrafts(column.policy?.done) },
+    stage: { lastSubColumnIsWork: column.last_sub_column_is_work ?? false },
   };
 }
 
@@ -75,6 +80,8 @@ export function changedFields(section: DraftSection, draft: ColumnDraftSections,
   } else if (section === "entering") {
     if (!sameList(draft.entering.entry, base.entering.entry)) out.push("entry");
     if (draft.entering.mode !== base.entering.mode) out.push("mode");
+  } else if (section === "stage") {
+    if (draft.stage.lastSubColumnIsWork !== base.stage.lastSubColumnIsWork) out.push("lastSubColumnIsWork");
   } else {
     if (draft.completion.isDone !== base.completion.isDone) out.push("isDone");
     if (!sameList(draft.completion.done, base.completion.done)) out.push("done");
@@ -84,7 +91,7 @@ export function changedFields(section: DraftSection, draft: ColumnDraftSections,
 
 // changedFields names that cover more than one draft key; every other name is the key itself.
 const FIELD_KEYS: Record<DraftSection, Record<string, string[]>> = {
-  general: {}, limits: { stale: ["staleDays", "neverStale"] }, entering: {}, completion: {},
+  general: {}, limits: { stale: ["staleDays", "neverStale"] }, entering: {}, completion: {}, stage: {},
 };
 
 export function dirtySectionsOf(state: Pick<ColumnDraftState, "draft" | "base">): DraftSection[] {
@@ -113,6 +120,7 @@ export function columnDraftReducer(state: ColumnDraftState, action: ColumnDraftA
   if (action.type === "rebase") {
     const draft: ColumnDraftSections = {
       general: { ...incoming.general }, limits: { ...incoming.limits }, entering: { ...incoming.entering }, completion: { ...incoming.completion },
+      stage: { ...incoming.stage },
     };
     if (action.sent) {
       for (const s of DRAFT_SECTIONS) {
@@ -132,6 +140,7 @@ export function columnDraftReducer(state: ColumnDraftState, action: ColumnDraftA
   // Count as completed, stale days beside an edited WIP limit).
   const draft: ColumnDraftSections = {
     general: { ...incoming.general }, limits: { ...incoming.limits }, entering: { ...incoming.entering }, completion: { ...incoming.completion },
+    stage: { ...incoming.stage },
   };
   for (const s of dirty) {
     for (const f of changedFields(s, state.draft, state.base)) {

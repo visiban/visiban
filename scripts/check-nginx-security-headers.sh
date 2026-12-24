@@ -37,7 +37,7 @@
 #        connect-src.
 #
 #   --runtime      Boots nginx (run it where an `nginx` binary exists: the CI job
-#                  runs in nginx:1.27-alpine, the frontend image's base) against a
+#                  runs the frontend image's nginx base) against a
 #                  stub upstream, once per config, and asserts the headers on the
 #                  real responses for /, an SPA deep link, a static asset, a
 #                  missing asset (404), /api/, /accounts/, /admin/, /static/,
@@ -47,6 +47,10 @@
 #                  `add_header X-Test` in `location /api/` must fail, so a
 #                  runtime check that can no longer fail is caught. Needs bash,
 #                  curl, openssl, envsubst.
+#
+#   (no argument)  also fails when the CI job's nginx image differs from the base
+#                  frontend/Dockerfile(.prod) ships or the one
+#                  docker-compose.prod.yml pins to serve the templates (#3409).
 #
 #   --self-test    Replays the static check against mutated copies of the real
 #                  templates (a location add_header in either template, the
@@ -74,6 +78,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TLS_TEMPLATE="$ROOT/nginx/app.conf.template"
 HTTP_TEMPLATE="$ROOT/nginx/app-http.conf.template"
 IMAGE_CONF="$ROOT/frontend/nginx.default.conf"
+CI_FILE="$ROOT/.gitlab-ci.yml"
 
 # Security headers a location must re-declare if it declares any add_header.
 SECURITY_HEADERS="X-Frame-Options X-Content-Type-Options Referrer-Policy Content-Security-Policy Strict-Transport-Security"
@@ -220,6 +225,29 @@ check_static() {
 }
 
 # ---------------------------------------------------------------------------
+# The --runtime job must run the nginx that ships (#3409). GitLab cannot read a
+# job image from a Dockerfile or Compose file, so compare them: the last nginx
+# `FROM` of a Dockerfile, or the nginx `image:` line of a Compose file
+# (docker-compose.prod.yml serves the templates). A tag that cannot be found on
+# either side fails: an unreadable input is not a match.
+# ---------------------------------------------------------------------------
+check_image_tag() {
+  local ci="$1" bad=0 job f base
+  shift
+  job="$(awk '/^nginx-security-headers:/ { on = 1; next } on && /^[^ #]/ { exit }
+             on && /^  image:/ { sub(/.*\/nginx:/, "nginx:"); print; exit }' "$ci")"
+  if [ -z "$job" ]; then
+    echo "FAIL $ci: no nginx image found on the nginx-security-headers job"; return 1
+  fi
+  for f in "$@"; do
+    base="$(awk '($1 == "FROM" || $1 == "image:") && $2 ~ /(^|\/)nginx:/ { sub(/.*nginx:/, "nginx:", $2); tag = $2 } END { print tag }' "$f")"
+    [ "$base" = "$job" ] \
+      || { echo "FAIL $f ships ${base:-no nginx base} but the nginx-security-headers job runs $job (.gitlab-ci.yml)"; bad=1; }
+  done
+  return "$bad"
+}
+
+# ---------------------------------------------------------------------------
 # --self-test
 # ---------------------------------------------------------------------------
 self_test() {
@@ -282,6 +310,30 @@ self_test() {
       print "        add_header Content-Security-Policy \"default-src '\''self'\''; frame-ancestors '\''none'\''\" always;"
     }'
   expect pass "a location re-declaring the full set" "$tmp/tls.conf" "$tmp/http-full.conf"
+
+  # image tag parity, against fixture copies of the CI job and a Dockerfile
+  tag_expect() {
+    local want="$1" desc="$2" out rc=0
+    out="$(check_image_tag "$3" "$4" 2>&1)" || rc=$?
+    if { [ "$want" = pass ] && [ "$rc" -eq 0 ]; } || { [ "$want" = fail ] && [ "$rc" -ne 0 ]; }; then
+      echo "  ok   $desc"; pass=$((pass + 1))
+    else
+      echo "  MISS $desc (wanted $want, rc=$rc)"; printf '%s\n' "$out" | sed 's/^/       /'; fail=$((fail + 1))
+    fi
+  }
+  printf 'nginx-security-headers:\n  stage: lint\n  image: ${M}/nginx:1.30-alpine\n' > "$tmp/ci.yml"
+  printf 'FROM ${B}/node:22 AS build\nFROM ${B}/nginx:1.30-alpine\n' > "$tmp/Dockerfile"
+  printf 'FROM ${B}/nginx:1.31-alpine\n' > "$tmp/Dockerfile.newer"
+  printf 'FROM ${B}/node:22\n' > "$tmp/Dockerfile.none"
+  printf 'other-job:\n  image: ${M}/nginx:1.30-alpine\n' > "$tmp/ci-nojob.yml"
+  printf 'services:\n  nginx:\n    image: nginx:1.30-alpine\n' > "$tmp/compose.yml"
+  printf 'services:\n  nginx:\n    image: nginx:1.31-alpine\n' > "$tmp/compose-newer.yml"
+  tag_expect pass "job image matches the Compose nginx image" "$tmp/ci.yml" "$tmp/compose.yml"
+  tag_expect fail "Compose nginx image moved, job image did not" "$tmp/ci.yml" "$tmp/compose-newer.yml"
+  tag_expect pass "job image matches the Dockerfile base" "$tmp/ci.yml" "$tmp/Dockerfile"
+  tag_expect fail "Dockerfile base moved, job image did not" "$tmp/ci.yml" "$tmp/Dockerfile.newer"
+  tag_expect fail "Dockerfile with no nginx base" "$tmp/ci.yml" "$tmp/Dockerfile.none"
+  tag_expect fail "job image not found" "$tmp/ci-nojob.yml" "$tmp/Dockerfile"
 
   echo "check-nginx-security-headers.sh --self-test: ${pass} passed, ${fail} failed."
   [ "$fail" -eq 0 ] || { echo "=== --self-test: FAILED ==="; return 1; }
@@ -403,7 +455,7 @@ EOF
 
 runtime() {
   local w bad=0 rc
-  command -v nginx >/dev/null || { echo "--runtime needs an nginx binary (run it in nginx:1.27-alpine)"; return 1; }
+  command -v nginx >/dev/null || { echo "--runtime needs an nginx binary (run it in the nginx image frontend/Dockerfile uses)"; return 1; }
   w="$(mktemp -d)"; trap 'rm -rf "$w"' RETURN
 
   echo "=== check-nginx-security-headers.sh --runtime ==="
@@ -431,11 +483,13 @@ case "${1:-}" in
   --self-test) self_test ;;
   --runtime) runtime ;;
   "")
+    check_image_tag "$CI_FILE" "$ROOT/frontend/Dockerfile" "$ROOT/frontend/Dockerfile.prod" \
+      "$ROOT/docker-compose.prod.yml" || exit 1
     if check_static "$TLS_TEMPLATE" "$HTTP_TEMPLATE"; then
       echo "PASS nginx templates: full security-header set at server level, no location drops it, templates agree"
     else
       exit 1
     fi ;;
-  -h|--help) sed -n '2,70p' "$0" ;;
+  -h|--help) sed -n '2,74p' "$0" ;;
   *) echo "Usage: $0 [--self-test | --runtime]" >&2; exit 1 ;;
 esac

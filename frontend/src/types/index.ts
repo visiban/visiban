@@ -516,6 +516,9 @@ export interface Column {
   staleness_threshold_days?: number | null;
   /** Cards in this column never go stale (#2913). */
   never_stale?: boolean;
+  /** Time in the last sub-column counts as work, not waiting (#3493). Absent (an older server) reads as
+   *  `false`. Read it through `waitSubColumnIndex` in `utils/stages.ts`. Never on `PublicColumn`. */
+  last_sub_column_is_work?: boolean;
   /** Read-only (#2913): the threshold that applies, from the server's one
    *  resolver. `null` = never stale (see `staleness_source`). Read it through
    *  `effectiveStaleDays` in `utils/staleness.ts`, never directly. */
@@ -3656,7 +3659,7 @@ export interface FlowSwimlaneRow {
   trend: FlowSwimlaneTrend | null;
   /** Work days in sub-columns (#2751); null on a board with no gated stage or under 5 cards. Absent from older servers. */
   split_work_days?: number | null;
-  /** Wait days (a stage's last sub-column, #2751); null like `split_work_days`. */
+  /** Wait days (last sub-columns, except in columns that count them as work, #2751, #3493); null like `split_work_days`. */
   split_wait_days?: number | null;
   /** Cards behind the split (#2751); null on a board with no gated stage. */
   split_finished?: number | null;
@@ -3780,7 +3783,7 @@ export interface FlowCycleTimeSample {
   reopened: boolean;
   /** With `group_by` only: the card's group keys, empty when it has none. */
   group_keys?: string[];
-  /** Time in gated stages' last sub-columns during the cycle (#2360); 0 when none. Absent from older servers. */
+  /** Time in gated stages' last sub-columns during the cycle, except in columns that count them as work (#2360, #3493); 0 when none. Absent from older servers. */
   wait_days?: number | null;
   /** `value_days` minus `wait_days` (#2360). Absent from older servers. */
   work_days?: number | null;
@@ -4007,7 +4010,7 @@ export interface FlowDwellColumn {
 export interface FlowDwellSubColumn {
   sub_column_uid: string;
   name: string;
-  /** The stage's last sub-column, counted as wait time (#1102). */
+  /** Its time counts as wait: the last sub-column, unless the column counts it as work (#1102, #3493). At most one per column. */
   is_wait: boolean;
   /** Cards not archived in it now. */
   current_count: number;

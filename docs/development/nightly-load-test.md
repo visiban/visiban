@@ -48,7 +48,7 @@ A missing index, a data-volume change, or a query-plan flip can leave the query 
 
 - **Board list:**
     - Per-board member and card counts are independent correlated subqueries, and the access filter no longer joins memberships (#1723).
-    - The budget is 60ms ([#1767](https://gitlab.com/visiban/visiban/-/issues/1767)).
+    - The budget is in `backend/nightly-load-test-baseline.json` (derived in [#1767](https://gitlab.com/visiban/visiban/-/issues/1767)).
 
 **Card search notes**
 
@@ -189,7 +189,7 @@ The other flags shown are the script's defaults. The CI job provisions four toke
     - the linked board has fewer than `--min-linked-cards` cards (default 500) or any without a parent
     - the children-view board's first page has no parent rows
 
-`--owner-token-file` and `--multi-board-token-file` have no default, and the script refuses to run without them. `board_list`'s 60ms budget was derived as the owner, whose access query spans all 20 memberships, so measuring it as `demo2` would compare a cheaper path against that budget and hide a regression. Measured as `demo2`, `card_search_multi_board` would time the one-board plan again and report a number that says nothing about the many-board plan.
+`--owner-token-file` and `--multi-board-token-file` have no default, and the script refuses to run without them. `board_list`'s budget was derived as the owner, whose access query spans all 20 memberships, so measuring it as `demo2` would compare a cheaper path against that budget and hide a regression. Measured as `demo2`, `card_search_multi_board` would time the one-board plan again and report a number that says nothing about the many-board plan.
 
 **How it measures.**
 
@@ -1061,11 +1061,8 @@ budget_p95_ms = ceil(measured_p95_ms * 1.4 / 5) * 5
     Budgets are absolute milliseconds, so they only hold on the hardware they were measured
     on. The job is pinned with `tags: [nuc]` (see [CI Runners](../maintainers/ci-runners.md)).
 
-    | Baseline | Runner |
-    |---|---|
-    | Current: job 18170442650, main @ f863f39ff, 2026-11-19 | `gitlab-runner-nuc-2-visiban` |
-    | Earlier: job 17304593759, #1767 | `runner-04-NUC` |
-    | Earlier: job 16796708105, #1233 | `gitlab-runner-nuc-2-visiban` |
+    The `status_note` in `backend/nightly-load-test-baseline.json` names the job, commit and
+    runner behind the current budgets.
 
     Before the pin, the 2026-10-08 scheduled run landed on `gitlab-runner-dell-01-visiban` and
     failed `card_timeline`, `notifications_list` and `notifications_unread` by 1.3-1.8x with no
@@ -1476,7 +1473,7 @@ Locally, the `37ad2d8e0` to `b1f1cf76b` change didn't move `notifications_unread
 
 `runner-04-NUC` is `nuc`-tagged and was correctly eligible, but this was its first scheduled `nightly-load-test` run, and there's no second sample yet. `card_search`'s 20% on that run fits both causes together: about 10% from #1723 and about 10% from the runner.
 
-**Watch out:** Don't treat `runner-04-NUC` as interchangeable with the other two NUC runners until more runs land on it. When a budget fails on that runner, first compare its p50 with the other runners' recent runs, as above. The current baseline was derived from this run, so its light endpoint budgets carry the runner's extra 6-10%.
+**Watch out:** Don't treat `runner-04-NUC` as interchangeable with the other two NUC runners until more runs land on it. When a budget fails on that runner, first compare its p50 with the other runners' recent runs, as above. The 2026-10-20 budgets (#1767) were derived from this run, so their light endpoint budgets carried the runner's extra 6-10%; later re-derivations replaced them.
 
 ### The Oct 4/5 step on the light endpoints
 

@@ -79,27 +79,8 @@ Why C:
 
 *What would change this to A:* a real report of a team commenting on, or attaching to, archived cards as part of its workflow (for example, a post-incident note on a closed card). *To B:* the owner preferring one rule over removal without a restore.
 
-## If the owner approves
-
-- **Any option:** add a dated note under this record ("Decided \<date\>: option X; see #1957") and change **Status** to Accepted. Close #1957 from the implementation MR.
-- **A:** a test that pins every 2xx in the table above, and the A sentence below in `docs/features/card-archiving.md`. No changelog fragment.
-- **C (and B, removals included):** one implementation MR with:
-  - The guard in each handler, checked on the card row read under a lock, not on the earlier lookup, so an archive that commits between the lookup and the lock is still refused (the pattern `delete_card` uses at `services/cards.py:2984`). What that takes differs by handler (see the paragraph under the table): comment create, attachment upload, and checklist create and edit already hold `lock_card_for_write`, which returns the locked row (`services/cards.py:2181–2184`); each needs to keep that row and check its `archived_at`. The helper itself should not change: it has 11 callers outside tests (5 in `views/cards.py`, 5 in `services/cards.py`, 1 in `admin.py`), and some lock archived cards on purpose (`unarchive_card`, and `archive_card`'s no-op on an already-archived card); checklist reorder takes no card lock today and needs one added before its `bulk_update`; relation create's own `select_for_update()...values_list("pk")` reads only ids and needs to read `archived_at` for the URL card, and it runs only when `connection.features.has_select_for_update` (`views/cards.py:2802`), so the other branch's existence check (`:2829`) needs the guard too; the parent link create's `_lock_endpoints` returns only board ids and needs the same; `set_needed` already holds `lock_card_row`, which returns `archived_at`, so it needs only the check. Under B, each removal handler needs the same treatment. The guard denies when it cannot read the card (#1075): a missing row stays `404`.
-  - A test per endpoint and role (the table above as the test plan), next to the active-card case, and one that a removal still works (C).
-  - The text below in `docs/features/card-archiving.md` and `docs/api/cards.md`: the five POST and PATCH sections (comment create, attachment upload, relation create, checklist create and checklist edit), plus the reorder section, and the parent link `POST` and Needed sections.
-  - A `changed` fragment in `changelog.d/` and a 1.3 note in `docs/administration/upgrade/1.3.md`.
-  - Gates: `regression-check`, `rbac-check`, `security-review`, `api-docs`.
-
-**Docs text pending the ruling (option C).** Not published; true only once the implementation MR lands. For `docs/features/card-archiving.md`, after the **Permission** line:
-
-> **An archived card takes no new content.** You cannot add comments, attachments, checklist items or relations to an archived card, edit its checklist, link it to a parent or change its Needed; restore it first. You can still remove them: delete a comment, an attachment, a checklist item or a relation, or unlink its parent or a child, with the same permissions as on an active card. *Changed in 1.3 (#1957).*
-
-For each refused endpoint in `docs/api/cards.md`, after its role line:
-
-> Returns `404 Not Found` if the card is archived (*since 1.3*, #1957); nothing is saved.
-
-Under A, the `card-archiving.md` sentence would instead read: "Comments, attachments, checklist items and relations on an archived card can still be added and changed over the API; the web app does not offer it."
-
 ## Decision note, 2026-12-18
 
 **Decided 2026-12-18: option C; see #1957.** Adding or editing comments, attachments, checklist items, relations and card links (`references`, #2890) on an archived card returns `404`, as do linking it to a parent and changing its Needed; removing them (and unlinking a parent or child) stays allowed. The owner accepted the behavior tightening for a minor release, with a changelog note, because the web app never makes these writes. Implemented by `lock_card_for_annotation_write` (`backend/boards/services/cards.py`), which checks `archived_at` on the row read under the card lock. The parent link (`card_links.create_link`) and Needed (`planned_children.set_needed`) writes check the same flag under their own locks. Card links (`references`) were added after the ADR was written and take the same guard. Relation create is the exception to `lock_card_for_annotation_write`: it checks inside the view (`backend/boards/views/cards.py`, in the `relations` handler), on the `archived_at` it reads with its own `select_for_update()` on the URL card and the target, and on the existence check of the branch used where row locks are unavailable; the target side is still refused by the serializer (`archived_card`).
+
+> **Note (2026-12-22, #3405):** the finished "If the owner approves" checklist was removed from this record. Git history has it.

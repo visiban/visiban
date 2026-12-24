@@ -121,6 +121,7 @@
     "columns[].entry_requirements[].operand",
     "columns[].entry_requirements[].operator",
     "columns[].is_done",
+    "columns[].last_sub_column_is_work",
     "columns[].name",
     "columns[].never_stale",
     "columns[].policy",

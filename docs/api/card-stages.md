@@ -61,7 +61,7 @@ On an in-stage move the body has no `movement` key. Leaving a stage with gates o
 }
 ```
 
-- `column` (required, may be `{}`): the column PATCH's writable fields, partial. `position` is not one; use the reorder endpoint.
+- `column` (required, may be `{}`): the column PATCH's writable fields, partial. `position` is not one; use the reorder endpoint. It includes [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13), which is a column field, not a `stage` key.
 - `stage` (optional): the stage PUT's keys, with the same rules (a reorder and a removal in one save is a `400`). A `tracks` entry or a `not_applicable` `field_id` may be a string naming a `tracks_fields` `ref`.
 - `tracks_fields` (optional, at most 10): `{"ref", "name"}` creates a dimension dropdown with the choices `Done` (satisfies) and `Not applicable`; `{"id", "name"}` renames one of the board's dimension fields.
 - `base` (optional): the values the client last read. When any no longer matches, the response is `409` and nothing is written (body below).
@@ -118,7 +118,7 @@ Response: `{"column": <Column>, "remapped": [{"id", "gates_passed", "version", "
 - The same `remapped` list rides the `column.updated` WebSocket event; changed lanes emit `swimlane.updated`.
 - *(since 1.3)* A save that changes the sub-columns, the tracks or the lane exceptions of its tracks writes a `column:<uid>:stage` board setting-change row.
 
-Column settings saves through [`PUT .../configuration/`](#put-apiv1boardsboard_idcolumnscolumn_idconfiguration) instead, which saves the stage together with the column's other fields. This endpoint is unchanged.
+Column settings saves through [`PUT .../configuration/`](#put-apiv1boardsboard_idcolumnscolumn_idconfiguration) instead, which saves the stage together with the column's other fields. This endpoint is unchanged. It does not take `last_sub_column_is_work`; send that with the column `PATCH` or the configuration save.
 
 Archived cards in the column are remapped too, since they keep `gates_passed`. The remap writes its gate transitions in one insert and its cards in one update per target sub-column (at most four), so a save runs a constant number of queries however many cards the stage holds (#2362).
 

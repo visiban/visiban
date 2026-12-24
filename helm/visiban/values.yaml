@@ -374,8 +374,9 @@ backend:
     enabled: true
     # helm.sh/resource-policy: keep (#1464): `helm uninstall` leaves this PVC,
     # and every uploaded attachment on it, in place. Delete it by hand
-    # (kubectl delete pvc <release>-media) when you really mean to. A reinstall
-    # under the same release name and namespace adopts it again.
+    # (kubectl delete pvc <fullname>-media) when you really mean to. <fullname>
+    # is the release name if it contains "visiban", else <release>-visiban.
+    # A reinstall under the same release name and namespace adopts it again.
     keepOnUninstall: true
     size: 5Gi
     # storageClassName: ""
