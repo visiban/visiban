@@ -440,20 +440,30 @@ t('version menu: every `elsewhere` entry and target names a real page (#3424)', 
   }
 })
 
-t('version menu: a page split from a larger one opens that page in the newest release (#3424)', () => {
+t('version menu: a page split from a larger one opens that page in every release that has it (#3424)', () => {
   const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
   const has = pageSources(site, existsSync)
-  const [{ slug }] = versions
   const split = readdirSync(`${site}/../docs/api`)
     .map((f) => /^((auth|board|card|group|admin|mcp)-[a-z-]+)\.md$/.exec(f))
     .filter(Boolean)
   assert.ok(split.length > 30, `${split.length} split API pages`)
-  for (const [, name, prefix] of split) {
-    const page = `api/${name}/`
-    if (has(slug, page)) continue
-    const parent = { auth: 'authentication', mcp: 'mcp', admin: 'admin', board: 'boards', card: 'cards', group: 'groups' }[prefix]
-    assert.equal(counterpart(page, (p) => has(slug, p)), `api/${parent}/`, page)
+  let checked = 0
+  for (const { slug } of versions) {
+    for (const [, name, prefix] of split) {
+      const page = `api/${name}/`
+      const parent = `api/${{ auth: 'authentication', mcp: 'mcp', admin: 'admin', board: 'boards', card: 'cards', group: 'groups' }[prefix]}/`
+      if (has(slug, page) || !has(slug, parent)) continue
+      checked++
+      assert.equal(counterpart(page, (p) => has(slug, p)), parent, `${slug} ${page}`)
+    }
   }
+  assert.ok(checked > 0, 'no release had a split page to fall back from')
+})
+
+t('version menu: the entries use counterpart() for a page a release lacks (#3424)', () => {
+  const only = (source, page) => page === 'features/board/'
+  const menu = versionMenu('/next/features/cards/', 'next', versions, newestGA(versions), only)
+  assert.equal(menu.find(({ id }) => id === 'v1.2').href, '/v1.2/features/board/')
 })
 
 t('a build warning fails unless it is expected (#3428)', () => {

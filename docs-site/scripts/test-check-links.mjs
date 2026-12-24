@@ -45,10 +45,23 @@ try {
     ['an entity-encoded, unquoted link', '<a href=&#x2F;nope&#x2F;>x</a>'],
     ['a link written in a page that only a redirect serves', '<a href="/old/">x</a>'],
     ['a dead docs.visiban.com link', '<a href="https://docs.visiban.com/nope/">x</a>'],
-    ['a repo file that does not exist', '<a href="https://gitlab.com/visiban/visiban/-/blob/main/docs/docs/a.md">x</a>'],
   ]) {
     t(`${name} is reported`, () => assert.equal(broken(body), 1))
   }
+  t('a dead main link fails under /next/ and only warns on a release page', () => {
+    const body = '<a href="https://gitlab.com/visiban/visiban/-/blob/main/docs/docs/a.md">x</a>'
+    page('p', '')
+    for (const [path, failed, warned] of [
+      ['next/q', 1, 0],
+      ['v1.2/q', 0, 1],
+      ['q', 0, 1],
+    ]) {
+      page(path, body)
+      const r = checkLinks(dist, { rules, repoHas })
+      assert.deepEqual([r.broken.length, r.warnings.length], [failed, warned], path)
+      page(path, '')
+    }
+  })
 } finally {
   rmSync(dist, { recursive: true })
 }

@@ -144,6 +144,8 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 
     - External links are not checked.
     - A link written in a page may not rely on `_redirects`.
+    - A dead `main` link on a release page (`/vX.Y/` or its root copy) is only a warning. The snapshot can't be fixed after a rename.
+    - When a page links a new repo file outside `docs/` at `main`, add its path to `docs-build`'s `changes:` list in `.gitlab-ci.yml`. A rename then runs the check in its own MR.
     - Anchors that outside links still name are listed in `scripts/legacy-anchors.mjs`.
 
 - **`npm run check:seo`:** every page has its own description, `/vX.Y/` pages of the newest release are canonical at the root, older releases are `noindex`, and the sitemap lists no `/vX.Y/` page. `scripts/build-site.mjs` sets all of it from `scripts/seo.mjs`, so snapshots need no edits. `/next/` pages are neither: each is canonical at itself and stays indexable, but the sitemap `robots.txt` names does not list them.

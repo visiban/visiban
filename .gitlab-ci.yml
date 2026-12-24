@@ -3976,6 +3976,18 @@ docs-build:
         - docs-site/**/*
         - docs/**/*
         - scripts/resolve-docs-version.sh
+        # Repo files the docs link on main: check:links fails on a dead one, so
+        # a rename must run this job in its own MR.
+        - .claude/agents/perf-bench.md
+        - .claude/agents/perf-check.md
+        - CLAUDE.md
+        - CONTRIBUTING.md
+        - backend/boards/sample_boards/**/*
+        - clients/python/**/*
+        - clients/typescript/**/*
+        - frontend/e2e/marketing/README.md
+        - helm/visiban/**/*
+        - sample-boards/**/*
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: *docs-build-paths
       variables:

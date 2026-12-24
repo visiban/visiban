@@ -59,6 +59,10 @@ export function redirected(path, rules) {
 /**
  * Check one built site. `repoHas(ref, path)` says whether a repo file exists at
  * a ref: true, false, or null when this clone cannot tell.
+ *
+ * A dead `main` link outside /next/ is a warning, not a failure: those pages are
+ * release snapshots (and the root copy of the newest one), so a file renamed
+ * since the release cannot be fixed there.
  */
 export function checkLinks(dist, { rules = [], repoHas = () => null } = {}) {
   const walk = (d) =>
@@ -77,7 +81,7 @@ export function checkLinks(dist, { rules = [], repoHas = () => null } = {}) {
     return existsSync(asDir) ? asDir : existsSync(asFile) && statSync(asFile).isFile() ? asFile : null
   }
 
-  const result = { pages: 0, links: 0, selfLinks: 0, repoLinks: 0, broken: [] }
+  const result = { pages: 0, links: 0, selfLinks: 0, repoLinks: 0, broken: [], warnings: [] }
   for (const page of walk(dist)) {
     const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(readFileSync(page, 'utf8'))?.[1]
     if (main === undefined) continue
@@ -92,7 +96,10 @@ export function checkLinks(dist, { rules = [], repoHas = () => null } = {}) {
       if (repo) {
         const has = repoHas(repo[1], decodeURIComponent(repo[2]).replace(/\/$/, ''))
         if (has !== null) result.repoLinks++
-        if (has === false) bad()
+        if (has === false) {
+          if (repo[1] === 'main' && !name.startsWith('/next/')) result.warnings.push(`${name} -> ${href}`)
+          else bad()
+        }
         continue
       }
       const absolute = href === SITE || href.startsWith(`${SITE}/`)
@@ -148,10 +155,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const html = existsSync(page) ? readFileSync(page, 'utf8') : ''
     for (const id of ids) if (!html.includes(` id="${id}"`)) r.broken.push(`published link -> /next/${rel.replace(/\.mdx?$/, '')}/#${id}`)
   }
+  for (const w of r.warnings) console.log(`WARNING (archived page, not fixable there) ${w}`)
   for (const b of r.broken) console.log(`BROKEN ${b}`)
   console.log(
     `pages ${r.pages}; site links inside <main> ${r.links} (${r.selfLinks} heading self-links Starlight generates); ` +
-      `repo file links ${r.repoLinks}; broken ${r.broken.length}`,
+      `repo file links ${r.repoLinks}; broken ${r.broken.length}; archived warnings ${r.warnings.length}`,
   )
   process.exit(r.broken.length ? 1 : 0)
 }
