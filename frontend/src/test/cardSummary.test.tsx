@@ -838,6 +838,13 @@ describe('CardSummary track hint (#2542)', () => {
     expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
   })
 
+  it('omits the line when the swimlane sets them all, so none can be changed here (#2974)', () => {
+    const laneSets = { ...trackBoard, swimlanes: board.swimlanes.map((s) => ({ ...s, not_applicable_field_ids: [1] })) } as unknown as BoardFull
+    setup({ board: laneSets, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
+    expect(screen.getByRole('list', { name: /^To finish in / })).toHaveTextContent('Not applicable for this swimlane')
+    expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
+  })
+
   it('omits the line when the card has no tracks', () => {
     setup()
     expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()

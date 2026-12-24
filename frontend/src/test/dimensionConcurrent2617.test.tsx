@@ -628,6 +628,12 @@ describe("History pointer", () => {
     expect(onOpenHistory).toHaveBeenCalled();
   });
 
+  it("does not explain saving to someone who cannot edit (#2974)", () => {
+    render(<CardDimensionsSection {...props} canEdit={false} card={card(plan())} />);
+    expect(screen.getByText("The same for every card on this board.")).toBeInTheDocument();
+    expect(screen.queryByText(/Values save when/)).toBeNull();
+  });
+
   it("is plain text without a History handler", () => {
     render(<CardDimensionsSection {...props} card={card(plan())} />);
     expect(screen.queryByRole("button", { name: "History" })).toBeNull();

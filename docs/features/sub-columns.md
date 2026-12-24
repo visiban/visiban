@@ -38,7 +38,7 @@ Both apply to every card in the column; for one card's own to-dos, use its check
 
 - The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done").
 - If you can edit the card, select a chip (click, tap, or **Enter** on the keyboard) and pick a value. You can also pick it under **To finish** in the card's details, or in **Custom fields**. If you can't edit the card, or the swimlane marks it not applicable, the chip only shows the state. Dragging from a chip still moves the card.
-- Two visible lines say where: "Change these from their chips on the card, or under "To finish" in the card's details." in the card summary, for people who can edit the card, and "What to finish in Discovery also shows as chips on the card." (with the column's own name) at the top of **Custom fields** in the card detail.
+- Two visible lines say where: "Change these from their chips on the card, or under "To finish" in the card's details." in the card summary, for people who can edit the card, and "The "To finish" items for Discovery also show as chips on the card." (with the column's own name) at the top of **Custom fields** in the card detail.
 - Tracks don't appear in the peek's field list.
 - A board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](custom-fields.md#dimension-fields-13).
 

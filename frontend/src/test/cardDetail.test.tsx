@@ -5393,7 +5393,7 @@ describe('CardDetail track hint (#2542)', () => {
     render(<CardDetail {...defaultProps()} board={withTracks(tracks)} />)
     await userEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))
     const hint = screen.getByTestId('card-track-hint')
-    expect(hint).toHaveTextContent(`What to finish in ${withTracks(tracks).columns[0].name} also shows as chips on the card.`)
+    expect(hint).toHaveTextContent(`The "To finish" items for ${withTracks(tracks).columns[0].name} also show as chips on the card.`)
     // #2592: the one focusable thing in the line is the help link to where tracks are set.
     const focusable = hint.querySelectorAll('a, button, input, select, textarea, [tabindex]')
     expect(focusable).toHaveLength(1)

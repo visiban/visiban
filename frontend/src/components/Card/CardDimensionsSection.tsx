@@ -900,7 +900,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       <div>
         <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">To finish</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">The same for every card on this board. Values save when you pick one; owner, date and next action save when you leave the field.</p>
+        <p className="text-xs text-fg-muted">The same for every card on this board.{canEdit && " Values save when you pick one; owner, date and next action save when you leave the field."}</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
           {"Plan edits are in "}
