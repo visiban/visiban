@@ -9,11 +9,14 @@ const NAMED_MAX = 2;
  * One short line of what a column asks of a card that enters it (#3198): "Needs Design link ·
  * WIP limit 5 · Stale after 14 days". The Move to… lists show it under every column even where a
  * column's rules are otherwise hidden, because choosing a destination is the moment the rules
- * matter. A column with no rules reads "No rules", so every row has a line. Display only: the
- * server's verdict on the move is `moveRefusalsFor`.
+ * matter. A column with no rules reads "No rules", so every row has a line. Requirements that are
+ * turned off (`entry_enforcement: null`) keep their rows but ask nothing of the card, so they are
+ * left out (#3520). A payload with no mode at all still names them: "No rules" could be wrong
+ * there. Display only: the server's verdict on the move is `moveRefusalsFor`.
  */
 export function columnRulesLine(
   column: Pick<Column, "wip_limit" | "is_done" | "effective_staleness_threshold_days"> & {
+    entry_enforcement?: Column["entry_enforcement"];
     entry_requirements?: readonly Pick<ColumnEntryRequirement, "field_uid">[];
   },
   board: Pick<BoardFull, "staleness_threshold_days"> & {
@@ -21,7 +24,7 @@ export function columnRulesLine(
   },
 ): string {
   const parts: string[] = [];
-  const reqs = column.entry_requirements ?? [];
+  const reqs = column.entry_enforcement === null ? [] : column.entry_requirements ?? [];
   if (reqs.length > 0) {
     const names = reqs
       .map((r) => board.custom_field_definitions?.find((d) => d.uid === r.field_uid)?.name)

@@ -2142,7 +2142,9 @@ def child_column_rules(columns, boards):
     board they sit on, already loaded, so the board-default stale threshold is
     read off it rather than per column. Returns ``(by_column, fields_by_board)``:
 
-    * ``by_column[column_id]`` holds ``entry_requirements`` (the board read's
+    * ``by_column[column_id]`` holds ``entry_enforcement`` (``None``: the
+      requirements are off, though their rows are still sent, #3520),
+      ``entry_requirements`` (the board read's
       own :class:`ColumnEntryRequirementSerializer` shape) and
       ``effective_staleness_threshold_days`` (the one resolver,
       :func:`boards.services.staleness.effective_stale_threshold`), so the Move
@@ -2165,6 +2167,7 @@ def child_column_rules(columns, boards):
         col.board = boards[col.board_id]
         reqs = list(col.entry_requirements.all())
         by_column[col.pk] = {
+            "entry_enforcement": col.entry_enforcement,
             "entry_requirements": list(ColumnEntryRequirementSerializer(reqs, many=True).data),
             "effective_staleness_threshold_days": effective_stale_threshold(col),
         }

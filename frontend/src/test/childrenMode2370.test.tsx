@@ -466,8 +466,9 @@ describe('ChildrenModeView', () => {
       entry_requirement_fields: [{ uid: 'f1', name: 'Design link' }],
       columns: v.child_boards[0].columns.map((c) => (
         c.id === 31
-          ? { ...c, entry_requirements: [{ uid: 'r1', field_uid: 'f1', field_set_uid: null, operator: 'filled' as const, operand: null, position: 0 }], effective_staleness_threshold_days: 14 }
-          : { ...c, entry_requirements: [], effective_staleness_threshold_days: c.is_done ? null : 7 }
+          ? { ...c, entry_enforcement: 'warn' as const, entry_requirements: [{ uid: 'r1', field_uid: 'f1', field_set_uid: null, operator: 'filled' as const, operand: null, position: 0 }], effective_staleness_threshold_days: 14 }
+          // Done keeps a requirement that is turned off, so it asks for nothing (#3520).
+          : { ...c, entry_enforcement: null, entry_requirements: c.is_done ? [{ uid: 'r2', field_uid: 'f1', field_set_uid: null, operator: 'filled' as const, operand: null, position: 0 }] : [], effective_staleness_threshold_days: c.is_done ? null : 7 }
       )),
     }]
     getChildrenView.mockResolvedValue(v)
