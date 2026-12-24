@@ -69,7 +69,7 @@ function dispatch(e: KeyboardEvent): void {
  *   41 — also the field-set editor's Add field menu and Swimlanes dropdown (FIELD_SET_MENU_ESCAPE_PRIORITY, #2570)
  *   40.9 — Board Settings "Let a card's assignee move it anyway" turn-on confirm (#1923): cancels it, else false
  *   40.8 — field-set editor delete / discard confirms and the nested "Copy a field set" modal (BoardSettingsFieldSetsSection, #2570)
- *   40.75 — Board Settings Card fields "Turn off dimension" confirm (DimensionSettings, #2730): cancels it, else false
+ *   40.75 — Board Settings Card fields "Stop using as a check" confirm (DimensionSettings, #2730): cancels it, else false
  *   40.7 — a choice-row keyboard drag in a Board Settings field editor (SortableChoiceList and, via useSortableFieldDrag, the card-field and swimlane-field lists, #2190): consumed only mid-drag, else false; both share the level because only one drag is active at a time
  *   40.66 — Board Settings entry-requirements "Save and block entry?" confirm (SAVE_CONFIRM_ESCAPE_PRIORITY, #2649): cancels it, else false
  *   40.65 — Board Settings entry-requirements discard prompt (BoardSettingsEntryRequirementsSection, #1923): cancels the prompt, else false

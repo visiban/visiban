@@ -547,7 +547,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
       return text;
     };
-    expect(await textFor("Security")).toContain("This removes the field and any values and dimension plans stored on cards for it.");
+    expect(await textFor("Security")).toContain("This removes the field and any values and check plans stored on cards for it.");
     expect(await textFor("Notes")).toContain("This removes the field and any values stored on cards for it.");
   });
 

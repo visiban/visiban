@@ -13,6 +13,7 @@ const OLD = [
   "Set up dimensions", "no dimensions yet", "Dimension matrix", "Turn off dimension", "need a dimension", "tracks a dimension",
   "stage track", "Where tracks are set", "Readiness:", "Readiness unavailable", "Jump to Dimensions",
   "Loading dimensions", "Dimensions didn't", "is satisfied", "Must be satisfied", "No value yet", "Stage settings",
+  "track states", "dimension plan",
 ];
 
 const sources = (dir: string): string[] =>

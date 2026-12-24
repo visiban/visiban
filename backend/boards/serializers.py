@@ -2235,7 +2235,7 @@ def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
     if stored_choices is None or new_choices is None:
         refuse("Choice renames need the new choice list in the same request, on an existing field.")
     if not is_dimension:
-        refuse("Choice renames can only be used on a dimension field.")
+        refuse("Choice renames can only be used on a check.")
     if any(old not in stored_choices for old in cleaned):
         refuse("This field's choices have changed. Reload and try again.")
     for new in cleaned.values():
