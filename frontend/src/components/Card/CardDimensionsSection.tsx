@@ -56,8 +56,9 @@ interface SaveError {
   base: string | number | null;
   /** Order of the failed send, so an earlier save that lands afterwards updates this error instead of clearing it. */
   sentAt: number;
-  /** The owner the failed change picked, and its message. Text and date retry the field's current draft instead. */
+  /** The owner the failed change picked, their name and the message. Text and date retry the field's current draft instead. */
   choice?: number | null;
+  name?: string;
   message?: string;
 }
 type SaveErrors = Partial<Record<Part, SaveError>>;
@@ -270,7 +271,7 @@ function DimensionBlockView({
         if (landed && (own.sentAt > sentAt || own.value === writePart(write, part))) continue;
         const base = landed ? own.value : planPart(from, part);
         failed[part] = part !== "owner" ? { base, sentAt } : {
-          base, sentAt, choice: write.owner_id,
+          base, sentAt, choice: write.owner_id, name: ownerName(write.owner_id ?? null),
           message: `Couldn't change owner to ${ownerName(write.owner_id ?? null)}, so it is back to ${ownerName(base as number | null)}.`,
         };
       }
@@ -320,8 +321,10 @@ function DimensionBlockView({
   };
 
   const ownerName = (id: number | null) => {
+    if (id === null) return "Unassigned";
     const found = members.find((u) => u.id === id);
-    return found ? userDisplayName(found) : "Unassigned";
+    // Someone who left the board since they were picked is still named by the failure that remembers them.
+    return found ? userDisplayName(found) : (errors.owner?.choice === id && errors.owner.name) || "that person";
   };
   /** `saved`: the owner the finished save left, which the props may not show yet (or ever, once the card closed). */
   const releaseOwner = (saved?: number | null) => {

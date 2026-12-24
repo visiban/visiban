@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.db import connection, connections, transaction
 from django.test import TransactionTestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -79,6 +80,18 @@ class DimensionPlanPatchTests(_Base):
         self.assertEqual(sent["owner"]["id"], self.owner.pk)
         self.assertTrue(callbacks)
 
+    def test_a_patch_that_changes_nothing_writes_nothing(self):
+        before = (self.card.version, CardDimensionPlan.objects.get().updated_at)
+        for body in ({}, {"next_action": " Draft "}, {"owner_id": self.owner.pk, "target_date": "2026-12-01"}):
+            with patch("boards.services.cards._broadcast.record_board_event") as record:
+                resp = self.patch(body)
+            self.assertEqual((resp.status_code, resp.data["version"]), (200, before[0]), body)
+            record.assert_not_called()
+        self.assertEqual(CardDimensionPlan.objects.get().updated_at, before[1])
+        # PUT keeps its behavior: a repeat still bumps the version.
+        body = {"owner_id": self.owner.pk, "next_action": "Draft", "target_date": "2026-12-01"}
+        self.assertEqual(self.client.put(self.url(), body, format="json").data["version"], before[0] + 1)
+
     def test_a_text_change_keeps_an_owner_who_is_no_longer_assignable(self):
         """The stored owner is not submitted, so it is neither refused nor cleared."""
         BoardMembership.objects.filter(board=self.board, user=self.owner).update(role=BoardMembership.Role.VIEWER)
@@ -91,6 +104,7 @@ class DimensionPlanPatchTests(_Base):
         for body in (
             {"owner_id": outsider.pk, "next_action": "x"}, {"next_action": "x" * 201},
             {"next_action": "a\x00b"}, {"target_date": "soon"},
+            {"next_action": None},
         ):
             self.assertEqual(self.patch(body).status_code, 400, body)
         self.assertEqual(self.plan(), (self.owner, "Draft", date(2026, 12, 1)))
@@ -107,6 +121,23 @@ class DimensionPlanPatchTests(_Base):
         self.client.force_authenticate(User.objects.create_user(username="none3479", password="pass"))
         self.assertEqual(self.patch({"next_action": "x"}).status_code, 404)
         self.assertEqual(self.plan()[1], "admin3479b")
+
+    def test_a_moderator_may_change_another_users_card(self):
+        mod = self.member("mod3479", BoardMembership.Role.MEMBER)
+        BoardMembership.objects.filter(board=self.board, user=mod).update(is_moderator=True)
+        self.client.force_authenticate(mod)
+        self.assertEqual(self.patch({"next_action": "x"}).status_code, 200)
+
+    def test_the_role_is_checked_before_the_body_the_field_and_the_card(self):
+        missing = f"/api/v1/boards/{self.board.pk}/cards/999999/dimension-plans/999999/"
+        for username, role in (("v3479", BoardMembership.Role.VIEWER), ("c3479", BoardMembership.Role.COLLABORATOR)):
+            self.client.force_authenticate(self.member(username, role))
+            self.assertEqual(self.patch({"next_action": "x" * 201}).status_code, 403, username)
+            self.assertEqual(self.client.patch(missing, {}, format="json").status_code, 403, username)
+
+    def test_an_archived_card_is_404(self):
+        Card.objects.filter(pk=self.card.pk).update(archived_at=timezone.now())
+        self.assertEqual(self.patch({"next_action": "x"}).status_code, 404)
 
     def test_a_field_that_is_not_a_dimension_here_is_404(self):
         text = CustomFieldDefinition.objects.create(board=self.board, name="Notes", field_type="text", position=1)

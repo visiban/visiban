@@ -1481,8 +1481,8 @@ class CardViewSet(viewsets.ModelViewSet):
         description=(
             "Changes only the parts named in the body: an omitted key keeps its stored "
             "value, so overlapping saves of different parts never undo each other. "
-            "`null` (or an empty `next_action`) clears a part, and a plan left with all "
-            "three empty is removed. Same validation, roles, history, `version` bump and "
+            "`null` clears `owner_id` or `target_date`, `\"\"` clears `next_action`, and a plan "
+            "left with all three empty is removed. Same validation, roles, history, `version` bump and "
             "`card.updated` broadcast as `PUT`."
         ),
         request=DimensionPlanWriteSerializer(partial=True),

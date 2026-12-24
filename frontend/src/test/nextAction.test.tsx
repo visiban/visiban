@@ -371,6 +371,28 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
       expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
     });
 
+    it("does not send the old value from an editor reopened and left untouched", async () => {
+      const { input, unmount, onSave } = sendNew();
+      fireEvent.keyDown(input, { key: "Escape" });
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      fireEvent.blur(screen.getByRole("textbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      unmount();
+      await act(async () => {});
+      expect(onSave.mock.calls).toEqual([["New"]]);
+    });
+
+    it("follows a change elsewhere that matches an earlier, finished save", async () => {
+      const { type, rerender, saved, onSave } = sendNew();
+      await act(async () => saved());
+      rerender(panel("Theirs", onSave));
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      type("x");
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "Theirs" } });
+      rerender(panel("New", onSave));
+      expect(screen.getByRole("textbox")).toHaveValue("New");
+    });
+
     it("shows no failure for the save it replaced", async () => {
       const { type, input, failed } = sendNew();
       type("Old");

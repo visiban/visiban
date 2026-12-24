@@ -94,7 +94,8 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
     if (next && (next === inputRef.current || next.dataset.nextActionTheirs !== undefined)) return;
     const value = draft.trim();
     const pending = pendingSave();
-    if (!pending && value === typed) {
+    // Untouched is unchanged, even while another value is on its way (Escape, then Edit again).
+    if (value === typed && (!pending || !touched)) {
       close();
       return;
     }
@@ -131,7 +132,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
     const value = draft.trim();
-    if (!canEdit || !editing || changedElsewhere || value === (pendingSave()?.value ?? typed)) return;
+    if (!canEdit || !editing || changedElsewhere || value === (touched ? pendingSave()?.value ?? typed : typed)) return;
     void send(value);
   };
   useEffect(() => {
@@ -228,7 +229,13 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
               ref={editButtonRef}
               type="button"
               aria-label={typed ? "Edit next action" : "Add next action"}
-              onClick={() => { setConflict(false); setTouched(false); setEditing(true); }}
+              onClick={() => {
+                // A save that finished before this edit says nothing about a change made during it.
+                lastSent.current = pendingSave();
+                setConflict(false);
+                setTouched(false);
+                setEditing(true);
+              }}
               className="shrink-0 rounded px-1.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
             >
               {typed ? "Edit" : "Add"}

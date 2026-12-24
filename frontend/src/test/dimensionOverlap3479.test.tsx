@@ -41,11 +41,11 @@ const board = {
     id: 1, name: "Legal review", field_type: "dropdown", choices: ["Pending"], position: 1, is_dimension: true, choice_resolutions: {},
   }] as unknown as CustomFieldDefinition[],
 } as unknown as BoardFull;
-function Sheet() {
+function Sheet({ members = board.members }: { members?: BoardFull["members"] }) {
   const [card, setCard] = useState(read);
   // An older reply never replaces a newer card, as in the card sheet.
   const adopt = (next: Card) => setCard((was) => (next.version >= was.version ? next : was));
-  return <CardDimensionsSection board={board} card={card} canEdit onCardUpdated={adopt} onChangeValue={vi.fn()} />;
+  return <CardDimensionsSection board={{ ...board, members }} card={card} canEdit onCardUpdated={adopt} onChangeValue={vi.fn()} />;
 }
 
 const text = () => screen.getByLabelText("Next action") as HTMLTextAreaElement;
@@ -85,6 +85,16 @@ describe("a refused owner (#3505)", () => {
     await refuse(0, { response: { status: 400, data: { owner_id: ["Invalid pk"] } } });
     await land(1);
     expect(server.next_action).toBe("Call Ana");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Ana, so it is back to Unassigned.");
+  });
+
+  it("still names the person when they leave the board before the retry", async () => {
+    const view = render(<Sheet />);
+    saveOwner("Ana");
+    await refuse(0);
+    view.rerender(<Sheet members={board.members.slice(0, 1)} />);
+    await retry();
+    await refuse(1);
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Ana, so it is back to Unassigned.");
   });
 
@@ -206,6 +216,15 @@ describe("the saved value put back while another is on its way (#3484)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("clears the date's failure when the saved date is picked back", async () => {
+    render(<Sheet />);
+    saveDate("2026-12-10");
+    await refuse(0);
+    saveDate("2026-12-01");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(requests).toHaveLength(1);
   });
 
   it("does not send the same text again on blur while it is on its way", () => {

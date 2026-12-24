@@ -1207,8 +1207,9 @@ the status filter and the uniform response, not scope.
 
 - The pool is the same as the card assignee's, further filtered to `is_active=True`, and fails closed (`none()` queryset) when the serializer has no board in context (#1075).
 - A stored owner is kept when the user later loses assignability, as an assignee is.
-- Unlike card and checklist assignees, plan owners are not cleared by `clear_viewer_assignees` on a viewer demotion (the command reads `Card.assignee` and `CardChecklist.assignee` only), so a demoted owner stays until the plan is rewritten.
-- Pinned by `boards/tests/test_dimension_plans_1922.py` (`DimensionPlanWriteTests`).
+- Unlike card and checklist assignees, plan owners are not cleared by `clear_viewer_assignees` on a viewer demotion (the command reads `Card.assignee` and `CardChecklist.assignee` only), so a demoted owner stays until the owner is rewritten.
+- A `PATCH` without `owner_id` keeps the stored owner without checking it again (#3479). A submitted `owner_id` is always checked, whatever the method, even when it repeats the stored one.
+- Pinned by `boards/tests/test_dimension_plans_1922.py` (`DimensionPlanWriteTests`) and `boards/tests/test_dimension_plan_patch_3479.py`.
 
 **Card assignee (MCP):** the username is matched case-insensitively, and anything outside the pool gets the uniform assignee error. Pinned through `update_card` by `mcp_server/tests/test_mcp_crud.py`.
 

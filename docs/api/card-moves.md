@@ -405,7 +405,8 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 *Added in 1.3* (#3479). Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
 
-- **Clearing a part:** send `null` (or `""` for `next_action`). A plan left with all three empty is removed.
+- **Clearing a part:** send `null` for `owner_id` or `target_date`, and `""` for `next_action` (`null` there is a `400`). A plan left with all three empty is removed.
+- **Changing nothing:** a body that names one or two parts and repeats their stored values, or names none, answers `200` and leaves `version` alone.
 - **Overlapping requests:** the kept parts are read under the card's lock, so two requests that change different parts both take effect in either order.
 - **A kept owner is not checked again:** a stored owner who can no longer be assigned does not block a change to the other parts. Sending that `owner_id` is still a `400`.
 
