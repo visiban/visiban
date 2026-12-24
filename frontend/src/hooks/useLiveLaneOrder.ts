@@ -318,6 +318,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   useEffect(() => {
     if (applied > handled.current || reloads.current > 0) return;
     ownChangeAt.current = now();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the data changes; `applied` changing is a frame, not a data change
   }, [dataKey]);
   useEffect(() => {
     // The first read for a filter is not a re-read: it answers the viewer's own filter or load.

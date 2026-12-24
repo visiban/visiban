@@ -14,11 +14,13 @@ interface Props {
   onClose: () => void;
   /** Colors in use on the board, offered in the custom color popover (#2098). */
   boardColors?: BoardColor[];
+  /** Where the new swimlane will go (#3481); null on a board with no swimlanes. */
+  positionText?: string | null;
   /** Focus target when the control that opened the dialog is gone at close (#3336). */
   restoreFocusTo?: () => HTMLElement | null;
 }
 
-export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColors, restoreFocusTo }: Props) {
+export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColors, positionText, restoreFocusTo }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [color, setColor] = useState(PALETTE_COLORS[0]);
@@ -48,16 +50,25 @@ export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColor
     }
   };
 
+  // The position line first, then the error when it is about the name: both describe the Name field.
+  const nameField = errorFieldProps(nameInvalid ? error : null, "add-swimlane-error");
+  const describedBy = [positionText ? "add-swimlane-position" : null, nameField["aria-describedby"]].filter(Boolean).join(" ");
+
   return (
     <ModalWrapper open={true} onClose={onClose} title="Add Swimlane" maxWidth="max-w-sm" restoreFocusTo={restoreFocusTo}>
       <div className="flex flex-col gap-3">
+        {/* Not a live region, like Add Column's line (#3477): it is read with Name, which describes itself by it. */}
+        {positionText && (
+          <p id="add-swimlane-position" className="text-xs text-fg-secondary break-words">{positionText}</p>
+        )}
         <div>
           <label className="text-xs text-fg-tertiary mb-1 block">Name *</label>
           <input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            {...errorFieldProps(nameInvalid ? error : null, "add-swimlane-error")}
+            {...nameField}
+            aria-describedby={describedBy || undefined}
             // void: handleSave now catches its own rejection and surfaces it via `error`.
             onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) void handleSave(); }}
             placeholder="Swimlane name"

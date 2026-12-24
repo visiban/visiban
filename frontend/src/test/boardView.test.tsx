@@ -246,9 +246,10 @@ vi.mock('../components/Board/RowSeparator', () => ({
 // Lane the mock modal reports as just created (#2205 new-lane notice test).
 let mockCreatedLane: { id: number; name: string } | null = null
 vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
-  default: ({ onAdded }: { onAdded?: (s: never) => void }) => (
+  default: ({ onAdded, positionText }: { onAdded?: (s: never) => void; positionText?: string | null }) => (
     <div data-testid="add-swimlane-modal">
       Add Swimlane Modal
+      <p data-testid="add-swimlane-position">{positionText}</p>
       <button data-testid="confirm-add-swimlane" onClick={() => onAdded?.(mockCreatedLane as never)}>ConfirmAddLane</button>
     </div>
   ),
@@ -6855,6 +6856,60 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       await user.click(screen.getByTestId('confirm-add-swimlane'))
       expect(reorderSwimlanes).toHaveBeenCalledWith(expected)
       mockCreatedLane = null
+    })
+
+    // #3481 — the Add Swimlane position line names BOARD neighbors (Zed, Alpha, Mid) at the index the insert uses.
+    describe('Add Swimlane position line (#3481)', () => {
+      const line = () => screen.getByTestId('add-swimlane-position').textContent
+
+      it('says the end for the trailing control and ⌘K, under a sorted view', async () => {
+        setup('lsort=name')
+        await userEvent.setup().click(screen.getByTestId('add-swimlane-after-last'))
+        expect(line()).toBe('Goes at the end, after “Mid”.')
+        act(() => { getPageActions().find((a) => a.id === 'add-swimlane')!.run() })
+        expect(line()).toBe('Goes at the end, after “Mid”.')
+      })
+
+      it.each([
+        ['above', 20, 'Goes at the start, before “Zed”.'],
+        ['below', 20, 'Goes between “Zed” and “Alpha”.'],
+        ['below', 22, 'Goes at the end, after “Mid”.'],
+      ])('Add swimlane %s lane %i names its board neighbors', async (where, laneId, text) => {
+        setup('lsort=name')
+        await userEvent.setup().click(screen.getByTestId(`insert-${where}-${laneId}`))
+        expect(line()).toBe(text)
+      })
+
+      it('the row separator names board neighbors, not the sorted ones', async () => {
+        setup('lsort=name')
+        await userEvent.setup().click(screen.getAllByTestId('row-sep-insert')[0])
+        expect(line()).toBe('Goes between “Zed” and “Alpha”.')
+      })
+
+      it("follows another user's lane changes, and still matches the insert", async () => {
+        mockCreatedLane = sortLane(30, 'Fresh') as never
+        mockSearchParams = new URLSearchParams('')
+        const reorderSwimlanes = vi.fn()
+        const context = (lanes: ReturnType<typeof sortLane>[]) => defaultContext({ board: makeBoard({ swimlanes: lanes as never }), reorderSwimlanes })
+        const [zed, alpha, mid] = [sortLane(20, 'Zed'), sortLane(21, 'Alpha'), sortLane(22, 'Mid')]
+        mockBoardContextValue = context([zed, alpha, mid])
+        const view = render(<BoardView {...defaultProps()} />)
+        const user = userEvent.setup()
+        await user.click(screen.getByTestId('insert-below-20'))
+        mockBoardContextValue = context([sortLane(40, 'QA'), zed, alpha, mid])
+        view.rerender(<BoardView {...defaultProps()} />)
+        expect(line()).toBe('Goes between “QA” and “Zed”.')
+        await user.click(screen.getByTestId('confirm-add-swimlane'))
+        expect(reorderSwimlanes).toHaveBeenCalledWith([40, 30, 20, 21, 22])
+        mockCreatedLane = null
+      })
+
+      it('draws no line on a board with no swimlanes', async () => {
+        mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [] }) })
+        render(<BoardView {...defaultProps()} />)
+        act(() => { getPageActions().find((a) => a.id === 'add-swimlane')!.run() })
+        expect(line()).toBe('')
+      })
     })
 
     it('a lane drag that ends over a cell commits to that cell\'s lane (#2885)', async () => {

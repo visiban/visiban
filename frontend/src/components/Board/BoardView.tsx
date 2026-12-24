@@ -218,7 +218,7 @@ import StaleWhyDialog from "../Card/StaleWhyDialog";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
-import { newColumnPositionText } from "../../utils/newColumnPosition";
+import { newColumnPositionText, newSwimlanePositionText } from "../../utils/newColumnPosition";
 import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/parentFilter";
 import { type LaneFieldKey, countUnusableLaneRules, isLaneFilterActive, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
@@ -6983,6 +6983,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <AddSwimlaneModal
           boardId={board.id}
           boardColors={boardColors}
+          positionText={newSwimlanePositionText(board.swimlanes, insertSwimlanePosition)}
           onAdded={(swimlane) => { handleSwimlaneAdded(swimlane); setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
           onClose={() => { setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
           restoreFocusTo={() => scrollEl}
