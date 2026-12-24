@@ -895,12 +895,14 @@
       "custom_field_values": {
         "Go-live date": "2026-03-14",
         "Customer sponsor": "Head of IT",
-        "Environment": "Production"
+        "Environment": "Production",
+        "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Customer sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1014,6 +1016,17 @@
           "created_at": "2026-03-03T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Signed",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -1568,12 +1581,14 @@
       "custom_field_values": {
         "Go-live date": "2026-03-15",
         "Customer sponsor": "Finance Director",
-        "Environment": "Production"
+        "Environment": "Production",
+        "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Customer sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1687,6 +1702,17 @@
           "created_at": "2026-02-21T21:07:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Signed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -2165,12 +2191,14 @@
       "custom_field_values": {
         "Go-live date": "2026-03-13",
         "Customer sponsor": "Director of Data",
-        "Environment": "Production"
+        "Environment": "Production",
+        "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Customer sign-off": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2295,6 +2323,17 @@
           "created_at": "2026-02-26T22:04:48+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Signed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -3025,12 +3064,14 @@
       "custom_field_values": {
         "Go-live date": "2026-03-14",
         "Customer sponsor": "VP Operations",
-        "Environment": "Production"
+        "Environment": "Production",
+        "Customer sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Customer sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3155,6 +3196,17 @@
           "created_at": "2026-02-27T22:04:48+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Customer sign-off",
           "assigned_by": null,
           "column_name": null
         }

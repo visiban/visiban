@@ -944,11 +944,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Deal value": "84000",
-        "Stage": "Negotiation"
+        "Stage": "Negotiation",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1058,6 +1060,17 @@
           "created_at": "2026-02-26T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -1634,12 +1647,14 @@
       "custom_field_values": {
         "Deal value": "60000",
         "CRM record": "https://crm.example.com/opportunities/OPP-0987",
-        "Stage": "Closed won"
+        "Stage": "Closed won",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1834,6 +1849,17 @@
           "created_at": "2026-03-10T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -2169,8 +2195,12 @@
       "created_at": "2026-02-26T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
-      "custom_field_values": {},
-      "custom_field_values_changed_at": {},
+      "custom_field_values": {
+        "Next step booked": "Yes"
+      },
+      "custom_field_values_changed_at": {
+        "Next step booked": "2026-03-10T12:00:00+00:00"
+      },
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
@@ -2267,6 +2297,17 @@
           "created_at": "2026-02-27T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -2876,12 +2917,14 @@
       "custom_field_values": {
         "Deal value": "64000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1118",
-        "Stage": "Evaluation"
+        "Stage": "Evaluation",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2991,6 +3034,17 @@
           "created_at": "2026-02-27T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -3401,12 +3455,14 @@
       "custom_field_values": {
         "Deal value": "36000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1124",
-        "Stage": "Negotiation"
+        "Stage": "Negotiation",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3516,6 +3572,17 @@
           "created_at": "2026-03-05T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -3932,12 +3999,14 @@
       "custom_field_values": {
         "Deal value": "64000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1130",
-        "Stage": "Proposal"
+        "Stage": "Proposal",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4014,6 +4083,17 @@
           "created_at": "2026-02-27T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -4285,12 +4365,14 @@
       "custom_field_values": {
         "Deal value": "75000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1135",
-        "Stage": "Discovery"
+        "Stage": "Discovery",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4378,6 +4460,17 @@
           "created_at": "2026-02-25T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -4805,12 +4898,14 @@
       "custom_field_values": {
         "Deal value": "48000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1141",
-        "Stage": "Discovery"
+        "Stage": "Discovery",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4920,6 +5015,17 @@
           "created_at": "2026-03-03T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -5287,12 +5393,14 @@
       "custom_field_values": {
         "Deal value": "75000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1147",
-        "Stage": "Closed won"
+        "Stage": "Closed won",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5391,6 +5499,17 @@
           "created_at": "2026-02-26T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -5758,12 +5877,14 @@
       "custom_field_values": {
         "Deal value": "52000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1152",
-        "Stage": "Discovery"
+        "Stage": "Discovery",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-13T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5873,6 +5994,17 @@
           "created_at": "2026-03-07T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo2",
+          "created_at": "2026-03-13T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -6251,12 +6383,14 @@
       "custom_field_values": {
         "Deal value": "41000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1158",
-        "Stage": "Evaluation"
+        "Stage": "Evaluation",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6355,6 +6489,17 @@
           "created_at": "2026-03-01T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }
@@ -6626,12 +6771,14 @@
       "custom_field_values": {
         "Deal value": "52000",
         "CRM record": "https://crm.example.com/opportunities/OPP-1164",
-        "Stage": "Negotiation"
+        "Stage": "Negotiation",
+        "Next step booked": "Yes"
       },
       "custom_field_values_changed_at": {
         "Deal value": null,
         "CRM record": null,
-        "Stage": null
+        "Stage": null,
+        "Next step booked": "2026-03-13T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6730,6 +6877,17 @@
           "created_at": "2026-03-07T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Yes",
+          "actor": "demo1",
+          "created_at": "2026-03-13T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Next step booked",
           "assigned_by": null,
           "column_name": null
         }

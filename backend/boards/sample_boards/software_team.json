@@ -928,11 +928,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "1",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1031,6 +1033,17 @@
           "created_at": "2026-03-03T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -1712,11 +1725,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "2",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -1841,6 +1856,17 @@
           "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo2",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -2451,10 +2477,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Story points": "2"
+        "Story points": "2",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
-        "Story points": null
+        "Story points": null,
+        "QA sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2563,6 +2591,17 @@
           "created_at": "2026-02-27T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -3070,10 +3109,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Story points": "3"
+        "Story points": "3",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
-        "Story points": null
+        "Story points": null,
+        "QA sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3267,6 +3308,17 @@
           "created_at": "2026-03-11T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -3609,10 +3661,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Story points": "3"
+        "Story points": "3",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
-        "Story points": null
+        "Story points": null,
+        "QA sign-off": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3732,6 +3786,17 @@
           "created_at": "2026-02-27T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo1",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -4045,11 +4110,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4159,6 +4226,17 @@
           "created_at": "2026-02-27T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -4546,11 +4624,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -4649,6 +4729,17 @@
           "created_at": "2026-02-26T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -5020,11 +5111,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "1",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5123,6 +5216,17 @@
           "created_at": "2026-02-25T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -5530,11 +5634,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -5633,6 +5739,17 @@
           "created_at": "2026-02-26T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -6064,11 +6181,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "2",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6167,6 +6286,17 @@
           "created_at": "2026-03-04T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -6685,11 +6815,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "1",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -6799,6 +6931,17 @@
           "created_at": "2026-02-27T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -7103,11 +7246,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "5",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7195,6 +7340,17 @@
           "created_at": "2026-03-01T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -7450,11 +7606,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "2",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-10T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7531,6 +7689,17 @@
           "created_at": "2026-02-24T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-10T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -7822,11 +7991,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "1",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -7936,6 +8107,17 @@
           "created_at": "2026-02-27T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -8240,11 +8422,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "5",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8343,6 +8527,17 @@
           "created_at": "2026-02-26T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -8620,11 +8815,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "1",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -8723,6 +8920,17 @@
           "created_at": "2026-03-03T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -9025,11 +9233,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9128,6 +9338,17 @@
           "created_at": "2026-03-01T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -9432,11 +9653,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "2",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9546,6 +9769,17 @@
           "created_at": "2026-02-28T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -9801,11 +10035,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -9904,6 +10140,17 @@
           "created_at": "2026-02-27T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
@@ -10195,11 +10442,13 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
-        "Target release": "1.4"
+        "Target release": "1.4",
+        "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
-        "Target release": null
+        "Target release": null,
+        "QA sign-off": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -10298,6 +10547,17 @@
           "created_at": "2026-02-26T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Passed",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "QA sign-off",
           "assigned_by": null,
           "column_name": null
         }
