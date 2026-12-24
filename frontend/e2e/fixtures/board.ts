@@ -65,6 +65,7 @@ export const USER: Required<User> = {
   dismissed_notices: [
     'tip_sub_columns', 'tip_tracks', 'tip_entry_requirements', 'tip_compact_marks',
     'upgrade_line', 'upgrade_line_admin', 'moved_board_actions', 'moved_view',
+    'tip_dimensions', 'tip_child_cards_use',
   ],
   close_editor_on_enter: false,
   has_completed_tour: true,

@@ -50,9 +50,9 @@ describe("dimensions and child cards first-use tips (#3494)", () => {
     expect(changedDimension(undefined, card("Done"), defs)).toBe(false);
   });
 
-  it("links the dimension fields page, from the field settings too", () => {
+  it("links the checks page, from the field settings too", () => {
     render(<DimensionSettings checked={false} saved={false} lockReason={null} fieldName="Security review" onChange={vi.fn()} />);
-    expect(screen.getByRole("link", { name: /about dimensions, opens docs/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /about how checks work, opens docs/ })).toBeInTheDocument();
     expect(docsUrl("checks")).toContain("features/dimension-fields/#dimension-fields-13");
   });
 });

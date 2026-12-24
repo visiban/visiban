@@ -102,7 +102,7 @@ A **stage** is a column: older pages and the API use the word. One split into su
 
 ### Sub-columns & checks settings
 
-<a id="concept-stage-settings"></a>
+<a id="concept-stage-settings"></a><a id="stage-settings"></a>
 
 **Sub-columns & checks** is the section of Column settings where a board admin sets up a column's sub-columns, checks and swimlane exceptions, for every card in that column.
 
