@@ -479,7 +479,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // A refusal is about the place it named. That place also changes when someone else moves the card under a picker
   // nobody touched, and "Move anyway" would then force the card into a place that was never refused (#3480).
   const refocusAfterClear = useRef(false);
+  // The place the form names now, to tell whether an answer that arrives later is still about it (#3480).
+  const placeRef = useRef("");
+  const outdatedRefusal = (sent: string, err: unknown) =>
+    sent !== placeRef.current && (limitRefusal(err) !== null || entryRefusal(err) !== null);
   useLayoutEffect(() => {
+    placeRef.current = `${targetColumn}:${targetGates}:${targetSwimlane}`;
     refocusAfterClear.current = moveError !== null && !!moveFormRef.current?.contains(document.activeElement);
     setMoveError(null);
     setMoveRefusalFrom(null);
@@ -496,11 +501,13 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     if (!onForceMoveCard || inFlightRef.current || movesPaused) return;
     inFlightRef.current = true;
     setMoving(true);
+    const sent = placeRef.current;
     try {
       const result = reason === undefined
         ? await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
         : await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason);
       if (result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) return;
         const refusal = limitRefusal(result.error);
         setMoveError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
@@ -515,6 +522,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       setMoveRefusalFrom(null);
       closeMoveFormAfterWrite();
     } catch (err) {
+      if (outdatedRefusal(sent, err)) return;
       const refusal = limitRefusal(err);
       setMoveError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
@@ -537,16 +545,19 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoving(true);
     setMoveError(null);
     setMoveRefusalFrom(null);
+    const sent = placeRef.current;
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
       const result = await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
       if (result && result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) return;
         setMoveError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
         return;
       }
       closeMoveFormAfterWrite();
     } catch (err) {
+      if (outdatedRefusal(sent, err)) return;
       setMoveError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
     } finally {

@@ -631,6 +631,26 @@ describe('CardSummary', () => {
       expect(screen.getByRole('button', { name: 'Move card' })).toHaveFocus()
     })
 
+    it.each(['move', 'forced move'])('drops a refused %s that answers after a teammate moved the card (#3480)', async (which) => {
+      let answer!: (r: { ok: false; error: unknown }) => void
+      const pending = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+      const refused = { ok: false as const, error: softRefusal() }
+      const props = {
+        card, board: adminBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(),
+        onForceMoveCard: which === 'move' ? vi.fn() : pending, onMoveCard: which === 'move' ? pending : vi.fn().mockResolvedValue(refused),
+      }
+      const { rerender } = render(<CardSummary {...props} />)
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+      pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      if (which === 'forced move') await userEvent.click(await screen.findByRole('button', { name: /^Move anyway/ }))
+      rerender(<CardSummary {...props} card={{ ...card, version: 4, swimlane: 6 } as Card} />)
+      await act(async () => { answer(refused) })
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Move anyway/ })).not.toBeInTheDocument()
+      expect(screen.getByTestId('card-summary-move-form')).toBeInTheDocument()
+    })
+
     it('a change to the card that is not a move keeps the refusal', async () => {
       const props = { card, board: adminBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: softRefusal() }) }
       const { rerender } = render(<CardSummary {...props} />)
