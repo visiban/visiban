@@ -230,6 +230,14 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('Connected: Relations, Child cards')
   })
 
+  // #2974: the switch is named "Checks", the section on the card is "To finish"; the row and the preview tie them.
+  it('names the card section as the card does', () => {
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
+    expect(screen.getByRole('switch', { name: 'Checks' })).toBeInTheDocument()
+    expect(screen.getByText(/Card: About, under To finish/)).toBeInTheDocument()
+    expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('About: Priority, Weight, To finish, Labels')
+  })
+
   it('the preview checklist count keeps its words now the check mark is hidden (#2932)', () => {
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
     expect(screen.getByTestId('preview-card-face')).toHaveTextContent('Checklist 2/5')
@@ -242,6 +250,8 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(face).not.toHaveTextContent('Due Jan 15')
     expect(screen.queryByTitle('Weight: 3')).toBeNull()
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('First screen: Nothing')
+    // As the card's own "Hidden on this board" line names it, not as the switch does (#2974).
+    expect(screen.getByTestId('preview-hidden-values')).toHaveTextContent('Hidden on this board: Due date, Weight, To finish')
   })
 
   it('the preview follows the switches', () => {

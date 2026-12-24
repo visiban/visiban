@@ -8,7 +8,7 @@ A board admin can give each column a short **policy**: its **entry criteria** (w
 
 **Why it matters:** "make policies explicit" is a core Kanban practice, alongside WIP limits. When the rules for a column live only in people's heads, "Review" means something different to each person, and cards move on before they are ready.
 
-**How it works:** the policy is text the board shows at the moments it matters: in the column header, while you drag a card over the column, and in card detail. In **Ask the mover to confirm** mode, a card dropped into the column first opens its entry criteria for the mover to confirm. Entry criteria belong to the column, not to one card: to choose between them, sub-columns, tracks and a card's own to-dos, see [Breaking work down: which tool?](breaking-work-down.md).
+**How it works:** the policy is text the board shows at the moments it matters: in the column header, while you drag a card over the column, and in card detail. In **Ask the mover to confirm** mode, a card dropped into the column first opens its entry criteria for the mover to confirm. Entry criteria belong to the column, not to one card: to choose between them, sub-columns, checks and a card's own to-dos, see [Breaking work down: which tool?](breaking-work-down.md).
 
 **Yes, but:** a policy is guidance, not enforcement. The server never refuses a move because of it.
 

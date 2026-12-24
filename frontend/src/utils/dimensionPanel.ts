@@ -112,7 +112,7 @@ export function sectionSummary(r: Readiness): string {
 
 /** The peek's and key fact's count line: "2 of 4 done · 1 needs attention". */
 export function readinessLine(r: Readiness): string {
-  if (r.total === 0) return "not applicable";
+  if (r.total === 0) return "none applicable";
   return `${r.done} of ${r.total} done${r.attention > 0 ? ` · ${attentionWords(r.attention)}` : ""}`;
 }
 
@@ -124,16 +124,19 @@ export interface ReadinessFact {
   tone: ReadinessTone;
 }
 
+/** Ends the key fact's name when it is a button; a static fact leaves it off. */
+export const FACT_JUMP = ". Jump to this section";
+
 /** The key-fact table of #2617: every case, never a guessed count while loading or on error. */
 export function readinessFact(r: Readiness | null, status: "ready" | "loading" | "error" = "ready"): ReadinessFact {
-  if (status === "loading") return { text: "Checks", label: "Checks, loading. Jump to Checks", tone: "neutral" };
-  if (status === "error" || !r) return { text: "Checks unavailable", label: "Checks unavailable. Jump to Checks", tone: "neutral" };
-  if (r.total === 0) return { text: "Checks: not applicable", label: "Checks: not applicable. Jump to Checks", tone: "quiet" };
+  if (status === "loading") return { text: "To finish", label: `To finish, loading${FACT_JUMP}`, tone: "neutral" };
+  if (status === "error" || !r) return { text: "To finish: unavailable", label: `To finish: unavailable${FACT_JUMP}`, tone: "neutral" };
+  if (r.total === 0) return { text: "To finish: none applicable", label: `To finish: none applicable${FACT_JUMP}`, tone: "quiet" };
   const line = readinessLine(r);
   const tone: ReadinessTone = r.attention > 0 ? "warning" : r.done === r.total ? "success" : "neutral";
   return {
-    text: `Checks: ${line}`,
-    label: `Checks: ${r.done} of ${r.total} done${r.attention > 0 ? `, ${attentionWords(r.attention)}` : ""}. Jump to Checks`,
+    text: `To finish: ${line}`,
+    label: `To finish: ${r.done} of ${r.total} done${r.attention > 0 ? `, ${attentionWords(r.attention)}` : ""}${FACT_JUMP}`,
     tone,
   };
 }
@@ -228,7 +231,7 @@ export function valueChangeText(a: CardActivity): string {
 }
 
 export interface PeekDimensions {
-  /** "2 of 4 done · 1 needs attention", or "not applicable" when every dimension is. */
+  /** "2 of 4 done · 1 needs attention", or "none applicable" when every dimension is. */
   summary: string;
   /** At most two lines naming what needs attention. */
   attention: string[];

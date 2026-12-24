@@ -119,7 +119,7 @@ A check **needs attention** when it is open and its plan's target date has passe
 
 Each check on a card can have an owner (an assignable board member), a next action (up to 200 characters) and an optional target date. The plan is separate from the value: it can exist before a value, and survives clearing it.
 
-**Set a plan** in the card's [Checks section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/card-moves.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
+**Set a plan** under [To finish](#dimensions-in-the-card-sheet) in the card's details, the [dimension plan API](../api/card-moves.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
 
 **History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning **Use as a check** off](#turn-a-dimension-off) hides the plan and turning it on shows it again, with no entry; deleting the field writes none either.
 
@@ -131,7 +131,7 @@ CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-te
 
 <a id="dimensions-in-the-card-sheet"></a>
 
-A board with a check shows a **Checks** section after Custom fields. Its summary reads "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the count), and the **Checks** key fact at the top of the sheet jumps to it.
+A board with a check shows a **To finish** section in the card's details, after Custom fields. It lists the card's checks; the card says "To finish" so that they are not mistaken for its checklist. Its summary reads "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the count), and the **To finish** key fact at the top of the sheet jumps to it.
 
 Needs attention shows amber with an icon and words. A board admin can turn the section off in [Board settings → Cards](board.md#card-sections).
 
@@ -141,8 +141,8 @@ Each block shows the state (open, done, not set or not applicable), a value pick
 - **Saving the plan:** on leaving a field. A typed Next action and a picked target date are also saved if the card closes or you leave or hide the page first, unless the year is still being typed or someone else changed that field meanwhile; **Escape** puts the saved date back. A failed save keeps your text and offers Retry (and retries on reconnect); a failed owner change reverts. A retry rereads the card first so it doesn't send replaced values, though a change in that moment can still be overwritten. Saving one part while another part's save is still on its way sends both; if the two saves reach the server in the wrong order, the older one can still replace the newer.
 - **Conflicts:** if someone else changes the next action or target date while you have an unsaved one, your draft is kept and a box shows theirs with **Keep mine** and **Use theirs**. If your save failed and they have since changed that same part, the retry sends nothing and shows the same box; for an owner change it names the unsaved choice. Other fields update in place with "Updated by {person} just now" for 10 seconds.
 - **History:** the block shows who last updated the plan, the last value change and **Value history (n)** (5 most recent). Plan edits are in the card's History.
-- **Load error:** "Checks didn't load." with **Retry** (also retried on reconnect); blocks still show the card's values.
+- **Load error:** "The "To finish" section didn't load." with **Retry** (also retried on reconnect); blocks still show the card's values.
 - **No edit right** (viewers, or members on others' cards): plain text, with no picker, and a chip that is not a button. A refused save says "Only the card's creator or an admin can edit this. Your change was not saved." and keeps your text, with no retry.
 - **Not applicable in a swimlane:** the chip reads "Not applicable in {swimlane}", never needs attention, and keeps the value but shows no picker: a line under the name says the swimlane sets it. The plan stays editable, and the block starts collapsed.
 
-The card's hover peek and phone sheet have a **Checks** row: the count, up to two lines naming what needs attention, then "and N more open".
+The card's hover peek and phone sheet have a **To finish** row: the count, up to two lines naming what needs attention, then "and N more open".

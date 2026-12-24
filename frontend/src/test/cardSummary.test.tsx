@@ -829,12 +829,19 @@ describe('CardSummary track hint (#2542)', () => {
   it('says where to change a check, as static text with no focusable element', () => {
     setup({ board: trackBoard, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
     const hint = screen.getByTestId('summary-track-hint')
-    expect(hint).toHaveTextContent("Change a check from its chip on the card, or in the card's Checks section.")
+    expect(hint).toHaveTextContent("Change these from their chips on the card, or under \"To finish\" in the card's details.")
     expect(hint.querySelector('a, button, input, [tabindex]')).toBeNull()
   })
 
   it('omits the line for someone who cannot change a check (#3491)', () => {
     setup({ board: trackBoard, currentUserId: 8, card: { ...card, created_by: { id: 7 } } as unknown as Card })
+    expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
+  })
+
+  it('omits the line when the swimlane sets them all, so none can be changed here (#2974)', () => {
+    const laneSets = { ...trackBoard, swimlanes: board.swimlanes.map((s) => ({ ...s, not_applicable_field_ids: [1] })) } as unknown as BoardFull
+    setup({ board: laneSets, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
+    expect(screen.getByRole('list', { name: /^To finish in / })).toHaveTextContent('Not applicable for this swimlane')
     expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
   })
 
@@ -1291,6 +1298,6 @@ describe('CardSummary checks (#2974)', () => {
   it('names the list after the column and tells Not set from Open', () => {
     setup({ board: checkBoard, card: { ...card, custom_field_values: [] } as Card })
     const name = checkBoard.columns.find((c) => c.id === 2)!.name
-    expect(screen.getByRole('list', { name: `Checks in ${name}` })).toHaveTextContent('Deal valueNot set')
+    expect(screen.getByRole('list', { name: `To finish in ${name}` })).toHaveTextContent('Deal valueNot set')
   })
 })

@@ -650,7 +650,7 @@ function DimensionBlockView({
       )}
       {block.fromLane && (
         <p className="mt-1 text-xs text-fg-secondary">
-          {`The ${laneName ?? "swimlane"} swimlane marks this check not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
+          {`The ${laneName ?? "swimlane"} swimlane marks this not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
         </p>
       )}
 
@@ -838,7 +838,7 @@ function DimensionBlockView({
 }
 
 /**
- * The card sheet's Checks section (#2617): one block per check with its state, its
+ * The card sheet's "To finish" section (#2617): one block per check with its state, its
  * value (picked in the block's header, #3491), and the plan (owner, next action,
  * target date) saved on blur. Omitted when the board has no checks.
  */
@@ -846,7 +846,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
-  // "Loading dimensions" is announced once, on the first read; a re-read after a save stays quiet.
+  // The loading line is announced once, on the first read; a re-read after a save stays quiet.
   const [loadedOnce, setLoadedOnce] = useState(false);
 
   const historyRetryRef = useRef<HTMLButtonElement>(null);
@@ -897,6 +897,10 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
 
   if (sorted.length === 0) return null;
   const r = readiness(sorted);
+  // A swimlane's not-applicable items have no picker, so values are mentioned only when one can be picked.
+  const saveNote = sorted.some((b) => !b.fromLane)
+    ? " Values save when you pick one; owner, date and next action save when you leave the field."
+    : " Owner, date and next action save when you leave the field.";
   const ordered = ids.flatMap((id) => sorted.find((b) => b.def.id === id) ?? []);
   const folded = ordered.filter((b) => foldedIds.has(b.def.id));
   const shown = showFolded ? ordered : ordered.filter((b) => !foldedIds.has(b.def.id));
@@ -905,9 +909,9 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   return (
     <section data-fact-section="dimensions" aria-labelledby="card-dimensions-heading" className="flex flex-col gap-2" data-testid="card-dimensions">
       <div>
-        <div className="flex items-center gap-2 min-w-0"><h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Checks</h3><HelpLink topic="checks" /></div>
+        <div className="flex items-center gap-2 min-w-0"><h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">To finish</h3><HelpLink topic="checks" /></div>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">The same checks are on every card. Values save when you pick one; owner, date and next action save when you leave the field.</p>
+        <p className="text-xs text-fg-muted">Every card on this board has this same list.{canEdit && saveNote}</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
           {"Plan edits are in "}
@@ -917,11 +921,11 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
           .
         </p>
       </div>
-      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading checks</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading the "To finish" section</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>Checks didn't load.</span>
+          <span>The "To finish" section didn't load.</span>
           <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}

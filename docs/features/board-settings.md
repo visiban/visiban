@@ -164,7 +164,7 @@ The public view renders the full board grid (columns, swimlane rows, and cards) 
 - Weight
 - Assignee name
 
-A column split into sub-columns shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The column's tracks are listed by name under the header. The public view shows track names only, never a card's track state, so a visitor sees which tracks the column has but not which are done.
+A column split into sub-columns shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The column's checks are listed by name under the header. The public view shows check names only, never a card's state for one, so a visitor sees which checks the column has but not which are done.
 
 Drag-and-drop, card click-to-open, and all editing actions are disabled in the public view.
 

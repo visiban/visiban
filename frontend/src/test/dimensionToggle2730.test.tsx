@@ -71,6 +71,11 @@ beforeEach(() => {
 });
 
 describe("Dimension toggle in Card fields (#2730)", () => {
+  it('says the section it adds the way the card names it, "To finish" (#2974)', async () => {
+    await edit(board([def({ name: "Security" })]));
+    expect(toggle()).toHaveAccessibleDescription(/adds the Matrix layout and a "To finish" section on cards\./);
+  });
+
   it("is offered for dropdown fields only", async () => {
     const user = await edit(board([def({ name: "Notes", field_type: "text", choices: [], has_values: false })]), "Notes");
     expect(screen.queryByRole("switch", { name: "Use as a check" })).not.toBeInTheDocument();

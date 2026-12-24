@@ -90,9 +90,9 @@ describe("the chip on the card face", () => {
 
   it("leaves the card's accessible name the same with or without edit rights", () => {
     const { rerender } = render(ui(makeCard({ 2: "Approved" })));
-    expect(screen.getByRole("group", { name: /Pinned checks\. Legal: not set Security: done/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Pinned items to finish\. Legal: not set Security: done/ })).toBeInTheDocument();
     rerender(ui(makeCard({ 2: "Approved" }), { onCardUpdated: undefined }));
-    expect(screen.getByRole("group", { name: /Pinned checks\. Legal: not set Security: done/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Pinned items to finish\. Legal: not set Security: done/ })).toBeInTheDocument();
   });
 
   it("keeps the editable look, with no control, on the drag overlay", () => {
@@ -391,6 +391,6 @@ describe("the value picker in the card sheet", () => {
     const block = within(screen.getByTestId("dimension-block-1"));
     expect(block.queryByRole("combobox")).not.toBeInTheDocument();
     expect(block.getByRole("button", { name: "Legal" })).toHaveAttribute("aria-expanded", "false");
-    expect(block.getByText(/The APAC swimlane marks this check not applicable, so its value can't be changed here\. This card's own value, Pending, is kept/)).toBeInTheDocument();
+    expect(block.getByText(/The APAC swimlane marks this not applicable, so its value can't be changed here\. This card's own value, Pending, is kept/)).toBeInTheDocument();
   });
 });
