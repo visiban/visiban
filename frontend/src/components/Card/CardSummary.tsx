@@ -460,7 +460,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // nothing may move the card somewhere the person did not pick. Set during render, so no frame shows it stale.
   const staleTarget = targetKey !== ownKey && !target;
   const staleSwimlane = targetSwimlane !== card.swimlane && !board.swimlanes.some((s) => s.id === targetSwimlane);
+  const [staleResets, setStaleResets] = useState(0);
   if (moveOpen && (staleTarget || staleSwimlane)) {
+    setStaleResets((n) => n + 1);
     if (staleTarget) setTargetKey(ownKey);
     if (staleSwimlane) setTargetSwimlane(card.swimlane);
     setMoveError(null);
@@ -468,6 +470,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoveEntryRefusal(null);
     setReasonOpen(false);
   }
+  // That reset can remove the focused control (the override link, the reason box): the Column picker takes focus
+  // in the same commit, never <body>. Focus that is still somewhere is left alone.
+  useLayoutEffect(() => {
+    if (staleResets > 0 && (!document.activeElement || document.activeElement === document.body)) moveFirstRef.current?.focus();
+  }, [staleResets]);
 
   // After an await, focus moves only if it is still in the form or was lost: never from where the user went
   // meanwhile (Open card, Escape, a toast).

@@ -1417,11 +1417,20 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const staleMoveTarget = moveTargetKey !== null && moveTargetKey !== ownMoveKey && !moveTarget;
   const staleMoveSwimlane = moveTargetSwimlane !== null && moveTargetSwimlane !== localCard.swimlane
     && !board.swimlanes.some((s) => s.id === moveTargetSwimlane);
+  const moveColumnRef = useRef<HTMLButtonElement | null>(null);
+  const [staleMoveResets, setStaleMoveResets] = useState(0);
   if (showMovePopover && (staleMoveTarget || staleMoveSwimlane)) {
+    setStaleMoveResets((n) => n + 1);
     if (staleMoveTarget) setMoveTargetKey(ownMoveKey);
     if (staleMoveSwimlane) setMoveTargetSwimlane(localCard.swimlane);
     clearMoveFailure();
   }
+  // That reset can take focus with it: it removes the override link or the reason box, and disables Move (the card
+  // is back on its own place). The Column picker takes focus in the same commit, never <body>.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (staleMoveResets > 0 && (!active || active === document.body || active === moveSubmitRef.current)) moveColumnRef.current?.focus();
+  }, [staleMoveResets]);
 
   // Admin override from the popover (#1772): force the popover's own target,
   // never the toast's shared pendingMove. Success closes the popover silently
@@ -4376,6 +4385,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-fg-secondary">Column</label>
               <SelectDropdown
+                buttonRef={moveColumnRef}
                 // MoveStops: a plain column once, a split stage once per sub-column (#1102).
                 options={moveChoices(board.columns).map((c) => {
                   // A refused target stays selectable; its reason is the option's description (#2956).

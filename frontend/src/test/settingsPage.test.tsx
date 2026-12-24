@@ -7,6 +7,7 @@ import { useState } from 'react'
 import SettingsPage from '../pages/SettingsPage'
 import type { User } from '../types'
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
+import { optionTexts, pickOption } from './pickOption'
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -1652,5 +1653,16 @@ describe('SettingsPage stored value outside the list (#3471)', () => {
   ])('shows a stored %s of %s', (key, value) => {
     renderSettings({ ...fakeUser, [key]: value } as User)
     expect(screen.getAllByRole('combobox').some((c) => c.textContent === value)).toBe(true)
+  })
+
+  it.each([
+    ['timezone', 'Asia/Kathmandu'], ['date_format', 'DD.MM.YYYY'], ['time_format', 'HH:mm:ss'], ['number_locale', 'en-GB'],
+  ])('still offers the stored %s of %s after another is picked', (key, value) => {
+    renderSettings({ ...fakeUser, [key]: value } as User)
+    const picker = screen.getAllByRole('combobox').find((c) => c.textContent === value)!
+    pickOption(picker, optionTexts(picker)[1])
+    expect(picker).not.toHaveTextContent(value)
+    pickOption(picker, value)
+    expect(picker).toHaveTextContent(value)
   })
 })

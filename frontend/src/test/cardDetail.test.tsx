@@ -6966,10 +6966,13 @@ describe('CardDetail stale Move pick (#3471)', () => {
   })
 
   it('falls back to the current swimlane when the picked one is removed', async () => {
-    const { props, lane, swap, move } = await open()
+    const { props, lane, column, swap, move } = await open()
     pickOption(lane, 'Customer B')
     expect(move).toBeEnabled()
+    act(() => move.focus())
     swap({ swimlanes: [lanes[0]] })
+    // Move is disabled on the card's own place, so it cannot keep the focus.
+    expect(document.activeElement).toBe(column)
     expect(lane).toHaveTextContent('Customer A')
     expect(move).toBeDisabled()
     await userEvent.click(move)
@@ -7008,8 +7011,9 @@ describe('CardDetail stale Move pick (#3471)', () => {
     pickOption(column, 'In Progress')
     await userEvent.click(move)
     await userEvent.click(await screen.findByRole('button', { name: 'Move anyway (assignee override)' }))
-    expect(within(popover).getAllByRole('textbox')).toHaveLength(1)
+    act(() => within(popover).getByRole('textbox').focus())
     swap({ columns: [columns[0], columns[2]] })
+    expect(document.activeElement).toBe(column)
     expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
     expect(within(popover).queryByRole('textbox')).toBeNull()
     expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()

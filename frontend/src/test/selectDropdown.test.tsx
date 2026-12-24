@@ -1223,3 +1223,27 @@ describe('SelectDropdown with an unmatched value (#3471)', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent('Choose a field')
   })
 })
+
+// #3471: the checkbox picker's label skips a picked value whose option was removed.
+describe('CheckboxDropdown with a removed option (#3471)', () => {
+  const lanes = [{ value: 1, label: 'EMEA' }, { value: 2, label: 'APAC' }, { value: 12, label: 'LATAM' }]
+  const picker = (options: typeof lanes, selected: number[], placeholder?: string) =>
+    <CheckboxDropdown label="Swimlanes" options={options} selected={selected} onChange={() => undefined} placeholder={placeholder} />
+  const trigger = () => screen.getByRole('button')
+
+  it('drops the removed pick from the label, and counts only real options toward All', () => {
+    const { rerender } = render(picker(lanes, [1, 12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes: EMEA, LATAM$/)
+    rerender(picker(lanes.slice(0, 2), [1, 12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes: EMEA$/)
+    rerender(picker(lanes.slice(0, 2), [1, 2, 12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes: All$/)
+    rerender(picker(lanes.slice(0, 2), [12]))
+    expect(trigger()).toHaveTextContent(/^Swimlanes$/)
+  })
+
+  it('reads the placeholder when every pick was removed', () => {
+    render(picker(lanes.slice(0, 2), [12], 'Any swimlane'))
+    expect(trigger()).toHaveTextContent(/^Any swimlane$/)
+  })
+})

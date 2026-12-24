@@ -48,7 +48,7 @@ const NUMBER_LOCALE_OPTIONS = [
   { value: "hi-IN", label: "1,23,456.78 — Indian" },
 ];
 
-/** The options plus a stored value outside them (the API takes any), so it still reads as itself (#3471). */
+/** The options plus the saved value when it is outside them (the API takes any): it reads as itself and can be picked again (#3471). */
 function withStored(options: { value: string; label: string }[], stored: string) {
   return !stored || options.some((o) => o.value === stored) ? options : [...options, { value: stored, label: stored }];
 }
@@ -350,19 +350,19 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
                 options={withStored([
                   { value: "", label: `Detect automatically (${browserTimezone()})` },
                   ...TIMEZONE_OPTIONS.map(({ value, label }) => ({ value, label: `${label} — ${value}` })),
-                ], form.timezone)}
+                ], baseline.timezone)}
                 className="w-full"
               />
             </ProfileSelect>
           </div>
           <ProfileSelect label="Date format">
-            <SelectDropdown value={form.date_format} onChange={(v) => setForm((f) => ({ ...f, date_format: v }))} options={withStored(DATE_FORMAT_OPTIONS, form.date_format)} className="w-full" />
+            <SelectDropdown value={form.date_format} onChange={(v) => setForm((f) => ({ ...f, date_format: v }))} options={withStored(DATE_FORMAT_OPTIONS, baseline.date_format)} className="w-full" />
           </ProfileSelect>
           <ProfileSelect label="Time format">
-            <SelectDropdown value={form.time_format} onChange={(v) => setForm((f) => ({ ...f, time_format: v }))} options={withStored(TIME_FORMAT_OPTIONS, form.time_format)} className="w-full" />
+            <SelectDropdown value={form.time_format} onChange={(v) => setForm((f) => ({ ...f, time_format: v }))} options={withStored(TIME_FORMAT_OPTIONS, baseline.time_format)} className="w-full" />
           </ProfileSelect>
           <ProfileSelect label="Number format">
-            <SelectDropdown value={form.number_locale} onChange={(v) => setForm((f) => ({ ...f, number_locale: v }))} options={withStored(NUMBER_LOCALE_OPTIONS, form.number_locale)} className="w-full" />
+            <SelectDropdown value={form.number_locale} onChange={(v) => setForm((f) => ({ ...f, number_locale: v }))} options={withStored(NUMBER_LOCALE_OPTIONS, baseline.number_locale)} className="w-full" />
           </ProfileSelect>
         </div>
       </SettingsCard>
