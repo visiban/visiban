@@ -37,6 +37,8 @@ class _RenameFixture(_Fixture):
 
     def build(self):
         super().build()
+        self.column.allow_card_creation = True
+        self.column.save(update_fields=["allow_card_creation"])
         self.dim.choices_json = ["Pending", "Approved", "Blocked"]
         self.dim.save(update_fields=["choices_json"])
         self.pending = self.card  # holds "Pending"
@@ -210,8 +212,8 @@ class ChoiceRenameTests(_RenameFixture, TestCase):
         self.assertTrue(CardDimensionPlan.objects.filter(card=self.pending).exists())
         self.assertEqual(self.state(self.done), "done")
 
-    def test_a_pin_toggle_queued_behind_a_rename_keeps_the_new_names(self):
-        """It validated against the old list; it must not write that list back."""
+    def patch_queued_behind_a_rename(self, body):
+        """Send ``body``; a rename commits after it was validated and before it has the locks."""
         from boards.views import custom_fields as views
 
         real, done = views.lock_board_and_row_or_404, []
@@ -220,16 +222,75 @@ class ChoiceRenameTests(_RenameFixture, TestCase):
             if not done:
                 done.append(True)
                 CustomFieldDefinition.objects.filter(pk=self.dim.pk).update(
-                    choices_json=["Pending", "Signed off"], choice_resolutions={"Signed off": "satisfied"},
+                    choices_json=["Pending", "Signed off"], choice_colors={"Signed off": "green"},
+                    choice_resolutions={"Signed off": "satisfied"},
                 )
             return real(*args, **kwargs)
 
         with mock.patch.object(views, "lock_board_and_row_or_404", side_effect=rename_first):
-            resp = self.patch({"show_on_card": True})
+            resp = self.patch(body)
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(resp.data["choices"], ["Pending", "Signed off"])
-        self.assertEqual(resp.data["choice_resolutions"], {"Signed off": "satisfied"})
-        self.assertTrue(resp.data["show_on_card"])
+        return resp.data
+
+    def test_a_body_without_choices_queued_behind_a_rename_keeps_the_new_names(self):
+        """It validated against the old list; it must not write that list back."""
+        for body in (
+            {"show_on_card": True},
+            {"is_dimension": True},
+            # What the field editor sends when only the pin and the name changed.
+            {"name": "Sec review", "field_type": "dropdown", "show_on_card": True},
+        ):
+            with self.subTest(body=body):
+                self.dim.save()  # the names from before the rename again
+                data = self.patch_queued_behind_a_rename(body)
+                self.assertEqual(data["choices"], ["Pending", "Signed off"])
+                self.assertEqual(data["choice_colors"], {"Signed off": "green"})
+                self.assertEqual(data["choice_resolutions"], {"Signed off": "satisfied"})
+                self.assertEqual({key: data[key] for key in body}, body)
+
+    def test_turning_dimension_off_behind_a_rename_still_clears_the_resolutions(self):
+        """The flag really changes, so its own rules decide the map."""
+        data = self.patch_queued_behind_a_rename({"is_dimension": False})
+        self.assertEqual(data["choice_resolutions"], {})
+
+    def create_with(self, value, client=None):
+        return (client or self.client).post(f"/api/v1/boards/{self.board.pk}/cards/", {
+            "title": "Created", "column": self.column.pk, "swimlane": self.lane.pk,
+            "custom_field_values": [{"field_definition": self.dim.pk, "value": value}],
+        }, format="json")
+
+    def create_behind_a_rename(self, value):
+        real = card_services.lock_board_for_card_write
+
+        def rename_first(*args, **kwargs):
+            CustomFieldDefinition.objects.filter(pk=self.dim.pk).update(
+                choices_json=["Pending", "Signed off", "Blocked"],
+            )
+            return real(*args, **kwargs)
+
+        with mock.patch.object(card_services, "lock_board_for_card_write", side_effect=rename_first):
+            return self.create_with(value)
+
+    def test_a_create_validated_before_a_rename_is_refused_like_any_unknown_choice(self):
+        resp = self.create_behind_a_rename("Approved")
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertFalse(Card.objects.filter(title="Created").exists())
+        # Same body as a create sent after the rename. The refusal rolled the simulated one back, so do it again.
+        self.rename({"Approved": "Signed off"}, ["Pending", "Signed off", "Blocked"])
+        self.assertEqual(resp.json(), self.create_with("Approved").json())
+        self.assertEqual(
+            resp.json(), {"custom_field_values": ["'Approved' is not a choice for 'Security'."]},
+        )
+
+    def test_a_create_with_a_choice_the_rename_kept_or_no_value_goes_through(self):
+        for value in ("Pending", ""):
+            with self.subTest(value=value):
+                self.assertEqual(self.create_behind_a_rename(value).status_code, 201)
+
+    def test_a_value_a_validator_hook_wrote_is_not_judged_against_the_choices(self):
+        with mock.patch.object(hooks, "CUSTOM_FIELD_VALIDATORS", [lambda definition, value: "Set by hook"]):
+            resp = self.create_with("Pending")
+        self.assertEqual(resp.status_code, 201, resp.data)
 
 
 class ChoiceRenameRefusalTests(_RenameFixture, TestCase):
@@ -508,3 +569,38 @@ class ChoiceRenameLockTests(_RenameFixture, TransactionTestCase):
             {"custom_field_values": [{"field_definition": self.dim.pk, "value": "Approved"}]}, format="json",
         ))
         self.expect_values("Signed off", "Signed off", "Blocked")
+
+    def test_a_create_waiting_for_a_rename_cannot_store_the_old_name(self):
+        """The rename holds the locks; the create has already validated the old name."""
+        from boards.views import custom_fields as views
+
+        held, release, results = threading.Event(), threading.Event(), {}
+        real = views.rename_choice_values
+
+        def hold(*args, **kwargs):
+            held.set()
+            release.wait(HOLD_TIMEOUT)
+            return real(*args, **kwargs)
+
+        body = {
+            "title": "Created", "column": self.column.pk, "swimlane": self.lane.pk,
+            "custom_field_values": [{"field_definition": self.dim.pk, "value": "Approved"}],
+        }
+        with mock.patch.object(views, "rename_choice_values", side_effect=hold):
+            renamer, creator = self._run("rename", lambda: self.patch({
+                "choices": ["Pending", "Signed off", "Blocked"], "choice_renames": {"Approved": "Signed off"},
+            }, client=self._client()), results), None
+            try:
+                self.assertTrue(held.wait(HOLD_TIMEOUT), "the rename never reached its writes")
+                creator = self._run("create", lambda: self._client().post(
+                    f"/api/v1/boards/{self.board.pk}/cards/", body, format="json",
+                ), results)
+                assert_blocked_on_lock(self, creator, "the create did not wait for the rename")
+            finally:
+                release.set()
+                renamer.join(HOLD_TIMEOUT)
+                if creator is not None:
+                    creator.join(HOLD_TIMEOUT)
+        self.assertEqual(results, {"rename": 200, "create": 400})
+        self.assertFalse(Card.objects.filter(title="Created").exists())
+        self.expect_values("Pending", "Signed off", "Blocked")

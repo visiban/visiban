@@ -764,12 +764,14 @@ class MapPathParametersTests(TestCase):
         self.assertEqual(result, {"id": 7, "link_id": "generated-link"})
 
     def test_overrides_custom_field_id(self):
-        context = _fake_context("/api/v1/boards/{board_pk}/custom-fields/{id}/")
-        params = {"board_pk": "generated-board", "id": "generated-field"}
+        for suffix in ("", "choice-usage/"):  # choice-usage: #3489
+            with self.subTest(suffix=suffix):
+                context = _fake_context("/api/v1/boards/{board_pk}/custom-fields/{id}/" + suffix)
+                params = {"board_pk": "generated-board", "id": "generated-field"}
 
-        result = _hooks().map_path_parameters(context, params)
+                result = _hooks().map_path_parameters(context, params)
 
-        self.assertEqual(result, {"board_pk": 7, "id": 11})
+                self.assertEqual(result, {"board_pk": 7, "id": 11})
 
     def test_swimlane_definition_paths_get_a_real_board_pk(self):
         """#1391: without these mappings a random board_pk 404s in the

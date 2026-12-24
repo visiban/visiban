@@ -139,7 +139,8 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(save());
     await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
     expect(body().choices).toEqual(["Approved", "Pending", "Waived"]);
-    expect(body().choice_resolutions).toEqual({ Approved: "satisfied", Waived: "not_applicable" });
+    // #3489: the map is keyed by name and did not change, so it is left out and the server keeps it.
+    expect(body()).not.toHaveProperty("choice_resolutions");
   });
 
   it("an unsaved dimension turns off again without a confirmation", async () => {

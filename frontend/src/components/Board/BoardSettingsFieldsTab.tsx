@@ -142,16 +142,18 @@ interface FormState {
   choice_states: (DimensionResolution | null)[];
   /** Parallel to `choices`: each row's saved name, `null` for a row added in this session (#3489). */
   choice_origins: (string | null)[];
+  /** #3489: the definition this edit started from, so the save can tell what the user changed. Null for a new field. */
+  started_from: CustomFieldDefinition | null;
   /** Save also moves cards from a renamed choice's old name to its new one (#3489). */
   update_cards: boolean;
 }
 
 function emptyForm(): FormState {
-  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, show_on_card: false, pin_chosen: false, is_dimension: false, choice_states: [], choice_origins: [], update_cards: true };
+  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, show_on_card: false, pin_chosen: false, is_dimension: false, choice_states: [], choice_origins: [], update_cards: true, started_from: null };
 }
 
 function formFromDefinition(d: CustomFieldDefinition): FormState {
-  return { name: d.name, field_type: d.field_type, choices: [...d.choices], help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), show_on_card: d.show_on_card, pin_chosen: false, is_dimension: isDimensionField(d), choice_states: d.choices.map((c) => ownResolution(d.choice_resolutions, c) ?? null), choice_origins: [...d.choices], update_cards: true };
+  return { name: d.name, field_type: d.field_type, choices: [...d.choices], help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), show_on_card: d.show_on_card, pin_chosen: false, is_dimension: isDimensionField(d), choice_states: d.choices.map((c) => ownResolution(d.choice_resolutions, c) ?? null), choice_origins: [...d.choices], update_cards: true, started_from: d };
 }
 
 const TYPE_LOCKED_MESSAGE = typeLockedMessage("cards");
@@ -171,6 +173,11 @@ function resolutionsPayload(choices: string[], states: (DimensionResolution | nu
     if (state != null && name !== "") entries.push([name, state]);
   });
   return Object.fromEntries(entries);
+}
+
+function sameEntries(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
 }
 
 /**
@@ -529,18 +536,27 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         const renamesBody = isDimension && form.update_cards && renames.length > 0
           ? { choice_renames: Object.fromEntries(renames.map((r) => [r.from, r.to])) }
           : {};
+        // #3489: the choice list and its two maps are sent only when this edit changed them. Another tab or admin may
+        // have renamed a choice since the editor opened, and sending the old list back would undo that.
+        const start = form.started_from?.field_type === form.field_type ? form.started_from : null;
+        const sameChoices = start !== null && start.choices.length === cleanedChoices.length
+          && start.choices.every((c, i) => c === cleanedChoices[i]);
+        const choiceColors = choiceColorsPayload(choices, form.choice_colors);
+        const sameColors = start !== null && sameEntries(choiceColors, choiceColorsPayload(start.choices, start.choice_colors ?? {}));
+        // Always sent with a rename: without it the server moves the stored settings to the new names itself.
+        const sameResolutions = start !== null && !renamesBody.choice_renames
+          && sameEntries(dimensionBody.choice_resolutions ?? {}, start.choice_resolutions ?? {});
         const updated = await updateCustomFieldDefinition(board.id, editingId, {
           name,
           field_type: form.field_type,
-          choices: hasChoices(form.field_type) ? cleanedChoices : undefined,
-          choice_colors: hasChoices(form.field_type) ? choiceColorsPayload(choices, form.choice_colors) : undefined,
+          choices: hasChoices(form.field_type) && !sameChoices ? cleanedChoices : undefined,
+          choice_colors: hasChoices(form.field_type) && !sameColors ? choiceColors : undefined,
           help_text: form.help_text.trim() || undefined,
           ...numberFormat,
           ...thresholds,
           // Sent only when it changed, so a rename never overwrites another admin's toggle.
           ...(poolChanged ? { is_dimension: isDimension } : {}),
-          // Sent for a dimension so a rename keeps its resolution; omitted, the server keeps the old map by the old name.
-          ...dimensionBody,
+          ...(sameResolutions ? {} : dimensionBody),
           ...renamesBody,
           ...pinBody,
         });

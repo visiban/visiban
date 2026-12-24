@@ -6001,6 +6001,10 @@ class CardSerializer(serializers.ModelSerializer):
         ``CustomFieldValuesField``). Plain reads, no row locks: locking the
         label and definition rows here took them after the card row on update
         but after the column row on create, and the two deadlocked.
+
+        A choice rename (#3489) takes the same board lock, so the choices are
+        re-read too: a create validated before the rename would otherwise store
+        the old name, and its card would read as open.
         """
         labels = validated_data.get("labels")
         if labels:
@@ -6017,19 +6021,36 @@ class CardSerializer(serializers.ModelSerializer):
                 })
         if pairs:
             wanted = {definition.pk for definition, _ in pairs}
-            live = set(
-                CustomFieldDefinition.objects.filter(pk__in=wanted).values_list(
-                    "pk", flat=True
-                )
-            )
-            if wanted - live:
+            live = {
+                pk: (field_type, choices)
+                for pk, field_type, choices in CustomFieldDefinition.objects.filter(
+                    pk__in=wanted
+                ).values_list("pk", "field_type", "choices_json")
+            }
+            missing = sorted(wanted - set(live))
+            if missing:
                 raise serializers.ValidationError({
                     "custom_field_values": [
                         "Unknown custom field(s) for this board: "
-                        + ", ".join(str(pk) for pk in sorted(wanted - live))
+                        + ", ".join(str(pk) for pk in missing)
                         + "."
                     ]
                 })
+            dropdown = CustomFieldDefinition.FieldType.DROPDOWN
+            for definition, value in pairs:
+                field_type, choices = live[definition.pk]
+                # Only a value that was a choice when it was validated: a
+                # validator hook may store one that never was.
+                if (
+                    definition.field_type == field_type == dropdown
+                    and value in (definition.choices_json or [])
+                    and value not in (choices or [])
+                ):
+                    raise serializers.ValidationError({
+                        "custom_field_values": [
+                            f"'{value}' is not a choice for '{definition.name}'."
+                        ]
+                    })
 
     def validate_description(self, value):
         # Demo (#2896, decided 2026-12-05): anyone on the internet can edit a

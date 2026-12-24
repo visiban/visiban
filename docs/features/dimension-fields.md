@@ -46,8 +46,11 @@ A card stores the name of its choice. When you rename a choice that cards use, t
 
 Two things do not follow a rename:
 
-- **Color:** the renamed choice starts [automatic](custom-fields.md#choice-colors) again.
-- **Filters** that pick the choice by its exact name, saved ones included, match nothing until you pick the new name. Filters on open, done or not applicable keep working.
+- **Color:** the renamed choice starts [automatic](custom-fields.md#choice-colors) again. A color belongs to the choice's name, as on every other field, and no card depends on it. The editor shows the reset color next to the new name, so you can set it again before you save.
+- **Filters** that pick the choice by its exact name, saved ones included, keep the old name until you pick the new one. The filters in use are kept in each person's browser, where the save cannot change them, and updating only the saved ones would leave the two different. Following a rename is tracked in [#3500](https://gitlab.com/visiban/visiban/-/issues/3500).
+    - **is any of** the old name no longer finds the updated cards.
+    - **is none of** the old name no longer hides them, so they show again.
+    - Filters on open, done or not applicable keep working.
 
 This applies to card dimensions. On other fields, [renaming a choice](custom-fields.md#renaming-or-removing-a-choice) never changes card values.
 

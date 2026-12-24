@@ -1097,8 +1097,9 @@ describe("BoardSettingsFieldsTab — Paste a list (#2192)", () => {
     await user.click(screen.getByRole("button", { name: "Edit Other" }));
     expect(screen.queryByPlaceholderText("One choice per line")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save field" }));
+    // #3489: an untouched list is not sent at all, so nothing leaked into it.
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(
-      1, 6, expect.objectContaining({ choices: ["X"] }),
+      1, 6, expect.objectContaining({ name: "Other", choices: undefined }),
     ));
   });
 
@@ -1369,15 +1370,15 @@ describe("BoardSettingsFieldsTab — track (dimension) fields (#2278)", () => {
     vi.mocked(boardsApi.updateCustomFieldDefinition).mockResolvedValue(def);
     render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByTitle("Edit Approval"));
-    // "Reviewed" -> "Review" (matches the sibling) -> "Reviewe" -> "Reviewed": the sibling's entry must survive the detour.
+    // "Reviewed" -> "Review" (matches the sibling) -> "Reviewe" -> "Reviewed ok": the sibling's entry must survive the detour.
     const input = screen.getByDisplayValue("Reviewed");
     await user.type(input, "{Backspace}{Backspace}");
     expect(input).toHaveValue("Review");
-    await user.type(input, "ed");
+    await user.type(input, "ed ok");
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledTimes(1));
     expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(1, 7, expect.objectContaining({
-      choice_resolutions: { Review: "open", Reviewed: "satisfied" },
+      choice_resolutions: { Review: "open", "Reviewed ok": "satisfied" },
     }));
   });
 

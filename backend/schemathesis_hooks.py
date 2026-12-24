@@ -703,6 +703,9 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{board_pk}/custom-fields/{id}/": {
         "board_pk": "board_pk", "id": "custom_field_id",
     },
+    "/api/v1/boards/{board_pk}/custom-fields/{id}/choice-usage/": {
+        "board_pk": "board_pk", "id": "custom_field_id",
+    },
     # #1391 — swimlane (row) field definitions, mapped like the card ones above.
     "/api/v1/boards/{board_pk}/swimlane-custom-fields/": {"board_pk": "board_pk"},
     "/api/v1/boards/{board_pk}/swimlane-custom-fields/reorder/": {"board_pk": "board_pk"},

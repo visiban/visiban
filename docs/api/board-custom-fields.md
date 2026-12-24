@@ -523,8 +523,8 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
 - **Optional and write-only.** Without it, or with `{}`, no card changes, as before 1.3. It is never in a response or an event.
 - **All entries apply at once**, so a swap (`{ "A": "B", "B": "A" }`) or a chain is safe. Names are trimmed, and an entry whose names are equal is ignored.
 - **Each card holding an old name**, archived cards included, gets the new value, a `custom_field_changed` history entry, a new `updated_at` and 1 added to its `version`. `value_changed_at` is kept: a rename is not a change of state.
-- **`choice_resolutions`** follows the rename when you do not send it. If you send it, use the new names. **`choice_colors`** does not follow: send the color under the new name to keep it.
-- **Saved filters** that name the old choice are not changed.
+- **`choice_resolutions`** follows the rename when you do not send it. If you send it, use the new names. **`choice_colors`** does not follow, because a color is keyed by the choice's name on every field that has choices and no card value depends on it: send the color under the new name to keep it.
+- **Saved filters** that name the old choice are not changed, because the filters in use are kept in each person's browser, out of the server's reach, and changing only the saved ones would leave the two different. An "is any of" filter on the old name no longer matches the updated cards, and an "is none of" filter no longer excludes them. Tracked in [#3500](https://gitlab.com/visiban/visiban/-/issues/3500).
 - **Events:** `custom_field.updated`, then a `card.updated` for each updated card that is not archived, or one [`card.bulk_updated`](websockets.md) reload above 100 such cards or when the same save turns `is_dimension` on.
 - **Errors:** all `400 Bad Request` keyed by `choice_renames`, and nothing is written:
 

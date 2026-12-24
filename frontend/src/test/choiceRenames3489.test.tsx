@@ -191,4 +191,67 @@ describe("rename offer in the card-field editor (#3489)", () => {
     expect(count).not.toHaveBeenCalled();
     expect(sentBody()).not.toHaveProperty("choice_renames");
   });
+
+  describe("an edit that leaves the choices alone cannot undo a rename saved elsewhere", () => {
+    const colored = field({ choice_colors: { Approved: "green" } });
+    const pick = async (user: ReturnType<typeof userEvent.setup>, choice: string, label: string) => {
+      await user.click(screen.getByRole("combobox", { name: (n: string) => n.endsWith(`, Resolution for ${choice}`) }));
+      await user.click(screen.getByRole("option", { name: label }));
+    };
+    const listKeys = () => {
+      const { choices, choice_colors, choice_resolutions } = sentBody();
+      return { choices, choice_colors, choice_resolutions };
+    };
+
+    it("omits the list and both maps when only another setting changed", async () => {
+      const { user, save } = await open(colored);
+      await user.type(screen.getByDisplayValue("Approval"), " gate");
+      await save();
+      expect(sentBody()).toMatchObject({ name: "Approval gate" });
+      expect(listKeys()).toEqual({});
+    });
+
+    it("sends only the map that changed", async () => {
+      const { user, save } = await open(colored);
+      await pick(user, "Waived", "Not applicable");
+      await save();
+      expect(listKeys()).toEqual({ choice_resolutions: { Approved: "satisfied", Waived: "not_applicable" } });
+    });
+
+    it("sends the list when a choice was added, and leaves the maps out", async () => {
+      const { user, save } = await open(colored);
+      await user.click(screen.getByRole("button", { name: "Paste a list" }));
+      await user.type(screen.getByPlaceholderText("One choice per line"), "Later");
+      await save();
+      expect(listKeys()).toEqual({ choices: ["Pending", "Approved", "Waived", "Later"] });
+    });
+
+    it("compares with the definition the edit started from, not one that arrived since", async () => {
+      const user = userEvent.setup();
+      const board = (def: CustomFieldDefinition) =>
+        ({ id: 1, columns: [], swimlanes: [], cards: [], custom_field_definitions: [def] }) as unknown as BoardFull;
+      const { rerender } = render(<BoardSettingsFieldsTab board={board(colored)} isAdmin onFieldsUpdated={vi.fn()} />);
+      await user.click(screen.getByTitle("Edit Approval"));
+      const renamed = field({ choices: ["Pending", "Signed off", "Waived"], choice_resolutions: { "Signed off": "satisfied" } });
+      rerender(<BoardSettingsFieldsTab board={board(renamed)} isAdmin onFieldsUpdated={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Save field" }));
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      expect(listKeys()).toEqual({});
+    });
+
+    it("sends the settings with a rename even when the map reads the same", async () => {
+      // Approved and Pending swap names, then the settings are put back by name: the server must not move them.
+      const settings = { Pending: "open", Approved: "satisfied" } as const;
+      const { user, rename, save } = await open(field({ choice_resolutions: settings }));
+      await rename("Approved", "Swap");
+      await rename("Pending", "Approved");
+      await rename("Swap", "Pending");
+      await pick(user, "Approved", "Done");
+      await pick(user, "Pending", "Open");
+      await save();
+      expect(sentBody()).toMatchObject({
+        choice_renames: { Approved: "Pending", Pending: "Approved" }, choice_resolutions: settings,
+      });
+    });
+  });
 });

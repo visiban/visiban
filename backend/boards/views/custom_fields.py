@@ -321,11 +321,16 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
         ``validate()`` fills ``choices_json`` and the two maps keyed by it from
         the row as it was before the locks. A pin toggle queued behind a choice
         rename would put the old names back, and the cards just moved to the new
-        name would read as open. Skipped when the type or ``is_dimension`` is in
-        the body: those rules decide the lists themselves.
+        name would read as open. A body may repeat the type or ``is_dimension``
+        the row already has (the field editor always sends the type). Skipped
+        when either really changes: those rules decide the lists themselves.
+        Call with ``serializer.instance`` reloaded under the locks.
         """
-        sent = serializer.initial_data
-        if any(name in sent for name in ("choices", "field_type", "is_dimension")):
+        sent, stored = serializer.initial_data, serializer.instance
+        if "choices" in sent or any(
+            serializer.validated_data.get(name, getattr(stored, name)) != getattr(stored, name)
+            for name in ("field_type", "is_dimension")
+        ):
             return
         for name, source in (
             ("choices", "choices_json"),

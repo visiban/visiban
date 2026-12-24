@@ -1361,9 +1361,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setCardDetailRefreshTick((t) => t + 1);
       }
     } else if (event.event === "card.bulk_updated") {
-      // #2234: sent instead of a `card.updated` per card when one write changed more cards than that is worth (a
-      // blocker of over 100 cards archived, restored or deleted). It names no card, so any frame is a reload, and the
-      // open card's detail re-reads too, as a `card.updated` for it would have made it.
+      // #2234: sent instead of a `card.updated` per card when one write changed more cards than that is worth: a
+      // blocker of over 100 cards archived, restored or deleted, a choice rename that updated over 100 cards (#3489), or
+      // a dimension turned on that brought back hidden plans, however few (#3488). It names no card, so any frame is a
+      // reload, and the open card's detail re-reads too, as a `card.updated` for it would have made it.
       silentReload();
       if (selectedCardIdRef.current != null) setCardDetailRefreshTick((t) => t + 1);
     } else if (event.event === "card.parent_changed") {
