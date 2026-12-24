@@ -43,7 +43,7 @@ describe('CardItem memo and stage props (#2278)', () => {
     render(<CardItem card={makeCard()} trackStates={done} />)
     // The card is a named role=group (#2560); a child aria-label would replace the chips' text in its computed name.
     expect(screen.getByRole('group', { name: /Technical: done/ })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: /To finish in this column\./ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /Items to finish in this column\./ })).toBeInTheDocument()
   })
 
   it('repaints the progress bar when gateProgress changes', () => {

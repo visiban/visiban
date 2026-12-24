@@ -3597,7 +3597,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                       <div className="flex flex-col gap-4">
                         {cardHasTracks && (
                           // #2542: static line, no control; tracks are set here and shown as chips on the card.
-                          <p data-testid="card-track-hint" className="-mb-2 text-xs text-fg-muted">What to finish in {column?.name} also shows as chips on the card. <HelpLink topic="tracks.where" variant="text" /></p>
+                          <p data-testid="card-track-hint" className="-mb-2 text-xs text-fg-muted">The "To finish" items for {column?.name} also show as chips on the card. <HelpLink topic="tracks.where" variant="text" /></p>
                         )}
                         {[...board.custom_field_definitions]
                           .sort((a, b) => a.position - b.position)

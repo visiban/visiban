@@ -746,8 +746,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 </li>
               ))}
             </ul>
-            {/* #2542, #3491: a static line, because these rows are not controls; only for someone who can change a check. */}
-            {canEditContent && <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Change these from their chips on the card, or under "To finish" in the card's details.</p>}
+            {/* #2542, #3491: a static line, because these rows are not controls; only for someone who can change a check, and
+                only when one can change here: a swimlane sets the rest. */}
+            {canEditContent && tracks.some((t) => !t.fromLane) && <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Change these from their chips on the card, or under "To finish" in the card's details.</p>}
             </>
           )}
           {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}

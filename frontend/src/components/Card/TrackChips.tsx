@@ -73,13 +73,14 @@ function CheckChip({ check, spelledOut, truncate = false, kind, onEdit, openId, 
  * State is carried by icon AND fill, never color alone (WCAG 1.4.1): done = check on `bg-success/20`,
  * open = hollow circle with a border, not applicable = dash on a neutral fill. Every chip's accessible
  * text spells the state out ("Technical: done"); `spelledOut` also prints it (phone width). An sr-only
- * line names the group once per card, not once per chip, to keep a board of cards terse for screen readers.
+ * line names the group once per card, not once per chip, to keep a board of cards terse for screen readers. It starts
+ * with a noun because the card's title comes right before it in the card's name ("First task To finish in" runs on).
  */
 export default function TrackChips({ tracks, spelledOut = false, ...editing }: { tracks: CardTrackState[]; spelledOut?: boolean } & CheckChipEditing) {
   if (tracks.length === 0) return null;
   return (
     <>
-    <span className="sr-only">To finish in this column.</span>
+    <span className="sr-only">Items to finish in this column.</span>
     <ul data-testid="card-track-chips" className="mt-1 flex flex-wrap gap-1">
       {tracks.map((t) => <CheckChip key={t.id} check={t} spelledOut={spelledOut} kind="track" {...editing} />)}
     </ul>
@@ -121,7 +122,7 @@ export function DimensionChips({ dimensions, attention, spelledOut = false, ...e
   const count = attentionText(attention.length);
   return (
     <>
-    {dimensions.length > 0 && <span className="sr-only">To finish, pinned.</span>}
+    {dimensions.length > 0 && <span className="sr-only">Pinned items to finish.</span>}
     <ul data-testid="card-dimension-chips" className="mt-1 flex flex-wrap items-center gap-1">
       {dimensions.map((t) => <CheckChip key={t.id} check={t} spelledOut={spelledOut} truncate kind="dimension" {...editing} />)}
       {count && (

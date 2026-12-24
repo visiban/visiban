@@ -90,9 +90,9 @@ describe("the chip on the card face", () => {
 
   it("leaves the card's accessible name the same with or without edit rights", () => {
     const { rerender } = render(ui(makeCard({ 2: "Approved" })));
-    expect(screen.getByRole("group", { name: /To finish, pinned\. Legal: not set Security: done/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Pinned items to finish\. Legal: not set Security: done/ })).toBeInTheDocument();
     rerender(ui(makeCard({ 2: "Approved" }), { onCardUpdated: undefined }));
-    expect(screen.getByRole("group", { name: /To finish, pinned\. Legal: not set Security: done/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Pinned items to finish\. Legal: not set Security: done/ })).toBeInTheDocument();
   });
 
   it("keeps the editable look, with no control, on the drag overlay", () => {
