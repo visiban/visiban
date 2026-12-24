@@ -1,0 +1,3640 @@
+{
+ "analytics": {
+  "age_excluded_incomplete_history": 0,
+  "blocked": {
+   "blocks_per_column": {
+    "Backlog": 0,
+    "Build": 0,
+    "Done": 0,
+    "Publish": 1,
+    "Verify": 0
+   },
+   "days_per_column": {
+    "Backlog": 0.0,
+    "Build": 0.0,
+    "Done": 0.0,
+    "Publish": 2.0,
+    "Verify": 0.0
+   },
+   "reason_count": 1,
+   "seconds_per_column": {
+    "Backlog": 0,
+    "Build": 0,
+    "Done": 0,
+    "Publish": 172800,
+    "Verify": 0
+   },
+   "top_reasons": [
+    {
+     "count": 1,
+     "reason": "Vendor",
+     "total_days": 2.0,
+     "total_seconds": 172800
+    }
+   ],
+   "total": {
+    "blocks": 1,
+    "days": 2.0,
+    "seconds": 172800
+   }
+  },
+  "board_medians": {
+   "Backlog": 1.0,
+   "Build": 3.5,
+   "Publish": 4.5,
+   "Verify": 1.0
+  },
+  "column_stale_threshold_days": {
+   "Backlog": 7,
+   "Build": 7,
+   "Done": null,
+   "Publish": 7,
+   "Verify": 7
+  },
+  "columns": [
+   "Backlog",
+   "Build",
+   "Publish",
+   "Verify",
+   "Done"
+  ],
+  "days": 90,
+  "done_columns": [
+   "Done"
+  ],
+  "stale_warning_pct": 50,
+  "staleness_threshold_days": 7,
+  "stalled_threshold_days": 7,
+  "sub_columns": {
+   "Build": [
+    {
+     "is_wait": false,
+     "name": "Doing",
+     "sub_column_uid": "sub34930"
+    },
+    {
+     "is_wait": false,
+     "name": "Review",
+     "sub_column_uid": "sub34931"
+    },
+    {
+     "is_wait": true,
+     "name": "Ready",
+     "sub_column_uid": "sub34932"
+    }
+   ],
+   "Publish": [
+    {
+     "is_wait": false,
+     "name": "Draft",
+     "sub_column_uid": "sub349310"
+    },
+    {
+     "is_wait": false,
+     "name": "Edit",
+     "sub_column_uid": "sub349311"
+    },
+    {
+     "is_wait": true,
+     "name": "Live",
+     "sub_column_uid": "sub349312"
+    }
+   ]
+  },
+  "swimlanes": [
+   {
+    "age_avg_days_per_column": {
+     "Backlog": null,
+     "Build": 40.0,
+     "Publish": 40.0,
+     "Verify": 30.0
+    },
+    "age_heat_level": {
+     "Backlog": null,
+     "Build": "high",
+     "Publish": "high",
+     "Verify": "high"
+    },
+    "age_is_outlier": {
+     "Backlog": false,
+     "Build": true,
+     "Publish": true,
+     "Verify": true
+    },
+    "age_is_warning": {
+     "Backlog": false,
+     "Build": false,
+     "Publish": false,
+     "Verify": false
+    },
+    "age_sub_column_medians": {
+     "Build": {
+      "sub34930": {
+       "median_days": null,
+       "sample_size": 1
+      },
+      "sub34932": {
+       "median_days": null,
+       "sample_size": 1
+      }
+     },
+     "Publish": {
+      "sub349310": {
+       "median_days": null,
+       "sample_size": 1
+      },
+      "sub349312": {
+       "median_days": null,
+       "sample_size": 1
+      }
+     }
+    },
+    "age_wait_avg_days_per_column": {
+     "Build": 35.0,
+     "Publish": 35.0
+    },
+    "age_work_avg_days_per_column": {
+     "Build": 5.0,
+     "Publish": 5.0
+    },
+    "avg_days_per_column": {
+     "Backlog": 1.0,
+     "Build": 7.0,
+     "Publish": 7.2,
+     "Verify": 3.6
+    },
+    "deal_velocity_days": 8.2,
+    "id": 3493000,
+    "is_outlier": {
+     "Backlog": false,
+     "Build": true,
+     "Publish": true,
+     "Verify": false
+    },
+    "name": "Lane 0",
+    "stalled_cards": [
+     {
+      "column_age_days": 40.0,
+      "days_since_move": 40,
+      "days_since_move_exact": 40.0,
+      "id": 3493016,
+      "title": "Card 16",
+      "uid": "card349316"
+     },
+     {
+      "column_age_days": 40.0,
+      "days_since_move": 40,
+      "days_since_move_exact": 40.0,
+      "id": 3493017,
+      "title": "Card 17",
+      "uid": "card349317"
+     },
+     {
+      "column_age_days": 30.0,
+      "days_since_move": 30,
+      "days_since_move_exact": 30.0,
+      "id": 3493018,
+      "title": "Card 18",
+      "uid": "card349318"
+     }
+    ],
+    "throughput_avg_days_per_column": {
+     "Backlog": 1.0,
+     "Build": 3.7,
+     "Publish": 3.9,
+     "Verify": 1.0
+    },
+    "throughput_card_count_per_column": {
+     "Backlog": 12,
+     "Build": 10,
+     "Publish": 10,
+     "Verify": 10
+    },
+    "throughput_heat_level": {
+     "Backlog": "ok",
+     "Build": "warning",
+     "Publish": "warning",
+     "Verify": "ok"
+    },
+    "throughput_is_outlier": {
+     "Backlog": false,
+     "Build": false,
+     "Publish": false,
+     "Verify": false
+    },
+    "throughput_is_warning": {
+     "Backlog": false,
+     "Build": true,
+     "Publish": true,
+     "Verify": false
+    },
+    "throughput_sub_column_medians": {
+     "Build": {
+      "sub34930": {
+       "median_days": 2.0,
+       "sample_size": 9
+      },
+      "sub34931": {
+       "median_days": null,
+       "sample_size": 4
+      },
+      "sub34932": {
+       "median_days": 1.0,
+       "sample_size": 8
+      }
+     },
+     "Publish": {
+      "sub349310": {
+       "median_days": 1.0,
+       "sample_size": 9
+      },
+      "sub349311": {
+       "median_days": null,
+       "sample_size": 4
+      },
+      "sub349312": {
+       "median_days": 2.0,
+       "sample_size": 8
+      }
+     }
+    },
+    "throughput_wait_avg_days_per_column": {
+     "Build": 1.4,
+     "Publish": 2.3
+    },
+    "throughput_work_avg_days_per_column": {
+     "Build": 2.3,
+     "Publish": 1.6
+    }
+   },
+   {
+    "age_avg_days_per_column": {
+     "Backlog": null,
+     "Build": null,
+     "Publish": null,
+     "Verify": null
+    },
+    "age_heat_level": {
+     "Backlog": null,
+     "Build": null,
+     "Publish": null,
+     "Verify": null
+    },
+    "age_is_outlier": {
+     "Backlog": false,
+     "Build": false,
+     "Publish": false,
+     "Verify": false
+    },
+    "age_is_warning": {
+     "Backlog": false,
+     "Build": false,
+     "Publish": false,
+     "Verify": false
+    },
+    "age_sub_column_medians": {},
+    "age_wait_avg_days_per_column": {
+     "Build": null,
+     "Publish": null
+    },
+    "age_work_avg_days_per_column": {
+     "Build": null,
+     "Publish": null
+    },
+    "avg_days_per_column": {
+     "Backlog": 1.0,
+     "Build": 4.2,
+     "Publish": 4.8,
+     "Verify": 1.0
+    },
+    "deal_velocity_days": 11.0,
+    "id": 3493001,
+    "is_outlier": {
+     "Backlog": false,
+     "Build": false,
+     "Publish": false,
+     "Verify": false
+    },
+    "name": "Lane 1",
+    "stalled_cards": [],
+    "throughput_avg_days_per_column": {
+     "Backlog": 1.0,
+     "Build": 4.2,
+     "Publish": 4.8,
+     "Verify": 1.0
+    },
+    "throughput_card_count_per_column": {
+     "Backlog": 5,
+     "Build": 5,
+     "Publish": 5,
+     "Verify": 5
+    },
+    "throughput_heat_level": {
+     "Backlog": "ok",
+     "Build": "warning",
+     "Publish": "warning",
+     "Verify": "ok"
+    },
+    "throughput_is_outlier": {
+     "Backlog": false,
+     "Build": false,
+     "Publish": false,
+     "Verify": false
+    },
+    "throughput_is_warning": {
+     "Backlog": false,
+     "Build": true,
+     "Publish": true,
+     "Verify": false
+    },
+    "throughput_sub_column_medians": {
+     "Build": {
+      "sub34930": {
+       "median_days": 2.0,
+       "sample_size": 5
+      },
+      "sub34931": {
+       "median_days": null,
+       "sample_size": 3
+      },
+      "sub34932": {
+       "median_days": 2.0,
+       "sample_size": 5
+      }
+     },
+     "Publish": {
+      "sub349310": {
+       "median_days": 1.0,
+       "sample_size": 5
+      },
+      "sub349311": {
+       "median_days": null,
+       "sample_size": 3
+      },
+      "sub349312": {
+       "median_days": 3.0,
+       "sample_size": 5
+      }
+     }
+    },
+    "throughput_wait_avg_days_per_column": {
+     "Build": 1.6,
+     "Publish": 2.6
+    },
+    "throughput_work_avg_days_per_column": {
+     "Build": 2.6,
+     "Publish": 2.2
+    }
+   }
+  ],
+  "threshold_changes": [],
+  "threshold_changes_total": 0
+ },
+ "cycle_time": {
+  "cards": [
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493001,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 1",
+    "uid": "card34931"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493002,
+    "swimlane": {
+     "id": 3493001,
+     "name": "Lane 1"
+    },
+    "title": "Card 2",
+    "uid": "card34932"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493003,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 3",
+    "uid": "card34933"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493004,
+    "swimlane": {
+     "id": 3493001,
+     "name": "Lane 1"
+    },
+    "title": "Card 4",
+    "uid": "card34934"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493005,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 5",
+    "uid": "card34935"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493006,
+    "swimlane": {
+     "id": 3493001,
+     "name": "Lane 1"
+    },
+    "title": "Card 6",
+    "uid": "card34936"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493007,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 7",
+    "uid": "card34937"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493008,
+    "swimlane": {
+     "id": 3493001,
+     "name": "Lane 1"
+    },
+    "title": "Card 8",
+    "uid": "card34938"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493009,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 9",
+    "uid": "card34939"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493010,
+    "swimlane": {
+     "id": 3493001,
+     "name": "Lane 1"
+    },
+    "title": "Card 10",
+    "uid": "card349310"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493011,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 11",
+    "uid": "card349311"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493012,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 12",
+    "uid": "card349312"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493013,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 13",
+    "uid": "card349313"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493014,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 14",
+    "uid": "card349314"
+   },
+   {
+    "archived": false,
+    "assignee": null,
+    "id": 3493015,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "title": "Card 15",
+    "uid": "card349315"
+   }
+  ],
+  "excluded_incomplete_history": 0,
+  "lead_time": {
+   "excluded_incomplete_history": 0,
+   "percentiles": {
+    "p50": 9.0,
+    "p85": 13.0,
+    "p95": null
+   },
+   "sample_size": 15,
+   "samples": [
+    {
+     "card_uid": "card349312",
+     "end": "2026-04-24T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-17T15:00:00Z",
+     "value_days": 7.0
+    },
+    {
+     "card_uid": "card34937",
+     "end": "2026-04-25T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-17T15:00:00Z",
+     "value_days": 8.0
+    },
+    {
+     "card_uid": "card34938",
+     "end": "2026-04-26T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 8.0
+    },
+    {
+     "card_uid": "card349314",
+     "end": "2026-04-26T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-17T15:00:00Z",
+     "value_days": 9.0
+    },
+    {
+     "card_uid": "card349315",
+     "end": "2026-04-26T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-17T15:00:00Z",
+     "value_days": 9.0
+    },
+    {
+     "card_uid": "card34939",
+     "end": "2026-04-27T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-19T15:00:00Z",
+     "value_days": 8.0
+    },
+    {
+     "card_uid": "card34931",
+     "end": "2026-04-28T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-17T15:00:00Z",
+     "value_days": 11.0
+    },
+    {
+     "card_uid": "card349310",
+     "end": "2026-04-28T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-20T15:00:00Z",
+     "value_days": 8.0
+    },
+    {
+     "card_uid": "card349313",
+     "end": "2026-04-28T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-17T15:00:00Z",
+     "value_days": 11.0
+    },
+    {
+     "card_uid": "card349311",
+     "end": "2026-04-29T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-21T15:00:00Z",
+     "value_days": 8.0
+    },
+    {
+     "card_uid": "card34932",
+     "end": "2026-05-01T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 13.0
+    },
+    {
+     "card_uid": "card34933",
+     "end": "2026-05-02T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-19T15:00:00Z",
+     "value_days": 13.0
+    },
+    {
+     "card_uid": "card34934",
+     "end": "2026-05-02T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-20T15:00:00Z",
+     "value_days": 12.0
+    },
+    {
+     "card_uid": "card34935",
+     "end": "2026-05-03T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-21T15:00:00Z",
+     "value_days": 12.0
+    },
+    {
+     "card_uid": "card34936",
+     "end": "2026-05-06T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-22T15:00:00Z",
+     "value_days": 14.0
+    }
+   ]
+  },
+  "percentiles": {
+   "p50": 8.0,
+   "p85": 12.0,
+   "p95": null
+  },
+  "sample_size": 15,
+  "samples": [
+   {
+    "card_uid": "card349312",
+    "end": "2026-04-24T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-18T15:00:00Z",
+    "value_days": 6.0,
+    "wait_days": 0.0,
+    "work_days": 6.0
+   },
+   {
+    "card_uid": "card34937",
+    "end": "2026-04-25T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-18T15:00:00Z",
+    "value_days": 7.0,
+    "wait_days": 3.0,
+    "work_days": 4.0
+   },
+   {
+    "card_uid": "card34938",
+    "end": "2026-04-26T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-19T15:00:00Z",
+    "value_days": 7.0,
+    "wait_days": 3.0,
+    "work_days": 4.0
+   },
+   {
+    "card_uid": "card349314",
+    "end": "2026-04-26T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-18T15:00:00Z",
+    "value_days": 8.0,
+    "wait_days": 0.0,
+    "work_days": 8.0
+   },
+   {
+    "card_uid": "card349315",
+    "end": "2026-04-26T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-18T15:00:00Z",
+    "value_days": 8.0,
+    "wait_days": 5.0,
+    "work_days": 3.0
+   },
+   {
+    "card_uid": "card34939",
+    "end": "2026-04-27T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-20T15:00:00Z",
+    "value_days": 7.0,
+    "wait_days": 3.0,
+    "work_days": 4.0
+   },
+   {
+    "card_uid": "card34931",
+    "end": "2026-04-28T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-18T15:00:00Z",
+    "value_days": 10.0,
+    "wait_days": 5.0,
+    "work_days": 5.0
+   },
+   {
+    "card_uid": "card349310",
+    "end": "2026-04-28T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-21T15:00:00Z",
+    "value_days": 7.0,
+    "wait_days": 3.0,
+    "work_days": 4.0
+   },
+   {
+    "card_uid": "card349313",
+    "end": "2026-04-28T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-18T15:00:00Z",
+    "value_days": 10.0,
+    "wait_days": 5.0,
+    "work_days": 5.0
+   },
+   {
+    "card_uid": "card349311",
+    "end": "2026-04-29T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-22T15:00:00Z",
+    "value_days": 7.0,
+    "wait_days": 3.0,
+    "work_days": 4.0
+   },
+   {
+    "card_uid": "card34932",
+    "end": "2026-05-01T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-19T15:00:00Z",
+    "value_days": 12.0,
+    "wait_days": 5.0,
+    "work_days": 7.0
+   },
+   {
+    "card_uid": "card34933",
+    "end": "2026-05-02T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-20T15:00:00Z",
+    "value_days": 12.0,
+    "wait_days": 5.0,
+    "work_days": 7.0
+   },
+   {
+    "card_uid": "card34934",
+    "end": "2026-05-02T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-21T15:00:00Z",
+    "value_days": 11.0,
+    "wait_days": 5.0,
+    "work_days": 6.0
+   },
+   {
+    "card_uid": "card34935",
+    "end": "2026-05-03T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-22T15:00:00Z",
+    "value_days": 11.0,
+    "wait_days": 5.0,
+    "work_days": 6.0
+   },
+   {
+    "card_uid": "card34936",
+    "end": "2026-05-06T15:00:00Z",
+    "reopened": false,
+    "start": "2026-04-23T15:00:00Z",
+    "value_days": 13.0,
+    "wait_days": 5.0,
+    "work_days": 8.0
+   }
+  ],
+  "wait_part_days": 3.44,
+  "wait_share": 0.43
+ },
+ "dwell": {
+  "columns": [
+   {
+    "column_name": "Backlog",
+    "column_uid": "col34930",
+    "percentiles": {
+     "p50": 1.0,
+     "p85": 1.0,
+     "p95": null
+    },
+    "sample_size": 17,
+    "split_sample_size": null,
+    "wait_part_days": null,
+    "wait_percentiles": null,
+    "wait_share": null,
+    "work_part_days": null,
+    "work_percentiles": null
+   },
+   {
+    "column_name": "Build",
+    "column_uid": "col34931",
+    "percentiles": {
+     "p50": 3.0,
+     "p85": 5.0,
+     "p95": null
+    },
+    "sample_size": 15,
+    "split_sample_size": 14,
+    "sub_columns": [
+     {
+      "blocked_days": 0.0,
+      "current_count": 0,
+      "end_count": 0,
+      "is_wait": false,
+      "name": "Doing",
+      "percentiles": {
+       "p50": 2.0,
+       "p85": 2.0,
+       "p95": null
+      },
+      "sample_size": 14,
+      "start_count": 0,
+      "sub_column_uid": "sub34930"
+     },
+     {
+      "blocked_days": 0.0,
+      "current_count": 0,
+      "end_count": 0,
+      "is_wait": false,
+      "name": "Review",
+      "percentiles": {
+       "p50": 1.0,
+       "p85": 1.0,
+       "p95": null
+      },
+      "sample_size": 7,
+      "start_count": 0,
+      "sub_column_uid": "sub34931"
+     },
+     {
+      "blocked_days": 0.0,
+      "current_count": 1,
+      "end_count": 1,
+      "is_wait": true,
+      "name": "Ready",
+      "percentiles": {
+       "p50": 2.0,
+       "p85": 2.0,
+       "p95": null
+      },
+      "sample_size": 13,
+      "start_count": 0,
+      "sub_column_uid": "sub34932"
+     }
+    ],
+    "wait_part_days": 1.15,
+    "wait_percentiles": {
+     "p50": 1.0,
+     "p85": 2.0,
+     "p95": null
+    },
+    "wait_share": 0.382,
+    "work_part_days": 1.85,
+    "work_percentiles": {
+     "p50": 2.0,
+     "p85": 3.0,
+     "p95": null
+    }
+   },
+   {
+    "column_name": "Publish",
+    "column_uid": "col34932",
+    "percentiles": {
+     "p50": 4.0,
+     "p85": 6.0,
+     "p95": null
+    },
+    "sample_size": 15,
+    "split_sample_size": 14,
+    "sub_columns": [
+     {
+      "blocked_days": 0.0,
+      "current_count": 0,
+      "end_count": 0,
+      "is_wait": false,
+      "name": "Draft",
+      "percentiles": {
+       "p50": 1.0,
+       "p85": 1.0,
+       "p95": null
+      },
+      "sample_size": 14,
+      "start_count": 0,
+      "sub_column_uid": "sub349310"
+     },
+     {
+      "blocked_days": 0.0,
+      "current_count": 0,
+      "end_count": 0,
+      "is_wait": false,
+      "name": "Edit",
+      "percentiles": {
+       "p50": 1.0,
+       "p85": 2.0,
+       "p95": null
+      },
+      "sample_size": 7,
+      "start_count": 0,
+      "sub_column_uid": "sub349311"
+     },
+     {
+      "blocked_days": 2.0,
+      "current_count": 1,
+      "end_count": 1,
+      "is_wait": true,
+      "name": "Live",
+      "percentiles": {
+       "p50": 3.0,
+       "p85": 3.0,
+       "p95": null
+      },
+      "sample_size": 13,
+      "start_count": 0,
+      "sub_column_uid": "sub349312"
+     }
+    ],
+    "wait_part_days": 2.31,
+    "wait_percentiles": {
+     "p50": 2.0,
+     "p85": 3.0,
+     "p95": null
+    },
+    "wait_share": 0.576,
+    "work_part_days": 1.69,
+    "work_percentiles": {
+     "p50": 2.0,
+     "p85": 3.0,
+     "p95": null
+    }
+   },
+   {
+    "column_name": "Verify",
+    "column_uid": "col34933",
+    "percentiles": {
+     "p50": 1.0,
+     "p85": 1.0,
+     "p95": null
+    },
+    "sample_size": 15,
+    "split_sample_size": null,
+    "wait_part_days": null,
+    "wait_percentiles": null,
+    "wait_share": null,
+    "work_part_days": null,
+    "work_percentiles": null
+   }
+  ],
+  "excluded_incomplete_history": 0,
+  "sample_size": 62
+ },
+ "mcp_aging_cards": {
+  "cards": [
+   {
+    "assignee": null,
+    "blocked": false,
+    "column": {
+     "id": 3493003,
+     "name": "Verify",
+     "uid": "col34933"
+    },
+    "id": 3493018,
+    "sub_column": null,
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "threshold_days": 1.0,
+    "title": "Card 18",
+    "uid": "card349318",
+    "value_days": 30.0
+   },
+   {
+    "assignee": null,
+    "blocked": false,
+    "column": {
+     "id": 3493001,
+     "name": "Build",
+     "uid": "col34931"
+    },
+    "id": 3493016,
+    "sub_column": {
+     "is_wait": true,
+     "name": "Ready",
+     "uid": "sub34932"
+    },
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "threshold_days": 5.0,
+    "title": "Card 16",
+    "uid": "card349316",
+    "value_days": 40.0
+   },
+   {
+    "assignee": null,
+    "blocked": false,
+    "column": {
+     "id": 3493002,
+     "name": "Publish",
+     "uid": "col34932"
+    },
+    "id": 3493017,
+    "sub_column": {
+     "is_wait": true,
+     "name": "Live",
+     "uid": "sub349312"
+    },
+    "swimlane": {
+     "id": 3493000,
+     "name": "Lane 0"
+    },
+    "threshold_days": 6.0,
+    "title": "Card 17",
+    "uid": "card349317",
+    "value_days": 40.0
+   }
+  ],
+  "columns": [
+   {
+    "column_id": 3493000,
+    "column_name": "Backlog",
+    "column_uid": "col34930",
+    "sample_size": 17,
+    "threshold_days": 1.0
+   },
+   {
+    "column_id": 3493001,
+    "column_name": "Build",
+    "column_uid": "col34931",
+    "sample_size": 15,
+    "threshold_days": 5.0
+   },
+   {
+    "column_id": 3493002,
+    "column_name": "Publish",
+    "column_uid": "col34932",
+    "sample_size": 15,
+    "threshold_days": 6.0
+   },
+   {
+    "column_id": 3493003,
+    "column_name": "Verify",
+    "column_uid": "col34933",
+    "sample_size": 15,
+    "threshold_days": 1.0
+   }
+  ],
+  "excluded_incomplete_history": 0,
+  "history_days": 90,
+  "label_id": null,
+  "limit": 100,
+  "percentile": 85,
+  "swimlane_id": null,
+  "total": 3,
+  "truncated": false
+ },
+ "mcp_board_flow_metrics": {
+  "blocked": {
+   "blocks_per_column": {
+    "Backlog": 0,
+    "Build": 0,
+    "Done": 0,
+    "Publish": 1,
+    "Verify": 0
+   },
+   "days_per_column": {
+    "Backlog": 0.0,
+    "Build": 0.0,
+    "Done": 0.0,
+    "Publish": 2.0,
+    "Verify": 0.0
+   },
+   "reason_count": 1,
+   "seconds_per_column": {
+    "Backlog": 0,
+    "Build": 0,
+    "Done": 0,
+    "Publish": 172800,
+    "Verify": 0
+   },
+   "top_reasons": [
+    {
+     "count": 1,
+     "reason": "Vendor",
+     "total_days": 2.0,
+     "total_seconds": 172800
+    }
+   ],
+   "total": {
+    "blocks": 1,
+    "days": 2.0,
+    "seconds": 172800
+   }
+  },
+  "blocked_summary": {
+   "blocked_now": 0,
+   "columns": [
+    {
+     "blocks": 0,
+     "column_name": "Backlog",
+     "column_uid": "col34930",
+     "days": 0.0
+    },
+    {
+     "blocks": 0,
+     "column_name": "Build",
+     "column_uid": "col34931",
+     "days": 0.0
+    },
+    {
+     "blocks": 1,
+     "column_name": "Publish",
+     "column_uid": "col34932",
+     "days": 2.0
+    },
+    {
+     "blocks": 0,
+     "column_name": "Verify",
+     "column_uid": "col34933",
+     "days": 0.0
+    },
+    {
+     "blocks": 0,
+     "column_name": "Done",
+     "column_uid": "col34934",
+     "days": 0.0
+    }
+   ],
+   "reason_count": 1,
+   "reasons": [
+    {
+     "blocks": 1,
+     "days": 2.0,
+     "reason": "Vendor"
+    }
+   ],
+   "total": {
+    "blocks": 1,
+    "days": 2.0
+   }
+  },
+  "cycle_time": {
+   "excluded_incomplete_history": 0,
+   "percentiles": {
+    "p50": 8.0,
+    "p85": 12.0,
+    "p95": null
+   },
+   "sample_size": 15
+  },
+  "from_date": null,
+  "label_id": null,
+  "lead_time": {
+   "excluded_incomplete_history": 0,
+   "percentiles": {
+    "p50": 9.0,
+    "p85": 13.0,
+    "p95": null
+   },
+   "sample_size": 15
+  },
+  "split_finished": 14,
+  "split_wait_days": 55.0,
+  "split_work_days": 59.0,
+  "swimlane_id": null,
+  "throughput": {
+   "median": 0,
+   "period": "week",
+   "total": 15,
+   "weeks": [
+    {
+     "count": 0,
+     "start": "2026-03-23"
+    },
+    {
+     "count": 0,
+     "start": "2026-03-30"
+    },
+    {
+     "count": 0,
+     "start": "2026-04-06"
+    },
+    {
+     "count": 0,
+     "start": "2026-04-13"
+    },
+    {
+     "count": 5,
+     "start": "2026-04-20"
+    },
+    {
+     "count": 9,
+     "start": "2026-04-27"
+    },
+    {
+     "count": 1,
+     "start": "2026-05-04"
+    },
+    {
+     "count": 0,
+     "start": "2026-05-11"
+    },
+    {
+     "count": 0,
+     "start": "2026-05-18"
+    },
+    {
+     "count": 0,
+     "start": "2026-05-25"
+    },
+    {
+     "count": 0,
+     "start": "2026-06-01"
+    },
+    {
+     "count": 0,
+     "start": "2026-06-08"
+    }
+   ]
+  },
+  "to_date": null,
+  "window": {
+   "end": "2026-06-17T15:00:00+00:00",
+   "start": "2026-03-19T15:00:00+00:00"
+  },
+  "window_days": 90,
+  "wip": {
+   "columns": [
+    {
+     "column_id": 3493000,
+     "column_name": "Backlog",
+     "column_uid": "col34930",
+     "count": 0
+    },
+    {
+     "column_id": 3493001,
+     "column_name": "Build",
+     "column_uid": "col34931",
+     "count": 1
+    },
+    {
+     "column_id": 3493002,
+     "column_name": "Publish",
+     "column_uid": "col34932",
+     "count": 1
+    },
+    {
+     "column_id": 3493003,
+     "column_name": "Verify",
+     "column_uid": "col34933",
+     "count": 1
+    }
+   ]
+  }
+ },
+ "overview": {
+  "attention": {
+   "cards": [
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493016,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 16",
+     "uid": "card349316"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493017,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 17",
+     "uid": "card349317"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493018,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 18",
+     "uid": "card349318"
+    }
+   ],
+   "cycle_time_percentiles": {
+    "p50": 8.0,
+    "p85": 12.0,
+    "p95": null
+   },
+   "items": [
+    {
+     "age_days": 40.0,
+     "block_reason": null,
+     "blocked_days": 0.0,
+     "card_uid": "card349316",
+     "column_age_days": 40.0,
+     "column_uid": "col34931",
+     "reasons": [
+      "past_p85",
+      "stalled"
+     ],
+     "stale_threshold_days": 7,
+     "swimlane_id": 3493000,
+     "unmoved_days": 40.0
+    },
+    {
+     "age_days": 40.0,
+     "block_reason": null,
+     "blocked_days": 0.0,
+     "card_uid": "card349317",
+     "column_age_days": 40.0,
+     "column_uid": "col34932",
+     "reasons": [
+      "past_p85",
+      "stalled"
+     ],
+     "stale_threshold_days": 7,
+     "swimlane_id": 3493000,
+     "unmoved_days": 40.0
+    },
+    {
+     "age_days": null,
+     "block_reason": null,
+     "blocked_days": null,
+     "card_uid": "card349318",
+     "column_age_days": 30.0,
+     "column_uid": "col34933",
+     "reasons": [
+      "stalled"
+     ],
+     "stale_threshold_days": 7,
+     "swimlane_id": 3493000,
+     "unmoved_days": 30.0
+    }
+   ],
+   "stalled_threshold_days": 7,
+   "waiting_excluded": 0
+  },
+  "blocked": {
+   "blocked_now": 0,
+   "columns": [
+    {
+     "blocks": 0,
+     "column_name": "Backlog",
+     "column_uid": "col34930",
+     "days": 0.0
+    },
+    {
+     "blocks": 0,
+     "column_name": "Build",
+     "column_uid": "col34931",
+     "days": 0.0
+    },
+    {
+     "blocks": 1,
+     "column_name": "Publish",
+     "column_uid": "col34932",
+     "days": 2.0
+    },
+    {
+     "blocks": 0,
+     "column_name": "Verify",
+     "column_uid": "col34933",
+     "days": 0.0
+    },
+    {
+     "blocks": 0,
+     "column_name": "Done",
+     "column_uid": "col34934",
+     "days": 0.0
+    }
+   ],
+   "reason_count": 1,
+   "reasons": [
+    {
+     "blocks": 1,
+     "days": 2.0,
+     "reason": "Vendor"
+    }
+   ],
+   "total": {
+    "blocks": 1,
+    "days": 2.0
+   }
+  },
+  "cumulative_flow": {
+   "bottleneck_column_uid": "col34931",
+   "columns": [
+    {
+     "column_name": "Backlog",
+     "column_uid": "col34930",
+     "end_count": 0,
+     "entered": 17,
+     "entered_per_week": 1.3370786516853932,
+     "is_done": false,
+     "left": 17,
+     "left_per_week": 1.3370786516853932,
+     "start_count": 0
+    },
+    {
+     "column_name": "Build",
+     "column_uid": "col34931",
+     "end_count": 1,
+     "entered": 16,
+     "entered_per_week": 1.2584269662921348,
+     "is_done": false,
+     "left": 15,
+     "left_per_week": 1.1797752808988764,
+     "start_count": 0
+    },
+    {
+     "column_name": "Publish",
+     "column_uid": "col34932",
+     "end_count": 1,
+     "entered": 16,
+     "entered_per_week": 1.2584269662921348,
+     "is_done": false,
+     "left": 15,
+     "left_per_week": 1.1797752808988764,
+     "start_count": 0
+    },
+    {
+     "column_name": "Verify",
+     "column_uid": "col34933",
+     "end_count": 1,
+     "entered": 16,
+     "entered_per_week": 1.2584269662921348,
+     "is_done": false,
+     "left": 15,
+     "left_per_week": 1.1797752808988764,
+     "start_count": 0
+    },
+    {
+     "column_name": "Done",
+     "column_uid": "col34934",
+     "end_count": 15,
+     "entered": 15,
+     "entered_per_week": 1.1797752808988764,
+     "is_done": true,
+     "left": 0,
+     "left_per_week": 0.0,
+     "start_count": 0
+    },
+    {
+     "column_name": null,
+     "column_uid": null,
+     "end_count": 0,
+     "entered": 0,
+     "entered_per_week": 0.0,
+     "is_done": false,
+     "left": 0,
+     "left_per_week": 0.0,
+     "start_count": 0
+    }
+   ],
+   "completed": 15,
+   "completed_per_week": 1.1797752808988764,
+   "days": [
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-19"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-20"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-21"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-22"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-23"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-24"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-25"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-26"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-27"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-28"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-29"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-30"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-03-31"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-01"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-02"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-03"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-04"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-05"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-06"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-07"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-08"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-09"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-10"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-11"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-12"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-13"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-14"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-15"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-16"
+    },
+    {
+     "counts": {
+      "col34930": 6,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-17"
+    },
+    {
+     "counts": {
+      "col34930": 2,
+      "col34931": 6,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-18"
+    },
+    {
+     "counts": {
+      "col34930": 2,
+      "col34931": 8,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-19"
+    },
+    {
+     "counts": {
+      "col34930": 2,
+      "col34931": 9,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-20"
+    },
+    {
+     "counts": {
+      "col34930": 2,
+      "col34931": 8,
+      "col34932": 4,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-21"
+    },
+    {
+     "counts": {
+      "col34930": 1,
+      "col34931": 8,
+      "col34932": 6,
+      "col34933": 0,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-22"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 7,
+      "col34932": 7,
+      "col34933": 1,
+      "col34934": 0,
+      "null": 0
+     },
+     "date": "2026-04-23"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 5,
+      "col34932": 8,
+      "col34933": 1,
+      "col34934": 1,
+      "null": 0
+     },
+     "date": "2026-04-24"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 3,
+      "col34932": 7,
+      "col34933": 3,
+      "col34934": 2,
+      "null": 0
+     },
+     "date": "2026-04-25"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 2,
+      "col34932": 7,
+      "col34933": 1,
+      "col34934": 5,
+      "null": 0
+     },
+     "date": "2026-04-26"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 5,
+      "col34933": 3,
+      "col34934": 6,
+      "null": 0
+     },
+     "date": "2026-04-27"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 4,
+      "col34933": 1,
+      "col34934": 9,
+      "null": 0
+     },
+     "date": "2026-04-28"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 5,
+      "col34933": 0,
+      "col34934": 10,
+      "null": 0
+     },
+     "date": "2026-04-29"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 4,
+      "col34933": 1,
+      "col34934": 10,
+      "null": 0
+     },
+     "date": "2026-04-30"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 2,
+      "col34933": 2,
+      "col34934": 11,
+      "null": 0
+     },
+     "date": "2026-05-01"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 13,
+      "null": 0
+     },
+     "date": "2026-05-02"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 14,
+      "null": 0
+     },
+     "date": "2026-05-03"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 14,
+      "null": 0
+     },
+     "date": "2026-05-04"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 1,
+      "col34934": 14,
+      "null": 0
+     },
+     "date": "2026-05-05"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-06"
+    },
+    {
+     "counts": {
+      "col34930": 2,
+      "col34931": 0,
+      "col34932": 0,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-07"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-08"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-09"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-10"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-11"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-12"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-13"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-14"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-15"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-16"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 0,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-17"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-18"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-19"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-20"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-21"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-22"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-23"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-24"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-25"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-26"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-27"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-28"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-29"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-30"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-05-31"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-01"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-02"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-03"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-04"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-05"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-06"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-07"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-08"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-09"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-10"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-11"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-12"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-13"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-14"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-15"
+    },
+    {
+     "counts": {
+      "col34930": 0,
+      "col34931": 1,
+      "col34932": 1,
+      "col34933": 1,
+      "col34934": 15,
+      "null": 0
+     },
+     "date": "2026-06-16"
+    }
+   ]
+  },
+  "cycle_time": {
+   "cards": [
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493001,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 1",
+     "uid": "card34931"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493002,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 2",
+     "uid": "card34932"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493003,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 3",
+     "uid": "card34933"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493004,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 4",
+     "uid": "card34934"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493005,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 5",
+     "uid": "card34935"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493006,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 6",
+     "uid": "card34936"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493007,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 7",
+     "uid": "card34937"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493008,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 8",
+     "uid": "card34938"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493009,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 9",
+     "uid": "card34939"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493010,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 10",
+     "uid": "card349310"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493011,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 11",
+     "uid": "card349311"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493012,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 12",
+     "uid": "card349312"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493013,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 13",
+     "uid": "card349313"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493014,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 14",
+     "uid": "card349314"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493015,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 15",
+     "uid": "card349315"
+    }
+   ],
+   "excluded_incomplete_history": 0,
+   "lead_time": {
+    "excluded_incomplete_history": 0,
+    "percentiles": {
+     "p50": 9.0,
+     "p85": 13.0,
+     "p95": null
+    },
+    "sample_size": 15,
+    "samples": [
+     {
+      "card_uid": "card349312",
+      "end": "2026-04-24T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-17T15:00:00Z",
+      "value_days": 7.0
+     },
+     {
+      "card_uid": "card34937",
+      "end": "2026-04-25T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-17T15:00:00Z",
+      "value_days": 8.0
+     },
+     {
+      "card_uid": "card34938",
+      "end": "2026-04-26T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-18T15:00:00Z",
+      "value_days": 8.0
+     },
+     {
+      "card_uid": "card349314",
+      "end": "2026-04-26T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-17T15:00:00Z",
+      "value_days": 9.0
+     },
+     {
+      "card_uid": "card349315",
+      "end": "2026-04-26T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-17T15:00:00Z",
+      "value_days": 9.0
+     },
+     {
+      "card_uid": "card34939",
+      "end": "2026-04-27T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-19T15:00:00Z",
+      "value_days": 8.0
+     },
+     {
+      "card_uid": "card34931",
+      "end": "2026-04-28T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-17T15:00:00Z",
+      "value_days": 11.0
+     },
+     {
+      "card_uid": "card349310",
+      "end": "2026-04-28T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-20T15:00:00Z",
+      "value_days": 8.0
+     },
+     {
+      "card_uid": "card349313",
+      "end": "2026-04-28T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-17T15:00:00Z",
+      "value_days": 11.0
+     },
+     {
+      "card_uid": "card349311",
+      "end": "2026-04-29T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-21T15:00:00Z",
+      "value_days": 8.0
+     },
+     {
+      "card_uid": "card34932",
+      "end": "2026-05-01T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-18T15:00:00Z",
+      "value_days": 13.0
+     },
+     {
+      "card_uid": "card34933",
+      "end": "2026-05-02T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-19T15:00:00Z",
+      "value_days": 13.0
+     },
+     {
+      "card_uid": "card34934",
+      "end": "2026-05-02T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-20T15:00:00Z",
+      "value_days": 12.0
+     },
+     {
+      "card_uid": "card34935",
+      "end": "2026-05-03T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-21T15:00:00Z",
+      "value_days": 12.0
+     },
+     {
+      "card_uid": "card34936",
+      "end": "2026-05-06T15:00:00Z",
+      "reopened": false,
+      "start": "2026-04-22T15:00:00Z",
+      "value_days": 14.0
+     }
+    ]
+   },
+   "percentiles": {
+    "p50": 8.0,
+    "p85": 12.0,
+    "p95": null
+   },
+   "sample_size": 15,
+   "samples": [
+    {
+     "card_uid": "card349312",
+     "end": "2026-04-24T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 6.0,
+     "wait_days": 0.0,
+     "work_days": 6.0
+    },
+    {
+     "card_uid": "card34937",
+     "end": "2026-04-25T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 7.0,
+     "wait_days": 3.0,
+     "work_days": 4.0
+    },
+    {
+     "card_uid": "card34938",
+     "end": "2026-04-26T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-19T15:00:00Z",
+     "value_days": 7.0,
+     "wait_days": 3.0,
+     "work_days": 4.0
+    },
+    {
+     "card_uid": "card349314",
+     "end": "2026-04-26T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 8.0,
+     "wait_days": 0.0,
+     "work_days": 8.0
+    },
+    {
+     "card_uid": "card349315",
+     "end": "2026-04-26T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 8.0,
+     "wait_days": 5.0,
+     "work_days": 3.0
+    },
+    {
+     "card_uid": "card34939",
+     "end": "2026-04-27T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-20T15:00:00Z",
+     "value_days": 7.0,
+     "wait_days": 3.0,
+     "work_days": 4.0
+    },
+    {
+     "card_uid": "card34931",
+     "end": "2026-04-28T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 10.0,
+     "wait_days": 5.0,
+     "work_days": 5.0
+    },
+    {
+     "card_uid": "card349310",
+     "end": "2026-04-28T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-21T15:00:00Z",
+     "value_days": 7.0,
+     "wait_days": 3.0,
+     "work_days": 4.0
+    },
+    {
+     "card_uid": "card349313",
+     "end": "2026-04-28T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-18T15:00:00Z",
+     "value_days": 10.0,
+     "wait_days": 5.0,
+     "work_days": 5.0
+    },
+    {
+     "card_uid": "card349311",
+     "end": "2026-04-29T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-22T15:00:00Z",
+     "value_days": 7.0,
+     "wait_days": 3.0,
+     "work_days": 4.0
+    },
+    {
+     "card_uid": "card34932",
+     "end": "2026-05-01T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-19T15:00:00Z",
+     "value_days": 12.0,
+     "wait_days": 5.0,
+     "work_days": 7.0
+    },
+    {
+     "card_uid": "card34933",
+     "end": "2026-05-02T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-20T15:00:00Z",
+     "value_days": 12.0,
+     "wait_days": 5.0,
+     "work_days": 7.0
+    },
+    {
+     "card_uid": "card34934",
+     "end": "2026-05-02T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-21T15:00:00Z",
+     "value_days": 11.0,
+     "wait_days": 5.0,
+     "work_days": 6.0
+    },
+    {
+     "card_uid": "card34935",
+     "end": "2026-05-03T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-22T15:00:00Z",
+     "value_days": 11.0,
+     "wait_days": 5.0,
+     "work_days": 6.0
+    },
+    {
+     "card_uid": "card34936",
+     "end": "2026-05-06T15:00:00Z",
+     "reopened": false,
+     "start": "2026-04-23T15:00:00Z",
+     "value_days": 13.0,
+     "wait_days": 5.0,
+     "work_days": 8.0
+    }
+   ],
+   "wait_part_days": 3.44,
+   "wait_share": 0.43
+  },
+  "dwell": {
+   "columns": [
+    {
+     "column_name": "Backlog",
+     "column_uid": "col34930",
+     "percentiles": {
+      "p50": 1.0,
+      "p85": 1.0,
+      "p95": null
+     },
+     "sample_size": 17,
+     "split_sample_size": null,
+     "wait_part_days": null,
+     "wait_percentiles": null,
+     "wait_share": null,
+     "work_part_days": null,
+     "work_percentiles": null
+    },
+    {
+     "column_name": "Build",
+     "column_uid": "col34931",
+     "percentiles": {
+      "p50": 3.0,
+      "p85": 5.0,
+      "p95": null
+     },
+     "sample_size": 15,
+     "split_sample_size": 14,
+     "sub_columns": [
+      {
+       "blocked_days": 0.0,
+       "current_count": 0,
+       "end_count": 0,
+       "is_wait": false,
+       "name": "Doing",
+       "percentiles": {
+        "p50": 2.0,
+        "p85": 2.0,
+        "p95": null
+       },
+       "sample_size": 14,
+       "start_count": 0,
+       "sub_column_uid": "sub34930"
+      },
+      {
+       "blocked_days": 0.0,
+       "current_count": 0,
+       "end_count": 0,
+       "is_wait": false,
+       "name": "Review",
+       "percentiles": {
+        "p50": 1.0,
+        "p85": 1.0,
+        "p95": null
+       },
+       "sample_size": 7,
+       "start_count": 0,
+       "sub_column_uid": "sub34931"
+      },
+      {
+       "blocked_days": 0.0,
+       "current_count": 1,
+       "end_count": 1,
+       "is_wait": true,
+       "name": "Ready",
+       "percentiles": {
+        "p50": 2.0,
+        "p85": 2.0,
+        "p95": null
+       },
+       "sample_size": 13,
+       "start_count": 0,
+       "sub_column_uid": "sub34932"
+      }
+     ],
+     "wait_part_days": 1.15,
+     "wait_percentiles": {
+      "p50": 1.0,
+      "p85": 2.0,
+      "p95": null
+     },
+     "wait_share": 0.382,
+     "work_part_days": 1.85,
+     "work_percentiles": {
+      "p50": 2.0,
+      "p85": 3.0,
+      "p95": null
+     }
+    },
+    {
+     "column_name": "Publish",
+     "column_uid": "col34932",
+     "percentiles": {
+      "p50": 4.0,
+      "p85": 6.0,
+      "p95": null
+     },
+     "sample_size": 15,
+     "split_sample_size": 14,
+     "sub_columns": [
+      {
+       "blocked_days": 0.0,
+       "current_count": 0,
+       "end_count": 0,
+       "is_wait": false,
+       "name": "Draft",
+       "percentiles": {
+        "p50": 1.0,
+        "p85": 1.0,
+        "p95": null
+       },
+       "sample_size": 14,
+       "start_count": 0,
+       "sub_column_uid": "sub349310"
+      },
+      {
+       "blocked_days": 0.0,
+       "current_count": 0,
+       "end_count": 0,
+       "is_wait": false,
+       "name": "Edit",
+       "percentiles": {
+        "p50": 1.0,
+        "p85": 2.0,
+        "p95": null
+       },
+       "sample_size": 7,
+       "start_count": 0,
+       "sub_column_uid": "sub349311"
+      },
+      {
+       "blocked_days": 2.0,
+       "current_count": 1,
+       "end_count": 1,
+       "is_wait": true,
+       "name": "Live",
+       "percentiles": {
+        "p50": 3.0,
+        "p85": 3.0,
+        "p95": null
+       },
+       "sample_size": 13,
+       "start_count": 0,
+       "sub_column_uid": "sub349312"
+      }
+     ],
+     "wait_part_days": 2.31,
+     "wait_percentiles": {
+      "p50": 2.0,
+      "p85": 3.0,
+      "p95": null
+     },
+     "wait_share": 0.576,
+     "work_part_days": 1.69,
+     "work_percentiles": {
+      "p50": 2.0,
+      "p85": 3.0,
+      "p95": null
+     }
+    },
+    {
+     "column_name": "Verify",
+     "column_uid": "col34933",
+     "percentiles": {
+      "p50": 1.0,
+      "p85": 1.0,
+      "p95": null
+     },
+     "sample_size": 15,
+     "split_sample_size": null,
+     "wait_part_days": null,
+     "wait_percentiles": null,
+     "wait_share": null,
+     "work_part_days": null,
+     "work_percentiles": null
+    }
+   ],
+   "excluded_incomplete_history": 0,
+   "sample_size": 62
+  },
+  "throughput": {
+   "cards": [
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493001,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 1",
+     "uid": "card34931"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493002,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 2",
+     "uid": "card34932"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493003,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 3",
+     "uid": "card34933"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493004,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 4",
+     "uid": "card34934"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493005,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 5",
+     "uid": "card34935"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493006,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 6",
+     "uid": "card34936"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493007,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 7",
+     "uid": "card34937"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493008,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 8",
+     "uid": "card34938"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493009,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 9",
+     "uid": "card34939"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493010,
+     "swimlane": {
+      "id": 3493001,
+      "name": "Lane 1"
+     },
+     "title": "Card 10",
+     "uid": "card349310"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493011,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 11",
+     "uid": "card349311"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493012,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 12",
+     "uid": "card349312"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493013,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 13",
+     "uid": "card349313"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493014,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 14",
+     "uid": "card349314"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493015,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 15",
+     "uid": "card349315"
+    }
+   ],
+   "completed_in_range": 15,
+   "median": 0,
+   "period": "week",
+   "samples": [
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-03-23",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-03-30",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-04-06",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-04-13",
+     "started": 8
+    },
+    {
+     "card_uids": [
+      "card349312",
+      "card34937",
+      "card34938",
+      "card349314",
+      "card349315"
+     ],
+     "count": 5,
+     "start": "2026-04-20",
+     "started": 7
+    },
+    {
+     "card_uids": [
+      "card34939",
+      "card34931",
+      "card349310",
+      "card349313",
+      "card349311",
+      "card34932",
+      "card34933",
+      "card34934",
+      "card34935"
+     ],
+     "count": 9,
+     "start": "2026-04-27",
+     "started": 0
+    },
+    {
+     "card_uids": [
+      "card34936"
+     ],
+     "count": 1,
+     "start": "2026-05-04",
+     "started": 2
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-05-11",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-05-18",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-05-25",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-06-01",
+     "started": 0
+    },
+    {
+     "card_uids": [],
+     "count": 0,
+     "start": "2026-06-08",
+     "started": 0
+    }
+   ],
+   "total": 15
+  },
+  "wip_age": {
+   "cards": [
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493016,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 16",
+     "uid": "card349316"
+    },
+    {
+     "archived": false,
+     "assignee": null,
+     "id": 3493017,
+     "swimlane": {
+      "id": 3493000,
+      "name": "Lane 0"
+     },
+     "title": "Card 17",
+     "uid": "card349317"
+    }
+   ],
+   "columns": [
+    {
+     "column_name": "Backlog",
+     "column_uid": "col34930",
+     "wip_count": 0
+    },
+    {
+     "column_name": "Build",
+     "column_uid": "col34931",
+     "wip_count": 1
+    },
+    {
+     "column_name": "Publish",
+     "column_uid": "col34932",
+     "wip_count": 1
+    },
+    {
+     "column_name": "Verify",
+     "column_uid": "col34933",
+     "wip_count": 1
+    }
+   ],
+   "cycle_time_percentiles": {
+    "p50": 8.0,
+    "p85": 12.0,
+    "p95": null
+   },
+   "excluded_incomplete_history": 0,
+   "sample_size": 2,
+   "samples": [
+    {
+     "blocked_days": 0.0,
+     "card_uid": "card349316",
+     "column_uid": "col34931",
+     "dwell_by_column": [
+      {
+       "column_uid": "col34931",
+       "sub_columns": [
+        {
+         "blocked_days": 0.0,
+         "is_wait": false,
+         "sub_column_uid": "sub34930",
+         "value_days": 5.0
+        },
+        {
+         "blocked_days": 0.0,
+         "is_wait": true,
+         "sub_column_uid": "sub34932",
+         "value_days": 35.0
+        }
+       ],
+       "unrecorded_days": 0.0,
+       "value_days": 40.0,
+       "wait_days": 35.0,
+       "work_days": 5.0
+      }
+     ],
+     "is_blocked": false,
+     "start": "2026-05-08T15:00:00Z",
+     "value_days": 40.0
+    },
+    {
+     "blocked_days": 0.0,
+     "card_uid": "card349317",
+     "column_uid": "col34932",
+     "dwell_by_column": [
+      {
+       "column_uid": "col34932",
+       "sub_columns": [
+        {
+         "blocked_days": 0.0,
+         "is_wait": false,
+         "sub_column_uid": "sub349310",
+         "value_days": 5.0
+        },
+        {
+         "blocked_days": 0.0,
+         "is_wait": true,
+         "sub_column_uid": "sub349312",
+         "value_days": 35.0
+        }
+       ],
+       "unrecorded_days": 0.0,
+       "value_days": 40.0,
+       "wait_days": 35.0,
+       "work_days": 5.0
+      }
+     ],
+     "is_blocked": false,
+     "start": "2026-05-08T15:00:00Z",
+     "value_days": 40.0
+    }
+   ]
+  }
+ },
+ "swimlanes": {
+  "board": {
+   "finished": 15,
+   "median_days": 8.0,
+   "p85_days": 12.0,
+   "split_finished": 14,
+   "split_wait_days": 55.0,
+   "split_work_days": 59.0
+  },
+  "grouping": null,
+  "status_min_finished": 10,
+  "status_threshold_pct": 20,
+  "swimlanes": [
+   {
+    "blocked_share": 0.012,
+    "finished": 10,
+    "group": null,
+    "id": 3493000,
+    "in_progress": 2,
+    "median_days": 8.0,
+    "name": "Lane 0",
+    "p85_days": 11.0,
+    "position": 0,
+    "rolling_median": [
+     {
+      "at": "2026-05-03T15:00:00Z",
+      "median_days": 8.0,
+      "sample_size": 10
+     },
+     {
+      "at": "2026-05-10T01:17:08.571429Z",
+      "median_days": 8.0,
+      "sample_size": 10
+     },
+     {
+      "at": "2026-05-16T11:34:17.142858Z",
+      "median_days": 8.0,
+      "sample_size": 10
+     },
+     {
+      "at": "2026-05-22T21:51:25.714287Z",
+      "median_days": 8.0,
+      "sample_size": 10
+     },
+     {
+      "at": "2026-05-29T08:08:34.285716Z",
+      "median_days": 8.0,
+      "sample_size": 10
+     },
+     {
+      "at": "2026-06-04T18:25:42.857145Z",
+      "median_days": 8.0,
+      "sample_size": 10
+     },
+     {
+      "at": "2026-06-11T04:42:51.428574Z",
+      "median_days": 10.0,
+      "sample_size": 6
+     },
+     {
+      "at": "2026-06-17T15:00:00.000003Z",
+      "median_days": null,
+      "sample_size": 0
+     }
+    ],
+    "split_finished": 9,
+    "split_wait_days": 34.0,
+    "split_work_days": 35.0,
+    "status": "in_line",
+    "trend": null
+   },
+   {
+    "blocked_share": 0.0,
+    "finished": 5,
+    "group": null,
+    "id": 3493001,
+    "in_progress": 0,
+    "median_days": 11.0,
+    "name": "Lane 1",
+    "p85_days": null,
+    "position": 1,
+    "rolling_median": [
+     {
+      "at": "2026-05-03T15:00:00Z",
+      "median_days": null,
+      "sample_size": 4
+     },
+     {
+      "at": "2026-05-10T01:17:08.571429Z",
+      "median_days": 11.0,
+      "sample_size": 5
+     },
+     {
+      "at": "2026-05-16T11:34:17.142858Z",
+      "median_days": 11.0,
+      "sample_size": 5
+     },
+     {
+      "at": "2026-05-22T21:51:25.714287Z",
+      "median_days": 11.0,
+      "sample_size": 5
+     },
+     {
+      "at": "2026-05-29T08:08:34.285716Z",
+      "median_days": 11.0,
+      "sample_size": 5
+     },
+     {
+      "at": "2026-06-04T18:25:42.857145Z",
+      "median_days": 11.0,
+      "sample_size": 5
+     },
+     {
+      "at": "2026-06-11T04:42:51.428574Z",
+      "median_days": null,
+      "sample_size": 4
+     },
+     {
+      "at": "2026-06-17T15:00:00.000003Z",
+      "median_days": null,
+      "sample_size": 1
+     }
+    ],
+    "split_finished": 5,
+    "split_wait_days": 21.0,
+    "split_work_days": 24.0,
+    "status": null,
+    "trend": null
+   }
+  ]
+ }
+}
