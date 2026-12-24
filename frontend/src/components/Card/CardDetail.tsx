@@ -12,7 +12,6 @@ import { useCardSectionsOpenPref } from "../../hooks/useCardSectionsOpenPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection from "./CardDimensionsSection";
-import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts, suggestedWeight } from "../../utils/cardKeyFacts";
 import { columnLimitModes, hasActiveWeightLimit } from "../../utils/placementLimits";
 import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
@@ -2153,9 +2152,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Key-facts jump (#1916): switch to Details if needed, open a collapsed
   // section, then (after the render that makes the target exist) scroll it to
   // the top of the body, under the fixed header, and focus its first control.
-  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number; tint?: boolean } | null>(null);
-  const jumpTintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current); }, []);
+  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number } | null>(null);
   const focusMovePopoverNext = useRef(false);
   // Short windows (design 1.2): below 720px tall a non-fullscreen sheet shows
   // one line of facts so the body keeps at least half the sheet.
@@ -2170,9 +2167,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [hadFieldSets, setHadFieldSets] = useState(false);
   if (!hadFieldSets && (board.custom_field_sets?.length ?? 0) > 0) setHadFieldSets(true);
   const [revealFieldId, setRevealFieldId] = useState<number | null>(null);
-  /** `tint`: the field row is tinted for 2 seconds after the jump (a Dimensions "Change value" link, #2617). */
   const jumpRetriedFor = useRef(-1);
-  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement, tint = false) => {
+  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement) => {
     if (target === "move") {
       if (!canEdit || !onMoveCard) return;
       focusMovePopoverNext.current = !showMovePopover;
@@ -2185,11 +2181,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setRevealFieldId(Number(target.slice("field:".length)));
     }
     if (tab !== "details") selectTab("details");
-    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1, tint }));
+    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1 }));
   };
   useEffect(() => {
     if (!pendingJump || tab !== "details") return;
-    const { target, tint } = pendingJump;
+    const { target } = pendingJump;
     setPendingJump(null);
     const run = () => {
     const section = bodyScrollRef.current?.querySelector<HTMLElement>(`[data-fact-section="${target}"]`);
@@ -2202,7 +2198,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const key = collapsedBody.dataset.cardSectionBody as CardTabSectionKey;
       jumpRetriedFor.current = pendingJump.n + 1;
       setRevealedSections((prev) => new Set(prev).add(key));
-      setPendingJump({ target, n: pendingJump.n + 1, tint });
+      setPendingJump({ target, n: pendingJump.n + 1 });
       return;
     }
     if (typeof section.scrollIntoView === "function") {
@@ -2216,13 +2212,6 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
-    if (tint) {
-      // The row's own `data-[jump-tint]` class; a DOM flag, so no re-render of the field list.
-      document.querySelectorAll<HTMLElement>("[data-jump-tint]").forEach((el) => { delete el.dataset.jumpTint; });
-      section.dataset.jumpTint = "true";
-      if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current);
-      jumpTintTimer.current = setTimeout(() => { delete section.dataset.jumpTint; }, JUMP_TINT_MS);
-    }
     };
     // A field inside a set block only exists after the block has expanded (#2570).
     if (target.startsWith("field:") && hadFieldSets) requestAnimationFrame(() => requestAnimationFrame(run));
@@ -3613,7 +3602,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                           .map((definition) => {
                             const existing = localCard.custom_field_values.find((v) => v.field_definition === definition.id);
                             return (
-                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className={`focus:outline-none ${JUMP_TINT_CLASS}`}>
+                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className="focus:outline-none">
                                 <CustomFieldEditRow
                                   definition={definition}
                                   value={existing?.value}
@@ -3645,7 +3634,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
-                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
+                    // Only this field: a second check picked while one is saving must not send the first one's old value.
+                    onSaveValue={(fieldId, v) => save({ custom_field_values: [{ field_definition: fieldId, value: v }] })}
                     // Value changes and plan edits are field changes: the jump must not land on a History that hides them.
                     onOpenHistory={() => { if (selectTab("comments")) showHistoryType("fields"); }}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}

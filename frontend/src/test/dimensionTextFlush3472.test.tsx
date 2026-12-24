@@ -24,7 +24,7 @@ const card = (next_action = "Draft", updated_at = "t0") => ({
   dimension_plans: [{ field_id: 1, owner: null, next_action, target_date: "2026-12-01", updated_at }],
 }) as unknown as Card;
 const section = (c = card(), canEdit = true) =>
-  <CardDimensionsSection board={board} card={c} canEdit={canEdit} onCardUpdated={vi.fn()} onChangeValue={vi.fn()} />;
+  <CardDimensionsSection board={board} card={c} canEdit={canEdit} onCardUpdated={vi.fn()} onSaveValue={vi.fn()} />;
 
 const text = () => screen.getByLabelText("Next action") as HTMLTextAreaElement;
 const date = () => screen.getByLabelText("Target date (optional)") as HTMLInputElement;

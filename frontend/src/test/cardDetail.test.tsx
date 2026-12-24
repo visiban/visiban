@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
 import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
+import { pickOption } from './pickOption'
 import type { Card, BoardFull, Label, User } from '../types'
 
 vi.mock('../api/cards', () => ({
@@ -173,7 +174,6 @@ async function removeAndCommit(title: string) {
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { announced } from './confirmAnnouncer'
-import { pickOption } from './pickOption'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
 

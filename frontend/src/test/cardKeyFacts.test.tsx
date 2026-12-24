@@ -652,27 +652,6 @@ describe('CardDetail entry requirements (#2571)', () => {
   })
 })
 
-// #2617: "Set value" / "Change value" lands on the field's control and tints its row for 2 seconds.
-describe('CardDetail Dimensions Change value (#2617)', () => {
-  afterEach(() => vi.useRealTimers())
-
-  it('focuses the field control and tints the row for 2 seconds', async () => {
-    const dimension = {
-      ...dealField, id: 57, uid: 'dimuid57', name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'],
-      is_dimension: true, position: 0, choice_resolutions: { Approved: 'satisfied' },
-    } as unknown as CustomFieldDefinition
-    render(<CardDetail {...baseProps()} board={makeBoard({ custom_field_definitions: [dimension], custom_field_sets: [] })} />)
-    await act(async () => {})
-    vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Set value of Security in Custom fields' }))
-    const row = document.querySelector<HTMLElement>('[data-fact-section="field:57"]')!
-    expect(row.dataset.jumpTint).toBe('true')
-    expect(row.contains(document.activeElement)).toBe(true)
-    act(() => { vi.advanceTimersByTime(2000) })
-    expect(row.dataset.jumpTint).toBeUndefined()
-  })
-})
-
 describe('buildKeyFacts in a split stage (#3082)', () => {
   const input = (card: Card, board: BoardFull) => ({ card, board, userTimezone: 'UTC', userDateFormat: 'MM/DD/YYYY' })
   const split = () => {

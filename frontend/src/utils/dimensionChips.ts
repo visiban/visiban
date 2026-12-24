@@ -1,6 +1,6 @@
 import type { Card, CustomFieldDefinition } from "../types";
 import type { CardTrackState, TrackState } from "./stages";
-import { isDimensionField } from "./stages";
+import { isDimensionField, trackStateLabel } from "./stages";
 import { ownResolution } from "./choiceResolution";
 
 /**
@@ -15,7 +15,11 @@ import { ownResolution } from "./choiceResolution";
 export const DIMENSION_PIN_CAP = 3;
 
 export function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
-  const value = card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "";
+  return checkStateOf(def, card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "");
+}
+
+/** The state one value of a check counts as. Unset and unmapped values are open. */
+export function checkStateOf(def: Pick<CustomFieldDefinition, "choice_resolutions">, value: string): TrackState {
   const resolution = value ? ownResolution(def.choice_resolutions, value) ?? "open" : "open";
   return resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
 }
@@ -71,4 +75,36 @@ export function trackToneClass(state: TrackState, notSet = false): string {
     : state === "open"
       ? `bg-transparent text-fg-secondary border-line-boundary${notSet ? " border-dashed" : ""}`
       : "bg-surface-hover text-fg-secondary border-transparent";
+}
+
+/** One row of a check's value picker (#3491), on the card face and in the card sheet alike. */
+export interface CheckOption {
+  /** `""` clears the value (Not set). */
+  value: string;
+  label: string;
+  state: TrackState;
+  notSet?: boolean;
+  /** What the choice counts as, when its own text does not already say so. */
+  description?: string;
+}
+
+/**
+ * The values a person can pick for a check: Not set, then the field's choices. A `stored` value that is no
+ * longer a choice is offered last, so a picker never shows a value the card does not have.
+ */
+export function checkOptions(def: Pick<CustomFieldDefinition, "choices" | "choice_resolutions">, stored = ""): CheckOption[] {
+  const option = (value: string): CheckOption => {
+    const state = checkStateOf(def, value);
+    const word = trackStateLabel(state);
+    return { value, label: value, state, ...(value.trim().toLowerCase() === word ? {} : { description: `Counts as ${word}` }) };
+  };
+  const options: CheckOption[] = [
+    { value: "", label: "Not set", state: "open", notSet: true, description: "Counts as open" },
+    ...def.choices.map((choice) => option(choice)),
+  ];
+  if (stored && !def.choices.includes(stored)) {
+    const state = checkStateOf(def, stored);
+    options.push({ value: stored, label: stored, state, description: `No longer a choice. Counts as ${trackStateLabel(state)}.` });
+  }
+  return options;
 }

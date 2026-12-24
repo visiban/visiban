@@ -747,8 +747,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 </li>
               ))}
             </ul>
-            {/* #2542: static, visible where-to-set line for keyboard users; chips and rows are not controls. */}
-            <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
+            {/* #2542, #3491: a static line, because these rows are not controls; only for someone who can change a check. */}
+            {canEditContent && <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Change a check from its chip on the card, or in the card's Checks section.</p>}
             </>
           )}
           {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}

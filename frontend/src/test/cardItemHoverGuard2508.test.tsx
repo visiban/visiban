@@ -246,7 +246,7 @@ describe('Card hover guard (#2508)', () => {
     }
   })
 
-  it('an arrow key in the card\'s open quick-edit list keeps the hover (the exemption)', async () => {
+  it('opening the quick-edit list closes the summary (#3491), and an arrow key in it keeps the card lifted (the exemption)', async () => {
     const def = {
       id: 5, uid: 'cfuid005', name: 'Stage', field_type: 'dropdown', choices: ['Beta', 'GA'],
       position: 0, show_on_card: true, is_required: false, help_text: '',
@@ -264,8 +264,8 @@ describe('Card hover guard (#2508)', () => {
     )
     const cardEl = await hoverUntilPeek(container)
     act(() => { fireEvent.click(screen.getByRole('button', { name: /Stage: Beta/ })) })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowDown' }) })
     expect(cardEl.style.boxShadow).toContain(LIFTED)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
