@@ -18,7 +18,7 @@ Choose **Export board** in the **Board actions ⋮** menu in the board header (o
     - Use it to move a board with its screenshots and documents to another instance. See [Export with files](#export-with-files).
 
 !!! note "A single-board export has no parent/child links"
-    A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or default child board. To keep them, [export the group](#export-a-group-of-boards) that holds both boards. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
+    A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or the board set in **Where new child cards go**. To keep them, [export the group](#export-a-group-of-boards) that holds both boards. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
@@ -63,7 +63,7 @@ An export with files is a `.zip` holding `board.json` (the same JSON export, wit
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Boards that work together, such as a parent board and its [child board](child-cards.md), can be exported as one file and imported again with the links between their cards.
+Boards that work together, such as a parent board and its [children's board](child-cards.md), can be exported as one file and imported again with the links between their cards.
 
 Open the group, choose **Export group** in the **Group actions ⋮** menu, check the list of boards and click **Export**. The list also shows the boards an export restriction leaves out.
 
@@ -76,7 +76,7 @@ In the API:
 - `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see which boards that is first; it also lists a board you hold a role on whose export is restricted, marked as not included (you can already see its name), and the file leaves it out entirely.
 - `POST /api/v1/groups/import/` creates a new group from that file.
 
-**What comes back:** each board as in its own JSON export, plus parent/child links, planned children (the column they are needed at and when they were released), links of archived cards, and each board's default child board.
+**What comes back:** each board as in its own JSON export, plus parent/child links, planned children (the column they are needed at and when they were released), links of archived cards, and each board's **Where new child cards go** choice.
 
 **What is left out:**
 
@@ -152,7 +152,7 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 
 **Carried since 1.3:** each card's references (URL, title, description, pin) and its file details (name, title, description, pin, source, size, checksum). The files themselves are only in an [export with files](#export-with-files); a JSON import of a file that lists them shows "File not included" in their place in comments.
 
-**Only in a [group export](#export-a-group-of-boards)** (1.3+)**:** parent/child links, planned children and the default child board, which name cards and boards on another board. A single-board file never carries them (decided; see [Technology Decisions](../adr/0020-parent-links-export-import.md#parent-links-export-import)). The record of removed links is in neither.
+**Only in a [group export](#export-a-group-of-boards)** (1.3+)**:** parent/child links, planned children and the board set in **Where new child cards go**, which name cards and boards on another board. A single-board file never carries them (decided; see [Technology Decisions](../adr/0020-parent-links-export-import.md#parent-links-export-import)). The record of removed links is in neither.
 
 #### Schema versions
 
@@ -190,10 +190,10 @@ CSV column headers are matched ignoring case, and `due_date` works as well as `D
 - Custom fields — the board's card and swimlane custom field definitions, with their number formatting, thresholds and choice colors, and every card's and swimlane's values. A value the field's type would refuse is skipped; the rest of the import goes ahead
 
 !!! note "Importing a single board does not restore parent/child links"
-    A board's own JSON file does not carry parent/child links, planned children or the default child board. To back up a parent/child setup, [export its group](#export-a-group-of-boards) instead. From a single-board file:
+    A board's own JSON file does not carry parent/child links, planned children or the board set in **Where new child cards go**. To back up a parent/child setup, [export its group](#export-a-group-of-boards) instead. From a single-board file:
 
-    - An imported **parent board** keeps the child-cards setting and the parent item names, but every parent has no children. Rollups are empty, planned children are gone and the default child board is unset.
-    - An imported **child board** comes back with no parent: its cards are plain cards.
+    - An imported **parent board** keeps the child-cards setting and the parent item names, but every parent has no children. Rollups are empty, planned children are gone and **Where new child cards go** is unset.
+    - An imported **children's board** comes back with no parent: its cards are plain cards.
 
     The original boards are untouched, because import always creates a new board.
 

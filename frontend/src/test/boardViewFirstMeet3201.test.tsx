@@ -1,8 +1,10 @@
 /** BoardView wiring for first-meet tips (#3201): role mapping, focus return, step-move retire, phone slot. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
+import userEvent from '@testing-library/user-event'
 import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import type { BoardFull, Card, Column, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -71,6 +73,10 @@ vi.mock('../utils/cardActions', async (orig) => ({ ...(await orig<object>()), mo
 const phone = { on: false }
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
 vi.mock('../api/boards', () => ({
+  startBoardPreview: vi.fn(async () => ({
+    subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+    show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+  })),
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
 }))
@@ -96,8 +102,15 @@ vi.mock('../components/Card/CardItem', () => ({
   default: ({ card }: { card: { title: string } }) => <div>{card.title}</div>,
 }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ card, onClose, onMoveCard, onForceMoveCard, onUpdated }: { card: Record<string, unknown> & { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (...a: number[]) => Promise<unknown>; onUpdated?: (c: unknown) => void }) => (
+  default: ({ card, onClose, onMoveCard, onForceMoveCard, onUpdated, childCardsPointer }: { childCardsPointer?: { isAdmin: boolean; onSetUp: () => void; onDismiss: () => void }; card: Record<string, unknown> & { title: string }; onClose: () => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (...a: number[]) => Promise<unknown>; onUpdated?: (c: unknown) => void }) => (
     <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button>
+      <button data-card-checklist-toggle>Checklist</button>
+      {childCardsPointer && (
+        <div data-testid="pointer" data-admin={String(childCardsPointer.isAdmin)}>
+          <button onClick={childCardsPointer.onSetUp}>Set up child cards</button>
+          <button onClick={childCardsPointer.onDismiss}>Dismiss child cards tip</button>
+        </div>
+      )}
       <button onClick={() => { void onMoveCard?.(500, 13, 20, 0) }}>Entry Move</button>
       <button onClick={() => { void onForceMoveCard?.(500, 13, 20, 0) }}>Forced Entry Move</button>
       <button onClick={() => onUpdated?.({ ...card, custom_field_values: [{ field_definition: 9, value: 2 }] })}>Set Track</button>
@@ -113,11 +126,18 @@ vi.mock('../components/Board/AddColumnModal', () => ({
 vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
   default: () => <div data-testid="add-swimlane-modal" />,
 }))
-// Exposes the deep-link props "Change in board settings" sets (#2931).
+// Exposes the deep-link props "Change in board settings" sets (#2931), and returns focus on close as the real
+// modal does: ModalWrapper's own focus trap, given BoardView's `restoreFocusTo` (#3492).
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: ({ initialTab, initialSetting }: { initialTab?: string; initialSetting?: string }) => (
-    <div data-testid="settings-modal" data-initial-tab={initialTab ?? ''} data-initial-setting={initialSetting ?? ''} />
-  ),
+  default: function SettingsDouble({ initialTab, initialSetting, onClose, restoreFocusTo }: { initialTab?: string; initialSetting?: string; onClose: () => void; restoreFocusTo?: () => HTMLElement | null }) {
+    const ref = React.useRef<HTMLDivElement>(null)
+    useFocusTrap(ref, true, restoreFocusTo)
+    return (
+      <div ref={ref} data-testid="settings-modal" data-initial-tab={initialTab ?? ''} data-initial-setting={initialSetting ?? ''}>
+        <button onClick={onClose}>Close settings</button>
+      </div>
+    )
+  },
 }))
 vi.mock('../components/Board/FilterBar', () => ({
   default: () => <div data-testid="filter-bar">FilterBar</div>,
@@ -494,5 +514,90 @@ describe('BoardView — compact marks note wiring (#3317)', () => {
     await act(async () => { await Promise.resolve() })
     expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
     expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')
+  })
+})
+
+// #3492: who gets the card sheet's child cards pointer, and what its two controls do.
+describe('BoardView — child cards pointer (#3492)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams('card=500')
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+  })
+
+  const open = async (boardOver: Partial<BoardFull> = {}, user: User | null = member()) => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: COLUMNS, cards: [CARD], ...boardOver }) })
+    const view = render(<BoardView currentUser={user} />)
+    await screen.findByTestId('card-detail')
+    return view
+  }
+
+  it('passes the admin flag by role and nothing to those who cannot edit cards', async () => {
+    for (const [role, admin] of [['admin', 'true'], ['site_admin', 'true'], ['member', 'false'], ['collaborator', null], ['viewer', null]] as const) {
+      const { unmount } = await open({ current_user_role: role })
+      expect(screen.queryByTestId('pointer')?.getAttribute('data-admin') ?? null, role).toBe(admin)
+      unmount()
+    }
+  })
+
+  it.each([
+    ['child cards are on', { cards_can_have_children: true }, member()],
+    ['the flag is absent', { cards_can_have_children: undefined }, member()],
+    ['there is no user', {}, null],
+    ['the role is absent', { current_user_role: undefined }, member()],
+    ['the server sends no dismissed_notices', {}, member({ dismissed_notices: undefined })],
+    ['it was dismissed before', {}, member({ dismissed_notices: ['tip_child_cards'] })],
+    // Turning the switch on is refused while any card here is a child of another board's card.
+    ['a card on this board is a child', { cards: [CARD, { ...CARD, id: 501, parent: { id: 9, hidden: true } } as unknown as Card] }, member()],
+  ])('hides it when %s', async (_why, boardOver, user) => {
+    await open(boardOver as Partial<BoardFull>, user)
+    expect(screen.queryByTestId('pointer')).toBeNull()
+  })
+
+  it('hides it while an admin previews the board as a member', async () => {
+    const user = userEvent.setup()
+    await open({ current_user_role: 'admin' }, member())
+    expect(screen.getByTestId('pointer')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Board actions' }))
+    await user.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    await user.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+    expect(screen.queryByTestId('pointer')).toBeNull()
+  })
+
+  it('opens Board settings on the switch, and Dismiss retires it once and at once', async () => {
+    await open({ current_user_role: 'admin' })
+    fireEvent.click(screen.getByRole('button', { name: 'Set up child cards' }))
+    const modal = await screen.findByTestId('settings-modal')
+    expect(modal).toHaveAttribute('data-initial-tab', 'rules')
+    expect(modal).toHaveAttribute('data-initial-setting', 'Cards on this board can have children')
+    expect(mockDismiss).not.toHaveBeenCalledWith('tip_child_cards')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss child cards tip' }))
+    expect(screen.queryByTestId('pointer')).toBeNull()
+    expect(mockDismiss.mock.calls.filter(([k]) => k === 'tip_child_cards')).toHaveLength(1)
+  })
+
+  it('closing Settings focuses the checklist heading when turning the switch on removed the pointer', async () => {
+    const user = userEvent.setup()
+    const view = await open({ current_user_role: 'admin' })
+    await user.click(screen.getByRole('button', { name: 'Set up child cards' }))
+    await screen.findByTestId('settings-modal')
+    // The save lands: the board says the switch is on, so the pointer that opened Settings is gone.
+    mockBoardContextValue = { ...mockBoardContextValue, board: { ...mockBoardContextValue.board!, cards_can_have_children: true } }
+    view.rerender(<BoardView currentUser={member()} />)
+    expect(screen.queryByTestId('pointer')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Close settings' }))
+    expect(screen.queryByTestId('settings-modal')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Checklist' })).toHaveFocus()
+  })
+
+  it('closing Settings with the switch still off returns focus to the pointer link', async () => {
+    const user = userEvent.setup()
+    await open({ current_user_role: 'admin' })
+    await user.click(screen.getByRole('button', { name: 'Set up child cards' }))
+    await user.click(await screen.findByRole('button', { name: 'Close settings' }))
+    expect(screen.getByRole('button', { name: 'Set up child cards' })).toHaveFocus()
   })
 })

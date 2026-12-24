@@ -17,9 +17,9 @@ describe('child-board hint helpers', () => {
   })
 
   it.each<[ChildBoardHint, string, string, string]>([
-    [{ count: 4 }, '4 child boards', 'View options · 4 child boards · M switches Show as', 'One row per parent card, with its child cards from 4 child boards in their columns.'],
-    [{ count: 1 }, '1 child board', 'View options · 1 child board · M switches Show as', 'One row per parent card, with its child cards from 1 child board in their columns.'],
-    [{ count: null }, 'Child boards', 'View options · Child boards · M switches Show as', 'One row per parent card, with its child cards from child boards in their columns.'],
+    [{ count: 4 }, 'Children on 4 boards', 'View options · Children on 4 boards · M switches Show as', 'One row per parent card, with its child cards from 4 boards in their columns.'],
+    [{ count: 1 }, 'Children on 1 board', 'View options · Children on 1 board · M switches Show as', 'One row per parent card, with its child cards from 1 board in their columns.'],
+    [{ count: null }, 'Children on other boards', 'View options · Children on other boards · M switches Show as', 'One row per parent card, with its child cards from other boards in their columns.'],
   ])('words %j', (hint, phrase, tooltip, definition) => {
     expect(childBoardPhrase(hint)).toBe(phrase)
     expect(viewTriggerTooltip(hint)).toBe(tooltip)
@@ -28,7 +28,7 @@ describe('child-board hint helpers', () => {
 
   it('keeps the plain View name and tooltip with no hint', () => {
     expect(viewTriggerTooltip(null)).toBe('View')
-    expect(childrenDefinition(null)).toBe('One row per parent card, with its child cards from child boards in their columns.')
+    expect(childrenDefinition(null)).toBe('One row per parent card, with its child cards from other boards in their columns.')
   })
 
   it('quotes a lane action only when there is a count', () => {
@@ -97,7 +97,7 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
     expect(cards).toHaveAttribute('aria-pressed', 'true')
     expect(within(cards).getByTestId('active-mark')).toBeInTheDocument()
     const defs = within(group).getByTestId('show-as-definitions')
-    expect(defs.textContent).toBe("CardsThis board's own cards.ChildrenOne row per parent card, with its child cards from 4 child boards in their columns.MatrixLanes against a dimension, as a grid.")
+    expect(defs.textContent).toBe("CardsThis board's own cards.ChildrenOne row per parent card, with its child cards from 4 boards in their columns.MatrixLanes against a dimension, as a grid.")
     expect(within(group).getByText('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')).toBeInTheDocument()
     fireEvent.click(within(group).getByRole('button', { name: 'Matrix' }))
     expect(onChange).toHaveBeenCalledWith('matrix')
@@ -126,17 +126,17 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
   })
 
   it.each([
-    [{ count: 4 }, false, '· 4 child boards', '4 child boards'],
-    [{ count: 1 }, false, '· 1 child board', '1 child board'],
-    [{ count: null }, false, '· Child boards', 'Child boards'],
-    [{ count: 4 }, true, '· 4 child boards', '4 child boards'],
-    [{ count: 1 }, true, '· 1 child board', '1 child board'],
-    [{ count: null }, true, '· Child boards', 'Child boards'],
+    [{ count: 4 }, false, '· Children on 4 boards', '4 boards with children'],
+    [{ count: 1 }, false, '· Children on 1 board', '1 board with children'],
+    [{ count: null }, false, '· Children on other boards', 'Children on other boards'],
+    [{ count: 4 }, true, '· Children on 4 boards', '4 boards with children'],
+    [{ count: 1 }, true, '· Children on 1 board', '1 board with children'],
+    [{ count: null }, true, '· Children on other boards', 'Children on other boards'],
   ])('hint %j, badge %s: full text or badge, named in every form', (hint, badge, full, count) => {
     const { trigger } = renderMenu({ childBoards: hint, childBoardsBadge: badge })
     expect(trigger).not.toHaveAttribute('aria-label')
     // jsdom applies no CSS, so the hidden form still counts: the name is "View", the full text, then the badge words.
-    // The exact per-width names ("View · 4 child boards", "View 4 child boards") are pinned in the e2e (#3123 spec).
+    // The exact per-width names ("View · Children on 4 boards", "View 4 boards with children") are pinned in the e2e (#3123 spec).
     expect(trigger).toHaveAccessibleName(`View ${full} ${count}`)
     const text = screen.getByTestId('view-child-boards-hint')
     const pill = screen.getByTestId('view-child-boards-badge')
@@ -160,7 +160,7 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
     const { trigger } = renderMenu({ childBoards: { count: 4 } })
     fireEvent.focus(trigger)
     fireEvent.mouseEnter(trigger)
-    expect(await screen.findByText('View options · 4 child boards · M switches Show as')).toBeInTheDocument()
+    expect(await screen.findByText('View options · Children on 4 boards · M switches Show as')).toBeInTheDocument()
   })
 
   it('has no hint on a board with no child boards', () => {

@@ -6280,7 +6280,7 @@ DEFAULT_CHILD_BOARD_NOT_ALLOWED_MSG = (
     "Unknown board, or not a board you administer that can take child cards."
 )
 DEFAULT_CHILD_BOARD_FLAG_OFF_MSG = (
-    "Turn on \"Cards on this board can have children\" before choosing a default child board."
+    "Turn on \"Cards on this board can have children\" before choosing where new child cards go."
 )
 
 

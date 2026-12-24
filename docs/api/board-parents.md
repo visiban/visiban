@@ -1,4 +1,4 @@
-# Parent boards and children mode
+# Parent boards and children view
 
 Read parent boards, flows, attention counts and the children view, and check the settings that link boards together.
 
@@ -120,21 +120,23 @@ Live stale and blocked card counts for several boards in one call, for Home's bo
 | `401 Unauthorized` | `{"detail": "..."}` with a `WWW-Authenticate` header | Not authenticated |
 | `429 Too Many Requests` | `{"detail": "..."}` with a `Retry-After` header | Throttle scope `board_attention_counts`: 20 requests per minute per user in production |
 
-## Children mode (since 1.3)
+<a id="children-mode-since-13"></a>
+
+## Children view (since 1.3)
 
 ### `GET /api/v1/boards/{id}/children-view/`
 
 Since 1.3 (#2370); follows the 1.0+ compatibility rules from 1.3 GA (it may
 change before GA). All work in progress on a board whose cards can have
 children, by lane and parent, computed for you. It backs the Board tab's
-Children mode.
+Children view.
 
 Any role on the board; `404` without access. A board whose
 cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](board-members.md#public-share-endpoint), which carry none of
 this.
 
-*(1.3+)* Children mode refreshes over the socket for most edits. Re-read this endpoint on either of these events:
+*(1.3+)* Children view refreshes over the socket for most edits. Re-read this endpoint on either of these events:
 
 - `card.children_changed`: a child's title or assignee change.
 - `card.children_bulk_changed` `{ "parent_ids": [] }`: a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered), sent to this board.

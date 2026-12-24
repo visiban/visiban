@@ -21,7 +21,7 @@ On the band, by role:
 - For board admins the first control is the reorder handle (**Reorder *Lane***), always shown *(1.3+)*.
 - **Focus**, **Copy link** and the **⋮** menu (**Actions for swimlane**) sit next to the name for every role, appearing on hover or keyboard focus (always on touch). **Focus** shows only that swimlane.
 - The menu holds **Focus lane** and **Copy link** for every role, then, for admins, **Edit swimlane…** and **Change field order…**.
-- When you can edit the board, on the Cards view (not Matrix, Children mode or a phone), the menu also holds **Add swimlane above…** and **Add swimlane below…** *(1.3+)*.
+- When you can edit the board, in Cards view (not Matrix view, Children view or a phone), the menu also holds **Add swimlane above…** and **Add swimlane below…** *(1.3+)*.
 - On a phone, admins get **Edit** and **Field order** buttons in the swimlane's action row.
 
 > **Changed in 1.3** — the band does not show the swimlane's card count.
@@ -86,7 +86,7 @@ On a board with many lanes, **Go to lane** at the top of the toolbar's [**Lanes*
 
 Type to narrow the list by lane name, use **↑** and **↓** to move, and press **Enter** or click a lane. Its band moves to the top of the board (a collapsed lane stays collapsed), focus lands on the lane's collapse button, and screen readers hear the lane, its position and its counts, for example "Lane Backend, 4 of 52, collapsed, 3 overdue". **Esc** closes the list and returns focus to the button.
 
-Press **J** and **K** to go to the next and previous lane without the list; see [Keyboard shortcuts](keyboard-shortcuts.md#board-actions). The button is not shown on a board with one lane, in Children mode or in Matrix.
+Press **J** and **K** to go to the next and previous lane without the list; see [Keyboard shortcuts](keyboard-shortcuts.md#board-actions). The button is not shown on a board with one lane, in Children view or in Matrix view.
 
 ### Swimlane focus mode
 

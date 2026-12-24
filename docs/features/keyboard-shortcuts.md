@@ -87,7 +87,7 @@ In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd>
 | <kbd>H</kbd> | Open **Full history** (the full movement table; also in the Activity drawer footer and the **⋮** menu) |
 | <kbd>A</kbd> | Switch to **Analytics** view |
 | <kbd>L</kbd> | Switch to the [Issue Board Lens](issue-board-lens.md) view (only when a lens is configured on the board) |
-| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, skipping any mode the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
+| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, skipping any view the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
@@ -122,7 +122,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
     - It is the same jump as **Go to lane** in the toolbar's **Lanes** menu ([Go to a lane](swimlanes.md#go-to-a-lane)), which shows `J` `K` beside it.
     - The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale".
     - They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, and leave a collapsed lane collapsed.
-    - They do nothing in Children mode, in Matrix or on a board with one lane.
+    - They do nothing in Children view, in Matrix view or on a board with one lane.
     - Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
@@ -165,7 +165,7 @@ Every control that gives way keeps its button, its accessible name and its toolt
     - With cards selected, it moves the selection, like <kbd>Shift+F10</kbd>.
     - If your role can't move the card, the menu opens on **Move to…** with the reason.
     - After you move one card from its menu, focus follows it to its new column (after moving a selection, focus stays where it was).
-- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children mode or in the Matrix (which has its own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
+- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children view or in Matrix view (which has its own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
 
 ## Card sheet
 
@@ -242,7 +242,7 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 
 ## Card Children tab
 
-The in-app overlay lists this section, **Children mode** and **Matrix** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [dimension field](dimension-fields.md). Its note on the arrow keys names only the modes the board offers.
+The in-app overlay lists this section, **Children view** and **Matrix view** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [dimension field](dimension-fields.md). Its note on the arrow keys names only the views the board offers.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -254,7 +254,9 @@ The in-app overlay lists this section, **Children mode** and **Matrix** only on 
 | <kbd>O</kbd> | Inside a preview, open that board |
 | <kbd>Esc</kbd> | Inside a preview, close it and return focus to the row that opened it |
 
-## Children mode
+<a id="children-mode"></a>
+
+## Children view
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -265,11 +267,13 @@ The in-app overlay lists this section, **Children mode** and **Matrix** only on 
 | <kbd>Shift+Enter</kbd> | On a parent row, open the parent card |
 | <kbd>Esc</kbd> | Leave the grid, back to the lane's collapse button |
 
-<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Children mode, which has no collapse state or filter bar.
+<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Children view, which has no collapse state or filter bar.
 
 The in-app shortcuts overlay lists <kbd>⌘,</kbd> only for board admins and <kbd>⌘⇧E</kbd> only if your role may export the board.
 
-## Matrix
+<a id="matrix"></a>
+
+## Matrix view
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -330,7 +334,7 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 5. A confirmation, search or an edited off-track threshold field inside Board settings.
 6. A dialog, including its open menus.
 7. Inside an open card: the title, the due date, a dimension's target date or a custom field being edited (<kbd>Esc</kbd> puts the saved value back and the card stays open), a description being edited (a changed draft asks first), an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
-8. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
+8. A board preview in the Children tab that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
 9. The card, card summary or Analytics drill-down.
 10. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
 11. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, notifications, account menu).
@@ -341,7 +345,7 @@ The only single-letter card action is <kbd>V</kbd> (Move to…, on a focused car
 16. The navigation drawer, connection status, and the bulk-delete confirmation.
 17. The activity drawer, then the History detail panel.
 18. A "Moved here" note (shown on two visits, then gone) on Board actions or View (it is dismissed and nothing else happens).
-19. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
+19. A Summary, History or Analytics view (back to the board), then the Children view grid, then swimlane focus, then selected cards.
 20. Nothing open: go back.
 
 ## Chords and your browser
@@ -374,7 +378,7 @@ A **known limit** is a chord that a browser or OS may act on before Visiban sees
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Same result as the row above | Use the **Previous card** and **Next card** buttons in the sheet header |
 | <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd>, <kbd>Alt+Shift+↑</kbd> / <kbd>Alt+Shift+↓</kbd> (lane reorder handle) | **Not listed** by Chrome, Edge, Safari, GNOME or KDE | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys |
 | <kbd>⌥L</kbd> / <kbd>Alt+L</kbd> (add link), <kbd>⌥U</kbd> / <kbd>Alt+U</kbd> (upload), <kbd>⌥P</kbd> / <kbd>Alt+P</kbd> (pin), in the card sheet | No page conflict listed | Use **Add link**, **Upload** or **Pin** under **Links and files** |
-| <kbd>Ctrl+Home</kbd> / <kbd>Ctrl+End</kbd> (Children mode and Matrix grids); <kbd>⌘Home</kbd> / <kbd>⌘End</kbd> also works in the Matrix only | No page conflict listed | Use the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> |
+| <kbd>Ctrl+Home</kbd> / <kbd>Ctrl+End</kbd> (Children view and Matrix view grids); <kbd>⌘Home</kbd> / <kbd>⌘End</kbd> also works in Matrix view only | No page conflict listed | Use the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> |
 | <kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> (undo a move while its toast shows; undo in the text editors) | Undo, the same purpose | Use **Undo** in the toast. The editors have no undo button |
 | <kbd>⌘⇧Z</kbd> / <kbd>Ctrl+Shift+Z</kbd>, <kbd>⌘Y</kbd> / <kbd>Ctrl+Y</kbd> (redo in the text editors) | Some **bound** (Firefox, Chrome, Edge) | Use the other redo chord |
 | <kbd>⌘B</kbd> / <kbd>Ctrl+B</kbd> (bold), <kbd>⌘I</kbd> / <kbd>Ctrl+I</kbd> (italic) | Bold and italic, the same purpose | Use **B** or **I** in the description toolbar; in a comment, type Markdown |

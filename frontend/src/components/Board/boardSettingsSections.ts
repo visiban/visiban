@@ -105,7 +105,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "rules", label: "Parent card name", keywords: "parent name initiative opportunity release terminology what do you call", target: "What do you call a parent card on this board?" },
   { section: "rules", label: "Parent card name: singular", keywords: "parent name singular initiative opportunity release", target: "Singular" },
   { section: "rules", label: "Parent card name: plural", keywords: "parent name plural initiatives opportunities releases", target: "Plural" },
-  { section: "rules", label: "Default child board", keywords: "add child where new child cards go preference", target: "Default child board" },
+  { section: "rules", label: "Where new child cards go", keywords: "add child default child board preference", target: "Where new child cards go" },
   { section: "rules", label: "Health status", keywords: "health review off track", target: "Health status" },
   { section: "rules", label: "Calculate health status automatically", keywords: "health automatic nightly rating", target: "Calculate health status automatically" },
   { section: "rules", label: "Off track at", keywords: "health flagged cards threshold", target: "Off track at" },

@@ -230,7 +230,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
               placeholder="Search cards…"
               className="min-h-11 sm:min-h-0 w-full bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
             />
-            <p id={helperId} className="text-xs text-fg-muted">Cards on {boardName}, this card&apos;s child board. Search by title or card number.</p>
+            <p id={helperId} className="text-xs text-fg-muted">Cards on {boardName}, where this card&apos;s child cards live. Search by title or card number.</p>
           </div>
 
           <p role="status" aria-live="polite" aria-atomic="true" className={status ? "text-xs text-fg-muted" : "sr-only"} data-testid="child-picker-status">

@@ -72,7 +72,7 @@ describe("ChildCardsSettings default child board select (#2719)", () => {
     render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
     const cap = await screen.findByTestId("default-child-board-unavailable-cap");
     expect(cap).toHaveTextContent("Showing 1 of 140 boards that can't take children yet, by name.");
-    const select = screen.getByRole("combobox", { name: /Default child board/ });
+    const select = screen.getByRole("combobox", { name: /Where new child cards go/ });
     expect(select.getAttribute("aria-describedby")?.split(" ")).toContain(cap.id);
   });
 
@@ -80,14 +80,14 @@ describe("ChildCardsSettings default child board select (#2719)", () => {
     vi.mocked(getDefaultChildBoardOptions).mockReset().mockResolvedValue({ ...OPTIONS, unavailable_total: 1 });
     render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
     await waitFor(() => expect(getDefaultChildBoardOptions).toHaveBeenCalled());
-    await screen.findByRole("combobox", { name: /Default child board/ });
+    await screen.findByRole("combobox", { name: /Where new child cards go/ });
     expect(screen.queryByTestId("default-child-board-unavailable-cap")).toBeNull();
   });
 
   it("offers the boards the admin could pick once they qualify as disabled options, after the selectable ones", async () => {
     const user = userEvent.setup();
     render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
-    const select = screen.getByRole("combobox", { name: /Default child board/ });
+    const select = screen.getByRole("combobox", { name: /Where new child cards go/ });
     await waitFor(() => expect(select.getAttribute("aria-describedby")?.split(" ")).toHaveLength(2));
     // No list beside the select any more: the reasons are in it and in its description.
     expect(screen.queryByTestId("unavailable-child-boards")).toBeNull();
@@ -102,7 +102,7 @@ describe("ChildCardsSettings default child board select (#2719)", () => {
   it("keeps a current default that no longer qualifies selectable, by name, as the current default", async () => {
     const user = userEvent.setup();
     render(<ChildCardsSettings board={{ ...base, default_child_board: 9, cards_can_have_children: true }} onUpdate={vi.fn()} />);
-    const select = screen.getByRole("combobox", { name: /Default child board/ });
+    const select = screen.getByRole("combobox", { name: /Where new child cards go/ });
     await waitFor(() => expect(select).toHaveTextContent("Child Board test"));
     await user.click(select);
     const current = screen.getByRole("option", { name: "Child Board test" });
@@ -117,7 +117,7 @@ describe("ChildCardsSettings default child board select (#2719)", () => {
     const user = userEvent.setup();
     render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
     await waitFor(() => expect(getDefaultChildBoardOptions).toHaveBeenCalled());
-    const select = screen.getByRole("combobox", { name: /Default child board/ });
+    const select = screen.getByRole("combobox", { name: /Where new child cards go/ });
     await user.click(select);
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["None (ask each time)"]);
     expect(select.getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);

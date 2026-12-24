@@ -849,7 +849,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         summary="Export the group's boards as one file",
         description=(
             "Since 1.3. Every board directly in the group that the caller may export (each board's own export "
-            "restriction applies), with the parent/child card links and default child boards between them. "
+            "restriction applies), with the parent/child card links and 'where new child cards go' settings between them. "
             "Boards in subgroups are not included. Any group member may call it. With estimate=true, returns "
             "which boards an export would include instead of the file; that is not counted against the export limit and not logged."
         ),

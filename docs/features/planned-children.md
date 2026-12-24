@@ -10,7 +10,7 @@ A planned child holds a place for work the parent needs at a later stage.
 
 <a id="planned-child"></a>
 
-A child can be work you already know the parent will need at a **later stage**, for example a workshop needed once the parent reaches Proposal. Such a child is a real card in the child board's first column (To do), but it is **planned**: it waits quietly until it is needed.
+A child can be work you already know the parent will need at a **later stage**, for example a workshop needed once the parent reaches Proposal. Such a child is a real card in the first column of the child's board (To do), but it is **planned**: it waits quietly until it is needed.
 
 - **Needed.** [Add child](child-cards.md#default-child-board-and-add-child) accepts an optional **Needed** value: **Now** (the default) or a column on the parent's board after the one the parent is in. Through the API this is `needed_at_column` on `POST .../children/`.
     - Add child also takes an optional **Due date**; while Needed is a later column it reads "Inactive while planned", because the date counts only once the work is pulled or the parent reaches that column.

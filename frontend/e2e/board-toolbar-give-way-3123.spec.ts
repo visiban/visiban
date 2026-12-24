@@ -16,9 +16,9 @@ const CARDS = Array.from({ length: 129 }, (_, k) => ({
   ...CARD, id: 1000 + k, uid: `g${String(k).padStart(10, '0')}`, title: `Give-way card ${k + 1}`, swimlane: LANES[k % 3].id, position: k, due_date: null,
 }))
 
-// #3125: a board whose cards have children, with one lane drawing from 4 child boards, so the View button carries
-// the full hint "View · 4 child boards" (the widest View the design draws at 1280 and 1440).
-// `perLane` is each lane's child-board count: one lane with boards gives an exact count (4, or 1), two or more give "Child boards" (#3252).
+// #3125: a board whose cards have children, with one lane drawing from 4 other boards, so the View button carries
+// the full hint "View · Children on 4 boards" (the widest View the design draws at 1280 and 1440).
+// `perLane` is each lane's child-board count: one lane with boards gives an exact count (4, or 1), two or more give "Children on other boards" (#3252).
 const childLanes = (perLane: number[]) => LANES.map((l, i) => ({
   id: l.id, name: l.name, position: i, parents: perLane[i] ? 3 : 0, child_boards: perLane[i] ?? 0, total: perLane[i] ? 12 : 0, in_progress: perLane[i] ? 12 : 0,
   done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null,
@@ -69,7 +69,7 @@ function rowControls(page: Page, withTabs: boolean) {
       controls.locator('[data-filters-trigger]'),
       // By test id: with a personal sort its name is the sort label (#3124).
       controls.getByTestId('lanes-menu-trigger'),
-      // The trigger, by its test id: with a child-board hint its name is its visible content, "View · 4 child boards" (#3125).
+      // The trigger, by its test id: with a child-board hint its name is its visible content, "View · Children on 4 boards" (#3125).
       controls.getByTestId('view-menu-trigger'),
       controls.getByTestId('board-count'),
     ],
@@ -127,7 +127,7 @@ test.describe('board toolbar give-way (#3123)', () => {
       test(`one row at ${width}px with a long count and long lane labels${childBoards ? ', and the child-board hint' : ''}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 })
         await openBoard(page, { childBoards })
-        if (childBoards) await expect(page.getByTestId('view-child-boards-hint')).toHaveText('· 4 child boards')
+        if (childBoards) await expect(page.getByTestId('view-child-boards-hint')).toHaveText('· Children on 4 boards')
         await expectOneRow(page)
       })
     }
@@ -262,13 +262,13 @@ test.describe('moved actions on a phone (#3122, #3123)', () => {
 })
 
 // #3252: the View button's name contains its visible label (WCAG 2.5.3, axe label-content-name-mismatch),
-// in the full form "View · 4 child boards" (1440) and the badge form (1024 and phones).
+// in the full form "View · Children on 4 boards" (1440) and the badge form (1024 and phones).
 test.describe('View button name matches its visible label (#3252)', () => {
-  // [perLane, full form at 1440, badge form at 1024 and 390]: 4 and 1 are exact counts, two lanes with boards read "Child boards".
+  // [perLane, full form at 1440, badge form at 1024 and 390]: 4 and 1 are exact counts, two lanes with boards read "Children on other boards".
   const CASES = [
-    [[4], 'View · 4 child boards', 'View 4 child boards'],
-    [[1], 'View · 1 child board', 'View 1 child board'],
-    [[2, 3], 'View · Child boards', 'View Child boards'],
+    [[4], 'View · Children on 4 boards', 'View 4 boards with children'],
+    [[1], 'View · Children on 1 board', 'View 1 board with children'],
+    [[2, 3], 'View · Children on other boards', 'View Children on other boards'],
   ] as const
   for (const [perLane, full, badge] of CASES) {
     for (const [width, name] of [[1440, full], [1024, badge], [390, badge]] as const) {

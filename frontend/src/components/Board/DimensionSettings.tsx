@@ -55,7 +55,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
           checked={checked}
           ariaDisabled={locked}
           descriptionId={helpId}
-          description="Tracks where each card stands: every choice counts as open, done or not applicable. The first dimension also adds the Matrix layout and a Dimensions section on cards."
+          description="Tracks where each card stands: every choice counts as open, done or not applicable. The first dimension also adds Matrix view and a Dimensions section on cards."
           aria-describedby={locked ? `${helpId} ${reasonId}` : helpId}
           onChange={(next) => {
             if (!next && saved) setConfirming(true);

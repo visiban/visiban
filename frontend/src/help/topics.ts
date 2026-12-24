@@ -397,7 +397,7 @@ export const HELP_TOPICS = {
     path: "features/child-cards/",
     anchor: "child-cards",
     subject: "child cards",
-    summary: "How child cards and the default child board work.",
+    summary: "How child cards work and where new ones go.",
   },
   "planned-children": {
     path: "features/child-cards/",

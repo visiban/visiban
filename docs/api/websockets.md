@@ -472,8 +472,8 @@ the event (or a definitions re-read) brings the definition up to it.
 - **`card.children_changed`, child state:** A child was moved to another column, archived or restored, blocked or unblocked, or gained or lost an open `blocks` relation (including by its blocker being archived, restored or deleted).
 - **`card.children_changed`, Needed:** A child's Needed being changed by hand (`POST .../cards/{id}/needed/`) sends it too.
 - **`card.children_changed`, admin edits:** A Django-admin card edit that changes a child's column or archived state sends it too.
-- **`card.children_changed`, title or assignee:** A change to a live child's title or assignee (REST, MCP or the Django admin) sends it too, because Children mode and the parent's Children tab show both.
-- **`card.children_changed`, lane or position:** A move of a child to another swimlane, or to another position in its column, sends it too (Children mode shows each child's lane and lists children in position order).
+- **`card.children_changed`, title or assignee:** A change to a live child's title or assignee (REST, MCP or the Django admin) sends it too, because Children view and the parent's Children tab show both.
+- **`card.children_changed`, lane or position:** A move of a child to another swimlane, or to another position in its column, sends it too (Children view shows each child's lane and lists children in position order).
 - **`card.children_changed`, deleted user:** Deleting a user sends it for each live child that user was the assignee of, with the same 100-parent `reload` bound as `card.children_bulk_changed`.
 - **`card.children_changed`, many parents:** The same bound applies when a card that blocks children of more than 100 parents on one board is archived, restored or deleted.
 - **`card.children_changed`, scope:** It is not sent for any other card field. It is sent on the **parent's** board only, one per parent.
@@ -505,13 +505,13 @@ A child board here is a board whose cards are linked as children of cards on thi
 - **`card.children_bulk_changed`, scope:** Sent on the **parent's** board only, **one** frame per parent board however many parents or children the column holds, and only when a live linked child is in an affected column.
 - **`card.children_bulk_changed`, no parent ids:** An unchanged `is_done`, a reorder that keeps the first column, or a column with no linked children sends no frame that lists parent ids (an `is_done` change in such a column still sends the empty-list frame described next).
 
-**`card.children_bulk_changed`: Children mode**
+**`card.children_bulk_changed`: Children view**
 
-- **`card.children_bulk_changed`, board and columns:** It is also sent, as `{ "parent_ids": [] }`, when a change to the child board alters what this board's Children mode shows about it but no parent's rollup: the child board's name or WIP enforcement (`enforce_wip_limits`, `enforce_wip_hard`) changed, or one of its columns was added, deleted or reordered, or had its name, color, WIP limit or `is_done` changed.
+- **`card.children_bulk_changed`, board and columns:** It is also sent, as `{ "parent_ids": [] }`, when a change to the child board alters what this board's Children view shows about it but no parent's rollup: the child board's name or WIP enforcement (`enforce_wip_limits`, `enforce_wip_hard`) changed, or one of its columns was added, deleted or reordered, or had its name, color, WIP limit or `is_done` changed.
 - **`card.children_bulk_changed`, rules line:** The same frame covers everything a column's rules line in the Children Move dialog shows: the child board's `staleness_threshold_days`, a column's `staleness_threshold_days` or `never_stale`, an entry-requirements save that changes them, and the rename or delete of a custom field, or the delete of a field set, a requirement names.
 - **`card.children_bulk_changed`, rules line delivery:** That frame goes to every parent board with a live parent linked to a live child on the child board, once per write, and is folded into the `parent_ids` frame above when the same write sends one.
 - **`card.children_bulk_changed`, card counts:** Column card counts that change because any card was created, moved to another column, archived, restored or deleted on the child board (including cards deleted with their swimlane or column, and the same writes in the Django admin) send `{ "parent_ids": [], "recheck_after_s": 10 }`.
-- **`card.children_bulk_changed`, throttle:** That counts frame is **throttled**: at most one such frame per child board per 10 seconds, on the first write of the window (one ping per write would re-run the Children mode read on every parent board for every card write).
+- **`card.children_bulk_changed`, throttle:** That counts frame is **throttled**: at most one such frame per child board per 10 seconds, on the first write of the window (one ping per write would re-run the Children view read on every parent board for every card write).
 - **`card.children_bulk_changed`, `recheck_after_s`:** Writes later in the window send nothing; `recheck_after_s` tells the client to re-read once more when the window ends.
 - **`card.children_bulk_changed`, connecting:** A client that connects or reconnects while a window is open receives nothing for it, so it should also re-read once, 10 seconds later. Counts are then at most one window plus the client's re-read delay late (the web app: about 15 seconds).
 - **`card.children_bulk_changed`, compatibility:** Additive: `card.children_changed` keeps its `{parent_id}` shape, and a client that does not handle this event only misses the live refresh until its next read.
@@ -519,8 +519,8 @@ A child board here is a board whose cards are linked as children of cards on thi
 **`card.children_bulk_changed`: what to re-read**
 
 - **`card.children_bulk_changed`, ids:** Refetch each listed parent you show, as for `card.children_changed`.
-- **`card.children_bulk_changed`, empty list:** An empty list with no `reload` names no parent to refetch: re-read Children mode if it is open, and the Children tab of an open parent card, which shows the child board's column names.
-- **`card.children_bulk_changed`, counts frame:** With `recheck_after_s` (additive), re-read Children mode again that many seconds later. The counts frame does not need a Children tab re-read, as the tab shows no column counts. A client that ignores the field re-reads once and can show counts up to one window old.
+- **`card.children_bulk_changed`, empty list:** An empty list with no `reload` names no parent to refetch: re-read Children view if it is open, and the Children tab of an open parent card, which shows the child board's column names.
+- **`card.children_bulk_changed`, counts frame:** With `recheck_after_s` (additive), re-read Children view again that many seconds later. The counts frame does not need a Children tab re-read, as the tab shows no column counts. A client that ignores the field re-reads once and can show counts up to one window old.
 - **`card.children_bulk_changed`, `reload`:** Above 100 parents on one board it sends `{ "parent_ids": [], "reload": true }` instead: re-read the board. `reload` is present only then. The same bound applies to a bulk title or assignee change (`clear_viewer_assignees`) touching more than 100 parents on one board.
 - **`card.children_bulk_changed`, privacy:** It never carries a count, state, title, column or board from the child board.
 

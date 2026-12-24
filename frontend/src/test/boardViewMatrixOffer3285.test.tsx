@@ -421,12 +421,12 @@ describe('BoardView tells the shortcuts overlay what the board offers (#3288)', 
   })
   afterEach(() => { realOverlay.on = false })
 
-  it('lists Matrix and not Children mode on a board with a dimension field and no children', async () => {
+  it('lists Matrix view and not Children view on a board with a dimension field and no children', async () => {
     setBoard({ custom_field_definitions: [DIM], cards_can_have_children: false })
     render(<BoardView currentUser={fakeUser} />)
     // The shell's one `?` handler asks BoardView to open the overlay with this event.
     act(() => { window.dispatchEvent(new CustomEvent('visiban:show-board-shortcuts', { cancelable: true })) })
-    expect(await screen.findByRole('heading', { name: 'Matrix' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Children mode' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Matrix view' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Children view' })).toBeNull()
   })
 })

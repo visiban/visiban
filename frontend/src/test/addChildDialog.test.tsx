@@ -33,7 +33,7 @@ function setup(options: ChildBoardOptions, props: Partial<React.ComponentProps<t
 }
 
 async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(await screen.findByRole('combobox', { name: /Child board/ }))
+  await user.click(await screen.findByRole('combobox', { name: /Board for the child card/ }))
   await user.click(await screen.findByRole('option', { name }))
 }
 
@@ -77,7 +77,7 @@ describe('AddChildDialog (#2208)', () => {
     const { user, onAdded } = setup(BASE)
     const dialog = await screen.findByRole('dialog', { name: 'Add child' })
     expect(dialog).toHaveTextContent('Where should this child go?')
-    expect(dialog).toHaveTextContent('Pipeline has no default child board yet.')
+    expect(dialog).toHaveTextContent('Pipeline hasn\'t chosen where new child cards go.')
     expect(dialog).toHaveTextContent('A board admin can set one so this step is skipped.')
     expect(screen.getByText('Choose a board')).toBeInTheDocument()
     const primary = screen.getByRole('button', { name: 'Add child' })
@@ -102,7 +102,7 @@ describe('AddChildDialog (#2208)', () => {
   it('preselects the default board, so the button already reads "Add to Delivery"', async () => {
     setup({ ...BASE, default: { id: 7, name: 'Delivery' }, can_set_default: true })
     expect(await screen.findByRole('button', { name: 'Add to Delivery' })).toBeDisabled() // title still empty
-    expect(screen.queryByText(/has no default child board yet/)).toBeNull()
+    expect(screen.queryByText(/hasn't chosen where new child cards go/)).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
@@ -145,7 +145,7 @@ describe('AddChildDialog (#2208)', () => {
   it('a fixed board replaces the select', async () => {
     setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: true } })
     expect(await screen.findByText(/New children go there too/)).toHaveTextContent('Ops')
-    expect(screen.queryByText('Child board')).toBeNull()
+    expect(screen.queryByText('Board for the child card')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add to Ops' })).toBeDisabled()
   })
 
@@ -250,7 +250,7 @@ describe('AddChildDialog (#2208)', () => {
     setup({ ...BASE, default: { id: 7, name: 'Delivery' }, disabled_reason: 'parent_archived' })
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This card is archived. Restore it before adding children.'))
     expect(screen.queryByLabelText('Title')).toBeNull()
-    expect(screen.queryByLabelText('Child board')).toBeNull()
+    expect(screen.queryByLabelText('Board for the child card')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add to Delivery' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Add to Delivery' })).toHaveAccessibleDescription('This card is archived. Restore it before adding children.')
     expect(addChild).not.toHaveBeenCalled()
@@ -259,13 +259,13 @@ describe('AddChildDialog (#2208)', () => {
   it('says "Showing N of M" when the server capped the boards, and preselects the default it kept (#2449)', async () => {
     setup({ ...BASE, default: { id: 8, name: 'Ops' }, boards_total: 240 })
     expect(await screen.findByTestId('child-board-options-cap')).toHaveTextContent('Showing 2 of 240 boards, by name.')
-    expect(screen.getByLabelText('Child board')).toHaveAccessibleDescription(/Showing 2 of 240 boards, by name\./)
+    expect(screen.getByLabelText('Board for the child card')).toHaveAccessibleDescription(/Showing 2 of 240 boards, by name\./)
     expect(screen.getByRole('button', { name: 'Add to Ops' })).toBeInTheDocument()
   })
 
   it('shows no cap line for a complete list or an older server (#2449)', async () => {
     setup({ ...BASE, boards_total: 2 })
-    await screen.findByLabelText('Child board')
+    await screen.findByLabelText('Board for the child card')
     expect(screen.queryByTestId('child-board-options-cap')).toBeNull()
   })
 
@@ -419,7 +419,7 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
 
   it('lists each board that cannot take a child as a disabled option after the selectable ones, with what to fix', async () => {
     const { user } = setup({ ...BASE, unavailable: UNAVAILABLE })
-    const select = await screen.findByRole('combobox', { name: /Child board/ })
+    const select = await screen.findByRole('combobox', { name: /Board for the child card/ })
     // Owner decision 2026-11-27: the boards sit inside the chooser, not in a list under it.
     expect(screen.queryByTestId('unavailable-child-boards')).toBeNull()
     await user.click(select)
@@ -441,7 +441,7 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
   it('describes the select with the cap line, then the unavailable boards and their reasons', async () => {
     setup({ ...BASE, boards_total: 150, unavailable: UNAVAILABLE.slice(0, 1) })
     const cap = await screen.findByTestId('child-board-options-cap')
-    const select = screen.getByRole('combobox', { name: /Child board/ })
+    const select = screen.getByRole('combobox', { name: /Board for the child card/ })
     const describedBy = select.getAttribute('aria-describedby')!.split(' ')
     expect(describedBy[0]).toBe(cap.id)
     expect(document.getElementById(describedBy[1])).toHaveTextContent("Unavailable: Archive (Its first column doesn't allow new cards).")
@@ -452,7 +452,7 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
     const cap = await screen.findByTestId('child-board-options-cap')
     const more = await screen.findByTestId('unavailable-child-boards-cap-populated')
     expect(more).toHaveTextContent("Showing 1 of 120 boards that can't take children yet, by name.")
-    const describedBy = screen.getByRole('combobox', { name: /Child board/ }).getAttribute('aria-describedby')!.split(' ')
+    const describedBy = screen.getByRole('combobox', { name: /Board for the child card/ }).getAttribute('aria-describedby')!.split(' ')
     expect(describedBy.slice(0, 2)).toEqual([cap.id, more.id])
   })
 
@@ -464,19 +464,19 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
   it('shows no cap line under the empty-state list when the total matches the list (#2720)', async () => {
     setup({ ...BASE, boards: [], unavailable: UNAVAILABLE.slice(2), unavailable_total: UNAVAILABLE.slice(2).length })
     expect(await screen.findByTestId('unavailable-child-boards')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: /Child board/ })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: /Board for the child card/ })).toBeNull()
     expect(screen.queryByTestId('unavailable-child-boards-cap-empty')).toBeNull()
   })
 
   it('shows no unavailable cap line when the total matches the list (#2720)', async () => {
     setup({ ...BASE, unavailable: UNAVAILABLE.slice(0, 1), unavailable_total: 1 })
-    await screen.findByRole('combobox', { name: /Child board/ })
+    await screen.findByRole('combobox', { name: /Board for the child card/ })
     expect(screen.queryByTestId('unavailable-child-boards-cap-populated')).toBeNull()
   })
 
   it('shows no disabled option and no extra description when every board qualifies', async () => {
     const { user } = setup({ ...BASE, unavailable: [] })
-    const select = await screen.findByRole('combobox', { name: /Child board/ })
+    const select = await screen.findByRole('combobox', { name: /Board for the child card/ })
     expect(select).not.toHaveAttribute('aria-describedby')
     await user.click(select)
     expect(screen.getAllByRole('option').some((o) => o.getAttribute('aria-disabled') === 'true')).toBe(false)
@@ -486,13 +486,13 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
     setup({ ...BASE, boards: [], unavailable: UNAVAILABLE.slice(2) })
     expect(await screen.findByText(/No board can take new children from Pipeline yet\. Fix one of these first, or ask a board admin to\./)).toBeInTheDocument()
     expect(screen.getByTestId('unavailable-child-boards')).toHaveTextContent('Child Board test: add a swimlane first')
-    expect(screen.queryByRole('combobox', { name: /Child board/ })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: /Board for the child card/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Add child' })).toBeDisabled()
   })
 
   it('an older server with no unavailable key keeps the plain empty state', async () => {
     setup({ ...BASE, boards: [] })
-    expect(await screen.findByText(/A child board needs a swimlane and a first column/)).toBeInTheDocument()
+    expect(await screen.findByText(/Child cards need a board with a swimlane and a first column/)).toBeInTheDocument()
     expect(screen.queryByTestId('unavailable-child-boards')).toBeNull()
   })
 

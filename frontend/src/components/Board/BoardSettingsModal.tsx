@@ -114,6 +114,8 @@ interface Props {
   initialTab?: SettingsInitialSection;
   /** #2931: highlight this setting on open, by its `SETTINGS_INDEX` target (mount-only, like `initialTab`; pair it with the matching `initialTab`). Unknown targets are ignored. */
   initialSetting?: string;
+  /** Focus target when the control that opened the modal is gone by close (#3492). */
+  restoreFocusTo?: () => HTMLElement | null;
   /** #1923: Column settings' "Edit in Board settings › Rules" deep link (#3115) selects this column (with `initialTab="rules"`). */
   initialEntryColumnId?: number;
   /** #3200: the stale dialog's Change link focuses this column's "Stale after" field (with `initialTab="rules"`). */
@@ -293,7 +295,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -1279,7 +1281,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     selectTab(entry.section, () => { setPendingJump(entry); setJumpNotice(`Jumped to ${entry.label}`); });
   };
   // #2891: the Cards section's "Child cards settings" link lands on that setting, focus included.
-  const [focusChildCards, setFocusChildCards] = useState(false);
+  // #3492: a caller that opens the modal on the child cards switch (the card sheet's pointer) focuses it the same way.
+  const [focusChildCards, setFocusChildCards] = useState(() => initialSetting === "Cards on this board can have children");
   useEffect(() => {
     if (!focusChildCards || tab !== "rules") return;
     const section = panelRef.current?.querySelector<HTMLElement>('section[aria-labelledby="child-cards-heading"]');
@@ -1370,6 +1373,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   return (
     <ModalWrapper
       open={true}
+      restoreFocusTo={restoreFocusTo}
       onClose={guardedClose}
       title="Board settings"
       subtitle={board.name}

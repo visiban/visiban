@@ -7,7 +7,7 @@ import { assignableMembers, noAccessText } from "../../utils/swimlaneDefaultTeam
 /** Shown in Edit swimlane and checked by tests; one text on desktop and phone (#2211). */
 export const DEFAULT_TEAM_HELP =
   "Pre-assigned to new cards and new children created in this lane. Existing cards don't change. " +
-  "A person who can't open a child board used by this lane's parents is skipped when a child is " +
+  "A person who can't open a board where this lane's child cards live is skipped when a child is " +
   "created there; remove them or give them access to clear this warning.";
 
 interface Props {

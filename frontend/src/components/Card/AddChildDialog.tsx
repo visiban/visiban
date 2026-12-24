@@ -258,12 +258,12 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
             </div>
           ) : options.boards.length === 0 ? (
             <p className="text-sm text-fg-secondary">
-              No board can take new children from {boardName}. A child board needs a swimlane and a first column that allows card creation, and you need member access to it.
+              No board can take new children from {boardName}. Child cards need a board with a swimlane and a first column that allows card creation, and you need member access to it.
             </p>
           ) : (
             <div className="flex flex-col gap-1">
-              {!hasDefault && <p className="text-sm text-fg-muted">{boardName} has no default child board yet.</p>}
-              <label htmlFor={selectId} className="text-sm text-fg-secondary">Child board</label>
+              {!hasDefault && <p className="text-sm text-fg-muted">{boardName} hasn&apos;t chosen where new child cards go.</p>}
+              <label htmlFor={selectId} className="text-sm text-fg-secondary">Board for the child card</label>
               <SelectDropdown
                 id={selectId}
                 ariaDescribedBy={selectDescribedBy}

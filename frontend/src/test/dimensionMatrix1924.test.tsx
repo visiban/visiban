@@ -570,11 +570,11 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(h.onClearFilters).toHaveBeenCalled()
   })
 
-  it('shows the load error with Try again and Back to Cards', async () => {
+  it('shows the load error with Try again and Back to Cards view', async () => {
     getDimensionMatrix.mockRejectedValueOnce(new Error('down'))
     const h = renderMatrix()
     expect(await screen.findByText(/Couldn.t load the matrix/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Cards' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Cards view' }))
     expect(h.onBackToCards).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Fix login')).toBeInTheDocument()
@@ -707,7 +707,7 @@ describe('DimensionMatrixView (#1924)', () => {
 
   it('names the Filter-panel filters it ignores, and reserves the peek width on the scroller', async () => {
     renderMatrix({ ignoredFilters: ['due date', 'blocked only'] })
-    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Not applied in Matrix: due date, blocked only')
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Not applied in Matrix view: due date, blocked only')
     expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('')
     fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
     expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('384px')
@@ -724,6 +724,8 @@ describe('DimensionMatrixView (#1924)', () => {
     ['Or with only left-out filters', { ...none, search: 'x', cardJoin: 'or' }, [PARENT], 'include'],
     ['Or with a lane filter past the cap and a card filter left out', { ...none, priorities: ['high'], cardJoin: 'or' }, [PARENT, LANE_CAP], 'both'],
     ['Or with only the lane filter left out', { ...none, priorities: ['high'], cardJoin: 'or' }, [LANE_CAP], 'include'],
+    ['Or with only a quick filter left out', { ...none, priorities: ['high'], cardJoin: 'or' }, ['quick filters (Stale)'], 'include'],
+    ['Or with a card filter and a column stale filter left out', { ...none, priorities: ['high'], cardJoin: 'or' }, [PARENT, 'stale cards in Review'], 'both'],
   ])('says what a left-out filter does to the results: %s', async (_case, shared, ignoredFilters, effect) => {
     renderMatrix({ ignoredFilters, filters: shared as DimensionMatrixViewProps['filters'] })
     const note = await screen.findByTestId('matrix-ignored-filters')

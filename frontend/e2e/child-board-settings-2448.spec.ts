@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, USER } from './fixtures/board'
 import { contrastRatio, effectiveBackground, surfaceColor, textColor } from './contrast'
 
 // #2448 — child-board settings (Rules > Child cards) and the Add child chooser:
@@ -181,3 +181,40 @@ for (const theme of ['light', 'dark'] as const) for (const size of [{ name: 'des
     })
   })
 }
+
+// #3492: the checklist's pointer opens the switch and is gone once it is on, so closing Settings must not drop
+// focus to <body>. Real card sheet, real Settings.
+test('turning child cards on from a card\'s checklist returns focus to the checklist heading', async ({ page }) => {
+  await routeAuth(page)
+  await routeBoard(page, ADMIN_BOARD)
+  const me = JSON.stringify({ ...USER, has_completed_tour: true, dismissed_notices: ['moved_board_actions', 'moved_view', 'upgrade_line', 'upgrade_line_admin'] })
+  for (const path of ['me', 'user']) {
+    await page.route(`**/api/v1/auth/${path}/`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: me }))
+  }
+  await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|relations|activity|movements|blocks)\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.route(`**/api/v1/boards/${ADMIN_BOARD.id}/cards/${CARD.id}/checklist/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, text: 'Order badges', is_checked: false, position: 0, created_by: null, assignee: null, due_date: null }]) }))
+  await page.route(`**/api/v1/boards/${ADMIN_BOARD.id}/children-setting-blockers/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ child_cards: 0, parent_cards: 0, default_of: [] }) }))
+  await page.route(`**/api/v1/boards/${ADMIN_BOARD.id}/default-child-board-options/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ boards: [] }) }))
+  await page.route(`**/api/v1/boards/${ADMIN_BOARD.id}/`, (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...ADMIN_BOARD, ...route.request().postDataJSON() }) })
+  })
+  await page.goto(`/boards/${ADMIN_BOARD.id}`)
+  await page.getByText(CARD.title).first().click()
+  // Progress, which holds the checklist, starts collapsed.
+  await page.getByRole('heading', { level: 3, name: /^Progress/ }).getByRole('button').click()
+  const pointer = page.getByTestId('child-cards-pointer')
+  await pointer.getByRole('button', { name: 'Set up child cards' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  const childSwitch = dialog.getByTestId('children-switch')
+  await childSwitch.click()
+  await expect(childSwitch).toHaveAttribute('aria-checked', 'true')
+  await expect(pointer).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('[data-card-checklist-toggle]')).toBeFocused()
+})

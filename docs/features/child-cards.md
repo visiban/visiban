@@ -13,7 +13,7 @@ Give a card child cards on another board when the work needs its own workflow.
 Cards can be linked parent to child across boards, and the hierarchy is two-tier by design:
 
 - A board whose cards can have children is a **parent board**, and the child cards live on another board.
-- A board with that setting off is an ordinary board that can *hold* children. It is a child board only once it holds children, or when another board names it as its default child board.
+- A board with that setting off is an ordinary board that can *hold* children. A **child board** is simply the board where child cards live; it is not a kind of board.
 - A card is never both a parent and a child, so each card stays within two tiers.
 
 To add a child, open the parent card's **Children** tab and select **Add child** ([details](#default-child-board-and-add-child)).
@@ -25,11 +25,20 @@ A board admin chooses which one in **Board settings → Rules & limits → Child
 
 It is off by default, so every existing board stays an ordinary board and nothing changes until an admin turns it on. Boards that never use hierarchy are never asked to pick a role. Other members see the choice as a read-only line.
 
+<span class="vb-version" title="Added in 1.3">1.3+</span> While the switch is off, a card with a checklist says that part of the work can be tracked on another board. A board admin gets a **Set up child cards** link that opens the switch; other members who can edit cards are told that a board admin can turn it on. The line is not shown to viewers or commenters, or on a board whose own cards are children of another board's cards (the switch is refused there), and dismissing it hides it on every board for your account.
+
+The line still shows on two kinds of board where the switch is refused ([#3502](https://gitlab.com/visiban/visiban/-/issues/3502)):
+
+- The board's only child cards are archived.
+- Another board has this one set in **Where new child cards go**.
+
+On both, a board admin who follows the link finds the switch dimmed, with the reason under it. Other members are told that a board admin can turn it on, though an admin has to clear that reason first.
+
 
 The switch can be refused, and then it stays focusable but dimmed. Only turning it **on** can be refused. Activating it moves focus to a **"A child can't also have children"** list that says why:
 
 - Cards on this board are children of cards on another board. **Show the N cards** closes settings and filters the board to them (Parent: Any parent).
-- Another board names this one as its default child board, with a **Change on \<board\>** link when you administer that board, or "Ask an admin of that board".
+- Another board has this one set in **Where new child cards go**, with a **Change on \<board\>** link when you administer that board, or "Ask an admin of that board".
 
 Fix the cause and the line clears. If the server still refuses, the reason shows under the switch; if the check itself fails, "Couldn't check whether this can change" appears with **Retry**.
 
@@ -42,7 +51,7 @@ Fix the cause and the line clears. If the server still refuses, the reason shows
 
 Afterward, each card that still has children keeps its Children tab, rollup, **Add child** and **Link existing** until its last child is unlinked, moved away or deleted.
 
-The board can still be chosen as another board's child board, and a card on it can be linked as a child while it has no children of its own. A card is never both a parent and a child, so the hierarchy stays two tiers per card.
+The board can still be chosen in another board's **Where new child cards go**, and a card on it can be linked as a child while it has no children of its own. A card is never both a parent and a child, so the hierarchy stays two tiers per card.
 
 
 On a card that has children, the card-detail header shows a **Parent chip** (named by the board's parent name, with the child count) that opens the Children tab.
@@ -78,19 +87,21 @@ An archived card cannot be linked to a parent and its Needed cannot be changed; 
     - A toast offers **Undo**, which links the same parent again; you can also link it again from the picker. Undo is offered on both sides of the link.
     - For a parent you can't open, the toast has no Undo, because you have no access to the parent's board and so can't link to it. The same holds for a visible parent whose board you can't link to: no Undo. Use **Link a parent** where you can.
     - If Undo fails, the toast says "Couldn't link \<card\> again". Both cards record the link and the unlink in their history.
-- **Live.** When someone links, unlinks, renames or moves a parent, the parent line updates for everyone on the child board; the sibling line updates when a sibling moves column, is archived, restored, blocked, unblocked, deleted, linked or unlinked.
+- **Live.** When someone links, unlinks, renames or moves a parent, the parent line updates for everyone on the child's board; the sibling line updates when a sibling moves column, is archived, restored, blocked, unblocked, deleted, linked or unlinked.
 
 Public share links show no parent line. On a phone the picker opens as a full-screen sheet with **‹ Card** and **Close** that shrinks above the on-screen keyboard. A parent's children are shown on its [Children tab](children-tab.md#children-tab-parent-side).
 
-### Default child board and Add child
+<a id="default-child-board-and-add-child"></a>
 
-A parent board can name a **default child board**: the board where **Add child** on one of its cards creates the new child card, in that board's first column and first lane.
+### Where new child cards go, and Add child
 
-It is a preference, not a link, so setting, changing or clearing it never moves or unlinks an existing child. A parent's children always stay on one board: once a card has children, Add child uses their board, and a default change only applies to parents with no children yet. Different parents on one board may still use different child boards.
+A parent board can set **Where new child cards go**: the board where **Add child** on one of its cards creates the new child card, in that board's first column and first lane.
+
+It is a preference, not a link, so setting, changing or clearing it never moves or unlinks an existing child. A parent's children always stay on one board: once a card has children, Add child uses their board, and a default change only applies to parents with no children yet. Different parents on one board may still have their children on different boards.
 
 
 - **Who can set it:** an admin of both boards.
-    - In **Board settings → Rules & limits → Child cards**, the **Default child board** select appears while the switch is on and lists the boards you administer; any that fail the rule below appear disabled, with the reason. Choose **None (ask each time)** to clear it.
+    - In **Board settings → Rules & limits → Child cards**, the **Where new child cards go** select appears while the switch is on and lists the boards you administer; any that fail the rule below appear disabled, with the reason. Choose **None (ask each time)** to clear it.
     - The select and the Add child chooser list at most 100 boards, by name, always including the current default; above that they say, for example, "Showing 100 of 240 boards, by name."
     - Clearing needs admin on the parent board only. The same value is writable through the board PATCH API.
 - **Which boards qualify:** a board whose cards cannot have children, that has at least one swimlane, and whose first column allows card creation. A board named as another board's default cannot turn on "cards can have children" until that default is cleared.
@@ -100,7 +111,7 @@ It is a preference, not a link, so setting, changing or clearing it never moves 
     - If the current default no longer qualifies, the Rules select keeps it by name, marked "Current default". Boards whose own cards can have children are never listed.
     - When more boards than shown can't take children, a line reads "Showing N of M boards that can't take children yet, by name."
 - **Turning children off** on the parent board clears its default.
-- **Deleting the child board** clears the default; Add child then asks which board to use. Each parent that lost children records "N children removed: their board was deleted", and each child of a deleted parent board records "Parent removed: its board was deleted". The deleted board is never named in that history.
+- **Deleting the child's board** clears the choice; Add child then asks which board to use. Each parent that lost children records "N children removed: their board was deleted", and each child of a deleted parent board records "Parent removed: its board was deleted". The deleted board is never named in that history.
 - **Add child chooser:** a card on a parent board with member access or above shows an **Add child** button on its Children tab. It opens a dialog (a full-screen sheet on a phone) titled **Add child to \<board\>**.
     - The dialog has the line "Parent: \<card title\> · \<column\>".
     - Under **Title**, a line reads "A child card has its own workflow on another board. For a simple to-do, use the checklist." (see [Breaking work down: which tool?](breaking-work-down.md)).

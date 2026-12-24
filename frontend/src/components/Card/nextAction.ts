@@ -4,7 +4,7 @@
  * First match wins:
  *  1. the value the owner typed (`Card.next_action`);
  *  2. the first open checklist item, items assigned to the card's owner first, then by due date;
- *  3. the first open child card, on this board or a child board, by due date.
+ *  3. the first open child card, on this board or on another board, by due date.
  *
  * Computed here, in the opened card only, never on board load: the board payload
  * carries no checklist rows or children, and fetching them per card would multiply
@@ -21,7 +21,7 @@ import { LINKED_CARD_HIDDEN } from "./cardParent";
 export const NEXT_ACTION_LABEL = "Next action";
 
 export const NEXT_ACTION_RULE =
-  "First match wins: a next action the owner typed · the first open checklist item (assigned to the owner first, then by due date) · the first open child card, on this board or a child board, by due date.";
+  "First match wins: a next action the owner typed · the first open checklist item (assigned to the owner first, then by due date) · the first open child card, on this board or on another board, by due date.";
 
 /** The same rule without the child-card step, for a board whose cards cannot have children and a card with none (#3287). */
 export const NEXT_ACTION_RULE_NO_CHILDREN =

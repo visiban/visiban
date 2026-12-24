@@ -76,7 +76,11 @@ interface Props {
    * View › Show as (#3125), the first section: Cards / Children / Matrix. Passed only where the board offers more
    * than one mode, on the Board tab.
    */
-  showAs?: { modes: BoardShowMode[]; current: BoardShowMode; onChange: (mode: BoardShowMode) => void };
+  showAs?: {
+    modes: BoardShowMode[]; current: BoardShowMode; onChange: (mode: BoardShowMode) => void;
+    /** #3495: the active filters each view will not apply, in their short names. */
+    ignored?: Partial<Record<BoardShowMode, string[]>>;
+  };
   /** The child-board hint on the trigger (#3125); `null` or absent on a board with no child boards. */
   childBoards?: ChildBoardHint | null;
   /** Give-way step 2 (#3123): the hint shortens to the badge (glyph and count). Phones always show the badge. */
@@ -234,11 +238,12 @@ export default function BoardViewMenu(props: Props) {
 
   // `flex-auto`, not `flex-1`: the three densities do not fit equal thirds with the check, so
   // widths follow the labels, and the padding swap keeps them still on toggle (#2877).
-  const segment = (label: string, active: boolean, onClick: () => void, first: boolean) => (
+  const segment = (label: string, active: boolean, onClick: () => void, first: boolean, describedBy?: string) => (
     <button
       key={label}
       type="button"
       aria-pressed={active}
+      aria-describedby={describedBy}
       onClick={onClick}
       className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 text-sm ${segmentPadding(active, "px-2")} py-1.5 transition ${first ? "" : "border-l border-line-strong"} ${
         active ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
@@ -300,13 +305,18 @@ export default function BoardViewMenu(props: Props) {
         <div role="group" aria-label="Show as" aria-keyshortcuts={phoneCopy ? undefined : "M"} data-testid="show-mode">
           <span className={SECTION_LABEL}>Show as{!phoneCopy && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
           <div className="flex border border-line-strong rounded overflow-hidden">
-            {props.showAs.modes.map((m, i) => segment(SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0))}
+            {props.showAs.modes.map((m, i) => segment(SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0, props.showAs!.ignored?.[m]?.length ? `${panelId}-ignored-${m}` : undefined))}
           </div>
           <dl data-testid="show-as-definitions" className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
             {props.showAs.modes.map((m) => (
               <div key={m} className="contents">
                 <dt className="font-semibold text-fg-secondary">{SHOW_AS_LABEL[m]}</dt>
-                <dd className="m-0 text-fg-secondary">{m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Lanes against a dimension, as a grid."}</dd>
+                <dd className="m-0 min-w-0 text-fg-secondary">
+                  {m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Lanes against a dimension, as a grid."}
+                  {!!props.showAs!.ignored?.[m]?.length && (
+                    <span id={`${panelId}-ignored-${m}`} data-testid={`show-as-ignored-${m}`} className="block text-fg break-words">Won't apply: {props.showAs!.ignored[m]!.join(", ")}.</span>
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
@@ -424,7 +434,7 @@ export default function BoardViewMenu(props: Props) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         // #3252: no aria-label. The name is the button's content, so it always contains the visible label (WCAG 2.5.3):
-        // "View · 4 child boards" in the full form, "View 4 child boards" in the badge form (sr-only words after the count).
+        // "View · Children on 4 boards" in the full form, "View 4 boards with children" in the badge form (sr-only words after the count).
         data-testid="view-menu-trigger"
         className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-[599px]:h-11 max-[599px]:min-w-11 max-[599px]:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
@@ -434,14 +444,14 @@ export default function BoardViewMenu(props: Props) {
         {!phone && props.icon}
         <span className={phone ? undefined : "max-[599px]:sr-only"}>View</span>
         {hint && (
-          // Full form "View · 4 child boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
+          // Full form "View · Children on 4 boards"; at give-way step 2 and on phones, the badge (a count, not a state, so
           // never the active-filter tint).
           <>
             <span data-testid="view-child-boards-hint" className={`${props.childBoardsBadge ? "hidden" : "max-[599px]:hidden"} whitespace-nowrap text-fg-secondary`}>· {childBoardPhrase(hint)}</span>
             <span data-testid="view-child-boards-badge" className={`${props.childBoardsBadge ? "inline-flex" : "hidden max-[599px]:inline-flex"} items-center gap-0.5 rounded px-1 bg-surface-hover text-fg text-xs`}>
               <ChildBoardGlyph />
               {hint.count != null && hint.count}
-              <span className="sr-only">{hint.count == null ? "Child boards" : ` ${hint.count === 1 ? "child board" : "child boards"}`}</span>
+              <span className="sr-only">{hint.count == null ? "Children on other boards" : ` ${hint.count === 1 ? "board with children" : "boards with children"}`}</span>
             </span>
           </>
         )}

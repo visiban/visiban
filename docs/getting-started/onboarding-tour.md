@@ -27,7 +27,7 @@ It has at most 8 steps: on a computer, all 8 for someone who can add cards and c
 
 - **Step 1:**
     - The views sit at the start of the row and show the same work. Except on a phone, they fold into **Board ▾** when you scroll down.
-    - **View**, further along, offers Comfortable, Standard, or Dense (in Children mode, it sets which lanes the board shows and whether it shows done cards or only blocked ones).
+    - **View**, further along, offers Comfortable, Standard, or Dense (in Children view, it sets which lanes the board shows and whether it shows done cards or only blocked ones).
 - **Step 2:**
     - Click (or tap) a lane's chevron to collapse it, or press C while hovering it with a mouse. **Lanes** in the toolbar collapses every lane, sorts lanes, or goes to one.
     - Left out on a phone, which shows lanes as bands in one column with no lane label to point at.
@@ -46,10 +46,10 @@ It has at most 8 steps: on a computer, all 8 for someone who can add cards and c
     - Only for people who can comment, so viewers and the demo skip it.
 - **Step 7:**
     - **Filters**, next to the quick filters, narrows by assignee, label, or due date; with a keyboard, press F to show or hide the filter bar.
-    - In Matrix mode, which shows no quick filters, the step names **Filters** only. Left out in Children mode, whose toolbar has no filters.
+    - In Matrix view, which shows no quick filters, the step names **Filters** only. Left out in Children view, whose toolbar has no filters.
 - **Step 8:** Activity's **Full history** button opens every card move on the board. Except on a phone, while the board shows **Live**, teammates' changes appear as they happen.
 
-A step the board has nothing to point at is left out of the list before the tour starts, so the counter always runs 1, 2, 3 with no number missing. In Children and Matrix mode the board draws no lanes, columns or cards, so steps 2 to 6 are left out there ("Step 2 of 3" in Matrix mode); Children mode also leaves out step 7, so it has 2 steps.
+A step the board has nothing to point at is left out of the list before the tour starts, so the counter always runs 1, 2, 3 with no number missing. In Children view and Matrix view the board draws no lanes, columns or cards, so steps 2 to 6 are left out there ("Step 2 of 3" in Matrix view); Children view also leaves out step 7, so it has 2 steps.
 
 <span class="vb-version" title="Changed in 1.3">1.3+</span> In 1.3 the tour gained the toolbar row and View, the column menu, the empty cell, and what Stale means; Live joined the Activity step, and the full-screen "Pan the board" step was removed (holding Space and dragging still pans a wide board, see [Keyboard shortcuts](../features/keyboard-shortcuts.md)). The tour covers only what a new board shows with no setup, so features a board admin turns on first are not in it.
 
@@ -64,7 +64,7 @@ The tour names no keyboard keys on a touch screen or a phone: the C, F, Tab and 
 ## How it behaves
 
 - **When it shows:** whenever the user's `has_completed_tour` flag is `false`, on any board they open. There's no minimum swimlane or card count.
-- **Missing targets are skipped.** Each step points at a specific element (a swimlane, a card, and so on). Steps a device or mode never draws are left out of the count up front (see above). If the board still lacks a step's element when the step comes up (for example a board with no cards yet), the tour skips to the next step, or completes immediately if no later step has a visible target either.
+- **Missing targets are skipped.** Each step points at a specific element (a swimlane, a card, and so on). Steps a device or view never draws are left out of the count up front (see above). If the board still lacks a step's element when the step comes up (for example a board with no cards yet), the tour skips to the next step, or completes immediately if no later step has a visible target either.
 - **Moving through it:** **Next** advances a step. **Done** on the last step completes the tour. Clicking the highlighted card or comment box does the same as the step's button, and a click on the dimmed board does not open a card, so nothing on the board changes and no comment is sent during the tour.
 - **Dismissing it:** **Skip tour** at any step, or one press of **Escape**, dismisses the tour immediately, including while the tour has a card open.
 - **The card it opens:** the tour closes the card it opened when you leave the **Add a comment** step, skip, or press Escape. If you already had a card open (for example from a link), the tour switches that card to **Comments and history** instead and leaves it open. Either way, the card tab Visiban remembers for your next card is unchanged, and anything you typed in the comment box is kept as a draft.

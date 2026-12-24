@@ -8,7 +8,7 @@ The dimension matrix shows one row per card and one column per dimension field.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The matrix is a third layout of the **Board** tab, beside **Cards** and **Children**: one row per card and one column per [dimension field](custom-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
+Matrix view is a third view of the **Board** tab, beside **Cards** view and **Children** view: one row per card and one column per [dimension field](custom-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
 
 - **Opening it.** Pick **Matrix** in **View › Show as**, or press <kbd>M</kbd> until it shows.
     - Matrix appears once the board has at least one [dimension field](dimension-fields.md), for every role and on a phone too. A board admin sets one up in Board settings › Card fields.
@@ -43,12 +43,12 @@ The matrix is a third layout of the **Board** tab, beside **Cards** and **Childr
     - The panel shows the card's lane and column, title, first description line and attention line, then **Dimensions** with "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the total).
     - The dimension you opened shows In this state, Owner (or Unassigned), Next action and Target date ("Nov 20, passed"); the others are one line each.
     - **Previous** and **Next** step through the rows, **Open card** opens the card sheet for edits, and **Back to matrix** or Escape closes the peek and returns focus to the cell.
-- **States.** "No cards match these filters" keeps the headers and offers **Clear filters**. While loading, the headers draw from the field list and the rows are placeholders. "Couldn't load the matrix" offers **Try again** and **Back to Cards**.
+- **States.** "No cards match these filters" keeps the headers and offers **Clear filters**. While loading, the headers draw from the field list and the rows are placeholders. "Couldn't load the matrix" offers **Try again** and **Back to Cards view**.
 - **On a phone.** Below 600 px the matrix is a list: dimension buttons pick the one in focus, with its counts and "Showing 40 cards · grouped by column · Security review in focus" under them. Each card shows the focused dimension's state, age and owner in full and the others as marks (a check mark for done, ○ open, – not applicable, ◌ not set); tapping a card opens its card detail.
 - **Keyboard and screen readers.** The matrix is a read-only grid with one Tab stop: arrow keys move by cell, Home and End go to the row's ends, Ctrl+Home and Ctrl+End to the first and last cells, Page Up and Page Down move about ten rows (Page Down on the last loaded row loads the next page), and Enter or Space opens the peek. Group header rows are skipped. Each cell is announced as dimension, state, resolution, age, stale, owner, what it blocks, then the card.
 - **Filters in the matrix.** The matrix applies the Filter panel's search, assignee, label (with **All / Any**), priority, due date (presets and Custom range), blocked only, planned, the lane filter (as the lanes it keeps), **Match filters with: Or**, and each dimension's Resolution, Unassigned and Stale (1.3+).
     - "Due today" and "Due this week" use your time zone, as in Cards; "Overdue" uses the instance's date in both.
-    - When it can't apply an active filter it says "Not applied in Matrix", names it with the reason, and adds "Results may include cards these would hide."
+    - When it can't apply an active filter it says "Not applied in Matrix view", names it with the reason, and adds "Results may include cards these would hide." That includes quick filters (Overdue, Stale, Due soon) and a column's stale filter. **View > Show as** says the same before you switch, and the filters are still on when you return to Cards view.
     - With **Match filters with: Or**, when another card filter is left out, it says "Results may leave out cards that match only these." instead. A lane filter always narrows, even under Or, and the note says both.
     - It can't apply: card fields set to an operator or exact choices, sub-columns, track states and entry requirements (each "works only in Cards"), parent and parent lane ("depends on which boards you can open"), and a lane filter that keeps more than 100 lanes.
     - When filters it applies leave no cards, it says "No cards match these filters" and offers **Clear filters**.

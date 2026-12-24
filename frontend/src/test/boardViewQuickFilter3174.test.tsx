@@ -1,6 +1,6 @@
 /**
  * BoardView wiring for #3174's quiet defaults: the column stale count's quick filter (the set the grid
- * draws, its "N shown" counts, its chip, Escape, a deleted column, the reset on Children and Matrix), and
+ * draws, its "N shown" counts, its chip, Escape, a deleted column, held over Children and Matrix), and
  * the ⌘K bridge (the published Show column rules snapshot, the toggle and the Advanced-filters events).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -353,7 +353,7 @@ describe('BoardView — column stale quick filter (#3174)', () => {
   it.each([
     ['Matrix', 'layout=matrix', 'matrix-stub'],
     ['Children', 'show=children', 'children-mode-stub'],
-  ])('switching to %s drops the quick filter', async (_name, search, stub) => {
+  ])('switching to %s holds the quick filter, which returns with Cards (#3495)', async (_name, search, stub) => {
     const user = userEvent.setup()
     renderBoard({ cards_can_have_children: true, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never })
     await user.click(countButton('Col 10'))
@@ -363,8 +363,8 @@ describe('BoardView — column stale quick filter (#3174)', () => {
     expect(screen.queryByTestId('column-stale-chip')).toBeNull()
     act(() => navigateTo(''))
     await waitFor(() => expect(screen.getByTestId('swim-20')).toBeInTheDocument())
-    expect(screen.queryByTestId('column-stale-chip')).toBeNull()
-    expect(shownSet()).toBe('none')
+    expect(screen.getByTestId('column-stale-chip')).toBeInTheDocument()
+    expect(shownSet()).toBe('1,2')
   })
 })
 

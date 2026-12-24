@@ -185,9 +185,9 @@ describe('Import notice for a group (#2972)', () => {
 
   it('gives dropped links and default child boards their own sentences', () => {
     expect(formatImportSkipped(summary({ parent_links: 2, default_child_boards: 1, cards: 3 }), 'Group imported with 2 boards.'))
-      .toBe("Group imported with 2 boards. 2 parent/child links couldn't be restored. 1 default child board couldn't be restored. Skipped: 3 cards.")
+      .toBe("Group imported with 2 boards. 2 parent/child links couldn't be restored. 1 child card destination couldn't be restored. Skipped: 3 cards.")
     expect(formatImportSkipped(summary({ parent_links: 1, default_child_boards: 2 })))
-      .toBe("Board imported. 1 parent/child link couldn't be restored. 2 default child boards couldn't be restored.")
+      .toBe("Board imported. 1 parent/child link couldn't be restored. 2 child card destinations couldn't be restored.")
     expect(formatImportSkipped(summary({ parent_links: 0, default_child_boards: 0 }), 'x')).toBeNull()
   })
 
