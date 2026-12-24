@@ -152,10 +152,10 @@ Every change writes a board setting-change row named `column:<column uid>:stalen
 `last_sub_column_is_work` says how flow reports count the time cards spend in the last sub-column of a split column (#3493): `false` (the default) is waiting, `true` is work.
 
 - It applies to all recorded time, past and future. Reports work the split out when they are read, so changing it also changes past reports, and changing it back restores them.
-- With `true`, no sub-column of the column has `is_wait: true`, its wait numbers are `0` (not `null`) and all its recorded time is work. The column's total times do not change.
+- With `true`, no sub-column of the column has `is_wait: true`, its wait numbers are `0` (not `null`) and all its recorded time is work. A number that is `null` for another reason (a sample that is too small, no sub-column record) stays `null`. The column's total times do not change.
 - It belongs to the last position, whichever sub-column is there after an add, a removal or a reorder.
 - A column with no sub-columns accepts and stores it, and ignores it.
-- Board admins and site admins only (a member gets `403`). Left out of the anonymous share-link payload, and not a value of `ordering`.
+- Board admins and site admins only (a member gets `403`). A value that is not a boolean, including `null`, returns `400` keyed to the field. Left out of the anonymous share-link payload, and not a value of `ordering`.
 - A change writes a `column:<column uid>:last_sub_column_is_work` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923) and broadcasts the existing `column.updated` event.
 
 #### Column policy (since 1.3)

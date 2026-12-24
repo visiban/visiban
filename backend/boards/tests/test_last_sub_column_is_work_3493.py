@@ -467,16 +467,28 @@ class SettingTests(TestCase):
         self.assertTrue(self.stored())
 
     def test_only_a_board_admin_may_write_it(self):
-        outsider = User.objects.create_user(username="out3493", password="pw")
-        for user, status in ((self.member, 403), (outsider, 404)):
+        callers = [(self.member, 403), (User.objects.create_user(username="out3493", password="pw"), 404)]
+        for role in ("collaborator", "viewer"):
+            user = User.objects.create_user(username=f"{role}3493", password="pw")
+            BoardMembership.objects.create(board=self.board, user=user, role=role)
+            callers.append((user, 403))
+        columns = f"/api/v1/boards/{self.board.pk}/columns/"
+        value = {"last_sub_column_is_work": True}
+        for user, status in callers:
             for method, url, body in (
-                ("patch", self.url, {"last_sub_column_is_work": True}),
-                ("put", f"{self.url}configuration/", {"column": {"last_sub_column_is_work": True}}),
+                ("post", columns, {"name": "New", **value}),
+                ("patch", self.url, value),
+                ("put", self.url, {"name": "Publish", **value}),
+                ("put", f"{self.url}configuration/", {"column": value}),
             ):
-                with self.subTest(user=user.username, method=method):
+                with self.subTest(user=user.username, method=method, url=url):
                     resp = getattr(self.client_for(user), method)(url, body, format="json")
                     self.assertEqual(resp.status_code, status, resp.content)
         self.assertFalse(self.stored())
+        self.assertEqual(self.board.columns.count(), 1)
+        site_admin = User.objects.create_superuser(username="site3493", password="pw", email="site3493@x.test")
+        self.assertEqual(self.client_for(site_admin).patch(self.url, value, format="json").status_code, 200)
+        self.assertTrue(self.stored())
 
     def test_a_value_that_is_not_a_boolean_is_refused(self):
         for value in (None, "sometimes", 7):

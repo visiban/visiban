@@ -168,7 +168,7 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                 "throughput_work_avg_days_per_column": serializers.DictField(
                     child=serializers.FloatField(allow_null=True),
                     help_text=(
-                        "Gated stages only (#2750): the mean work time (every sub-column before the last) "
+                        "Gated stages only (#2750): the mean work time (every sub-column not counted as wait) "
                         "of the same In period visits as throughput_wait_avg_days_per_column, so the two "
                         "add up to the mean of the visits with a gate record. A stage with no sub-columns "
                         "is absent. Additive."
@@ -1648,7 +1648,7 @@ _WIP_AGE_RESPONSE = inline_serializer(
                         # Additive (#2765): only on a gated stage's entry; the keys are absent otherwise.
                         "work_days": serializers.FloatField(
                             required=False, allow_null=True,
-                            help_text="Gated stages only (#2765): the card's time in sub-columns before the last, "
+                            help_text="Gated stages only (#2765): the card's time in the sub-columns not counted as wait, "
                             "over its visits with a sub-column record. Null when none has one.",
                         ),
                         "wait_days": serializers.FloatField(
@@ -1709,7 +1709,7 @@ _DWELL_COLUMN_FIELD = inline_serializer(
             child=serializers.FloatField(allow_null=True), allow_null=True,
             help_text=(
                 "Gated stages only (#2360): `{p50, p85, p95}` of the visits' work time (sub-columns "
-                "before the last). Null for a stage with no sub-columns. Additive."
+                "before the last, and the last too when the column counts it as work, #3493). Null for a stage with no sub-columns. Additive."
             ),
         ),
         "wait_percentiles": serializers.DictField(

@@ -28,7 +28,7 @@ export function dwellEntries(entries: FlowAgeDwell[], names: Map<string, string>
 /**
  * A gated stage's blocked days split into work and wait (#2757), or nothing when it had none.
  * Owner decision: blocked time is never subtracted; it counts in the sub-column where it
- * happened, so the last sub-column's is wait and the others' is work. `blocked_days` is absent
+ * happened, so where `is_wait` is true it is wait and elsewhere work. `blocked_days` is absent
  * from a server that predates it, which reads as no blocked time.
  */
 function blockedSplit(column: Pick<FlowDwellColumn, "sub_columns"> | undefined): { blocked?: { work: number; wait: number } } {

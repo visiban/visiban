@@ -327,7 +327,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
 | `swimlanes[].throughput_heat_level` | object | *Added in 1.3* (#2331). The same tier for the unrounded `throughput_avg_days_per_column` mean. |
 | `swimlanes[].throughput_wait_avg_days_per_column` | object | The mean time the period's visits spent in the stage's last sub-column, the wait time; `0` when the column counts it as work (*Added in 1.3*) |
 | `swimlanes[].age_wait_avg_days_per_column` | object | The same wait mean beside `age_avg_days_per_column` (*Added in 1.3*) |
-| `swimlanes[].throughput_work_avg_days_per_column` | object | *Added in 1.3*. The mean work time (every sub-column before the last) |
+| `swimlanes[].throughput_work_avg_days_per_column` | object | *Added in 1.3*. The mean work time (every sub-column before the last, and the last one too when the column counts it as work with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)) |
 | `swimlanes[].age_work_avg_days_per_column` | object | The same work-time mean for current dwell (*Added in 1.3*) |
 | `swimlanes[].throughput_sub_column_medians` | object | *Added in 1.3*. Column name, then `sub_column_uid`, to `{median_days, sample_size}` |
 | `swimlanes[].age_sub_column_medians` | object | The same shape for current dwell (*Added in 1.3*) |
