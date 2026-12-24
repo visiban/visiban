@@ -24,10 +24,34 @@ write here rolls back with the card if any later step fails, and the
 
 from django.utils import timezone
 
-from ..models import CardActivity, CustomFieldValue, SwimlaneCustomFieldValue
+from ..models import (
+    Card, CardActivity, CardDimensionPlan, CustomFieldValue, SwimlaneCustomFieldValue,
+)
 from ..signals import (
     custom_field_value_changed, swimlane_custom_field_value_changed,
 )
+
+
+def lock_field_cards(*, board_id, field_id, planned=False):
+    """Lock the cards a definition save is about to touch, and return them (#3488).
+
+    ``planned`` selects the cards with a plan for the field, archived ones and
+    hidden plans included. Without it nothing is selected and no query runs.
+
+    Call it inside the transaction, after the board row lock and BEFORE the
+    definition row lock: ``set_dimension_plan`` locks card -> field, so taking
+    the cards after the definition could deadlock with it. One statement in pk
+    order, ``FOR NO KEY UPDATE``, like every other multi-card lock.
+    """
+    if not planned:
+        return []
+    # all_objects: the field is not a dimension yet, so its plans are hidden.
+    planned_ids = CardDimensionPlan.all_objects.filter(field_definition_id=field_id).values("card_id")
+    return list(
+        Card.objects.select_for_update(no_key=True)
+        .filter(board_id=board_id, pk__in=planned_ids)
+        .order_by("pk")
+    )
 
 
 def _apply_values(*, value_model, owner_field, owner, pairs, signal, signal_kwarg, actor,

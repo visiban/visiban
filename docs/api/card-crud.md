@@ -250,6 +250,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`dimension_plans`:**
     - The shape is `[{ field_id, owner, next_action, target_date, updated_at }]`. `owner` is a user object or `null`, and `target_date` is `YYYY-MM-DD` or `null`.
     - Read-only here; written through the [dimension plan endpoint](card-moves.md#dimension-plans-since-13). Empty array when nothing is planned. Not part of the public share payload.
+    - Only fields that are a dimension now have an entry. Turning `is_dimension` off hides a field's plans and turning it on [brings them back](board-custom-fields.md#custom-fields-since-12).
 - **`dimension_states`:** the shape is `[{ field_id, changed_at }]`, one entry per dimension field that has a value, in the board's field order.
 - **`dimension_states`, `changed_at`:** an ISO 8601 timestamp, or `null` when the time is unknown (a value set before 1.3 with no matching history entry, or one written on 1.3 by CSV import or the seed and demo commands, which record no time).
 - **`dimension_states`, changes:** only a real change moves `changed_at`: saving the value a card already has does not. Clearing a value removes its entry; a dimension with no value is "not set", and its age is the card's `column_entered_at`.

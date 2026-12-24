@@ -38,7 +38,7 @@ class DimensionPlanHistoryTests(_Base):
     def test_clearing_the_plan_records_the_old_values(self):
         self.client.put(self.url(), {"next_action": "A", "target_date": "2026-12-01"}, format="json")
         self.client.put(self.url(), {}, format="json")
-        self.assertFalse(CardDimensionPlan.objects.exists())
+        self.assertFalse(CardDimensionPlan.all_objects.exists())
         self.assertEqual([r[:3] for r in self.rows()[-2:]], [
             (ET.DIMENSION_NEXT_ACTION_CHANGED, "A", ""),
             (ET.DIMENSION_TARGET_DATE_CHANGED, "2026-12-01", ""),

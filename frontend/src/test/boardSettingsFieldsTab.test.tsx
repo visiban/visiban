@@ -531,6 +531,25 @@ describe("BoardSettingsFieldsTab (#371)", () => {
     expect(deleteButton).toBeEnabled();
   });
 
+  it("the delete dialog names dimension plans for a dropdown only (#3488)", async () => {
+    const user = userEvent.setup();
+    // Not a dimension now: it may still hold plans hidden when Dimension was turned off.
+    const board = makeBoard([
+      makeDefinition({ id: 1, name: "Security", field_type: "dropdown", choices: ["Pending"] }),
+      makeDefinition({ id: 2, name: "Notes", field_type: "text" }),
+    ]);
+    render(<BoardSettingsFieldsTab board={board} isAdmin onFieldsUpdated={vi.fn()} />);
+    const textFor = async (name: string) => {
+      await user.click(screen.getByTitle(`Delete ${name}`));
+      const dialog = await screen.findByRole("dialog", { name: "Delete field?" });
+      const text = dialog.textContent;
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      return text;
+    };
+    expect(await textFor("Security")).toContain("This removes the field and any values and dimension plans stored on cards for it.");
+    expect(await textFor("Notes")).toContain("This removes the field and any values stored on cards for it.");
+  });
+
   it("confirming deletion calls deleteCustomFieldDefinition and updates the list", async () => {
     const user = userEvent.setup();
     // deleteCustomFieldDefinition resolves to an AxiosResponse the component

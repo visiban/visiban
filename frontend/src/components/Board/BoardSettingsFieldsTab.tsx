@@ -757,7 +757,12 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           <p className="text-fg-tertiary text-sm mb-1">
             <span className="text-fg font-medium">{deleteTarget.name}</span> will be permanently deleted.
           </p>
-          <p className="text-danger text-sm mb-1">This removes the field and any values stored on cards for it.</p>
+          <p className="text-danger text-sm mb-1">
+            {/* Any dropdown can hold plans hidden since its Dimension switch was turned off (#3488). */}
+            {deleteTarget.field_type === "dropdown"
+              ? "This removes the field and any values and dimension plans stored on cards for it."
+              : "This removes the field and any values stored on cards for it."}
+          </p>
           <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
           <div className="mb-5">
             <label htmlFor="delete-field-confirm-input" className="block text-xs text-fg-muted mb-1">

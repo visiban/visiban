@@ -65,7 +65,7 @@ When a feature has both a self-service control (Settings) and an admin-initiated
 ## Dimension controls in the card-field editor (#2730)
 
 - **A dimension's list row shows a "Dimension" badge in the type cell in place of "Dropdown"**, so the row gets no wider on a phone.
-- **A switch whose "off" deletes data confirms in place before the draft changes** (`DimensionSettings`): `InlineConfirm` under the switch, message announced, Escape cancels it (40.75), focus returns to the switch either way. The deletion itself happens on Save, and the message says so. An unsaved "on" turns off with no prompt.
+- **A switch whose "off" hides or deletes card data confirms in place before the draft changes** (`DimensionSettings`): `InlineConfirm` under the switch, message announced, Escape cancels it (40.75), focus returns to the switch either way. The change itself happens on Save, and a status line under the switch says so until then. The message says whether the data is kept and what brings it back (#3488). An unsaved "on" turns off with no prompt.
 - **A switch the server would refuse to turn off is `ariaDisabled`, with the reason as visible text in its `aria-describedby`**, naming the stages and the way out. Never let the save fail to say it.
 - **A per-choice setting is a `size="xs"` `SelectDropdown` on the choice row**, named "Resolution for {choice}", and its value travels with the row through rename, reorder and remove.
 - **A setting that blocks another control says why under that control** (the type buttons are disabled while Dimension is on).

@@ -3,6 +3,8 @@
 The tool speaks MCP's vocabulary (#512): the dimension is named by field name
 and the owner by username, never by an internal id.
 """
+import json
+
 from boards.models import CardActivity, CardDimensionPlan, CustomFieldDefinition
 from boards.tests.conftest import _make_board, _make_card, _make_column, _make_swimlane, _make_user
 
@@ -43,7 +45,33 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
         # A full replace: omitted arguments clear, all empty removes the plan.
         cleared = self._call("set_dimension_plan", self.write_token, card_id=self.card.id, field="Security")
         self.assertEqual(cleared["dimension_plans"], [])
-        self.assertFalse(CardDimensionPlan.objects.exists())
+        self.assertFalse(CardDimensionPlan.all_objects.exists())
+
+    def test_a_plan_hidden_by_turning_dimension_off_is_neither_shown_nor_writable(self):
+        """#3488: the row is kept, but no MCP surface sees it until Dimension is on again."""
+        CardDimensionPlan.objects.create(card=self.card, field_definition=self.dim, next_action="Kept 7319.58")
+
+        def shown():
+            listed = self._call("list_cards", self.write_token, board_id=self.board.id)
+            row = next(c for c in listed if c["id"] == self.card.id)
+            surfaces = [json.dumps(row["dimension_plans"])]
+            for uri in (f"card://{self.card.id}", f"board://{self.board.id}"):
+                status, body = self._read_resource(uri, self.write_token)
+                self.assertEqual(status, 200, body)
+                self.assertIn("Plan me", str(body))
+                surfaces.append(str(body))
+            return ["Kept 7319.58" in text for text in surfaces]
+
+        self.assertEqual(shown(), [True, True, True])
+        CustomFieldDefinition.objects.filter(pk=self.dim.pk).update(is_dimension=False)
+        self.assertEqual(shown(), [False, False, False])
+        result = self._call(
+            "set_dimension_plan", self.write_token, card_id=self.card.id, field="Security", next_action="Overwrite",
+        )
+        self.assertEqual(result["error"]["code"], "object_not_found")
+        self.assertEqual(CardDimensionPlan.all_objects.get().next_action, "Kept 7319.58")
+        CustomFieldDefinition.objects.filter(pk=self.dim.pk).update(is_dimension=True)
+        self.assertEqual(shown(), [True, True, True])
 
     def test_empty_owner_leaves_the_plan_without_an_owner(self):
         result = self._call(
@@ -92,7 +120,7 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
                 next_action="x",
             )
             self.assertEqual(result["error"]["code"], "object_not_found", (name, result))
-        self.assertFalse(CardDimensionPlan.objects.exists())
+        self.assertFalse(CardDimensionPlan.all_objects.exists())
 
     def test_owner_who_is_not_an_assignable_member_is_a_validation_error(self):
         stranger = _make_user("stranger2704")
@@ -109,7 +137,7 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
             self.assertEqual(
                 result["error"]["errors"], {"owner": ["No assignable board member has this username."]}, username,
             )
-        self.assertFalse(CardDimensionPlan.objects.exists())
+        self.assertFalse(CardDimensionPlan.all_objects.exists())
 
     def test_nul_in_field_or_owner_is_a_validation_error(self):
         for argument in ("field", "owner"):
@@ -125,7 +153,7 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
             next_action="x",
         )
         self.assertEqual(result["error"]["code"], "permission_denied")
-        self.assertFalse(CardDimensionPlan.objects.exists())
+        self.assertFalse(CardDimensionPlan.all_objects.exists())
 
     def test_member_is_denied_on_a_card_someone_else_created(self):
         member = self._add_member("member")
@@ -135,7 +163,7 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
             next_action="x",
         )
         self.assertEqual(result["error"]["code"], "permission_denied", result)
-        self.assertFalse(CardDimensionPlan.objects.exists())
+        self.assertFalse(CardDimensionPlan.all_objects.exists())
         self.assertFalse(CardActivity.objects.filter(card=self.card, event_type__startswith="dimension_").exists())
 
     def test_member_may_plan_a_card_they_created(self):

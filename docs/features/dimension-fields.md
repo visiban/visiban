@@ -37,10 +37,20 @@ Age in state uses when a card's value last really changed (`dimension_states` in
 
 ## Turn a dimension off
 
-!!! warning "Turning a dimension off deletes its plans"
-    Saving deletes every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field and writes no history entry. The editor asks you to confirm.
+Turning **Dimension** off hides every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field; it does not delete them. Turn it on again and each plan comes back as it was. The editor asks you to confirm.
 
-    Card values are kept. Deleting the field deletes its plans too.
+| | While Dimension is off | When you turn it on again |
+|---|---|---|
+| **Card values** | Kept and shown | Unchanged |
+| **Plans** | Kept, but not shown, editable or exported | Back, with the same owner, next action, target date and last edit |
+| **Open, done or not applicable, per choice** | Cleared | Every choice reads as **Open** until you set it again |
+
+- **Exports:** a JSON export made while **Dimension** is off leaves the hidden plans out. Turn it on before you export to include them.
+- **Owners:** a plan whose owner's account was deleted meanwhile comes back Unassigned.
+- **Past target dates:** an open dimension whose plan comes back past its target date counts as needing attention.
+
+!!! warning "Deleting the field deletes its plans"
+    Deleting the field deletes its values and plans for good, hidden ones included, and writes no card history. Plan edits made before then stay in each card's history.
 
 **Yes, but:** the switch stays on, and says why, while:
 
@@ -80,9 +90,9 @@ Each dimension on a card can have an owner (an assignable board member), a next 
 
 **Set a plan** in the card's [Dimensions section](#dimensions-in-the-card-sheet), the [dimension plan API](../api/card-moves.md#dimension-plans-since-13), or the [MCP server](mcp-server.md)'s `set_dimension_plan` tool. Every open board updates live.
 
-**History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) or deleting the field writes none.
+**History:** each changed part gets an entry with old and new value and author, such as "Security owner: priya → marcus" (empty reads Unassigned). The next action is recorded in full. [Turning a dimension off](#turn-a-dimension-off) hides the plan and turning it on shows it again, with no entry; deleting the field writes none either.
 
-**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.
+**Export and import:** JSON carries plans under `dimension_plans`, keyed by dimension name. Plans hidden because **Dimension** is off are left out. An owner is matched only among people the importer can see, else Unassigned; a malformed entry, or one naming no imported dimension, is dropped.
 
 CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in, with target dates shifted along with the board.
 

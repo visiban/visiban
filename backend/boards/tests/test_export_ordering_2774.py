@@ -42,7 +42,8 @@ class ExportOrderingTests(TestCase):
         card.labels.set(labels)
         for name, position in (("Second", 1), ("First", 0)):
             definition = CustomFieldDefinition.objects.create(
-                board=board, name=name, field_type="text", position=position,
+                board=board, name=name, field_type="dropdown", choices_json=["x"], is_dimension=True,
+                position=position,
             )
             CustomFieldValue.objects.create(card=card, field_definition=definition, value="x")
             CardDimensionPlan.objects.create(card=card, field_definition=definition, next_action="y")

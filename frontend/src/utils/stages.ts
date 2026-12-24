@@ -218,8 +218,8 @@ export function isDimensionField(def: Pick<CustomFieldDefinition, "is_dimension"
 
 /**
  * True when a field present in both lists was turned into a dimension or back (#2830). The server then
- * changes data on the cards (turn-off deletes plans, turn-on starts sending `dimension_states`) with no
- * card frame, so the board must be re-read. A new or deleted field is not a flip.
+ * changes data on the cards (turn-off hides plans, turn-on brings them back and starts sending
+ * `dimension_states`) with no frame per card, so the board must be re-read. A new or deleted field is not a flip.
  */
 export function dimensionFlagChanged(
   prev: Pick<CustomFieldDefinition, "id" | "is_dimension">[],

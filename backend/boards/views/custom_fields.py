@@ -16,7 +16,7 @@ Role boundary, which differs per action and is the whole point of the split:
 """
 
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import F, Max, Q
 from rest_framework import serializers as drf_serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -33,13 +33,14 @@ from visiban.permissions import (
 from visiban.request_shape import is_json_id, require_json_object
 
 from ..services.card_links import announce_child_board_shown_changed
+from ..services.custom_fields import lock_field_cards
 from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
 from ..services import computed_values
 from ..models import (
     ComputedValueDefinition,
-    Board, BoardMembership, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition, StageTrack,
+    Board, BoardMembership, Card, Column, ColumnEntryRequirement, CustomFieldDefinition, StageTrack,
     Swimlane, SwimlaneTrackException,
 )
 from ..permissions import SITE_ADMIN
@@ -185,6 +186,21 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         board = self._require_admin()
         with transaction.atomic():
+            planned_cards = []
+            if serializer.validated_data.get("is_dimension"):
+                # Turning Dimension on brings back the plans kept from before
+                # (#3488), so the cards holding one are locked for the version
+                # bump below: board -> cards -> definition. The flag is read
+                # under the board lock, which every writer of it takes, and a
+                # field that is not a dimension takes no new plan, so neither
+                # the answer nor the set of cards can change before the save.
+                lock_board_row_or_404(board, no_key=True)
+                turning_on = CustomFieldDefinition.objects.filter(
+                    pk=serializer.instance.pk, is_dimension=False,
+                ).exists()
+                planned_cards = lock_field_cards(
+                    board_id=board.pk, field_id=serializer.instance.pk, planned=turning_on,
+                )
             # Board row, then the definition row (#1602): a PATCH queued behind
             # a DELETE of the same definition UPDATEd 0 rows and fell back to
             # an INSERT under the same pk, resurrecting it. Now it answers 404.
@@ -213,15 +229,18 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 # so a track or requirement saved after validation is seen here.
                 assert_dimension_can_turn_off(serializer.instance)
             definition = serializer.save()
-            if was_dimension and not definition.is_dimension:
-                # A plan belongs to a dimension (#1922): "one entry per planned
-                # dimension" is the documented shape of ``dimension_plans``,
-                # and ``set_dimension_plan`` refuses to write one for a field
-                # that is not a dimension. Dropping the rows here, under the
-                # same lock as the flip, keeps the two paths consistent and
-                # stops a stale plan from reappearing if the flag is turned
-                # back on. The cascade on field delete covers the other exit.
-                CardDimensionPlan.objects.filter(field_definition=definition).delete()
+            if planned_cards:
+                # A card loaded while the plan was hidden shows an empty one,
+                # and a plan PUT is a full replace, so an open card sheet could
+                # overwrite the plan that just came back. Clients keep their
+                # copy of a card whose version is unchanged. ``updated_at`` is
+                # left alone: nobody edited these cards.
+                Card.objects.filter(pk__in=[card.pk for card in planned_cards]).update(
+                    version=F("version") + 1,
+                )
+            # Turning Dimension off leaves the field's card plans in place
+            # (#3488): CardDimensionPlan's default manager hides them until the
+            # field is a dimension again. Deleting the field removes them.
             orphan_lane_ids = []
             if was_dimension and not definition.is_dimension:
                 # No track is left (asserted above), so any lane exception
@@ -239,6 +258,13 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 board_id, _broadcast.EVT_CUSTOM_FIELD_UPDATED, payload,
                 actor_id=self.request.user.id,
             )
+            if any(card.archived_at is None for card in planned_cards):
+                # One reload frame whatever the number of cards, and none for
+                # archived cards, which no open board shows.
+                _broadcast.record_board_event(
+                    board_id, _broadcast.EVT_CARD_BULK_UPDATED,
+                    {"card_ids": [], "reload": True}, actor_id=self.request.user.id,
+                )
             record_lane_updates(board_id, orphan_lane_ids, self.request.user.id)
             # #3244: a field an entry requirement names shows by name in each
             # parent board's Children Move dialog ("Needs Design link"), so a

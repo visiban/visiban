@@ -3317,6 +3317,29 @@ class CustomFieldValue(models.Model):
         return f"{self.card_id} / {self.field_definition_id}"
 
 
+class CardDimensionPlanManager(models.Manager):
+    """Only the plans whose field is a dimension now (#3488).
+
+    Turning Dimension off keeps a field's plans and hides them, so that turning
+    it back on brings them back. The filter is here, on the default manager,
+    and not a queryset method each reader calls: ``card.dimension_plans`` and a
+    bare ``Prefetch`` use the default manager, so a new reader cannot show a
+    hidden plan by forgetting it.
+
+    A filtering default manager has three limits to know about:
+
+    * a lookup *across* the relation (``Card.objects.filter(dimension_plans__...)``)
+      joins the table and never sees this filter; add ``is_dimension`` there;
+    * cascades and ``SET_NULL`` go through the base manager, which must stay
+      unfiltered (do not set ``Meta.base_manager_name``), or deleting a card
+      would fail on the hidden plan still pointing at it;
+    * ``manage.py dumpdata`` leaves hidden plans out unless ``--all`` is passed.
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(field_definition__is_dimension=True)
+
+
 class CardDimensionPlan(models.Model):
     """Who owns a card's dimension and what happens next (#1922).
 
@@ -3330,9 +3353,19 @@ class CardDimensionPlan(models.Model):
     ``target_date`` drives the card face's "N need attention" count: an open
     dimension past its target date needs attention. A card nobody has planned
     therefore never reads as needing attention.
+
+    A plan outlives its field's Dimension switch: while the field is not a
+    dimension the row is kept but hidden (:class:`CardDimensionPlanManager`).
+    It goes when the card or the field is deleted.
     """
 
     NEXT_ACTION_MAX_LENGTH = 200
+
+    # Declared first, so it is the default manager that related managers and
+    # prefetches use.
+    objects = CardDimensionPlanManager()
+    # Hidden plans included. Say why at each use.
+    all_objects = models.Manager()
 
     card = models.ForeignKey(
         Card, on_delete=models.CASCADE, related_name="dimension_plans"

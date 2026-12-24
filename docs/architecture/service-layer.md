@@ -80,6 +80,7 @@ For one state transition, a service function owns:
     Related orders:
 
     - Turning the switch off locks the board row and then the same definition row.
+    - Turning it on locks the board row, then every card with a hidden plan for the field (`services.custom_fields.lock_field_cards`, one pk-ordered statement, `FOR NO KEY UPDATE`), then the definition row (#3488). Cards after the definition could deadlock with a dimension plan write.
     - The entry requirement save locks its fields in pk order too (board -> column -> fields).
     - A dimension plan write locks card -> field.
 
