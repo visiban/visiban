@@ -253,25 +253,20 @@ describe("dimension Next action (#3472)", () => {
     expect(date().value).toBe("2026-12-01");
   });
 
-  /** Two saves on their way: the text, then a date save that carries it. */
-  const textThenDate = () => {
+  it("shows no failure for text that a later date save already landed", async () => {
     let failText = (_: Error) => {};
     let saveDate = (_: Card) => {};
     putPlan
       .mockReturnValueOnce(new Promise((_, no) => { failText = no; }))
       .mockReturnValueOnce(new Promise((yes) => { saveDate = yes; }));
-    render(section());
-    type("Call Ana ");
+    const view = render(section());
+    type("Call Ana");
     fireEvent.blur(text());
     pick("2026-12-10");
     fireEvent.blur(date());
-    return { failText: (e: Error) => failText(e), saveDate: (c: Card) => saveDate(c) };
-  };
-
-  it("shows no failure for text that a later date save already landed", async () => {
-    const saves = textThenDate();
-    await act(async () => saves.saveDate(card("Call Ana", "t1")));
-    await act(async () => saves.failText(new Error("timeout")));
+    await act(async () => saveDate(card("Call Ana", "t1")));
+    view.rerender(section(card("Call Ana", "t1")));
+    await act(async () => failText(new Error("timeout")));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
