@@ -74,7 +74,7 @@ describe('App "Fill in" wiring (#2571)', () => {
     const toast = await open()
     await user.click(screen.getByRole('button', { name: 'inline fill in' }))
 
-    const dialog = await screen.findByRole('dialog', { name: 'Finish these to enter Proposal' })
+    const dialog = await screen.findByRole('dialog', { name: 'Required to enter Proposal' })
     expect(within(toast).queryByRole('button', { name: 'Fill in and move' })).not.toBeInTheDocument()
     expect(screen.getByTestId('board-view').parentElement!.contains(dialog)).toBe(false)
     // A plain dismiss, not the toast's close: the refusal state is left alone.
@@ -91,7 +91,7 @@ describe('App "Fill in" wiring (#2571)', () => {
     const user = userEvent.setup()
     const toast = await open()
     await user.click(within(toast).getByRole('button', { name: 'Fill in and move' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Finish these to enter Won' })
+    const dialog = await screen.findByRole('dialog', { name: 'Required to enter Won' })
     await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith())
   })
