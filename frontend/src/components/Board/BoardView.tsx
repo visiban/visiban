@@ -3870,13 +3870,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSearchParams,
   });
   const laneSortOption = laneSort.sort ? laneSort.options.find((o) => o.key === laneSort.sort?.key) : undefined;
+  // #3486: the column's stale quick filter is the viewer's own but sits outside `valuesFilterCriteria`, so it
+  // re-reads under the same filter key; marking it as their change keeps its re-sort from being held.
+  const laneDataKey = useMemo(() => ({ valuesTrigger, activeStaleColumnId }), [valuesTrigger, activeStaleColumnId]);
   // #2700 — the order on screen: own changes at once, others' held while the viewer is busy.
   const liveLanes = useLiveLaneOrder({
     ordered: laneSort.ordered,
     sortOn: !!laneSort.sort,
     boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
     valuesReadAt: valueResults.readAt,
-    dataKey: valuesTrigger,
+    dataKey: laneDataKey,
     // A lane in hand (dragged, or picked up with Space) is busy too: another admin's order must not move it.
     isBusy: () => activeCard !== null || selectedCard !== null || activeSwimlane !== null || pickedLaneRef.current !== null,
     resetToBoardOrder: () => laneSort.setSort(null),

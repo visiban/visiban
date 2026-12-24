@@ -117,7 +117,9 @@ vi.mock('../api/boards', () => ({
 vi.mock('../components/Board/SummaryView', () => ({ default: ({ before }: { before?: import('react').ReactNode }) => <div>{before}</div> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/ColumnHeader', () => ({
-  default: ({ column }: { column: { name: string } }) => <div>{column.name}</div>,
+  default: ({ column, onShowColumnStale }: { column: { id: number; name: string }; onShowColumnStale?: (id: number) => void }) => (
+    <div>{column.name}<button type="button" data-testid={`stale-${column.id}`} onClick={() => onShowColumnStale?.(column.id)} /></div>
+  ),
 }))
 vi.mock('../components/Board/SwimlaneRow', () => ({
   default: ({ swimlane, collapsed, bandSlots, computedValues }: { swimlane: { id: number; name: string }; collapsed?: boolean; bandSlots?: number; computedValues?: BandComputedValues | null }) => (
@@ -747,5 +749,35 @@ describe('BoardView — a re-read that re-sorts lanes waits while the viewer is 
     input.blur()
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
     expect(order()).toEqual([...before].reverse())
+  })
+
+  it("applies the viewer's own stale-column switch at once, typing or not", async () => {
+    vi.clearAllMocks()
+    const counts = (a: number, b: number): ComputedValueResult[] => [{ ...lanes(0)[0], lanes: [a, b].map((value, i) => ({ swimlane_id: 20 + i, value, cards: value, without_number: 0 })) }]
+    cv.list.mockResolvedValue([def(1, { aggregate: 'count', field: null, label: 'Cards' })])
+    cv.results.mockResolvedValue(counts(1, 5))
+    mockSearchParams = new URLSearchParams('lsort=card_count')
+    const base = makeBoard()
+    const [lane, column] = [base.swimlanes[0], base.columns[0]]
+    mockBoardContextValue = makeContext({ board: makeBoard({
+      swimlanes: [{ ...lane, id: 20, name: 'A', position: 0 }, { ...lane, id: 21, name: 'B', position: 1 }],
+      columns: [{ ...column, id: 10, name: 'One' }, { ...column, id: 11, name: 'Two', position: 1 }],
+      cards: [makeCard({ id: 1, column: 10, is_stale: true }), makeCard({ id: 2, uid: 'crd002', column: 11, is_stale: true })],
+    }) })
+    const order = () => screen.getAllByTestId(/^lane-\d+$/).map((el) => el.getAttribute('data-testid'))
+    vi.useFakeTimers()
+    render(<BoardView />)
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    await settle(); await settle()
+    fireEvent.click(screen.getByTestId('stale-10'))
+    await settle()
+    expect(order()).toEqual(['lane-21', 'lane-20'])
+    const input = document.body.appendChild(document.createElement('input'))
+    input.dataset.busy = ''
+    input.focus()
+    cv.results.mockResolvedValue(counts(9, 5))
+    fireEvent.click(screen.getByTestId('stale-11'))
+    await settle()
+    expect(order()).toEqual(['lane-20', 'lane-21'])
   })
 })
