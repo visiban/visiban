@@ -45,7 +45,7 @@ describe('entry requirement copy', () => {
     expect(unmetRequirementLabel(item({ operator: 'gte', operand: '3.5', field_name: 'Score' }))).toBe('Score at least 3.5')
     expect(unmetRequirementLabel(item({ operator: 'min_count', operand: '1', field_name: 'Tags' }))).toBe('Tags with at least 1 choice')
     expect(unmetRequirementLabel(item({ operator: 'min_count', operand: '2', field_name: 'Tags' }))).toBe('Tags with at least 2 choices')
-    expect(unmetRequirementLabel(item({ operator: 'satisfied', field_name: 'Budget' }))).toBe('Budget satisfied')
+    expect(unmetRequirementLabel(item({ operator: 'satisfied', field_name: 'Budget' }))).toBe('Budget done')
     expect(unmetRequirementLabel(meddic)).toBe('MEDDIC complete')
   })
 

@@ -312,7 +312,7 @@ export default function BoardViewMenu(props: Props) {
               <div key={m} className="contents">
                 <dt className="font-semibold text-fg-secondary">{SHOW_AS_LABEL[m]}</dt>
                 <dd className="m-0 min-w-0 text-fg-secondary">
-                  {m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Lanes against a dimension, as a grid."}
+                  {m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Every card against every check, as a grid."}
                   {!!props.showAs!.ignored?.[m]?.length && (
                     <span id={`${panelId}-ignored-${m}`} data-testid={`show-as-ignored-${m}`} className="block text-fg break-words">Won't apply: {props.showAs!.ignored[m]!.join(", ")}.</span>
                   )}

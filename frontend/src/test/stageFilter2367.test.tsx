@@ -11,7 +11,7 @@ import type { BoardFull, Card, Column } from '../types'
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
 
-// #2367 — sub-column and Track state filters. Review (id 10) is split into
+// #2367 — sub-column and Column checks filters. Review (id 10) is split into
 // Doing (101) and Ready (102) with one track (Technical, field 7) whose
 // "Yes" choice resolves done; Backlog (id 11) is a plain stage.
 const review = {
@@ -86,7 +86,7 @@ describe('stage filters (#2367)', () => {
     const board = { columns: [review, backlog], cards: [], labels: [], custom_field_definitions: [], members: [], swimlanes: [] } as unknown as BoardFull
     const filters: FilterState = { ...EMPTY_FILTER, subColumnIds: [101, 999], trackStates: ['open'] }
     const chips = buildFilterChips(board, filters, onChange, 'MM/DD/YYYY')
-    expect(chips.map((c) => c.label)).toEqual(['Review: Doing', 'Any track open'])
+    expect(chips.map((c) => c.label)).toEqual(['Review: Doing', 'Any column check open'])
     chips[0].onDismiss()
     expect(onChange).toHaveBeenLastCalledWith({ ...filters, subColumnIds: [999] })
     chips[1].onDismiss()
@@ -108,12 +108,12 @@ describe('FilterPanel stage rows (#2367)', () => {
     return onChange
   }
 
-  it('shows Sub-column and Track state rows only when the board has them', async () => {
+  it('shows Sub-column and Column checks rows only when the board has them', async () => {
     const u = userEvent.setup()
     setup({ columns: [backlog] })
     await u.click(screen.getByRole('button', { name: /^Filters/ }))
     expect(screen.queryByRole('button', { name: /^Sub-column/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Track state/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Column checks/ })).toBeNull()
   })
 
   it('toggles a sub-column and a track state, and shows the active value', async () => {
@@ -124,7 +124,7 @@ describe('FilterPanel stage rows (#2367)', () => {
     await u.click(screen.getByRole('button', { name: /^Sub-column/ }))
     await u.click(screen.getByRole('checkbox', { name: 'Review: Ready' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, subColumnIds: [102] })
-    await u.click(screen.getByRole('button', { name: /^Track state/ }))
+    await u.click(screen.getByRole('button', { name: /^Column checks/ }))
     await u.click(screen.getByRole('checkbox', { name: 'Not applicable' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, trackStates: ['not_applicable'] })
   })
@@ -134,8 +134,8 @@ describe('FilterPanel stage rows (#2367)', () => {
     const onChange = setup({ columns: [review] }, { ...EMPTY_FILTER, subColumnIds: [101], trackStates: ['done'] })
     await u.click(screen.getByRole('button', { name: /^Filters/ }))
     expect(screen.getByRole('button', { name: /^Sub-column/ })).toHaveTextContent('Review: Doing')
-    expect(screen.getByRole('button', { name: /^Track state/ })).toHaveTextContent('Done')
-    await u.click(screen.getByRole('button', { name: /^Track state/ }))
+    expect(screen.getByRole('button', { name: /^Column checks/ })).toHaveTextContent('Done')
+    await u.click(screen.getByRole('button', { name: /^Column checks/ }))
     await u.click(screen.getByRole('checkbox', { name: 'Done' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, subColumnIds: [101], trackStates: undefined })
   })

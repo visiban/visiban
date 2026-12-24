@@ -53,16 +53,16 @@ describe('StageSettingsPanel help links (#2592)', () => {
   it('has one help link in each of the Sub-columns and Checks sections', () => {
     renderPanel()
     const sub = screen.getByRole('link', { name: 'Learn more about sub-columns, opens docs' })
-    const tr = screen.getByRole('link', { name: 'Learn more about tracks, opens docs' })
+    const tr = screen.getByRole('link', { name: 'Learn more about checks in a column, opens docs' })
     expect(sub).toHaveAttribute('href', expect.stringContaining('/features/sub-columns/#sub-columns-and-tracks'))
     expect(tr).toHaveAttribute('href', expect.stringContaining('/features/sub-columns/#sub-columns-and-tracks'))
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).toContainElement(sub)
     expect(screen.getByRole('region', { name: 'Checks, any order' })).toContainElement(tr)
   })
 
-  it('offers a Which tool? link at the Sub-columns and Tracks hints', () => {
+  it('offers a Which tool? link at the Sub-columns and Checks hints', () => {
     renderPanel()
-    const links = screen.getAllByRole('link', { name: /Which tool\? about choosing between a checklist, a track and a child card/ })
+    const links = screen.getAllByRole('link', { name: /Which tool\? about choosing between a checklist, a check and a child card/ })
     expect(links).toHaveLength(2)
     links.forEach((l) => expect(l).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool')))
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).toContainElement(links[0])

@@ -134,7 +134,7 @@ export function matrixIgnoredFilterNames(
   if (matrixUnappliedCardFields(filters.customFields, defs)) out.push("card fields (this condition works only in Cards)");
   // Sub-column and track state read the stage structure of each card's column, built in the browser.
   if (filters.subColumnIds?.length) out.push("sub-columns (works only in Cards)");
-  if (filters.trackStates?.length) out.push("track states (works only in Cards)");
+  if (filters.trackStates?.length) out.push("column checks (works only in Cards)");
   if (isLaneFilterActive(filters.laneFilter) && !laneFilterApplied) out.push(MATRIX_LANE_CAP_NOTE);
   // A parent on a board you cannot open is hidden from you; only your own board view knows which. "any" filters too:
   // it means "has a parent" (utils/parentFilter.ts); no filter is `undefined`.

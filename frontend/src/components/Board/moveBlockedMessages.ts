@@ -38,7 +38,7 @@ export function unmetRequirementLabel(item: EntryUnmetItem, fields?: UnmetFields
       const n = Number(item.operand);
       return `${name} with at least ${formatOperand(item.operand)} choice${n === 1 ? "" : "s"}`;
     }
-    case "satisfied": return `${name} satisfied`;
+    case "satisfied": return `${name} done`;
     default: return `${name} filled`;
   }
 }

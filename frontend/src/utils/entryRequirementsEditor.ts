@@ -30,7 +30,7 @@ export const MARKER: Record<EntryEnforcement | "off", { cls: string }> = {
 
 export const OPERATOR_LABEL: Record<EntryRequirementOperator, string> = {
   filled: "is filled", gt: "is more than", gte: "is at least", lt: "is less than", lte: "is at most",
-  min_count: "has at least N choices", satisfied: "is satisfied", set_complete: "is complete",
+  min_count: "has at least N choices", satisfied: "is done", set_complete: "is complete",
 };
 /** The number comparisons (#1923; upper bounds `lt`/`lte` #2718). Their operand is a value of the field. */
 export const NUMBER_COMPARISONS = new Set<EntryRequirementOperator>(["gt", "gte", "lt", "lte"]);

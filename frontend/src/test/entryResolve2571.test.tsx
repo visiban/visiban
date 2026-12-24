@@ -74,7 +74,7 @@ describe('requirementHint and unmetEditors', () => {
     expect(requirementHint({ ...amountReq, operator: 'lte' })).toMatch(/^Must be at most /)
     expect(requirementHint({ ...amountReq, operator: 'min_count', operand: '1' })).toBe('Choose at least 1 option')
     expect(requirementHint({ ...amountReq, operator: 'min_count', operand: '2' })).toBe('Choose at least 2 options')
-    expect(requirementHint({ ...amountReq, operator: 'satisfied' })).toBe('Must be satisfied')
+    expect(requirementHint({ ...amountReq, operator: 'satisfied' })).toBe('Must be done')
     expect(requirementHint(ownerReq)).toBe('Required')
   })
 

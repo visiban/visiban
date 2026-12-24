@@ -53,7 +53,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /^Region/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Sub-column/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Track state/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Column checks/ })).toBeNull();
     expect(screen.queryByTestId("filter-panel-advanced-count")).toBeNull();
   });
 
@@ -66,7 +66,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     expect(advancedButton()).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: /^Region/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Column checks/ })).toBeInTheDocument();
     await u.keyboard(" ");
     expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /^Region/ })).toBeNull();
@@ -112,7 +112,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     }
   });
 
-  it("lists Region, Sub-column and Track state in the flat Advanced fields list on a small board", async () => {
+  it("lists Region, Sub-column and Column checks in the flat Advanced fields list on a small board", async () => {
     const u = userEvent.setup();
     setup();
     await openPanel(u);
@@ -120,7 +120,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     const list = screen.getByRole("list", { name: "Advanced fields" });
     expect(within(list).getByRole("button", { name: /^Region/ })).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
-    expect(within(list).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /^Column checks/ })).toBeInTheDocument();
   });
 
   it("keeps the active count and Active row after the user closes Advanced", async () => {
@@ -130,7 +130,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     await u.click(advancedButton());
     expect(advancedButton()).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("filter-panel-advanced-count")).toHaveTextContent("1");
-    expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId("filter-panel-active")).getByRole("button", { name: /^Column checks/ })).toBeInTheDocument();
   });
 
   it("still finds an advanced field by typing its name while Advanced is closed", async () => {
@@ -150,7 +150,7 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
     rerender({ ...EMPTY_FILTER, trackStates: ["open"] });
     await u.click(advancedButton());
     expect(advancedButton()).toHaveAccessibleName("Advanced, 1 active");
-    expect(screen.getByTestId("filter-panel-advanced-summary")).toHaveTextContent("Track state");
+    expect(screen.getByTestId("filter-panel-advanced-summary")).toHaveTextContent("Column checks");
   });
 
   // From 10 fields the panel is grouped; the session key is deliberately NOT set in these tests.
@@ -182,14 +182,14 @@ describe("Filters panel Advanced disclosure (#3176)", () => {
       expect(screen.getByRole("button", { name: /^Field 1/ })).toBeInTheDocument();
     });
 
-    it("lists Sub-column and Track state in the Tracks and sub-columns list once opened", async () => {
+    it("lists Sub-column and Column checks in the Tracks and sub-columns list once opened", async () => {
       const u = userEvent.setup();
       mount();
       await openPanel(u);
       await u.click(advancedButton());
       const list = screen.getByRole("list", { name: "Advanced fields" });
       expect(within(list).getByRole("button", { name: /^Sub-column/ })).toBeInTheDocument();
-      expect(within(list).getByRole("button", { name: /^Track state/ })).toBeInTheDocument();
+      expect(within(list).getByRole("button", { name: /^Column checks/ })).toBeInTheDocument();
     });
   });
 });
