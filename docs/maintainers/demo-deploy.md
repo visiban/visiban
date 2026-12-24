@@ -157,8 +157,8 @@ Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
     !!! warning "The image must be from the same release as the chart, or later"
         From #1873 the chart renders `demo.throttle.userRate` as `DEMO_THROTTLE_USER_RATE`.
-        Backend images from before that change (every 1.2 pre-release, including the
-        chart's `v1.2.0-beta.3` default on `main` today) read only the old
+        Backend images from before that change, which include every 1.2 pre-release,
+        read only the old
         `DEMO_USER_THROTTLE_RATE`.
 
     With such an image the `60000/hour` ceiling is silently
@@ -418,7 +418,8 @@ read `kubectl -n cloudflared logs deploy/cloudflared`.
 
 Fill this in on every (re)deploy. An empty cell is an unverified claim.
 
+**Watch out:** the demo is live, but its earlier deploys were not recorded here. It was already serving before the [2026-10-21 outage](#troubleshooting-cloudflare-error-1033-and-node-diskpressure), so the table below is not a full history.
+
 | Date | Chart / image | Not a CI-runner host | NetworkPolicy enforced (both checks) | Tunnel hostname | `helm test` | By |
 |---|---|---|---|---|---|---|
-| — | not yet deployed | | | | | |
 | 2026-10-21 | n/a (precondition re-check, no deploy) | Yes — `gitlab-runner` unit disabled and inactive, runners deregistered, no `runner-*` containers on the node | not checked | not checked | not checked | Kelly Hair |

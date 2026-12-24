@@ -4,7 +4,7 @@ How to rewrite a Visiban docs page so a reader gets the one thing they need firs
 
 **Why it matters:** Most docs readers are mid-task. They need one command, one setting, or one warning, and they skim to find it. A page that opens with background makes them read the background.
 
-**The big picture:** This guide adapts Axios's *Smart Brevity* format to technical docs. It came out of the Starlight docs spike (#1271), which rewrote `docs/getting-started/` this way in `docs-site/src/content/docs/getting-started/`.
+**The big picture:** This guide adapts Axios's *Smart Brevity* format to technical docs. It came out of the Starlight docs spike (#1271), which rewrote `docs/getting-started/` this way.
 
 Use those pages as worked examples. The follow-up issues that rewrite the rest of `docs/` link here.
 

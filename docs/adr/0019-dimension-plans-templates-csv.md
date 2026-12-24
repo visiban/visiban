@@ -43,9 +43,10 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 - **Question 1:** templates that create cards, or a per-field default plan (next action plus a target-date offset). Either is the condition under which #2978 recipes as group templates, or #2889 and #2572 group defaults, would need template plan content. Then a track's object form above is the additive shape to start from, still never an owner.
 - **Question 2:** a real report that users need plans in a spreadsheet and cannot use the JSON export, or a CSV that carries field types and the dimension flag.
 
-## If the owner approves
+## Dated notes
 
-**Notes:**
 - 2026-12-16: owner accepted the recommended option (A for both questions); #2715 closed.
 
 The docs already state both answers (`docs/features/dimension-fields.md`, `docs/api/boards.md` under the JSON export's `dimension_plans`, `docs/features/export-import.md`, `docs/api/boards.md` under Templates); none of them says "proposed" any more. To reverse either answer, build it as its own issue: question 1 needs the per-field default plan first; question 2 needs the column contract in `docs/api/boards.md`, formula sanitizing of the next action, and import behavior.
+
+> **Note (2026-12-22, #3405):** the finished "If the owner approves" checklist was removed from this record. Git history has it.

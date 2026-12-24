@@ -4,11 +4,13 @@
 
 | | |
 |---|---|
-| **Status** | Proposed, owner decision pending (#2433). This record proposes and decides nothing. Until the owner rules, new boards keep `comfortable`. The ruling is recorded as a dated note under this record, never as a silent rewrite. |
-| **Date** | not recorded (the record has dated notes) |
+| **Status** | Accepted 2026-11-26 (owner ruling, #2433). Dated 2026-11-25. |
+| **Date** | 2026-11-26 |
 | **Issues** | #2433 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
+
+> **Decided 2026-11-26** (see #2433): Comfortable stays the default. The owner ruled: "keep Comfortable as the default density. No change to the default for new boards or boards with no explicit density, and nothing more reaches the Comfortable face in 1.3. Users who want more cards per column switch to Standard or Dense." Also: "if real 1.3 users switch active boards to Standard or Dense in their first week, or report scrolling more than on 1.2, reopen this."
 
 **The question:** the board redesign (#2259, #2272) made the Comfortable card taller than it was in 1.2. Should new boards default to Standard instead, and should more reach the Comfortable face?
 
@@ -74,11 +76,3 @@ Why A over B:
 4. The only evidence for B is a simulated panel, and the issue's own falsification line asks for a real report.
 
 *What would change this to B:* the #1590 baseline or real users showing that teams switch new boards to Standard or Dense soon after creating them, or report scrolling more than in 1.2.
-
-## If the owner approves
-
-- **Either option:** update or delete the "Open for the owner: the default card density for new boards (#2433)" line in `docs/development/board-redesign.md` § Decisions so it does not go stale. The A line below replaces it; under B, replace it with the B outcome.
-- **A:** add a dated note under this record ("Decided \<date\>: Comfortable stays the default; see #2433"), change **Status** to Accepted, and add one line to `docs/development/board-redesign.md` § Decisions: "Decided in #2433: Comfortable stays the default card density for new boards; measured heights are in Technology Decisions." No code, changelog or upgrade note.
-- **B:** a separate implementation MR with: `models.py:214` default and `help_text`, and the migration; `seed_demo_data.py:1093`; `frontend/ui-conventions/cards.md` § Card density table ("Default for") and the blocked-indicator note at line 697 ("`comfortable` is the default for every board created since 1.1"); `docs/features/board.md:376–378`; `docs/features/index.md:383`; `docs/architecture/data-model.md:110` and `:267`; `docs/api/boards.md:78`; a `changed` fragment in `changelog.d/`; a 1.3 note in `docs/administration/upgrade/1.3.md`; and the `e2e/board-redesign.spec.ts` captures if the sample board stops naming its density. Gates: `migration-check`, `regression-check`, `api-docs`.
-
-**Aside, true under either option:** the `card_density` `help_text` (`models.py:215–225`) still describes the 1.1 tiers ("``dense`` shows everything"), which the redesign no longer matches. It is a source change, so it is out of scope for this docs-only record.
