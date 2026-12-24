@@ -34,9 +34,9 @@ describe("activityLabel for dimension plan edits (#2703)", () => {
     ).toMatch(/→ \(none\)$/);
   });
 
-  it("falls back to 'Dimension' on a row with no name", () => {
+  it("falls back to 'Check' on a row with no name", () => {
     expect(activityLabel("dimension_owner_changed", row("dimension_owner_changed", "a", "b", null))).toBe(
-      "Dimension owner: a → b",
+      "Check owner: a → b",
     );
   });
 });

@@ -97,7 +97,7 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
     expect(cards).toHaveAttribute('aria-pressed', 'true')
     expect(within(cards).getByTestId('active-mark')).toBeInTheDocument()
     const defs = within(group).getByTestId('show-as-definitions')
-    expect(defs.textContent).toBe("CardsThis board's own cards.ChildrenOne row per parent card, with its child cards from 4 boards in their columns.MatrixLanes against a dimension, as a grid.")
+    expect(defs.textContent).toBe("CardsThis board's own cards.ChildrenOne row per parent card, with its child cards from 4 boards in their columns.MatrixEvery card against every check, as a grid.")
     expect(within(group).getByText('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')).toBeInTheDocument()
     fireEvent.click(within(group).getByRole('button', { name: 'Matrix' }))
     expect(onChange).toHaveBeenCalledWith('matrix')

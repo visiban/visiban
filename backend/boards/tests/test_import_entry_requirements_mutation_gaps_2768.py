@@ -303,7 +303,7 @@ class FieldDefinitionPinPoolTests(SimpleTestCase):
             self._run(self._dim(4)),
             (
                 None,
-                "'custom_fields' pins 4 dimensions with 'show_on_card'; at most 3 are allowed.",
+                "'custom_fields' pins 4 checks with 'show_on_card'; at most 3 are allowed.",
             ),
         )
 
@@ -322,7 +322,7 @@ class FieldDefinitionPinPoolTests(SimpleTestCase):
         raw = _defs(1, show_on_card=True) + self._dim(4)
         self.assertEqual(
             self._run(raw)[1],
-            "'custom_fields' pins 4 dimensions with 'show_on_card'; at most 3 are allowed.",
+            "'custom_fields' pins 4 checks with 'show_on_card'; at most 3 are allowed.",
         )
 
     def test_swimlane_model_has_one_pool(self):
