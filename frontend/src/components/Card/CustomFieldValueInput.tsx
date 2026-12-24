@@ -294,6 +294,10 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     setConflict(false);
   };
 
+  // Number and mismatched values: behind an explicit Save button the form already holds every keystroke, so there is
+  // nothing here to drop, and Escape goes straight to the host.
+  const holdEscape = (el: HTMLInputElement) => { if (debounceMs > 0) focusedEditRef.current = el; };
+
   const debouncedCommit = (next: string) => {
     setLocal(next);
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
@@ -450,7 +454,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           disabled={disabled}
           autoFocus={autoFocus}
           onChange={(e) => debouncedCommit(e.target.value)}
-          onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
+          onFocus={(e) => holdEscape(e.currentTarget)}
           onBlur={() => { focusedEditRef.current = null; }}
         />
       </div>
@@ -496,7 +500,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         onValueChange: debouncedCommit,
         onPasteError: setPasteError,
         id: inputId,
-        onFocus: (e: React.FocusEvent<HTMLInputElement>) => { focusedEditRef.current = e.currentTarget; },
+        onFocus: (e: React.FocusEvent<HTMLInputElement>) => holdEscape(e.currentTarget),
         onBlur: (e: React.FocusEvent<HTMLInputElement>) => { focusedEditRef.current = null; saveConflictedDraft(e); },
         onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") saveConflictedDraft(); },
         "aria-describedby": [ariaDescribedBy, pasteError ? pasteErrorId : ""].filter(Boolean).join(" ") || undefined,

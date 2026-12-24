@@ -626,6 +626,15 @@ describe('CustomFieldValueInput', () => {
       expect(onCommit).not.toHaveBeenCalled()
     })
 
+    it.each([['number', '1'], ['mismatched', 'abc']])('behind an explicit Save button, Escape in a %s field goes to the host', (_name, value) => {
+      const onHostEscape = vi.fn()
+      function Host() { useEscapeStack(onHostEscape, 30); return <CustomFieldValueInput definition={numberDef()} value={value} onCommit={vi.fn()} debounceMs={0} /> }
+      render(<Host />)
+      act(() => { screen.getByRole('textbox').focus() })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+      expect(onHostEscape).toHaveBeenCalledTimes(1)
+    })
+
     it.each([['number', '1'], ['mismatched', 'abc']])('a %s field that lost focus leaves Escape to the host', (_name, value) => {
       const onHostEscape = vi.fn()
       function Host() { useEscapeStack(onHostEscape, 30); return <CustomFieldValueInput definition={numberDef()} value={value} onCommit={vi.fn()} /> }
