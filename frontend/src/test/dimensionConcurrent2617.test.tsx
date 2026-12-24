@@ -589,20 +589,20 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
 });
 
 describe("history read states", () => {
-  it("announces Loading history on the first read only", async () => {
+  it("announces that the section is loading on the first read only", async () => {
     const view = render(<CardDimensionsSection {...props} card={card(plan())} />);
-    expect(screen.getByText("Loading history")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Loading history")).toBeNull());
+    expect(screen.getByText('Loading the "To finish" section')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Loading the "To finish" section')).toBeNull());
     getActivities.mockReturnValue(new Promise(() => {}));
     view.rerender(<CardDimensionsSection {...props} card={card(plan({ updated_at: T1 }))} />);
     expect(screen.getByText("Last value change: loading")).toBeInTheDocument();
-    expect(screen.queryByText("Loading history")).toBeNull();
+    expect(screen.queryByText('Loading the "To finish" section')).toBeNull();
   });
 
   it("shows the error with its icon and re-reads when the browser comes back online", async () => {
     getActivities.mockRejectedValueOnce(new Error("offline"));
     render(<CardDimensionsSection {...props} card={card(plan())} />);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("History didn't load."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent('The "To finish" section didn\'t load.'));
     expect(screen.getByTestId("dimension-history-error-icon").querySelector('[data-status-icon="warning"]')).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
