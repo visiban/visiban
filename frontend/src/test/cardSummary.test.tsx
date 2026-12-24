@@ -1197,7 +1197,7 @@ describe('CardSummary stale Move pick (#3471)', () => {
     const props = { card, board: b, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }), ...over }
     const view = render(<CardSummary {...props} />)
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
-    const swap = (next: BoardFull) => view.rerender(<CardSummary {...props} board={next} />)
+    const swap = (next: BoardFull, c = card) => view.rerender(<CardSummary {...props} card={c} board={next} />)
     return { props, swap }
   }
   const column = () => screen.getByLabelText(/, Column$/)
@@ -1220,6 +1220,31 @@ describe('CardSummary stale Move pick (#3471)', () => {
     expect(lane()).toHaveTextContent('North America')
     await submit()
     expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  // The fallback is "not picked", not a pick of the place the card had then (#3480).
+  it('moves nothing when a teammate moves the card after the picked column was removed', async () => {
+    const { props, swap } = await open()
+    pickOption(column(), 'Discovery')
+    const gone = { ...board, columns: board.columns.slice(0, 2) } as unknown as BoardFull
+    swap(gone)
+    swap(gone, { ...card, version: 4, column: 1 } as Card)
+    expect(column()).toHaveTextContent('Prospect')
+    await submit()
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
+  })
+
+  it('moves nothing when a teammate moves the card after the picked swimlane was removed', async () => {
+    const emea = { ...board.swimlanes[0], id: 7, name: 'EMEA' }
+    const { props, swap } = await open({}, { ...board, swimlanes: [...board.swimlanes, emea] } as unknown as BoardFull)
+    pickOption(lane(), 'EMEA')
+    swap(board)
+    swap(board, { ...card, version: 4, swimlane: 6 } as Card)
+    expect(lane()).toHaveTextContent('APAC')
+    await submit()
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
   })
 
   it.each([[31, 'an earlier sub-column'], [32, 'the picked sub-column']])('never retargets when %s (%s) is removed', async (gone) => {

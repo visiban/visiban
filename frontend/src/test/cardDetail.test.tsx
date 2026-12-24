@@ -7019,4 +7019,26 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()
     expect(onForceMoveCard).not.toHaveBeenCalled()
   })
+
+  it.each(['move', 'forced move'])('drops a refused %s that answers after its target was removed', async (which) => {
+    const error = Object.assign(new Error('conflict'), {
+      isAxiosError: true, response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
+    })
+    let answer!: (r: { ok: false; error: unknown }) => void
+    const late = vi.fn(() => new Promise<{ ok: false; error: unknown }>((r) => { answer = r }))
+    const now = vi.fn().mockResolvedValue({ ok: false, error })
+    const forced = which === 'forced move'
+    const { popover, column, swap, move } = await open(
+      { onMoveCard: (forced ? now : late) as never, onForceMoveCard: late as never },
+      { ...full, current_user_role: 'admin' },
+    )
+    pickOption(column, 'In Progress')
+    await userEvent.click(move)
+    if (forced) await userEvent.click(await screen.findByRole('button', { name: /anyway/i }))
+    expect(late).toHaveBeenCalledTimes(1)
+    swap({ current_user_role: 'admin', columns: [columns[0], columns[2]] })
+    await act(async () => { answer({ ok: false, error }) })
+    expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
+    expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()
+  })
 })

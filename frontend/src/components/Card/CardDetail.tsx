@@ -998,8 +998,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // A forced move from the popover (#1772) is ours too: the version bump it
   // causes syncs version and location but must not reset the popover.
   moveSubmittingRef.current = moveSubmitting || moveForcing;
-  const moveTargetRef = useRef({ column: moveTargetColumn, swimlane: moveTargetSwimlane });
-  moveTargetRef.current = { column: moveTargetColumn, swimlane: moveTargetSwimlane };
+  const moveTargetRef = useRef({ column: moveTargetColumn, swimlane: moveTargetSwimlane, key: moveTargetKey });
+  moveTargetRef.current = { column: moveTargetColumn, swimlane: moveTargetSwimlane, key: moveTargetKey };
   // Latest live card and localCard, read by async handlers AFTER their await so
   // an onUpdated payload never reflects the render the click happened in (#1777).
   const liveCardRef = useRef(card);
@@ -1349,6 +1349,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // A change of sub-column alone is a move, never a silent close (frontend/CLAUDE.md § Gated stages and tracks).
   const moveIsNoop = moveTargetKey === ownMoveKey && moveTargetSwimlane === localCard.swimlane;
 
+  // A refusal that answers after the target changed (another pick, or the pick was removed, #3471) is about a place
+  // the popover no longer names: shown, its override would force the card into a place that was never refused.
+  const outdatedRefusal = (sent: typeof moveTargetRef.current, err: unknown) =>
+    (sent.key !== moveTargetRef.current.key || sent.swimlane !== moveTargetRef.current.swimlane)
+    && (limitRefusal(err) !== null || entryRefusal(err) !== null);
+
   const handleMoveSubmit = async () => {
     if (!onMoveCard || moveTargetColumn === null || moveTargetSwimlane === null) return;
     // No-op if the card is already in this location.
@@ -1359,6 +1365,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setMoveSubmitting(true);
     setMovePopoverError(null);
     setMoveRefusalFrom(null);
+    const sent = moveTargetRef.current;
     try {
       // position 9999 appends the card to the end of the target cell.
       // useBoard.moveCard never rejects; it reports failure in its result. Only
@@ -1370,6 +1377,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999)
         : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
       if (result && result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) return;
         setMovePopoverError(moveFailureMessage(result.error));
         setMoveRefusalFrom(result.error);
         return;
@@ -1378,6 +1386,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // #2550: focus goes back to the moved card's own Move control, never to the page body.
       closeMovePopover();
     } catch (err) {
+      if (outdatedRefusal(sent, err)) return;
       setMovePopoverError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
     } finally {
@@ -1441,6 +1450,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     const columnId = moveTargetColumn;
     const swimlaneId = moveTargetSwimlane;
     const gates = moveTargetGates;
+    const sent = moveTargetRef.current;
     moveForcingRef.current = true;
     setMoveForcing(true);
     try {
@@ -1450,6 +1460,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999)
           : await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates);
       if (result.ok === false) {
+        if (outdatedRefusal(sent, result.error)) return;
         const refusal = limitRefusal(result.error);
         const entryAgain = entryRefusal(result.error);
         setMovePopoverError(moveFailureMessage(result.error));
@@ -1472,6 +1483,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // Defensive: useBoard.forceMoveCardTo never rejects (it reports failure in
       // its result), but the prop is a plain Promise, so a rejecting caller still
       // gets its cause shown instead of an unhandled rejection.
+      if (outdatedRefusal(sent, err)) return;
       setMovePopoverError(moveFailureMessage(err));
       setMoveRefusalFrom(err);
       if (reason === undefined) focusMoveSubmitRef.current = true;

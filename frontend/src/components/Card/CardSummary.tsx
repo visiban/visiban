@@ -456,18 +456,18 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   }, [moveOpen]);
 
   // #3471: the picked column, sub-column or swimlane was removed while the form is open. The picker goes back
-  // to the card's own place, as a fresh form, and any refusal (with its override) for the old pick goes too:
+  // to "not picked" (null, never the card's place spelled out: that would be a pick, and would send the card back
+  // if someone else then moves it, #3480), and any refusal (with its override) for the old pick goes too:
   // nothing may move the card somewhere the person did not pick. Set during render, so no frame shows it stale.
-  const staleTarget = targetKey !== ownKey && !target;
-  const staleSwimlane = targetSwimlane !== card.swimlane && !board.swimlanes.some((s) => s.id === targetSwimlane);
+  const staleTarget = pickedKey !== null && !target;
+  const staleSwimlane = pickedSwimlane !== null && !board.swimlanes.some((s) => s.id === pickedSwimlane);
   const [staleResets, setStaleResets] = useState(0);
   if (moveOpen && (staleTarget || staleSwimlane)) {
     setStaleResets((n) => n + 1);
-    if (staleTarget) setTargetKey(ownKey);
-    if (staleSwimlane) setTargetSwimlane(card.swimlane);
+    if (staleTarget) setTargetKey(null);
+    if (staleSwimlane) setTargetSwimlane(null);
     setMoveError(null);
-    setMoveRefusalState(null);
-    setMoveEntryRefusal(null);
+    setMoveRefusalFrom(null);
     setReasonOpen(false);
   }
   // That reset can remove the focused control (the override link, the reason box): the Column picker takes focus
