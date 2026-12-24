@@ -46,7 +46,7 @@ describe("ChildCardsSettings turn-off confirm (#2446)", () => {
     const buttons = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
     expect(buttons).toEqual(["Keep it on", "Turn off"]);
     expect(screen.getByRole("button", { name: "Turn off" })).toHaveFocus();
-    expect(announced()).toContain("Turn off children on Pipeline?");
+    await waitFor(() => expect(announced()).toContain("Turn off children on Pipeline?"));
     expectNoLiveRegionAncestor(screen.getByText("Turn off children on Pipeline?"));
     expect(onUpdate).not.toHaveBeenCalled();
     // The switch stays mounted while the confirm is open.
@@ -71,7 +71,7 @@ describe("ChildCardsSettings turn-off confirm (#2446)", () => {
     expect(screen.queryByTestId("children-off-confirm")).toBeNull();
     expect(onUpdate).not.toHaveBeenCalled();
     expect(sw).toHaveFocus();
-    expect(announced()).toBe("");
+    await waitFor(() => expect(announced()).toBe(""));
   });
 
   it("Escape cancels and returns focus to the switch, and is ignored while the request runs", async () => {

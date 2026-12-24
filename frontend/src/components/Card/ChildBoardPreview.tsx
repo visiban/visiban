@@ -219,7 +219,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
       className="flex flex-col gap-3 rounded-lg border border-dashed border-line-boundary bg-sunken p-3"
     >
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="inline-flex items-center min-w-0 max-w-full break-words rounded border border-info/40 px-1.5 py-0.5 text-xs font-semibold text-info">Whole board · Preview of {boardName}</span>
+        <span className="inline-block min-w-0 max-w-full break-words rounded border border-info/40 px-1.5 py-0.5 text-xs font-semibold text-info">Whole board · Preview of {boardName}</span>
         <span className="flex-1" />
         {data && status !== "unavailable" && !showError && (
           <>

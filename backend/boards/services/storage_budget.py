@@ -136,11 +136,10 @@ def storage_budget_refusal(board_id, incoming_bytes, *, board_is_new=False):
     ``board_is_new=True`` is for a writer that created the board in this
     same transaction and has already inserted its file rows (the import with
     files, #3355): those rows are the ``incoming_bytes``, so the board's own
-    rows are left out of both sums instead of being counted twice. Caveat
-    (#3464): the caller charges deduplicated stored bytes (each SHA once)
-    while later checks sum ``CardAttachment.size`` per row, so one file
-    attached to many cards is checked as one copy but counts as many
-    afterward. Nothing
+    rows are left out of both sums instead of being counted twice. The caller
+    passes the sum of those rows' ``size``, the unit both sums use: a file
+    attached to many cards counts once per card, even when the rows share one
+    stored copy (#3464). Nothing
     else can store on a board that has not committed. This lets that writer
     take the budget locks just before COMMIT, after its file writes, instead
     of holding the instance lock across them.

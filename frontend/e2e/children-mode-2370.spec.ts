@@ -353,6 +353,25 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+test('the phone "Children on" line wraps an unbroken board name (320px) (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await routeAuth(page)
+  await routeBoard(page, BOARD as typeof BOARD_FULL)
+  const name = 'Extraordinarilylongunbrokennamethatkeepsgoingonandon'
+  const body = { ...phoneView, child_boards: [{ ...phoneView.child_boards[0], name }, phoneView.child_boards[1]] }
+  await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  )
+  await page.goto(`/boards/${BOARD.id}?show=children`)
+  const link = page.getByTestId('children-mode').getByRole('link', { name })
+  await expect(link).toBeVisible({ timeout: 10_000 })
+  await expect.poll(async () => {
+    const box = await link.boundingBox()
+    return box ? box.x + box.width : Infinity
+  }).toBeLessThanOrEqual(320.5)
+  await expect.poll(() => link.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+})
+
 test('the phone lane band has the Children lane action at 44px (390px)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
   await setup(page)

@@ -1329,7 +1329,7 @@ describe('AdminPage — Escape key', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Invite links\b/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke invite link vbnl_zz' }))
     expect(screen.getByText(/Anyone holding it will no longer be able to join/)).toBeInTheDocument()
-    expect(announced()).toBe('Revoke this invite link? Anyone holding it will no longer be able to join.')
+    await waitFor(() => expect(announced()).toBe('Revoke this invite link? Anyone holding it will no longer be able to join.'))
     expectNoLiveRegionAncestor(screen.getByText('Revoke this invite link? Anyone holding it will no longer be able to join.'))
     expect(screen.getByRole('button', { name: 'Revoke link' })).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -1569,7 +1569,7 @@ describe('AdminPage — maintenance mode', () => {
     await waitFor(() => screen.getByRole('button', { name: 'Turn on maintenance mode' }))
     const prompt = screen.getByText(/Turn on maintenance mode\?/).parentElement as HTMLElement
     const cancel = within(prompt).getByRole('button', { name: 'Cancel' })
-    expect(announced()).toBe('Turn on maintenance mode? Everyone but admins becomes read-only right away.')
+    await waitFor(() => expect(announced()).toBe('Turn on maintenance mode? Everyone but admins becomes read-only right away.'))
     expectNoLiveRegionAncestor(screen.getByText('Turn on maintenance mode? Everyone but admins becomes read-only right away.'))
     cancel.focus()
     fireEvent.click(cancel)
@@ -2033,7 +2033,7 @@ describe('AdminPage — Email (SMTP) settings', () => {
     // The confirm row appears and nothing is sent yet.
     await waitFor(() => screen.getByText(/Switch to database configuration\?/))
     expect(mockPatchAdminEmailSettings).not.toHaveBeenCalled()
-    expect(announced()).toMatch(/^Switch to database configuration\?/)
+    await waitFor(() => expect(announced()).toMatch(/^Switch to database configuration\?/))
     expectNoLiveRegionAncestor(screen.getByText(/^Switch to database configuration\?/))
     // Reversible and removes nothing, so the confirm is warning-toned, not danger (#2571).
     expect(screen.getByRole('group', { name: 'Switch to database' })).toHaveClass('border-warning/40', 'bg-warning/10')

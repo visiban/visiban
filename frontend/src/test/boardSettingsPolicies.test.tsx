@@ -253,7 +253,7 @@ describe('BoardSettingsPoliciesSection — switching rows', () => {
     const question = screen.getByText(PROMPT)
     expect(question.closest('[aria-live]')).toBeNull() // announcer is the only live region (#2232)
     const prompt = question.parentElement as HTMLElement
-    expect(announced()).toBe(PROMPT)
+    await waitFor(() => expect(announced()).toBe(PROMPT))
     await user.click(within(prompt).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByText(PROMPT)).toBeNull()
     expect(rowButton('Review')).toHaveAttribute('aria-expanded', 'true')

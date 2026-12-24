@@ -168,7 +168,7 @@ Size the media volume, or lower the rate, with that in mind. Turning uploads off
 
 - An upload that would take the board over its budget gets `400` with `"code": "board_storage_quota_exceeded"`; one that would take the site over its budget gets `400` with `"code": "instance_storage_quota_exceeded"`. Nothing is stored. The message names the limit, never how much is stored, so a board member does not learn how much the rest of the site holds.
 - The per-card quotas are checked first, then the board budget, then the site budget.
-- Every file on the board's cards counts, archived cards included, because they still take up storage. Deleting attachments makes room. Lowering a budget never deletes anything; a board or site over it accepts new uploads once it is back under.
+- Every file on the board's cards counts, archived cards included, because they still take up storage. A file attached to several cards counts once for each card, including when a board [import with files](../features/export-import.md) stores one shared copy of it. Deleting attachments makes room. Lowering a budget never deletes anything; a board or site over it accepts new uploads once it is back under.
 - The budget is checked while a lock for the board (and one for the site, when that budget is set) is held, so two uploads to different cards cannot both take the last bytes.
     - With the site budget set, uploads across the site are stored one at a time: each waits until the one before it has written its file to storage and committed.
     - The check sums every attachment on the site, which takes longer as the number of attachments grows.

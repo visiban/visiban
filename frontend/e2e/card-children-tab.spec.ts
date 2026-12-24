@@ -32,11 +32,13 @@ const child = (id: number, title: string, column_id: number, over: Record<string
   id, title, board_id: 7, column_id, column_name: '', swimlane_id: 1, swimlane_name: 'Lane', archived: false,
   position: id, assignee: null, blocked: false, blocked_at: null, priority: 'low', due_date: null, labels: [], ...over,
 })
+// A label name is shown in full and wraps (#2747): one with no spaces must not widen the sheet.
+const LONG_LABEL = 'Customer'.repeat(8)
 const populated = {
   count: 5, visible: true, offset: 0, limit: 50,
   results: [
-    child(10, 'Pen-test scoping call with a deliberately long title that has to wrap', 100, {
-      priority: 'high', due_date: '2020-01-02', labels: [{ id: 1, name: 'Security', color: '#EF4444' }, { id: 2, name: 'Customer', color: '#FDE047' }],
+    child(10, `Pen-test scoping call with a deliberately long title that has to wrap ${LONG_LABEL}`, 100, {
+      priority: 'high', due_date: '2020-01-02', labels: [{ id: 1, name: 'Security', color: '#EF4444' }, { id: 2, name: LONG_LABEL, color: '#FDE047' }],
     }),
     child(11, 'Kickoff', 101),
     child(12, 'Firewall review', 102, { blocked: true, blocked_at: new Date(Date.now() - 6 * 86_400_000).toISOString() }),
@@ -154,6 +156,7 @@ for (const width of [880, 540, 390]) {
           await expect(tab.getByTestId('children-limit-line')).toContainText("are this card's")
           // Full card anatomy, the History link, and measured contrast of every text node in the tab.
           await expect(tab.getByTestId('child-card-face').first()).toContainText('High')
+          await expect(tab.getByTestId('child-card-face').first().getByText(LONG_LABEL, { exact: true })).toBeVisible()
           await expect(tab.getByRole('link', { name: 'Movement history of these children' })).toHaveAttribute('href', `/boards/7?view=history&parent=${CARD.id}`)
           // "Work moved" is rendered from the rollup's last_moved_at and covered by the contrast measure below.
           await expect(tab.getByTestId('children-work-moved')).toContainText('Work moved')
@@ -224,3 +227,23 @@ for (const width of [390, 880]) {
     })
   }
 }
+
+test('the Children tab does not scroll sideways for an unbroken board name (390px) (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await setup(page, () => 'populated')
+  const name = 'Extraordinarilylongunbrokennamethatkeepsgoingonandon'
+  await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/children\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...populated, board: { ...populated.board, name } }) }),
+  )
+  await page.goto(`/boards/${PARENT_BOARD.id}?card=${CARD.id}&tab=children`)
+  const tab = page.getByTestId('card-children-tab')
+  await expect(tab.getByRole('heading', { level: 4, name: new RegExp(name) })).toBeVisible({ timeout: 10_000 })
+  await expect.poll(() => tab.evaluate((el) => {
+    let worst = 0
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      if (getComputedStyle(n).overflowY !== 'visible') worst = Math.max(worst, n.scrollWidth - n.clientWidth)
+    }
+    for (const c of Array.from(el.querySelectorAll('h4, p, a[href*="f_parent"], button:not([data-column-button])'))) worst = Math.max(worst, c.getBoundingClientRect().right - 390)
+    return worst
+  })).toBeLessThanOrEqual(1)
+})
