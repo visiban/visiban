@@ -1569,6 +1569,8 @@ class Command(BaseCommand):
                 if column.entry_enforcement == Enforcement.BLOCK:
                     raise CommandError(f"{board.name} / {column.name}: {card.title!r} does not meet a blocking requirement")
                 movement = card.movements.filter(to_column=column).order_by("-moved_at", "-id").first()
+                if movement is None:
+                    raise CommandError(f"{board.name} / {column.name}: {card.title!r} has no move into its column")
                 CardMovement.objects.filter(pk=movement.pk).update(entry_unmet=unmet)
 
     @staticmethod

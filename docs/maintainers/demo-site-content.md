@@ -163,7 +163,7 @@ It is defined in `_demo_site_data.py` with no randomness.
 
 **Sales Territory (Overlay) as the flagship** ([#2599](https://gitlab.com/visiban/visiban/-/issues/2599)).
 
-On top of its spec's 42 cards the seed adds 89 generic deals (131 cards, the largest board of the demo site). It also sets:
+On top of its spec's 42 cards the seed adds 89 generic deals (131 cards, the most active cards of any board on the demo site). It also sets:
 
 - Card weight as deal size.
 - WIP limits on Discover, Qualify and Shape alongside the sample's Validate and Commercial limits (Validate and Commercial run over on purpose).

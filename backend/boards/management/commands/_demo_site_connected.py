@@ -7,7 +7,7 @@ helper (#3507). Three things happen, in this order:
 1. **The overlay board is built out** (#2599). Its spec,
    ``_demo_site_gallery.SALES_OVERLAY``, is also the ``sales_overlay`` gallery
    sample, exported with this layer (#3507). The seeder adds on top: about 90
-   more deals (the largest board of the demo site), a dwell hot spot in Commercial, stages with
+   more deals (the most active cards of any board on the demo site), a dwell hot spot in Commercial, stages with
    sub-columns, tracks, field sets, WIP and weight limits, entry requirements
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
@@ -69,7 +69,7 @@ DELIVERY = "Project Delivery"
 # --- The overlay board (#2599) ----------------------------------------------
 
 #: How many generated deals land in each column of the overlay board, on top
-#: of the spec's 42 cards: 131 in all, the largest board of the demo site.
+#: of the spec's 42 cards: 131 in all, the most active cards of any board on the site.
 #: Validate and Commercial end over their limits (8 and 3, from
 #: the spec); the limits below sit at or above their counts (Discover holds
 #: 16 of its 16).
@@ -824,7 +824,7 @@ def seed_connected(cmd, seeded, users, anchor):
         _seed_entry_requirement_cases(board, new, users, acts)
     else:
         cmd.stdout.write(cmd.style.WARNING(
-            "Skipping the connected boards, the flagship overlay build-out and the activity "
+            "Skipping the flagship overlay build-out, its connected boards and the activity "
             "vocabulary: some of the boards they build on already existed and were not "
             "recreated. Re-run with --wipe to seed them."
         ))

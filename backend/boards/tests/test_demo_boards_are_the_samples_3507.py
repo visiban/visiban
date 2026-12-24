@@ -13,7 +13,8 @@ from io import StringIO
 from unittest import mock
 
 import pytest
-from django.core.management import call_command
+from django.contrib.auth import get_user_model
+from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
@@ -22,7 +23,10 @@ from boards.management.commands import _sample_export as sample_export
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
 from boards.management.commands._demo_site_data import BOARDS
 from boards.management.commands._demo_site_structure import NA, OK, OPEN, STRUCTURE, Pick, apply_structure
-from boards.models import Board, CardParentLink
+from boards.management.commands.seed_demo_data import Command as SeedCommand
+from boards.models import (
+    Board, Card, CardMovement, CardParentLink, Column, ColumnEntryRequirement, CustomFieldDefinition, Swimlane,
+)
 
 MANIFEST = json.loads((sample_export.SAMPLE_DIR / sample_export.MANIFEST_NAME).read_text(encoding="utf-8"))
 ID_BY_NAME = {spec["name"]: spec["gallery"]["id"] for spec in BOARDS}
@@ -394,6 +398,47 @@ class ConnectedPairsAreSkippedCleanlyTests(TestCase):
         board = Board.objects.get(name=connected.PIPELINE)
         self.assertIsNone(board.default_child_board)
         self.assertFalse(board.cards_can_have_children)
+
+
+class EntryRecordRulesTests(TestCase):
+    """_record_unmet_entries: a Warn column leaves a record, a Block column fails the seed."""
+
+    def setUp(self):
+        owner = get_user_model().objects.create_user(username="seeder3507", password="x")
+        self.board = Board.objects.create(name="Entry records", owner=owner)
+        start = Column.objects.create(board=self.board, name="Start", position=0)
+        self.gated = Column.objects.create(board=self.board, name="Gated", position=1)
+        lane = Swimlane.objects.create(board=self.board, name="Lane", position=0)
+        self.field = CustomFieldDefinition.objects.create(board=self.board, name="Spec", field_type="text")
+        ColumnEntryRequirement.objects.create(column=self.gated, field_definition=self.field)
+        self.card = Card.objects.create(
+            board=self.board, column=self.gated, swimlane=lane, title="No spec yet", created_by=owner,
+        )
+        self.move = CardMovement.objects.create(
+            card=self.card, from_column=start, to_column=self.gated, from_swimlane=lane, to_swimlane=lane,
+            moved_by=owner,
+        )
+
+    def _record(self, enforcement):
+        Column.objects.filter(pk=self.gated.pk).update(entry_enforcement=enforcement)
+        self.gated.refresh_from_db()
+        SeedCommand._record_unmet_entries(self.board, [self.gated], {self.card.title: self.card})
+        self.move.refresh_from_db()
+
+    def test_a_warn_column_records_what_was_missing_on_the_move(self):
+        self._record(Column.EntryEnforcement.WARN)
+        self.assertIn("Spec", json.dumps(self.move.entry_unmet))
+
+    def test_a_card_that_does_not_meet_a_block_column_fails_the_seed(self):
+        with self.assertRaisesMessage(CommandError, "does not meet a blocking requirement"):
+            self._record(Column.EntryEnforcement.BLOCK)
+        self.move.refresh_from_db()
+        self.assertFalse(self.move.entry_unmet)
+
+    def test_a_card_with_no_move_into_its_column_fails_the_seed(self):
+        CardMovement.objects.filter(pk=self.move.pk).update(to_column=self.move.from_column)
+        with self.assertRaisesMessage(CommandError, "has no move into its column"):
+            self._record(Column.EntryEnforcement.WARN)
 
 
 @pytest.mark.slow
