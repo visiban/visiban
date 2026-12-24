@@ -472,7 +472,7 @@ describe('Weight off with weight limits (#2894)', () => {
     fireEvent.click(sw('weight'))
     fireEvent.click(await screen.findByRole('button', { name: 'Keep weight on' }))
     expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight stays on.')
-    expect(announced()).toBe('Weight stays on. The weight limits are unchanged.')
+    await waitFor(() => expect(announced()).toBe('Weight stays on. The weight limits are unchanged.'))
     // The announcer speaks the outcome; the visible line is no second live region (#2232).
     expectNoLiveRegionAncestor(screen.getByTestId('weight-limits-status'))
     fireEvent.click(sw('weight'))
@@ -542,7 +542,7 @@ describe('Weight off with weight limits (#2894)', () => {
       render(<CardSectionsSettings board={switched()} isAdmin onUpdate={onUpdate} />)
       fireEvent.click(sw('weight'))
       const keep = await screen.findByRole('button', { name: 'Keep card counts' })
-      expect(announced()).toBe('Restore the 3 weight limits?')
+      await waitFor(() => expect(announced()).toBe('Restore the 3 weight limits?'))
       const group = screen.getByTestId('weight-restore-prompt')
       expect(within(group).getByRole('alert')).toBeEmptyDOMElement()
       expectNoLiveRegionAncestor(within(group).getByText('Restore the 3 weight limits?'))
@@ -590,7 +590,7 @@ describe('Weight off with weight limits (#2894)', () => {
     // The failure slot is mounted with the prompt, empty; the same element then takes the text (#2232).
     const slot = within(screen.getByTestId('weight-off-prompt')).getByRole('alert')
     expect(slot).toBeEmptyDOMElement()
-    expect(announced()).toBe('This board limits work by weight.')
+    await waitFor(() => expect(announced()).toBe('This board limits work by weight.'))
     expectNoLiveRegionAncestor(screen.getByText('This board limits work by weight'))
     reject(new Error('500'))
     await waitFor(() => expect(slot).toHaveTextContent('Failed to change the weight limits. Please try again.'))
