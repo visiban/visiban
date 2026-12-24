@@ -6482,6 +6482,14 @@ describe('CardDetail — a typed title or custom field survives closing the card
     expect(mockUpdateCard).toHaveBeenCalledTimes(1)
   })
 
+  it('an untouched stored title with outer spaces is not sent on hide or close', async () => {
+    const { unmount } = render(<CardDetail {...defaultProps()} card={makeCard({ title: 'Imported ' })} />)
+    hide()
+    unmount()
+    await act(async () => {})
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
   it('hiding the page saves it once; a second event, a blur and the close send nothing more', async () => {
     let resolve!: (c: Card) => void
     mockUpdateCard.mockReturnValue(new Promise((r) => { resolve = r }))

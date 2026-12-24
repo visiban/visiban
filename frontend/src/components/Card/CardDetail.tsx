@@ -1481,11 +1481,13 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   };
   // #3478: leaving without a blur (the sheet closing; the page hidden or unloaded, where unmount effects do
   // not run) saves the typed title, as the due date does (#3363). Not a title held against a rename elsewhere,
-  // not an empty one, and not one a blur has already sent, whether or not that save landed.
+  // not an empty one, and not one a blur has already sent, whether or not that save landed. Not an untouched
+  // one either: a stored title can carry outer spaces (JSON import does not strip), so compare it untrimmed too.
   const titleFlushRef = useRef<() => void>(() => {});
   titleFlushRef.current = () => {
     const title = localCard.title.trim();
-    if (!canEditContent || titleChangedElsewhere || !title || title === titleBaselineRef.current) return;
+    if (!canEditContent || titleChangedElsewhere || localCard.title === titleBaselineRef.current) return;
+    if (!title || title === titleBaselineRef.current) return;
     if (titleSentRef.current?.title === title) return;
     void saveTitle(title);
   };
