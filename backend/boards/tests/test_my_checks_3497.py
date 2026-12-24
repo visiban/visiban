@@ -185,11 +185,25 @@ class MyChecksAccessTests(_Base):
         BoardMembership.objects.filter(board=self.board, user=self.sam).delete()
         self.assertListed([])
 
+    def test_field_of_another_board_is_not_named(self):
+        """A plan whose field is on a board the caller cannot open, as after a
+        card is moved in the Django admin, does not leak that field's name."""
+        private = _board(self.owner, name="Private")
+        _check(_card(self.board, "Moved here"), _dim(private, "Secret audit"), self.sam)
+        self.assertListed([])
+
     def test_viewer(self):
         vic = User.objects.create_user(username="vic", password="x")
         BoardMembership.objects.create(board=self.board, user=vic, role=BoardMembership.Role.VIEWER)
         _check(_card(self.board, "Viewer's"), self.security, vic)
+        _check(_card(self.board, "Sam's"), self.security, self.sam)
         self.assertListed(["Viewer's"], user=vic)
+
+    def test_unknown_stored_role_grants_nothing(self):
+        """Fails closed like get_board_role (Rule 9): a row with a bad role is no access."""
+        _check(_card(self.board, "Mine"), self.security, self.sam)
+        BoardMembership.objects.filter(board=self.board, user=self.sam).update(role="bogus")
+        self.assertListed([])
 
     def test_group_member_and_descendant_group_member(self):
         from groups.models import Group, GroupMembership
@@ -225,20 +239,30 @@ class MyChecksAccessTests(_Base):
     def test_row_that_changes_between_the_two_reads_is_dropped(self):
         """The full read is a later statement, so it checks every condition again."""
         elsewhere = _board(self.owner, name="Elsewhere")
+
+        def move(card, plan, *, with_field):
+            Card.objects.filter(pk=card.pk).update(
+                board=elsewhere, column=elsewhere.todo, swimlane=elsewhere.lane)
+            if with_field:
+                CustomFieldDefinition.objects.filter(pk=plan.field_definition_id).update(board=elsewhere)
+
         changes = {
             "archived": lambda c, p: Card.objects.filter(pk=c.pk).update(archived_at=timezone.now()),
             "done": lambda c, p: Card.objects.filter(pk=c.pk).update(column=self.board.done),
-            "moved": lambda c, p: Card.objects.filter(pk=c.pk).update(
-                board=elsewhere, column=elsewhere.todo, swimlane=elsewhere.lane),
+            # With the field moved too, only the access check can drop the row.
+            "moved": lambda c, p: move(c, p, with_field=True),
+            "moved without its field": lambda c, p: move(c, p, with_field=False),
             "reassigned": lambda c, p: CardDimensionPlan.objects.filter(pk=p.pk).update(owner=self.owner),
+            "no longer a dimension": lambda c, p: CustomFieldDefinition.objects.filter(
+                pk=p.field_definition_id).update(is_dimension=False),
             "deleted": lambda c, p: CardDimensionPlan.objects.filter(pk=p.pk).delete(),
         }
         _check(_card(self.board, "Stays"), self.security, self.sam)
         real = owned_dimension_plans._candidates
-        for name, change in changes.items():
+        for position, (name, change) in enumerate(changes.items(), start=1):
             with self.subTest(name):
                 card = _card(self.board, name)
-                plan = _check(card, self.security, self.sam)
+                plan = _check(card, _dim(self.board, name, position=position), self.sam)
 
                 def read_then_change(*args, change=change, card=card, plan=plan):
                     rows = real(*args)

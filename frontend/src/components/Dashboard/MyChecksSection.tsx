@@ -18,7 +18,8 @@ export const MY_CHECKS_ERROR_COPY = "Couldn't load your checks.";
  * One "My checks" row (#3497): the check leads, not the card, so a card that is also in My cards
  * does not read as a duplicate. The link opens the card on its board. Three lines at every width:
  * the check and its value with the target date at the end, the next action, then the "Target
- * passed" cue and "Card · Board · Column". Every name wraps in full (#2747).
+ * passed" cue and "Card · Board · Column". Every name wraps in full (#2747). The danger text turns
+ * to its on-tint shade on hover: plain danger is under 4.5:1 on the row's hover fill (#2311).
  */
 function MyCheckItem({ row, today, dateFormat }: { row: MyCheckRow; today: string; dateFormat: string }) {
   // The instance's day, as on the card's Dimensions section and the matrix: a target date is the
@@ -29,20 +30,20 @@ function MyCheckItem({ row, today, dateFormat }: { row: MyCheckRow; today: strin
       <Link
         to={cardLink(row.board.id, row.card.id, "")}
         data-testid="mychecks-row"
-        className="flex min-h-11 flex-col gap-0.5 px-[18px] py-2 hover:bg-surface-hover transition-colors motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        className="group flex min-h-11 flex-col gap-0.5 px-[18px] py-2 hover:bg-surface-hover transition-colors motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
         <span className="flex items-start gap-3">
           <span className="min-w-[8ch] flex-1 break-words text-sm text-fg">
             <span className="font-medium">{row.field.name}</span>: {row.value ?? <span className="text-fg-secondary">Not set</span>}<span className="sr-only">,</span>
           </span>
           {row.target_date && (
-            <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums ${passed ? "text-danger font-semibold" : "text-fg-secondary"}`}>{`Target ${formatDateStr(row.target_date, dateFormat)}`}<span className="sr-only">,</span></span>
+            <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums ${passed ? "text-danger font-semibold group-hover:text-danger-on-tint" : "text-fg-secondary"}`}>{`Target ${formatDateStr(row.target_date, dateFormat)}`}<span className="sr-only">,</span></span>
           )}
         </span>
         <span className="min-w-0 break-words text-sm text-fg-secondary">{row.next_action || "No next action"}<span className="sr-only">,</span></span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           {passed && (
-            <span className="inline-flex items-center gap-1 font-semibold text-danger">
+            <span className="inline-flex items-center gap-1 font-semibold text-danger group-hover:text-danger-on-tint">
               <UrgencyGlyph kind="overdue" className="w-3 h-3 shrink-0" />
               Target passed<span className="sr-only">,</span>
             </span>

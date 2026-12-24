@@ -261,7 +261,7 @@ re-checks.
 **REST board list, detail, star, update/destroy, cross-board card query, Home's My checks and attention counts:**
 
 - The queryset and predicate are used by `boards/views/boards.py` `BoardViewSet.get_queryset` and `BoardViewSet.attention_counts` (#3186, `test_revoked_access_drops_the_board_at_once`) and by `boards/views/card_query.py` `CardQueryViewSet`.
-- Home's My checks (#3497, `CardQueryViewSet.dimension_plans_mine`) applies it in `boards/services/owned_dimension_plans.py` `owned_open_checks`, and checks it again on the loaded rows. Removing a member does not clear the checks they own, so ownership alone never lists one (`boards/tests/test_my_checks_3497.py` `test_removed_member_loses_list_and_count`).
+- Home's My checks (#3497, `CardQueryViewSet.dimension_plans_mine`) applies it in `boards/services/owned_dimension_plans.py` `owned_open_checks`, and checks the loaded rows against the same board ids. Removing a member does not clear the checks they own, so ownership alone never lists one (`boards/tests/test_my_checks_3497.py` `test_removed_member_loses_list_and_count`).
 - `board_access_q` is applied by `groups/views.py` `GroupViewSet.boards` GET, `descendant_boards` and `descendant_boards_paged`.
 - Group-derived board access is read from current `GroupMembership` rows only (the same source as `get_board_role`, with the same depth reach), so removing a membership ends access.
 

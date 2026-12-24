@@ -1,6 +1,6 @@
 # List cards across boards
 
-Query cards on every board you can see, and work the queue of cards that need a new assignee.
+Query cards on every board you can see, list the checks you own, and work the queue of cards that need a new assignee.
 
 **Why it matters:** one call can answer a question that spans boards, without reading each board in turn.
 
@@ -183,7 +183,7 @@ This is a deliberately small shape, not the full card object. Open the card on i
 | `403 Forbidden` | The account has a pending password or username change (see [Error responses](index.md#error-responses)), or a personal access token lacks the read baseline scope |
 | `429 Too Many Requests` | Over the `card_query` rate limit |
 
-**Rate limit:** the same `card_query` scope as `GET /api/v1/cards/` (120 requests/minute per user), shared with it. Over the limit the response is
+**Rate limit:** the same `card_query` scope as `GET /api/v1/cards/` (120 requests/minute per user), shared with it and with `GET /api/v1/cards/dimension-plans/mine/`. Over the limit the response is
 `429` with a `Retry-After` header. See [Rate limits](index.md#rate-limits).
 
 **Schema:** the operation ID in the published OpenAPI schema is `api_v1_cards_mine_list`.
@@ -200,7 +200,8 @@ The open checks you own, across every board you can access, for a "My checks" li
 
 Requires board access only (any role, including viewer). Personal access tokens need the `read` scope.
 
-**What is open:** the same rule as the [dimension matrix](board-dimension-matrix.md).
+**What is open:** the value and swimlane rules are those of the [dimension matrix](board-dimension-matrix.md). This list also
+leaves out archived cards, done columns and boards that hide the section.
 
 | The check | Listed |
 |---|---|
@@ -254,7 +255,22 @@ There is no way to fetch the rows past the 50th from this endpoint. A card with 
 | `value` | The dimension's current value, or `null` when it is not set |
 | `next_action` | Up to 200 characters; an empty string when there is none |
 | `target_date` | `YYYY-MM-DD`, or `null` |
-| `card`, `board`, `column` | Where the check is |
+| `card`, `board`, `column` | Where the check is: `card` is `{id, uid, title}`, `board` is `{id, uid, name}`, `column` is `{id, name}` |
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `401 Unauthorized` | No valid credentials; carries a `WWW-Authenticate: Token` header |
+| `403 Forbidden` | The account has a pending password or username change (see [Error responses](index.md#error-responses)), or a personal access token lacks the read baseline scope |
+| `429 Too Many Requests` | Over the `card_query` rate limit |
+
+**Rate limit:** the same `card_query` scope as `GET /api/v1/cards/` (120 requests/minute per user), shared with it and with `GET /api/v1/cards/mine/`. Over the limit the response is
+`429` with a `Retry-After` header. See [Rate limits](index.md#rate-limits).
+
+**Schema:** the operation ID in the published OpenAPI schema is `api_v1_cards_dimension_plans_mine_list`.
+
+---
 
 ## Needs reassignment queue (since 1.3, #3033)
 

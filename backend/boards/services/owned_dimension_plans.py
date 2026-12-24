@@ -15,7 +15,9 @@ Two rules shape the read:
   with done checks and hide open ones behind them. The candidate read is
   narrow (no joins into full rows); only the listed plans are loaded in full.
 
-The query count is fixed: boards, candidates, dimensions, listed plans.
+The query count does not depend on the number of boards or checks: accessible
+boards (plus one query per level of the caller's group tree), candidates,
+dimensions, listed plans.
 """
 
 from django.db.models import Exists, F, OuterRef, Subquery
@@ -36,13 +38,16 @@ def _candidates(user, board_ids):
 
     Tuples of (plan pk, field id, value, lane marks the field not applicable).
     ``is_dimension`` is filtered here because a field can stop being a
-    dimension while a plan row still exists.
+    dimension while a plan row still exists. The field must belong to the
+    card's own board: access is checked on that board, and a plan left behind
+    by a card moved in the Django admin would name a field of the old one.
     """
     return list(
         CardDimensionPlan.objects.filter(
             owner_id=user.pk,
             field_definition__is_dimension=True,
             card__board_id__in=board_ids,
+            field_definition__board_id=F("card__board_id"),
             card__archived_at__isnull=True,
             card__column__is_done=False,
         )
@@ -111,9 +116,11 @@ def owned_open_checks(user):
         plan.pk: plan
         for plan in CardDimensionPlan.objects.filter(pk__in=[pk for pk, _value in listed])
         .select_related("card__board", "card__column", "field_definition")
+        .defer("card__description")  # the one unbounded text column, and no row shows it
         if plan.owner_id == user.pk
         and plan.field_definition.is_dimension
         and plan.card.board_id in board_ids
+        and plan.field_definition.board_id == plan.card.board_id
         and plan.card.archived_at is None
         and not plan.card.column.is_done
     }

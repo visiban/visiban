@@ -98,6 +98,10 @@ describe('MyChecksSection (#3497)', () => {
     expect(within(passed).getByText('Target passed')).toHaveClass('text-danger')
     expect(passed.querySelector('[data-testid="urgency-glyph-overdue"]')).not.toBeNull()
     expect(within(passed).getByText('Target 2027-03-03')).toHaveClass('text-danger')
+    // Plain danger is under 4.5:1 on the row's hover fill (#2311).
+    expect(passed).toHaveClass('group')
+    expect(within(passed).getByText('Target passed')).toHaveClass('group-hover:text-danger-on-tint')
+    expect(within(passed).getByText('Target 2027-03-03')).toHaveClass('group-hover:text-danger-on-tint')
     const today = screen.getByRole('link', { name: /Today/ })
     expect(within(today).queryByText('Target passed')).not.toBeInTheDocument()
     expect(within(today).getByText('Target 2027-03-04')).not.toHaveClass('text-danger')
