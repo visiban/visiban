@@ -22,7 +22,7 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 If nothing matches, the box says so. Escape clears the search.
 
-**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, dimensions) on or off for the whole board; see [Card sections](board.md#card-sections).
+**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board.md#card-sections).
 
 **Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
 

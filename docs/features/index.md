@@ -26,13 +26,13 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 | **Column policies <span class="vb-version" title="Added in 1.3">1.3+</span>** | Write down each column's entry criteria and definition of done | [Column Policies](column-policies.md) |
 | **Entry requirements <span class="vb-version" title="Added in 1.3">1.3+</span>** | Require conditions before a card enters a column | [Entry Requirements](entry-requirements.md) |
 | **Child cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Break a card into work on another board | [Child cards](child-cards.md#child-cards-setting) |
-| **Sub-columns and tracks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a column into steps and parallel checks | [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) |
+| **Sub-columns and checks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a column into steps, and show checks on its cards | [Sub-columns and checks](sub-columns.md#sub-columns-and-tracks) |
 | **Card relations <span class="vb-version" title="Added in 1.2">1.2+</span>** | Show which cards block each other | [Card Relations](card-relations.md) |
 | **Blocked cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Record why work is stuck, and for how long | [Blocked Cards](blocked-cards.md) |
 | **Pull and merge request links <span class="vb-version" title="Added in 1.2">1.2+</span>** | Link a card to its GitHub or GitLab change | [Pull & Merge Request Links](card-links.md) |
 | **Custom fields <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="custom-fields"></a> | Track the data your workflow needs on each card | [Custom Fields](custom-fields.md) |
 | **Swimlane fields <span class="vb-version" title="Added in 1.2">1.2+</span>** | Keep details about each row, such as an account's facts | [Swimlane Fields](swimlane-fields.md) · [Row chip names](swimlane-fields.md#hiding-field-names-on-row-chips) |
-| **Dimension fields <span class="vb-version" title="Added in 1.3">1.3+</span>** | Compare each card's state across several checks | [Dimension Fields](dimension-fields.md) |
+| **Checks (dimension fields) <span class="vb-version" title="Added in 1.3">1.3+</span>** | Compare each card's state across several checks | [Checks](dimension-fields.md) |
 | **Computed values <span class="vb-version" title="Added in 1.3">1.3+</span>** | Total, average or count a number field for each swimlane | [Computed Values](computed-values.md) |
 | **Saved filters**<a id="saved-filters"></a> | Restore a filter combination in one click | [Saved Filters](saved-filters.md) |
 | **Bulk actions**<a id="bulk-operations-data-portability"></a> | Change many cards at once | [Bulk card operations](cards.md#bulk-card-operations) |

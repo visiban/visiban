@@ -53,7 +53,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 | `child_cards` | boolean | no | Read-only mirror of `cards_can_have_children` |
 | `relations` | boolean | no | Card relations |
 | `pull_requests` | boolean | no | Pull requests and merge requests |
-| `dimensions` | boolean | no | Dimensions |
+| `dimensions` | boolean | no | Checks (dimension fields) |
 
 - **Display only.** Turning a section off hides it. It never deletes, refuses or rewrites a card value: the card API keeps returning and accepting every value, and export carries them.
 - **Permission.** Every board member can read it. Only board admins (or site admins) can write it; anyone else gets `403 Forbidden`.

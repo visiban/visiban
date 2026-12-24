@@ -234,7 +234,7 @@ Cards can't be dragged while it is open. The tail follows the card as you scroll
 
 The panel contains all editable fields in two tabs (three on a card that can have children, which adds **Children** after **Card**):
 
-- **Card** — the parent link, blocker, Next action, assignee and due date, then the sections: **About** (description, priority, labels, custom fields, dimensions, weight and any extension sections), **Progress** (the column's definition of done, the checklist and **Time per column**), **Links and files**, and **Connected** (relations). The title, key facts, tabs and footer stay in place while details scroll. While checklist, attachments and comments load, those sections show placeholders and **Archive card** waits.
+- **Card** — the parent link, blocker, Next action, assignee and due date, then the sections: **About** (description, priority, labels, custom fields, checks, weight and any extension sections), **Progress** (the column's definition of done, the checklist and **Time per column**), **Links and files**, and **Connected** (relations). The title, key facts, tabs and footer stay in place while details scroll. While checklist, attachments and comments load, those sections show placeholders and **Archive card** waits.
     - <span class="vb-version" title="Added in 1.3">1.3+</span> An empty checklist, **Links and files** or **Connected** shows no heading; one **Add to this card** row has a button for each (**Checklist**, **Link**, **File or image**, **Related card**) that shows the section ready to add to. You only see buttons for what you can add (a viewer sees no row; the public demo shows only **Checklist**). A section still loading or failed to load keeps its heading, and one you emptied stays until you open another card.
 - **Comments and history** — the card's discussion thread, then the movement and activity timeline under it. See [Card History](card-history.md).
 
@@ -242,7 +242,7 @@ The panel contains all editable fields in two tabs (three on a card that can hav
 
 **When a change can't be saved:** if a change to the title, labels, assignee, due date or priority is refused or never reaches the server, the field goes back to its saved value (a typed title stays in its field to retry) and a message under the card's header says why, for example "Couldn't save the due date. Check your connection and try again." The message uses the server's reason when it gives one and stays until your next change saves.
 
-**Who can edit:** members can edit the content of cards they created: title, typed Next action, due date, description, priority, labels, custom fields, dimensions and their plans, weight, and the pull or merge request link.
+**Who can edit:** members can edit the content of cards they created: title, typed Next action, due date, description, priority, labels, custom fields, checks and their plans, weight, and the pull or merge request link.
 
 On someone else's card these are read-only and a note says "Only the card's creator or an admin can edit this card's details." Board owners, admins and moderators can edit any card. Moving, commenting and the checklist have their own [role rules](rbac/roles.md).
 
@@ -281,7 +281,7 @@ When nobody has typed one, the panel shows, first match wins:
 1. the first open checklist item, items assigned to the card's owner first, then by due date;
 2. the first open child card, on this board or on another board, by due date (only on a board whose cards can have children, or a card that already has some; elsewhere the rule text under the value leaves this step out).
 
-A line under the value says where it came from (for example "checklist item 4 of 7 · Jae · due Dec 4"). Child cards on a board you can't open read "Linked card you can't open" and name nothing. Next actions planned per dimension stay in the dimension panel and are not part of this chain.
+A line under the value says where it came from (for example "checklist item 4 of 7 · Jae · due Dec 4"). Child cards on a board you can't open read "Linked card you can't open" and name nothing. Next actions planned per check stay in the card's **Checks** section and are not part of this chain.
 
 ### Card peek
 

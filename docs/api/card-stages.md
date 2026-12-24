@@ -128,7 +128,7 @@ Archived cards in the column are remapped too, since they keep `gates_passed`. T
 
 ### `GET /api/v1/boards/{board_id}/columns/{column_id}/stage-card-counts/`
 
-Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3 (#2368). The Stage settings panel reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
+Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3 (#2368). Column settings reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
 
 ```json
 {"sub_columns": [{"id": 12, "cards": 3, "archived_cards": 1}, {"id": 13, "cards": 0, "archived_cards": 0}]}

@@ -36,7 +36,7 @@ Three toggles above the timeline choose what the tab shows, each with the card's
 
 All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back.
 
-Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Dimensions**. They are the only timeline filter; a saved **Show full history** choice is ignored.
+Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Checks**. They are the only timeline filter; a saved **Show full history** choice is ignored.
 
 **Open the board's full history** closes the card and opens the board's [Full history](#board-level-movement-history) view (the same as <kbd>H</kbd>). If only **Comments** is on, the History area says it is hidden: turn on **Moves** or **Field changes**, or choose **Show all types**.
 

@@ -51,7 +51,7 @@ See [Card History](../features/card-history.md#deleted-cards-keep-their-history)
 **Watch out:** `purge_card_history` erases movement records and, since 1.3, block, gate transition and activity records, and redacts the card's change-feed events (see [What the purge redacts in the change feed](#what-the-purge-redacts-in-the-change-feed)). A deleted card's title can also remain in the places below.
 
 - **The board [change feed](../api/events.md)** (`GET /api/v1/boards/{id}/events/`), when you have not purged the card. Each event stores its broadcast payload verbatim.
-    - `card.created`, `card.updated` and `card.unarchived` events, and the `card` object inside `card.moved`, hold the full card as it was at that moment: title, description, block reason, custom field values, dimension next actions and external reference. `card.moved` also holds the movement's notes.
+    - `card.created`, `card.updated` and `card.unarchived` events, and the `card` object inside `card.moved`, hold the full card as it was at that moment: title, description, block reason, custom field values, check next actions and external reference. `card.moved` also holds the movement's notes.
     - Deleting a card does not remove or redact these events. They are not tied to the board by a foreign key either, so deleting the board does not remove them.
     - Only a `purge_card_history` run or the [`prune_board_events`](scheduled-jobs.md) job changes them. The job deletes events older than its retention window (30 days by default).
     - Since 1.3 the job runs by default on the Compose `scheduler` service (`SCHEDULE_PRUNE_BOARD_EVENTS`, `03:00` UTC). On Helm it is off until you enable `scheduledJobs.pruneBoardEvents`.

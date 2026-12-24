@@ -8,7 +8,7 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Th
 
 **The big picture:** the board is a grid. Columns are the steps of a pipeline, swimlanes are the entities moving through them (customers, projects, epics), and each card sits in exactly one cell. Every move is logged to the audit trail.
 
-**Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a column split into sub-columns is a **column with sub-columns**.
+**Vocabulary:** a column can be split into sub-columns, which makes it a **column with sub-columns**, and it can show **checks** on its cards. Both are set in **Column settings… › Sub-columns & checks**; see [Sub-columns and checks](sub-columns.md#sub-columns-and-tracks).
 
 !!! note "Small screens"
     Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 600 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)).
@@ -23,7 +23,7 @@ Check **Set as my default board** to have the new board open when you log in, un
 
 No template fit? Select **Blank Board**. It creates no columns at all, so you build the layout yourself.
 
-Templates apply once, at creation. Afterward you can rename, reorder, add, or remove columns freely. A template creates no cards, so it carries no card content such as [dimension plans](dimension-fields.md#dimension-plans-owner-next-action-target-date).
+Templates apply once, at creation. Afterward you can rename, reorder, add, or remove columns freely. A template creates no cards, so it carries no card content such as [check plans](dimension-fields.md#dimension-plans-owner-next-action-target-date).
 
 ### Inline board rename
 
@@ -203,7 +203,7 @@ Columns represent the steps of a pipeline. Each column has:
     - **Limits & aging:** WIP limit, weight limit and **Stale after** (the board default, a number of days, or **Never goes stale**).
     - **Entering this column:** **Guidance**, the entry criteria and whether the mover is shown them or asked to confirm them, marked **Not enforced**, and a read-only summary of the column's entry requirements with a link to **Board settings › Rules**.
     - **Completion:** **Count as completed** and the **Definition of done**. Changing Count as completed recalculates past cycle time, lead time, throughput and the flow chart.
-    - **Stage:** sub-columns, tracks and swimlane exceptions, and what time in the last sub-column counts as (changing it also changes past reports). Stage saves with the rest of the dialog in one **Save**; see [Stage settings](sub-columns.md#stage-settings).
+    - **Sub-columns & checks:** sub-columns, checks and swimlane exceptions, and what time in the last sub-column counts as (changing it also changes past reports). It saves with the rest of the dialog in one **Save**; see [Sub-columns & checks settings](sub-columns.md#stage-settings).
 
     **Save** saves General, Limits & aging, Entering and Completion as one change.
 
@@ -347,7 +347,7 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
     - In that menu, **Move earlier in this cell** and **Move later in this cell** reorder the card one place (each appears only when there is a card that way), and the columns below move it to another column.
     - To change swimlane, open the card and use **Move** in its details.
     - Select several cards with the checkbox on each card and use **Move to…** in the bulk toolbar, which moves them to a column.
-    - In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
+    - In a column split into sub-columns, **Move to…** lists each sub-column ("Discovery: Ready") and adds **Move on to** and **Move back to** steps; see [Sub-columns and checks](sub-columns.md#sub-columns-and-tracks).
 - **View only:** people who cannot edit the board (viewers and collaborators) see a line saying they can open cards and filter but not move or edit them.
 
 ## Real-time indicator
@@ -406,15 +406,15 @@ A board admin chooses the card sections in **Board settings → Cards**. Turning
 | Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
 | Relations | No Relations section |
 | Pull / merge requests | No reference on the face or in the card. |
-| Dimensions | No dimension chips or section |
+| Checks | No check chips or section |
 
 **Yes, but:**
 
 - **Due date:** **Overdue** and **Due soon** still show (without the date) and still come from the stored date, and due-soon emails still send.
 - **Relations:** a card blocked by another card still shows **Blocked**, on the card face and in the opened card's key facts.
-- **Dimensions:**
-    - Turning it off is refused while an entry requirement needs a dimension to be done, or while a column tracks a dimension; change the requirement or remove the column tracks first.
-    - While it is off, a new entry requirement that a dimension is done and a new column track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on.
+- **Checks:**
+    - Turning it off is refused while an entry requirement needs a check to be done, or while a column shows a check; change the requirement or remove the check from the column first.
+    - While it is off, a new entry requirement that a check is done and a new check in a column are refused too, and an imported board (or a board made from a template) that has either comes in with Checks turned back on.
 
 - **Start from a setup** sets several switches at once: *Dates and checklist* (due date and checklist), *Everything* (all on) or *Minimal* (due date only). A setup is not saved; changing any switch afterward shows *Custom*.
 - When a section is off and cards still hold values in it, the row says how many. Quick search still matches hidden values, but filters stop offering a hidden section; an applied or saved filter on one still shows so it can be removed.
@@ -451,13 +451,13 @@ A JSON [export](export-import.md#board-settings-in-a-json-export) carries the sw
 
 ## Find the rest of the board docs
 
-- [Swimlanes and the dimension matrix](swimlanes.md)
+- [Swimlanes](swimlanes.md) and the [matrix](dimension-matrix.md)
 - [Child cards](child-cards.md)
 - [Cards and drag](cards.md)
 - [Filtering, overlays, presets, and views](filtering.md)
 - [Board settings and sharing](board-settings.md)
 - [Export and import](export-import.md)
-- [Sub-columns and tracks](sub-columns.md)
+- [Sub-columns and checks](sub-columns.md)
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 
 <a id="swimlanes"></a><a id="sort-swimlanes"></a><a id="swimlane-limits"></a><a id="swimlane-default-team"></a><a id="swimlane-rollup"></a><a id="swimlane-focus-mode"></a><a id="dimension-matrix"></a><a id="child-cards-setting"></a><a id="what-a-parent-card-is-called"></a><a id="parent-card-child-side"></a><a id="default-child-board-and-add-child"></a><a id="planned-children"></a><a id="children-tab-parent-side"></a><a id="children-mode"></a><a id="child-cards"></a><a id="planned-child"></a><a id="extension-sections-in-card-details"></a><a id="cards"></a><a id="card-density"></a><a id="show-chips"></a><a id="personal-density-override"></a><a id="card-peek-sheet"></a><a id="card-detail-panel"></a><a id="card-peek"></a><a id="drag-and-drop"></a><a id="touch-screens"></a><a id="phone-layout"></a><a id="board-panning"></a><a id="bulk-card-operations"></a><a id="notifications"></a><a id="right-click-to-add"></a><a id="card-actions-menu"></a><a id="card-layout"></a><a id="overdue"></a><a id="checklist"></a><a id="filter-panel"></a><a id="filtering"></a><a id="lane-filters"></a><a id="text-operators-and-wildcards"></a><a id="url-serialized-filter-state"></a><a id="saved-filters"></a><a id="grid-overlays"></a><a id="how-a-cell-is-shaded"></a><a id="dwell-time"></a><a id="notes"></a><a id="board-presets"></a><a id="choosing-a-preset"></a><a id="modified-and-reset"></a><a id="sharing-a-preset-link"></a><a id="board-default-preset"></a><a id="views"></a><a id="history-view"></a><a id="filters"></a><a id="detail-panel"></a><a id="archive-and-restore-events"></a><a id="board-settings"></a><a id="board-member-management"></a><a id="board-sharing"></a><a id="how-fresh-the-public-view-is"></a><a id="enabling-a-share-link"></a><a id="rotating-a-share-link"></a><a id="when-a-share-link-ends-automatically"></a><a id="what-the-public-view-shows"></a><a id="revoking-a-share-link"></a><a id="rate-limiting"></a><a id="api"></a><a id="export-import"></a><a id="export"></a><a id="export-audit-history"></a><a id="board-settings-in-a-json-export-since-13"></a><a id="import"></a><a id="choosing-what-to-import"></a><a id="dates-on-import"></a><a id="sub-columns-and-tracks-13"></a><a id="filtering-by-sub-column-and-track-state"></a><a id="sub-columns-and-tracks"></a><a id="stage-settings"></a><a id="keyboard-shortcuts"></a>

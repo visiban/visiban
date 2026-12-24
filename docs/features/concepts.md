@@ -22,7 +22,7 @@ Each term the app uses for organizing work has one plain definition here, with w
 | A card | [checklist item](#concept-checklist-item), [child card](#concept-child-card), [planned child](#concept-planned-child) |
 | A board (holding cards) | [child board](#concept-child-board) |
 | A board (a way to look at it) | [Matrix](#concept-matrix) |
-| A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
+| A column | [stage](#concept-stage), [sub-columns & checks settings](#concept-stage-settings), [sub-column](#concept-sub-column), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
 | A board | [check](#concept-check), [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
 | A board or group | [health status](#concept-health-status) |
 
@@ -94,21 +94,21 @@ A **role** says what a person can do on a board or group: Admin, Member, Collabo
 
 <a id="concept-stage"></a>
 
-A **stage** is a column. A stage split into sub-columns is a **column with sub-columns**.
+A **stage** is a column: older pages and the API use the word. One split into sub-columns is a **column with sub-columns**.
 
 - **Belongs to:** the board.
 - **Where do I find it?** The board grid. The column's header menu opens its settings.
 - **Full section:** [Lay out the board: Columns](board.md#columns).
 
-### Stage settings
+### Sub-columns & checks settings
 
 <a id="concept-stage-settings"></a>
 
-**Stage settings** is the tab where a board admin sets up a column's sub-columns, checks and swimlane exceptions, for every card in that column.
+**Sub-columns & checks** is the section of Column settings where a board admin sets up a column's sub-columns, checks and swimlane exceptions, for every card in that column.
 
 - **Belongs to:** the column.
 - **Where do I find it?** The column's **⋮** menu, then **Column settings…**, then **Sub-columns & checks**. On a phone, **Column actions**, then **Sub-columns and checks**.
-- **Full section:** [Sub-columns and tracks](sub-columns.md#stage-settings).
+- **Full section:** [Sub-columns & checks settings](sub-columns.md#stage-settings).
 
 ### Sub-column
 
@@ -118,7 +118,7 @@ A **sub-column** is one ordered step inside a column. The steps run from left to
 
 - **Belongs to:** the column.
 - **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Sub-columns & checks**, then **Sub-columns, in order**.
-- **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
+- **Full section:** [Sub-columns and checks](sub-columns.md#sub-columns-and-tracks).
 
 ### Check
 
@@ -216,9 +216,9 @@ A **child card** is a card on another board that carries a piece of a parent car
 
 <a id="concept-child-board"></a>
 
-A **child board** is the board where child cards live: another board that holds cards belonging to cards on a parent board. It works like any other board, with its own columns.
+A **child board** is whichever board a child card lives on. It is not a special kind of board: it has its own columns and its own cards, and some of those cards belong to cards on another board.
 
-- **Belongs to:** the parent board's cards; a parent board can name a default child board.
+- **Belongs to:** nothing: it is a board like any other. A parent board can say **Where new child cards go**.
 - **Where do I find it?** Open a parent card's **Children** tab; it names the board each child is on.
 - **Full section:** [Child cards setting](child-cards.md#child-cards).
 
@@ -248,11 +248,11 @@ A **custom field** is a named, typed value that a board admin adds to every card
 
 <a id="concept-matrix"></a>
 
-The **Matrix** is a read-only layout of the board with one row per card and one column per check.
+The **Matrix** is a read-only view of the board with one row per card and one column per check.
 
 - **Belongs to:** the board; it appears once the board has a check.
 - **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd> to cycle Cards, Children and Matrix (not on phones).
-- **Full section:** [Read dimension fields as a matrix](dimension-matrix.md#dimension-matrix).
+- **Full section:** [Matrix view](dimension-matrix.md#dimension-matrix).
 
 ### Field set
 
@@ -308,7 +308,7 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Group | `concepts.md#concept-group` | `groups.md` |
 | Role | `concepts.md#concept-role` | `rbac/roles.md#the-four-board-roles` |
 | Stage | `concepts.md#concept-stage` | `board.md#board-columns` |
-| Stage settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
+| Sub-columns & checks settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
 | Sub-column | `concepts.md#concept-sub-column` | `sub-columns.md#sub-columns-and-tracks` |
 | Check | `concepts.md#concept-check` | `dimension-fields.md#dimension-fields-13` |
 | Entry criteria | `concepts.md#concept-entry-criteria` | `column-policies.md#column-policies` |

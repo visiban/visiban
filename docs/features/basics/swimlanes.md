@@ -2,7 +2,7 @@
 
 A swimlane is a horizontal row that groups cards, for example by customer or project, and a board admin manages it from the lane's **⋮** menu.
 
-**Why it matters:** lanes let you follow one customer or project across every stage.
+**Why it matters:** lanes let you follow one customer or project across every column.
 
 You need the Admin role on the board.
 
