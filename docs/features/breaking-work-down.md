@@ -2,13 +2,15 @@
 
 <a id="which-tool"></a>
 
-Visiban has six ways to break work down or track progress inside a column. Pick by asking two questions: is it about **this one card** or **every card in the column**, and does it need **its own flow** or just **done / not done**?
+Visiban has seven ways to break work down or track progress inside a column. Pick by asking two questions: is it about **this one card** or **every card in the column**, and does it need **its own flow** or just **done / not done**?
 
-**Why it matters:** the six look alike on the board. A sign-off every card in Review needs can end up hand-typed into each card's checklist, and a piece of work that needs its own team and board can end up as a checklist item nobody else sees.
+**Why it matters:** the seven look alike on the board. A sign-off every card in Review needs can end up hand-typed into each card's checklist, and a piece of work that needs its own team and board can end up as a checklist item nobody else sees.
 
-**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A column is also called a **stage**, and a stage split into sub-columns is a **column with sub-columns** (see [Split a column into steps and tracks](sub-columns.md)). Neither sub-columns nor tracks block a move.
+**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A dimension belongs to the board, so every card on it carries the same check. A column is also called a **stage**, and a stage split into sub-columns is a **column with sub-columns** (see [Split a column into steps and tracks](sub-columns.md)). Neither sub-columns nor tracks block a move.
 
-## Compare the six
+## Compare the seven
+
+<a id="compare-the-six"></a>
 
 | Tool | Use when | Belongs to | What it shows on the board |
 |---|---|---|---|
@@ -16,17 +18,19 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 | [Child card](child-cards.md#child-cards-setting) (on another board) | a piece of the work needs its own workflow, usually on another team's board | the card | child progress on the parent card's footer |
 | [Sub-columns](sub-columns.md#sub-columns-and-tracks) | every card in a column works through the same ordered steps | the column | the card's position in the column with sub-columns (or a progress bar with **Show sub-columns** off) |
 | [Tracks](sub-columns.md#sub-columns-and-tracks) | every card in a column gets the same checks, in any order | the column | one chip per track on the card |
+| [Dimensions](dimension-fields.md#dimension-fields-13) | the same status compared across cards, with an owner and date | the board | a chip per pinned dimension, and the [Matrix](dimension-matrix.md#dimension-matrix) |
 | [Entry criteria](column-policies.md) (column policy) | remind the mover what "ready" means on entry | the column | nothing on the card; shown on the column header and when a card enters |
 | [Entry requirements](entry-requirements.md) | the server checks a card's custom fields before it may enter | the column | a notice when a move is refused, or flagged in Warn mode |
 
 ## The two-question rule
 
-1. **Is it about this one card, or every card in the column?** One card: a checklist or a child card. Every card: sub-columns, tracks, entry criteria or entry requirements.
+1. **Is it about this one card, or every card in the column?** One card: a checklist or a child card. Every card: sub-columns, tracks, dimensions, entry criteria or entry requirements.
 2. **Does it need its own flow, or just done / not done?**
     - For one card: its own flow (an owner on another team, its own columns, its own history) is a child card. Done / not done is a checklist item.
     - For every card in the column:
         - steps that happen in order are sub-columns
         - checks that can finish in any order are tracks
+        - the same status compared across cards in any column, with an owner and date, is a dimension
         - a reminder of what "ready" means before a card comes in is entry criteria
         - a condition the server checks on the card's custom fields before it may enter is an entry requirement
 
@@ -50,6 +54,8 @@ Split **Build** into those three sub-columns in its **Stage** tab. Cards move th
 **Tracks.** Every card in **Review** needs a Legal sign-off and a Security sign-off, in either order. Add two tracks, "Legal" and "Security", in the **Stage** tab instead of typing them into each card's checklist.
 
 Each card shows a chip per track, and its value is set in the card's **Custom fields**. A swimlane where Legal does not apply can mark that track not applicable for all its cards.
+
+**Dimensions.** Every card on a sales board needs a security review, whichever column it is in, and someone has to own it by a date. Make "Security review" a dropdown field with **Dimension** on. Each card can give it an owner, a next action and a target date, and the Matrix compares it across cards.
 
 **Entry criteria.** Before a card enters **Review**, the mover should confirm "Tests pass" and "Description is complete". Write those as the column policy's entry criteria and choose **Ask the mover to confirm**.
 

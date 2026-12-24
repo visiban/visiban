@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import HelpLink from "../Common/HelpLink";
 import { flushSync } from "react-dom";
 import type { BoardFull, Card, CardActivity } from "../../types";
 import { userDisplayName } from "../../types";
@@ -904,7 +905,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   return (
     <section data-fact-section="dimensions" aria-labelledby="card-dimensions-heading" className="flex flex-col gap-2" data-testid="card-dimensions">
       <div>
-        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Checks</h3>
+        <div className="flex items-center gap-2 min-w-0"><h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Checks</h3><HelpLink topic="checks" /></div>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
         <p className="text-xs text-fg-muted">The same checks are on every card. Values save when you pick one; owner, date and next action save when you leave the field.</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}

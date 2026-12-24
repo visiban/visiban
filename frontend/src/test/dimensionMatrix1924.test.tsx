@@ -991,3 +991,8 @@ describe('dimension matrix #2746', () => {
     expect(loadMatrixView(1)).toEqual(DEFAULT_MATRIX_VIEW)
   })
 })
+
+it('the matrix toolbar links the dimensions help topic (#3494)', async () => {
+  renderMatrix()
+  expect(await screen.findByRole('link', { name: 'Learn more about how checks work, opens docs' })).toBeInTheDocument()
+})

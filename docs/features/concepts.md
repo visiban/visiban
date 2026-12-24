@@ -20,8 +20,10 @@ Each term the app uses for organizing work has one plain definition here, with w
 |---|---|
 | The basics | [board](#concept-board), [card](#concept-card), [swimlane](#concept-swimlane), [movement](#concept-movement), [group](#concept-group), [role](#concept-role) |
 | A card | [checklist item](#concept-checklist-item), [child card](#concept-child-card), [planned child](#concept-planned-child) |
+| A board (holding cards) | [child board](#concept-child-board) |
+| A board (a way to look at it) | [Matrix](#concept-matrix) |
 | A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
-| A board | [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility), [check](#concept-check) |
+| A board | [check](#concept-check), [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
 | A board or group | [health status](#concept-health-status) |
 
 ## The basics
@@ -210,6 +212,16 @@ A **child card** is a card on another board that carries a piece of a parent car
 - **Where do I find it?** The card's **Children** tab, with **Add child**. A board admin turns the feature on in **Board settings → Rules & limits → Child cards** with **Cards on this board can have children**.
 - **Full section:** [Child cards setting](child-cards.md#child-cards).
 
+### Child board
+
+<a id="concept-child-board"></a>
+
+A **child board** is the board where child cards live: another board that holds cards belonging to cards on a parent board. It works like any other board, with its own columns.
+
+- **Belongs to:** the parent board's cards; a parent board can name a default child board.
+- **Where do I find it?** Open a parent card's **Children** tab; it names the board each child is on.
+- **Full section:** [Child cards setting](child-cards.md#child-cards).
+
 ### Planned child
 
 <a id="concept-planned-child"></a>
@@ -231,6 +243,16 @@ A **custom field** is a named, typed value that a board admin adds to every card
 - **Belongs to:** the board.
 - **Where do I find it?** **Board settings → Card fields** or **Swimlane fields**. Values show on the card, in its **Custom fields** section, or on the lane band.
 - **Full section:** [Custom Fields](custom-fields.md#custom-fields).
+
+### Matrix
+
+<a id="concept-matrix"></a>
+
+The **Matrix** is a read-only layout of the board with one row per card and one column per check.
+
+- **Belongs to:** the board; it appears once the board has a check.
+- **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd>.
+- **Full section:** [Read dimension fields as a matrix](dimension-matrix.md#dimension-matrix).
 
 ### Field set
 
@@ -296,6 +318,8 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Checklist item | `concepts.md#concept-checklist-item` | `cards.md#checklist` |
 | Child card | `concepts.md#concept-child-card` | `child-cards.md#child-cards` |
 | Planned child | `concepts.md#concept-planned-child` | `child-cards.md#planned-child` |
+| Child board | `concepts.md#concept-child-board` | `child-cards.md#child-cards` |
+| Matrix | `concepts.md#concept-matrix` | `dimension-matrix.md#dimension-matrix` |
 | Custom field | `concepts.md#concept-custom-field` | `custom-fields.md#custom-fields` |
 | Field set | `concepts.md#concept-field-set` | `swimlane-fields.md#field-sets` |
 | Band, Details and Hidden | `concepts.md#concept-field-visibility` | `swimlane-fields.md#field-visibility` |

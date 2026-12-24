@@ -106,7 +106,7 @@ Returns the authenticated user's profile.
     - The web client seeds it to `true` once, while it is `null`, when a saved filter or Recent filter uses an Advanced field, so seeding happens once per account rather than once per browser.
     - Writable. Added in 1.3; nullable since 1.3 as an additive change.
 - **`dismissed_notices`:**
-    - Each is one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`, `tip_child_cards`; new values may be added in a minor release, so ignore ones you don't know.
+    - Each is one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`, `tip_child_cards`, `tip_dimensions`, `tip_child_cards_use`; new values may be added in a minor release, so ignore ones you don't know.
     - Lists the notices you dismissed with [`POST /api/v1/auth/me/notices/{key}/dismiss/`](#post-apiv1authmenoticeskeydismiss), plus `upgrade_line`, `upgrade_line_admin`, `moved_board_actions` and `moved_view` whenever you are not eligible for them.
     - Eligible means your account was created before this server upgraded to 1.3 (the "Moved here" notes describe that release's toolbar). A server installed fresh at 1.3 or later, or one whose upgrade time was not recorded, lists all four for everyone.
     - `tip_compact_marks` (the one-time note that explains the marks on Compact cards) is never implied: it is for new accounts too. Read-only. Added in 1.3.
@@ -321,7 +321,7 @@ It is refused with `403`:
 - while a forced password or username change is pending, like other endpoints
 - in the [hosted demo](../administration/demo-data.md#hosted-demo-instance) (`code: "demo_read_only"`), where every visitor shares one account
 
-**Path parameter:** `key` — one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`, `tip_child_cards`.
+**Path parameter:** `key` — one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`, `tip_child_cards`, `tip_dimensions`, `tip_child_cards_use`.
 
 **Request body:** none.
 

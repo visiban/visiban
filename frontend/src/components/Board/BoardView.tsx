@@ -17,7 +17,8 @@ import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
-import { changedTrackValue, COMPACT_MARKS_TEXT, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { pinnedDimensionStates } from "../../utils/dimensionChips";
+import { changedDimension, changedTrackValue, COMPACT_MARKS_TEXT, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
 import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
@@ -4421,6 +4422,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return c.is_stale || kind === "overdue" || kind === "due-soon";
     });
   }, [isPhone, view, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
+  const cardSections = useResolvedCardSections(board.card_sections);
+  // #3494: the dimensions and child cards tips anchor only under a column whose cards draw the concept: chips need
+  // a pinned dimension outside Compact and Dense (tracks have their own chips and tip), a child count needs the full face.
+  const { dimensionsByColumn, childCardColumnIds } = useMemo(() => {
+    const dimensionsByColumn = new Map<number, string[]>();
+    const childCardColumnIds = new Set<number>();
+    const compact = !isPhone && cardLayout === "compact";
+    if (view !== "board" || compact || effectiveCardDensity === "dense") return { dimensionsByColumn, childCardColumnIds };
+    const columnById = new Map(board.columns.map((c) => [c.id, c]));
+    for (const card of board.cards) {
+      if (card.archived_at || (filteredCardIds !== null && !filteredCardIds.has(card.id))) continue;
+      if ((card.children_rollup?.total ?? 0) > 0) childCardColumnIds.add(card.column);
+      if (!cardSections.dimensions || dimensionsByColumn.has(card.column)) continue;
+      const tracks = columnById.get(card.column)?.tracks ?? [];
+      const names = pinnedDimensionStates(card, board.custom_field_definitions, tracks.map((t) => ({ id: t.field_id }))).map((d) => d.name);
+      if (names.length > 0) dimensionsByColumn.set(card.column, names);
+    }
+    return { dimensionsByColumn, childCardColumnIds };
+  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,
@@ -4439,6 +4459,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #3174: the entry tip only where the header draws the entry marker for this viewer.
     columnRulesShown: columnRules.show,
     entryUnmetByColumn,
+    dimensionsByColumn,
+    childCardColumnIds,
   });
   retireNoticeRef.current = firstMeet.retire;
   // #3492: the card sheet's pointer to the child cards switch. Every condition must be positively known, so a
@@ -4466,6 +4488,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onCardDetailUpdated = useCallback((c: Card) => {
     const b = latestBoardRef.current;
     if (b && changedTrackValue(b.cards.find((x) => x.id === c.id), c, b.columns)) retireNoticeRef.current("tip_tracks");
+    if (b && changedDimension(b.cards.find((x) => x.id === c.id), c, b.custom_field_definitions)) retireNoticeRef.current("tip_dimensions");
     onCardUpdated(c);
   }, [onCardUpdated]);
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
@@ -5034,7 +5057,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Memoized on the map (and above the view early returns, hook order): a fresh
   // object each render would change the context value and re-render every
   // CardItem past its memo.
-  const cardSections = useResolvedCardSections(board.card_sections);
   // #2887: cards show weight only while a limit that uses it is enforced (columns already loaded).
   const weightLimitActive = useMemo(
     () => hasActiveWeightLimit(

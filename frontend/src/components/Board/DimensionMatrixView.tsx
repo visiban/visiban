@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HelpLink from "../Common/HelpLink";
 import type { BoardFull, CustomFieldDefinition, DimensionMatrixCell, DimensionMatrixCounts, DimensionMatrixResolution, DimensionMatrixRow } from "../../types";
 import { isDimensionField } from "../../utils/stages";
 import { dimensionFilterChips } from "./filterChips";
@@ -393,6 +394,7 @@ export default function DimensionMatrixView({
         <button type="button" className={QUIET} aria-pressed={!keyVisible} onClick={() => setKeyVisible((v) => !v)}>
           {keyVisible ? "Hide key" : "Show key"}
         </button>
+        <HelpLink topic="checks" />
         {viewCustom && (
           <button type="button" className={QUIET} aria-label="Reset view to defaults (sort, group and checks)" onClick={resetView}>Reset view</button>
         )}

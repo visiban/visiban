@@ -179,7 +179,10 @@ export type NoticeKey =
   | "moved_view"
   // #3317: the one-time note on the View trigger that explains the marks on Compact cards.
   | "tip_compact_marks"
-  | "tip_child_cards";
+  | "tip_child_cards"
+  // #3494: first-use tips for checks and child cards.
+  | "tip_dimensions"
+  | "tip_child_cards_use";
 
 export interface User {
   id: number;

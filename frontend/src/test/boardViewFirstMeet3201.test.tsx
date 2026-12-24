@@ -601,3 +601,36 @@ describe('BoardView — child cards pointer (#3492)', () => {
     expect(screen.getByRole('button', { name: 'Set up child cards' })).toHaveFocus()
   })
 })
+
+// #3494: the dimensions and child cards tips anchor only where a card draws the concept.
+describe('BoardView — dimensions and child cards tips wiring (#3494)', () => {
+  const DIMENSION = { id: 9, uid: 'f9', name: 'Security review', field_type: 'dropdown', choices: [], position: 0, show_on_card: true, is_dimension: true }
+  const show = (over: Partial<Card>, boardOver: Partial<BoardFull> = {}) => {
+    const cardOver = { custom_field_values: [], ...over }
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [col(10, 0)], current_user_role: 'member', custom_field_definitions: [DIMENSION] as never, cards: [{ ...CARD, column: 10, ...cardOver } as Card], ...boardOver }) })
+    return render(<BoardView currentUser={member()} />)
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+    phone.on = false
+  })
+
+  it('a pinned dimension chip brings the dimensions tip', () => {
+    show({})
+    expect(screen.getByTestId('first-meet-tip')).toHaveTextContent('Cards here show Security review')
+  })
+
+  it('a card with children and no pinned dimension brings the child cards tip', () => {
+    show({ children_rollup: { visible: false, total: 2 } }, { custom_field_definitions: [] })
+    expect(screen.getByTestId('first-meet-tip')).toHaveTextContent('have child cards on another board')
+  })
+
+  it('compact cards draw neither, so there is no tip', () => {
+    localStorage.setItem('user:prefs:card-layout', 'compact')
+    show({ children_rollup: { visible: false, total: 2 } })
+    expect(screen.queryByTestId('first-meet-tip')).toBeNull()
+  })
+})

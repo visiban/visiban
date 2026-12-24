@@ -387,6 +387,12 @@ export const HELP_TOPICS = {
     subject: "checks in a column",
     summary: "How a column's checks work.",
   },
+  checks: {
+    path: "features/dimension-fields/",
+    anchor: "dimension-fields-13",
+    subject: "how checks work",
+    summary: "How a check works and how to set one up.",
+  },
   checklist: {
     path: "features/cards/",
     anchor: "checklist",

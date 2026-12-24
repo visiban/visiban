@@ -426,3 +426,8 @@ describe("Not set in the Checks section (#2974)", () => {
     expect(blocks.map((b) => [b.state, !!b.notSet])).toEqual([["open", true], ["not_applicable", false]]);
   });
 });
+
+it("the Checks heading links the checks help topic (#3494)", () => {
+  renderSection(makeCard({}));
+  expect(screen.getByRole("link", { name: "Learn more about how checks work, opens docs" })).toBeInTheDocument();
+});
