@@ -606,6 +606,42 @@ describe('CardSummary', () => {
       await waitFor(() => expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument())
     })
 
+    // #3480: "Move anyway" must never force the card into a place that was not the one refused.
+    it.each([
+      ['swimlane', { swimlane: 6 }, false],
+      ['swimlane, with the reason box open', { swimlane: 6 }, true],
+    ])('a teammate moving the card to another %s clears the refusal and its override', async (_name, moved, openReason) => {
+      const me = { id: 7, username: 'ada', display_name: 'Ada', avatar_url: '' }
+      const mine = { ...card, assignee: me, assigned_by: 9 } as unknown as Card
+      const props = {
+        card: mine, board: { ...board, current_user_role: 'member', allow_assignee_override: true } as unknown as BoardFull, currentUserId: 7, canEdit: true,
+        onClose: vi.fn(), onOpenCard: vi.fn(), onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: softRefusal() }),
+      }
+      const { rerender } = render(<CardSummary {...props} />)
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+      pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      const override = await screen.findByRole('button', { name: /^Move anyway/ })
+      if (openReason) await userEvent.click(override)
+      else override.focus()
+      rerender(<CardSummary {...props} card={{ ...mine, version: 4, ...moved } as Card} />)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Move anyway/ })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Move card' })).toHaveFocus()
+    })
+
+    it('a change to the card that is not a move keeps the refusal', async () => {
+      const props = { card, board: adminBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: softRefusal() }) }
+      const { rerender } = render(<CardSummary {...props} />)
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+      pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
+      await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+      rerender(<CardSummary {...props} card={{ ...card, version: 4, title: 'Renamed' } as Card} />)
+      expect(screen.getByRole('alert')).toHaveTextContent('has reached its limit')
+      expect(screen.getByRole('button', { name: /^Move anyway/ })).toBeInTheDocument()
+    })
+
     it('collects a reason from an eligible assignee before forcing (#1923)', async () => {
       const onForceMoveCard = vi.fn().mockResolvedValue({ ok: true })
       const me = { id: 7, username: 'ada', display_name: 'Ada', avatar_url: '' }

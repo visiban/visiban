@@ -161,8 +161,9 @@ export function useBoardSocket(
       ws.onmessage = (e) => {
         resetPingTimeout();
         serverCloses = 0;
-        // Not React state (#3375): the caller is BoardView, and a frame that changes nothing on the
-        // board, such as a ping, must not re-render it. See useBoardLastEvent.
+        // Not React state (#3375): the caller is BoardView, and a keepalive ping must not re-render it.
+        // (Any other frame renders it once, even one that changes nothing: `noteFrameApplied`, #3474.)
+        // See useBoardLastEvent.
         recordBoardLastEvent(socketBoardId, Date.now());
         try {
           const data = JSON.parse(e.data) as BoardEvent;

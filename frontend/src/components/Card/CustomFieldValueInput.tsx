@@ -266,7 +266,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     };
   }, []);
 
-  // Text and URL inputs (#2036): Escape reverts the edit and moves focus to the
+  // Text, number, date and URL inputs (#2036): Escape reverts the edit and moves focus to the
   // enclosing dialog (#2082) through the stack instead of an input-level handler, so the host panel or modal does
   // not also close. Returns false unless one of those inputs has focus, so
   // Escape still reaches the host when nothing is being edited. The default
@@ -285,6 +285,14 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     flushSync(() => cancelEditRef.current?.());
     focusEnclosingDialog(el);
   }, escapePriority ?? 44);
+
+  /** Escape in a field saved on a debounce: drops the edit and its pending save, which closing would flush (#3478). */
+  const cancelTypedEdit = () => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = null;
+    setLocal(value ?? "");
+    setConflict(false);
+  };
 
   const debouncedCommit = (next: string) => {
     setLocal(next);
@@ -427,6 +435,11 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         </div>
       );
     }
+    cancelEditRef.current = () => {
+      cancelTypedEdit();
+      // Uncontrolled: it starts empty, never showing the stored value.
+      if (focusedEditRef.current) focusedEditRef.current.value = "";
+    };
     return (
       <div>
         <p className="text-xs text-warning h-4 mb-1">Stored value doesn't match this field's current type. Edit to replace it.</p>
@@ -437,6 +450,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           disabled={disabled}
           autoFocus={autoFocus}
           onChange={(e) => debouncedCommit(e.target.value)}
+          onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
+          onBlur={() => { focusedEditRef.current = null; }}
         />
       </div>
     );
@@ -444,12 +459,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
 
   switch (definition.field_type) {
     case "text":
-      cancelEditRef.current = () => {
-        if (debounceTimer.current) clearTimeout(debounceTimer.current);
-        debounceTimer.current = null;
-        setLocal(value ?? "");
-        setConflict(false);
-      };
+      cancelEditRef.current = cancelTypedEdit;
       return (
         <div>
           <input
@@ -472,7 +482,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
 
     case "number": {
       // Escape from Use theirs takes theirs, as it does from a text field (#3361).
-      cancelEditRef.current = () => { setLocal(value ?? ""); setConflict(false); };
+      cancelEditRef.current = cancelTypedEdit;
       // #1391: a prefix/suffix renders as a non-editable adornment beside the
       // raw numeric input — the value typed and stored is still the plain
       // number. Without either, the input renders exactly as before.
@@ -486,7 +496,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         onValueChange: debouncedCommit,
         onPasteError: setPasteError,
         id: inputId,
-        onBlur: (e: React.FocusEvent<HTMLInputElement>) => saveConflictedDraft(e),
+        onFocus: (e: React.FocusEvent<HTMLInputElement>) => { focusedEditRef.current = e.currentTarget; },
+        onBlur: (e: React.FocusEvent<HTMLInputElement>) => { focusedEditRef.current = null; saveConflictedDraft(e); },
         onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") saveConflictedDraft(); },
         "aria-describedby": [ariaDescribedBy, pasteError ? pasteErrorId : ""].filter(Boolean).join(" ") || undefined,
         disabled,

@@ -476,6 +476,22 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     if (submitFocusRequests > 0) moveSubmitRef.current?.focus();
   }, [submitFocusRequests]);
 
+  // A refusal is about the place it named. That place also changes when someone else moves the card under a picker
+  // nobody touched, and "Move anyway" would then force the card into a place that was never refused (#3480).
+  const refocusAfterClear = useRef(false);
+  useLayoutEffect(() => {
+    refocusAfterClear.current = moveError !== null && !!moveFormRef.current?.contains(document.activeElement);
+    setMoveError(null);
+    setMoveRefusalFrom(null);
+    setReasonOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires when the target changes only
+  }, [targetColumn, targetGates, targetSwimlane]);
+  // The override link or reason box that had focus is gone with the refusal: "Move card" takes it, as above.
+  useLayoutEffect(() => {
+    if (refocusAfterClear.current && document.activeElement === document.body) moveSubmitRef.current?.focus();
+    refocusAfterClear.current = false;
+  }, [moveError]);
+
   const forceMove = async (reason?: string) => {
     if (!onForceMoveCard || inFlightRef.current || movesPaused) return;
     inFlightRef.current = true;

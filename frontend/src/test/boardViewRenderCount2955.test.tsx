@@ -380,12 +380,27 @@ describe('BoardView re-renders only the card faces that changed (#3371, real Boa
 describe('BoardView and the socket (#3375)', { timeout: process.env.CI ? 60_000 : 5_000 }, () => {
   afterEach(() => { cleanup(); socket.real = false; vi.unstubAllGlobals() })
 
-  it('a keepalive ping updates the connection indicator and re-renders nothing else', async () => {
-    let ws: { onopen?: () => void; onmessage?: (e: { data: string }) => void } = {}
+  let ws: { onopen?: () => void; onmessage?: (e: { data: string }) => void } = {}
+  const connect = async () => {
     vi.stubGlobal('WebSocket', class { close = vi.fn(); constructor() { ws = this as typeof ws } })
     socket.real = true
     renderBoard()
     await act(async () => { ws.onopen?.(); await settle() })
+  }
+
+  // #3474: the one render that ends the frame's mark on the live lane order; no cell or card face follows it.
+  it('a frame that changes nothing renders the board once, and no cell or card', async () => {
+    await connect()
+    clearCells()
+    boardRenders.n = 0
+    act(() => { ws.onmessage?.({ data: JSON.stringify({ event: 'card.parent_changed', data: { card_ids: [] } }) }) })
+    expect(boardRenders.n).toBe(1)
+    expect(cellRenders).toEqual({})
+    expect(faceRenders).toEqual({})
+  })
+
+  it('a keepalive ping updates the connection indicator and re-renders nothing else', async () => {
+    await connect()
     fireEvent.click(screen.getByTestId('connection-status'))
     expect(screen.queryByText(/Last update/)).not.toBeInTheDocument()
     clearCells()

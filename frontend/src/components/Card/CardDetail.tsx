@@ -112,7 +112,6 @@ import { canOverride, overrideEligibility, overrideHint, overrideLabel } from ".
 import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
-import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { importedNote } from "../../utils/importedHistory";
 import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DEMO_CARD_DETAIL_NOTE, DEMO_EXTERNAL_REF_REASON, DEMO_CARD_FOOTER_NOTE, DEMO_LINK_REASON } from "../../constants/demoCopy";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -1066,8 +1065,8 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
       return;
     }
     // Custom field values and weight follow it as well (#1840): the custom field
-    // save PATCHes the FULL values array and the weight buttons step from
-    // localCard.weight, so a stale copy writes another session's edit back.
+    // inputs show localCard's values and the weight buttons step from
+    // localCard.weight, so a stale copy hides another session's edit or writes it back.
     // Dimension plans too (#2617): the plan PUT replaces all three parts, and its
     // Keep mine / Use theirs notice only shows when their change lands here.
     // Labels follow the live card here too (#1840): label toggle/create build
@@ -1239,21 +1238,10 @@ export default function CardDetail({ onOpenBoardSettings, onOpenCardSections, on
   const saveField = (patch: CardPatch, what: string, onSaved?: () => void) =>
     save(patch).then(() => { onSaved?.(); setFieldSaveError(null); }, (err: unknown) => reportFieldSaveFailure(what, err));
 
-  // Custom field values being saved now. The PATCH replaces the whole list, so each save carries the ones still
-  // on their way: two fields flushed together as the sheet closes would otherwise undo each other (#3478).
-  const fieldSavesRef = useRef(new Map<number, string>());
-  const saveCustomField = async (definitionId: number, value: string) => {
-    const pending = fieldSavesRef.current;
-    pending.delete(definitionId);
-    pending.set(definitionId, value);
-    let values = localCardRef.current.custom_field_values;
-    for (const [id, v] of pending) values = withCustomFieldValue(values, id, v);
-    try {
-      await save({ custom_field_values: values });
-    } finally {
-      if (pending.get(definitionId) === value) pending.delete(definitionId);
-    }
-  };
+  // Only the edited field: the server leaves fields a PATCH does not name alone. Sending the whole list let two
+  // fields flushed together as the sheet closes undo each other, or one refused value take the other with it (#3478).
+  const saveCustomField = (definitionId: number, value: string) =>
+    save({ custom_field_values: [{ field_definition: definitionId, value }] });
 
   /**
    * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button

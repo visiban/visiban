@@ -5202,11 +5202,8 @@ describe('CardDetail — custom field and weight saves follow the live card (#18
     await user.click(screen.getByRole('menuitem', { name: 'Green' }))
     await waitFor(() => expect(mockUpdateCard).toHaveBeenCalled())
     const sent = (mockUpdateCard.mock.calls.at(-1)![2] as { custom_field_values: { field_definition: number; value: string }[] }).custom_field_values
-    expect(sent).toEqual(expect.arrayContaining([
-      { field_definition: 501, value: 'Blue' },
-      { field_definition: 500, value: 'Green' },
-    ]))
-    expect(sent).toHaveLength(2)
+    // Only the edited field: the server leaves the others alone, so theirs cannot be written back (#3478).
+    expect(sent).toEqual([{ field_definition: 500, value: 'Green' }])
   })
 
   it('the weight buttons step from a remotely changed weight', async () => {
@@ -6551,7 +6548,7 @@ describe('CardDetail — a typed title or custom field survives closing the card
     expect(mockUpdateCard).not.toHaveBeenCalled()
   })
 
-  it('two custom fields flushed together do not undo each other', () => {
+  it('two custom fields flushed together do not undo each other, and a refused one does not take the other with it', async () => {
     const def = (id: number, name: string, field_type: 'text' | 'url') => ({
       id, uid: `cfuid00${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false,
       help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
@@ -6560,13 +6557,21 @@ describe('CardDetail — a typed title or custom field survives closing the card
     props.board = makeBoard({ custom_field_definitions: [def(6, 'Notes', 'text'), def(7, 'Link', 'url')] })
     props.card = makeCard({ custom_field_values: [{ field_definition: 6, value: 'old' }, { field_definition: 7, value: 'https://old.example' }] })
     const { unmount } = render(<CardDetail {...props} />)
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'hello' } })
-    fireEvent.change(screen.getByLabelText('Link'), { target: { value: 'https://a.example' } })
-    unmount()
-    expect(mockUpdateCard).toHaveBeenCalledTimes(2)
-    expect(mockUpdateCard.mock.calls[1][2]).toEqual({
-      custom_field_values: [{ field_definition: 6, value: 'hello' }, { field_definition: 7, value: 'https://a.example' }],
+    // As the server does: one bad value refuses the whole PATCH, and a field it does not name is left alone.
+    const stored = new Map([[6, 'old'], [7, 'https://old.example']])
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Partial<Card>) => {
+      const sent = patch.custom_field_values!
+      if (sent.some((v) => v.value === 'https://refused.example')) return Promise.reject(new Error('400'))
+      for (const v of sent) stored.set(v.field_definition, v.value)
+      return Promise.resolve(makeCard({ version: 2, custom_field_values: [...stored].map(([field_definition, value]) => ({ field_definition, value })) }))
     })
+    fireEvent.change(screen.getByLabelText('Link'), { target: { value: 'https://refused.example' } })
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'hello' } })
+    await act(async () => { unmount() })
+    expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+    expect(Object.fromEntries(stored)).toEqual({ 6: 'hello', 7: 'https://old.example' })
+    // Each names only its own field, so neither can write back the other's old value, in whatever order they land.
+    expect(mockUpdateCard.mock.calls.map((c) => c[2].custom_field_values.map((v: { field_definition: number }) => v.field_definition)).sort()).toEqual([[6], [7]])
   })
 })
 

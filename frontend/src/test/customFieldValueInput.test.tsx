@@ -607,14 +607,33 @@ describe('CustomFieldValueInput', () => {
       expect(onCommit.mock.calls).toEqual([['https://b.example']])
     })
 
-    it('Escape drops the edit, so the unmount has nothing to save', () => {
+    it.each([
+      ['text', textDef(), 'old', 'new', 'old'],
+      ['number', numberDef(), '1', '42', '1'],
+      ['number with a unit', { ...numberDef(), number_prefix: '$' }, '1', '42', '1'],
+      ['URL', urlDef(), 'https://a.example', 'https://b.example', 'https://a.example'],
+      ['stored value that no longer matches the type', numberDef(), 'abc', '42', ''],
+    ])('Escape drops a %s edit, so the timer and the unmount have nothing to save', (_name, definition, value, typed, shown) => {
       const onCommit = vi.fn()
-      const { unmount } = render(<div role="dialog" tabIndex={-1}><CustomFieldValueInput definition={textDef()} value="old" onCommit={onCommit} /></div>)
-      screen.getByRole('textbox').focus()
-      type('new')
+      const { unmount } = render(<div role="dialog" tabIndex={-1}><CustomFieldValueInput definition={definition as FieldDefinitionShape} value={value} onCommit={onCommit} /></div>)
+      act(() => { screen.getByRole('textbox').focus() })
+      type(typed)
       fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+      expect(screen.getByRole('textbox')).toHaveValue(shown)
+      expect(screen.getByRole('dialog')).toHaveFocus()
+      act(() => { vi.advanceTimersByTime(5000) })
       unmount()
       expect(onCommit).not.toHaveBeenCalled()
+    })
+
+    it.each([['number', '1'], ['mismatched', 'abc']])('a %s field that lost focus leaves Escape to the host', (_name, value) => {
+      const onHostEscape = vi.fn()
+      function Host() { useEscapeStack(onHostEscape, 30); return <CustomFieldValueInput definition={numberDef()} value={value} onCommit={vi.fn()} /> }
+      render(<Host />)
+      const input = screen.getByRole('textbox')
+      act(() => { input.focus(); input.blur() })
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(onHostEscape).toHaveBeenCalledTimes(1)
     })
   })
 

@@ -60,12 +60,12 @@ export interface LiveLaneOrder {
   orderNotice: LiveNotice | null;
   /** The latest polite announcement (one per batch) for an always-mounted live region. */
   announcement: string;
-  /** Call for every socket frame, before it is applied: the change it makes to the wanted order came from someone else. */
+  /** Call for every socket frame, before it is applied and `noteFrameApplied`: the change it makes to the wanted order came from someone else. */
   noteRemote: () => void;
   /**
-   * Call once that frame has been applied, in the same tick. Many frames change nothing that renders (a
-   * `card.updated` older than the copy on screen, an ids-only ping, an unknown event), and the mark is cleared by a
-   * render, so without this it outlived the frame and held the viewer's own next sort as a teammate's (#3474).
+   * Call once that frame has been applied, in the same tick: the render this causes is the frame's, and only that
+   * one. Many frames change nothing else that renders (a `card.updated` older than the copy on screen, an ids-only
+   * ping, an unknown event), and must not hold the viewer's own next sort as a teammate's (#3474).
    */
   noteFrameApplied: () => void;
   /**
@@ -194,7 +194,11 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const [orderNotice, setOrderNotice] = useState<{ author: string | null } | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
-  const remote = useRef(false);
+  // Frames received, the newest one whose changes are in this render, and the newest one the effects have dealt with.
+  // Counted, not a flag: a frame can land after a commit and before its effects, which then must not clear it (#3474).
+  const frames = useRef(0);
+  const [applied, setApplied] = useState(0);
+  const handled = useRef(0);
   // Refetches in flight that no frame asked for; their changes count as remote until they settle.
   const reloads = useRef(0);
   const [reloadsSettled, setReloadsSettled] = useState(0);
@@ -302,8 +306,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   // A new wanted order: apply an own change at once, hold a remote one.
   useEffect(() => {
-    const fromRemote = remote.current || reloads.current > 0;
-    remote.current = false;
+    const fromRemote = applied > handled.current || reloads.current > 0;
     if (sameIds(displayedIdsRef.current, target)) return;
     if (!fromRemote) {
       applyOrder(target, false);
@@ -331,7 +334,11 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   // Declared last so it runs after the effects above: a frame that changed
   // nothing must not mark the next own change as remote, or name its author.
-  useEffect(() => { remote.current = false; frameAuthor.current = undefined; });
+  // The author stays when a newer frame has arrived: it may be that frame's.
+  useEffect(() => {
+    handled.current = applied;
+    if (applied === frames.current) frameAuthor.current = undefined;
+  });
 
   // Glide and scroll anchoring, after the new order is in the DOM and before paint.
   useLayoutEffect(() => {
@@ -354,11 +361,10 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   useEffect(() => () => { clearHold(); if (tagTimer.current) clearTimeout(tagTimer.current); }, []);
 
-  const noteRemote = useCallback(() => { remote.current = true; }, []);
-  // React batches this with the frame's own updates: one render, where the frame's change is still remote and the
-  // mark is then cleared, whether or not the frame changed anything.
-  const [, renderAfterFrame] = useState(0);
-  const noteFrameApplied = useCallback(() => { renderAfterFrame((n) => n + 1); }, []);
+  const noteRemote = useCallback(() => { frames.current += 1; }, []);
+  // React batches this with the frame's own updates: one render, whose changes are the frame's, whether or not
+  // it changed anything.
+  const noteFrameApplied = useCallback(() => { setApplied(frames.current); }, []);
   const noteReload = useCallback((done: unknown) => {
     if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
     reloads.current += 1;
@@ -366,7 +372,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     (done as PromiseLike<unknown>).then(settle, settle);
   }, []);
   const noteBoardOrderChange = useCallback((author: string | null) => {
-    remote.current = true;
+    frames.current += 1;
     frameAuthor.current = { author };
   }, []);
   const setNoticeHeld = useCallback((h: boolean) => {

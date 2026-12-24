@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane } from '../types'
 import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
@@ -88,10 +89,9 @@ describe('useLiveLaneOrder (#2700)', () => {
   it('a change from someone else waits 2 seconds after input, then re-sorts and says what moved', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     press()
-    act(() => { result.current.noteRemote() })
     // Values update at once: the displayed lane objects are the fresh ones.
     const fresh = { ...P, name: 'Partner API' }
-    rerender({ ordered: [fresh, C, S, B], sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: [fresh, C, S, B], sortOn: true }); result.current.noteFrameApplied() })
     expect(names(result.current.displayed)).toEqual(names(BEFORE))
     expect(result.current.displayed[2]).toBe(fresh)
     expect(result.current.notice?.text).toBe('Partner API changed. Lanes will re-sort when you pause.')
@@ -113,8 +113,7 @@ describe('useLiveLaneOrder (#2700)', () => {
 
   it('never moves a lane while busy (a drag, an open card); polls, then applies once idle', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true, busy: true })
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true, busy: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true, busy: true }); result.current.noteFrameApplied() })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 5) })
     expect(names(result.current.displayed)).toEqual(names(BEFORE))
     rerender({ ordered: AFTER, sortOn: true, busy: false })
@@ -127,8 +126,7 @@ describe('useLiveLaneOrder (#2700)', () => {
     document.body.appendChild(input)
     input.focus()
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
     expect(names(result.current.displayed)).toEqual(names(BEFORE))
     act(() => { input.blur(); vi.advanceTimersByTime(LIVE_HOLD_MS + LIVE_POLL_MS) })
@@ -138,8 +136,7 @@ describe('useLiveLaneOrder (#2700)', () => {
   it('Re-sort now applies at once; several movers are counted', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     press()
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: [B, P, C, S], sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: [B, P, C, S], sortOn: true }); result.current.noteFrameApplied() })
     expect(result.current.notice?.text).toBe('2 lanes changed. Lanes will re-sort when you pause.')
     act(() => { result.current.notice!.actions[0].run() })
     expect(names(result.current.displayed)).toEqual(names([B, P, C, S]))
@@ -149,8 +146,7 @@ describe('useLiveLaneOrder (#2700)', () => {
   it('Re-sort now and Dismiss release the hold: their button unmounts, so no leave or blur arrives', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     press()
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     // Hovering the held message, then Re-sort now: the re-sorted message still expires on its own.
     act(() => { result.current.setNoticeHeld(true) })
     act(() => { result.current.notice!.actions[0].run() })
@@ -158,14 +154,12 @@ describe('useLiveLaneOrder (#2700)', () => {
     act(() => { vi.advanceTimersByTime(LIVE_TAG_MS) })
     expect(result.current.notice).toBeNull()
     // Held, expired while held, then Dismiss: a later message is not dropped by the stale expiry.
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: BEFORE, sortOn: true }); result.current.noteFrameApplied() })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
     act(() => { result.current.setNoticeHeld(true); vi.advanceTimersByTime(LIVE_TAG_MS) })
     act(() => { result.current.notice!.actions[0].run() })
     expect(result.current.notice).toBeNull()
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
     act(() => { result.current.setNoticeHeld(false) })
     expect(result.current.notice?.text).toBe('Lanes re-sorted: Partner API moved up 2.')
@@ -175,14 +169,12 @@ describe('useLiveLaneOrder (#2700)', () => {
 
   it('the re-sorted message waits while hovered or focused, and goes on Dismiss', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     expect(result.current.notice?.text).toBe('Lanes re-sorted: Partner API moved up 2.')
     act(() => { result.current.setNoticeHeld(true); vi.advanceTimersByTime(LIVE_TAG_MS * 2) })
     act(() => { result.current.setNoticeHeld(false) })
     expect(result.current.notice).toBeNull()
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: BEFORE, sortOn: true }); result.current.noteFrameApplied() })
     act(() => { result.current.notice!.actions[0].run() })
     expect(result.current.notice).toBeNull()
   })
@@ -192,8 +184,7 @@ describe('useLiveLaneOrder (#2700)', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     act(() => { result.current.setKeepSorted(false) })
     expect(result.current.frozenAt).toEqual(new Date(2026, 11, 4, 10, 42))
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
     expect(names(result.current.displayed)).toEqual(names(BEFORE))
     expect(result.current.tags.get(3)).toBe('Would move up 2')
@@ -244,8 +235,7 @@ describe('useLiveLaneOrder (#2700)', () => {
     rerender({ ordered: BEFORE, sortOn: false })
     expect(result.current.keepSorted).toBe(true)
     expect(result.current.frozenAt).toBeNull()
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: false })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: false }); result.current.noteFrameApplied() })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
     expect(names(result.current.displayed)).toEqual(names(AFTER))
     // A new sort starts kept sorted.
@@ -255,23 +245,20 @@ describe('useLiveLaneOrder (#2700)', () => {
 
   it("a teammate's board order while a sort is on: the sort stays and the notice names them", () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true, boardOrderIds: [1, 2, 3, 4] })
-    act(() => { result.current.noteBoardOrderChange('Dana Okafor') })
-    rerender({ ordered: BEFORE, sortOn: true, boardOrderIds: [4, 3, 2, 1] })
+    act(() => { result.current.noteBoardOrderChange('Dana Okafor'); rerender({ ordered: BEFORE, sortOn: true, boardOrderIds: [4, 3, 2, 1] }); result.current.noteFrameApplied() })
     expect(result.current.orderNotice?.text).toBe('Dana Okafor changed the board order. Your sort is still on.')
     expect(result.current.orderNotice?.actions.map((a) => a.label)).toEqual(['Reset to board order', 'Dismiss'])
     act(() => { result.current.orderNotice!.actions[0].run() })
     expect(reset).toHaveBeenCalled()
     expect(result.current.orderNotice).toBeNull()
-    act(() => { result.current.noteBoardOrderChange(null) })
-    rerender({ ordered: BEFORE, sortOn: true, boardOrderIds: [1, 2, 3, 4] })
+    act(() => { result.current.noteBoardOrderChange(null); rerender({ ordered: BEFORE, sortOn: true, boardOrderIds: [1, 2, 3, 4] }); result.current.noteFrameApplied() })
     expect(result.current.orderNotice?.text).toBe('The board order was changed.')
   })
 
   it("a teammate's board order with no sort on: same hold, then the message names them", () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: false })
     press()
-    act(() => { result.current.noteBoardOrderChange('Dana Okafor') })
-    rerender({ ordered: AFTER, sortOn: false, boardOrderIds: [3, 1, 2, 4] })
+    act(() => { result.current.noteBoardOrderChange('Dana Okafor'); rerender({ ordered: AFTER, sortOn: false, boardOrderIds: [3, 1, 2, 4] }); result.current.noteFrameApplied() })
     expect(result.current.orderNotice).toBeNull()
     expect(names(result.current.displayed)).toEqual(names(BEFORE))
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
@@ -281,8 +268,7 @@ describe('useLiveLaneOrder (#2700)', () => {
   it('a frame that changes nothing does not hold the next own change', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     press()
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: [...BEFORE], sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: [...BEFORE], sortOn: true }); result.current.noteFrameApplied() })
     rerender({ ordered: AFTER, sortOn: true })
     expect(names(result.current.displayed)).toEqual(names(AFTER))
   })
@@ -307,6 +293,41 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(result.current.notice?.text).toBe('Partner API changed. Lanes will re-sort when you pause.')
   })
 
+  // Without `act`, which would run the first frame's effects before the second could arrive (#3474).
+  it('a frame that lands after a no-op frame\'s commit but before its effects is still held', async () => {
+    vi.useRealTimers()
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const wasAct = env.IS_REACT_ACT_ENVIRONMENT
+    env.IS_REACT_ACT_ENVIRONMENT = false
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    const probe: { live?: LiveLaneOrder; secondFrame?: () => void } = {}
+    function Probe() {
+      const [lanes, setLanes] = useState(BEFORE)
+      const live = useLiveLaneOrder({ ordered: lanes, sortOn: true, isBusy: () => true, boardOrderIds: [1, 2, 3, 4] })
+      useLayoutEffect(() => {
+        probe.live = live
+        const send = probe.secondFrame
+        probe.secondFrame = undefined
+        if (send) queueMicrotask(() => { live.noteRemote(); setLanes(AFTER); live.noteFrameApplied(); send() })
+      })
+      return <p>{names(live.displayed).join()}|{live.notice?.text}</p>
+    }
+    try {
+      root.render(<Probe />)
+      await vi.waitFor(() => expect(host).toHaveTextContent('Checkout revamp'))
+      const sent = new Promise<void>((resolve) => { probe.secondFrame = resolve })
+      probe.live!.noteRemote()
+      probe.live!.noteFrameApplied()
+      await sent
+      await vi.waitFor(() => expect(host).toHaveTextContent('Partner API changed. Lanes will re-sort when you pause.'))
+      expect(names(probe.live!.displayed)).toEqual(names(BEFORE))
+    } finally {
+      root.unmount()
+      env.IS_REACT_ACT_ENVIRONMENT = wasAct
+    }
+  })
+
   const laneEls = () => BEFORE.map((l, i) => {
     const el = document.createElement('div')
     el.setAttribute('data-swimlane-id', String(l.id))
@@ -321,8 +342,7 @@ describe('useLiveLaneOrder (#2700)', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
     const els = laneEls()
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     expect(els[2].animate).toHaveBeenCalledWith([{ transform: 'translateY(200px)' }, { transform: 'none' }], expect.objectContaining({ duration: 200 }))
   })
 
@@ -330,8 +350,7 @@ describe('useLiveLaneOrder (#2700)', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
     const els = laneEls()
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     expect(names(result.current.displayed)).toEqual(names(AFTER))
     for (const el of els) expect(el.animate).not.toHaveBeenCalled()
   })
@@ -343,8 +362,7 @@ describe('useLiveLaneOrder (#2700)', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     act(() => { els[0].dispatchEvent(new Event('pointermove', { bubbles: true })) })
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
-    act(() => { result.current.noteRemote() })
-    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
     // Checkout revamp went from 0 to 100px: the page scrolls by the same 100px.
     expect(scroll).toHaveBeenCalledWith(0, 100)
   })
