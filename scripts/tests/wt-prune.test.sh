@@ -811,6 +811,69 @@ commit_in "$D" later; bundle main..feat/10-bundled
 prune_in "$D"
 check "committed, amended and rebased here, landed: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
 
+# An abort moves HEAD back, so what was made since the start is gone again.
+# clash <branch> <file> — a branch off main whose <file> differs from ours.
+clash() {
+  git -C "$D" checkout -q -b "$1" main; echo theirs > "$D/$2"
+  git -C "$D" add "$2"; git -C "$D" commit -qm "$1"; git -C "$D" checkout -q main
+}
+head_log() { git -C "$P" log -g --no-show-signature --format=%gs HEAD; }
+
+moved "$TMP/c23am"
+git -C "$D" checkout -q -b patches main; commit_in "$D" clean; git -C "$D" checkout -q main
+clash add-s1 s1.txt
+git -C "$D" format-patch -q -1 -o "$TMP/c23am.patches" patches
+git -C "$D" format-patch -q -1 --start-number 2 -o "$TMP/c23am.patches" add-s1
+git -C "$P" merge -q --ff-only sib
+git -C "$P" am -q "$TMP/c23am.patches"/*.patch >/dev/null 2>&1 || true
+git -C "$P" am --abort
+check "aborted am: precondition, one patch applied and then taken back" "$(if grep -q '^am: clean' <<<"$(head_log)" && grep -qx 'am --abort' <<<"$(head_log)" && [[ "$(git -C "$P" rev-parse HEAD)" == "$(git -C "$D" rev-parse sib)" ]]; then echo 0; else echo 1; fi)"
+bundle main..sib
+keep_unpushed "an aborted am" "feat/10-bundled: $NOCOMMIT"
+
+moved "$TMP/c23rb"
+clash add-s1 s1.txt
+git -C "$P" merge -q --ff-only sib
+git -C "$P" rebase add-s1 >/dev/null 2>&1 || true
+echo resolved > "$P/s1.txt"; git -C "$P" add s1.txt; git -C "$P" commit -qm mid
+git -C "$P" rebase --abort
+check "commit in an aborted rebase: precondition" "$(if grep -q '^commit: mid' <<<"$(head_log)" && grep -q '^rebase (abort)' <<<"$(head_log)" && [[ "$(git -C "$P" rev-parse HEAD)" == "$(git -C "$D" rev-parse sib)" ]]; then echo 0; else echo 1; fi)"
+bundle main..sib
+keep_unpushed "a commit during a stopped rebase, then abort" "feat/10-bundled: $NOCOMMIT"
+
+moved "$TMP/c23rt"
+commit_in "$P" mine
+clash add-mine mine.txt
+git -C "$P" rebase add-mine >/dev/null 2>&1 || true
+git -C "$P" rebase --abort
+check "own commit, aborted rebase: precondition" "$(grep -q '^rebase (abort)' <<<"$(head_log)"; echo $?)"
+bundle main..feat/10-bundled
+prune_in "$D"
+check "own commit, rebase conflict, abort, later landed: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+
+# log.showSignature puts the signature report into `git log` output.
+D="$TMP/c23sig"; mk_repo "$D"
+if ssh-keygen -q -t ed25519 -N '' -C t -f "$TMP/sigkey" </dev/null >/dev/null 2>&1; then
+  printf 't@t.co %s\n' "$(cat "$TMP/sigkey.pub")" > "$TMP/signers"
+  git -C "$D" config gpg.format ssh
+  git -C "$D" config user.signingkey "$TMP/sigkey"
+  git -C "$D" config gpg.ssh.allowedSignersFile "$TMP/signers"
+  git -C "$D" config commit.gpgsign true
+fi
+P="$D.wt.signed"
+git -C "$D" worktree add -q --no-track -b feat/30-signed "$P" main 2>/dev/null
+if (commit_in "$P" signed) 2>/dev/null && git -C "$P" cat-file commit HEAD | grep '^gpgsig' >/dev/null; then
+  git -C "$D" config log.showSignature true
+  check "signed HEAD: precondition, git log output is not only the date" "$(if [[ "$(git -C "$P" log -1 --format=%ct 2>/dev/null)" =~ ^[0-9]+$ ]]; then echo 1; else echo 0; fi)"
+  commit_in "$D" elsewhere
+  git -C "$D" cherry-pick feat/30-signed >/dev/null 2>&1
+  git -C "$D" push -q origin main 2>/dev/null
+  prune_in "$D"
+  check "log.showSignature and a signed HEAD that landed: removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
+else
+  echo "  skipped: cannot sign with an ssh key here"
+fi
+
 echo ""
 echo "wt-prune: $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]

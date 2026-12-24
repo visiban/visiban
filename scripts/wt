@@ -40,9 +40,15 @@
 #                                        work. Also with --force, it keeps a locked
 #                                        worktree (`git worktree lock`), one with no commit
 #                                        made in it since it was created (a reused branch,
-#                                        or one only moved onto commits made elsewhere;
+#                                        one only moved onto commits made elsewhere, or one
+#                                        whose branch was renamed after its last commit;
 #                                        `wt remove` still removes it), and one whose
-#                                        status cannot be read. A
+#                                        status cannot be read. In a repository using the
+#                                        reftable ref format prune keeps every worktree:
+#                                        use `wt remove`. Not protected: any rebase that
+#                                        drops all your own commits (interactive, `--skip`,
+#                                        or a plain rebase onto a branch that already has
+#                                        them); lock the worktree until you commit again. A
 #                                        failed removal does not end the run: the worktree
 #                                        is kept, or, if git already stopped tracking it,
 #                                        reported as partly removed for you to delete.
@@ -904,11 +910,12 @@ worktree_is_unregistered() {
 #     worktree onto a sibling's newer commits (merge --ff-only, reset, rebase) has none. A rebase
 #     entry does not count: it replays a sibling's commits too. A move that does not build on the
 #     old HEAD (reset, switching branch, update-ref) leaves earlier commits behind, so the count
-#     starts again; any message not known to build on it is treated as such a move.
+#     starts again; any message not known to build on it is treated as such a move. An aborted
+#     `am` or `rebase` takes back what was made since it started.
 # If anything cannot be read the answer is true: a false keep only wastes disk.
 worktree_has_no_new_commit() {
   local path="$1" log head_time created made
-  head_time="$(git -C "$path" log -1 --format=%ct 2>/dev/null)" || return 0
+  head_time="$(git -C "$path" log -1 --no-show-signature --format=%ct 2>/dev/null)" || return 0
   log="$(git -C "$path" rev-parse --path-format=absolute --git-path logs/HEAD 2>/dev/null)" || return 0
   created="$(LC_ALL=C sed -n '1s/^[^>]*> \([0-9][0-9]*\) .*/\1/p' "$log" 2>/dev/null)" || return 0
   [[ "$head_time" =~ ^[0-9]+$ && "$created" =~ ^[0-9]+$ ]] || return 0
@@ -916,6 +923,10 @@ worktree_has_no_new_commit() {
   # An entry is "<old sha> <new sha> <ident> <time> <zone><TAB><message>".
   made="$(LC_ALL=C awk '
     { tab = index($0, "\t"); msg = tab ? substr($0, tab + 1) : "" }
+    # An abort moves HEAD back: what was made since the start is gone again.
+    msg ~ /^(rebase|pull).* [(]start[)]: / { saved = made }
+    msg ~ /^rebase [(]abort[)]: / { made = saved }
+    msg == "am --abort" { made = 0 }
     msg ~ /^checkout: / { split(msg, w, " "); if (w[4] != w[6]) made = 0; next }
     $1 != $2 && msg !~ /^(commit|cherry-pick|revert|am|merge|pull|rebase)[: ]/ { made = 0 }
     msg == "cherry-pick: fast-forward" { next }
