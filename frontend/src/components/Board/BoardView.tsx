@@ -4442,7 +4442,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3492: the card sheet's pointer to the child cards switch. Every condition must be positively known, so a
   // missing flag, role or notice list hides it. Admin here is BoardView's (board admin or site admin, the people
   // the switch is enabled for); a "Preview as" member sees nothing, as dismissing would write to the account.
+  // A board whose own cards are children cannot turn the switch on, so the line would offer a refused control. The
+  // server's other refusal (another board sends new child cards here) is not in the board payload.
   const childCardsPointer = board.cards_can_have_children === false
+    && !board.cards.some((c) => c.parent)
     && !previewing
     && roleCanEditCards(board.current_user_role)
     && Array.isArray(currentUser?.dismissed_notices)

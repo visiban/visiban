@@ -124,10 +124,12 @@ vi.mock('../components/Board/BoardSettingsModal', () => ({
     <div data-testid="settings-modal" data-initial-tab={initialTab ?? ''} data-initial-setting={initialSetting ?? ''} />
   ),
 }))
+// Off by default: with a count, Matrix view draws a view line of its own.
+const panelCount = vi.hoisted(() => ({ n: 0 }))
 vi.mock('../components/Board/FilterBar', () => ({
   default: () => <div data-testid="filter-bar">FilterBar</div>,
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
-  countActiveFilters: () => 0,
+  countActiveFilters: () => panelCount.n,
   isCustomFieldFilterActive: () => false,
 }))
 vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
@@ -288,6 +290,7 @@ describe('BoardView — filters survive a trip through Children and Matrix views
     mockSearchParams = new URLSearchParams()
     localStorage.clear()
     sessionStorage.clear()
+    panelCount.n = 0
     // A panel filter every card passes, so the quick filters decide the set.
     localStorage.setItem('board:1:filters', JSON.stringify({ priorities: ['medium'] }))
   })
@@ -333,6 +336,18 @@ describe('BoardView — filters survive a trip through Children and Matrix views
     expect(await screen.findByTestId(stub)).toBeInTheDocument()
     await user.click(showAs().getByRole('button', { name: 'Cards' }))
     await expectAllStillOn()
+  })
+
+  // The column chip is not drawn in Matrix view, so a Clear there must not drop it unseen.
+  it('Clear in Matrix view leaves the column stale filter', async () => {
+    panelCount.n = 1
+    const user = await setUp()
+    press('m')
+    press('m')
+    expect(await screen.findByTestId('matrix-stub')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }))
+    press('m')
+    expect(await screen.findByTestId('column-stale-chip')).toHaveTextContent('Stale in Col 10')
   })
 
   it('pressing Cards while in Cards view keeps the quick filters', async () => {

@@ -25,7 +25,7 @@ A board admin chooses which one in **Board settings → Rules & limits → Child
 
 It is off by default, so every existing board stays an ordinary board and nothing changes until an admin turns it on. Boards that never use hierarchy are never asked to pick a role. Other members see the choice as a read-only line.
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> While the switch is off, a card with a checklist says that part of the work can be tracked on another board. A board admin gets a **Set up child cards** link that opens the switch; other members who can edit cards are told that a board admin can turn it on. The line is not shown to viewers or commenters, and dismissing it hides it on every board for your account.
+<span class="vb-version" title="Added in 1.3">1.3+</span> While the switch is off, a card with a checklist says that part of the work can be tracked on another board. A board admin gets a **Set up child cards** link that opens the switch; other members who can edit cards are told that a board admin can turn it on. The line is not shown to viewers or commenters, or on a board whose own cards are children of another board's cards (the switch is refused there), and dismissing it hides it on every board for your account.
 
 
 The switch can be refused, and then it stays focusable but dimmed. Only turning it **on** can be refused. Activating it moves focus to a **"A child can't also have children"** list that says why:

@@ -134,7 +134,7 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
         - Customer sign-off as a track on UAT.
         - Entry requirements: UAT blocks a card without a go-live date and an environment, and Live warns when the Implementation set is incomplete. "Cutover plan and rollback" has no go-live date yet, so it is held in Build.
     - Platform Program (8 cards): In Delivery split into Design, Build and Rollout with a WIP limit, Target quarter, Executive sponsor and Design doc in an Initiative field set, and In Delivery warns when that set is incomplete; "Operational readiness" has no design doc yet.
-- **Default child board:** Sales Territory (Overlay) defaults to Customer Implementation and Platform Program to Software Team, where Add child starts.
+- **Where new child cards go:** Sales Territory (Overlay) sends them to Customer Implementation and Platform Program to Software Team, where Add child starts.
 - **Visitor access:** every seeded board, these two included, seats the visitor as a plain member. Platform Program sits in the Engineering group and Sales Territory (Overlay) and Customer Implementation in Revenue (see [Group tree](#group-tree)); the visitor still opens each board, and Children mode on the two parent boards, through the direct membership, which outranks the group-inherited role.
 
 **Rollout Waves** ([#1406](https://gitlab.com/visiban/visiban/-/issues/1406), id 13). A multi-site rollout showcase, deliberately separate from Customer Implementation (which has one lane per customer) and from Property Management and Sales Territory.

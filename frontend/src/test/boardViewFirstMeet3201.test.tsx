@@ -540,6 +540,8 @@ describe('BoardView — child cards pointer (#3492)', () => {
     ['the role is absent', { current_user_role: undefined }, member()],
     ['the server sends no dismissed_notices', {}, member({ dismissed_notices: undefined })],
     ['it was dismissed before', {}, member({ dismissed_notices: ['tip_child_cards'] })],
+    // Turning the switch on is refused while any card here is a child of another board's card.
+    ['a card on this board is a child', { cards: [CARD, { ...CARD, id: 501, parent: { id: 9, hidden: true } } as unknown as Card] }, member()],
   ])('hides it when %s', async (_why, boardOver, user) => {
     await open(boardOver as Partial<BoardFull>, user)
     expect(screen.queryByTestId('pointer')).toBeNull()

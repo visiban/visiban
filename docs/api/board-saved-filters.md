@@ -67,9 +67,9 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 | `laneFilter` | object | Rules that hide swimlanes by swimlane field values: `{items: [...]}` (*Added in 1.3*) |
 | `subColumnIds` | integer[] | Show only cards in these sub-columns (*Added in 1.3*) |
 | `trackStates` | string[] | Show only cards with at least one track on their own stage in one of these states: `done`, `open`, `not_applicable` (*Added in 1.3*) |
-| `parentFilter` | string \| integer | The Parent filter on a child board: `"any"`, `"none"` or a parent card's id (*Added in 1.3*) |
-| `parentLaneFilter` | integer | The Parent lane filter on a child board: a lane id on a parent board (a positive integer) (*Added in 1.3*) |
-| `plannedFilter` | string | The Planned filter on a child board: `"hide"` (leave planned children out) or `"only"` (only planned children) (*Added in 1.3*) |
+| `parentFilter` | string \| integer | The Parent filter on a board whose cards have parents: `"any"`, `"none"` or a parent card's id (*Added in 1.3*) |
+| `parentLaneFilter` | integer | The Parent lane filter on a board whose cards have parents: a lane id on a parent board (a positive integer) (*Added in 1.3*) |
+| `plannedFilter` | string | The Planned filter on a board whose cards have parents: `"hide"` (leave planned children out) or `"only"` (only planned children) (*Added in 1.3*) |
 | `entryFilter` | string | The Entry requirements filter: `"unmet"` or `"overridden"` (*Added in 1.3*) |
 
 **Yes, but:**
