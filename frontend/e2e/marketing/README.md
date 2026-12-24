@@ -27,7 +27,7 @@ Eleven PNGs are written to `~/Downloads`:
 | `visiban-03-card-detail.png` | Card drawer, Comments and history tab (all event types) |
 | `visiban-04-group-settings.png` | Group settings |
 | `visiban-05-share-board.png` | Public read-only share page |
-| `visiban-06-admin.png` | Site admin, Users tab (currently fails on main too; see #3326) |
+| `visiban-06-admin.png` | Site admin, Users tab |
 | `visiban-07-account-pipeline.png` | Account Pipeline board: one lane per account, opportunities as cards with their execution progress |
 | `visiban-08-opportunity-execution.png` | Account Pipeline in Children mode: each opportunity's execution cards on the onboarding board |
 | `visiban-09-analytics-overview.png` | Analytics Overview on the onboarding board: bottleneck, cycle time, throughput, WIP, blocked time |

@@ -12,7 +12,7 @@ Schedule `scripts/backup.sh` (Docker Compose) or the chart's backup CronJob (Kub
 | What | Where it lives | Covered by the backup |
 |---|---|---|
 | Database: boards, cards, movement history, users, settings | PostgreSQL (`pgdata` volume, or the chart's PostgreSQL PVC, or your managed database) | Yes: `database.sql.gz` |
-| Media: card attachments, avatars | `MEDIA_ROOT`, `/app/media` in the backend container (`mediafiles` volume, or the `<release>-media` PVC) | Yes: `media.tar.gz` |
+| Media: card attachments, avatars | `MEDIA_ROOT`, `/app/media` in the backend container (`mediafiles` volume, or the `<fullname>-media` PVC, where [`<fullname>`](upgrade.md#restoring-from-backup) is the chart's name prefix) | Yes: `media.tar.gz` |
 | Secrets: `DJANGO_SECRET_KEY`, `VISIBAN_SECRET_ENCRYPTION_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD`, OAuth client secrets | `.env` (Compose) or your Kubernetes Secrets / `values.secret.yaml` | **No.** Copy them yourself, separately |
 | Valkey | tmpfs, in memory | Not needed: it holds only the real-time layer and a cache |
 
@@ -128,7 +128,7 @@ backup:
 
 **How it works:** each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgres:17` container.
 
-- It reads `DATABASE_URL` from the chart's Secret, mounts the media PVC **read-only**, and writes sets to the `<release>-backup` PVC.
+- It reads `DATABASE_URL` from the chart's Secret, mounts the media PVC **read-only**, and writes sets to the `<fullname>-backup` PVC ([`<fullname>`](upgrade.md#restoring-from-backup) is the chart's name prefix).
 - A failed backup fails the Job and is not retried (`backoffLimit: 0`), so alert on failed Jobs.
 - With a `ReadWriteOnce` media PVC the Job pod is scheduled on the backend pod's node, and stays Pending while the backend is scaled to zero.
 

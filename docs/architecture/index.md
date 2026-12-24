@@ -17,6 +17,7 @@ Technical documentation for developers and self-hosters.
 
 | Document | Description |
 |---|---|
+| [Diagram](diagram.md) | The production services and how they connect, in one picture |
 | [Overview](overview.md) | System diagram, full tech stack, REST and WebSocket request lifecycles |
 | [Data Model](data-model.md) | Database schema, key models, and their relationships |
 | [Service Layer](service-layer.md) | Where board-mutation invariants live, why they are not in the views, and the write paths that still bypass them |

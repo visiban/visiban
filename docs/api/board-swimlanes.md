@@ -115,6 +115,40 @@ Swimlane response objects include the following fields:
 
 `contact_email` and `notes` are only returned to `admin` and `site_admin` role members (see role-gated fields note above).
 
+**Request fields**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | Yes | At most 255 characters, unique on the board. |
+| `color` | No | `#RRGGBB` or `#RGB`. |
+| `contact_email`, `notes` | No | Admin-only text. |
+| `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `default_team` | No | See the field table above. |
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 2, "uid": "abdfb39fe4f2eeef", "name": "Globex", "contact_email": "", "notes": "",
+  "position": 1, "color": "#3B82F6", "is_collapsed": false,
+  "created_at": "2026-12-23T21:52:56.445867Z", "custom_field_values": [], "wip_limit": null,
+  "weight_limit": null, "limit_enforcement": null, "limit_column_ids": null,
+  "health_status": null, "effective_health_status": null, "health_status_origin": null,
+  "computed_health_status": null, "health_computed_at": null, "health_computed_counts": null,
+  "not_applicable_field_ids": [], "default_team": [], "default_team_members": [],
+  "health_status_changed_at": null, "health_status_changed_by": null, "health_status_note": null,
+  "health_review_due_at": null
+}
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | `name` missing or already used (`{"name": ["A swimlane with this name already exists on this board."]}`), or another field is invalid. |
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | The token lacks the `write` scope, or your board role is below admin. |
+| `404 Not Found` | The board does not exist or you have no access to it. |
+
 ### `POST /api/v1/boards/{board_id}/swimlanes/{id}/health-status/`
 
 *(1.3+)* Set or confirm a lane's health status, the lane counterpart of [`POST /boards/{id}/health-status/`](board-health-events.md#post-apiv1boardsidhealth-status).

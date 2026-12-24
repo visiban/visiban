@@ -106,6 +106,54 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 }
 ```
 
+**Request fields**
+
+| Field | Required | Description |
+|---|---|---|
+| `title` | Yes | At most 500 characters. |
+| `column`, `swimlane` | Yes | Ids on this board. |
+| `description` | No | At most 50,000 characters. |
+| `priority` | No | Default `medium`; see the board's `allowed_priorities`. |
+| `assignee_id` | No | User id of an assignable board member, or `null`. |
+| `label_ids` | No | Label ids of this board. |
+| `due_date` | No | `YYYY-MM-DD`. |
+| `weight` | No | Integer, default `1`. |
+| `position` | No | Integer position in the cell. |
+| `custom_field_values`, `external_ref` | No | See below. |
+| `next_action` | No | At most 200 characters. |
+| `notify_assignee` | No | See above. |
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 1, "uid": "6d229b9960e77ae8", "column": 1, "swimlane": 1, "title": "Fix login bug",
+  "description": "", "priority": "high", "assignee": null,
+  "labels": [{"id": 1, "uid": "f9ffb681e4e064bb", "name": "Bug", "color": "#EF4444"}],
+  "due_date": "2027-01-15", "weight": 2, "position": 0,
+  "created_by": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
+  "created_at": "2026-12-23T21:52:56.514826Z", "updated_at": "2026-12-23T21:52:56.514836Z",
+  "last_moved_at": "2026-12-23T21:52:56.516147Z", "last_move_is_creation": true,
+  "column_entered_at": "2026-12-23T21:52:56.516147Z", "attachment_count": 0,
+  "reference_count": 0, "checklist_total": 0, "checklist_done": 0,
+  "checklist_open_due_dates": [], "checklist_open_assignee_ids": [], "is_stale": false,
+  "archived_at": null, "version": 1, "custom_field_values": [], "dimension_plans": [],
+  "dimension_states": [], "blocker_count": 0, "external_ref": null, "assigned_by": null,
+  "is_blocked": false, "blocked_at": null, "blocked_reason": "", "blocked_until": null,
+  "entry_override_at": null, "entry_override_reason": "", "gates_passed": 0, "next_action": ""
+}
+```
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400 Bad Request` | A required field is missing (`{"title": ["This field is required."]}`), a value is invalid, or the column refuses new cards (`{"column": "Card creation is not allowed in this column."}`). |
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | Your role is viewer or collaborator, the token lacks the `write` scope, or you passed `?force=true` without the right to override. |
+| `404 Not Found` | No access to the board, or the board, column or swimlane was deleted during the request. |
+| `409 Conflict` | A WIP or weight limit, for example `{"code": "wip_limit_exceeded", "column_name": "QA", "current_count": 1, "wip_limit": 1}`. |
+
 ### `GET /api/v1/boards/{board_id}/cards/{id}/`
 Get a single card. The response includes two read-only values:
 

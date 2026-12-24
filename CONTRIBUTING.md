@@ -19,11 +19,9 @@ Thank you for taking the time to contribute. This document covers how to report 
 
 ## Finding your first issue
 
-New contributors should look for issues labeled [**`good-first-issue`**](https://gitlab.com/visiban/visiban/-/issues?label_name=good-first-issue). These are tasks the maintainers have judged to be well-scoped, low-risk, and well-documented — a good way to get familiar with the codebase without needing deep context.
+New contributors should look for issues labeled [**`good first issue`**](https://gitlab.com/visiban/visiban/-/issues?label_name=good%20first%20issue). These are tasks the maintainers have judged to be well-scoped, low-risk, and well-documented — a good way to get familiar with the codebase without needing deep context.
 
 If you are unsure where to start or would like guidance on a specific issue, leave a comment on the issue and a maintainer will help you get oriented.
-
-Issues labeled [**`help-wanted`**](https://gitlab.com/visiban/visiban/-/issues?label_name=help-wanted) are tasks the maintainers would like community help with but that may require a bit more context. They are a good next step after your first contribution.
 
 ---
 
@@ -70,6 +68,8 @@ To develop without Docker, see [Run Visiban from source](docs/development/run-fr
 ## Running tests
 
 ### Locally
+
+Tests run on your machine, so the Docker setup alone is not enough. Set up [Run from source](docs/development/run-from-source.md), then run `pip install -r backend/requirements-test.txt` with the backend virtual environment active.
 
 **Backend:**
 
