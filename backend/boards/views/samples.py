@@ -4,6 +4,9 @@
 ``GET /boards/samples/{id}/`` returns one as the raw JSON file. The client
 sends that file through the unchanged ``POST /boards/import/``, so group
 access and the import throttle stay enforced there.
+
+``GET /boards/samples/{id}/bundle/`` returns a sample together with its child
+board as a group export (#3507), for the unchanged ``POST /groups/import/``.
 """
 
 from django.http import HttpResponse
@@ -38,6 +41,13 @@ class SampleBoardSummarySerializer(serializers.Serializer):
     date_anchor = serializers.DateField(
         help_text="Pass as the import option shift_dates_from to date the board around the import day.",
     )
+    child_sample_id = serializers.CharField(
+        allow_null=True,
+        help_text=(
+            "The sample whose board holds this board's child cards, or null. When set, "
+            "/boards/samples/{id}/bundle/ returns the two boards linked."
+        ),
+    )
 
 
 _PERMISSIONS = [
@@ -46,6 +56,23 @@ _PERMISSIONS = [
     MustNotHavePendingUsernameChange,
     TokenHasScope,
 ]
+
+
+def _shipped_json(request, sha256, read):
+    """``read()`` as JSON with a strong ETag, or a 304 that never calls it."""
+    etag = f'"{sha256}"'
+    candidates = {t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")}
+    if etag in candidates:
+        response = HttpResponse(status=304)
+    else:
+        response = HttpResponse(read(), content_type="application/json")
+    response["ETag"] = etag
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
+def _not_found():
+    return Response({"detail": "Sample not found."}, status=status.HTTP_404_NOT_FOUND)
 
 
 class SampleBoardListView(APIView):
@@ -83,14 +110,28 @@ class SampleBoardDetailView(APIView):
     def get(self, request, sample_id):
         entry = sample_boards.get_entry(sample_id)
         if entry is None:
-            return Response({"detail": "Sample not found."}, status=status.HTTP_404_NOT_FOUND)
-        etag = f'"{entry["sha256"]}"'
-        candidates = {t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")}
-        # A 304 never reads the file: the ETag comes from the manifest.
-        if etag in candidates:
-            response = HttpResponse(status=304)
-        else:
-            response = HttpResponse(sample_boards.read_body(entry), content_type="application/json")
-        response["ETag"] = etag
-        response["Cache-Control"] = "private, max-age=3600"
-        return response
+            return _not_found()
+        return _shipped_json(request, entry["sha256"], lambda: sample_boards.read_body(entry))
+
+
+class SampleBoardBundleView(APIView):
+    """A sample and its child board as one group export, with their cards linked (#3507)."""
+
+    permission_classes = _PERMISSIONS
+
+    @extend_schema(
+        summary="Download a sample board with its child board",
+        parameters=[OpenApiParameter("sample_id", str, OpenApiParameter.PATH)],
+        responses={
+            200: OpenApiResponse(description="A Visiban group export, ready to post to /groups/import/."),
+            304: OpenApiResponse(description="If-None-Match matched the current ETag."),
+            401: OpenApiResponse(description="Not authenticated"),
+            403: OpenApiResponse(description="Pending password or username change"),
+            404: OpenApiResponse(description="Unknown sample id, or a sample with no child board"),
+        },
+    )
+    def get(self, request, sample_id):
+        entry = sample_boards.get_entry(sample_id)
+        if entry is None or entry["bundle"] is None:
+            return _not_found()
+        return _shipped_json(request, entry["bundle"]["sha256"], lambda: sample_boards.read_bundle(entry))

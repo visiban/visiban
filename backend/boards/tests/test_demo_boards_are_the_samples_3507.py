@@ -783,7 +783,7 @@ class DemoSiteEqualsTheSamplesTests(TestCase):
         admin = get_user_model().objects.get(username="admin")
         for name in SPECS:
             sample = _undated(_sample(name))
-            json_bytes, _csv = sample_export.sample_files(Board.objects.get(name=name), admin)
+            json_bytes = sample_export.sample_parts(Board.objects.get(name=name), admin).json_bytes
             shown = _undated(json.loads(json_bytes))
             self.assertEqual(sorted(shown), sorted(sample), name)
             for key in sample:

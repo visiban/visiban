@@ -18,6 +18,7 @@ const SAMPLES = [
   order: i + 1,
   schema_version: 2,
   date_anchor: '2026-03-15',
+  child_sample_id: null,
 }))
 
 // The shipped list, so the fold budget is measured against the real count and the

@@ -861,7 +861,7 @@ describe('Dashboard — navigates to the new board after create/import (#1374)',
     if (viaSample) {
       ;(listSampleBoards as ReturnType<typeof vi.fn>).mockResolvedValueOnce([{
         id: 'simple_kanban', title: 'Team Board', description: 'd', swimlane_theme: 'team',
-        card_count: 10, includes: [], order: 1, schema_version: 2, date_anchor: '2026-03-15',
+        card_count: 10, includes: [], order: 1, schema_version: 2, date_anchor: '2026-03-15', child_sample_id: null,
       }])
       ;(getSampleBoardFile as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new Blob(['{}'], { type: 'application/json' }))
     }

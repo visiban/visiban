@@ -26,7 +26,7 @@ The seed creates eight showcase boards, each a different workflow with a differe
 
 Software Team has 90 cards, Property Management 71, Construction 76, Sales Territory 66, Content Moderation 86 and Logistics Exceptions 66 (a hand-written core plus generated cards, see 1.3 board structure below), and Rollout Waves 16 (all hand-written), with comments, assignees, labels, and movement history.
 
-**Every board here is also an [import sample](../getting-started/sample-boards.md) under the same name** (#3507). The demo seed and `export_sample_boards` create the boards through one helper, so a sample carries what its board shows, less the links to other boards ([what differs](../getting-started/sample-boards.md#what-differs-from-the-demo)). `test_demo_boards_are_the_samples_3507.py` compares the two card by card.
+**Every board here is also an [import sample](../getting-started/sample-boards.md) under the same name** (#3507). The demo seed and `export_sample_boards` create the boards through one helper, so a sample carries what its board shows, less the links to other boards, which a pair imported together keeps ([what differs](../getting-started/sample-boards.md#what-differs-from-the-demo)). `test_demo_boards_are_the_samples_3507.py` compares the two card by card.
 
 **Sales Territory (Overlay)** is defined by `SALES_OVERLAY` in `_demo_site_gallery.py` (#1889, #2774), with the flagship layer below added on top. The definition carries:
 

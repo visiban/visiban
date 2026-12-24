@@ -3703,6 +3703,9 @@ class JsonImportPlan:
     board_settings: dict
     board_setting_refs: dict
     field_sets: list
+    #: Days the board's dates were moved by, so a group import can move what
+    #: belongs to this board but sits outside its document (#3507).
+    shift_days: int = 0
     # Filled by _plan_json_files.
     skipped: dict = dataclasses.field(default_factory=dict)
     file_plan: dict = dataclasses.field(default_factory=dict)
@@ -3813,6 +3816,7 @@ def _plan_json_import(data, options, importer, tally=None):
     # Sample-board flow (#1452): move the file's dates to the import day
     # before validation, so shifted values face the same checks as any other.
     shift_from = options.get("shift_dates_from")
+    shift_days = 0
     # #1949: a file that carries its own ``date_anchor`` (the shipped
     # samples, however they arrive: the gallery, "choose a file", a curl
     # download, an API client) is shifted from it by default. Read here in
@@ -3843,7 +3847,8 @@ def _plan_json_import(data, options, importer, tally=None):
         # around; the default is today on the shift clock (UTC).
         shift_to = options.get("shift_dates_to")
         target = datetime.date.fromisoformat(shift_to) if shift_to else shift_today()
-        shift_board_dates(data, (target - datetime.date.fromisoformat(shift_from)).days)
+        shift_days = (target - datetime.date.fromisoformat(shift_from)).days
+        shift_board_dates(data, shift_days)
     elif "shift_dates_to" in options:
         # Nothing shifts (opted out, or no source date): a target was not
         # applied, so options_applied must not claim one.
@@ -4159,7 +4164,7 @@ def _plan_json_import(data, options, importer, tally=None):
     return JsonImportPlan(
         data=data, options=options, card_field_defs=card_field_defs, swimlane_field_defs=swimlane_field_defs,
         lane_details_cap=lane_details_cap, parent_settings=parent_settings, board_settings=board_settings,
-        board_setting_refs=board_setting_refs, field_sets=field_sets,
+        board_setting_refs=board_setting_refs, field_sets=field_sets, shift_days=shift_days,
     )
 
 

@@ -3459,6 +3459,9 @@ export interface SampleBoardSummary {
   /** Pass as `ImportOptions.shift_dates_from` to date the board around today. The
    *  file itself also carries it as a top-level `date_anchor` (#1949). */
   date_anchor: string;
+  /** The sample whose board holds this board's child cards (#3507), or null. When
+   *  set, `GET /boards/samples/{id}/bundle/` returns the two boards linked. */
+  child_sample_id: string | null;
 }
 
 /** Options echoed in `options_applied` only when sent (or, for the date shift, applied). */

@@ -621,8 +621,21 @@ def _first_sample_id():
         return None
 
 
+def _first_linked_sample_id():
+    """A sample that has a child board, for ``/boards/samples/{sample_id}/bundle/`` (#3507).
+
+    Its own id: the first sample has no child board, so its bundle is always a 404.
+    """
+    from boards.services import sample_boards
+
+    try:
+        return next((s["id"] for s in sample_boards.list_samples() if s["child_sample_id"]), None)
+    except (KeyError, TypeError):
+        return None
+
+
 _IDS = _load_real_ids()
-_EXTRA_IDS = {"sample_id": _first_sample_id()}
+_EXTRA_IDS = {"sample_id": _first_sample_id(), "linked_sample_id": _first_linked_sample_id()}
 _DISPOSABLE = _load_disposable_context(_IDS)
 _DISPOSABLE_COUNTER = itertools.count(1)
 
@@ -811,6 +824,7 @@ _PATH_PARAM_OVERRIDES = {
     "/media/{path}": {"path": "media_path"},
     # A real slug from the sample-board manifest (#1570).
     "/api/v1/boards/samples/{sample_id}/": {"sample_id": "sample_id"},
+    "/api/v1/boards/samples/{sample_id}/bundle/": {"sample_id": "linked_sample_id"},
     # git_lens (#1338) — mounted only with GIT_LENS_ENABLED, i.e. only in the
     # backend-schema-fuzz-git-lens job. The connection is seeded by
     # _seed_lens_connection() above.
