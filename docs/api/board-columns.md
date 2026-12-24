@@ -274,7 +274,7 @@ changes nothing sends none.
 
 While any column on the board has a `satisfied` requirement, the `dimensions` [card section](board-settings.md#card-sections-since-13) cannot be turned off (`400`).
 
-In the other direction, while `dimensions` is off a save that adds a `satisfied` requirement, or changes one into `satisfied`, is `400` with `{"requirements": {"<index>": "Dimensions is off on this board, so a requirement that a dimension is satisfied can't be added. Turn Dimensions on in Board settings, Cards first."}}` and nothing is saved.
+In the other direction, while `dimensions` is off a save that adds a `satisfied` requirement, or changes one into `satisfied`, is `400` with `{"requirements": {"<index>": "Checks is off on this board, so a requirement that a check is done can't be added. Turn Checks on in Board settings, Cards first."}}` and nothing is saved.
 
 A `satisfied` requirement the column already has on the same field is kept on a re-save. Both checks read the switch under the board row lock, so a concurrent switch-off and requirement save cannot both succeed.
 
