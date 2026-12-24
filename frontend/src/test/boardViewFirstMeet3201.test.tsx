@@ -1,6 +1,7 @@
 /** BoardView wiring for first-meet tips (#3201): role mapping, focus return, step-move retire, phone slot. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
+import userEvent from '@testing-library/user-event'
 import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, Column, User } from '../types'
@@ -71,6 +72,10 @@ vi.mock('../utils/cardActions', async (orig) => ({ ...(await orig<object>()), mo
 const phone = { on: false }
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
 vi.mock('../api/boards', () => ({
+  startBoardPreview: vi.fn(async () => ({
+    subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+    show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+  })),
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
 }))
@@ -532,10 +537,22 @@ describe('BoardView — child cards pointer (#3492)', () => {
     ['child cards are on', { cards_can_have_children: true }, member()],
     ['the flag is absent', { cards_can_have_children: undefined }, member()],
     ['there is no user', {}, null],
+    ['the role is absent', { current_user_role: undefined }, member()],
     ['the server sends no dismissed_notices', {}, member({ dismissed_notices: undefined })],
     ['it was dismissed before', {}, member({ dismissed_notices: ['tip_child_cards'] })],
   ])('hides it when %s', async (_why, boardOver, user) => {
     await open(boardOver as Partial<BoardFull>, user)
+    expect(screen.queryByTestId('pointer')).toBeNull()
+  })
+
+  it('hides it while an admin previews the board as a member', async () => {
+    const user = userEvent.setup()
+    await open({ current_user_role: 'admin' }, member())
+    expect(screen.getByTestId('pointer')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Board actions' }))
+    await user.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    await user.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
     expect(screen.queryByTestId('pointer')).toBeNull()
   })
 

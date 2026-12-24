@@ -419,7 +419,7 @@ export default function DimensionMatrixView({
       </div>
 
       {ignoredFilters.length > 0 && (
-        <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
+        <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface break-words">
           <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
           Not applied in Matrix view: {ignoredFilters.join(", ")}.{" "}
           {[
