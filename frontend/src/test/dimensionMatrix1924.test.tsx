@@ -538,6 +538,7 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Technical fit left' }))
     await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12,11'))
     expect(screen.getByTestId('matrix-key')).toHaveTextContent('Not applicable')
+    expect(screen.getByTestId('matrix-key')).toHaveTextContent('Required to enter a later column')
     fireEvent.click(screen.getByRole('button', { name: 'Hide key' }))
     expect(screen.queryByTestId('matrix-key')).toBeNull()
     expect(screen.getByRole('button', { name: 'Show key' })).toBeInTheDocument()
