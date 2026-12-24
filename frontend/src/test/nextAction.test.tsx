@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { BoardUser, CardChecklistItem, CardChildRow, CardChildrenRead } from "../types";
 import {
   NEXT_ACTION_RULE,
@@ -245,5 +245,96 @@ describe("NextActionPanel, value changed elsewhere (#3361)", () => {
     expect(input.value).toBe("Theirs");
     expect(screen.queryByRole("button", { name: "Use theirs" })).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+/** #3472: a typed card Next action survives the card closing and the page being hidden. */
+describe("NextActionPanel, leaving without a blur (#3472)", () => {
+  const panel = (typed: string, onSave: (v: string) => Promise<void>, canEdit = true) => (
+    <NextActionPanel action={{ kind: "typed", text: typed }} typed={typed} canEdit={canEdit} onSave={onSave} />
+  );
+  const pending = () => vi.fn<(v: string) => Promise<void>>(() => new Promise(() => {}));
+  const open = (onSave = pending()) => {
+    const view = render(panel("Old", onSave));
+    fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const type = (value: string) => fireEvent.change(input, { target: { value } });
+    return { ...view, onSave, input, type };
+  };
+  const hidePage = () => act(() => { window.dispatchEvent(new Event("pagehide")); });
+
+  it("saves typed text when the card closes", () => {
+    const { type, unmount, onSave } = open();
+    type(" Call Ana ");
+    unmount();
+    expect(onSave.mock.calls).toEqual([["Call Ana"]]);
+  });
+
+  it("saves once across visibilitychange, pagehide and close", () => {
+    const { type, unmount, onSave } = open();
+    type("Call Ana");
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    hidden.mockRestore();
+    unmount();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not resend what blur already sent", () => {
+    const { type, input, unmount, onSave } = open();
+    type("Call Ana");
+    fireEvent.blur(input);
+    unmount();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing when unchanged, canceled, not editable, or changed elsewhere", () => {
+    const onSave = pending();
+    let view = open(onSave);
+    view.type("x");
+    view.type("Old");
+    view.unmount();
+    view = open(onSave);
+    view.type("Call Ana");
+    fireEvent.keyDown(view.input, { key: "Escape" });
+    view.unmount();
+    view = open(onSave);
+    view.type("Call Ana");
+    view.rerender(panel("Old", onSave, false));
+    view.unmount();
+    view = open(onSave);
+    view.type("Mine");
+    view.rerender(panel("Theirs", onSave));
+    hidePage();
+    view.unmount();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("does not read its own page-hide save as a change elsewhere", async () => {
+    const { type, rerender, onSave } = open(vi.fn<(v: string) => Promise<void>>().mockResolvedValue(undefined));
+    type("Call Ana");
+    hidePage();
+    await act(async () => {});
+    rerender(panel("Call Ana", onSave));
+    type("Call Ana today");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button", { name: "Use theirs" })).toBeNull();
+  });
+
+  it("stays open when typed on while a blur's save is pending, and sends the rest on close", async () => {
+    let saved = () => {};
+    const { type, input, rerender, unmount, onSave } = open(vi.fn<(v: string) => Promise<void>>()
+      .mockReturnValueOnce(new Promise((yes) => { saved = yes; })).mockResolvedValue(undefined));
+    type("New");
+    fireEvent.blur(input);
+    type("New and more");
+    rerender(panel("New", onSave));
+    await act(async () => saved());
+    expect(screen.getByRole("textbox")).toHaveValue("New and more");
+    unmount();
+    expect(onSave.mock.calls).toEqual([["New"], ["New and more"]]);
   });
 });

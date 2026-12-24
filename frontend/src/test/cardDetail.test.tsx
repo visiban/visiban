@@ -173,6 +173,7 @@ async function removeAndCommit(title: string) {
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { announced } from './confirmAnnouncer'
+import { pickOption } from './pickOption'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
 
@@ -6929,5 +6930,172 @@ describe('CardDetail — child cards pointer (#3492)', () => {
     await mount({ childCardsPointer: pointer() })
     fireEvent.click(screen.getByRole('button', { name: /^Checklist/, expanded: true }))
     expect(line()).toBeNull()
+  })
+})
+
+// #3471: a Move pick whose column, sub-column or swimlane is removed while the popover is open, as in CardSummary.
+describe('CardDetail stale Move pick (#3471)', () => {
+  const base = makeBoard()
+  const col = (id: number, name: string, position: number, sub_columns: object[] = []) =>
+    ({ ...base.columns[0], id, uid: `coluid0000${id}`, name, position, sub_columns }) as BoardFull['columns'][number]
+  const subs = [{ id: 31, position: 0, name: 'Doing' }, { id: 32, position: 1, name: 'Ready' }, { id: 33, position: 2, name: 'Review' }]
+  const disc = (gone?: number) => col(13, 'Disc', 3, subs.filter((s) => s.id !== gone))
+  const lanes = [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }]
+  const columns = [col(10, 'To Do', 0), col(11, 'In Progress', 1), disc()]
+  const full = makeBoard({ columns, swimlanes: lanes })
+
+  async function open(over: Partial<React.ComponentProps<typeof CardDetail>> = {}, board = full) {
+    const props = { ...defaultProps(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }), ...over }
+    const view = render(<CardDetail {...props} board={board} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const popover = view.container.querySelector<HTMLElement>('[data-move-popover]')!
+    const [lane, column] = within(popover).getAllByRole('combobox')
+    const swap = (next: Partial<BoardFull>) => view.rerender(<CardDetail {...props} board={{ ...board, ...next }} />)
+    return { props, popover, lane, column, swap, move: screen.getByRole('button', { name: 'Move' }) }
+  }
+
+  it('falls back to the current column when the picked one is removed, and moves nothing', async () => {
+    const { props, column, swap, move } = await open()
+    pickOption(column, 'In Progress')
+    expect(move).toBeEnabled()
+    swap({ columns: [columns[0], columns[2]] })
+    expect(column).toHaveTextContent('To Do')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the current swimlane when the picked one is removed', async () => {
+    const { props, lane, column, swap, move } = await open()
+    pickOption(lane, 'Customer B')
+    expect(move).toBeEnabled()
+    act(() => move.focus())
+    swap({ swimlanes: [lanes[0]] })
+    // Move is disabled on the card's own place, so it cannot keep the focus.
+    expect(document.activeElement).toBe(column)
+    expect(lane).toHaveTextContent('Customer A')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  // A teammate moves the card while our move is in flight, after the pick was removed: the reset target follows
+  // the card, so the refused move never leaves Move offering to undo theirs.
+  async function moveThenTeammate(how: string, late: BoardFull['columns'][number]) {
+    let answer!: (r: { ok: false; error: unknown }) => void
+    const onMoveCard = vi.fn(() => new Promise<{ ok: false; error: unknown }>((r) => { answer = r }))
+    const props = { ...defaultProps(), onMoveCard: onMoveCard as never }
+    const before = { ...full, columns: [...columns, late] }
+    const view = render(<CardDetail {...props} board={before} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const column = within(view.container.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[1]
+    pickOption(column, 'In Progress')
+    const move = screen.getByRole('button', { name: 'Move' })
+    await userEvent.click(move)
+    const gone = { ...before, columns: [columns[0], columns[2], late] }
+    if (how === 'separate') view.rerender(<CardDetail {...props} board={gone} />)
+    const moved = { ...props.card, version: props.card.version + 1, column: late.id }
+    view.rerender(<CardDetail {...props} card={moved} board={gone} />)
+    await act(async () => { answer({ ok: false, error: new Error('gone') }) })
+    return { onMoveCard, column, move }
+  }
+
+  it.each([
+    ['separate', col(14, 'Late', 4), 'Late'],
+    ['together', col(14, 'Late', 4), 'Late'],
+    ['separate', col(14, 'Late', 4, [{ id: 41, position: 0, name: 'Doing' }, { id: 42, position: 1, name: 'Ready' }]), 'Late: Doing'],
+    ['together', col(14, 'Late', 4, [{ id: 41, position: 0, name: 'Doing' }, { id: 42, position: 1, name: 'Ready' }]), 'Late: Doing'],
+  ])('a reset target follows a remote move made while ours is in flight (%s, %#)', async (how, late, label) => {
+    const { onMoveCard, column, move } = await moveThenTeammate(how, late)
+    expect(column).toHaveTextContent(label)
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(onMoveCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('a reset swimlane follows a remote move made while ours is in flight', async () => {
+    let answer!: (r: { ok: false; error: unknown }) => void
+    const onMoveCard = vi.fn(() => new Promise<{ ok: false; error: unknown }>((r) => { answer = r }))
+    const props = { ...defaultProps(), onMoveCard: onMoveCard as never }
+    const three = [...lanes, { ...lanes[1], id: 22, uid: 'laneuid00003', name: 'Customer C', position: 2 }]
+    const view = render(<CardDetail {...props} board={{ ...full, swimlanes: three }} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const lane = within(view.container.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[0]
+    pickOption(lane, 'Customer B')
+    const move = screen.getByRole('button', { name: 'Move' })
+    await userEvent.click(move)
+    const gone = { ...full, swimlanes: [three[0], three[2]] }
+    view.rerender(<CardDetail {...props} board={gone} />)
+    view.rerender(<CardDetail {...props} card={{ ...props.card, version: props.card.version + 1, swimlane: 22 }} board={gone} />)
+    await act(async () => { answer({ ok: false, error: new Error('gone') }) })
+    expect(lane).toHaveTextContent('Customer C')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(onMoveCard).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the picked sub-column when an earlier one is removed', async () => {
+    const { props, column, swap, move } = await open()
+    pickOption(column, 'Disc: Ready')
+    swap({ columns: [columns[0], columns[1], disc(31)] })
+    expect(column).toHaveTextContent('Disc: Ready')
+    await userEvent.click(move)
+    expect(props.onMoveCard).toHaveBeenCalledWith(1, 13, 20, 9999, 0)
+  })
+
+  it('falls back when the picked sub-column is removed', async () => {
+    const { props, column, swap, move } = await open()
+    pickOption(column, 'Disc: Ready')
+    swap({ columns: [columns[0], columns[1], disc(32)] })
+    expect(column).toHaveTextContent('To Do')
+    expect(move).toBeDisabled()
+    await userEvent.click(move)
+    expect(props.onMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('drops the refusal, its override and the open reason box with the removed target', async () => {
+    const me = { id: 7, username: 'ada', display_name: 'Ada', avatar_url: '' }
+    const error = Object.assign(new Error('conflict'), {
+      isAxiosError: true, response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
+    })
+    const onForceMoveCard = vi.fn()
+    const { popover, column, swap, move } = await open(
+      { card: makeCard({ assignee: me, assigned_by: 9 }), currentUser: me as never, onForceMoveCard, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error }) },
+      { ...full, current_user_role: 'member', allow_assignee_override: true },
+    )
+    pickOption(column, 'In Progress')
+    await userEvent.click(move)
+    await userEvent.click(await screen.findByRole('button', { name: 'Move anyway (assignee override)' }))
+    act(() => within(popover).getByRole('textbox').focus())
+    swap({ columns: [columns[0], columns[2]] })
+    expect(document.activeElement).toBe(column)
+    expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
+    expect(within(popover).queryByRole('textbox')).toBeNull()
+    expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()
+    expect(onForceMoveCard).not.toHaveBeenCalled()
+  })
+
+  it.each(['move', 'forced move'])('a refused %s that answers after its target was removed is told, with no override', async (which) => {
+    const error = Object.assign(new Error('conflict'), {
+      isAxiosError: true, response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
+    })
+    let answer!: (r: { ok: false; error: unknown }) => void
+    const late = vi.fn(() => new Promise<{ ok: false; error: unknown }>((r) => { answer = r }))
+    const now = vi.fn().mockResolvedValue({ ok: false, error })
+    const forced = which === 'forced move'
+    const { popover, column, swap, move } = await open(
+      { onMoveCard: (forced ? now : late) as never, onForceMoveCard: late as never },
+      { ...full, current_user_role: 'admin' },
+    )
+    pickOption(column, 'In Progress')
+    await userEvent.click(move)
+    if (forced) await userEvent.click(await screen.findByRole('button', { name: /anyway/i }))
+    expect(late).toHaveBeenCalledTimes(1)
+    swap({ current_user_role: 'admin', columns: [columns[0], columns[2]] })
+    await act(async () => { answer({ ok: false, error }) })
+    expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
+    expect(within(popover).getByRole('alert')).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
+    expect(column).toHaveTextContent('To Do')
+    expect(column).toHaveFocus()
   })
 })

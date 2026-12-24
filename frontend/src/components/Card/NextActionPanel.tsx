@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { onPageHide } from "../../utils/date";
 import { buttonClasses } from "../Page/buttonClasses";
 import { NEXT_ACTION_LABEL, NEXT_ACTION_RULE, NEXT_ACTION_RULE_NO_CHILDREN, nextActionSourceLine, type NextAction } from "./nextAction";
 
@@ -41,13 +42,18 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
   const [error, setError] = useState<string | null>(null);
   const [seen, setSeen] = useState(typed);
   const [conflict, setConflict] = useState(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const inputRef = useRef<HTMLInputElement>(null);
+  // The last value this panel sent, and whether that save is still on its way.
+  const lastSent = useRef<{ value: string; pending: boolean } | null>(null);
   // #3361: a value saved elsewhere mid-edit replaces an untouched draft; a typed one is kept and flagged.
   if (typed !== seen) {
     setSeen(typed);
     if (editing) {
       if (draft === seen) setDraft(typed);
-      setConflict(draft !== seen);
+      // Our own page-hide save coming back is not a change elsewhere.
+      setConflict(draft !== seen && typed !== lastSent.current?.value);
     }
   }
   const changedElsewhere = conflict && draft.trim() !== typed;
@@ -88,15 +94,40 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
       close();
       return;
     }
+    // Typed on while the save was on its way: stay open, so the rest is saved by its own blur or on leaving.
+    if (await send(value) && draftRef.current.trim() === value) close();
+  };
+
+  const send = async (value: string) => {
+    const mine = { value, pending: true };
+    lastSent.current = mine;
     try {
       setError(null);
       await onSave(value);
-      close();
+      return true;
     } catch {
       // Keep the editor open with what they typed.
       setError("Couldn't save the next action. Please try again.");
+      return false;
+    } finally {
+      mine.pending = false;
     }
   };
+
+  // #3472: leaving without a blur (the card closing; the page hidden or unloaded, where unmount effects do not
+  // run) saves the typed value, as a dimension's Next action does. Never a draft held against a change elsewhere,
+  // and not one a blur has already sent.
+  const flushRef = useRef<() => void>(() => {});
+  flushRef.current = () => {
+    const value = draft.trim();
+    if (!canEdit || !editing || changedElsewhere || value === typed) return;
+    if (lastSent.current?.pending && lastSent.current.value === value) return;
+    void send(value);
+  };
+  useEffect(() => {
+    const stop = onPageHide(() => flushRef.current());
+    return () => { stop(); flushRef.current(); };
+  }, []);
 
   const source = nextActionSourceLine(action);
   const value = action.kind === "none" ? null : action.text;

@@ -80,6 +80,9 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
   // as "count every card" without anyone choosing that, even for a label rename: until the admin
   // picks a field or None, the form says so and refuses to save.
   const fieldGone = field !== null && selectedField === null;
+  // #3471: a picked label or column that has since been removed counts as not picked.
+  const pickedLabel = board.labels.some((l) => l.id === scopeLabel) ? scopeLabel : null;
+  const pickedColumns = columnIds.filter((id) => board.columns.some((c) => c.id === id));
   const defaultLabel = defaultComputedValueLabel(aggregate, selectedField?.name ?? null);
   const label = typedLabel ?? defaultLabel;
   const data: ComputedValueInput = {
@@ -87,8 +90,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
     aggregate,
     field: selectedField?.id ?? null,
     card_scope: scope,
-    scope_label: scope === "label" ? scopeLabel : null,
-    scope_column_ids: scope === "columns" ? columnIds : [],
+    scope_label: scope === "label" ? pickedLabel : null,
+    scope_column_ids: scope === "columns" ? pickedColumns : [],
     filter_mode: filterMode,
   };
   const selectedGroupField = dropdownFields.find((f) => f.id === groupField) ?? null;
@@ -105,8 +108,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
   const missing =
     aggregate === "count" && fieldGone ? FIELD_GONE
     : aggregate !== "count" && !selectedField ? "Choose a number field."
-    : scope === "label" && scopeLabel === null ? "Choose a label."
-    : scope === "columns" && columnIds.length === 0 ? "Choose at least one column."
+    : scope === "label" && pickedLabel === null ? "Choose a label."
+    : scope === "columns" && pickedColumns.length === 0 ? "Choose at least one column."
     : isSummary && groupBy === "field" && !selectedGroupField ? GROUP_FIELD_MISSING
     : null;
 
@@ -248,7 +251,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
             ariaLabel="Label to include"
             size="sm"
             className="mt-2"
-            value={scopeLabel === null ? "" : String(scopeLabel)}
+            value={pickedLabel === null ? "" : String(pickedLabel)}
             placeholder={board.labels.length === 0 ? "This board has no labels" : "Choose a label"}
             onChange={(v) => setScopeLabel(Number(v))}
             options={board.labels.map((l) => ({ value: String(l.id), label: l.name }))}

@@ -141,14 +141,16 @@ function CheckboxDropdownInner<T extends string | number>(
     );
   };
 
-  const pickedText = selected.map((v) => options.find((o) => o.value === v)?.label ?? v).join(", ");
+  // #3471: a picked value whose option was removed is an internal key: never shown, and never counted toward "All".
+  const picked = selected.flatMap((v) => options.find((o) => o.value === v) ?? []);
+  const pickedText = picked.map((o) => o.label).join(", ");
   const displayLabel = placeholder !== undefined
-    ? selected.length === 0 ? placeholder : pickedText
+    ? picked.length === 0 ? placeholder : pickedText
     : hideSelectionSummary
     ? label
-    : selected.length === 0
+    : picked.length === 0
     ? label
-    : selected.length === options.length
+    : picked.length === options.length
     ? `${label}: All`
     : `${label}: ${pickedText}`;
 
