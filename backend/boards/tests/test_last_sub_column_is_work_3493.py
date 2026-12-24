@@ -394,15 +394,25 @@ class LastStepIsWorkTests(GoldenNumbersTests):
         def dwell():
             return self.client.get(f"/api/v1/boards/{self.board.pk}/metrics/dwell/", {"days": 90})
 
+        def counts():
+            return [count(dwell), count(lambda: self.mcp("aging_cards")), count(lambda: self.mcp("list_columns"))]
+
         self.report()  # warm every cache first
-        off = [count(dwell), count(lambda: self.mcp("aging_cards")), count(lambda: self.mcp("list_columns"))]
+        off = counts()
         self.set_work(True)
-        on = [count(dwell), count(lambda: self.mcp("aging_cards")), count(lambda: self.mcp("list_columns"))]
-        self.assertEqual(on, off)
+        self.assertEqual(counts(), off)
         self.assertEqual(
             {c["name"]: c["last_sub_column_is_work"] for c in self.mcp("list_columns")},
             {"Backlog": False, "Build": False, "Publish": True, "Verify": False, "Done": False},
         )
+        # Nor one per column: more split columns, each with the setting on, cost the same.
+        for i in range(3):
+            column = Column.objects.create(
+                board=self.board, name=f"More {i}", position=10 + i, last_sub_column_is_work=True,
+            )
+            for position, name in enumerate(["One", "Two"]):
+                SubColumn.objects.create(column=column, position=position, name=name)
+        self.assertEqual(counts(), off)
 
 
 class WaitSubColumnIndexTests(SimpleTestCase):
