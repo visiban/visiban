@@ -529,13 +529,13 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
 
   const archivedProps = cardArchived ? { "aria-disabled": true, "aria-describedby": archivedReasonId } : {};
   const actions = canAddOrLink && (
-    <div className={`flex gap-2 items-center ${wide ? "" : "flex-col items-stretch"}`}>
+    <div className={`flex max-w-full gap-2 items-center ${wide ? "" : "flex-col items-stretch"}`}>
       <button
         ref={addRef}
         type="button"
         onClick={() => { if (!cardArchived) setAdding(true); }}
         {...archivedProps}
-        className={`${tgt} px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary aria-disabled:hover:bg-button-primary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+        className={`${tgt} min-w-0 break-words px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary aria-disabled:hover:bg-button-primary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
       >
         {wide ? "Add child" : `Add child${boardName ? ` to ${boardName}` : ""}`}
       </button>
@@ -584,7 +584,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
       return (
         <div className="flex flex-col gap-2 items-start" data-testid="children-empty">
           <p className="text-sm font-medium text-fg">No children yet</p>
-          <p className="text-xs text-fg-muted">Children are cards on {boardName || "another board"} that belong to this one. They move on their own board. <HelpLink topic="child-cards" variant="text" /></p>
+          <p className="max-w-full text-xs text-fg-muted">Children are cards on {boardName || "another board"} that belong to this one. They move on their own board. <HelpLink topic="child-cards" variant="text" /></p>
           {actions}
         </div>
       );
@@ -626,20 +626,20 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
               ))}
             </div>
           </div>
-          {wide && columns[0] && canAddOrLink && <span className="text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
+          {wide && columns[0] && canAddOrLink && <span className="min-w-0 break-words text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
           {actions}
-          {!wide && columns[0] && canAddOrLink && <span className="text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
+          {!wide && columns[0] && canAddOrLink && <span className="min-w-0 break-words text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
         </div>
 
         <div className="flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
-            <div className="inline-flex items-start gap-1.5"><h4 className="text-sm font-semibold text-fg">{boardName} board · this card&apos;s {total} {total === 1 ? "child" : "children"}</h4><HelpLink topic="child-cards" /></div>
+            <div className="inline-flex items-start gap-1.5 min-w-0 max-w-full"><h4 className="min-w-0 break-words text-sm font-semibold text-fg">{boardName} board · this card&apos;s {total} {total === 1 ? "child" : "children"}</h4><HelpLink topic="child-cards" /></div>
             {/* Router navigation, no full page load; a bare render with no router (a unit test) keeps an anchor. */}
             {inRouter
-              ? <Link to={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Open on {boardName}</Link>
-              : <a href={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Open on {boardName}</a>}
+              ? <Link to={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex max-w-full items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}><span className="min-w-0 break-words">Open on {boardName}</span></Link>
+              : <a href={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex max-w-full items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}><span className="min-w-0 break-words">Open on {boardName}</span></a>}
           </div>
-          <p className="text-xs text-fg-muted">A filtered view of {boardName}. Columns, limits and history are {boardName}&apos;s own.</p>
+          <p className="break-words text-xs text-fg-muted">A filtered view of {boardName}. Columns, limits and history are {boardName}&apos;s own.</p>
         </div>
 
         {childBoard && (() => {
@@ -787,7 +787,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                       aria-label={`${child.title}, ${col.name}${child.assignee ? `, ${child.assignee.display_name || child.assignee.username}` : ""}${child.blocked ? ", blocked" : ""}, ${i + 1} of ${list.length}`}
                       className={`${tgt} ${wide ? "" : "flex items-center"} text-left text-sm text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded ${clickedChild?.id === child.id ? "ring-2 ring-primary-emphasis" : ""}`}
                     >
-                      {child.title}
+                      <span className="min-w-0 break-words">{child.title}</span>
                     </button>
                     <ChildCardFace child={child} userTimezone={userTimezone} userDateFormat={userDateFormat} />
                     <div className="flex items-center gap-2 text-xs">
@@ -856,18 +856,21 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {lane && board.cards_can_have_children === true && (() => {
           const href = `/boards/${board.id}?show=children&lane=${lane.id}`;
           const text = allChildrenLinkText(lane.name, laneCounts.get(lane.id) ?? null);
-          const cls = `${tgt} self-start inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const cls = `${tgt} self-start inline-flex max-w-full items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const label = <span className="min-w-0 break-words">{text}</span>;
           return inRouter
-            ? <Link to={href} className={cls} data-testid="all-children-in-lane">{text}</Link>
-            : <a href={href} className={cls} data-testid="all-children-in-lane">{text}</a>;
+            ? <Link to={href} className={cls} data-testid="all-children-in-lane">{label}</Link>
+            : <a href={href} className={cls} data-testid="all-children-in-lane">{label}</a>;
         })()}
         <p className="text-xs text-fg-muted">Arrows move between cards · Enter open on {boardName} · Esc back</p>
       </div>
     );
   })();
 
+  // `break-words` is on the root because it inherits: most lines here name the board, a column or the lane, and one
+  // unbroken name scrolled the whole sheet sideways (#2883). A name in a flex box still needs its own `min-w-0` element.
   return (
-    <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
+    <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 break-words rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
       {body}
       {error && data && (
         <div role="alert" className="flex items-center gap-2 text-xs text-danger">
@@ -996,10 +999,10 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center max-sm:items-end">
     <div className="absolute inset-0 bg-backdrop/40" aria-hidden="true" onClick={onClose} />
-    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={`Move ${child.title}`} className="relative w-[24rem] max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface shadow-xl p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 outline-none max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={`Move ${child.title}`} className="relative w-[24rem] max-w-[calc(100vw-2rem)] break-words rounded-lg border border-line bg-surface shadow-xl p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 outline-none max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-fg">Move {child.title}</span>
-        <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>
+        <span className="min-w-0 break-words text-sm font-semibold text-fg">Move {child.title}</span>
+        <button type="button" aria-label="Close move" onClick={onClose} className="w-11 h-11 shrink-0 flex items-center justify-center rounded text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"><span aria-hidden="true">✕</span></button>
       </div>
       <div role="radiogroup" aria-label={`Column on ${boardName}`} className="flex flex-col gap-1">
         {columns.map((c) => {
@@ -1022,7 +1025,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
                 onChange={() => { setChoice(c.id); setReasonOpen(false); }}
               />
               <span className="flex-1 min-w-0 py-1">
-                <span className="block">{label}</span>
+                <span className="block break-words">{label}</span>
                 <span id={rulesId} aria-hidden="true" data-testid="child-move-rules" className={`block text-xs break-words ${full ? "" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>
                   {childColumnRulesLine(c, board.entry_requirement_fields)}
                 </span>
@@ -1081,8 +1084,8 @@ function ChildCardFace({ child, userTimezone, userDateFormat }: { child: CardChi
       )}
       {child.blocked_until && isWaiting(child) && <span className="text-fg-secondary">{waitingShort(child.blocked_until)}</span>}
       {labels.slice(0, 2).map((l) => (
-        <span key={l.id} className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none" style={colorChipStyle(l.color)} title={l.name}>
-          {l.name.length > 12 ? `${l.name.slice(0, 11)}…` : l.name}
+        <span key={l.id} className="cf-choice-badge min-w-0 max-w-full break-words border text-xs font-semibold px-1 py-0.5 rounded leading-tight" style={colorChipStyle(l.color)}>
+          {l.name}
         </span>
       ))}
       {labels.length > 2 && <span className="text-fg-tertiary" title={labels.slice(2).map((l) => l.name).join(", ")}>+{labels.length - 2}<span className="sr-only"> more labels</span></span>}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { Group, User } from '../types'
 
@@ -14,14 +14,27 @@ const grp = (over: Partial<Group>) => ({
 }) as unknown as Group
 const parent = grp({ id: 1, name: 'Engineering', parent: null })
 
-function renderPanel(group: Group, path: Group[], isSiteAdmin = false) {
+function renderPanel(group: Group, path: Group[], isSiteAdmin = false, onSelect: (id: number) => void = () => {}) {
   return render(
     <MemoryRouter>
       <GroupDetailPanel user={{ id: 7, is_site_admin: isSiteAdmin } as unknown as User} group={group} path={path} subgroups={[]}
-        onStar={() => {}} onSelect={() => {}} />
+        onStar={() => {}} onSelect={onSelect} />
     </MemoryRouter>,
   )
 }
+
+describe('GroupDetailPanel group path (#2883)', () => {
+  it('wraps a long parent name in its button and selects the parent on click', () => {
+    const onSelect = vi.fn()
+    renderPanel(grp({}), [parent], false, onSelect)
+    const button = screen.getByRole('button', { name: 'Engineering' })
+    expect(screen.getByText('Engineering', { selector: 'span' })).toHaveClass('min-w-0', 'break-words')
+    expect(button).toHaveClass('max-w-full')
+    expect(button).not.toHaveClass('truncate')
+    fireEvent.click(button)
+    expect(onSelect).toHaveBeenCalledWith(1)
+  })
+})
 
 describe('GroupDetailPanel access line (#3034)', () => {
   it('says Custom access with the direct count when the group has raising direct roles', () => {
