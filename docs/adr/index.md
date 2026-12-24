@@ -21,7 +21,7 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 | [0013](0013-api-pagination-shapes.md) | API pagination shapes | Accepted | 2026-10-23 |
 | [0014](0014-flow-metric-definitions.md) | Flow metric definitions | Accepted | 2026-11-01 |
 | [0015](0015-flow-metrics-charting.md) | Charting approach for the flow-metrics dashboard | Accepted | 2026-11-02 |
-| [0016](0016-default-card-density.md) | Default card density after the board redesign | Proposed | 2026-11-25 |
+| [0016](0016-default-card-density.md) | Default card density after the board redesign | Accepted | 2026-11-26 |
 | [0017](0017-csv-deleted-card-history.md) | Deleted-card history in the CSV export | Accepted | 2026-12-16 |
 | [0018](0018-csv-custom-field-type-inference.md) | Custom field types on CSV import | Accepted | 2026-12-16 |
 | [0019](0019-dimension-plans-templates-csv.md) | Dimension plans in board templates and the CSV | Accepted | 2026-12-16 |

@@ -826,11 +826,12 @@ lint-selftests-alpine:
 #   * --runtime: boots each template (and the frontend image's own default
 #     config) in this job's image, the frontend image's nginx base (the
 #     static step fails if it differs from that base or from
-#     docker-compose.prod.yml's nginx image, #3409), against a stub upstream, and asserts the headers on /, an SPA deep link,
-#     a static asset, a 404 asset, /api/, /accounts/, /admin/, /static/,
-#     /media/ and /mcp, then proves a location add_header is caught (negative
-#     control). No image is built: kaniko cannot run what it builds, and the
-#     job runs the same config on the same nginx instead.
+#     docker-compose.prod.yml's nginx image, #3409), against a stub upstream,
+#     and asserts the headers on /, an SPA deep link, a static asset, a 404
+#     asset, /api/, /accounts/, /admin/, /static/, /media/ and /mcp, then
+#     proves a location add_header is caught (negative control). No image is
+#     built: kaniko cannot run what it builds, and the job runs the same config
+#     on the same nginx instead.
 #
 # The Helm ConfigMap is a separate nginx config; this script does not read it.
 # scripts/helm-structure-check.sh (helm-template, #1952, #1073) asserts the

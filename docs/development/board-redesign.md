@@ -498,7 +498,7 @@ Evidence and its limits: a simulated persona panel (not user research) and desk 
 
 Decided in #2275: the lane WIP limit reuses #1150's `Swimlane.wip_limit`, and the rollup is a number field stored on the board (stale ids kept when the field is retyped, nulled when deleted), computed client-side. Open for `architect`: how tracks are stored (#1920).
 
-Open for the owner: the default card density for new boards (#2433). The measured heights, options and an implementer recommendation are in [Decision record](../adr/0016-default-card-density.md#default-card-density).
+Decided in #2433: Comfortable stays the default card density for new boards; measured heights are in [ADR 0016](../adr/0016-default-card-density.md#default-card-density).
 
 ## Review checklist
 

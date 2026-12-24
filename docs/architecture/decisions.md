@@ -37,7 +37,9 @@ This page used to hold every architecture decision in one running log. Since #13
 
 [ADR 0008](../adr/0008-tiptap.md)
 
-## django-allauth headless
+<a id="django-allauth-headless"></a>
+
+## django-allauth for authentication
 
 [ADR 0009](../adr/0009-django-allauth-headless.md)
 
