@@ -7,6 +7,7 @@ import { formatCustomFieldValue, isValidForType, thresholdLevel, thresholdPhrase
 import ThresholdMark from "./ThresholdMark";
 import { PROVIDER_LABELS } from "../../utils/externalRef";
 import { peekDimensions } from "../../utils/dimensionPanel";
+import { isDimensionField } from "../../utils/stages";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import PeekDimensionsRow from "./PeekDimensionsRow";
@@ -25,7 +26,8 @@ interface CardPeekPopoverProps {
   /** Every board custom field definition (#371) — not pre-filtered; the peek
    *  filters to non-pinned ones itself, since pinned fields are already
    *  visible on the card face and would be redundant here. It also needs the
-   *  pinned ones to decide whether to label its line "Other fields" (#1308). */
+   *  pinned ones to decide whether to label its line "Other fields" (#1308),
+   *  and dimension fields for its Dimensions row (#3510). */
   customFieldDefinitions?: CustomFieldDefinition[];
   userDateFormat?: string;
   /** The viewer's timezone, for "today" in date thresholds (#1122); blank = the browser's. */
@@ -45,8 +47,10 @@ interface CardPeekPopoverProps {
 const POPOVER_WIDTH = 288; // w-72 = 288px
 const POPOVER_GAP = 8;
 
-export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [], waitingOn = null, onEdit }: CardPeekPopoverProps) {
+export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions: allFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [], waitingOn = null, onEdit }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
+  // The Dimensions row counts dimension fields; the field and threshold rows never list them again (#3510).
+  const customFieldDefinitions = allFieldDefinitions.filter((d) => !isDimensionField(d));
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
   // otherwise push the peek off the viewport. Hover or touch long-press only: CardItem's hover
@@ -269,7 +273,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         );
       })()}
       {(() => {
-        const dims = peekDimensions(card, customFieldDefinitions, laneNotApplicableIds, todayInTimezone(instanceTimezone()));
+        const dims = peekDimensions(card, allFieldDefinitions, laneNotApplicableIds, todayInTimezone(instanceTimezone()));
         return dims && sections.dimensions ? <PeekDimensionsRow data={dims} /> : null;
       })()}
       {/* #2906 (revises #1308's rejected idea (a) for the pinned half): the face may drop a pinned chip
