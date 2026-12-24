@@ -21,8 +21,8 @@ const mockPost = client.post as ReturnType<typeof vi.fn>
 
 const SAMPLE: SampleBoardSummary = {
   id: 'simple_kanban',
-  title: 'Simple Kanban',
-  description: 'Simple Kanban description.',
+  title: 'Team Board',
+  description: 'Team Board description.',
   swimlane_theme: 'team',
   card_count: 113,
   includes: ['labels', 'checklists', 'comments', 'history'],

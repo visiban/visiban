@@ -34,7 +34,7 @@ vi.mock('../components/Board/ImportBoardModal', () => ({
   default: ({ onImport, onCancel, onSwitchToTrello }: { onImport: (file: File, name?: string, options?: Record<string, boolean>, meta?: { sample?: boolean }) => void; onCancel: () => void; onSwitchToTrello?: () => void }) => (
     <div data-testid="import-board-modal">
       <button onClick={() => onImport(new File(['{}'], 'board.json'), 'Imported Board')}>Confirm import board</button>
-      <button onClick={() => onImport(new File(['{}'], 'simple_kanban.json'), 'Simple Kanban', undefined, { sample: true })}>Confirm sample import board</button>
+      <button onClick={() => onImport(new File(['{}'], 'simple_kanban.json'), 'Team Board', undefined, { sample: true })}>Confirm sample import board</button>
       <button onClick={() => onImport(new File(['{}'], 'board.json'), undefined, { labels: false, cards: true, comments: true, checklist: true, history: true })}>Confirm selective import board</button>
       <button onClick={onCancel}>Cancel import board</button>
       {onSwitchToTrello && <button onClick={onSwitchToTrello}>Switch to Trello</button>}

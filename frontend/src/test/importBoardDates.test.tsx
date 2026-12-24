@@ -26,8 +26,8 @@ const mockFile = getSampleBoardFile as Mock
 
 const SAMPLE: SampleBoardSummary = {
   id: 'simple_kanban',
-  title: 'Simple Kanban',
-  description: 'Simple Kanban description.',
+  title: 'Team Board',
+  description: 'Team Board description.',
   swimlane_theme: 'team',
   card_count: 113,
   includes: ['labels', 'checklists', 'comments', 'history'],
@@ -65,7 +65,7 @@ const adjust = () => screen.getByRole('button', { name: 'Adjust dates' })
 beforeEach(() => {
   mockList.mockReset().mockResolvedValue([SAMPLE])
   mockSiteConfig.mockReset().mockResolvedValue({ board_import_max_bytes: 25 * MB })
-  mockFile.mockReset().mockResolvedValue(new Blob(['{"name":"Simple Kanban"}'], { type: 'application/json' }))
+  mockFile.mockReset().mockResolvedValue(new Blob(['{"name":"Team Board"}'], { type: 'application/json' }))
 })
 
 describe('ImportBoardModal — Dates for a chosen file (#1949)', () => {
@@ -260,7 +260,7 @@ describe('ImportBoardModal — Dates for a chosen file (#1949)', () => {
 
 describe('ImportBoardModal — Dates for a sample (#1949)', () => {
   async function pickSample(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole('button', { name: 'Use this sample: Simple Kanban' }))
+    await user.click(screen.getByRole('button', { name: 'Use this sample: Team Board' }))
     await screen.findByText(/From sample:/)
   }
 
