@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL } from './fixtures/board'
@@ -19,13 +20,19 @@ const SAMPLES = [
   date_anchor: '2026-03-15',
 }))
 
+// The shipped list, so the fold budget is measured against the real count and the
+// real per-sample `includes` (a few samples differ from the rest).
+const SHIPPED_SAMPLES: { id: string; title: string }[] = JSON.parse(
+  readFileSync(new URL('../../backend/boards/sample_boards/manifest.json', import.meta.url), 'utf8'),
+)
+
 const SAMPLE_JSON = JSON.stringify({ schema_version: 2, name: 'Sales Territory (Overlay)' })
 
-async function routeSamples(page: Page) {
+async function routeSamples(page: Page, samples: unknown[] = SAMPLES) {
   await routeAuth(page)
   await routeBoard(page)
   await page.route('**/api/v1/boards/samples/', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SAMPLES) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(samples) }),
   )
   await page.route('**/api/v1/boards/samples/*/', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: SAMPLE_JSON }),
@@ -41,12 +48,12 @@ async function openImport(page: Page) {
 test.describe('import board — sample gallery', () => {
   test('on a 768px-tall laptop screen the collapsed gallery still shows the dropzone without scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 768 })
-    await routeSamples(page)
+    await routeSamples(page, SHIPPED_SAMPLES)
     await openImport(page)
     const dialog = page.getByRole('dialog')
 
     await expect(page.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' })).toBeVisible()
-    await expect(page.getByText('Show all 6 samples')).toBeVisible()
+    await expect(page.getByText(`Show all ${SHIPPED_SAMPLES.length} samples`)).toBeVisible()
     await expect(dialog.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })

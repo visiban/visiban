@@ -163,11 +163,17 @@ export default function SampleGallery({
   };
 
   const loadingAny = pending?.status === "loading";
-  // When every sample carries the same features the per-card chip row is pure
-  // repetition (and ~28px per card), so it is shown once under the helper text
-  // and comes back by itself as soon as any sample differs.
-  const sameIncludes =
-    samples.length > 0 && samples.every((x) => x.includes.join() === samples[0].includes.join());
+  // Repeating one chip row on every card is noise, and at ~28px per card it pushes
+  // the dropzone below the fold. So the set that more than half the samples share is
+  // shown once under the helper text, and only the cards that differ show their own.
+  // With no such majority, every card shows its own.
+  const includesKeys = samples.map((x) => x.includes.join());
+  const commonIndex = includesKeys.findIndex(
+    (key) => includesKeys.filter((k) => k === key).length * 2 > samples.length,
+  );
+  const common = commonIndex === -1 ? null : samples[commonIndex].includes;
+  const commonKey = common?.join();
+  const allShareIt = includesKeys.every((key) => key === commonKey);
 
   return (
     <section aria-labelledby="import-samples-heading" className="space-y-2">
@@ -186,10 +192,10 @@ export default function SampleGallery({
             No file? Pick a sample to get a ready-made board with realistic cards. You&rsquo;ll choose what to include next.
           </p>
         )}
-        {listState === "ready" && sameIncludes && (
+        {listState === "ready" && common && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-fg-tertiary">
-            <span>Every sample includes</span>
-            <IncludesBadges includes={samples[0].includes} />
+            <span>{allShareIt ? "Every sample includes" : "Most samples include"}</span>
+            <IncludesBadges includes={common} />
           </div>
         )}
       </div>
@@ -243,7 +249,7 @@ export default function SampleGallery({
                     </div>
                     <p className="text-xs text-fg-secondary mt-0.5">{s.description}</p>
                     <p className="text-xs text-fg-tertiary mt-0.5">Swimlanes by {s.swimlane_theme}</p>
-                    {!sameIncludes && <IncludesBadges includes={s.includes} />}
+                    {s.includes.join() !== commonKey && <IncludesBadges includes={s.includes} />}
                     <div className="mt-auto pt-2">
                       {isError && (
                         <p role="alert" className="text-xs text-danger mb-2">

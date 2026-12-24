@@ -108,13 +108,31 @@ describe('SampleGallery — layout (#1452)', () => {
     expect(within(groups[0]).getAllByText(/Labels|Checklists|Comments|History/)).toHaveLength(4)
   })
 
-  it('shows per-card Includes badges as soon as one sample differs', async () => {
+  const badgeRow = (title: string) =>
+    within(card(title).closest('li') as HTMLElement).queryByRole('group', { name: 'Includes' })
+  const badges = (row: HTMLElement) => within(row).getAllByText(/Labels|Checklists|Comments|History/).map((el) => el.textContent)
+
+  it('shows the majority set once, and badges only on the cards that differ', async () => {
     mockList.mockResolvedValue(SAMPLES.map((x, i) => (i === 1 ? { ...x, includes: ['labels' as const] } : x)))
     await renderModal()
     expect(screen.queryByText('Every sample includes')).not.toBeInTheDocument()
-    const item = card('Team Board').closest('li') as HTMLElement
-    expect(within(within(item).getByRole('group', { name: 'Includes' })).getAllByText(/Labels|Checklists|Comments|History/)).toHaveLength(1)
+    const line = screen.getByText('Most samples include').parentElement as HTMLElement
+    expect(badges(line)).toEqual(['Labels', 'Checklists', 'Comments', 'History'])
+    expect(badges(badgeRow('Team Board')!)).toEqual(['Labels'])
+    expect(badgeRow('Sales Territory (Overlay)')).not.toBeInTheDocument()
+    expect(badgeRow('Sales Pipeline')).not.toBeInTheDocument()
+    expect(badgeRow('Product Roadmap')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: 'Includes' })).toHaveLength(2)
+  })
+
+  it('shows badges on every card and no line when no set is held by more than half', async () => {
+    // Three against three: exactly half is not a majority.
+    mockList.mockResolvedValue(SAMPLES.map((x, i) => (i % 2 === 1 ? { ...x, includes: ['labels' as const] } : x)))
+    await renderModal()
+    expect(screen.queryByText(/^(Every sample includes|Most samples include)$/)).not.toBeInTheDocument()
     expect(screen.getAllByRole('group', { name: 'Includes' })).toHaveLength(4)
+    expect(badges(badgeRow('Team Board')!)).toEqual(['Labels'])
+    expect(badges(badgeRow('Sales Pipeline')!)).toHaveLength(4)
   })
 
   it('pluralizes the count', async () => {
