@@ -564,6 +564,6 @@ Public card objects use `uid` as the identifier and carry no database `id`. `ass
 - *Changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - A Done-column card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 
-`gates_passed` (since 1.3, #1102) is the card's sub-column index in a gated stage, read-only, matching the `sub_columns` the public column objects carry.
+`gates_passed` (since 1.3, #1102) is the card's sub-column index in its column, read-only, matching the `sub_columns` the public column objects carry.
 
 `blocker_count` (since 1.2) is the number of active cards blocking this one — see [Card relations](cards.md#relations-since-12). The count is included, but the relation list is not: relations are same-board only, so every blocker is a card this payload already carries, whereas the relation rows themselves carry the creating user and a timestamp that this payload deliberately excludes.

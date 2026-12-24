@@ -63,10 +63,10 @@ The selected view is kept in the URL (`a_tab=swimlanes`), so a reload or a copie
 - **Status:** "Slower than the board" or "Faster than the board" when the median is more than 20% away from the board median, otherwise "In line with the board". A swimlane needs 10 finished cards for a status; with 5 to 9 it shows its median and no status line. Color repeats the words and never replaces them.
 - **Small samples:** under 5 finished cards a swimlane shows no median, bar or trend; with 5 or 6 it shows no 85th percentile line.
 - **Cards that changed swimlane** (*changed in 1.3*): finished cards and their cycle times count under the swimlane each card entered the done column in, cards in progress under the swimlane they are in now, and blocked share splits a card's time between the swimlanes it was in. A card dragged straight into done in another swimlane is finished in the new swimlane and blocked in the one it left. The board median includes every finished card, also one that finished in a swimlane since deleted.
-- **Work and wait in sub-columns:** on a board with a gated stage, the Swimlanes view draws a thin second bar under each swimlane's cycle-time bar, labeled "Sub-columns: 61% work, 39% wait".
+- **Work and wait in sub-columns:** on a board with a column that has sub-columns, the Swimlanes view draws a thin second bar under each swimlane's cycle-time bar, labeled "Sub-columns: 61% work, 39% wait".
     - A swimlane with fewer than 5 cards behind it shows "Sub-columns: not enough cards yet (4 of 5)" instead of a bar, and a board with no sub-columns shows no bar at all.
     - `metrics/swimlanes` returns each swimlane's and the board's time in sub-columns as `split_work_days` and `split_wait_days` (the last sub-column is wait, unless [the column counts it as work](sub-columns.md#last-sub-column-work)), from the visits that closed in the period, each under the swimlane the card left the column from.
-    - `split_finished` counts the cards behind it; with fewer than 5 the two sums are null. All three are null on a board with no gated stage.
+    - `split_finished` counts the cards behind it; with fewer than 5 the two sums are null. All three are null on a board with no column that has sub-columns.
     - The MCP `board_flow_metrics` tool returns the board's three fields.
 - The server computes every number. See `GET /api/v1/boards/{id}/metrics/swimlanes/` in the [API reference](../api/boards.md).
 
@@ -338,7 +338,7 @@ They follow the page's [filters](#filters). All dates are in the board's time zo
 
 Blocked time is part of cycle time and age, never subtracted, because the wait is real. <span class="vb-version" title="Added in 1.3">1.3+</span> WIP age, the column drawer and Needs attention show a card's blocked days beside its age, so a long age that is mostly blocked reads as such; the age stays the number every percentile, color and ring uses.
 
-**Gated stages:** [Work and wait](flow-metrics.md#work-and-wait) says how a column split into sub-columns is measured.
+**Sub-columns:** [Work and wait](flow-metrics.md#work-and-wait) says how a column split into sub-columns is measured.
 
 **See the cards behind a number.** Click a point or a day, or use the table, to open a drawer with the card's owner and transitions, or the list of cards behind that week or day. From an aging dot the drawer also shows days in progress, the 85th percentile, blocked time, and time per column, counted from when the card's age started so the columns add up to the days in progress. **Open card** opens the card; an archived card has no **Open card**.
 

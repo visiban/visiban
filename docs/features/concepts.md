@@ -92,7 +92,7 @@ A **role** says what a person can do on a board or group: Admin, Member, Collabo
 
 <a id="concept-stage"></a>
 
-A **stage** is a column. A stage split into sub-columns is a **gated stage**.
+A **stage** is a column. A stage split into sub-columns is a **column with sub-columns**.
 
 - **Belongs to:** the board.
 - **Where do I find it?** The board grid. The column's header menu opens its settings.
@@ -112,7 +112,7 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 
 <a id="concept-sub-column"></a>
 
-A **sub-column** is one ordered step inside a stage. Every card in the stage passes through the steps from left to right. A stage has no sub-columns or 2 to 4 of them.
+A **sub-column** is one ordered step inside a stage. The steps run from left to right; leaving early warns but does not block. A stage has no sub-columns or 2 to 4 of them.
 
 - **Belongs to:** the column.
 - **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Sub-columns & checks**, then **Sub-columns, in order**.

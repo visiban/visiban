@@ -193,7 +193,7 @@ With a window over 90 days (`days`, or a `from_date`/`to_date` range) and no `sw
 
 - **`limit`, rows:** *(1.3)* it keeps the swimlanes with the most stalled cards, then the most `high`, then `warning` cells (Current and In period both count), then the most cells with data, in board order. Ties keep board order, and the response gains `swimlanes_total` (the rows before the cut).
 - **`limit`, stalled cards:** it then caps the stalled cards of **the swimlanes shown, together** at this many, keeping the longest-unmoved cards. Each swimlane's list keeps its usual order and gains `stalled_cards_total` (its count before the cut).
-- **`limit`, medians:** *(1.3)* it then keeps the two `*_sub_column_medians` maps on at most 100 of the rows shown, the rows this cut ranks first, and empties them (`{}`, the keys stay) on the rest, so a gated board's response stays under 1 MiB at `limit=300` on 1,000 swimlanes.
+- **`limit`, medians:** *(1.3)* it then keeps the two `*_sub_column_medians` maps on at most 100 of the rows shown, the rows this cut ranks first, and empties them (`{}`, the keys stay) on the rest, so a response for a board with sub-columns stays under 1 MiB at `limit=300` on 1,000 swimlanes.
 - **`limit`, added fields:** with `limit` the response also gains `sampled` (`true` when any cut dropped something), `sub_column_medians_truncated` and `sub_column_medians_row_limit`. Without it, or with `all`, the response is unchanged.
 - **`limit`, unchanged values:** a kept row is exactly the row the uncapped response has (besides `stalled_cards`, and besides its two sub-column median maps, which are `{}` past `sub_column_medians_row_limit`). `board_medians` and `blocked` are computed from every swimlane.
 - **`from_date`:**
@@ -376,7 +376,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
 - **`swimlanes[].avg_days_per_column`:** kept for backward compatibility; prefer `throughput_avg_days_per_column` instead.
 - **`swimlanes[].age_wait_avg_days_per_column`:**
     - It follows the same rule: visits with a gate record only.
-    - `{}` on a board with no gated stage.
+    - `{}` on a board with no column that has sub-columns.
 - **`swimlanes[].age_work_avg_days_per_column`:** it is taken over the same visits as `age_wait_avg_days_per_column`, with the same keys and `null` rule.
 - **`swimlanes[].age_sub_column_medians`:** it is the time the cards in the column now have spent in each sub-column so far in this visit, sub-columns they have already left included.
 - **`blocked` window:** the window is `days`, or `from_date`/`to_date`.
@@ -395,7 +395,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - A cut may drop a swimlane row from `swimlanes`, a card from a swimlane's `stalled_cards`, or (*1.3*) the sub-column medians of a row.
 - **`sub_column_medians_truncated`:**
     - Present only with `limit`.
-    - The emptied maps are `throughput_sub_column_medians` and `age_sub_column_medians`, so an empty map on a row of a gated board may mean cut, not no samples.
+    - The emptied maps are `throughput_sub_column_medians` and `age_sub_column_medians`, so an empty map on a row of a board with sub-columns may mean cut, not no samples.
     - Without `limit` no row is emptied.
 - **`sub_column_medians_row_limit`:**
     - Present only with `limit`.
@@ -411,10 +411,10 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - `"high"` when the mean divided by the threshold is at least 1, `"warning"` in the warning band, `"ok"` below it, `null` when the cell has no mean. Absent from older servers.
     - A threshold of `0` counts as 1 day for every tier, so at threshold `0` a 0.96-day mean (served as `1.0`) is `"ok"` even though `age_is_outlier` is `true`.
 - **`swimlanes[].throughput_wait_avg_days_per_column`:**
-    - Keyed only by stages that have sub-columns; `{}` on a board with no gated stage.
+    - Keyed only by stages that have sub-columns; `{}` on a board with no column that has sub-columns.
     - The mean is over visits with a gate record only, while `throughput_avg_days_per_column` counts every visit. On a board with history from before the stage had sub-columns the two cover different visits and are not a subtraction pair: the wait mean can exceed the dwell mean.
 - **`swimlanes[].throughput_work_avg_days_per_column`:**
-    - Covers the same visits as `throughput_wait_avg_days_per_column`, keyed by column name, only for stages that have sub-columns; `{}` on a board with no gated stage.
+    - Covers the same visits as `throughput_wait_avg_days_per_column`, keyed by column name, only for stages that have sub-columns; `{}` on a board with no column that has sub-columns.
     - The two add up (before rounding) to the mean time of the visits with a gate record, which need not equal `throughput_avg_days_per_column`. `null` when the swimlane has no such visit in that stage.
 - **`swimlanes[].throughput_sub_column_medians`:**
     - The median of the total time this swimlane's In period visits spent in that sub-column, with the same samples as `sub_columns[]` on [`metrics/dwell`](board-flow-metrics.md#get-apiv1boardsidmetricsdwell). A visit with no sub-column record, and one that spent no time there, is no sample.
@@ -564,8 +564,8 @@ Each result object fields:
 
 - **`card_title`:** for a card that was hard-deleted, it is the title recorded on the movement (since 1.2; as of the upgrade or import for older rows).
 - **`from_gates_passed`, `from_gates_open`, `to_gates_passed`:**
-    - `null` where that end's column is not a gated stage.
-    - A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*; earlier rows keep `null`).
+    - `null` where that end's column has no sub-columns.
+    - A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*; earlier rows keep `null`).
 - **`card_deleted`:**
     - When `true`, `card_uid`/`card_title` are the snapshot stored on the movement and the card endpoints answer `404`.
     - `false` on a live card.

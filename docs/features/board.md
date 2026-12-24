@@ -8,7 +8,7 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Th
 
 **The big picture:** the board is a grid. Columns are pipeline stages, swimlanes are the entities moving through them (customers, projects, epics), and each card sits in exactly one cell. Every move is logged to the audit trail.
 
-**Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a stage split into sub-columns is a **gated stage**.
+**Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](sub-columns.md#sub-columns-and-tracks), and a stage split into sub-columns is a **column with sub-columns**.
 
 !!! note "Small screens"
     Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 600 px the board shows one column at a time (see [Phone layout](cards.md#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](cards.md#touch-screens)).
@@ -115,7 +115,7 @@ Under the header, the phone toolbar is:
 2. **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one; <kbd>M</kbd> cycles them), with a line saying what Children view shows. When filters are on, it also says which ones a view won't apply ("Won't apply: priority, quick filters."); they are still on when you return to Cards view.
 3. **Preset**, card density and card layout (Expanded or Compact), the last two each with a line saying what it changes.
 4. **Overlay** (the select reads its current value, "None" by default).
-5. **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only with a gated stage) and **Show archived cards**.
+5. **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only with a column that has sub-columns) and **Show archived cards**.
 6. An **On the card** line naming the fields pinned to the card face, with a **Change** link to Board settings on Card fields (board admins only).
 
 **Collapse all** / **Expand all** for swimlanes are in the Lanes menu. Escape closes an open picker first, then the panel. Screen readers announce the bulk items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular; no number when the count is not known).

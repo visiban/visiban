@@ -239,7 +239,7 @@ Neither entry names the parent, its board, its column or the person who moved th
 An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1.3*): how long the block it closed lasted, or `null` when no closed block matches (an imported entry whose block history was not imported).
 
 <a id="timeline-gate-entries"></a>
-**Gate entries** (*added in 1.3*). A card moving between the sub-columns of a gated stage (see [Gated stages and gate transitions](card-stages.md#gated-stages-and-gate-transitions-13-1102)) writes a `CardGateTransition` row per gate crossed, and no movement.
+**Gate entries** (*added in 1.3*). A card moving between the sub-columns of a column (see [Sub-columns and gate transitions](card-stages.md#gated-stages-and-gate-transitions-13-1102)) writes a `CardGateTransition` row per gate crossed, and no movement.
 
 Those rows are `kind: "gate"` entries:
 
@@ -248,9 +248,9 @@ Those rows are `kind: "gate"` entries:
 - `sub_column_name` is the sub-column the card reached.
 - `cause` is `move` for a move between sub-columns, `stage_edited` when a stage-settings change moved the card (its sub-column was removed), or `import`.
 
-A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column is a gated stage).
+A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column has sub-columns).
 
-A card's creation entry in a gated stage carries `to_gates_passed: 0` (*changed in 1.3*; creations recorded before the change keep `null`). So one move never shows as several entries.
+A card's creation entry in a column with sub-columns carries `to_gates_passed: 0` (*changed in 1.3*; creations recorded before the change keep `null`). So one move never shows as several entries.
 
 Gate entries are included when `event_types` is omitted, because omitting it means every event type.
 

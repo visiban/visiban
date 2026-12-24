@@ -30,7 +30,7 @@ Members get `400` with `{"detail": "Request body must be a JSON object."}` for s
 | `position` | | Target position within the destination cell (0-based, default: `0`) |
 | `version` | | Optimistic concurrency token |
 
-On a gated stage, the move also accepts `gates_passed`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
+On a column with sub-columns, the move also accepts `gates_passed`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
 
 **Yes, but:**
 

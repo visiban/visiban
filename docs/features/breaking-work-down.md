@@ -6,7 +6,7 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 
 **Why it matters:** the six look alike on the board. A sign-off every card in Review needs can end up hand-typed into each card's checklist, and a piece of work that needs its own team and board can end up as a checklist item nobody else sees.
 
-**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A column is also called a **stage**, and a stage split into sub-columns is a **gated stage** (see [Gate a stage with sub-columns and tracks](sub-columns.md)).
+**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A column is also called a **stage**, and a stage split into sub-columns is a **column with sub-columns** (see [Split a column into steps and tracks](sub-columns.md)). Neither sub-columns nor tracks block a move.
 
 ## Compare the six
 
@@ -14,8 +14,8 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 |---|---|---|---|
 | [Checklist](cards.md#card-detail-panel) | to-dos inside one card, done or not done | the card | a check mark and a "3/7" count on the card face |
 | [Child card](child-cards.md#child-cards-setting) (on another board) | a piece of the work needs its own workflow, usually on another team's board | the card | child progress on the parent card's footer |
-| [Sub-columns](sub-columns.md#sub-columns-and-tracks) | every card in a column passes the same ordered steps | the column | the card's position in the gated stage (or a progress bar with **Show sub-columns** off) |
-| [Tracks](sub-columns.md#sub-columns-and-tracks) | every card in a column needs the same checks, in any order | the column | one chip per track on the card |
+| [Sub-columns](sub-columns.md#sub-columns-and-tracks) | every card in a column works through the same ordered steps | the column | the card's position in the column with sub-columns (or a progress bar with **Show sub-columns** off) |
+| [Tracks](sub-columns.md#sub-columns-and-tracks) | every card in a column gets the same checks, in any order | the column | one chip per track on the card |
 | [Entry criteria](column-policies.md) (column policy) | remind the mover what "ready" means on entry | the column | nothing on the card; shown on the column header and when a card enters |
 | [Entry requirements](entry-requirements.md) | the server checks a card's custom fields before it may enter | the column | a notice when a move is refused, or flagged in Warn mode |
 
@@ -25,7 +25,7 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 2. **Does it need its own flow, or just done / not done?**
     - For one card: its own flow (an owner on another team, its own columns, its own history) is a child card. Done / not done is a checklist item.
     - For every card in the column:
-        - steps that must happen in order are sub-columns
+        - steps that happen in order are sub-columns
         - checks that can finish in any order are tracks
         - a reminder of what "ready" means before a card comes in is entry criteria
         - a condition the server checks on the card's custom fields before it may enter is an entry requirement
@@ -57,6 +57,6 @@ Nothing changes on the card; the criteria show on the column header and when a c
 
 **Entry requirements.** A card may only enter **Review** once its "Estimate" field is filled and its "Legal" dimension is satisfied.
 
-Pick this over entry criteria when the check must hold no matter who moves the card or how (the API and MCP included), and over a gated stage when the check is about the card's data, not the order of steps. Set the conditions per column in **Board settings** and choose Warn, Block or Hard. See [Entry requirements](entry-requirements.md).
+Pick this over entry criteria when the check must hold no matter who moves the card or how (the API and MCP included), and over sub-columns when the check is about the card's data, not the order of steps. Set the conditions per column in **Board settings** and choose Warn, Block or Hard. See [Entry requirements](entry-requirements.md).
 
 For a one-line definition of each term used here and the rest of 1.3's vocabulary, see [Concepts at a glance](concepts.md).

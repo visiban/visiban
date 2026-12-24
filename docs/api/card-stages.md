@@ -1,10 +1,14 @@
-# Gated stages and force overrides
+# Sub-columns and force overrides
 
-Configure column stages and gates, record gate passes on a move, and understand forced limit overrides.
+<a id="gated-stages-and-force-overrides"></a>
 
-**Why it matters:** gates and limits are the board's rules, and each override of a limit is recorded.
+Configure sub-columns and tracks, record sub-column passes (`gates_passed`) on a move, and understand forced limit overrides.
 
-## Gated stages and gate transitions (1.3, #1102)
+**Why it matters:** sub-column progress is recorded but never refuses a move. Limits can, and each override of a limit is recorded.
+
+## Sub-columns and gate transitions (1.3, #1102)
+
+<a id="gated-stages-and-gate-transitions-13-1102"></a>
 
 **Stability:** new in 1.3. The fields below are additive; the `stage` action is a first-release surface and may gain optional keys in a minor release, but no existing key will change meaning.
 
@@ -41,7 +45,7 @@ On an in-stage move the body has no `movement` key. Leaving a stage with gates o
 - Card: `gates_passed` (integer, read-only).
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
-- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
+- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column has no sub-columns). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
 - Movement (#2655): `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/configuration/`

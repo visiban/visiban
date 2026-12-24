@@ -105,7 +105,7 @@ export const sidebar = [
           ['planned-children', 'Child Cards: Planned'],
           ['children-tab', 'Child Cards: Children Tab'],
           ['children-mode', 'Child Cards: Children View'],
-          ['sub-columns', 'Sub-columns & Tracks'],
+          ['sub-columns', 'Steps & Checks'],
           ['filtering', 'Filtering & Views'],
           ['filter-reference', 'Filtering: Reference'],
           ['lane-filters', 'Filtering: Lane Filters'],

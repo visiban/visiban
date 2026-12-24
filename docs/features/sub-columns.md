@@ -1,8 +1,10 @@
-# Gate a stage with sub-columns and tracks
+# Split a column into steps and tracks
 
-Split a column into ordered sub-columns, or require parallel checks with tracks.
+<a id="gate-a-stage-with-sub-columns-and-tracks"></a>
 
-**Why it matters:** a card cannot silently skip a step your process needs.
+Split a column into ordered sub-columns, or show parallel checks as tracks.
+
+**Why it matters:** Visiban warns when a card leaves early and records it in the card's history. It does not block the move. [When you need a real block](#when-you-need-a-real-block) covers what can.
 
 ## Sub-columns and tracks
 
@@ -25,14 +27,14 @@ Both apply to every card in the column; for one card's own to-dos, use its check
 - A card can leave a stage before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details), you get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early").
 
     When you moved one card and it left early, the warning has a **Move back** button that returns it to the column, swimlane, position and sub-column it came from. If the card has since changed column, swimlane or sub-column, it stays where it is, and the usual limits and entry requirements still apply to the move back. The history keeps both moves.
-- **Move to…** in the card menu and the bulk toolbar, and **Move** in the card's details, list every sub-column of a gated stage. Picking a plain column, or moving a card some other way without picking a sub-column, places it in the stage's first sub-column.
-- **View → Show sub-columns** turns the split view off on your browser. Each gated stage then shows at normal width, and each card shows a progress bar for its sub-column. The checkbox only appears on a board that has a gated stage.
-- At phone width, a gated stage adds a row of sub-column buttons under the column picker, each with its card count.
+- **Move to…** in the card menu and the bulk toolbar, and **Move** in the card's details, list every sub-column of a column with sub-columns. Picking a plain column, or moving a card some other way without picking a sub-column, places it in the stage's first sub-column.
+- **View → Show sub-columns** turns the split view off on your browser. Each column with sub-columns then shows at normal width, and each card shows a progress bar for its sub-column. The checkbox only appears on a board that has a column with sub-columns.
+- At phone width, a column with sub-columns adds a row of sub-column buttons under the column picker, each with its card count.
 
     A stage opens on its first sub-column that has a card to show (with a filter on, one that matches), or on the first sub-column when none has one.
 
     An empty sub-column says "Empty in" and its name, for example "Empty in Doing". Adding a card there shows the first sub-column, where the new card starts. With **Show sub-columns** off, the buttons are gone and the stage lists all its cards.
-- The card peek's **Move** lists every sub-column of a gated stage ("Discovery: Ready"), so you can move a card to another sub-column from there too. On a phone, **Move earlier** and **Move later** step within the card's own sub-column.
+- The card peek's **Move** lists every sub-column of a column with sub-columns ("Discovery: Ready"), so you can move a card to another sub-column from there too. On a phone, **Move earlier** and **Move later** step within the card's own sub-column.
 
 **Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable.
 
@@ -79,11 +81,30 @@ The section opens with one line defining the term: "A stage is a column. This se
 
 Not in this release: a rule that every track must be done before a card reaches the last sub-column, and blocking a card from leaving a stage before its last sub-column.
 
+### When you need a real block
+
+<a id="when-you-need-a-real-block"></a>
+
+Sub-columns and tracks never refuse a move. [Entry requirements](entry-requirements.md) in **Block** or **Hard** mode can: set one on the column the card moves into. A track is a [dimension field](custom-fields.md#dimension-fields-13), so the condition *is satisfied* can require it.
+
+What they can do:
+
+- Refuse a card that moves forward into the column, is created in it or is restored into it, until its fields meet the conditions.
+- In **Hard** mode, refuse for every role. In **Block** mode, a board admin, and the assignee when the board allows it, can still move the card with a reason.
+
+What they can't do:
+
+- Require a sub-column. No condition checks which sub-column a card has reached.
+- Stop a card leaving a column. Only entry is checked, so a card that moves backward, or past this column to a later one, is not checked against it. Set the requirement on each later column too.
+- Check a move between sub-columns, or a swimlane change inside the same column.
+
+A column in **Warn** mode, the default for new requirements, lets the card in.
+
 ### Filtering by sub-column and track state
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-When the board has a gated stage, the **Filter** panel gains, under its **Advanced** section, a **Sub-column** row listing every sub-column as "Stage: Sub-column". When any stage has tracks, it also gains a **Track state** row there with **Done**, **Open** and **Not applicable**. Pick one or more in either row; each pick adds a chip you can dismiss, like any other filter.
+When the board has a column with sub-columns, the **Filter** panel gains, under its **Advanced** section, a **Sub-column** row listing every sub-column as "Stage: Sub-column". When any stage has tracks, it also gains a **Track state** row there with **Done**, **Open** and **Not applicable**. Pick one or more in either row; each pick adds a chip you can dismiss, like any other filter.
 
 - **Sub-column** shows only cards currently in a picked sub-column. Cards on a plain stage are hidden while it is active.
 - **Track state** shows a card when at least one of its tracks on its own stage is in a picked state. A lane's not-applicable exception counts as **Not applicable**.

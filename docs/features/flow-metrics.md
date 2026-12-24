@@ -114,33 +114,33 @@ Where Analytics shows it:
 
 A column with no sub-columns reads exactly as before, and a board with none shows no dots, no legend entry and no **What is wait?**.
 
-**Work and wait in gated stages <span class="vb-version" title="Added in 1.3">1.3+</span>.** In a stage with [sub-columns](sub-columns.md), the sub-columns before the last count as work time and the last one counts as wait time, unless the column [counts its last sub-column as work](sub-columns.md#last-sub-column-work). Changing that setting also changes past reports, because the split is worked out from the recorded history each time.
+**Work and wait in columns with sub-columns <span class="vb-version" title="Added in 1.3">1.3+</span>.** In a column with [sub-columns](sub-columns.md), the sub-columns before the last count as work time and the last one counts as wait time, unless the column [counts its last sub-column as work](sub-columns.md#last-sub-column-work). Changing that setting also changes past reports, because the split is worked out from the recorded history each time.
 
 The split comes from the recorded gate history: the sub-column a card entered in, then every gate passed or reopened while it stayed. A card reopened from the last sub-column goes back to work time, and a card that leaves with gates still open stops waiting when it leaves.
 
 The API reports the split as additive fields, and no existing number changes:
 
-- each cycle-time sample carries `wait_days` (its time in the last sub-column of gated stages, 0 when it crossed none or when those columns count it as work) and `work_days` (`value_days` minus `wait_days`);
+- each cycle-time sample carries `wait_days` (its time in the last sub-column of columns with sub-columns, 0 when it crossed none or when those columns count it as work) and `work_days` (`value_days` minus `wait_days`);
 - each dwell column carries `work_percentiles` and `wait_percentiles`, null for a stage with no sub-columns, and for every stage when the filters select no cards.
 - <span class="vb-version" title="Added in 1.3">1.3+</span> Each work-in-progress age sample's `dwell_by_column` entry for a split stage carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
     - `work_days` and `wait_days` are null when none of its time there has a sub-column record
     - a sub-column in which the card had no time and no blocked time has no row in `sub_columns` (the totals still count every sub-column)
-- each heatmap swimlane carries `throughput_wait_avg_days_per_column` (In period) and `age_wait_avg_days_per_column` (Age), keyed only by gated stages.
+- each heatmap swimlane carries `throughput_wait_avg_days_per_column` (In period) and `age_wait_avg_days_per_column` (Age), keyed only by columns with sub-columns.
     - <span class="vb-version" title="Added in 1.3">1.3+</span> Beside them, `throughput_work_avg_days_per_column` and `age_work_avg_days_per_column` hold the work means of the same visits, so a work mean plus its wait mean is the mean of the visits with a sub-column record.
     - <span class="vb-version" title="Added in 1.3">1.3+</span> It also carries `sub_columns`, `throughput_sub_column_medians` and `age_sub_column_medians`, each swimlane's [per-sub-column medians](../api/board-analytics.md#get-apiv1boardsidanalytics).
     - A request with `limit` (the Table view's) keeps those medians on at most 100 swimlane rows, the ones its row cut ranks first, so the web table can show no medians on a lane of a very large board that Export CSV, which sends no `limit`, still lists.
 - <span class="vb-version" title="Added in 1.3">1.3+</span> each dwell column carries `wait_share`, `work_part_days`, `wait_part_days` and `split_sample_size`, and the cycle-time response carries `wait_share` and `wait_part_days`; see [Work and wait](#work-and-wait). All are null on a column (or board) with no sub-columns;
-- <span class="vb-version" title="Added in 1.3">1.3+</span> each gated stage's dwell column carries `sub_columns`, one entry per current sub-column in board order:
+- <span class="vb-version" title="Added in 1.3">1.3+</span> each dwell column with sub-columns carries `sub_columns`, one entry per current sub-column in board order:
     - `current_count`: cards in it now, as the board's sub-column counts read them
     - `start_count` and `end_count`: cards in it at cumulative flow's first and last count, null when the range has no whole day yet
     - `sample_size` and `percentiles` of the time closed visits spent there
     - `blocked_days`: its blocked time in the range
 
-    A stage with no sub-columns has no `sub_columns` key, so a board without gated stages gets the same response as before. The spans and counts come from the gate history the dwell load already reads, with no extra query, however long that history is; `blocked_days` uses the block rows the Overview's blocked section already reads.
+    A stage with no sub-columns has no `sub_columns` key, so a board with no sub-columns gets the same response as before. The spans and counts come from the gate history the dwell load already reads, with no extra query, however long that history is; `blocked_days` uses the block rows the Overview's blocked section already reads.
 
-**Cumulative flow does not split by sub-column**. A board with three gated stages of three sub-columns each would need nine more bands on one color ramp, too close to tell apart, and the question a split would answer (is work queuing at the end of a stage?) is already answered by the sub-column counts on the flow row and in the column drawer. A gated stage stays one band.
+**Cumulative flow does not split by sub-column**. A board with three columns of three sub-columns each would need nine more bands on one color ramp, too close to tell apart, and the question a split would answer (is work queuing at the end of a stage?) is already answered by the sub-column counts on the flow row and in the column drawer. A column with sub-columns stays one band.
 
-Cycle-time samples carry the same two fields: `wait_days` is 0 and `work_days` equals `value_days` when the card crossed no gated stage. The gate history is read for the board's cards and is not limited to the selected date range, so its load grows with the board's gate-transition history.
+Cycle-time samples carry the same two fields: `wait_days` is 0 and `work_days` equals `value_days` when the card crossed no column with sub-columns. The gate history is read for the board's cards and is not limited to the selected date range, so its load grows with the board's gate-transition history.
 
 Time a card spends archived inside a cycle counts as work time: only visits are split into work and wait, and archiving closes the visit, so an archived span is never wait. This is a known simplification.
 
@@ -157,7 +157,7 @@ It stays its own metric too (**Blocked time** above): each sub-column's `blocked
 
 Counting it in the first sub-column would make that sub-column's median the whole stage's time on every upgraded board.
 
-A card created directly in a gated stage records the sub-column it starts in (the first), so that visit counts as recorded like a move into the stage (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
+A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the stage (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
 
 Which sub-column is "last" is read from the stage as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the stage: if the stage gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
 

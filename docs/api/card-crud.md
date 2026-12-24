@@ -88,7 +88,7 @@ Every other create keeps its "moved" notification: an assignee who has **Card mo
 
 Since 1.3 (#2191), the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid, where they previously got `400` with field errors for an invalid body. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
 
-*Changed in 1.3* (#2822): a create in a [gated stage](card-stages.md#gated-stages-and-gate-transitions-13-1102) (a column with sub-columns) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
+*Changed in 1.3* (#2822): a create in a [column with sub-columns](card-stages.md#gated-stages-and-gate-transitions-13-1102) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
 
 Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight (#1602).
 
