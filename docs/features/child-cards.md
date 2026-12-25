@@ -49,7 +49,7 @@ Fix the cause and the line clears. If the server still refuses, the reason shows
 - Focus starts on **Turn off**. Escape cancels and returns focus to the switch, but does nothing while the change is saving.
 - With no such cards, the switch turns off at once.
 
-Afterward, each card that still has children keeps its Children tab, rollup, **Add child** and **Link existing** until its last child is unlinked, moved away or deleted.
+Afterward, each card that still has children keeps its Children tab, rollup, **Add child** and **Link existing** until its last child is unlinked, moved away or deleted. A [group export](export-import.md#export-a-group-of-boards) keeps these links too: the import restores them and leaves the setting off.
 
 The board can still be chosen in another board's **Where new child cards go**, and a card on it can be linked as a child while it has no children of its own. A card is never both a parent and a child, so the hierarchy stays two tiers per card.
 

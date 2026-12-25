@@ -407,10 +407,10 @@ The JSON export lists files but does not carry their bytes; a plain import shows
 The export is recorded in [export history](board-export.md#get-apiv1boardsidexport-history) before the first byte is sent, with `export_format: "zip"`. A file whose stored copy is missing or unreadable is listed in `board.json` but not carried, and is not counted in the log's `file_count` or `file_bytes`; the import shows it as "File not included". If reading a file fails after the download started, the response is never ended as if it were complete: the client sees a failed download.
 
 ### `?format=zip&estimate=true`
-Returns the size of the board's files without building an archive, so a client can warn before a download. Same permission, demo and `export_min_role` gates as the export; not rate limited and not recorded in export history.
+Returns the size of the board's files without building an archive, and what the export leaves out, so a client can warn before a download. Same permission, demo and `export_min_role` gates as the export. It is not recorded in export history and spends no `board_export` or `board_export_files` budget, but it counts toward the default per-user API limit (`user` scope), because it runs link counts.
 
 ```json
-{ "file_count": 12, "file_bytes": 48213907, "max_bytes": 1073741824 }
+{ "file_count": 12, "file_bytes": 48213907, "max_bytes": 1073741824, "links_left_out": 3, "can_export_group": true }
 ```
 
 | Field | Type | Description |
@@ -418,9 +418,12 @@ Returns the size of the board's files without building an archive, so a client c
 | `file_count` | integer | Number of distinct card files on the board: files with the same content are counted once, as the archive stores them once. |
 | `file_bytes` | integer | Total bytes of those files plus the zip's per-entry overhead (256 bytes per file, 512 and 22 more for the archive itself) |
 | `max_bytes` | integer | The largest an export with files may be: the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`. |
+| `links_left_out` | integer | *(1.3+, #3512)* Parent/child links between this board's cards and cards on other boards you can open. No format of a single-board export carries them. |
+| `can_export_group` | boolean or null | *(1.3+, #3512)* Whether you may use the [group's export](group-export-import.md), which keeps links between its boards. The group export's size limits still apply, so it can refuse a large group. `null` when the board is not directly in a group. |
 
 **Yes, but:**
 
 - **`file_bytes`:**
     - It is approximate: the export's `max_bytes` check also adds `board.json`, and leaves out a file whose stored copy is missing.
     - A file uploaded before 1.3 that is attached more than once may be counted once per card, so for those the figure is an upper bound.
+- **`links_left_out`:** links to a board you can't open are lost too, but are not counted. Links of archived cards and planned children are counted. The number is only in this response, never in the file.

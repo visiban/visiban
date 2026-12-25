@@ -62,6 +62,14 @@ function summaryText(included: number, total: number): string {
   return `${total} boards will be saved in one JSON file, with the parent/child links between their cards.`;
 }
 
+/** The links the file will not hold (#3512), or null when it loses none. */
+function linksLeftOutText({ links_left_out }: GroupExportEstimate): string | null {
+  if (!(links_left_out > 0)) return null;
+  return links_left_out === 1
+    ? "1 parent/child link to a card on a board outside this file will be left out."
+    : `${links_left_out} parent/child links to cards on boards outside this file will be left out.`;
+}
+
 /**
  * Export a group as one file (#2972): shows which boards go in before the
  * download, because an export restriction can leave some out. Closing aborts
@@ -138,6 +146,7 @@ export default function GroupExportModal({ group, onClose }: Props) {
   };
 
   const boards = state.status === "ready" ? state.estimate.boards : [];
+  const linksLeftOut = state.status === "ready" && canExport ? linksLeftOutText(state.estimate) : null;
   const included = boards.filter((b) => b.included);
   const excluded = boards.filter((b) => !b.included);
 
@@ -192,14 +201,21 @@ export default function GroupExportModal({ group, onClose }: Props) {
           )}
         </div>
 
+        {/* Its own region, mounted before its text: sharing the progress region's aria-atomic would
+            re-read it each time progress or an error changes. The negative margin cancels its gap while
+            empty; `empty:hidden` could drop the announcement. */}
+        <div role="status" className="empty:-mb-4">
+          {linksLeftOut && <p className="text-sm text-fg-secondary">{linksLeftOut}</p>}
+        </div>
+
         {blocked === null && (
           <p className="text-xs text-fg-tertiary">
             Not included: boards in subgroups, files and members. <HelpLink topic="groups.export" variant="text" />
           </p>
         )}
 
-        {/* The dialog's one live region, always mounted so its text is announced. */}
-        <div role="status" aria-live="polite" aria-atomic="true">
+        {/* The progress and error region, always mounted so its text is announced. The links note has its own, above. */}
+        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-col gap-2">
           {state.status === "loading" && <span className="sr-only">Checking boards.</span>}
           {exporting && (
             <p className="text-xs text-fg-tertiary">Preparing the file. A large group can take a minute.</p>

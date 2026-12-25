@@ -17,6 +17,8 @@ vi.mock('../api/boards', () => ({
   removeBoardMember: vi.fn(),
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
+  // #3512: the Export section's links notice.
+  getBoardExportFilesEstimate: vi.fn().mockResolvedValue({ file_count: 0, file_bytes: 0, max_bytes: 1, links_left_out: 0, can_export_group: null }),
   patchBoard: vi.fn(),
   patchColumn: vi.fn(),
   // #2913 — the staleness section's "Last change" line.

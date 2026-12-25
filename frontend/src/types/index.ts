@@ -3589,6 +3589,8 @@ export interface GroupExportEstimate {
   max_boards: number;
   /** `included` is false for a board whose export restriction leaves it out. */
   boards: { id: number; name: string; included: boolean }[];
+  /** Parent/child links to boards that will not be in the file (#3512). Links to a board the viewer can't open are not counted. */
+  links_left_out: number;
 }
 
 /** Stable `code` on a group-export error body (#2972). Absent on a 401, 404, 429 and a

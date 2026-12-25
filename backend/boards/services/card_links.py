@@ -1401,6 +1401,42 @@ def board_flows_for_viewer(user):
     return [{"upstream": up, "downstream": down} for up, down in pairs]
 
 
+def links_left_out_for_viewer(board_ids, user):
+    """How many links an export holding exactly ``board_ids`` leaves out, as far as ``user`` can tell (#3512).
+
+    A link is left out when one end is on a board in the file and the other is
+    not, so each link counts once and one between two boards that are both
+    outside the file does not count. Archived cards and planned children do
+    count, because a group export carries their links too. The caller has
+    already checked that ``user`` may export every board in ``board_ids``.
+
+    **Why links to a board the viewer cannot open are not counted:** the number
+    only has to say what the viewer could otherwise have kept. Counting a
+    hidden link would tell them something about a board they hold no role on,
+    summed over boards where no other read gives that sum (Rule 10, #1104).
+    The cost is that such a link is dropped without being counted, which the
+    export docs say. It is an integer and nothing else: no board, card or
+    column is named, and it is never written to the file (ADR 0020).
+
+    The visible set is ``get_accessible_boards_queryset``, the predicate
+    ``get_board_role`` is pinned to. Two counts, one per direction, however
+    many boards or links: a single count with an OR over both ends could not
+    start from either board index. No user, or an anonymous one, fails closed
+    to 0 (#1075).
+    """
+    ids = set(board_ids)
+    if not ids or user is None or not getattr(user, "is_authenticated", False):
+        return 0
+    from ..views._helpers import get_accessible_boards_queryset
+
+    outside = get_accessible_boards_queryset(user).exclude(pk__in=ids).values("pk")
+    links = CardParentLink.objects
+    return (
+        links.filter(parent__board_id__in=ids, child__board_id__in=outside).count()
+        + links.filter(child__board_id__in=ids, parent__board_id__in=outside).count()
+    )
+
+
 # ─── Read path ───────────────────────────────────────────────────────────────
 
 

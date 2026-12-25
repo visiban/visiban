@@ -82,7 +82,7 @@ beforeEach(() => {
   vi.mocked(api.getGroupMembers).mockResolvedValue(members)
   vi.mocked(api.getSubgroups).mockResolvedValue([])
   vi.mocked(api.getGroupBoards).mockResolvedValue([])
-  vi.mocked(api.getGroupExportEstimate).mockResolvedValue({ max_boards: 20, boards: [] })
+  vi.mocked(api.getGroupExportEstimate).mockResolvedValue({ max_boards: 20, boards: [], links_left_out: 0 })
 })
 afterEach(() => { vi.unstubAllGlobals() })
 

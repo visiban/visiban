@@ -334,6 +334,11 @@ The readers that do query `CardParentLink` directly, each allowed only for the r
     - This is allowed only because it receives an id that `FlowMetricsQuerySerializer.validate_parent_id` (also the validator of `analytics/`'s `AnalyticsFilterQuerySerializer`) has already found in `visible_parents` for the requesting user.
     - The function does no access check of its own, so a new caller must validate the same way.
     - Tests: `boards/tests/test_flow_parent_breakdown_2754.py`.
+- `card_links.links_left_out_for_viewer` (#3512, `links_left_out` in the group and single-board export estimates) counts links with one end on an exported board:
+
+    - This is allowed only because the other end must be on a board in `get_accessible_boards_queryset` for the caller, and because it returns one integer: no board, card or column. Links to a hidden board are not counted, and a missing or anonymous viewer gets 0.
+    - The caller must have checked the export gate of every board it passes in. The number never goes into an exported file (ADR 0020).
+    - Tests: `boards/tests/test_export_links_left_out_3512.py`.
 
 **Cross-board card links: child-board column rules (#3218).**
 
