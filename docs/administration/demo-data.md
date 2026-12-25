@@ -57,13 +57,14 @@ python manage.py seed_demo_data --wipe --force --seed 42
 | `--computed-values-board` | off | Adds the computed-values fixture: a 5,000-card board with the maximum 8 computed-value definitions (#2858) |
 | `--share-link-board` | off | Adds the public share-link fixture: a 500-card board with movement history for every card (#3054) |
 | `--dimension-matrix-boards` | off | Adds the dimension matrix fixtures: a 2,000-card and a 500-card board, each with 12 dimension fields, values and plans (#2745) |
+| `--owned-checks-boards` | off | Adds the owned-checks fixture: 4 boards of 500 cards with 6 checks each, all owned by the `loadtest_checks` account (#3503) |
 | `--move-preview-group` | off | Adds the group move-preview fixture: a group and subgroup with 4 boards of 2,500 cards, half assigned to members who lose access when the group moves (#3148) |
 | `--export` | | Retired: the command refuses to run |
 
 **Yes, but:**
 
 - **`--reset-database`** needs both `--demo-site` and `--force`.
-- **`--extra-boards`, `--aged-generations`, `--linked-boards`, `--computed-values-board`, `--share-link-board`, `--move-preview-group` and `--dimension-matrix-boards`** require `--scale` above 1.
+- **`--extra-boards`, `--aged-generations`, `--linked-boards`, `--computed-values-board`, `--share-link-board`, `--move-preview-group`, `--dimension-matrix-boards` and `--owned-checks-boards`** require `--scale` above 1.
 - **`--export`:** retired; the sample files come from `python manage.py export_sample_boards` (see below).
 
 !!! info "Large fixture for load testing"

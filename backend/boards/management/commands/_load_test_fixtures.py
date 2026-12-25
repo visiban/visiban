@@ -129,6 +129,16 @@ GATE_SUB_COLUMN_NAMES = ("Build", "Test", "Ready")
 
 _BULK_BATCH = 2000
 
+#: #3503: ``GET cards/dimension-plans/mine/`` for a user who owns many checks. Its own account and
+#: boards, so no other scenario's data or access changes. Module constants so a test can shrink
+#: them; the command reads them at call time.
+LOAD_TEST_CHECKS_USERNAME = "loadtest_checks"
+LOAD_TEST_OWNED_CHECKS_BOARD_PREFIX = "Visiban Load Test Owned Checks Board"
+OWNED_CHECKS_BOARDS = 4
+OWNED_CHECKS_CARDS_PER_BOARD = 500
+OWNED_CHECKS_FIELDS = 6
+OWNED_CHECKS_LANES = 5
+
 #: #3192: ``GET cards/mine/`` for a user with many open assigned cards across many boards. The
 #: extra boards' cards are unassigned, so the flag hands them to the extra boards' owner.
 MY_CARDS_DUE_SPREAD_DAYS = 30
@@ -711,3 +721,73 @@ def seed_dimension_matrix_boards(owner, create_columns):
         CardDimensionPlan.objects.bulk_create(plans, batch_size=_BULK_BATCH)
         out.append((board, len(cards)))
     return out
+
+
+def seed_owned_checks_boards(create_columns):
+    """Create the #3503 fixture: one user who owns a check on every card of several boards.
+
+    ``GET cards/dimension-plans/mine/`` (Home's "My checks", #3497) reads every plan the caller
+    owns on a live card outside a done column, with a value subquery and a lane-exception subquery
+    each, and decides "open" in Python before it takes 50, so its cost grows with the checks owned.
+    Each of ``OWNED_CHECKS_BOARDS`` boards has ``OWNED_CHECKS_CARDS_PER_BOARD`` cards x
+    ``OWNED_CHECKS_FIELDS`` checks, every one owned by ``LOAD_TEST_CHECKS_USERNAME``. It seeds these
+    kinds of row the read must drop: cards in the done column (one in five), archived cards in an
+    open column (one in ten), and, among the rest, done, not-applicable and lane-excepted checks.
+    Open ones are those with an open choice or no value. A third of the plans have no target date
+    (they sort last). Deterministic (no ``random``). Returns ``(owner, boards, plan_count)``.
+    """
+    owner, created = get_user_model().objects.get_or_create(
+        username=LOAD_TEST_CHECKS_USERNAME,
+        defaults={"email": f"{LOAD_TEST_CHECKS_USERNAME}@visiban.example",
+                  "first_name": "Load", "last_name": "Checks"},
+    )
+    if created:
+        owner.set_unusable_password()
+        owner.save()
+    now = timezone.now()
+    today = timezone.localdate()
+    # The fifth slot is "no value", which the read counts as open (not set).
+    cell_values = DIMENSION_MATRIX_CHOICES + (None,)
+    boards, plan_count = [], 0
+    for b in range(OWNED_CHECKS_BOARDS):
+        board = Board.objects.create(
+            name=f"{LOAD_TEST_OWNED_CHECKS_BOARD_PREFIX} {b + 1}",
+            description="Owned-checks load-test fixture (#3503). Not for demos.",
+            owner=owner, staleness_threshold_days=7,
+        )
+        BoardMembership.objects.create(board=board, user=owner, role=BoardMembership.Role.ADMIN)
+        columns = create_columns(board)
+        lanes = [Swimlane.objects.create(board=board, name=f"Lane {i + 1}", position=i)
+                 for i in range(OWNED_CHECKS_LANES)]
+        fields = [
+            CustomFieldDefinition.objects.create(
+                board=board, name=f"Check {i + 1}", field_type=CustomFieldDefinition.FieldType.DROPDOWN,
+                choices_json=list(DIMENSION_MATRIX_CHOICES), is_dimension=True, position=i,
+                choice_resolutions={"Approved": "satisfied", "Skip": "not_applicable"},
+            )
+            for i in range(OWNED_CHECKS_FIELDS)
+        ]
+        SwimlaneTrackException.objects.create(swimlane=lanes[-1], field_definition=fields[0])
+        cards = Card.objects.bulk_create([
+            Card(board=board, column=columns[i % len(columns)],
+                 # By tens, so a lane is not tied to one column or one value.
+                 swimlane=lanes[(i // 10) % len(lanes)], title=f"Owned check {i + 1}",
+                 position=i, created_by=owner, archived_at=now if i % 10 == 7 else None)
+            for i in range(OWNED_CHECKS_CARDS_PER_BOARD)
+        ], batch_size=1000)
+        values, plans = [], []
+        for i, card in enumerate(cards):
+            for j, field in enumerate(fields):
+                cell = i * OWNED_CHECKS_FIELDS + j
+                value = cell_values[(i + j) % len(cell_values)]
+                if value is not None:
+                    values.append(CustomFieldValue(card=card, field_definition=field, value=value))
+                plans.append(CardDimensionPlan(
+                    card=card, field_definition=field, owner=owner,
+                    target_date=None if cell % 3 == 0 else today + datetime.timedelta(days=cell % 61 - 30),
+                ))
+        CustomFieldValue.objects.bulk_create(values, batch_size=_BULK_BATCH)
+        CardDimensionPlan.objects.bulk_create(plans, batch_size=_BULK_BATCH)
+        boards.append(board)
+        plan_count += len(plans)
+    return owner, boards, plan_count

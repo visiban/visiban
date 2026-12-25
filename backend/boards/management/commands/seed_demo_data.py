@@ -164,6 +164,7 @@ from ._load_test_fixtures import (
     LOAD_TEST_MOVE_GROUP_NAME,
     LOAD_TEST_MOVE_SOURCE_GROUP_NAME,
     LOAD_TEST_MOVE_TARGET_GROUP_NAME,
+    LOAD_TEST_OWNED_CHECKS_BOARD_PREFIX,
     LOAD_TEST_PARENT_BOARD_PREFIX,
     LOAD_TEST_SHARE_LINK_BOARD_NAME,
     assign_extra_board_cards,
@@ -172,6 +173,7 @@ from ._load_test_fixtures import (
     seed_children_view_boards,
     seed_computed_values_board,
     seed_dimension_matrix_boards,
+    seed_owned_checks_boards,
     seed_gate_rows,
     seed_linked_boards,
     seed_move_preview_group,
@@ -685,6 +687,15 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--owned-checks-boards",
+            action="store_true",
+            help=(
+                "Also seed the owned-checks fixture (#3503): 4 boards of 500 cards x 6 checks, every "
+                "check owned by 'loadtest_checks', for the my_checks scenario. Requires --scale > 1. "
+                "Off by default."
+            ),
+        )
+        parser.add_argument(
             "--computed-values-board",
             action="store_true",
             help=(
@@ -887,10 +898,10 @@ class Command(BaseCommand):
             raise CommandError("--aged-generations must be >= 0.")
         if (aged_generations or options["linked_boards"] or options["computed_values_board"]
                 or options["share_link_board"] or options["move_preview_group"]
-                or options["dimension_matrix_boards"]) and scale == 1:
+                or options["dimension_matrix_boards"] or options["owned_checks_boards"]) and scale == 1:
             raise CommandError(
                 "--aged-generations, --linked-boards, --computed-values-board, --share-link-board, "
-                "--move-preview-group and --dimension-matrix-boards require --scale > 1."
+                "--move-preview-group, --dimension-matrix-boards and --owned-checks-boards require --scale > 1."
             )
 
         if options["wipe"]:
@@ -909,6 +920,7 @@ class Command(BaseCommand):
                     ))
                     | Q(name__startswith=LOAD_TEST_PARENT_BOARD_PREFIX)
                     | Q(name__startswith=LOAD_TEST_MOVE_BOARD_PREFIX)
+                    | Q(name__startswith=LOAD_TEST_OWNED_CHECKS_BOARD_PREFIX)
                 )
             deleted, _ = delete_seed_boards(wipe_qs)
             if board_name == BOARD_NAME:
@@ -1036,6 +1048,11 @@ class Command(BaseCommand):
             seeded = seed_dimension_matrix_boards(ensure_analytics_user(), self._create_columns)
             sizes = ", ".join(str(n) for _board, n in seeded)
             self.stdout.write(f"Seeded the dimension matrix fixtures: boards of {sizes} cards.")
+        if options["owned_checks_boards"]:
+            _, checks_boards, n_plans = seed_owned_checks_boards(self._create_columns)
+            self.stdout.write(
+                f"Seeded the owned-checks fixture: {n_plans} checks on {len(checks_boards)} boards."
+            )
 
         self.stdout.write(
             self.style.SUCCESS(
