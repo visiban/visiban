@@ -21,7 +21,7 @@ Export the board from Trello as JSON, click **Import** on the Dashboard or a gro
 2. Open the board menu and choose **Print, export, and share**.
 3. Choose **Export as JSON** and save the file.
 
-Files up to 25 MB are accepted by default. Administrators can change this limit with `IMPORT_MAX_SIZE_BYTES`. See [Import limits](../administration/limits.md#import-limits).
+Files up to 25 MB are accepted by default. Administrators can change this limit with `IMPORT_MAX_SIZE_BYTES`. See [Import limits](../administration/limits-import.md#import-limits).
 
 ## Start the import
 
@@ -150,7 +150,7 @@ If your board exceeds a count limit, split it into smaller boards in Trello and 
 
 **"File too large…" / "This file is too large for this server."** Your export is over the size limit (25 MB by default). The second message means a reverse proxy in front of Visiban rejected the upload before it reached Visiban.
 
-Ask your administrator to check [Import limits](../administration/limits.md#import-limits).
+Ask your administrator to check [Import limits](../administration/limits-import.md#import-limits).
 
 **"This does not look like a Trello board export."** The file is not a board export from Trello.
 

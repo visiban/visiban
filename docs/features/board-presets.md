@@ -14,7 +14,7 @@ Two presets ship with Visiban:
 
 | Preset | What it sets |
 |---|---|
-| **Classic** | The board's own [card density](cards.md#card-density) and no overlay |
+| **Classic** | The board's own [card density](cards-display.md#card-density) and no overlay |
 | **Default** | Standard density and no overlay. |
 
 **Yes, but:**
@@ -27,7 +27,7 @@ Presets are built in; you cannot create or edit your own yet.
 
 Pick a preset from the **Preset** dropdown (bookmark icon) at the top of the board toolbar's **View** menu. Each option shows a one-line summary, and the board's default preset is labeled **Board default**. The trigger reads **Preset** when no preset is active and the preset's name when one is.
 
-Choosing a preset saves its density as your [personal density override](cards.md#personal-density-override) and its overlay as your [overlay](grid-overlays.md#grid-overlays) choice for that board, and records which preset you chose, all in this browser.
+Choosing a preset saves its density as your [personal density override](cards-display.md#personal-density-override) and its overlay as your [overlay](grid-overlays.md#grid-overlays) choice for that board, and records which preset you chose, all in this browser.
 
 A notice confirms the change, for example **Applied “Default”**, with an **Undo** button that puts back your previous settings. The notice closes by itself after a few seconds (longer when a link applied the preset), and waits while your pointer or keyboard focus is on it. While it is showing, the **Preset** dropdown also offers **Undo**, so you can reach it from the keyboard.
 
@@ -35,7 +35,7 @@ You can also apply a preset from the [command palette](keyboard-shortcuts.md) (�
 
 Choosing the preset that is already active, and unmodified, changes nothing and shows a short notice, **“Default” is already applied**, so you know the choice registered. A long preset name is shortened on the trigger; hover it to see the full name.
 
-The trigger names a preset only when one is actually in use: one you chose, or the board's default preset. A density or overlay you set yourself is not shown as a preset even when its values match one.
+The trigger names a preset only when one is in use: one you chose, or the board's default preset. A density or overlay you set yourself is not shown as a preset even when its values match one.
 
 ### Modified and Reset
 
@@ -45,7 +45,7 @@ Choosing the modified preset again does the same. Reset also shows a notice with
 
 **Board Settings → Display** says when a preset set your density: the **Use my own density** toggle reads `Set by preset “Default” for your view only`.
 
-- Turning it off returns you to the board default preset's density if the board has one that sets a density, otherwise to the board's own density; the toggle says which, and says the preset will show as Modified when that density differs.
+- Turning it off returns you to the board default preset's density if the board has one that sets a density, otherwise to the board's own density. The toggle says which, and says the preset will show as Modified when that density differs.
 - Turning the toggle on starts from the density you see now, so it never changes your view by itself.
 - When the density comes from the board's default preset instead, the tab reads `Set by preset “Default”: your view shows standard density.`
 

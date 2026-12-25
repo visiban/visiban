@@ -22,7 +22,7 @@ No, but without it people cannot reset their own password or get notification em
 
 ## Can I use it on a phone?
 
-Yes, in the browser. The [board](../cards.md#phone-layout) and the [card panel](../cards.md#card-detail-panel) have phone layouts.
+Yes, in the browser. The [board](../cards-moving.md#phone-layout) and the [card panel](../cards-detail.md#card-detail-panel) have phone layouts.
 
 ## Can I bring data in and take it out?
 

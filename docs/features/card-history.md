@@ -50,7 +50,7 @@ Each movement shows how long the card stayed in that column ("Spent 3h here"), e
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Each checklist row has an assignee button and a due-date button. Changes appear under **Field changes**, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
+Each checklist row has an assignee button and a due-date button. Changes appear under **Field changes**, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new". Quick changes to one item's assignee or due date are saved in order, and the last one stays. If you close the page while both are still being sent, the older one can still win ([#3522](https://gitlab.com/visiban/visiban/-/issues/3522)).
 
 - The entry keeps the item's wording from that time (over 40 characters: cut with "…", hover for all). Older entries read "Checklist item assignee: old → new".
 - The card face adds one suffix to its checklist count (a check mark and "3/7"): `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
@@ -144,12 +144,12 @@ Color is never the only signal:
 - Card text fades with age, and the darkest step adds an inner outline.
 - A stale card's status line reads `Stale: 41 days in Review` (`41d` at Dense; `Stale 41d` when less than 180 px is left after the due date).
 - Hovering a tinted card shows board admins the idle days, threshold, multiple and blockers; other members see `Stale: 41 days in Review · Age counts from when the card entered the column` (no `Stale:` on a yellow card), plus any blockers on a stale one.
-- Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows (in Compact there is no tint, and the meter sits at the card's left edge, before the title) one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step. The meter never makes a card taller; a long title is shortened a little sooner.
+- Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step. In Compact there is no tint, and the meter sits at the card's left edge, before the title. The meter never makes a card taller; a long title is shortened a little sooner.
 - Screen readers hear the status-line wording, or "9 days in Review, approaching stale" on the yellow step.
 
 The **warning point**, `stale_warning_pct`, is the percentage of the threshold used before the yellow tint appears: 75% of 14 days is 10.5 days. `0` turns the yellow step off; `100` puts it at the threshold.
 
-Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
+Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics-heatmap.md#color-coding) uses the same warning point.
 
 ## API access
 

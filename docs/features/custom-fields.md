@@ -81,7 +81,7 @@ Pinned values render as `Field name: value` chips beside labels and checklist pr
 - **Multi-select:** up to two picks, then `+N`.
 - **Long values:** never cut on the card face: a value that does not fit moves into "+N". Hover for the full value.
 
-**Unset pinned fields** can show a dashed "ghost" chip. **Checkbox and dropdown** ghosts show at every [card density](cards.md#card-density) when you can edit the card: click, or press Enter, to set the value (a cleared dropdown, **— No value —**, leaves the ghost). **Other types** show a ghost only at **Dense** density, not **Comfortable** or **Standard**.
+**Unset pinned fields** can show a dashed "ghost" chip. **Checkbox and dropdown** ghosts show at every [card density](cards-display.md#card-density) when you can edit the card: click, or press Enter, to set the value (a cleared dropdown, **— No value —**, leaves the ghost). **Other types** show a ghost only at **Dense** density, not **Comfortable** or **Standard**.
 
 ### Quick edit from the card face
 
@@ -268,6 +268,6 @@ A number row in the [Filter panel](filtering.md#filter-panel) offers **equals**,
 - **`is_required`:** not enforced anywhere in 1.x and no screen sets or shows it, though the API still accepts and returns it. An entry requirement with the *is filled* condition can warn or block per column; swimlane fields have no equivalent.
 - **Totals:** define up to 8 [computed values](computed-values.md) per board (**Board settings → Swimlane values**) for totals, averages, minimums, maximums and counts per swimlane, and up to 8 [Summary widgets](computed-values.md#summary-widgets) for rollups per column, swimlane or choice.
 
-**Extension points:** `CUSTOM_FIELD_VALIDATORS` and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` let an extension add validators for card and swimlane values ([open-core boundary](../architecture/open-core-boundary.md)).
+**Extension points:** `CUSTOM_FIELD_VALIDATORS` and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` let an extension add validators for card and swimlane values ([open-core boundary](../architecture/open-core-boundary-extension-points.md)).
 
 <a id="moved-to-other-pages"></a><a id="swimlane-row-custom-fields"></a><a id="managing-swimlane-fields-board-settings-swimlane-fields"></a><a id="choosing-where-each-field-shows-band-details-hidden"></a><a id="field-visibility"></a><a id="band-fit"></a><a id="swimlane-fields-in-the-lane-band"></a><a id="hiding-field-names-on-row-chips"></a><a id="editing-values-edit-swimlane-modal"></a><a id="field-sets-13"></a><a id="field-sets"></a><a id="managing-field-sets-board-settings-field-sets"></a><a id="field-sets-on-the-card"></a><a id="dimension-fields-13"></a><a id="make-a-field-a-dimension"></a><a id="turn-a-dimension-off"></a><a id="dimension-filters"></a><a id="dimension-chips-on-the-card-face"></a><a id="dimension-plans-owner-next-action-target-date"></a><a id="dimensions-in-the-card-sheet"></a>

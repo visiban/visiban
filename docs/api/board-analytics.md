@@ -107,7 +107,7 @@ Rendering rules:
 
     Skipped panels log one browser console warning that names the panel id (or its index when the id is missing, empty, not a string, or over 100 characters) and the reason, never the title or data. Panels over the 20-panel cap log a single summary warning.
 
-- The backend also validates each panel before responding: a panel that is not an object, or that contains `NaN`, infinity or a value that cannot be serialized to JSON, (including a string with a lone surrogate) is dropped by the API, with a server warning that names the callable and the exception type but never the panel contents or exception text, so a bad panel does not fail the summary response. The frontend skips any panel that still breaks the rules above.
+- The backend also validates each panel before responding: a panel that is not an object, or that contains `NaN`, infinity or a value that cannot be serialized to JSON (including a string with a lone surrogate) is dropped by the API. The server logs a warning that names the callable and the exception type, but never the panel contents or exception text. A bad panel therefore does not fail the summary response. The frontend skips any panel that still breaks the rules above.
 - Panels supply text and numbers only. Every string renders as plain text: there is no HTML, Markdown, link, class, color, or style support. A URL in a string is shown as text, not as a link.
 
 Example:
@@ -444,7 +444,7 @@ A cell is flagged as an outlier (`is_outlier: true`) when its per-swimlane avera
 - **Unrounded averages:** the comparison uses the unrounded average, so a cell served as `7.0` (6.96 days) is not an outlier against a 7-day threshold (*changed in 1.3*). The same holds for `age_is_outlier` and `throughput_is_outlier`.
 - **Warning flags:** `age_is_warning` and `throughput_is_warning` compare the unrounded average too, so a cell served as `7.0` (6.96 days) is not yellow against a 7-day warning boundary (*added in 1.3*).
 - **Whole tier:** the heatmap takes each cell's whole tier from `age_heat_level` / `throughput_heat_level` (*added in 1.3*), which apply the 1-day floor at a threshold of `0` (accepted by the API) to red as well, where `is_outlier` is `true` for every cell.
-- **Color-coding:** the heatmap uses `staleness_threshold_days` and `stale_warning_pct` to determine the Near and Stale tiers (cells under the warning boundary are uncolored); see [Analytics — Color-coding](../features/analytics.md#color-coding).
+- **Color-coding:** the heatmap uses `staleness_threshold_days` and `stale_warning_pct` to determine the Near and Stale tiers (cells under the warning boundary are uncolored); see [Analytics — Color-coding](../features/analytics-heatmap.md#color-coding).
 - **Done columns:** excluded from dwell-time calculations entirely. Cards that have moved into a done column are considered complete and do not accumulate further dwell time in the heatmap.
 - **Archived and active cards:** archived cards contribute their dwell time up to the archive timestamp; active cards accumulate dwell time until they move again. Cards are excluded from stalled detection once archived.
 

@@ -200,7 +200,7 @@ docker compose -f docker-compose.prod.yml up -d
 **Watch out:**
 
 - Check out the release tag, not `main`: `main` can hold compose and nginx changes that the released images don't support yet.
-- Changing `APP_VERSION` is the step that actually upgrades. Without it, `pull` fetches the version you already run.
+- Changing `APP_VERSION` is the step that upgrades. Without it, `pull` fetches the version you already run.
 - `up -d` doesn't update the nginx config. When a release you crossed changed it, [re-render it and recreate nginx](upgrade.md#5-re-render-the-nginx-config).
 
 **How it works:** The `backend-init` service applies the new migrations before the new backend starts, and `frontend-build` copies the new SPA into place. See the [Upgrade guide](upgrade.md) for version-specific notes and rollback. Then check the backend logs:

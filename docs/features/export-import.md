@@ -18,7 +18,11 @@ Choose **Export board** in the **Board actions ⋮** menu in the board header (o
     - Use it to move a board with its screenshots and documents to another instance. See [Export with files](#export-with-files).
 
 !!! note "A single-board export has no parent/child links"
-    A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or the board set in **Where new child cards go**. To keep them, [export the group](#export-a-group-of-boards) that holds both boards. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
+    A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or the board set in **Where new child cards go**. To keep them, [export the group](#export-a-group-of-boards) that holds both boards.
+
+    When the board has such links, the export dialog and **Board settings → Export** say so before you download (1.3+). They count only links to boards you can open, so a link to a board you can't see is left out without a notice. In demo mode neither place shows the notice, because the size estimate it comes from is turned off there. The export itself still works.
+
+    [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
@@ -28,7 +32,7 @@ Below the threshold, **Export board** is not in the menu and direct API calls re
 
 - `GET /api/v1/boards/{id}/export/` — CSV
 - `GET /api/v1/boards/{id}/export/?format=json` — JSON
-- `GET /api/v1/boards/{id}/export/?format=zip` — JSON with files (1.3+); `&estimate=true` returns the file count and size instead
+- `GET /api/v1/boards/{id}/export/?format=zip` — JSON with files (1.3+); `&estimate=true` returns the file count and size instead, and how many parent/child links the export leaves out
 
 #### Export audit history
 
@@ -67,16 +71,20 @@ Boards that work together, such as a parent board and its [children's board](chi
 
 Open the group, choose **Export group** in the **Group actions ⋮** menu, check the list of boards and click **Export**. The list also shows the boards an export restriction leaves out.
 
+If cards in the file have parent/child links to boards that won't be in it, the dialog says how many links will be left out. That covers a board in another group, in a subgroup or in no group, and one left out by its export restriction. Links to boards you can't open are left out too, but are not counted. The file itself never says that anything was left out.
+
 To import, click **Import** on Home or on a group page and choose the file. Visiban recognizes a group export and creates a new top-level group.
 
 Give it a name, or leave the name blank for "Imported: " and the name in the file. Keep the page open until the import finishes; the new group then opens with a notice of what was restored.
 
 In the API:
 
-- `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see which boards that is first; it also lists a board you hold a role on whose export is restricted, marked as not included (you can already see its name), and the file leaves it out entirely.
+- `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see first which boards that is and how many links to other boards are left out; it also lists a board you hold a role on whose export is restricted, marked as not included (you can already see its name), and the file leaves it out entirely.
 - `POST /api/v1/groups/import/` creates a new group from that file.
 
 **What comes back:** each board as in its own JSON export, plus parent/child links, planned children (the column they are needed at and when they were released), links of archived cards, and each board's **Where new child cards go** choice.
+
+If **Cards on this board can have children** was turned off on a board whose cards still had children, those links come back too, and the setting stays off on the imported board. As on the original, the cards that came back with children can still get more, and the board's other cards can't.
 
 **What is left out:**
 
@@ -112,7 +120,7 @@ A JSON export also carries these board settings, and a JSON import (and so a dup
 
 - time zone, commitment column, swimlane rollup field and default view preset
 - health settings (the manual status and its note, "Review status every N days", and auto health with its threshold)
-- **Enforce weight limits**, and whether the weight limits were [switched to card counts](board.md#turning-weight-off-on-a-board-with-weight-limits) (so an imported board keeps them switched and can restore them)
+- **Enforce weight limits**, and whether the weight limits were [switched to card counts](board-card-sections.md#turning-weight-off-on-a-board-with-weight-limits) (so an imported board keeps them switched and can restore them)
 - each swimlane's default team
 - the staleness settings (1.3+): the board's **Stale after** days and its heatmap warning percentage, and each column's own staleness days and **Never stale** switch
 
@@ -203,13 +211,13 @@ CSV column headers are matched ignoring case, and `due_date` works as well as `D
 
 - Each file gets a new name on this server, and is recorded under your name with the original uploader kept as text ("imported, originally alice"), like comments. Inline images in descriptions and comments point at the new files.
 - A file that the archive marks as added to a description or comment gets the same type check and metadata handling as an upload there, so photo location and camera details are removed.
-- If such a file cannot be an inline image (not a PNG, JPEG, WebP or GIF, unreadable, over 40 megapixels, or past the [limit on inline images per import](../administration/limits.md#import-with-files)), it is imported as an ordinary attachment with its bytes unchanged, an image of it in a comment shows "File not included", and the import summary's warnings give the count. The rest of the import is not affected.
+- If such a file cannot be an inline image (not a PNG, JPEG, WebP or GIF, unreadable, over 40 megapixels, or past the [limit on inline images per import](../administration/limits-import.md#import-with-files)), it is imported as an ordinary attachment with its bytes unchanged, an image of it in a comment shows "File not included", and the import summary's warnings give the count. The rest of the import is not affected.
 - A file the archive lists but does not carry is skipped, and an inline image of it in a comment shows "File not included" (a description shows every image as its text label, so nothing changes there).
 - A file whose name does not map to a type the site accepts (no extension, or an unknown one) is left out the same way.
 
 The notice after the import counts each kind in its own sentence: "3 files were not in this export; their places show “File not included”." and "1 file had a type that cannot be imported; its place shows “File not included”."
 
-A JSON import (no files) keeps references and shows "File not included" for every inline image in a comment (a description shows every image as its text label). A reference whose address is not an `http` or `https` link, or that is over the per-card limit, is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits.md#import-with-files).
+A JSON import (no files) keeps references and shows "File not included" for every inline image in a comment (a description shows every image as its text label). A reference whose address is not an `http` or `https` link, or that is over the per-card limit, is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits-import.md#import-with-files).
 
 A CSV export puts an apostrophe in front of text that a spreadsheet would run as a formula, such as `-5 degrees` or `@bob please`, and CSV import takes it off again, so the text comes back whole <span class="vb-version" title="Changed in 1.3">1.3+</span>. In a file you write by hand, the apostrophe is removed only when it is the first character of the cell, with no space in front of it. See [formula escaping](../api/board-export.md#csv-formula-escaping).
 
@@ -291,7 +299,7 @@ The line under the checkbox says which applies, for example "Dated around 06/01/
 
     A JSON export carries every card's movement history, activity, comments and checklist, so a board with a long history reaches another limit before the card limit: with typical history, the 50,000 rows an import may write (see below) at about 2,850 cards, and the default 25 MB file at about 4,700. 5,000 cards fit when they carry little history.
 
-    The import dialog shows your server's file size limit and refuses a larger file before uploading it. The error names the limit that was hit. Administrators: see [Import limits](../administration/limits.md#import-limits).
+    The import dialog shows your server's file size limit and refuses a larger file before uploading it. The error names the limit that was hit. Administrators: see [Import limits](../administration/limits-import.md#import-limits).
 
     A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000).
 

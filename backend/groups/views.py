@@ -697,7 +697,7 @@ class GroupBundleExportThrottle(FailOpenUserRateThrottle):
     """A group export (#2972) spends one of the caller's board exports.
 
     Same scope as ``BoardExportThrottle``, so one counter. The estimate reads no
-    board content, so it does not spend that budget, but ``throttle_classes`` on
+    board content but a link count, so it does not spend that budget, but ``throttle_classes`` on
     the action replaces the default ``user`` throttle, so the estimate is held to
     that default scope here instead of going unthrottled.
     """
@@ -899,6 +899,10 @@ class GroupViewSet(viewsets.ModelViewSet):
                                 help_text="False when the board's export restriction leaves it out.",
                             ),
                         }),
+                        "links_left_out": drf_serializers.IntegerField(help_text=(
+                            "Parent/child links with one end on an included board and the other on a board that "
+                            "will not be in the file. A link to a board the caller can't open is not counted."
+                        )),
                     }),
                 ],
             ),

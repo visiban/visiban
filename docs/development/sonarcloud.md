@@ -27,7 +27,7 @@ Because nothing alerts on a yellow `sonar:scan`, a broken scan is only noticed b
 the schedule's pipeline history or at the dashboard's last-analysis date. [When the nightly `sonar:scan` is yellow](#when-the-nightly-sonarscan-is-yellow) says how to check.
 
 The schedule is shared with the other nightly jobs; see
-[CI Gate Self-Tests](ci-gates.md) for the full schedule table.
+[Scheduled CI pipelines](ci-gates-schedules.md) for the full schedule table.
 
 ## Checking touched files before you push
 
@@ -345,7 +345,7 @@ The Sonar job rides on the **Nightly** schedule shared with the CVE/OSV scans, t
 **Watch out:** Schedules are GitLab project configuration, not files in the repository, so a deleted or
 deactivated schedule leaves no commit to review.
 
-**Go deeper:** The full table of what each schedule runs is in [CI Gate Self-Tests](ci-gates.md).
+**Go deeper:** The full table of what each schedule runs is in [Scheduled CI pipelines](ci-gates-schedules.md).
 
 ### Create or restore it
 
@@ -383,7 +383,7 @@ pipeline** on `main` with `SONAR_SCHEDULED=true`. Then:
 3. Confirm the SonarCloud dashboard's last-analysis date is current and Coverage is above 0%.
 
 !!! note "The schedule is audited only when a read token exists"
-    `schedule-config-check` fails the next scheduled pipeline when a `schedule && $VAR == "true"` rule has no active schedule setting `VAR=true`. It can only read schedules when a `GITLAB_API_TOKEN` variable is configured; without one it warns and passes. See [CI Gate Self-Tests § Scheduled pipelines](ci-gates.md#scheduled-pipelines).
+    `schedule-config-check` fails the next scheduled pipeline when a `schedule && $VAR == "true"` rule has no active schedule setting `VAR=true`. It can only read schedules when a `GITLAB_API_TOKEN` variable is configured; without one it warns and passes. See [CI Gate Self-Tests § Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines).
 
     The token has existed since 2026-10-31 (#1996), so a deleted schedule is now caught.
 

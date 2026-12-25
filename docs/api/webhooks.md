@@ -127,7 +127,7 @@ On the other actions a token needs the `read` scope for `GET` and `write` for `P
 
 **Yes, but:**
 
-- **`url_display`:** It is just the host when there is no path. The rest is never returned after creation: for many services the path or query is the credential.
+- **`url_display`:** It is the host alone when there is no path. The rest is never returned after creation: for many services the path or query is the credential.
 - **`last_delivered_event_id`, position:** It is a position on the webhook's own feed: the events `GET /boards/{id}/events/` shows a viewer, excluding per-user events.
 - **`last_delivered_event_id`, skipped events:** Events no webhook receives (per-user and admin-only events) never move it, although delivery passes over them.
 - **`last_delivered_event_id`, pruning:** Where every event up to this point was later removed by retention pruning, it can be lower than the last delivered id, never higher.
@@ -295,7 +295,7 @@ The body is one row of the [change feed](events.md), exactly as `GET /boards/{id
 
 Answer `2xx` within 10 seconds (`WEBHOOK_TIMEOUT_SECONDS`). Visiban reads only the status line; the response body is discarded and never stored.
 
-A receiver also gets at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) at once, counted per destination host across every board's webhooks on the server (since 1.3, #2055). A webhook whose host is at either limit waits for a later dispatcher run; that is not a failure, so it does not back off or count toward being turned off, and its events stay in order. See [Limits: Webhooks](../administration/limits.md#webhooks).
+A receiver also gets at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) at once, counted per destination host across every board's webhooks on the server (since 1.3, #2055). A webhook whose host is at either limit waits for a later dispatcher run; that is not a failure, so it does not back off or count toward being turned off, and its events stay in order. See [Limits: Webhooks](../administration/limits-webhooks.md#webhooks).
 
 **How it works:** Anything else is a failure, including `3xx`: redirects are not followed. After a failure the webhook retries the **same** event after 30 seconds, doubling up to an hour (each delay gets up to 10% added jitter), and later events wait behind it. After 20 consecutive failures or 24 hours of failing (the defaults of `WEBHOOK_DISABLE_AFTER_FAILURES` and `WEBHOOK_DISABLE_AFTER_HOURS`) it is turned off with `disabled_reason: "failures"`, and the board's admins get a `webhook_disabled` [notification](notifications.md) and an email.
 
@@ -310,7 +310,7 @@ Events for one webhook are delivered in increasing `X-Visiban-Event-Id` order, a
 1. Read the raw request body as bytes, **before** any JSON parsing.
 2. Compute HMAC-SHA256 of `timestamp + "." + body` with your secret, hex-encoded, and prefix `v1=`.
 3. Split `X-Visiban-Signature` on commas and trim each value (a proxy may fold the header). Refuse more than 8 values.
-4. Compare your signature with **each** value in constant time, and accept the request when **any** value matches. A scheme you do not recognize simply does not match; do not treat it as an error.
+4. Compare your signature with **each** value in constant time, and accept the request when **any** value matches. A scheme you do not recognize does not match; do not treat it as an error.
 5. Refuse the request if `X-Visiban-Timestamp` is more than 5 minutes from your clock. That limits replay of a captured request.
 
 === "Python"
@@ -394,7 +394,7 @@ Your receiver holds **one** secret and needs no second setting: it accepts the r
 !!! warning "A verifier that compares the whole header rejects every delivery during an overlap"
     Comparing `X-Visiban-Signature` as one string fails on `v1=a,v1=b`, **whichever secret the receiver holds**. Every snippet and client published before overlaps were added does that, and an un-upgraded receiver fails closed.
 
-    No stable release carried those verifiers, which is why the format could change at all, but if you built a receiver against a development build or an earlier copy of these snippets, update it (or the client package) to the check above before you use an overlap. A rotation with `overlap_seconds: 0` never sends two values.
+    No stable release carried those verifiers, which is why the format could change at all. If you built a receiver against a development build or an earlier copy of these snippets, update it (or the client package) to the check above before you use an overlap. A rotation with `overlap_seconds: 0` never sends two values.
 
 The header is not itself signed, so anything on the path could append a value. That is harmless: an appended value still has to match the HMAC of the timestamp and body under your secret.
 

@@ -152,6 +152,7 @@ vi.mock('../components/Card/RichTextEditor', async () => {
 
 import { cardDraftBlocks } from '../components/Card/descriptionDraftGuard'
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
+import { ChangedElsewhereError } from '../utils/fieldSaveFailure'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { ToastContext } from '../contexts/useToast'
 import { DEMO_LINK_REASON as PASTE_DEMO_LINK_REASON, DEMO_UPLOAD_REASON as PASTE_DEMO_UPLOAD_REASON } from '../constants/demoCopy'
@@ -2164,6 +2165,76 @@ describe('CardDetail', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Assign Mine' }))
       fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Mine' })).getAllByRole('button')[1])
       expect(await screen.findByText('Failed to assign checklist item. Please try again.')).toBeInTheDocument()
+    })
+
+    const assignMine = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign Mine' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Mine' })).getAllByRole('button')[1])
+    }
+
+    it.each([
+      ['assignee', 'Failed to assign checklist item. Someone else changed it at the same time.'],
+      ['due date', 'Failed to set checklist item due date. Someone else changed it at the same time.'],
+    ])('says why when the %s was changed elsewhere (#3523)', async (field, message) => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([mine])
+      mockUpdateChecklistItem.mockRejectedValue(new ChangedElsewhereError())
+      render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
+      if (field === 'assignee') await assignMine()
+      else {
+        fireEvent.click(await screen.findByRole('button', { name: 'Set due date for Mine' }))
+        const input = screen.getByLabelText('Set due date for Mine')
+        fireEvent.change(input, { target: { value: '2030-01-02' } })
+        fireEvent.blur(input)
+      }
+      expect(await screen.findByText(message)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['has landed', () => Promise.resolve()],
+      ['is still on its way', () => new Promise(() => {})],
+    ])('says nothing about a save that fails for an item whose delete %s (#3523)', async (_, deletion) => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([mine])
+      let refuse = () => {}
+      mockUpdateChecklistItem.mockReturnValue(new Promise((_r, reject) => { refuse = () => reject(new Error('404')) }))
+      mockDeleteChecklistItem.mockImplementation(deletion)
+      render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
+      await assignMine()
+      await act(async () => { fireEvent.click(screen.getByTitle('Remove item')) })
+      await act(async () => { refuse() })
+      expect(screen.queryByText(/Failed to assign/)).toBeNull()
+    })
+
+    it.each([
+      ['says nothing when the newer one is saved', true],
+      ['shows the error when the newer one is refused too', false],
+    ])('after a pick is refused with a newer one waiting, %s (#3523)', async (_, saved) => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([mine])
+      const answers: { land: () => void; refuse: () => void }[] = []
+      mockUpdateChecklistItem.mockImplementation(() => new Promise((resolve, reject) => {
+        answers.push({ land: () => resolve({ ...mine, assignee: fakeUser }), refuse: () => reject(new Error('500')) })
+      }))
+      render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
+      await assignMine()
+      // Back to Unassigned while the first pick is on its way.
+      fireEvent.click(screen.getByRole('button', { name: 'Assign Mine' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Mine' })).getAllByRole('button')[0])
+      expect(answers).toHaveLength(2)
+      await act(async () => { answers[0].refuse() })
+      expect(screen.queryByText(/Failed to assign/)).toBeNull()
+      await act(async () => { if (saved) answers[1].land(); else answers[1].refuse() })
+      expect(screen.queryAllByText('Failed to assign checklist item. Please try again.')).toHaveLength(saved ? 0 : 1)
+    })
+
+    it('keeps the delete error when the delete itself fails while a save is waiting (#3523)', async () => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([mine])
+      let land = () => {}
+      mockUpdateChecklistItem.mockReturnValue(new Promise((resolve) => { land = () => resolve({ ...mine, assignee: fakeUser }) }))
+      mockDeleteChecklistItem.mockRejectedValue(new Error('500'))
+      render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
+      await assignMine()
+      await act(async () => { fireEvent.click(screen.getByTitle('Remove item')) })
+      await act(async () => { land() })
+      expect(screen.getByText('Could not delete item.')).toBeInTheDocument()
     })
 
     it('marks an overdue unchecked item in the row', async () => {
@@ -5566,7 +5637,7 @@ describe('CardDetail track hint (#2542)', () => {
     render(<CardDetail {...defaultProps()} />)
     await revealChecklist()
     const link = await screen.findByRole('link', { name: 'Learn more about the checklist, opens docs' })
-    expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards/#checklist'))
+    expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards-detail-fields/#checklist'))
     expect(screen.getByRole('button', { name: /^Checklist/ })).not.toContainElement(link)
     // #3305 dropped the empty line; the Which tool? link moved to the hint under the add box.
     const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a check and a child card, opens docs/ })

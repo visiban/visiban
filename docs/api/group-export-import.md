@@ -22,7 +22,7 @@ Download a group as a file and import it again.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `estimate` | boolean | `true` returns which boards the export would include, instead of the file |
+| `estimate` | boolean | `true` returns which boards the export would include and how many links it leaves out, instead of the file |
 
 **Yes, but:**
 
@@ -58,10 +58,18 @@ The file is `<group-name>-<YYYYMMDD-HHMM>.json`:
 With `?estimate=true`:
 
 ```json
-{ "max_boards": 20, "boards": [ { "id": 7, "name": "Delivery", "included": true } ] }
+{ "max_boards": 20, "boards": [ { "id": 7, "name": "Delivery", "included": true } ], "links_left_out": 3 }
 ```
 
 It lists the boards you hold a role on. `included` is `false` for one its export restriction leaves out: the entry still shows that board's `id` and `name`, because you need a role on a board to see its name, and the file itself carries nothing of it.
+
+`links_left_out` *(1.3+, #3512)* is the number of parent/child links the file will not hold: links with one end on an included board and the other on a board that is not in the file. That is a board in another group, in a subgroup or in no group, or one with `included: false`.
+
+**Yes, but:**
+
+- **Links to a board you can't open are not counted**, although they are left out too. The number is therefore a minimum, and `0` does not prove that no link is lost.
+- Links of archived cards and planned children count, because the file would otherwise carry them. A link between two boards that are both left out does not.
+- The number is only in this response. The file never says that something was left out.
 
 The export writes one entry with `export_format` `group` to each exported board's [export history](boards.md#export-import).
 
@@ -103,7 +111,9 @@ Boards keep their names from the file; a repeated name gets ` - 1`, ` - 2` and s
 
 A board that carries a `date_anchor` (the [sample boards](board-crud.md#sample-boards) do; an export never does) has its dates moved to today, as in a [board import](board-import.md#date-shifting). `links[].planned_released_at` moves with the child's board. Without an anchor nothing moves.
 
-A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the parent's board must allow children and the child's must not, a child has one parent, a parent's children are on one board, and a parent has at most 100. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
+A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the two cards are on different boards, the child's board does not allow children (`cards_can_have_children` is `false`), a child has one parent, a parent's children are on one board, a parent has at most 100, and a card is never both a parent and a child. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
+
+*(#3513)* The parent's board may have `cards_can_have_children` set to `false`. Such a board keeps the children its cards already had, so the import keeps those links too. The setting itself is not changed. On the imported board, as through the API, only cards that came back with children can get more. The board setting no longer keeps a card from being both a parent and a child, so that rule is checked per card: an entry is dropped and counted in `skipped.parent_links` if its parent is already a child in an earlier entry, or its child is already a parent. An entry whose two cards are on the same board is dropped as well.
 
 **Response:** `201 Created`
 

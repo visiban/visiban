@@ -66,8 +66,9 @@
 #      movements and an attachment, back up with scripts/backup.sh, destroy
 #      every volume, boot a FRESH install through init-prod.sh, restore with
 #      scripts/restore.sh, and assert the counts, every attachment's bytes
-#      (read back through Django's storage) and a seeded user's login all came
-#      back. Also asserts a truncated dump is refused before it touches data.
+#      (read back through Django's storage), the parent/child links, planned
+#      children and default child boards (#3514), and a seeded user's login
+#      all came back. Also asserts a truncated dump is refused before it touches data.
 #      This is the one restore drill for both issues: the Helm side's backup
 #      runs the same scripts/backup.sh, and its chart wiring is asserted by
 #      scripts/helm-structure-check.sh section 22.
@@ -730,13 +731,22 @@ if [ "${TLS_MODE}" = "none" ]; then
   compose exec -T backend python manage.py seed_demo_data --wipe --force >/dev/null
   probe create-user >/dev/null
   probe seed-attachment >/dev/null
+  # The demo seed has no parent/child links, planned children or default child
+  # board, so the probe seeds them (#3514). Not in seed_demo_data: the links the
+  # drill checks must not change when the demo content does.
+  probe seed-links >/dev/null
   before_counts="$(probe counts | grep '^COUNTS ')"
   before_files="$(probe attachments | grep '^ATTACHMENTS ')"
+  before_links="$(probe links | grep '^LINKS links=')"
   case "${before_counts} ${before_files}" in
     *"boards=0 "*|*"cards=0 "*|*"movements=0 "*|*"count=0 "*)
       fail "the seed produced an empty dataset (${before_counts}; ${before_files}) — the restore drill would prove nothing" ;;
   esac
-  log "seeded: ${before_counts}; ${before_files}"
+  case "${before_links}" in
+    *"links=0 "*|*"planned=0 "*|*"default_child_boards=0 "*)
+      fail "the seed produced no parent/child links, planned children or default child board (${before_links}) — the restore drill would prove nothing about them" ;;
+  esac
+  log "seeded: ${before_counts}; ${before_files}; ${before_links}"
 
   BACKUP_DRILL_DIR="$(mktemp -d)"
   log "BACKUP: scripts/backup.sh (host mode)"
@@ -814,8 +824,11 @@ if [ "${TLS_MODE}" = "none" ]; then
       || fail "$1: boards/cards/movements/users did not survive backup and restore: before '${before_counts}', after '${after_counts}'"
     [ "${after_files}" = "${before_files}" ] \
       || fail "$1: attachments did not survive backup and restore (rows or file bytes): before '${before_files}', after '${after_files:-probe failed — a row whose file is missing}'"
+    after_links="$(probe links | grep '^LINKS links=' || true)"
+    [ "${after_links}" = "${before_links}" ] \
+      || fail "$1: parent/child links, planned children or default child boards did not survive backup and restore: before '${before_links}', after '${after_links:-probe failed}'"
     probe login >/dev/null || fail "$1: the user seeded before the backup cannot log in after the restore"
-    log "backup and restore round-trip ($1): ${after_counts}; ${after_files}; seeded user logs in"
+    log "backup and restore round-trip ($1): ${after_counts}; ${after_files}; ${after_links}; seeded user logs in"
   }
 
   # The container-mode set first, into the empty install, so the counts it

@@ -8,7 +8,7 @@ WebSockets (Django Channels + Valkey) push every board change to all connected c
 
 **Yes, but:** background tabs can miss events. Visiban re-fetches the board when a tab returns to the foreground and after every reconnect; see [Tab-focus reconciliation](#tab-focus-reconciliation).
 
-**Watch out:** production needs a Valkey instance and a proxy that forwards the session cookie on `/ws/`; see [Real-time updates and Valkey](../administration/configuration.md#real-time-updates-and-valkey).
+**Watch out:** production needs a Valkey instance and a proxy that forwards the session cookie on `/ws/`; see [Real-time updates and Valkey](../administration/configuration-network.md#real-time-updates-and-valkey).
 
 **Go deeper:** the [WebSocket API](../api/websockets.md) covers authentication, close codes, payloads, and delivery guarantees.
 
@@ -71,7 +71,7 @@ It streams changes to the group's boards, subgroups, labels, members, stars, and
 
 ## Run it in production
 
-Docker Compose and the Helm chart already run the WebSocket-capable server (daphne), and both ship a Valkey. Settings, external Valkey, and proxy requirements are in [Real-time updates and Valkey](../administration/configuration.md#real-time-updates-and-valkey).
+Docker Compose and the Helm chart already run the WebSocket-capable server (daphne), and both ship a Valkey. Settings, external Valkey, and proxy requirements are in [Real-time updates and Valkey](../administration/configuration-network.md#real-time-updates-and-valkey).
 
 ## Tab-focus reconciliation
 

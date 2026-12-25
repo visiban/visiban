@@ -129,7 +129,7 @@ backend:
     # 1-10. null (default) renders nothing, so the backend default of 3 (300
     # issues) applies. The frontend nginx's /api/ read timeout is fixed
     # (nginx's 60 s default), so a slow refresh above 3 can return 504 while
-    # the fetch still fills the cache (see docs/administration/configuration.md).
+    # the fetch still fills the cache (see docs/administration/configuration-features.md).
     gitLensMaxPages: null
     # GIT_LENS_GITLAB_URL (#1645): the GitLab the lens reads, https only, e.g.
     # "https://gitlab.example.com" for a self-managed instance. Empty (default)
@@ -220,7 +220,7 @@ backend:
     # have a fixed ceiling of 4x this). Both must be at least 1; there is no off
     # switch. Size memory as: baseline + analyticsMaxConcurrent x one request's
     # peak at analyticsMaxMovements < resources.limits.memory
-    # (docs/administration/limits.md#sizing-analytics-for-your-pod).
+    # (docs/administration/limits-analytics.md#sizing-analytics-for-your-pod).
     # That formula can understate a board with years of history: the streamed
     # cumulative-flow ?date= drill-down peaked at 676-720 MB there (#2559).
     analyticsMaxConcurrent: 1
@@ -518,7 +518,7 @@ postgresql:
   # subchart needs an image map where postgresql.image is a string) and whose
   # Bitnami images are no longer published as versioned Docker Hub tags.
   # true fails the render with migration steps; see "Helm: the Bitnami
-  # PostgreSQL subchart is removed" in docs/administration/upgrade/1.3.md.
+  # PostgreSQL subchart is removed" in docs/administration/upgrade/1.3-deployment.md.
   subchartEnabled: false
   image: "postgres:17"
   auth:

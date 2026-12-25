@@ -98,7 +98,7 @@ A **stage** is a column: older pages and the API use the word. One split into su
 
 - **Belongs to:** the board.
 - **Where do I find it?** The board grid. The column's header menu opens its settings.
-- **Full section:** [Lay out the board: Columns](board.md#columns).
+- **Full section:** [Lay out the board: Columns](board-columns.md#columns).
 
 ### Sub-columns & checks settings
 
@@ -188,7 +188,7 @@ A **WIP limit** is the most active cards a column (or a swimlane) should hold at
 - **Where do I find it?** The column header.
     - To change it, the column's **⋮** menu, then **Column settings… › Limits & aging**.
     - Enforcement is in **Board settings → Rules & limits**.
-- **Full section:** [Columns](board.md#wip-limit) and [Hard WIP enforcement](board.md#hard-wip-enforcement).
+- **Full section:** [Columns](board-columns.md#wip-limit) and [Hard WIP enforcement](board-column-limits.md#hard-wip-enforcement).
 
 ## Work inside a card
 
@@ -200,7 +200,7 @@ A **checklist item** is a to-do inside one card, either done or not done. It can
 
 - **Belongs to:** the card.
 - **Where do I find it?** Open the card; the **Checklist** section is on the **Card** tab. The card face shows a check mark and a "3/7" count.
-- **Full section:** [Card detail panel](cards.md#checklist).
+- **Full section:** [Card detail panel](cards-detail-fields.md#checklist).
 
 ### Child card
 
@@ -307,15 +307,15 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Movement | `concepts.md#concept-movement` | `card-history.md` |
 | Group | `concepts.md#concept-group` | `groups.md` |
 | Role | `concepts.md#concept-role` | `rbac/roles.md#the-four-board-roles` |
-| Stage | `concepts.md#concept-stage` | `board.md#board-columns` |
+| Stage | `concepts.md#concept-stage` | `board-columns.md#board-columns` |
 | Sub-columns & checks settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
 | Sub-column | `concepts.md#concept-sub-column` | `sub-columns.md#sub-columns-and-tracks` |
 | Check | `concepts.md#concept-check` | `dimension-fields.md#dimension-fields-13` |
 | Entry criteria | `concepts.md#concept-entry-criteria` | `column-policies.md#column-policies` |
 | Entry requirements | `concepts.md#concept-entry-requirements` | `entry-requirements.md#entry-requirements` |
 | Column policy | `concepts.md#concept-column-policy` | `column-policies.md#column-policies` |
-| WIP limit | `concepts.md#concept-wip-limit` | `board.md#wip-limit` |
-| Checklist item | `concepts.md#concept-checklist-item` | `cards.md#checklist` |
+| WIP limit | `concepts.md#concept-wip-limit` | `board-columns.md#wip-limit` |
+| Checklist item | `concepts.md#concept-checklist-item` | `cards-detail-fields.md#checklist` |
 | Child card | `concepts.md#concept-child-card` | `child-cards.md#child-cards` |
 | Planned child | `concepts.md#concept-planned-child` | `child-cards.md#planned-child` |
 | Child board | `concepts.md#concept-child-board` | `child-cards.md#child-cards` |

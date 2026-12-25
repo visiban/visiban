@@ -60,7 +60,7 @@ When uploads are turned off on your site, **Upload** is hidden and a pasted file
 
 Every add, edit, pin and remove is recorded in the card's [History](card-history.md).
 
-**Limits:** a card holds up to 100 links (`REFERENCE_MAX_PER_CARD`) and the usual attachment limits for files; see [Limits](../administration/limits.md).
+**Limits:** a card holds up to 100 links (`REFERENCE_MAX_PER_CARD`) and the usual attachment limits for files; see [Limits](../administration/limits-attachments.md#attachment-limits).
 
 **On the public demo** the list is read-only.
 

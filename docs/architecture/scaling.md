@@ -60,7 +60,7 @@ A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single
 
 Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets run asynchronously (coroutines). REST requests are async-capable but go through synchronous Django views today.
 
-**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration.md#analytics-process).
+**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration-network.md#analytics-process).
 
 - Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey.
 - A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out.
@@ -95,7 +95,7 @@ The chart's defaults are single-replica, and these block a second replica until 
 
 PostgreSQL holds all persistent state: boards, cards, movements, memberships, comments, attachments metadata, and notifications.
 
-**What limits it:** write throughput (card moves, comment creates, WebSocket broadcasts trigger writes via `CardMovement`). Reads are less of a concern: query budgets are tight (≤ 32 queries for a full board load, `BoardFullQueryCountTests.BUDGET`, and a few more when cards carry parent/child links: the parent-board role batch and the sibling count) and the ORM uses `select_related`/`prefetch_related` throughout.
+**What limits it:** write throughput (card moves, comment creates, WebSocket broadcasts trigger writes via `CardMovement`). Reads are less of a concern: query budgets are tight (≤ 32 queries for a full board load, `BoardFullQueryCountTests.BUDGET`, and a few more when cards carry parent/child links: the parent-board role batch and the sibling count). The ORM uses `select_related`/`prefetch_related` throughout.
 
 **Connection count:** by default each HTTP request opens and closes its own PostgreSQL connection (`CONN_MAX_AGE` is unset); connections are not held between requests. Peak usage is therefore roughly the number of requests in flight at once. PostgreSQL's default `max_connections = 100` suits small deployments; large ones should add pgBouncer.
 
@@ -166,7 +166,7 @@ Valkey (the Redis-compatible, BSD-licensed fork) serves two roles: the Django Ch
 
 Visiban does not configure Valkey Sentinel or Valkey Cluster. The stock Django cache backend also can't follow a Sentinel failover.
 
-Since 1.3 the database alone decides readiness, so a Valkey outage does not take the app offline: ordinary REST requests keep working and realtime updates pause. Login, registration and the other endpoints with their own security rate limit fail closed until Valkey returns, which is why an instance that needs high availability should use a managed HA endpoint (see [If Valkey goes down](../administration/sizing.md#if-valkey-goes-down) for the full list).
+Since 1.3 the database alone decides readiness, so a Valkey outage does not take the app offline: ordinary REST requests keep working and realtime updates pause. Login, registration and the other endpoints with their own security rate limit fail closed until Valkey returns. An instance that needs high availability should therefore use a managed HA endpoint (see [If Valkey goes down](../administration/sizing.md#if-valkey-goes-down) for the full list).
 
 **When to act:** When Valkey CPU is consistently above 60% during peak hours, or when you need automatic failover for realtime updates; then move to a managed HA endpoint as above.
 

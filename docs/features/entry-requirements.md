@@ -32,7 +32,7 @@ Each column chooses one mode. New requirements start in **Warn**.
   the record names the requirements, never the card's values.
 - **Block**: the move is refused. A board admin can move it anyway with a
   reason, and so can the card's assignee when the board allows
-  [assignee overrides](board.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
+  [assignee overrides](board-column-limits.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
   the board and is saved to the card's history.
 - **Hard**: the move is refused for every role.
 
@@ -155,15 +155,15 @@ you save.
     - Clearing a required value after a card entered the column is allowed and shows the same line.
     - The line goes away once the card meets every requirement, or leaves the column.
 - **Column header.** The header stays one stats line, with a marker when cards do not meet the rules.
-    - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market"; no swimlane names when a rule covers every swimlane, "· 3 lanes" beyond two) and "3 cards don't meet them". Screen readers hear the same detail.
-    - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on; without the glyph, its stale-card count can take the slot.
+    - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market") and "3 cards don't meet them". No swimlane names show when a rule covers every swimlane, and "· 3 lanes" shows beyond two. Screen readers hear the same detail.
+    - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on. Without the glyph, its stale-card count can take the slot.
     - For everyone else the tooltip and screen-reader detail follow the same rule (1.3+).
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
 - **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.
     - Screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column).
     - That verdict replaces the column's policy "Entry: …" message and its confirm, since the move would be refused first.
     - A Warn column shows no verdict; screen readers hear that the move will be flagged.
-    - From the moment you pick the card up, before you hover over it, every cell such a column would refuse is already marked with a light amber fill and a short warning icon and "Will refuse: needs Design link" (or "Will refuse: 2 unmet" when more than one field is missing). A Block rule you could override reads "Will refuse unless overridden: needs Design link" or "2 unmet, can override". See [Drag and drop](cards.md#drag-and-drop).
+    - From the moment you pick the card up, before you hover over it, every cell such a column would refuse is already marked with a light amber fill and a short warning icon and "Will refuse: needs Design link" (or "Will refuse: 2 unmet" when more than one field is missing). A Block rule you could override reads "Will refuse unless overridden: needs Design link" or "2 unmet, can override". See [Drag and drop](cards-moving.md#drag-and-drop).
 
 Unmet is shown in amber, never red: a card that doesn't meet a requirement is not in error. Share links show none of this.
 

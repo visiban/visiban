@@ -68,7 +68,7 @@ Run `init-prod.sh` once and it obtains a certificate, starts the stack, and tell
 
 - **Backend analytics:**
     - It runs on the same image and settings as the backend, so a CPU-heavy Analytics request cannot slow everything else.
-    - `ANALYTICS_PROCESS_ENABLED=false` sends analytics to the backend and leaves it idle; see [Analytics process](../administration/configuration.md#analytics-process).
+    - `ANALYTICS_PROCESS_ENABLED=false` sends analytics to the backend and leaves it idle; see [Analytics process](../administration/configuration-network.md#analytics-process).
 
 **Verify the images <span class="vb-version" title="Added in 1.2">1.2+</span>:** The `backend` and `frontend` images this stack pulls are cosign-signed, and each carries a per-architecture CycloneDX SBOM. Verify them before deploying: see [Verifying release images](../administration/image-verification.md). The stack's other images (`postgres`, `valkey`, `nginx`, `certbot`) are upstream images that Visiban does not sign.
 
@@ -136,7 +136,7 @@ set_env REDIS_PASSWORD "$(openssl rand -hex 32)"
 !!! warning "Use hex, not base64, for `DB_PASSWORD` and `REDIS_PASSWORD`"
     `docker-compose.prod.yml` puts both passwords inside connection URLs (`postgres://visiban:<DB_PASSWORD>@db…`), and Compose can't escape them. A `/`, `?`, `#`, `%`, `[`, `]`, or space in either one breaks the URL and the backend refuses to start.
 
-    `openssl rand -base64` puts a `/` in about half its outputs. `openssl rand -hex 32` is just as strong and URL-safe. `init-prod.sh` rejects an unsafe value before it starts anything.
+    `openssl rand -base64` puts a `/` in about half its outputs. `openssl rand -hex 32` is as strong and URL-safe. `init-prod.sh` rejects an unsafe value before it starts anything.
 
 ```bash
 # Django
@@ -281,7 +281,7 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py changepa
 
 ## Keep it running
 
-Updating, backups, certificate renewal, and production troubleshooting are on [Operate and troubleshoot a Docker Compose install](../administration/compose-operations.md#keep-it-running). The full variable list is in the [environment variable reference](../administration/configuration.md#environment-variables).
+Updating, backups, certificate renewal, and production troubleshooting are on [Operate and troubleshoot a Docker Compose install](../administration/compose-operations.md#keep-it-running). The full variable list is in the [environment variable reference](../administration/configuration-env-vars.md#environment-variables).
 
 ## When production misbehaves
 
@@ -297,7 +297,7 @@ Contributors can run the backend and frontend without Docker: see [Run Visiban f
 
 These sections moved. The list keeps the old anchors working.
 
-- <a id="environment-variables"></a>[Environment variable reference](../administration/configuration.md#environment-variables)
+- <a id="environment-variables"></a>[Environment variable reference](../administration/configuration-env-vars.md#environment-variables)
 - <a id="troubleshooting"></a>[Troubleshooting](../administration/compose-operations.md#troubleshooting)
 - <a id="troubleshooting_1"></a>[When production misbehaves](../administration/compose-operations.md#troubleshooting_1)
 - <a id="compose-project-names"></a>[Compose project names](../administration/compose-operations.md#compose-project-names)

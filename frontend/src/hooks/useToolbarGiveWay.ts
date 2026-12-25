@@ -22,7 +22,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 export const GIVE_WAY_LAST_STEP = 5;
 
 /**
- * #3179 — the order above as data, the one place the Keyboard shortcuts dialog reads it from (docs/features/board.md
+ * #3179 — the order above as data, the one place the Keyboard shortcuts dialog reads it from (docs/features/board-toolbar.md
  * § When the row runs short carries the same list). `step` is the value `useToolbarGiveWay` returns once that step has
  * been taken. The labels are single-sourced here; BoardView's thresholds (`giveWayStep >= 2/3/4/GIVE_WAY_LAST_STEP`) are separate literals, and the e2e `board-toolbar-give-way-3123.spec.ts` ("the steps run in order as the viewport narrows") covers the behavior.
  */

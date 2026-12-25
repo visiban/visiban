@@ -5,7 +5,7 @@ Schedule `scripts/backup.sh` (Docker Compose) or the chart's backup CronJob (Kub
 **Why it matters:** Visiban keeps no backups of its own. Board deletion is permanent, and the bundled PostgreSQL is a single instance with no replica. If the disk or volume is lost, the only copy of your boards is the last backup you took.
 
 !!! note "Added in 1.3"
-    Before 1.3, backups were manual `pg_dump` and `tar` commands. 1.3 ships `scripts/backup.sh`, `scripts/restore.sh`, an opt-in Compose scheduler (the `backup` profile), and an opt-in Helm CronJob (`backup.enabled`). CI backs up a seeded Compose install, restores it into a fresh one and checks that boards, cards, movements and attachments come back (#2626, #1464).
+    Before 1.3, backups were manual `pg_dump` and `tar` commands. 1.3 ships `scripts/backup.sh`, `scripts/restore.sh`, an opt-in Compose scheduler (the `backup` profile), and an opt-in Helm CronJob (`backup.enabled`). CI backs up a seeded Compose install, restores it into a fresh one and checks that boards, cards, movements and attachments come back, and so do parent/child links, planned children's needed-at columns and default child boards (#2626, #1464, #3514).
 
 ## What to back up
 
