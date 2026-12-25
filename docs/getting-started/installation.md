@@ -234,7 +234,7 @@ chmod +x init-prod.sh
 ./init-prod.sh
 ```
 
-**First boot stops with `PermissionError` on `/app/staticfiles`?** Images up to and including 1.2.0 need a [one-time volume ownership fix](../administration/compose-operations.md#first-boot-permission-error).
+**First boot stops with `service "backend-init" didn't complete successfully: exit 1`, and the `backend-init` log shows a `PermissionError` on `/app/staticfiles`?** Images up to and including 1.2.0 need a [one-time volume ownership fix](../administration/compose-operations.md#first-boot-permission-error).
 
 **How it works:** The script follows `TLS_MODE`:
 

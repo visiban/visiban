@@ -454,7 +454,7 @@ chmod +x init-prod.sh
 ```
 
 :::caution[First boot stops with `PermissionError`]
-On a fresh install, `backend-init` exits 1 with `PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'`. Run this once, then run `./init-prod.sh` again:
+On a fresh install, `./init-prod.sh` stops with `service "backend-init" didn't complete successfully: exit 1`, and `docker compose -f docker-compose.prod.yml logs backend-init` shows `PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'`. Run this once, then run `./init-prod.sh` again:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
@@ -522,7 +522,7 @@ populated board, use **Import** on the dashboard and pick one under **Start from
 ### Subsequent deploys
 
 The production stack runs the released images named by `APP_VERSION` in your
-`.env`; it builds nothing locally, and `git pull` does not change your `.env`.
+`.env`; it builds nothing locally, and checking out a new release does not change your `.env`.
 To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
 
 ### Certificate renewal
@@ -558,11 +558,14 @@ Take a database backup first (see [Backing up and restoring](#backing-up-and-res
 
 ```bash
 cd visiban
-git pull origin main                     # updated compose file, nginx templates, scripts
-# Edit .env: set APP_VERSION to the new release tag (vX.Y.Z)
+git fetch --tags origin
+git checkout vX.Y.Z                      # the release tag: compose file, nginx templates, scripts
+# Edit .env: set APP_VERSION to the same tag (vX.Y.Z)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+Check out the release tag, not `main`: `main` can hold compose and nginx changes that the released images don't support yet.
 
 Changing `APP_VERSION` is the step that actually upgrades: without it, `pull`
 fetches the version you already run. The `backend-init` service applies the
@@ -605,7 +608,7 @@ docker compose -f docker-compose.prod.yml cp backend:/tmp/media.tar.gz ./media_b
 <a id="first-boot-permission-error"></a>
 
 **`PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'` on first boot**
-`backend-init` exits 1 with this error (see `docker compose -f docker-compose.prod.yml logs backend-init`). The same error stops the first start after an upgrade from 1.0 or 1.1, where the failing command prints `service "backend-init" didn't complete successfully: exit 1`. The backend image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them. Give both volumes to uid 1001 once, then repeat the step that failed (`./init-prod.sh` on a fresh install, the migrate step on an upgrade):
+The command that starts the stack stops with `service "backend-init" didn't complete successfully: exit 1`, and `docker compose -f docker-compose.prod.yml logs backend-init` shows this error. This happens on a fresh install and on the first start after an upgrade from 1.0 or 1.1. An upgrade may fail at the migrate step or at `up -d`. The backend image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them. Give both volumes to uid 1001 once, then repeat the command that failed:
 ```bash
 docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
 ```
