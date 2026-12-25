@@ -3637,8 +3637,8 @@ def _plan_import_files(cards, archive):
             if archive is None or sha not in archive.files or sha in archive.derived:
                 skipped += 1
                 continue
-            filename = _sanitize_attachment_filename(entry.get("filename") or "file")  # pragma: no mutate -- a fallback name with no extension has no allowed type, so the entry is skipped unnamed
-            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"  # pragma: no mutate -- any string outside _ALLOWED_MIME_TYPES takes the same skip branch
+            filename = _sanitize_attachment_filename(entry.get("filename") or "file")
+            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
             if content_type not in _ALLOWED_MIME_TYPES:
                 # The upload trusted the client's declared type, which the
                 # filename cannot reproduce (extensionless, .jfif): skip this
