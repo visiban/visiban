@@ -131,8 +131,10 @@ def main():
         board_model = apps.get_model("boards", "Board")
         card_model = apps.get_model("boards", "Card")
         link_model = apps.get_model("boards", "CardParentLink")
-        parent_board = board_model.objects.order_by("pk").first()
-        parent = card_model.objects.filter(board=parent_board).order_by("pk").first() if parent_board else None
+        # Start from a card, not from the first board: the drill's user journey
+        # has already created a board with no cards, and it sorts first.
+        parent = card_model.objects.order_by("pk").first()
+        parent_board = parent.board if parent else None
         needed_column = parent_board.columns.order_by("pk").first() if parent_board else None
         if parent is None or needed_column is None:
             print("the seed lacks a card or a column to link; seed first", file=sys.stderr)
