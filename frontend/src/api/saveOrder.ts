@@ -6,8 +6,8 @@ import { ChangedElsewhereError } from "../utils/fieldSaveFailure";
 /** A save sent, or waiting to be, and not settled yet. */
 interface PendingSave {
   parts: readonly string[];
-  /** The card it left. None until it lands, or when it failed. */
-  left?: Card;
+  /** The reply it got. None until it lands, or when it failed. */
+  left?: unknown;
   over: boolean;
   /** It is over, any repeat of it included. */
   settled: Promise<void>;
@@ -51,14 +51,26 @@ export function sendOutliving<T>(data: object, send: (config?: AxiosRequestConfi
 }
 
 /** Sends the save. `outlive`: as a request that has to survive its page. */
-type Run = (outlive: boolean) => Promise<Card>;
+type Run<T> = (outlive: boolean) => Promise<T>;
 
 /**
- * Sends a card save after the earlier ones of the same `parts` have settled (#3509). Sent together, two quick
+ * Checks the order once a save that had earlier ones ahead has landed, and returns what is now stored: `saved`, or the
+ * reply to `again`. `ahead`: the earlier saves of the same parts. `overtaken`: those not over when this one went out.
+ */
+type Check<T> = (saved: T, ahead: PendingSave[], overtaken: PendingSave[], again: () => Promise<T>) => Promise<T>;
+
+/** Waits for `saves` to be over and returns the replies of those that landed. */
+export async function landed<T>(saves: PendingSave[]): Promise<T[]> {
+  await Promise.all(saves.map((save) => save.settled));
+  return saves.flatMap((save) => (save.left === undefined ? [] : [save.left as T]));
+}
+
+/**
+ * Sends a save after the earlier ones of the same `parts` have settled (#3509). Sent together, two quick
  * saves of one field can reach the server in either order, and the older value can win.
  *
  * When the page is hidden or unloaded a save cannot wait, nor can it wait for ever on one that hangs: it goes out
- * and the order is checked afterwards. Every reply carries the card version its save left, so an earlier save with
+ * and the order is checked afterwards by `check`. For a card (`cardOrder`) every reply carries the card version its save left, so an earlier save with
  * the higher version landed last and put its older value back. This one is then sent again, unless someone has
  * changed the same parts since (`held` reads them from a card): it fails instead. Changes to the rest of the card do
  * not count, since a card saves all its open fields as the page hides. A page that is really gone cannot check.
@@ -68,22 +80,27 @@ type Run = (outlive: boolean) => Promise<Card>;
  * follows a failed one, always has to outlive the page: on a navigation Safari fails the requests on their way before
  * `pagehide`, while nothing says yet that the page is going.
  */
-export function saveInOrder(parts: readonly string[], run: Run, reread: () => Promise<Card>, held: (card: Card) => unknown): Promise<Card> {
+export function saveInOrder<T>(parts: readonly string[], run: Run<T>, check: Check<T>): Promise<T> {
   const ahead = [...pending].filter((save) => save.parts.some((part) => parts.includes(part)));
   let release = () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   const save: PendingSave = {
     parts, over: false, settled: Promise.resolve(), released: new Promise((resolve) => { release = resolve; }),
   };
-  const send: Run = (outlive) => { timer ??= setTimeout(release, MAX_WAIT_MS); return run(outlive); };
+  let overtaken: PendingSave[] | undefined;
+  const send: Run<T> = (outlive) => {
+    overtaken ??= ahead.filter((earlier) => !earlier.over);
+    timer ??= setTimeout(release, MAX_WAIT_MS);
+    return run(outlive);
+  };
   const sent = ahead.length === 0 ? send(pageLeaving() || parts.some((part) => failed.has(part))) : sendAfter(ahead, send);
   const result = ahead.length === 0 ? sent : sent.then((saved) => {
     // Landed, with only the check of a hanging one left: the next save need not wait for that.
     if (!ahead.every((earlier) => earlier.over)) release();
-    return checkOrder(ahead, saved, () => send(true), reread, held);
+    return check(saved, ahead, overtaken!, () => send(true));
   });
   save.settled = result
-    .then((card) => { for (const part of parts) failed.delete(part); save.left = card; }, () => { for (const part of parts) failed.add(part); })
+    .then((reply) => { for (const part of parts) failed.delete(part); save.left = reply; }, () => { for (const part of parts) failed.add(part); })
     .catch(() => {})
     .finally(() => { pending.delete(save); save.over = true; clearTimeout(timer); release(); });
   pending.add(save);
@@ -91,19 +108,20 @@ export function saveInOrder(parts: readonly string[], run: Run, reread: () => Pr
 }
 
 /** Sends once nothing waits for the saves `ahead` any longer, or the page is on its way out. */
-const sendAfter = (ahead: PendingSave[], send: Run): Promise<Card> => (pageLeaving() ? send(true) : new Promise((resolve, reject) => {
+const sendAfter = <T>(ahead: PendingSave[], send: Run<T>): Promise<T> => (pageLeaving() ? send(true) : new Promise((resolve, reject) => {
   const start = () => { if (waiting.delete(start)) send(true).then(resolve, reject); };
   waiting.add(start);
   void Promise.all(ahead.map((save) => save.released)).then(start);
 }));
 
-/** Puts `saved` back when one of the saves `ahead` landed after it. */
-async function checkOrder(
-  ahead: PendingSave[], saved: Card, again: () => Promise<Card>, reread: () => Promise<Card>, held: (card: Card) => unknown,
-): Promise<Card> {
-  await Promise.all(ahead.map((save) => save.settled));
-  const last = ahead.reduce((newest, { left }) => (left && left.version > newest.version ? left : newest), saved);
+/**
+ * The order check of a card save: puts `saved` back when one of the saves `ahead` landed after it. `held` reads the
+ * parts the save changed from a card.
+ */
+export const cardOrder = (reread: () => Promise<Card>, held: (card: Card) => unknown): Check<Card> => async (saved, ahead, _, again) => {
+  const lefts = await landed<Card>(ahead);
+  const last = lefts.reduce((newest, left) => (left.version > newest.version ? left : newest), saved);
   if (last === saved) return saved;
   if (JSON.stringify(held(await reread())) !== JSON.stringify(held(last))) throw new ChangedElsewhereError();
   return again();
-}
+};

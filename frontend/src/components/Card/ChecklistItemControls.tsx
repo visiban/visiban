@@ -114,9 +114,17 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     });
     dateButtonRef.current?.focus();
   }, 34.6);
+  // #3523: the pick still on its way. A new one is compared with it, so putting the saved person back is sent.
+  const sendingAssigneeRef = useRef<{ id: number | null } | null>(null);
   const choose = (id: number | null) => {
     closePicker();
-    if (id !== (assignee?.id ?? null)) void onSave({ assignee_id: id });
+    if (id === (sendingAssigneeRef.current ? sendingAssigneeRef.current.id : assignee?.id ?? null)) return;
+    const mine = { id };
+    sendingAssigneeRef.current = mine;
+    // Saves go out in turn, so once the newest is over, saved or refused, the saved value is the one to compare with.
+    void Promise.resolve(onSave({ assignee_id: id })).finally(() => {
+      if (sendingAssigneeRef.current === mine) sendingAssigneeRef.current = null;
+    });
   };
 
   // #3466: the date being edited, and the saved date when the edit began. A value changed elsewhere under
@@ -133,9 +141,15 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     sentDatesRef.current.splice(0, at + 1);
     setDateBase(saved);
   }, [saved]);
+  // #3523: the date still on its way, as for the assignee above.
+  const sendingDateRef = useRef<{ date: string } | null>(null);
+  const newestDate = () => (sendingDateRef.current ? sendingDateRef.current.date : saved);
   const saveDate = (value: string) => {
     sentDatesRef.current.push(value);
+    const mine = { date: value };
+    sendingDateRef.current = mine;
     void Promise.resolve(onSave({ due_date: value || null })).then((ok) => {
+      if (sendingDateRef.current === mine) sendingDateRef.current = null;
       // Refused: it will never come back, so someone else setting the same date is still announced.
       const at = sentDatesRef.current.indexOf(value);
       if (ok === false && at >= 0) sentDatesRef.current.splice(at, 1);
@@ -152,14 +166,14 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     // A half-entered date reads as "" with badInput set: not a request to clear the date.
     const partial = dateInputRef.current?.validity?.badInput;
     closeDate();
-    if (!cancelled && !partial && dateDraft !== null && dateDraft !== saved) saveDate(dateDraft);
+    if (!cancelled && !partial && dateDraft !== null && dateDraft !== newestDate()) saveDate(dateDraft);
   };
   // Leaving without a blur (the card closing; the page hidden or unloaded, where unmount effects do not
   // run) saves the picked date, as the card's due date does (#3363). Only a whole date.
   const dateFlushRef = useRef<() => void>(() => {});
   dateFlushRef.current = () => {
     if (!dateOpen || !canEdit || dateCancelledRef.current || changedElsewhere) return;
-    if (dateDraft === null || dateDraft === saved || !isPlausibleDateInput(dateDraft)) return;
+    if (dateDraft === null || dateDraft === newestDate() || !isPlausibleDateInput(dateDraft)) return;
     // visibilitychange and pagehide can both fire before the next render renews this function.
     dateFlushRef.current = () => {};
     // Removing a focused input can blur it: that blur must not send the same date again.
