@@ -201,16 +201,21 @@ export default function GroupExportModal({ group, onClose }: Props) {
           )}
         </div>
 
+        {/* Its own region, mounted before its text: sharing the progress region's aria-atomic would
+            re-read it each time progress or an error changes. Empty, it is hidden so it adds no gap. */}
+        <div role="status" className="empty:hidden">
+          {linksLeftOut && <p className="text-sm text-fg-secondary">{linksLeftOut}</p>}
+        </div>
+
         {blocked === null && (
           <p className="text-xs text-fg-tertiary">
             Not included: boards in subgroups, files and members. <HelpLink topic="groups.export" variant="text" />
           </p>
         )}
 
-        {/* The dialog's one live region, always mounted so its text is announced. */}
+        {/* The progress and error region, always mounted so its text is announced. The links note has its own, above. */}
         <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-col gap-2">
           {state.status === "loading" && <span className="sr-only">Checking boards.</span>}
-          {linksLeftOut && <p className="text-sm text-fg-secondary">{linksLeftOut}</p>}
           {exporting && (
             <p className="text-xs text-fg-tertiary">Preparing the file. A large group can take a minute.</p>
           )}

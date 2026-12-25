@@ -1,8 +1,11 @@
 """The parent/child links an export leaves out, said before the download (#3512, ADR 0020)."""
 
 import json
+from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+import redis
+from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -11,6 +14,7 @@ from boards.models import BoardExportLog, BoardMembership, CardParentLink
 from boards.services.card_links import links_left_out_for_viewer
 from boards.tests.conftest import _make_board, _make_card, _make_column, _make_swimlane, _make_user
 from boards.tests.test_group_bundle_2972 import _client, _Group
+from boards.views.import_export import BoardExportFilesThrottle, BoardExportThrottle
 from groups.models import Group, GroupMembership
 
 # Planted on a board the viewer can't open. Letters, so no id or timestamp can match them (#2866).
@@ -191,6 +195,124 @@ class BoardEstimateNoticeTests(_Exports):
                 raw = b"".join(res.streaming_content) if res.streaming else res.content
                 for text in (b"links_left_out", b"can_export_group", b"Initiatives"):
                     self.assertNotIn(text, raw)
+
+
+class BoardEstimateGateTests(_Exports):
+    """The estimate sits behind the export's gates, and says nothing to a caller they refuse."""
+
+    FIELDS = ("links_left_out", "can_export_group")
+
+    def _url_zip(self, board):
+        return f"/api/v1/boards/{board.pk}/export/?format=zip&estimate=true"
+
+    def _assert_bare(self, res, status):
+        self.assertIn(res.status_code, status, res.content)
+        for field in self.FIELDS:
+            self.assertNotIn(field, res.content.decode())
+
+    def test_a_non_member_gets_404_without_the_fields(self):
+        self._assert_bare(_client(_make_user("links_stranger")).get(self._url_zip(self.child_board)), (404,))
+
+    def test_an_anonymous_caller_is_refused_without_the_fields(self):
+        from rest_framework.test import APIClient
+
+        self._assert_bare(APIClient().get(self._url_zip(self.child_board)), (401, 403))
+
+    def test_a_viewer_below_export_min_role_gets_403_without_the_fields(self):
+        self.child_board.export_min_role = "admin"
+        self.child_board.save()
+        guest = _make_user("links_viewer")
+        BoardMembership.objects.create(board=self.child_board, user=guest, role=BoardMembership.Role.VIEWER)
+        self._assert_bare(_client(guest).get(self._url_zip(self.child_board)), (403,))
+
+    def test_can_export_group_is_true_for_a_site_admin_outside_the_group(self):
+        admin = _make_user("links_admin", is_staff=True, is_superuser=True)
+        self.assertFalse(GroupMembership.objects.filter(user=admin).exists())
+        self.assertEqual(self._notice(self.child_board, admin)[1], True)
+
+    def test_can_export_group_is_true_for_access_inherited_from_an_ancestor_group(self):
+        top = Group.objects.create(name="Top", owner=self.owner)
+        middle = Group.objects.create(name="Middle", owner=self.owner, parent=top)
+        self.group.parent = middle
+        self.group.save()
+        member = _make_user("links_inheritor")
+        GroupMembership.objects.create(group=top, user=member, role=GroupMembership.Role.MEMBER)
+        BoardMembership.objects.create(board=self.child_board, user=member, role=BoardMembership.Role.VIEWER)
+        self.assertEqual(self._notice(self.child_board, member)[1], True)
+
+
+class BoardEstimateQueryTests(_Exports):
+    def _queries(self, board, user):
+        with CaptureQueriesContext(connection) as ctx:
+            self._board_estimate(board, user)
+        return len(ctx)
+
+    def test_query_count_does_not_grow_with_links(self):
+        parent = self._outside("Elsewhere")
+        first = self._queries(self.child_board, self.owner)
+        for i in range(10):
+            self._child_here(parent, title=f"More {i}")
+        self.assertEqual(self._queries(self.child_board, self.owner), first)
+
+    def test_query_count_does_not_grow_with_group_nesting_depth(self):
+        # A caller who is not in the group walks every ancestor to find that out.
+        guest = _make_user("links_nested_guest")
+        boards = []
+        parent = None
+        for depth in range(1, 4):
+            parent = Group.objects.create(name=f"Level {depth}", owner=self.owner, parent=parent)
+            board = _make_board(self.owner, name=f"Nested {depth}", group=parent)
+            BoardMembership.objects.create(board=board, user=guest, role=BoardMembership.Role.VIEWER)
+            boards.append(board)
+        counts = [self._queries(board, guest) for board in boards]
+        self.assertEqual(counts[0], counts[1], counts)
+        self.assertEqual(counts[0], counts[2], counts)
+
+
+class BoardEstimateThrottleTests(_Exports):
+    """The estimate runs link counts, so it is held to the ``user`` scope and spends no export budget."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = f"/api/v1/boards/{self.child_board.pk}/export/"
+        rates = {
+            **BoardExportThrottle.THROTTLE_RATES, "user": "2/hour", "board_export": "1/hour",
+            "board_export_files": "1/hour",
+        }
+        patch = mock.patch.object(BoardExportThrottle, "THROTTLE_RATES", rates)
+        patch_files = mock.patch.object(BoardExportFilesThrottle, "THROTTLE_RATES", rates)
+        patch.start()
+        patch_files.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(patch_files.stop)
+        cache.clear()
+
+    def _get(self, query):
+        return self.client.get(f"{self.url}?{query}").status_code
+
+    def test_the_estimate_is_limited_under_the_user_scope(self):
+        statuses = [self._get("format=zip&estimate=true") for _ in range(3)]
+        self.assertEqual(statuses, [200, 200, 429])
+
+    def test_the_estimate_spends_no_export_budget(self):
+        for _ in range(2):
+            self.assertEqual(self._get("format=zip&estimate=true"), 200)
+        # One real export of each kind is still available.
+        self.assertEqual(self._get("format=zip"), 200)
+        self.assertEqual(self._get("format=json"), 429)
+
+    def test_a_real_export_still_counts(self):
+        self.assertEqual(self._get("format=json"), 200)
+        self.assertEqual(self._get("format=json"), 429)
+        self.assertEqual(self._get("format=zip&estimate=true"), 200)
+
+    def test_the_estimate_survives_a_cache_outage_and_a_real_export_does_not(self):
+        down = redis.exceptions.ConnectionError("down")
+        with mock.patch("rest_framework.throttling.SimpleRateThrottle.allow_request", side_effect=down):
+            with self.assertLogs("visiban.cache_outage", level="WARNING"):
+                self.assertEqual(self._get("format=zip&estimate=true"), 200)
+            with self.assertRaises(redis.exceptions.ConnectionError):
+                self._get("format=json")
 
 
 class AbsentInputTests(_Exports):

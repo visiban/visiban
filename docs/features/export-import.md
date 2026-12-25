@@ -20,7 +20,7 @@ Choose **Export board** in the **Board actions ⋮** menu in the board header (o
 !!! note "A single-board export has no parent/child links"
     A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or the board set in **Where new child cards go**. To keep them, [export the group](#export-a-group-of-boards) that holds both boards.
 
-    When the board has such links, the export dialog and **Board settings → Export** say so before you download (1.3+). They count only links to boards you can open, so a link to a board you can't see is left out without a notice.
+    When the board has such links, the export dialog and **Board settings → Export** say so before you download (1.3+). They count only links to boards you can open, so a link to a board you can't see is left out without a notice. In demo mode the board dialog shows no notice, because the size estimate it comes from is turned off there. The export itself still works.
 
     [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
 

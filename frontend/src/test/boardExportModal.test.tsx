@@ -277,9 +277,9 @@ describe('BoardExportModal', () => {
     const files = { file_count: 0, file_bytes: 0, max_bytes: 200 }
 
     it.each([
-      [true, "Not included: parent/child links to cards on other boards. To keep them, use Export group on the group's page. It keeps links between boards directly in the same group."],
-      [null, "Not included: parent/child links to cards on other boards. To keep them, both boards need to be directly in the same group first. Then use Export group on the group's page."],
-      [false, 'Not included: parent/child links to cards on other boards.'],
+      [true, "This board has parent/child links to cards on other boards. They won't be in the file. To keep them, use Export group on the group's page. It keeps a link only when both boards are directly in that group."],
+      [null, "This board has parent/child links to cards on other boards. They won't be in the file. To keep them, both boards need to be directly in the same group first. Then use Export group on the group's page."],
+      [false, "This board has parent/child links to cards on other boards. They won't be in the file."],
     ])('says so for every format when can_export_group is %s', async (can_export_group, text) => {
       estimate.mockResolvedValue({ ...files, links_left_out: 3, can_export_group })
       render(<BoardExportModal {...defaultProps} />)

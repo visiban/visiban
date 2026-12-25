@@ -33,7 +33,10 @@ function open() {
 /** The dialog's own footer buttons, without the header's Close. */
 const footer = (dialog: HTMLElement) =>
   within(dialog).getAllByRole('button').filter((b) => !b.hasAttribute('aria-label')).map((b) => b.textContent)
-const status = (dialog: HTMLElement) => within(dialog).getByRole('status')
+// Two regions: the links note (first) and progress or error text (last).
+const statuses = (dialog: HTMLElement) => within(dialog).getAllByRole('status')
+const status = (dialog: HTMLElement) => statuses(dialog)[1]
+const noteRegion = (dialog: HTMLElement) => statuses(dialog)[0]
 const exportButton = () => screen.findByRole('button', { name: 'Export' })
 
 let clicked: { href: string; download: string }[]
@@ -88,8 +91,12 @@ describe('GroupExportModal estimate (#2972)', () => {
   ])('says before the download that %i link(s) will be left out, in the live region (#3512)', async (count, text) => {
     answer(estimate([row(1, 'Initiatives'), row(2, 'Delivery')], 20, count), new Promise(() => {}))
     const { dialog } = open()
+    // Mounted before the estimate arrives, so the note is announced when it does.
+    expect(noteRegion(dialog)).toBeEmptyDOMElement()
     const note = await screen.findByText(text)
-    expect(status(dialog)).toContainElement(note)
+    expect(noteRegion(dialog)).toContainElement(note)
+    // Never in the region that later holds progress or error text (aria-atomic would re-read it).
+    expect(status(dialog)).not.toContainElement(note)
     expect(note).not.toHaveClass('sr-only')
     // It stays while the file is prepared.
     fireEvent.click(await exportButton())
@@ -102,6 +109,7 @@ describe('GroupExportModal estimate (#2972)', () => {
     const first = open()
     await screen.findByText(/^2 boards will be saved/)
     expect(status(first.dialog)).toBeEmptyDOMElement()
+    expect(noteRegion(first.dialog)).toBeEmptyDOMElement()
     first.unmount()
     answer(estimate([row(1, 'Initiatives', false)], 20, 3))
     const second = open()

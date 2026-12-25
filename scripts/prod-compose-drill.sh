@@ -66,8 +66,9 @@
 #      movements and an attachment, back up with scripts/backup.sh, destroy
 #      every volume, boot a FRESH install through init-prod.sh, restore with
 #      scripts/restore.sh, and assert the counts, every attachment's bytes
-#      (read back through Django's storage) and a seeded user's login all came
-#      back. Also asserts a truncated dump is refused before it touches data.
+#      (read back through Django's storage), the parent/child links, planned
+#      children and default child boards (#3514), and a seeded user's login
+#      all came back. Also asserts a truncated dump is refused before it touches data.
 #      This is the one restore drill for both issues: the Helm side's backup
 #      runs the same scripts/backup.sh, and its chart wiring is asserted by
 #      scripts/helm-structure-check.sh section 22.
@@ -731,8 +732,8 @@ if [ "${TLS_MODE}" = "none" ]; then
   probe create-user >/dev/null
   probe seed-attachment >/dev/null
   # The demo seed has no parent/child links, planned children or default child
-  # board, so the probe seeds them (#3514). Not seed_demo_data: it is being
-  # rewritten elsewhere.
+  # board, so the probe seeds them (#3514). Not in seed_demo_data: the links the
+  # drill checks must not change when the demo content does.
   probe seed-links >/dev/null
   before_counts="$(probe counts | grep '^COUNTS ')"
   before_files="$(probe attachments | grep '^ATTACHMENTS ')"

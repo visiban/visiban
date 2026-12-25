@@ -10,13 +10,13 @@ type LinksEstimate = Pick<BoardExportFilesEstimate, "links_left_out" | "can_expo
  */
 function linksNote({ links_left_out, can_export_group }: LinksEstimate): string | null {
   if (!(links_left_out > 0)) return null;
-  const base = "Not included: parent/child links to cards on other boards.";
+  const base = "This board has parent/child links to cards on other boards. They won't be in the file.";
   if (can_export_group === null) {
     return `${base} To keep them, both boards need to be directly in the same group first. Then use Export group on the group's page.`;
   }
   // False: the board's group would refuse this viewer, so don't send them there.
   if (!can_export_group) return base;
-  return `${base} To keep them, use Export group on the group's page. It keeps links between boards directly in the same group.`;
+  return `${base} To keep them, use Export group on the group's page. It keeps a link only when both boards are directly in that group.`;
 }
 
 /**

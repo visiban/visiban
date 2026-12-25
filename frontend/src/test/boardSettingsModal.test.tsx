@@ -1569,7 +1569,7 @@ describe('BoardSettingsModal — Export section', () => {
     expect(estimate).not.toHaveBeenCalled()
     await user.click(screen.getByRole('tab', { name: 'Export' }))
     expect(estimate).toHaveBeenCalledWith(fakeBoard.id)
-    const note = /^Not included: parent\/child links to cards on other boards\. To keep them, use Export group/
+    const note = /^This board has parent\/child links to cards on other boards\. They won't be in the file\. To keep them, use Export group/
     expect(await screen.findByText(note)).toBeInTheDocument()
     view.unmount()
     estimate.mockRejectedValueOnce(new Error('403'))
