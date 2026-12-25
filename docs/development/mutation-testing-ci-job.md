@@ -110,7 +110,7 @@ The new split, sized from those measurements:
 **Yes, but:**
 
 - **`import_export`, observed since the re-shard:** shards 35/50 and 36/50 are the slowest in every run, at 69.1 min (2026-10-25), 82.1 min (2026-10-28) and 66.9 min (2026-11-01) against the former `timeout: 90m`, i.e. as little as about 8 minutes of headroom.
-- **`import_export`, timeout:** both near-60 m jobs of 2026-10-18 (14/44, 15/44) held a hanging mutant, which is the evidence for a long timeout. `timeout` is now `150m` (#2111).
+- **`import_export`, timeout:** both near-60 m jobs of 2026-10-18 (14/44, 15/44) held a hanging mutant, which is the evidence for a long timeout. `timeout` was raised to `150m` (#2111).
 
 Each job spends about 5 minutes on setup on top of the mutants: services, `pip install` of the backend and test requirements, and mutmut's baseline test run (up to ~2.5 min for `cards` at the CI estimate).
 

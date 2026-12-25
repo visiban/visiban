@@ -2593,7 +2593,7 @@ backend-schema-fuzz-git-lens:
 # that lets them drift. Each shard has its own Postgres service, so shards cannot
 # collide on test data; a target's mutants are dealt round-robin over its shards
 # (sizes differ by at most one). Shard sizes and the per-mutant cost behind them
-# are in the doc ("Shard arithmetic"): about 30 min of mutants plus ~5 min setup
+# are in the doc ("Shard arithmetic"): (2026-10-18 sizing) about 30 min of mutants plus ~5 min setup
 # per job (the 2026-10-18 scheduled run showed `cards` and one `import_export`
 # shard blowing past 60m at the old 7 / 33 split, so the split was re-derived
 # from those measurements: 3 / 16 / 2 / 29 = 50). At most 50 shards (GitLab's
