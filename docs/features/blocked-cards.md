@@ -8,7 +8,7 @@ Open a card and click **Block…** in its header. Say what it is waiting on, the
 
 **Why it matters:** "waiting on the customer" or "vendor outage" is not another card, so a [relation](card-relations.md) cannot say it. A block records who blocked the card, when, and why, so you can see how long work sat blocked, in which column, and for which reasons.
 
-**How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics.md). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics.md#why-cards-get-blocked)).
+**How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics.md). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics-needs-attention.md#why-cards-get-blocked)).
 
 **Yes, but:** blocking does not stop anyone from moving or editing the card, and it is never set or cleared automatically. Unblock it when the wait is over. If you know the date, set [Waiting until](#waiting-until) so the card does not turn stale before it.
 
@@ -20,7 +20,7 @@ Open a card and click **Block…** in its header. Say what it is waiting on, the
 2. Enter a **Reason**. It is required, up to 500 characters. Pick wording your team will reuse: reasons that differ only in capitals or spacing are counted as one in Analytics.
 3. Click **Block card**. **Cancel** or Escape closes the form without blocking, and returns you to **Block…**.
 
-You can also start from the board: right-click the card (or focus it and press <kbd>Menu</kbd> / <kbd>Shift+F10</kbd>) and choose **Block card…** from its [actions menu](cards.md#card-actions-menu), or press <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> and run **Block card…** from the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette). Either way the card opens with the form ready and the cursor in **Reason**. **Unblock card** works the same way for a blocked card.
+You can also start from the board: right-click the card (or focus it and press <kbd>Menu</kbd> / <kbd>Shift+F10</kbd>) and choose **Block card…** from its [actions menu](cards-actions.md#card-actions-menu), or press <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> and run **Block card…** from the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette). Either way the card opens with the form ready and the cursor in **Reason**. **Unblock card** works the same way for a blocked card.
 
 While the card is blocked, a red banner at the top of the *Card* tab shows:
 
@@ -44,7 +44,7 @@ A block can carry a **Category**: **Internal** (waiting on your team or another 
 
 Pick it in the block form under Reason, or change it later from the **Block category** menu in the blocked banner. Choose **Uncategorized** in either menu to leave it unset or to clear it. Leaving it unset keeps the block **Uncategorized**, which is how every block from before 1.3 reads, and how it behaves.
 
-The category does nothing on the board. It matters only in [Analytics](analytics.md#exclude-external-blocks), where **Exclude external blocks** can leave External blocks out of the blocked figures.
+The category does nothing on the board. It matters only in [Analytics](analytics-needs-attention.md#exclude-external-blocks), where **Exclude external blocks** can leave External blocks out of the blocked figures.
 
 Who may set or change it follows the block rule below. Each change is recorded in the card's history ("Block category: Uncategorized → External"), and a block opened with a category records that category too. Only the open block's category can change; a closed block keeps the category it had.
 

@@ -81,7 +81,7 @@ Pinned values render as `Field name: value` chips beside labels and checklist pr
 - **Multi-select:** up to two picks, then `+N`.
 - **Long values:** never cut on the card face: a value that does not fit moves into "+N". Hover for the full value.
 
-**Unset pinned fields** can show a dashed "ghost" chip. **Checkbox and dropdown** ghosts show at every [card density](cards.md#card-density) when you can edit the card: click, or press Enter, to set the value (a cleared dropdown, **— No value —**, leaves the ghost). **Other types** show a ghost only at **Dense** density, not **Comfortable** or **Standard**.
+**Unset pinned fields** can show a dashed "ghost" chip. **Checkbox and dropdown** ghosts show at every [card density](cards-display.md#card-density) when you can edit the card: click, or press Enter, to set the value (a cleared dropdown, **— No value —**, leaves the ghost). **Other types** show a ghost only at **Dense** density, not **Comfortable** or **Standard**.
 
 ### Quick edit from the card face
 

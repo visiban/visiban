@@ -135,7 +135,7 @@ CSV and board templates do not carry plans ([why](../adr/0019-dimension-plans-te
 
 A board with a check shows a **To finish** section in the card's details, after Custom fields. It lists the card's checks; the card says "To finish" so that they are not mistaken for its checklist. Its summary reads "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the count), and the **To finish** key fact at the top of the sheet jumps to it.
 
-Needs attention shows amber with an icon and words. A board admin can turn the section off in [Board settings → Cards](board.md#card-sections).
+Needs attention shows amber with an icon and words. A board admin can turn the section off in [Board settings → Cards](board-card-sections.md#card-sections).
 
 Each block shows the state (open, done, not set or not applicable), a value picker, and the plan: **Owner**, **Target date** and **Next action** (a counter shows from 160 of 200 characters). The picker sits beside the state, so you can change the value without expanding the block; the same value is still in **Custom fields**. You can also select the check's chip on the card face. Blocks are ordered when the card opens: needs attention, open with a target date (soonest first), open without one, then done and not applicable. Needs-attention and open ones start expanded; at 12 or more checks the done and not applicable ones fold behind one button.
 

@@ -194,7 +194,7 @@ On an install that does not run the scheduler nothing updates them after that: t
 **"Overdue" follows the instance time zone.** A due date is a plain date, so "overdue" turns over at midnight in the `INSTANCE_TIMEZONE` setting, which is UTC unless your administrator sets it (see [Instance time zone](../administration/configuration-features.md#instance-time-zone)).
 
 - With the default, a team far from UTC can see a card read as overdue a few hours early or late.
-- The card face uses the same rule and zone (see [Overdue](cards.md#overdue)).
+- The card face uses the same rule and zone (see [Overdue](cards-display.md#overdue)).
 - The count changes as of the next auto run: the scheduled job runs at 02:00 UTC unless your administrator moves it, so a card that turns overdue at local midnight is not counted until then (or until a board admin uses **Recompute now**).
 
 **History.** A calculated change of the board's status is listed in its **History** as **Automatic**, with the reason (for example *Auto: 1 lane off track (Acme)* or *Auto: every lane on track*). A change of a lane's calculated status is listed in that lane's own **History** (see [Lane status](#lane-status)).

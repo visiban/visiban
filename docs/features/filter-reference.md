@@ -54,7 +54,7 @@ Other filters are documented with their features: [Blocked](blocked-cards.md#sho
 - **Bar hidden and nothing matches:** the board says how many filters are on ("3 filters on") and offers **Show filter bar** (opens the bar, focuses the first chip) next to **Show all cards**.
     - Hiding the bar announces "Filter bar hidden. 3 filters still on."
     - The button tooltip then reads "Filters (F shows the filter bar)".
-- With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board.md#board-states).
+- With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board-states.md#board-states).
 - The filter row is a search landmark named **Board filters**. A status line shows "2 lanes hidden" when lane rules hide lanes; screen readers also hear "5 cards hidden", while the visible count ("5 of 61 cards") sits beside **Filters**.
 
 ### When Advanced opens

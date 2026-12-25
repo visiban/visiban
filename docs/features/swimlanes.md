@@ -49,7 +49,7 @@ Each swimlane has the following fields:
 
 **Yes, but:**
 
-- **Color:** pick a preset or a [custom color](board.md#custom-colors).
+- **Color:** pick a preset or a [custom color](board-states.md#custom-colors).
 - **Contact email:** displayed in the header band for admins only (hidden from members and viewers).
 - **Health status:** separate from the board's own status. See [Lane status](health-status.md#lane-status).
 

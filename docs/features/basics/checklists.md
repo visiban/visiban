@@ -18,4 +18,4 @@ You need the Collaborator role or higher. Members and Collaborators can tick, ed
 - **Remove an item:** click the **✕** on its row.
 - **Declutter:** click **Hide completed**.
 
-Steps that need their own column, owner and history belong in separate cards: [Breaking work down: which tool?](../breaking-work-down.md). Reference: [Checklists](../cards.md#checklist).
+Steps that need their own column, owner and history belong in separate cards: [Breaking work down: which tool?](../breaking-work-down.md). Reference: [Checklists](../cards-detail-fields.md#checklist).

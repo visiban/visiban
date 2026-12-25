@@ -223,10 +223,10 @@ Get board summary. Response includes:
     - Limits only the export action and its file formats. It does not restrict ordinary reads (`/cards/`, `/full/`, `/api/v1/cards/`, timeline, MCP), which follow board membership.
 - **`card_density`:**
     - The default is `"comfortable"` for new boards; existing boards on upgrade are migrated to `"dense"` to preserve their pre-1.1 visual.
-    - Drives how much metadata renders on the card face; see the [Card density](../features/cards.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`.
+    - Drives how much metadata renders on the card face; see the [Card density](../features/cards-display.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`.
 - **`show_wip_at_limit`:**
     - The reading shows once the row's card count exactly equals its `wip_limit`. The expanded column header ignores it, and the collapsed column strip shows a calm `=` cue at the limit.
-    - Purely ambient; it does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board.md#at-limit-wip-indicator) feature doc.
+    - Purely ambient; it does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board-column-limits.md#at-limit-wip-indicator) feature doc.
 - **`always_show_column_rules`:**
     - Column rules are entry requirements and stale thresholds. They show whatever each person's own [`show_column_rules`](authentication.md#get-apiv1authme) says.
     - Display only, because rules are in every payload either way. Admin-only when writing, and every change is audited.

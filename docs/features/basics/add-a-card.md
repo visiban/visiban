@@ -22,9 +22,9 @@ On a phone, open the column, then tap **+ Add card** on the swimlane you want.
 - **No + in the column.** The column has **Allow card creation** turned off. A board admin changes it in [Column settings](columns.md#change-a-column).
 - **The board has no swimlanes.** A board admin [adds one](swimlanes.md#add-a-swimlane).
 - **No + anywhere.** Your role on the board is Collaborator or Viewer, or no column has **Allow card creation** on.
-- **A limit message appears.** The column or swimlane is at its [work-in-progress limit](../board.md#wip-limit).
+- **A limit message appears.** The column or swimlane is at its [work-in-progress limit](../board-columns.md#wip-limit).
 
 ## Next
 
-- Click the card to open it and add details: [Card detail panel](../cards.md#card-detail-panel).
-- Drag it to another column or swimlane: [Drag and drop](../cards.md#drag-and-drop).
+- Click the card to open it and add details: [Card detail panel](../cards-detail.md#card-detail-panel).
+- Drag it to another column or swimlane: [Drag and drop](../cards-moving.md#drag-and-drop).

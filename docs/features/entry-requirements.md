@@ -32,7 +32,7 @@ Each column chooses one mode. New requirements start in **Warn**.
   the record names the requirements, never the card's values.
 - **Block**: the move is refused. A board admin can move it anyway with a
   reason, and so can the card's assignee when the board allows
-  [assignee overrides](board.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
+  [assignee overrides](board-column-limits.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
   the board and is saved to the card's history.
 - **Hard**: the move is refused for every role.
 
@@ -163,7 +163,7 @@ you save.
     - Screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column).
     - That verdict replaces the column's policy "Entry: …" message and its confirm, since the move would be refused first.
     - A Warn column shows no verdict; screen readers hear that the move will be flagged.
-    - From the moment you pick the card up, before you hover over it, every cell such a column would refuse is already marked with a light amber fill and a short warning icon and "Will refuse: needs Design link" (or "Will refuse: 2 unmet" when more than one field is missing). A Block rule you could override reads "Will refuse unless overridden: needs Design link" or "2 unmet, can override". See [Drag and drop](cards.md#drag-and-drop).
+    - From the moment you pick the card up, before you hover over it, every cell such a column would refuse is already marked with a light amber fill and a short warning icon and "Will refuse: needs Design link" (or "Will refuse: 2 unmet" when more than one field is missing). A Block rule you could override reads "Will refuse unless overridden: needs Design link" or "2 unmet, can override". See [Drag and drop](cards-moving.md#drag-and-drop).
 
 Unmet is shown in amber, never red: a card that doesn't meet a requirement is not in error. Share links show none of this.
 

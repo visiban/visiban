@@ -43,7 +43,7 @@ Visiban does many things, but other tools do those too. These four are what set 
 
 **How it works:** Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently.
 
-[Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics.md#swimlanes-view) compares lanes by cycle time and blocked time.
+[Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics-views.md#swimlanes-view) compares lanes by cycle time and blocked time.
 
 **Why it matters:** In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
 

@@ -14,7 +14,7 @@ Two presets ship with Visiban:
 
 | Preset | What it sets |
 |---|---|
-| **Classic** | The board's own [card density](cards.md#card-density) and no overlay |
+| **Classic** | The board's own [card density](cards-display.md#card-density) and no overlay |
 | **Default** | Standard density and no overlay. |
 
 **Yes, but:**
@@ -27,7 +27,7 @@ Presets are built in; you cannot create or edit your own yet.
 
 Pick a preset from the **Preset** dropdown (bookmark icon) at the top of the board toolbar's **View** menu. Each option shows a one-line summary, and the board's default preset is labeled **Board default**. The trigger reads **Preset** when no preset is active and the preset's name when one is.
 
-Choosing a preset saves its density as your [personal density override](cards.md#personal-density-override) and its overlay as your [overlay](grid-overlays.md#grid-overlays) choice for that board, and records which preset you chose, all in this browser.
+Choosing a preset saves its density as your [personal density override](cards-display.md#personal-density-override) and its overlay as your [overlay](grid-overlays.md#grid-overlays) choice for that board, and records which preset you chose, all in this browser.
 
 A notice confirms the change, for example **Applied “Default”**, with an **Undo** button that puts back your previous settings. The notice closes by itself after a few seconds (longer when a link applied the preset), and waits while your pointer or keyboard focus is on it. While it is showing, the **Preset** dropdown also offers **Undo**, so you can reach it from the keyboard.
 

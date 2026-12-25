@@ -85,7 +85,7 @@ The **Lane filters** row closes the panel and opens the lane filter rules.
 
 ## Quick filters in the board toolbar
 
-The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are described under [Show chips](cards.md#show-chips): turning on more than one (1.3+), the **Showing X of N** count, **Clear** and the `?show=` address. **Stale** means past the stale threshold of the card's own column. They work with the Filters panel (both apply).
+The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are described under [Show chips](cards-display.md#show-chips): turning on more than one (1.3+), the **Showing X of N** count, **Clear** and the `?show=` address. **Stale** means past the stale threshold of the card's own column. They work with the Filters panel (both apply).
 
 - A collapsed lane, and a column that is collapsed or hidden through **View**, still show their cards as squares or a count, so those cards count in X; cards in a lane hidden through **View** or the lane filter do not.
 - The browser may show the comma in `?show=overdue,stale` as `%2C`, and links with a single value keep working.
