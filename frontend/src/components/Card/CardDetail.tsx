@@ -1156,7 +1156,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     // "Use theirs" is part of the title edit (#3361): Escape there must not close the card either.
     if (!input || (active !== input && !(active instanceof HTMLElement && active.dataset.titleTheirs !== undefined))) return false;
     // flushSync: the blur handler must see the reverted title, or it saves the half-typed one.
-    flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current })));
+    flushSync(() => setLocalCard((c) => ({ ...c, title: newestTitle() })));
     focusEnclosingDialog(input);
   }, 43);
   // A new-comment draft with uploaded images holds Escape's close for its question too (#3268).
@@ -1527,6 +1527,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // The title last sent, until it is saved. `pending` while its request runs; a refused one stays, not pending.
   const titleSentRef = useRef<{ title: string; pending: boolean } | null>(null);
+  /**
+   * The title on its way, or the saved one. What is typed is compared with this (#3509): the saved title put back
+   * while another one is on its way has to be sent too, or the other one stays.
+   */
+  const newestTitle = () => (titleSentRef.current?.pending ? titleSentRef.current.title : titleBaselineRef.current);
   const saveTitle = async (title: string) => {
     if (titleSentRef.current?.pending && titleSentRef.current.title === title) return;
     const sent = { title, pending: true };
@@ -1543,8 +1548,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const titleFlushRef = useRef<() => void>(() => {});
   titleFlushRef.current = () => {
     const title = localCard.title.trim();
-    if (!canEditContent || titleChangedElsewhere || localCard.title === titleBaselineRef.current) return;
-    if (!title || title === titleBaselineRef.current) return;
+    if (!canEditContent || titleChangedElsewhere || localCard.title === newestTitle()) return;
+    if (!title || title === newestTitle()) return;
     if (titleSentRef.current?.title === title) return;
     void saveTitle(title);
   };
@@ -1569,8 +1574,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     const trimmed = localCard.title.trim();
     if (!trimmed) {
       // Restore if user cleared the title entirely
-      setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }));
-    } else if (trimmed !== titleBaselineRef.current) {
+      setLocalCard((c) => ({ ...c, title: newestTitle() }));
+    } else if (trimmed !== newestTitle()) {
       await saveTitle(trimmed);
     }
   };

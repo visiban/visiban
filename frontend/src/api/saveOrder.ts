@@ -11,7 +11,7 @@ interface PendingSave {
   over: boolean;
   /** It is over, any repeat of it included. */
   settled: Promise<void>;
-  /** It is over, was reported saved, or went out `MAX_WAIT_MS` ago: nothing waits for it any longer. */
+  /** It is over, landed behind one that hangs, or went out `MAX_WAIT_MS` ago: nothing waits for it any longer. */
   released: Promise<void>;
 }
 
@@ -62,7 +62,7 @@ type Run = (outlive: boolean) => Promise<Card>;
  * the higher version landed last and put its older value back. This one is then sent again, unless someone has
  * changed the same parts since (`held` reads them from a card): it fails instead. Changes to the rest of the card do
  * not count, since a card saves all its open fields as the page hides. A page that is really gone cannot check.
- * Behind one that still hangs, a save is reported saved on its own reply and that check follows when the other ends.
+ * It is reported saved only then: behind one that hangs, the older value can still land until that one is over.
  *
  * With nothing to wait for, `run` is called right away and its promise returned as it is. A save that waited, or
  * follows a failed one, always has to outlive the page: on a navigation Safari fails the requests on their way before
@@ -77,18 +77,17 @@ export function saveInOrder(parts: readonly string[], run: Run, reread: () => Pr
   };
   const send: Run = (outlive) => { timer ??= setTimeout(release, MAX_WAIT_MS); return run(outlive); };
   const sent = ahead.length === 0 ? send(pageLeaving() || parts.some((part) => failed.has(part))) : sendAfter(ahead, send);
-  const checked = ahead.length === 0 ? sent : sent.then((saved) => checkOrder(ahead, saved, () => send(true), reread, held));
-  save.settled = checked
+  const result = ahead.length === 0 ? sent : sent.then((saved) => {
+    // Landed, with only the check of a hanging one left: the next save need not wait for that.
+    if (!ahead.every((earlier) => earlier.over)) release();
+    return checkOrder(ahead, saved, () => send(true), reread, held);
+  });
+  save.settled = result
     .then((card) => { for (const part of parts) failed.delete(part); save.left = card; }, () => { for (const part of parts) failed.add(part); })
     .catch(() => {})
     .finally(() => { pending.delete(save); save.over = true; clearTimeout(timer); release(); });
   pending.add(save);
-  return ahead.length === 0 ? sent : sent.then(async (saved) => {
-    await Promise.all(ahead.map((earlier) => earlier.released));
-    if (ahead.every((earlier) => earlier.over)) return checked;
-    release();
-    return saved;
-  });
+  return result;
 }
 
 /** Sends once nothing waits for the saves `ahead` any longer, or the page is on its way out. */

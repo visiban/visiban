@@ -5215,6 +5215,37 @@ describe('CardDetail — the reply to an earlier save keeps a newer unsaved choi
     expect(saves.map((s) => s.patch.label_ids)).toEqual([[101], [101, 99], [101, 99, 102]])
   })
 
+  describe('title', () => {
+    const title = () => screen.getByLabelText('Card title') as HTMLInputElement
+    const type = (value: string) => fireEvent.change(title(), { target: { value } })
+    const sent = () => saves.map((s) => s.patch.title)
+    const old = () => makeCard().title
+    beforeEach(() => { render(<Host />); type('New'); fireEvent.blur(title()) })
+
+    it.each([
+      ['leaving the field', () => { fireEvent.blur(title()) }],
+      ['the page hiding', () => { act(() => { window.dispatchEvent(new Event('pagehide')) }) }],
+    ])('put back while its save is on its way is sent on %s, and stays', async (_, leave) => {
+      type(old())
+      leave()
+      expect(sent()).toEqual(['New', old()])
+      await saves[0].land()
+      expect(title()).toHaveValue(old())
+      await saves[1].land()
+      expect(title()).toHaveValue(old())
+    })
+
+    it.each([
+      ['Escape', () => { type('Newer'); title().focus(); fireEvent.keyDown(title(), { key: 'Escape' }) }],
+      ['clearing it', () => { type(''); fireEvent.blur(title()) }],
+    ])('goes back to the one on its way on %s, and sends nothing', (_, revert) => {
+      revert()
+      expect(title()).toHaveValue('New')
+      fireEvent.blur(title())
+      expect(sent()).toEqual(['New'])
+    })
+  })
+
   it('weight: a step made while the last one is being saved is not lost', async () => {
     vi.useFakeTimers()
     try {

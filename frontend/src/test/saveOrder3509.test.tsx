@@ -229,30 +229,54 @@ describe("saves of one card field (#3509)", () => {
       expect(values()).toEqual(["A", "B"]);
     });
 
-    it("is reported saved on its own reply, and sent again if the first one lands after all", async () => {
+    it("is reported saved only once the first one is over, and with the card its repeat left", async () => {
       void next("A");
       const saved = vi.fn();
       void next("B").then(saved);
       await wait(10_000);
       await land(1);
-      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ next_action: "B" }));
+      await wait(60_000);
+      expect(saved).not.toHaveBeenCalled();
       await land(0);
       expect(values()).toEqual(["A", "B", "B"]);
       await land(2);
-      expect(server.card.next_action).toBe("B");
+      expect(saved).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ next_action: "B", version }));
     });
 
-    it("is reported saved ten seconds after the first one went out, when the page was hidden meanwhile", async () => {
+    it("holds the next one back once it landed, until the first one has been out for ten seconds", async () => {
+      void next("A");
+      void next("B");
+      await wait(3_999);
+      hide();
+      await wait(1);
+      await land(1);
+      act(() => { setVisibility("visible"); });
+      void next("C");
+      await wait(5_999);
+      expect(values()).toEqual(["A", "B"]);
+      await wait(1);
+      expect(values()).toEqual(["A", "B", "C"]);
+    });
+
+    it("is reported saved when the first one fails", async () => {
       void next("A");
       const saved = vi.fn();
       void next("B").then(saved);
-      await wait(4_000);
-      hide();
+      await wait(10_000);
       await land(1);
-      await wait(5_999);
-      expect(saved).not.toHaveBeenCalled();
-      await wait(1);
+      await refuse(0);
       expect(saved).toHaveBeenCalledOnce();
+      expect(requests).toHaveLength(2);
+    });
+
+    it("says so when its repeat fails, rather than leave the older value unnoticed", async () => {
+      void next("A");
+      const last = next("B").catch((err: Error) => err.message);
+      await wait(10_000);
+      await land(1);
+      await land(0);
+      await refuse(2);
+      expect(await last).toBe("offline");
     });
 
     it("does not hold up a third one again, which wins when the first one lands last", async () => {
@@ -396,6 +420,33 @@ describe("the card sheet (#3509)", () => {
     expect(stored()).toBe(second);
     expect(field()).toHaveValue(second);
     expect(screen.queryByText(/changed this|^Updated/)).toBeNull();
+  });
+
+  describe("behind a first save that hangs and lands last", () => {
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      render(<Sheet />);
+      commit(planText(), "First");
+      commit(planText(), "Second");
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      await land(1);
+      await land(0);
+      expect(server.plan.next_action).toBe("First");
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("shows the second one again once it is back", async () => {
+      await land(2);
+      expect(server.plan.next_action).toBe("Second");
+      expect(planText()).toHaveValue("Second");
+      expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
+    });
+
+    it("offers Retry if it cannot be put back", async () => {
+      await refuse(2);
+      expect(planText()).toHaveValue("Second");
+      expect(screen.getByRole("button", { name: /Retry/ })).toBeVisible();
+    });
   });
 
   it("keeps the second of two quick saves of the card's own Next action", async () => {
