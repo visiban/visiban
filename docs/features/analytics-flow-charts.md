@@ -4,6 +4,8 @@ Headline numbers and charts that show how fast work moves.
 
 Part of [Analytics](analytics.md).
 
+Read the two warnings on [Analytics](analytics.md) first: finished counts and flow charts are wrong unless done columns are marked, and deleting a done column changes past analytics.
+
 ## Headline tiles
 
 | Tile | Number | Sentence |

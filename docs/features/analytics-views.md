@@ -4,6 +4,8 @@ Compare swimlanes, filter what you see and share the view as a link.
 
 Part of [Analytics](analytics.md).
 
+Read the two warnings on [Analytics](analytics.md) first: finished counts and flow charts are wrong unless done columns are marked, and deleting a done column changes past analytics.
+
 Medians here are the nearest-rank 50th percentile: see [how medians are counted](analytics-flow-charts.md#headline-tiles).
 
 ## Swimlanes view

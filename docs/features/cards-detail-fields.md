@@ -38,10 +38,6 @@ Section headings show item counts, for example **Attachments 2** and **Relations
 
 If the comments, the checklist, **Links and files** or the relations fail to load, that section says so for everyone who can open the card, with **Retry**, and never looks empty. The Checklist heading is unchanged.
 
-While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card.
-
-Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
-
 The panel contains all editable fields in two tabs (three on a card that can have children, which adds **Children** after **Card**):
 
 - **Card** — the parent link, blocker, Next action, assignee and due date, then the sections: **About** (description, priority, labels, custom fields, checks, weight and any extension sections), **Progress** (the column's definition of done, the checklist and **Time per column**), **Links and files**, and **Connected** (relations). The title, key facts, tabs and footer stay in place while details scroll. While checklist, attachments and comments load, those sections show placeholders and **Archive card** waits.

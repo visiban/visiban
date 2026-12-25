@@ -16,6 +16,10 @@ Click a card to open its **detail panel** (from the summary, click **Open card**
 - **641 to 1279 px:** the panel opens at the right edge, over a lightly dimmed board.
 - **640 px and narrower:** the panel fills the screen, with a **‹ Board** button to go back.
 
+While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card.
+
+Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
+
 **Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, **Dock to edge** (left of **×**) keeps the panel at the right edge at any width; the button then reads **Open next to card**. The choice is remembered in this browser, for every card, and applies to the [summary](cards.md#card-peek-sheet) too.
 
 **Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls (on a phone's **Card** tab it scrolls with the card). In order, it shows:

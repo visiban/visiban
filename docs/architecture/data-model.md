@@ -455,7 +455,7 @@ A deleted card's activities appear on no per-card surface (the timeline and MCP 
 A movement leaves in two ways:
 
 - Deleting the whole board, the explicit destructive act, removes every movement on it through `board`.
-- The superuser-run `purge_card_history` management command (#1797) deletes matching rows (by default only deleted cards') with a queryset delete and writes a `card_history.purged` `AdminActionLog` entry in the same transaction. Since 1.3 (#1816) the same run and transaction also redact the matching cards' `BoardEvent` rows (see below).
+- The superuser-run `purge_card_history` management command (#1797) deletes matching rows (by default only deleted cards') with a queryset delete and writes a `card_history.purged` `AdminActionLog` entry in the same transaction. Since 1.3 (#1816) the same run and transaction also redact the matching cards' [`BoardEvent`](data-model-stages-audit.md#boardevent) rows.
 
 See [Card History Retention](../administration/card-history-retention.md).
 
