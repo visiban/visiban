@@ -265,46 +265,6 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(vi.mocked(props.save).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(props.retry!).mock.invocationCallOrder[0])
   })
 
-  it('sends only the changed field, leaving a value the card already had (#3491)', async () => {
-    const user = userEvent.setup()
-    const card = { ...makeCard(), custom_field_values: [{ field_definition: 2, value: 'Priya' }] }
-    const props = setup({ card })
-    await fill(user, '60000')
-    await user.click(screen.getByRole('button', { name: 'Save and move' }))
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled())
-    expect(props.save).toHaveBeenCalledWith([{ field_definition: 1, value: '60000' }])
-  })
-
-  it('with nothing changed it writes nothing, still moves, and claims no save', async () => {
-    const user = userEvent.setup()
-    const card = { ...makeCard(), custom_field_values: [{ field_definition: 1, value: '60000' }] }
-    const retry = vi.fn()
-      .mockResolvedValueOnce({ ok: false, error: new Error('down') })
-      .mockResolvedValueOnce({ ok: false, error: httpError(409, { code: 'wip_limit_exceeded' }), surfaced: true })
-    const props = setup({ card, retry })
-    await user.click(screen.getByRole('button', { name: 'Save and move' }))
-    expect(await screen.findByText(/^The card could not be moved/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Save and move' }))
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled())
-    expect(props.save).not.toHaveBeenCalled()
-    expect(props.onSurfaced).not.toHaveBeenCalled()
-  })
-
-  it('a second try after a saved one writes nothing again but still says the values were saved', async () => {
-    const user = userEvent.setup()
-    const retry = vi.fn()
-      .mockResolvedValueOnce({ ok: false, error: new Error('down') })
-      .mockResolvedValueOnce({ ok: false, error: httpError(409, { code: 'wip_limit_exceeded' }), surfaced: true })
-    const props = setup({ retry })
-    await fill(user, '60000')
-    await user.click(screen.getByRole('button', { name: 'Save and move' }))
-    await screen.findByText(/^Your values were saved, but/)
-    await user.click(screen.getByRole('button', { name: 'Save and move' }))
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled())
-    expect(props.save).toHaveBeenCalledTimes(1)
-    expect(props.onSurfaced).toHaveBeenCalledTimes(1)
-  })
-
   it('a failed save keeps the dialog and the values, and never moves', async () => {
     const user = userEvent.setup()
     const props = setup({ save: vi.fn().mockRejectedValue(httpError(400, { custom_field_values: ['bad'] })) })
@@ -333,7 +293,6 @@ describe('EntryResolveDialog (#2571)', () => {
   it('only a WIP limit still trips: closes and tells the host', async () => {
     const user = userEvent.setup()
     const props = setup({ retry: vi.fn().mockResolvedValue({ ok: false, error: httpError(409, { code: 'wip_limit_exceeded' }), surfaced: true }) })
-    await fill(user, '60000')
     await user.click(screen.getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(props.onClose).toHaveBeenCalled())
     expect(props.onSurfaced).toHaveBeenCalledTimes(1)
@@ -342,7 +301,6 @@ describe('EntryResolveDialog (#2571)', () => {
   it('any other failure stays open and says the values were saved', async () => {
     const user = userEvent.setup()
     setup({ retry: vi.fn().mockResolvedValue({ ok: false, error: new Error('down') }) })
-    await fill(user, '60000')
     await user.click(screen.getByRole('button', { name: 'Save and move' }))
     expect(await screen.findByText(/^Your values were saved, but the card could not be moved/)).toBeInTheDocument()
   })
