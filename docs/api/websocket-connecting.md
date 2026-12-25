@@ -76,7 +76,7 @@ So those reach a client as a refused upgrade: browsers report a failed connectio
 
 Before 1.3 every handshake refusal, `4001` and `4003` included, reached a client as HTTP `403`.
 
-What a client actually sees:
+What a client sees:
 
 | When | What the client receives |
 |---|---|
@@ -95,7 +95,7 @@ What a client actually sees:
 
 The Visiban web app handles a `4001` or `4003` the same way at the handshake and on an open connection: it stops retrying and the indicator shows **Offline**. A `4001` signs you out; a `4003` checks your session first and signs you out only if it has ended.
 
-**How it works:** It treats a `4503` or `1011` close, and a failed upgrade (a `1011` refusal, an HTTP `500`), like any unexpected close: it keeps reconnecting every 3 seconds, the indicator shows **Reconnecting…** (**Offline** in amber on a board), and you stay signed in. The retries also stop when the server closes the connection with `1000` twice in a row with no message delivered in between (see [Connection status](../features/realtime.md#connection-status)).
+**How it works:** It treats a `4503` or `1011` close, and a failed upgrade (a `1011` refusal, an HTTP `500`), like any unexpected close. It keeps reconnecting every 3 seconds, the indicator shows **Reconnecting…** (**Offline** in amber on a board), and you stay signed in. The retries also stop when the server closes the connection with `1000` twice in a row with no message delivered in between (see [Connection status](../features/realtime.md#connection-status)).
 
 #### Handshake during an outage (since 1.3)
 
@@ -202,7 +202,7 @@ All server-to-client messages use the same envelope:
 
 **Watch out:** Use it to order and de-duplicate frames, not as a resume point. Frames from two concurrent writes can arrive in either `event_id` order, so an event with a lower id than your last frame can still be committing when the socket drops, and `after=<last frame event_id>` could skip it.
 
-After a reconnect, resync with `GET /api/v1/boards/<id>/events/?after=<feed cursor>`, where the cursor is the last row `id` your last feed read returned, equal to `next_cursor` when a page has one (after an empty page, keep the `after` you sent; the feed never hands out a cursor past an event still committing), and skip ids you have already applied.
+After a reconnect, resync with `GET /api/v1/boards/<id>/events/?after=<feed cursor>`, where the cursor is the last row `id` your last feed read returned, equal to `next_cursor` when a page has one (after an empty page, keep the `after` you sent; the feed never hands out a cursor past an event still committing). Skip ids you have already applied.
 
 A client's first cursor comes from paging the feed to the end and discarding the rows before it fetches `/full/`; see [How the two surfaces fit together](events.md#how-the-two-surfaces-fit-together). Frames carry no horizon-safe cursor by design (#2159). See [Event coverage](events.md#event-coverage).
 

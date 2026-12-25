@@ -39,7 +39,7 @@ Returns the authenticated user's profile.
 
 !!! note
     `GET /api/v1/auth/user/` (dj-rest-auth's built-in endpoint, and the one the bundled SPA
-    actually bootstraps from) returns the identical shape — both are served by
+    bootstraps from) returns the identical shape — both are served by
     `CurrentUserSerializer`. This section documents the fields once, under `/auth/me/`.
 
 **Permission:** Requires authentication.
@@ -165,7 +165,7 @@ Update the authenticated user's profile. All fields are optional.
 - **`email`:**
     - A **new** address must not match another active account's email or any account's username, ignoring case (1.2+).
     - A request that changes `email` counts against the same per-user budget as a username change.
-    - On instances with `EMAIL_VERIFICATION=mandatory`, a new address doesn't take effect on this request (see below) and is checked against other accounts only when the link is confirmed (a collision then answers `409`, see below), and clearing an existing address is refused.
+    - On instances with `EMAIL_VERIFICATION=mandatory`, a new address doesn't take effect on this request (see below) and is checked against other accounts only when the link is confirmed (a collision then answers `409`, see below). Clearing an existing address is refused on these instances.
     - **Changed in 1.2:** changing `email` (including clearing it, or a case-only change) is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that changes it is refused with `403 Forbidden` and nothing in the request is applied, whatever the `EMAIL_VERIFICATION` setting.
     - Omitting `email`, or sending the current value unchanged, is not a change, so token clients can still update the other fields. On an account with a password, a change also needs `current_password` (below).
     - **Changed in 1.2:** on an account without a usable password (`has_usable_password: false`), a change instead needs the session to have signed in to the account through one of its connected sign-in providers within the last 5 minutes (allauth's `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds), the same rule as setting a first password.
@@ -190,7 +190,7 @@ The value must be a board the requesting user is a member of; supplying a foreig
 
 > **Changed in 1.2** (#1273) — `username` is now checked case-insensitively and rate-limited, and under `EMAIL_VERIFICATION=mandatory` a changed `email` needs confirmation before it takes effect. Both fields remain writable. Earlier releases stored either value directly.
 
-**Notice to the previous address** (**added in 1.2**) — once an account's email actually changes to a different address, the previous address gets a short notice that the email changed.
+**Notice to the previous address** (**added in 1.2**) — once an account's email changes to a different address, the previous address gets a short notice that the email changed.
 
 - "Actually changes" covers a direct change, a confirmed change under `EMAIL_VERIFICATION=mandatory`, or a change on the `/accounts/email/` page or in the Django admin.
 - The notice omits the new address.
@@ -220,7 +220,7 @@ The notices contain fixed text only, and a failed send does not fail the request
     - A session on an account with a password must also send `current_password` or gets `400`, and a session on an account without a password needs a recent provider sign-in or gets `403` with `"code": "recent_login_required"` (see `email` above).
     - A `PATCH` that omits `email` leaves a pending change alone.
     - A round-trip update, where a client GETs the profile, modifies it, and PATCHes or PUTs the full object back (including `PUT /api/v1/auth/user/`), sends the current `email` and therefore **also withdraws** a pending change. Clients should send `email` only when the user edited it.
-- Choosing an address that is already a verified address of your own account applies it immediately — unless that address collides with another account's username or active email (1.2+, #1221, #1312), in which case the request answers `400` instead (see the error table below), the same collision rule the initial request-time check above applies.
+- Choosing an address that is already a verified address of your own account applies it immediately. The exception is an address that collides with another account's username or active email (1.2+, #1221, #1312): the request answers `400` instead (see the error table below), the same collision rule the initial request-time check above applies.
 - An address already verified by another account, or (1.2+, #1221) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](auth-registration.md#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
 - `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation. [Setting a password](auth-login.md#api-token-on-password-change) does remove the never-confirmed ones (since 1.3).
 

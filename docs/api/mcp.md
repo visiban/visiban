@@ -83,7 +83,7 @@ MCP_SERVER_ENABLED=true
 **Watch out:** A request whose `Host` is not allowed gets `421 Misdirected Request`. If you reach the server on a hostname the backend does not know, add it to `ALLOWED_HOSTS`.
 
 !!! warning "If `ALLOWED_HOSTS` is `*`"
-    A wildcard cannot serve as a rebinding allowlist: the two settings guard different threats, and inheriting the wildcard would silently switch this protection off. Set `MCP_ALLOWED_HOSTS` to the hostnames clients actually reach `/mcp` on:
+    A wildcard cannot serve as a rebinding allowlist: the two settings guard different threats, and inheriting the wildcard would silently switch this protection off. Set `MCP_ALLOWED_HOSTS` to the hostnames clients reach `/mcp` on:
 
     ```bash
     MCP_ALLOWED_HOSTS=visiban.example.com,visiban.internal
