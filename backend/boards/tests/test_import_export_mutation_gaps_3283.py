@@ -5,6 +5,7 @@ No database: helpers are called directly, with unsaved model instances.
 
 import hashlib
 import io
+from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -451,3 +452,7 @@ class ExportShapeTests(SimpleTestCase):
         entry = ie._attachment_export_entry(att, True, {})
         self.assertEqual(entry["content_sha256"], hashlib.sha256(b"ab").hexdigest())
         self.assertEqual(fh.read.call_args_list, [mock.call(65536)] * 2)
+
+    def test_members_that_were_not_asked_for_are_none_skipped(self):
+        plan = SimpleNamespace(options={}, data={})
+        self.assertEqual(ie._json_import_members(plan), ([], 0))

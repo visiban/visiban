@@ -21,6 +21,7 @@ from boards.models import (
     Column,
     Swimlane,
 )
+from boards.services import board_archive
 from boards.tests.test_import_archive import (
     IMPORT_URL,
     PNG,
@@ -59,6 +60,22 @@ class JsonImportTests(_Base):
         self.assertEqual(summary["skipped"]["board_settings"], 2)
         self.assertEqual(summary["files"]["references_skipped"], 2)
         self.assertEqual({c.next_action for c in Card.objects.all()}, {""})
+        self.assertFalse(Column.objects.get().never_stale)
+
+    def test_the_members_cap_holds_when_members_are_asked_for(self):
+        data = {**_board_json(), "members": [{}] * 1001}
+        upload = SimpleUploadedFile(
+            "b.json", json.dumps(data).encode(), content_type="application/json"
+        )
+        resp = self.client.post(
+            IMPORT_URL,
+            {"file": upload, "options": json.dumps({"import_members": True})},
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(
+            resp.json()["detail"], "'members' has 1001 entries; the limit is 1000"
+        )
 
     def test_an_attachment_without_a_description_stores_an_empty_one(self):
         card = _png_card()
@@ -79,6 +96,17 @@ class ArchiveEntryTests(_Base):
         with mock.patch.object(ie.BoardImportExportMixin, "_import_json", fake):
             self.post_zip(_zip())
         self.assertEqual(names, ["board.json"])
+
+    def test_only_a_busy_refusal_says_when_to_retry(self):
+        rows = [(429, "60"), (400, None)]
+        for status_code, retry_after in rows:
+            refusal = board_archive.ArchiveRefusal("import_busy", "no", status_code)
+            with mock.patch.object(
+                board_archive.ImportArchive, "validate", side_effect=refusal
+            ):
+                resp = self.post_zip(_zip())
+            self.assertEqual(resp.status_code, status_code, resp.content)
+            self.assertEqual(resp.headers.get("Retry-After"), retry_after)
 
     def test_bad_options_are_named_in_detail(self):
         upload = SimpleUploadedFile("b.zip", _zip(), content_type="application/zip")
