@@ -241,6 +241,47 @@ describe("a value put back while another is being saved (#3523)", () => {
     expect(requests).toHaveLength(2);
   });
 
+  it("sends the saved date again when it is picked straight back", async () => {
+    render(<Row />);
+    pickDate("2026-12-10");
+    pickDate("2026-12-01");
+    await land(0);
+    expect(bodies()).toEqual([{ due_date: "2026-12-10" }, { due_date: "2026-12-01" }]);
+    await land(1);
+    expect(server.due_date).toBe("2026-12-01");
+  });
+
+  /** Both picks go out as the page hides, and the newer one is refused while the older is still on its way. */
+  const refuseNewest = async () => {
+    await hide();
+    setVisibility("visible");
+    await refuse(1);
+  };
+
+  it("assignee: after the newest pick is refused, the older one on its way is compared with", async () => {
+    render(<Row />);
+    pick("Ben");
+    pick("Ana");
+    await refuseNewest();
+    pick("Unassigned");
+    await land(0);
+    expect(bodies()).toEqual([{ assignee_id: 1 }, { assignee_id: 2 }, { assignee_id: null }]);
+    await land(2);
+    expect(server.assignee).toBeNull();
+  });
+
+  it("date: after the newest pick is refused, the older one on its way is compared with", async () => {
+    render(<Row />);
+    pickDate("2026-12-10");
+    pickDate("2026-12-11");
+    await refuseNewest();
+    pickDate("2026-12-01");
+    await land(0);
+    expect(bodies()).toEqual([{ due_date: "2026-12-10" }, { due_date: "2026-12-11" }, { due_date: "2026-12-01" }]);
+    await land(2);
+    expect(server.due_date).toBe("2026-12-01");
+  });
+
   it("saves a date as a request that outlives the page as it closes", async () => {
     render(<Row />);
     const input = openDate();

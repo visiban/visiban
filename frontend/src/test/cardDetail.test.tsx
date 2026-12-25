@@ -2204,6 +2204,27 @@ describe('CardDetail', () => {
       expect(screen.queryByText(/Failed to assign/)).toBeNull()
     })
 
+    it.each([
+      ['says nothing when the newer one is saved', true],
+      ['shows the error when the newer one is refused too', false],
+    ])('after a pick is refused with a newer one waiting, %s (#3523)', async (_, saved) => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([mine])
+      const answers: { land: () => void; refuse: () => void }[] = []
+      mockUpdateChecklistItem.mockImplementation(() => new Promise((resolve, reject) => {
+        answers.push({ land: () => resolve({ ...mine, assignee: fakeUser }), refuse: () => reject(new Error('500')) })
+      }))
+      render(<CardDetail {...memberProps()} currentUser={fakeUser} />)
+      await assignMine()
+      // Back to Unassigned while the first pick is on its way.
+      fireEvent.click(screen.getByRole('button', { name: 'Assign Mine' }))
+      fireEvent.click(within(screen.getByRole('list', { name: 'Assignee for Mine' })).getAllByRole('button')[0])
+      expect(answers).toHaveLength(2)
+      await act(async () => { answers[0].refuse() })
+      expect(screen.queryByText(/Failed to assign/)).toBeNull()
+      await act(async () => { if (saved) answers[1].land(); else answers[1].refuse() })
+      expect(screen.queryAllByText('Failed to assign checklist item. Please try again.')).toHaveLength(saved ? 0 : 1)
+    })
+
     it('keeps the delete error when the delete itself fails while a save is waiting (#3523)', async () => {
       ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([mine])
       let land = () => {}

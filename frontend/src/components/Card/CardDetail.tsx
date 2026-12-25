@@ -1873,6 +1873,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
   };
 
+  // #3523: counts the saves of each item field, so only the newest one reports a failure.
+  const checklistSaveCounts = useRef(new Map<string, number>());
+
   // #445: assign or date one item. The server limits the assignee to the
   // board's assignable members and keeps the creator-only edit gate.
   const handleChecklistItemFields = async (
@@ -1880,6 +1883,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     patch: { assignee_id?: number | null; due_date?: string | null },
   ) => {
     setChecklistError(null);
+    const field = `${item.id}:${"assignee_id" in patch ? "assignee_id" : "due_date"}`;
+    const mine = (checklistSaveCounts.current.get(field) ?? 0) + 1;
+    checklistSaveCounts.current.set(field, mine);
     try {
       const updated = await updateChecklistItem(board.id, card.id, item.id, patch);
       // Built on the newest list, as toggle and delete are (#3367), and only the keys this request
@@ -1893,6 +1899,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     } catch (err) {
       // Deleted, or being deleted, while this save waited its turn: nothing to report about it.
       if (checklistDeleteInFlight.current.has(item.id) || !checklistRef.current.some((i) => i.id === item.id)) return false;
+      // A newer pick of this field replaced the refused one: its own result is the one to report.
+      if (checklistSaveCounts.current.get(field) !== mine) return false;
       const what = "assignee_id" in patch ? "Failed to assign checklist item." : "Failed to set checklist item due date.";
       setChecklistError(`${what} ${err instanceof ChangedElsewhereError ? fieldSaveFailureReason(err) : "Please try again."}`);
       return false;

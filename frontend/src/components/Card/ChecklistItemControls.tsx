@@ -51,6 +51,20 @@ const CONTROL_BASE =
 const NEUTRAL_TONE = "text-fg-tertiary group-hover:text-fg-secondary hover:text-fg hover:bg-surface-hover";
 const DANGER_TONE = "text-danger hover:bg-surface-hover";
 
+/** Values sent and not over yet, oldest first (#3523). A pick is compared with the newest, or else with the saved value. */
+function useSending<T>() {
+  const list = useRef<{ value: T }[]>([]);
+  return {
+    newest: (saved: T) => (list.current.length ? list.current[list.current.length - 1].value : saved),
+    /** Returns what takes this send off the list once it is saved or refused. */
+    add: (value: T) => {
+      const mine = { value };
+      list.current.push(mine);
+      return () => { list.current.splice(list.current.indexOf(mine), 1); };
+    },
+  };
+}
+
 export default function ChecklistItemControls({ item, members, canEdit, today, onSave }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -114,17 +128,14 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     });
     dateButtonRef.current?.focus();
   }, 34.6);
-  // #3523: the pick still on its way. A new one is compared with it, so putting the saved person back is sent.
-  const sendingAssigneeRef = useRef<{ id: number | null } | null>(null);
+  // #3523: so that putting the saved person back while another pick is on its way is sent.
+  const sendingAssignee = useSending<number | null>();
   const choose = (id: number | null) => {
     closePicker();
-    if (id === (sendingAssigneeRef.current ? sendingAssigneeRef.current.id : assignee?.id ?? null)) return;
-    const mine = { id };
-    sendingAssigneeRef.current = mine;
-    // Saves go out in turn, so once the newest is over, saved or refused, the saved value is the one to compare with.
-    void Promise.resolve(onSave({ assignee_id: id })).finally(() => {
-      if (sendingAssigneeRef.current === mine) sendingAssigneeRef.current = null;
-    });
+    if (id === sendingAssignee.newest(assignee?.id ?? null)) return;
+    const over = sendingAssignee.add(id);
+    // A refused pick can end before an older one, which is then the one still on its way.
+    void Promise.resolve(onSave({ assignee_id: id })).finally(over);
   };
 
   // #3466: the date being edited, and the saved date when the edit began. A value changed elsewhere under
@@ -143,15 +154,14 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     sentDatesRef.current.splice(0, at + 1);
     setDateBase(saved);
   }, [saved]);
-  // #3523: the date still on its way, as for the assignee above.
-  const sendingDateRef = useRef<{ date: string } | null>(null);
-  const newestDate = () => (sendingDateRef.current ? sendingDateRef.current.date : saved);
+  // #3523: the dates still on their way, as for the assignee above.
+  const sendingDate = useSending<string>();
+  const newestDate = () => sendingDate.newest(saved);
   const saveDate = (value: string) => {
     sentDatesRef.current.push(value);
-    const mine = { date: value };
-    sendingDateRef.current = mine;
+    const over = sendingDate.add(value);
     void Promise.resolve(onSave({ due_date: value || null })).then((ok) => {
-      if (sendingDateRef.current === mine) sendingDateRef.current = null;
+      over();
       // Refused, or already the saved date (put back, and `saved` never moved): it will not be seen coming back,
       // so someone else setting the same date is still announced.
       const at = sentDatesRef.current.indexOf(value);
@@ -291,7 +301,8 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
             type="date"
             autoFocus
             aria-label={dueLabel}
-            value={dateDraft ?? saved}
+            // The date on its way, or picking the saved one back would be no change to the input.
+            value={dateDraft ?? newestDate()}
             className="shrink-0 text-xs bg-surface border border-line rounded px-1 h-6 max-sm:h-11 text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             onChange={(e) => {
               if (dateDraft === null) setDateBase(saved);
