@@ -5,9 +5,11 @@ import type { Card, CustomFieldDefinition } from '../types'
 import type { CardTrackState } from '../utils/stages'
 
 // #2278: the memo comparator must not swallow track or sub-column changes.
-vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+// A spy: only the memoized card shell calls it, so its call count is the render count.
+const { useDraggable } = vi.hoisted(() => ({
+  useDraggable: vi.fn(() => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false })),
 }))
+vi.mock('@dnd-kit/core', () => ({ useDraggable }))
 
 function makeCard(overrides: Partial<Card> = {}): Card {
   return {
@@ -37,6 +39,15 @@ describe('CardItem memo and stage props (#2278)', () => {
     const { rerender } = render(<CardItem card={card} trackStates={open} />)
     rerender(<CardItem card={card} trackStates={[{ ...open[0], notSet: true }]} />)
     expect(screen.getByText('Technical: not set')).toBeInTheDocument()
+  })
+
+  it('does not repaint when notSet goes from absent to false (#2974)', () => {
+    const card = makeCard()
+    const { rerender } = render(<CardItem card={card} trackStates={open} />)
+    useDraggable.mockClear()
+    rerender(<CardItem card={card} trackStates={[{ ...open[0], notSet: false }]} />)
+    rerender(<CardItem card={card} trackStates={[{ ...open[0] }]} />)
+    expect(useDraggable).not.toHaveBeenCalled()
   })
 
   it('keeps check states and the group line in the card name (#2542)', () => {

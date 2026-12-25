@@ -913,6 +913,20 @@ The `provision_fuzz_token` steps are weaker still and are not evidence about the
 against 0.81 to 1.27 s per job in the 27 earlier runs (single steps 0.78 to 1.41 s). The retry is
 inside that envelope (2026-11-19 was 1.27 s on `nuc-2`, green).
 
+**Seen again with a cause in this pipeline: 2026-12-21 and 2026-12-24.** Both scheduled runs
+(pipelines 3226555719 and 3242314303, jobs 19169379243 and 19281306027) failed on
+`Runner-03-NUC`. The 12-22, 12-23 and 12-25 runs passed on `gitlab-runner-nuc-2-visiban`.
+
+- On all five nights the job ran beside 4 to 6 `backend-test-pg-matrix-nightly` legs on its own
+  host, because it had `needs: []`.
+- On 12-24 the host's 1-minute load was 14 to 29, with CPU up to 99%, and 17 scenarios breached on
+  both passes. On 12-21 only `card_search` failed (102.6 ms against 100 ms on re-measure).
+
+**Change:** the job now has an optional `needs` on the matrix job, so it starts after the legs
+finish ([The schedule](../development/nightly-load-test.md#the-schedule)). No budget changed. The
+first scheduled run after the change is the test of it. If that run is slow too, look past the
+matrix.
+
 **Triage, next time:**
 
 1. Compare the `resolve_login_user at 20000 users: p50=... p95=...` line at the end of the job log

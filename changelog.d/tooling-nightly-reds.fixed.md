@@ -1,0 +1,1 @@
+- The nightly load test now starts after the nightly PostgreSQL matrix, not beside it, the release-tag fetch in three CI jobs retries, and a card comparison that failed the SonarCloud quality gate is rewritten with no change in behavior.
