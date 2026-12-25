@@ -58,7 +58,7 @@ Changing the commitment point re-measures the board's past, the same way marking
 - **Losing the column:** deleting the commitment column, marking it done, or moving it to another board in the Django admin re-measures history the same way, and writes a change record from the old column to none on the board it leaves. That happens once: deleting or moving a column that was already marked done writes nothing more.
 - **Un-marking done:** the commitment point counts again without writing a new record, so the history shows the loss but not the restoration.
 
-On the board, a thin blue bar in the gap left of the commitment column marks it on every row, and a start-gate glyph after the column's name opens a short explanation with the number of cards in progress past it (see [Columns](board.md#board-columns)). That count is positional: it counts the cards that are now in the commitment column or a later column that is not done. Age also counts a card that reached the point and then moved back to an earlier column, so the two can differ.
+On the board, a thin blue bar in the gap left of the commitment column marks it on every row, and a start-gate glyph after the column's name opens a short explanation with the number of cards in progress past it (see [Columns](board-columns.md#board-columns)). That count is positional: it counts the cards that are now in the commitment column or a later column that is not done. Age also counts a card that reached the point and then moved back to an earlier column, so the two can differ.
 
 On desktop, the board toolbar's count ("29 cards · 3 lanes") is followed by **"· N in progress"** (with the same glyph before it) while a commitment point is set; N is the same number the explanation gives. It shows only while no quick filter is on, text filters do not change it, and it is not shown when no point is set.
 
@@ -105,12 +105,12 @@ Where Analytics shows it:
 
     Each segment's hover text and the bar's screen-reader label carry the numbers, and the legend adds a dotted entry. **What is wait?** under the bar opens a short definition with a link here. Under **Break down by** the per-group bars are not split, because the groups' medians carry no share.
 - **Cycle time tile:** "Of a typical card's time, 3.1d is waiting": the median cycle time times the wait's share of the finished cards' cycle time. A card that spent time in a split column with no sub-column record is left out of that share, and the sentence needs 5 cards left.
-- **Bottleneck:** a split bottleneck names its handoff (see [Bottleneck](analytics.md#bottleneck)).
+- **Bottleneck:** a split bottleneck names its handoff (see [Bottleneck](analytics-bottlenecks.md#bottleneck)).
 - **Table view (heatmap):** a split column's cell shows "work 3.5d · wait 2d" under its mean, the mean work and wait time of the stays with a sub-column record. On a board with history from before the split these need not add up to the cell's mean, which counts every stay.
     - Click the column's name to open it into one column per sub-column: each swimlane's median time there, with its number of stays (In period) or cards (Current), in place of the work and wait line.
     - In Current mode the count is the cards now in the column that have spent time in that sub-column, not the cards in it now.
     - As in the column drawer, a median needs at least 5 and reads "—" below that, the medians need not add up to the column's average, and they carry no heatmap color.
-- **CSV export:** see [CSV export](analytics.md#csv-export).
+- **CSV export:** see [CSV export](analytics-heatmap.md#csv-export).
 
 A column with no sub-columns reads exactly as before, and a board with none shows no dots, no legend entry and no **What is wait?**.
 
@@ -177,7 +177,7 @@ Analytics includes archived cards as part of the historical record.
 - **Archive and restore events:** archiving ends a stay and restoring starts a new one, so the archived period is not counted as time in the column, in either mode.
 - **Swimlane moves:** moving a card to another swimlane does not end its stay, in either mode.
 
-> **Changed in 1.3** — **Current** and **In period** (the [table modes](analytics.md#table-modes-current-vs-in-period)) follow the [flow metric definitions](../adr/0014-flow-metric-definitions.md): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.
+> **Changed in 1.3** — **Current** and **In period** (the [table modes](analytics-heatmap.md#table-modes-current-vs-in-period)) follow the [flow metric definitions](../adr/0014-flow-metric-definitions.md): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.
 
 ## Terminology
 

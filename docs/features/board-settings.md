@@ -22,11 +22,11 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 If nothing matches, the box says so. Escape clears the search.
 
-**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board.md#card-sections).
+**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board-card-sections.md#card-sections).
 
 **Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
 
-**Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board.md#column-stale-threshold)).
+**Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board-column-limits.md#column-stale-threshold)).
 
 ## Stale card thresholds
 

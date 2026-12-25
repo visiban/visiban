@@ -188,7 +188,7 @@ describe('ColumnSettingsDialog', () => {
     const user = userEvent.setup()
     render(<ColumnSettingsDialog boardId={1} column={makeColumn()} onUpdated={onUpdated} onClose={onClose} />)
     await user.click(screen.getByRole('tab', { name: /^Limits & aging/ }))
-    expect(screen.getByRole('link', { name: 'Learn more about WIP limits, opens docs' })).toHaveAttribute('href', expect.stringContaining('/features/board/#hard-wip-enforcement'))
+    expect(screen.getByRole('link', { name: 'Learn more about WIP limits, opens docs' })).toHaveAttribute('href', expect.stringContaining('/features/board-column-limits/#hard-wip-enforcement'))
     await user.click(screen.getByRole('tab', { name: /^Entering this column/ }))
     expect(screen.getByRole('link', { name: /Learn more about entry criteria, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/column-policies/#column-policies'))
     expect(screen.queryByRole('link', { name: /WIP limits/ })).toBeNull()

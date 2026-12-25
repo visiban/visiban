@@ -149,7 +149,7 @@ Color is never the only signal:
 
 The **warning point**, `stale_warning_pct`, is the percentage of the threshold used before the yellow tint appears: 75% of 14 days is 10.5 days. `0` turns the yellow step off; `100` puts it at the threshold.
 
-Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
+Set it in **Board Settings → Rules & limits → Card aging settings**, and thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics-heatmap.md#color-coding) uses the same warning point.
 
 ## API access
 

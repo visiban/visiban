@@ -20,10 +20,10 @@ Set them in the **Edit Swimlane** modal (board admins), under **Limits**:
     - When the limit is not enforced (**Follow board settings** on a board that enforces nothing), it only shows on the row.
 - **Columns that count.** Only cards in the checked columns count toward the row's limits. By default every column not marked as done counts, so a finished card stops counting the moment it reaches a done column. Deleting a column removes it from every row's selection; a row left with none goes back to the default.
 - **When the row is full.** **Follow board settings** (the default) applies the board's **Enforce WIP limits** (including **Hard mode (no admin override)**) and **Enforce weight limits** rules, exactly as for columns.
-    - **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves).
+    - **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](board-column-limits.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves).
     - **Block for everyone** is the hard mode: nobody, board admins included, can add a card past the row's WIP limit.
     - A weight limit can always be overridden by a board admin, as on columns, and by the assignee on the same terms.
-    - After the board's weight limits are [switched to card counts](board.md#turning-weight-off-on-a-board-with-weight-limits), a row's weight limit does not apply under any of these rules until they are restored.
+    - After the board's weight limits are [switched to card counts](board-card-sections.md#turning-weight-off-on-a-board-with-weight-limits), a row's weight limit does not apply under any of these rules until they are restored.
 
 **What the row shows.** Once a row has a limit, its band shows one state line in the right-hand stats, worst state first:
 
@@ -84,6 +84,6 @@ The lane's own WIP limit is set in **Edit Swimlane** (see [Swimlane limits](#swi
 - While you drag over a full cell it turns amber with a dashed edge and names the limit (for example "WIP limit 5/5 · Payouts"); keyboard announcements carry the same verdict.
 - A refused drop shows the column-limit toast naming the row, or both when a column and a row limit trip.
 - Board admins get **Move anyway (admin override)** for a soft limit, never for a hard one.
-- The card's assignee gets **Move anyway (assignee override)** for a soft limit, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves, never for a hard one.
+- The card's assignee gets **Move anyway (assignee override)** for a soft limit, [when enabled](board-column-limits.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves, never for a hard one.
 
 Board import restores row limits as exported and does not check them, as with column limits.

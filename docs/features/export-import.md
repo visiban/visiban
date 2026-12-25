@@ -112,7 +112,7 @@ A JSON export also carries these board settings, and a JSON import (and so a dup
 
 - time zone, commitment column, swimlane rollup field and default view preset
 - health settings (the manual status and its note, "Review status every N days", and auto health with its threshold)
-- **Enforce weight limits**, and whether the weight limits were [switched to card counts](board.md#turning-weight-off-on-a-board-with-weight-limits) (so an imported board keeps them switched and can restore them)
+- **Enforce weight limits**, and whether the weight limits were [switched to card counts](board-card-sections.md#turning-weight-off-on-a-board-with-weight-limits) (so an imported board keeps them switched and can restore them)
 - each swimlane's default team
 - the staleness settings (1.3+): the board's **Stale after** days and its heatmap warning percentage, and each column's own staleness days and **Never stale** switch
 

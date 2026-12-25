@@ -17,7 +17,7 @@ The entry-criteria confirm is a prompt in the web app only. These never show it:
 - The API and the [MCP server](mcp-server.md)
 - Bulk moves
 - The card detail column (**Review ▾**) button
-- **Move to…** in a card's [actions menu](cards.md#card-actions-menu)
+- **Move to…** in a card's [actions menu](cards-actions.md#card-actions-menu)
 - **Move card to…** in the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette)
 - An admin's **Move anyway (admin override)** after a limit block
 - Board import

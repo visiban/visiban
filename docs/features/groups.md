@@ -244,7 +244,7 @@ A current group you can't use shows **Current group**, so you can switch back. I
 
 > **Added in 1.0**
 
-Admins keep a shared label library in **Group settings → Shared labels**, and new boards in the group start with these labels. Each color is a preset swatch or a [custom color](board.md#custom-colors).
+Admins keep a shared label library in **Group settings → Shared labels**, and new boards in the group start with these labels. Each color is a preset swatch or a [custom color](board-states.md#custom-colors).
 
 **Watch out:** labels are copied once, when a board is created. Renaming, recoloring, or deleting a group label doesn't change existing boards.
 
