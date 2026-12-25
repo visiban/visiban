@@ -385,6 +385,16 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 
 ### Upgrading to 1.2.x
 
+:::caution[Docker Compose: step 3 can fail with `PermissionError`]
+On an upgrade from 1.0 or 1.1, step 3 ("Run migrations") prints `service "backend-init" didn't complete successfully: exit 1`, and the `backend-init` log shows a `PermissionError` on `/app/staticfiles`. 1.2 adds the `staticfiles` volume; Docker creates it owned by `root`, and `backend-init` runs as uid 1001. Run this once:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
+```
+
+Then repeat step 3. See [Troubleshooting](/v1.2/getting-started/installation/#first-boot-permission-error) for the full entry.
+:::
+
 :::note[Four environment variables from the 1.2 pre-releases were renamed (old names still work)]
 If you ran a 1.2 alpha or beta, four names it introduced changed before GA to follow the
 naming convention of the variables around them. The pre-release names are **still read**

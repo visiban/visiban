@@ -355,8 +355,11 @@ The production stack (`docker-compose.prod.yml`) replaces the Vite dev server wi
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git && cd visiban
+git checkout v1.2.0        # the release you are installing; same tag as APP_VERSION
 cp .env.example .env
 ```
+
+Check out the release tag so that the Compose file, nginx templates, `init-prod.sh` and `.env.example` match the images.
 
 Open `.env` in a text editor and set the following values. Every line marked **required** must be changed before continuing.
 
@@ -602,10 +605,9 @@ docker compose -f docker-compose.prod.yml cp backend:/tmp/media.tar.gz ./media_b
 <a id="first-boot-permission-error"></a>
 
 **`PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'` on first boot**
-`backend-init` exits 1 with this error (see `docker compose -f docker-compose.prod.yml logs backend-init`). The backend image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them. Give both volumes to uid 1001 once, then run the init script again:
+`backend-init` exits 1 with this error (see `docker compose -f docker-compose.prod.yml logs backend-init`). The same error stops the first start after an upgrade from 1.0 or 1.1, where the failing command prints `service "backend-init" didn't complete successfully: exit 1`. The backend image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them. Give both volumes to uid 1001 once, then repeat the step that failed (`./init-prod.sh` on a fresh install, the migrate step on an upgrade):
 ```bash
 docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
-./init-prod.sh
 ```
 
 **`certbot: error: Could not bind to port 80`**
