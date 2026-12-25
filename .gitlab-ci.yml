@@ -2579,7 +2579,7 @@ backend-schema-fuzz-git-lens:
 # 6d440fb22): `cards` costs ~65-95 s per mutant in CI, not the ~50 s the shard
 # sizes assumed, so 5 shards (4 `cards`, 1 `import_export`) hit `timeout: 60m`
 # and the split was redone (50 jobs now). Untagged, the jobs can also land on a
-# SaaS runner. No tag pin (none fits; `nuc` is for the load test). See mutation-testing.md "Runner load".
+# SaaS runner. No tag pin (none fits; `nuc` is for the load test). See mutation-testing-ci-job.md "Runner load".
 #
 # FLOOR: backend-mutation-report fails (exit 1) when the MERGED adjusted score
 # over all targets is under MUTATION_MIN (0.90, #1384, chosen by the maintainer
@@ -4371,7 +4371,7 @@ playwright-e2e-real:
 #
 # Reconciles the three places a WebSocket event name lives — emitted (the
 # registries in backend/boards/broadcast.py and backend/groups/broadcast.py),
-# documented (docs/api/websockets.md), handled (BoardView.tsx / GroupDetail.tsx
+# documented (docs/api/websocket-events-*.md, websocket-group-channel.md), handled (BoardView.tsx / GroupDetail.tsx
 # and the two socket hooks) — and fails when any name is missing from one of
 # them. CLAUDE.md declares the {event, data} board_* schema a public 1.0+
 # contract; until this job nothing enforced it, so a name could be added to two
@@ -4403,7 +4403,7 @@ ws-event-reachability:
         - frontend/src/hooks/**/*
         - frontend/src/components/Board/BoardView.tsx
         - frontend/src/pages/GroupDetail.tsx
-        - docs/api/websockets.md
+        - docs/api/websocket*.md
         - scripts/check-ws-event-reachability.py
         - scripts/_paths.py
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -7252,7 +7252,7 @@ nightly-load-test:
     # Fail in seconds, before the long seed, on the one unsupported combination.
     - |
       if [ "${LOAD_TEST_SERVER}" = "daphne" ] && [ "${LOAD_TEST_EXIT_RUN}" != "true" ]; then
-        echo "FAIL: LOAD_TEST_SERVER=daphne is exit-run only; set LOAD_TEST_EXIT_RUN=true. The budget run is not supported under daphne (see Exit run in docs/development/nightly-load-test.md)."
+        echo "FAIL: LOAD_TEST_SERVER=daphne is exit-run only; set LOAD_TEST_EXIT_RUN=true. The budget run is not supported under daphne (see Exit run in docs/development/nightly-load-test-exit-run.md)."
         exit 1
       fi
     - !reference [.pip-floor, script]

@@ -510,7 +510,7 @@ On a [public demo](../administration/demo-data.md#hosted-demo-instance) instance
 
 ### Real-time for links and files
 
-Every link and file write that changes something broadcasts [`card.updated`](websockets.md) with the full card, including the new `reference_count` and `attachment_count`. There is no new WebSocket event type, and the event does not carry the links or files themselves: refetch the list.
+Every link and file write that changes something broadcasts [`card.updated`](websocket-events-cards.md) with the full card, including the new `reference_count` and `attachment_count`. There is no new WebSocket event type, and the event does not carry the links or files themselves: refetch the list.
 
 ---
 

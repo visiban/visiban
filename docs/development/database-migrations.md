@@ -1010,7 +1010,7 @@ installs have already run them; these are documented instead.
     migrations restored the database default (`accounts/0038` and `boards/0072`), so a 1.2 GA
     install has it. Both migrations first shipped in `1.2.0-beta.2`, so only an install that
     ran `1.2.0-beta.1` or a 1.2 alpha and has not yet applied them lacks the default, which matters only if an old-release pod inserts rows during the
-    rollout. See the [upgrade guide](../administration/upgrade/1.2.md#12-migrations-and-database-defaults).
+    rollout. See the [upgrade guide](../administration/upgrade/1.2-migrations.md#12-migrations-and-database-defaults).
 - **`RunPython` UPDATE shares a transaction with `ADD COLUMN`.** `accounts/0030` updates
   `users` in the same transaction as its column additions, so the UPDATE runs while
   `ACCESS EXCLUSIVE` is held. (`accounts/0036` is a standalone `RunPython` with no schema
