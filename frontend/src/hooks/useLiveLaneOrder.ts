@@ -68,6 +68,8 @@ export interface LiveLaneOrder {
    * ping, an unknown event), and must not hold the viewer's own next sort as a teammate's (#3474).
    */
   noteFrameApplied: () => void;
+  /** The viewer's own write whose echo frame may have applied it first, so its response changes nothing: release a held re-sort. */
+  noteOwnChange: () => void;
   /**
    * Call when a board refetch starts that no socket frame asked for (tab focus, reconnect resync),
    * with its promise: until it settles, the changes it brings are someone else's, so they are held
@@ -90,6 +92,10 @@ interface Args {
   resetToBoardOrder?: () => void;
   /** The shared board order (lane ids), to tell when a teammate's board-order change landed. */
   boardOrderIds: readonly number[];
+  /** `readAt` of the server values the sort reads (#3225); null while there are none. */
+  valuesReadAt?: number | null;
+  /** A new value whenever the data those server values are read from changes. */
+  dataKey?: unknown;
   /** Time source, injected for tests. */
   now?: () => number;
 }
@@ -177,7 +183,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, boardOrderIds, now = Date.now }: Args): LiveLaneOrder {
+export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, boardOrderIds, valuesReadAt = null, dataKey, now = Date.now }: Args): LiveLaneOrder {
   const target = useMemo(() => idsOf(ordered), [ordered]);
   const targetKey = target.join(",");
   const [shownIds, setShownIds] = useState<number[]>(target);
@@ -304,9 +310,34 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     applyOrder(targetRef.current, true);
   }, [applyOrder, now]);
 
+  // #3486: server values are re-read after the frame that caused them, when its mark has ended. So a
+  // re-read is someone else's unless the viewer changed data since the previous one was requested.
+  // The viewer's own sort change needs no rule: it changes the order without a new read.
+  const ownChangeAt = useRef<number | null>(null);
+  const lastReadAt = useRef<number | null>(null);
+  const remoteRead = useRef(false);
+  // A data change that no frame or refetch brought is the viewer's own.
+  useEffect(() => {
+    if (applied > handled.current || reloads.current > 0) return;
+    ownChangeAt.current = now();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the data changes; `applied` changing is a frame, not a data change
+  }, [dataKey]);
+  useEffect(() => {
+    // The first read for a filter is not a re-read: it answers the viewer's own filter or load.
+    const reread = lastReadAt.current !== null;
+    lastReadAt.current = valuesReadAt;
+    if (valuesReadAt === null) return;
+    const own = ownChangeAt.current !== null && valuesReadAt >= ownChangeAt.current;
+    if (own) ownChangeAt.current = null;
+    remoteRead.current = reread && !own;
+    // The echo's own re-read, requested before the write was confirmed, may be held already. The read
+    // that carries the viewer's change often has the same order, so no order change would release it.
+    if (own && holdTimer.current) applyOrder(targetRef.current, false);
+  }, [valuesReadAt, applyOrder]);
+
   // A new wanted order: apply an own change at once, hold a remote one.
   useEffect(() => {
-    const fromRemote = applied > handled.current || reloads.current > 0;
+    const fromRemote = applied > handled.current || reloads.current > 0 || remoteRead.current;
     if (sameIds(displayedIdsRef.current, target)) return;
     if (!fromRemote) {
       applyOrder(target, false);
@@ -317,6 +348,16 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     if (keep && !holdTimer.current) tryApply();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
   }, [targetKey]);
+
+  // The viewer's own write, confirmed after its echo was already held (#3486). Only a held order moves: with
+  // "Keep sorted" off there is no hold, and a write that changed no order must not thaw the frozen one.
+  const [ownNoted, setOwnNoted] = useState(0);
+  useEffect(() => {
+    if (ownNoted === 0) return;
+    ownChangeAt.current = now();
+    if (holdTimer.current) applyOrder(targetRef.current, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per noted change
+  }, [ownNoted]);
 
   // A teammate's new board order while a sort is on: the sort stays, and a notice says who.
   const boardOrderKey = boardOrderIds.join(",");
@@ -337,6 +378,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // The author stays when a newer frame has arrived: it may be that frame's.
   useEffect(() => {
     handled.current = applied;
+    remoteRead.current = false;
     if (applied === frames.current) frameAuthor.current = undefined;
   });
 
@@ -365,6 +407,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // React batches this with the frame's own updates: one render, whose changes are the frame's, whether or not
   // it changed anything.
   const noteFrameApplied = useCallback(() => { setApplied(frames.current); }, []);
+  const noteOwnChange = useCallback(() => { setOwnNoted((n) => n + 1); }, []);
   const noteReload = useCallback((done: unknown) => {
     if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
     reloads.current += 1;
@@ -446,6 +489,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     announcement,
     noteRemote,
     noteFrameApplied,
+    noteOwnChange,
     noteReload,
     noteBoardOrderChange,
     setNoticeHeld,
