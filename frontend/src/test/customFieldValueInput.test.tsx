@@ -821,6 +821,69 @@ describe('CustomFieldValueInput', () => {
   })
 })
 
+// #3509: compared with the saved value alone, putting it back while another value is on its way sent nothing, and the other one stayed.
+describe.each([
+  ['date', '2026-05-01', '2026-06-01'],
+  ['url', 'https://old.example/', 'https://new.example/'],
+] as const)('CustomFieldValueInput %s — the saved value put back while another is on its way (#3509)', (type, saved, other) => {
+  const definition = { name: 'Field', field_type: type, choices: [], help_text: '' }
+  const field = (value: string, onCommit: (v: string) => void) => <CustomFieldValueInput definition={definition} value={value} onCommit={onCommit} />
+  const input = () => screen.getByLabelText('Field') as HTMLInputElement
+  const pick = (value: string) => { act(() => { input().focus() }); fireEvent.change(input(), { target: { value } }) }
+  const leave = () => act(() => { input().blur() })
+
+  it('is sent on leaving the field, and the echo of the other does not replace it', () => {
+    const onCommit = vi.fn()
+    const { rerender } = render(field(saved, onCommit))
+    pick(other); leave()
+    pick(saved); leave()
+    expect(onCommit.mock.calls).toEqual([[other], [saved]])
+    rerender(field(other, onCommit))
+    expect(input()).toHaveValue(saved)
+    rerender(field(saved, onCommit))
+    leave()
+    expect(onCommit).toHaveBeenCalledTimes(2)
+  })
+
+  it('is sent once when the page hides or the field goes away without a blur', () => {
+    const onCommit = vi.fn()
+    const { unmount } = render(field(saved, onCommit))
+    pick(other); leave()
+    pick(saved)
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    unmount()
+    expect(onCommit.mock.calls).toEqual([[other], [saved]])
+  })
+
+  it('is not sent when Escape shows it: that drops the edit, not the value on its way', () => {
+    const onCommit = vi.fn()
+    render(field(saved, onCommit))
+    pick(other); leave()
+    pick(type === 'date' ? '2026-07-01' : 'https://third.example/')
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    leave()
+    expect(onCommit.mock.calls).toEqual([[other]])
+  })
+
+  it('is not sent again when it is itself on its way', () => {
+    const onCommit = vi.fn()
+    render(field(saved, onCommit))
+    pick(other); leave()
+    pick(saved); leave()
+    pick(other); pick(saved); leave()
+    expect(onCommit.mock.calls).toEqual([[other], [saved]])
+  })
+
+  it('sends nothing on a visit that changes nothing', () => {
+    const onCommit = vi.fn()
+    const { rerender } = render(field(saved, onCommit))
+    pick(other); leave()
+    rerender(field(other, onCommit))
+    act(() => { input().focus() }); leave()
+    expect(onCommit).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('CustomFieldValueInput date — picker owned by the input (#1376)', () => {
   it('clicking/activating the focusable date input opens the picker, not a wrapper div', () => {
     const showPicker = vi.fn()

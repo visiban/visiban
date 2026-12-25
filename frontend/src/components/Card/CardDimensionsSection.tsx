@@ -139,6 +139,8 @@ function DimensionBlockView({
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ownerBusy = useRef(false);
   const ownerQueued = useRef<{ id: number | null } | null>(null);
+  /** How many owner saves were sent. */
+  const ownerSends = useRef(0);
   // The server's Next action / Target date when the current draft began. When the plan changes under a draft,
   // the concurrent-edit notice asks Keep mine / Use theirs; the draft is never overwritten.
   const [nextBase, setNextBase] = useState<string | null>(null);
@@ -230,6 +232,7 @@ function DimensionBlockView({
     if (forbidden) return false;
     const parts = partsOf(write);
     inFlight.current.add(write);
+    if (parts.includes("owner")) ownerSends.current += 1;
     const sentAt = ++saveClock.current;
     try {
       const updated = await patchDimensionPlan(board.id, card.id, def.id, write);
@@ -327,25 +330,40 @@ function DimensionBlockView({
     // Someone who left the board since they were picked is still named by the failure that remembers them.
     return found ? userDisplayName(found) : (errors.owner?.choice === id && errors.owner.name) || "that person";
   };
-  /** `saved`: the owner the finished save left, which the props may not show yet (or ever, once the card closed). */
+  /** `saved`: the owner the finished save left, which the props may not show yet (or ever, once the card closed), or undefined if it failed. */
   const releaseOwner = (saved?: number | null) => {
     ownerBusy.current = false;
-    const queued = ownerQueued.current;
-    ownerQueued.current = null;
-    // Next tick: the success render has to land first, so the queued save reads the updated plan.
-    if (queued) setTimeout(() => saveOwnerRef.current(queued.id, saved), 0);
+    // Next tick: the success render has to land first, so the queued save reads the updated plan. The choice stays
+    // queued until then: an unloading page may run no more timers, and flushOwner still has to find it.
+    if (ownerQueued.current) setTimeout(() => {
+      const queued = ownerQueued.current;
+      ownerQueued.current = null;
+      if (queued) saveOwnerRef.current(queued.id, saved);
+    }, 0);
   };
 
   // One owner save at a time: a second change while a save is in flight waits for it and then saves the latest
-  // choice, so two saves never race and land out of order.
-  const saveOwner = (id: number | null, current: number | null = ownerId) => {
+  // choice, so two saves never race and land out of order. A choice still on its way is what the server will hold:
+  // one sent on page hide (below) can outlast the save it waited for.
+  // `current`: the owner the server holds, or undefined when a failed save leaves that open (its reply may be all that
+  // was lost).
+  const saveOwner = (id: number | null, current: number | null | undefined) => {
     if (ownerBusy.current) { ownerQueued.current = { id }; return; }
-    if (id === current) { dropErrors("owner"); return; }
+    ownerQueued.current = null;
+    const pending = onItsWay("owner");
+    if (id === (pending === undefined ? current : pending)) { if (pending === undefined) dropErrors("owner"); return; }
     ownerBusy.current = true;
     void send({ owner_id: id }, () => flash("Owner saved")).then((ok) => releaseOwner(ok ? id : undefined));
   };
   const saveOwnerRef = useRef(saveOwner);
   saveOwnerRef.current = saveOwner;
+  /** Sends a choice that is waiting its turn now: a page being left may not come back to send it (#3509). */
+  const flushOwner = () => {
+    const queued = ownerQueued.current;
+    ownerQueued.current = null;
+    // Not compared with the saved owner: a save that failed as the page unloads may still have reached the server.
+    if (queued && queued.id !== onItsWay("owner")) void send({ owner_id: queued.id }, () => flash("Owner saved"));
+  };
 
   // A retry never replays what was captured when the save failed: a reconnect can fire before the live update
   // arrives, so the card is read again first, and a newer value in a failed part is left for Keep mine / Use theirs.
@@ -364,6 +382,7 @@ function DimensionBlockView({
     const failed = PARTS.filter((part) => errors[part] && !(part === "owner" ? ownerBusy.current : mine(part) === null));
     if (failed.length === 0) return;
     const withOwner = failed.includes("owner");
+    const ownerSaves = ownerSends.current;
     retrying.current = true;
     setRetryBusy(true);
     if (withOwner) ownerBusy.current = true;
@@ -381,7 +400,8 @@ function DimensionBlockView({
         const now = planPart(theirs, part);
         return now !== errors[part]?.base && now !== mine(part);
       });
-      const due = failed.filter((part) => !overtaken.includes(part) && (part === "owner" || mine(part) !== null));
+      // A newer owner choice sent on page hide during the read replaces the failed one.
+      const due = failed.filter((part) => !overtaken.includes(part) && (part === "owner" ? ownerSends.current === ownerSaves : mine(part) !== null));
       // The notice takes the Retry line's place: focus moves to its field rather than to <body>.
       if (due.length === 0 && overtaken.length > 0 && onRetryButton) fieldOf(overtaken[0])?.focus();
       const saves: Promise<unknown>[] = [];
@@ -449,7 +469,7 @@ function DimensionBlockView({
   const keepMyOwner = () => {
     const choice = errors.owner?.choice ?? null;
     dropErrors("owner");
-    saveOwner(choice);
+    saveOwner(choice, ownerId);
     ownerRef.current?.focus();
   };
   const takeTheirOwner = () => {
@@ -487,9 +507,12 @@ function DimensionBlockView({
   // #3466, #3472: leaving without a blur (the sheet closing; the page hidden or unloaded, where unmount
   // effects do not run) saves the typed Next action and the picked date, as the card's due date does (#3363).
   // Only a whole date, never a draft held against a change elsewhere, and not one a blur has already sent.
+  // An owner or value waiting for an earlier save goes out too (#3509).
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
     if (!canEdit || forbidden) return;
+    flushOwner();
+    flushValue();
     const text = !conflict && nextDraft !== null && nextDraft.trim() !== (onItsWay("text") ?? serverNext) ? nextDraft : null;
     const date = !dateConflict && dateDraft !== null && isPlausibleDateInput(dateDraft)
       && dateDraft !== (onItsWay("date") ?? serverDate) ? dateDraft : null;
@@ -515,43 +538,70 @@ function DimensionBlockView({
   const [pickedValue, setPickedValue] = useState<string | null>(null);
   const [valueStatus, setValueStatus] = useState("");
   const [valueError, setValueError] = useState<{ choice: string; base: string } | null>(null);
-  const valueBusy = useRef(false);
+  // Picks on their way, oldest first: more than one only when the page was left with a pick waiting (#3509).
+  const valuesSent = useRef<{ value: string }[]>([]);
+  const newestPick = useRef<{ value: string } | null>(null);
   const valueQueued = useRef<string | null>(null);
+  /** The latest pick, when its save failed, and the value the server holds without it. */
+  const valueFailed = useRef<string | null>(null);
+  const valueBase = useRef(block.value);
   const liveValue = useRef(block.value);
   liveValue.current = block.value;
   const valueRef = useRef<HTMLButtonElement>(null);
   const valueRetryRef = useRef<HTMLButtonElement>(null);
   const valueStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (valueStatusTimer.current) clearTimeout(valueStatusTimer.current); }, []);
-  const saveValue = async (value: string) => {
+  /** `force`: send it even while another pick is on its way, and even if it is the saved value as far as is known. */
+  const saveValue = async (value: string, force = false) => {
     if (forbidden) return;
-    if (valueBusy.current) { valueQueued.current = value; setPickedValue(value); return; }
+    const sent = valuesSent.current;
+    if (sent.length > 0 && !force) { valueQueued.current = value; setPickedValue(value); return; }
     setValueError(null);
-    const base = liveValue.current;
-    if (value === base) { setPickedValue(null); return; }
-    valueBusy.current = true;
+    valueFailed.current = null;
+    if (sent.length === 0) valueBase.current = liveValue.current;
+    valueQueued.current = null;
+    if (value === (sent.at(-1)?.value ?? (force ? undefined : liveValue.current))) { if (sent.length === 0) setPickedValue(null); return; }
+    const mine = { value };
+    sent.push(mine);
+    newestPick.current = mine;
     setValueStatus("");
     setPickedValue(value);
+    let landed = false;
     try {
       await onSaveValue(def.id, value);
       // Not left to the next render: with the sheet closed there is none, and a queued pick compares with this.
       liveValue.current = value;
-      setValueStatus("Value saved");
-      if (valueStatusTimer.current) clearTimeout(valueStatusTimer.current);
-      valueStatusTimer.current = setTimeout(() => setValueStatus(""), 3000);
+      valueBase.current = value;
+      landed = true;
+      if (newestPick.current === mine) {
+        setValueStatus("Value saved");
+        if (valueStatusTimer.current) clearTimeout(valueStatusTimer.current);
+        valueStatusTimer.current = setTimeout(() => setValueStatus(""), 3000);
+      }
     } catch (err) {
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
       if (res?.status === 403 && !res.data?.code) { valueQueued.current = null; setForbidden(true); setErrors({}); }
-      else if (valueQueued.current === null) setValueError({ choice: value, base });
+      else if (newestPick.current === mine) valueFailed.current = value;
     } finally {
-      valueBusy.current = false;
-      const queued = valueQueued.current;
-      valueQueued.current = null;
-      if (queued === null) setPickedValue(null);
-      // Next tick: this save's render has to land first, so the queued one compares with the value it left.
-      else setTimeout(() => void saveValueRef.current(queued), 0);
+      sent.splice(sent.indexOf(mine), 1);
+      // The last one out settles it: a failure is measured against what the others left.
+      if (sent.length === 0) {
+        if (valueQueued.current === null) {
+          setPickedValue(null);
+          if (valueFailed.current !== null && valueFailed.current !== valueBase.current) setValueError({ choice: valueFailed.current, base: valueBase.current });
+        } else {
+          // Next tick: this save's render has to land first, so the queued one compares with the value it left. It
+          // stays queued until then, as an owner does, and is sent whatever it is after a save that failed: that one
+          // may have reached the server.
+          setTimeout(() => { if (valueQueued.current !== null) void saveValueRef.current(valueQueued.current, !landed); }, 0);
+        }
+      }
     }
+  };
+  /** Sends a pick that is waiting its turn now, as flushOwner does. */
+  const flushValue = () => {
+    if (valueQueued.current !== null) void saveValue(valueQueued.current, true);
   };
   const saveValueRef = useRef(saveValue);
   saveValueRef.current = saveValue;
@@ -672,7 +722,7 @@ function DimensionBlockView({
                     ariaLabel="Owner"
                     value={ownerId === null ? "" : String(ownerId)}
                     disabled={forbidden}
-                    onChange={(v) => saveOwner(v === "" ? null : Number(v))}
+                    onChange={(v) => saveOwner(v === "" ? null : Number(v), ownerId)}
                     options={[{ value: "", label: "Unassigned" }, ...members.map((u) => ({ value: String(u.id), label: userDisplayName(u) }))]}
                   />
                 </div>

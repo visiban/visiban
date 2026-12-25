@@ -76,7 +76,7 @@ import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./Pla
 import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
-import { carryReadOnlyParts, undoRefusedPatch, useLiveCardFields } from "./useLiveCardFields";
+import { carryReadOnlyParts, keepUnsaved, undoRefusedPatch, useLiveCardFields } from "./useLiveCardFields";
 import { buttonClasses } from "../Page/buttonClasses";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
@@ -988,7 +988,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // so the checklist/attachment onUpdated payloads do not write a stale one back.
   const lastSeenVersionRef = useRef(card.version);
   const ownVersionsRef = useRef(new Set<number>());
-  const ownSavesInFlightRef = useRef(0);
+  /** What this component's own saves on their way have sent. */
+  const ownSavesRef = useRef<CardPatch[]>([]);
   // Read through refs so the effect sees the state at the moment the version
   // changed without re-running when the popover opens or closes.
   const showMovePopoverRef = useRef(showMovePopover);
@@ -1072,7 +1073,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       ));
       return;
     }
-    if (ownVersionsRef.current.delete(card.version) || (ownSavesInFlightRef.current > 0 && sameLocation)) {
+    if (ownVersionsRef.current.delete(card.version) || (ownSavesRef.current.length > 0 && sameLocation)) {
       // The plan parts still follow a newer copy (#2617): plan saves are not counted here, so a bump that
       // lands during another own save can be a teammate's plan change, and it is not offered again.
       setLocalCard((c) => {
@@ -1085,8 +1086,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     // Custom field values and weight follow it as well (#1840): the custom field
     // inputs show localCard's values and the weight buttons step from
     // localCard.weight, so a stale copy hides another session's edit or writes it back.
-    // Dimension plans too (#2617): the plan PUT replaces all three parts, and its
-    // Keep mine / Use theirs notice only shows when their change lands here.
+    // Dimension plans too (#2617): their Keep mine / Use theirs notice only
+    // shows when the other change lands here.
     // Labels follow the live card here too (#1840): label toggle/create build
     // their label_ids from localCard.labels, and the label buttons render their
     // active state from it, so a label another session added or removed must
@@ -1155,7 +1156,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     // "Use theirs" is part of the title edit (#3361): Escape there must not close the card either.
     if (!input || (active !== input && !(active instanceof HTMLElement && active.dataset.titleTheirs !== undefined))) return false;
     // flushSync: the blur handler must see the reverted title, or it saves the half-typed one.
-    flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current })));
+    flushSync(() => setLocalCard((c) => ({ ...c, title: newestTitle() })));
     focusEnclosingDialog(input);
   }, 43);
   // A new-comment draft with uploaded images holds Escape's close for its question too (#3268).
@@ -1182,7 +1183,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // values a teammate has replaced since (#3361). The live card is the source unless localCard
   // already holds a newer copy.
   const rollback = (prev: Card, patch: CardPatch) => {
-    const othersPending = ownSavesInFlightRef.current > 1;
+    const othersPending = ownSavesRef.current.some((sent) => sent !== patch);
     setLocalCard((c) => {
       const live = liveCardRef.current;
       const liveIsCurrent = !isStaleCard(live, c);
@@ -1208,23 +1209,27 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // localCard already holds the newer copy and is kept.
   // A title typed since (it differs from the baseline, and is not the one this
   // save sent) stays in its field: another field's save must not erase it (#3361).
-  const adoptSaved = (updated: Card, sentTitle?: string) => {
+  // So does what a later save has sent and this reply cannot hold yet, and a weight about to be sent (#3509).
+  const adoptSaved = (updated: Card, own?: CardPatch) => {
     const baseline = titleBaselineRef.current;
-    const keepTypedTitle = (c: Card, next: Card): Card => {
+    const unsaved = ownSavesRef.current.filter((sent) => sent !== own);
+    const steppingWeight = weightSaveTimer.current !== null;
+    const keepNewer = (c: Card, saved: Card): Card => {
+      const next = keepUnsaved(steppingWeight ? { ...saved, weight: c.weight } : saved, c, unsaved);
       const typed = c.title.trim();
-      return c.title !== baseline && typed !== next.title && typed !== sentTitle ? { ...next, title: c.title } : next;
+      return c.title !== baseline && typed !== next.title && typed !== own?.title ? { ...next, title: c.title } : next;
     };
     if (isStaleCard(updated, localCardRef.current)) {
       const live = liveCardRef.current;
       if (isStaleCard(live, localCardRef.current)) return;
       titleBaselineRef.current = live.title;
-      setLocalCard((c) => keepTypedTitle(c, { ...dropUnknownLabels(live, boardLabelsRef.current), column: c.column, swimlane: c.swimlane }));
+      setLocalCard((c) => keepNewer(c, { ...dropUnknownLabels(live, boardLabelsRef.current), column: c.column, swimlane: c.swimlane }));
       return;
     }
     titleBaselineRef.current = updated.title;
     ownVersionsRef.current.add(updated.version);
     // A response can carry a label deleted while the save was in flight (#1888).
-    setLocalCard((c) => keepTypedTitle(c, carryReadOnlyParts(dropUnknownLabels(updated, boardLabelsRef.current), c)));
+    setLocalCard((c) => keepNewer(c, carryReadOnlyParts(dropUnknownLabels(updated, boardLabelsRef.current), c)));
   };
 
   // Custom field saves send only the field that changed: the whole list would put back the old value of another
@@ -1232,18 +1237,18 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const save = async (patch: CardPatch) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
-    ownSavesInFlightRef.current += 1;
+    ownSavesRef.current.push(patch);
     const forgetSent = noteSent(patch);
     try {
       const updated = await updateCard(board.id, localCard.id, patch);
-      adoptSaved(updated, patch.title);
+      adoptSaved(updated, patch);
       onUpdated(updated);
     } catch (err) {
       forgetSent();
       rollback(prev, patch);
       throw err;
     } finally {
-      ownSavesInFlightRef.current -= 1;
+      ownSavesRef.current = ownSavesRef.current.filter((sent) => sent !== patch);
     }
   };
 
@@ -1522,6 +1527,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // The title last sent, until it is saved. `pending` while its request runs; a refused one stays, not pending.
   const titleSentRef = useRef<{ title: string; pending: boolean } | null>(null);
+  /**
+   * The title on its way, or the saved one. What is typed is compared with this (#3509): the saved title put back
+   * while another one is on its way has to be sent too, or the other one stays.
+   */
+  const newestTitle = () => (titleSentRef.current?.pending ? titleSentRef.current.title : titleBaselineRef.current);
   const saveTitle = async (title: string) => {
     if (titleSentRef.current?.pending && titleSentRef.current.title === title) return;
     const sent = { title, pending: true };
@@ -1538,8 +1548,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const titleFlushRef = useRef<() => void>(() => {});
   titleFlushRef.current = () => {
     const title = localCard.title.trim();
-    if (!canEditContent || titleChangedElsewhere || localCard.title === titleBaselineRef.current) return;
-    if (!title || title === titleBaselineRef.current) return;
+    if (!canEditContent || titleChangedElsewhere || localCard.title === newestTitle()) return;
+    if (!title || title === newestTitle()) return;
     if (titleSentRef.current?.title === title) return;
     void saveTitle(title);
   };
@@ -1564,31 +1574,25 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     const trimmed = localCard.title.trim();
     if (!trimmed) {
       // Restore if user cleared the title entirely
-      setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }));
-    } else if (trimmed !== titleBaselineRef.current) {
+      setLocalCard((c) => ({ ...c, title: newestTitle() }));
+    } else if (trimmed !== newestTitle()) {
       await saveTitle(trimmed);
     }
   };
 
+  /** The whole list goes out, so it is on screen from the start: the next change is built on what is shown. */
+  const saveLabels = (labels: Label[]) => {
+    setLocalCard((c) => ({ ...c, labels }));
+    return save({ label_ids: labels.map((l) => l.id) });
+  };
+
   const toggleLabel = async (label: Label) => {
-    const has = localCard.labels.some((l) => l.id === label.id);
-    const newLabels = has
-      ? localCard.labels.filter((l) => l.id !== label.id)
-      : [...localCard.labels, label];
-    const prev = localCard;
-    setLocalCard((c) => ({ ...c, labels: newLabels }));
-    const patch = { label_ids: newLabels.map((l) => l.id) };
-    ownSavesInFlightRef.current += 1;
+    const { labels } = localCard;
     try {
-      const updated = await updateCard(board.id, localCard.id, patch);
-      adoptSaved(updated);
-      onUpdated(updated);
+      await saveLabels(labels.some((l) => l.id === label.id) ? labels.filter((l) => l.id !== label.id) : [...labels, label]);
       setFieldSaveError(null);
     } catch (err) {
-      rollback(prev, patch);
       reportFieldSaveFailure("labels", err);
-    } finally {
-      ownSavesInFlightRef.current -= 1;
     }
   };
 
@@ -1605,10 +1609,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // Do not call onLabelAdded here — the WebSocket label.created broadcast is
       // the source of truth for board.labels and will add it once. Calling it here
       // too produces a duplicate label in the board's label list.
-      const updatedLabelIds = [...localCard.labels.map((l) => l.id), label.id];
-      const updated = await updateCard(board.id, localCard.id, { label_ids: updatedLabelIds });
-      adoptSaved(updated);
-      onUpdated(updated);
+      // Read now: a label toggled while the new one was being made is in it (#3509).
+      await saveLabels([...localCardRef.current.labels, label]);
       setNewLabelName("");
       focusNewLabelTriggerRef.current = true;
       setAddingLabel(false);

@@ -102,6 +102,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   const [sent, setSent] = useState<string[]>([]);
   // #3445: `value` changed elsewhere while the input held an unsaved draft.
   const [conflict, setConflict] = useState(false);
+  // True from an edit to its save, or to Escape. Tells "put back by hand" from "shows the saved value again".
+  const editedRef = useRef(false);
   const inputId = useId();
 
   // Re-sync local state if the value changes from outside (e.g. a WS update
@@ -157,10 +159,17 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     // Until the next render the flush below still sees the edit as unsent: a blur and the close can share one
     // batch, and visibilitychange and pagehide can both fire before a render.
     flushRef.current = () => {};
+    editedRef.current = false;
     setSent((prev) => [...prev.slice(-9), next]);
     setConflict(false);
     return onCommit(next);
   };
+
+  /**
+   * Date and URL: the saved value, put back by hand while another one is on its way (#3509). It has to be sent too,
+   * or the other one stays.
+   */
+  const putBack = () => editedRef.current && sent.length > 0 && !same(local, sent[sent.length - 1]);
 
   /** Drops the draft for the value saved elsewhere (#3445), and returns focus to the field. */
   const useTheirs = () => {
@@ -219,8 +228,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
    * badInput set: not a request to clear it, so the shown value goes back to the saved one.
    */
   const commitDateDraft = () => {
-    if (dateElRef.current?.validity?.badInput) { setLocal(value ?? ""); setConflict(false); return; }
-    if (local !== (value ?? "")) void send(local);
+    if (dateElRef.current?.validity?.badInput) { setLocal(value ?? ""); setConflict(false); editedRef.current = false; return; }
+    if (local !== (value ?? "") || putBack()) void send(local);
   };
   /**
    * The edit to save when the field goes away without a blur (the sheet closing for a route, card or board
@@ -233,13 +242,13 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     if (definition.field_type === "date") {
       // Only a whole date: a year still being typed ("0002-12-31") is dropped (#3363).
       if (dateElRef.current?.validity?.badInput || !isPlausibleDateInput(local)) return null;
-      return same(local, value ?? "") || local === sent[sent.length - 1] ? null : local;
+      return (same(local, value ?? "") && !putBack()) || local === sent[sent.length - 1] ? null : local;
     }
     // Behind an explicit Save button text and numbers reach the form on every keystroke, and a URL left
     // unfinished by Cancel must stay unsaved.
     if (debounceMs === 0) return null;
     if (definition.field_type === "url") {
-      if (local === (value ?? "")) return null;
+      if (local === (value ?? "") && !putBack()) return null;
       const url = local.trim() === "" ? "" : normalizeUrl(local);
       const next = typeof url === "string" ? url : url.ok ? url.url : null;
       return next === lastCommitted ? null : next;
@@ -328,7 +337,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     const commitUrl = (): boolean => {
       // Untouched (including an untouched legacy value): nothing to save, and
       // no error for a value the user has not edited yet.
-      if (local === (value ?? "")) { setError(null); return true; }
+      if (local === (value ?? "") && !putBack()) { setError(null); return true; }
       if (local.trim() === "") {
         setError(null);
         setLocal("");
@@ -346,7 +355,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       if (result.url !== lastCommitted) { setLastCommitted(result.url); void send(result.url); }
       return true;
     };
-    cancelEditRef.current = () => { setLocal(value ?? ""); setError(null); setConflict(false); };
+    cancelEditRef.current = () => { setLocal(value ?? ""); setError(null); setConflict(false); editedRef.current = false; };
     const shownError = urlError ?? (serverError && local === lastCommitted ? serverError : null);
     // The invalid state keeps a danger indicator while focused: the base
     // classes' focus:border-transparent + primary ring would otherwise hide it
@@ -379,7 +388,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           // Only the error describes the input; the Open link helper is a
           // separate control, not a description of this field.
           aria-describedby={[shownError ? slotId : null, ariaDescribedBy].filter(Boolean).join(" ") || undefined}
-          onChange={(e) => setLocal(e.target.value)}
+          onChange={(e) => { setLocal(e.target.value); editedRef.current = true; }}
           onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
           onBlur={(e) => { focusedEditRef.current = null; if (!stayingInField(e)) commitUrl(); }}
           onKeyDown={(e) => {
@@ -546,7 +555,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     case "date": {
       // Escape in the field puts the saved date back (#2036), as in text and URL fields; the blur
       // that follows then has nothing to save.
-      cancelEditRef.current = () => { setLocal(value ?? ""); setConflict(false); };
+      cancelEditRef.current = () => { setLocal(value ?? ""); setConflict(false); editedRef.current = false; };
       // Exact parity with CardDetail's due-date pattern: a transparent native
       // <input type=date> sits over a styled display div so the user always
       // sees their configured date format rather than the browser's locale
@@ -583,7 +592,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
               disabled={disabled}
               // #3363: saved on blur or Enter, as the card's due date is. Saving on change sent
               // each partial year while the user typed one (0002, 0020, ...).
-              onChange={(e) => { dateElRef.current = e.currentTarget; setLocal(e.target.value); }}
+              onChange={(e) => { dateElRef.current = e.currentTarget; setLocal(e.target.value); editedRef.current = true; }}
               onFocus={(e) => { dateElRef.current = e.currentTarget; focusedEditRef.current = e.currentTarget; }}
               onBlur={(e) => {
                 focusedEditRef.current = null;
