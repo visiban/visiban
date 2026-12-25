@@ -202,8 +202,9 @@ export default function GroupExportModal({ group, onClose }: Props) {
         </div>
 
         {/* Its own region, mounted before its text: sharing the progress region's aria-atomic would
-            re-read it each time progress or an error changes. Empty, it is hidden so it adds no gap. */}
-        <div role="status" className="empty:hidden">
+            re-read it each time progress or an error changes. The negative margin cancels its gap while
+            empty; `empty:hidden` could drop the announcement. */}
+        <div role="status" className="empty:-mb-4">
           {linksLeftOut && <p className="text-sm text-fg-secondary">{linksLeftOut}</p>}
         </div>
 
