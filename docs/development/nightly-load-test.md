@@ -215,7 +215,7 @@ The other flags shown are the script's defaults. The CI job provisions five toke
 
 ### Re-measure on breach — #2726
 
-The job's NUC runners run other jobs at the same time: all three carry the `nuc` tag, accept untagged jobs and run jobs concurrently, and the load-test schedule runs every ordinary `main` job in the same pipeline ([Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines)). A busy stretch on the host can push a run of consecutive scenarios over budget with no code change, so a single breach is not enough to fail the job.
+The job's NUC runners run other jobs at the same time: all three carry the `nuc` tag, accept untagged jobs and run jobs concurrently, and the load-test schedule runs every ordinary `main` job in the same pipeline ([Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines)). The job waits for the pipeline's `backend-test-pg-matrix-nightly` legs ([The schedule](#the-schedule)), but its other jobs and other pipelines can still share the host. A busy stretch on the host can push a run of consecutive scenarios over budget with no code change, so a single breach is not enough to fail the job.
 
 - **Host load per scenario.** Each result carries `host_load`:
     - `loadavg_1m_before` and `loadavg_1m_after`: the 1-minute load average from `/proc/loadavg` either side of the scenario's warmup and timed requests.
@@ -455,6 +455,12 @@ Configure once in GitLab: **CI/CD → Schedules → New schedule**
 - Target branch: `main`
 - Cron: `0 0 * * *`, timezone `America/New_York` (daily at midnight Eastern, 04:00 UTC during daylight time and 05:00 UTC in winter; schedule 4463581)
 - Variables: `LOAD_TEST_SCHEDULE=true`
+
+**The job does not start with the pipeline.** It has an optional `needs` on `backend-test-pg-matrix-nightly`, so it starts after all of that job's legs have finished, passed or failed.
+
+- **Why it matters:** the legs ran beside the load test on its own host, and their load probably failed it with no code change (2026-12-21 and 2026-12-24).
+- **Where it is playable at once:** in a pipeline without the matrix job (a merge request, a manual run on a branch, the Sonar nightly), where the job is `when: manual`. On any other non-Sonar schedule that has the matrix job (for example the weekly mutation schedule), the manual job becomes playable only after all 24 legs finish.
+- **What it does not cover:** the pipeline's shorter jobs, and other pipelines on the same host ([#2494](https://gitlab.com/visiban/visiban/-/issues/2494) tracks per-host concurrency).
 
 The job can be run manually at any time, via "Run pipeline" or the job's manual play button. The manual path is advisory (`allow_failure: true`); the scheduled run is blocking.
 
