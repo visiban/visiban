@@ -71,7 +71,9 @@ afterEach(async () => {
 });
 
 describe("saves of one card field (#3509)", () => {
-  const next = (value: string) => updateCard(3, cardId, { next_action: value });
+  /** Every caller in the app handles a refusal; a test that does not look at one must not leave it unhandled. */
+  const quiet = (save: Promise<Card>) => { save.catch(() => {}); return save; };
+  const next = (value: string) => quiet(updateCard(3, cardId, { next_action: value }));
 
   it("go out one at a time, so the last one wins", async () => {
     const results = [next("A"), next("B")];
@@ -105,9 +107,9 @@ describe("saves of one card field (#3509)", () => {
 
   it("wait when they share one of several parts", async () => {
     void patchDimensionPlan(3, cardId, 1, { next_action: "A", target_date: "2026-12-10" });
-    void patchDimensionPlan(3, cardId, 1, { target_date: "2026-12-11" });
+    void quiet(patchDimensionPlan(3, cardId, 1, { target_date: "2026-12-11" }));
     void updateCard(3, cardId, { custom_field_values: [{ field_definition: 1, value: "x" }] });
-    void updateCard(3, cardId, { custom_field_values: [{ field_definition: 1, value: "y" }] });
+    void quiet(updateCard(3, cardId, { custom_field_values: [{ field_definition: 1, value: "y" }] }));
     expect(requests).toHaveLength(2);
     await land(0);
     expect(bodies()[2]).toEqual({ target_date: "2026-12-11" });
@@ -193,18 +195,88 @@ describe("saves of one card field (#3509)", () => {
     expect(requests).toHaveLength(2);
   });
 
-  it("goes out after ten seconds when the first one hangs", () => {
-    vi.useFakeTimers();
-    try {
+  describe("behind one that hangs", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const values = () => bodies().map((b) => b.next_action);
+
+    it("goes out after ten seconds", async () => {
       void next("A");
       void next("B");
-      vi.advanceTimersByTime(9_999);
-      expect(requests).toHaveLength(1);
-      vi.advanceTimersByTime(1);
-      expect(requests).toHaveLength(2);
-    } finally {
-      vi.useRealTimers();
-    }
+      await wait(9_999);
+      expect(values()).toEqual(["A"]);
+      await wait(1);
+      expect(values()).toEqual(["A", "B"]);
+    });
+
+    it("is reported saved on its own reply, and sent again if the first one lands after all", async () => {
+      void next("A");
+      const saved = vi.fn();
+      void next("B").then(saved);
+      await wait(10_000);
+      await land(1);
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ next_action: "B" }));
+      await land(0);
+      expect(values()).toEqual(["A", "B", "B"]);
+      await land(2);
+      expect(server.card.next_action).toBe("B");
+    });
+
+    it("is reported saved ten seconds after the first one went out, when the page was hidden meanwhile", async () => {
+      void next("A");
+      const saved = vi.fn();
+      void next("B").then(saved);
+      await wait(4_000);
+      hide();
+      await land(1);
+      await wait(5_999);
+      expect(saved).not.toHaveBeenCalled();
+      await wait(1);
+      expect(saved).toHaveBeenCalledOnce();
+    });
+
+    it("does not hold up a third one again, which wins when the first one lands last", async () => {
+      void next("A");
+      void next("B");
+      await wait(10_000);
+      await land(1);
+      void next("C");
+      await wait(0);
+      expect(values()).toEqual(["A", "B", "C"]);
+      await land(2);
+      await land(0);
+      for (let i = 3; i < requests.length; i += 1) await land(i);
+      expect(server.card.next_action).toBe("C");
+      expect(values().at(-1)).toBe("C");
+    });
+
+    it("leaves someone else's later change alone", async () => {
+      void next("A");
+      void next("B");
+      await wait(10_000);
+      await land(1);
+      requests[0].land();
+      server.card.next_action = "Theirs";
+      version += 1;
+      await wait(0);
+      expect([server.card.next_action, requests.length]).toEqual(["Theirs", 2]);
+    });
+  });
+
+  // Chromium refuses a keepalive request past 256 on their way, and every browser past 64 KiB of bodies in all.
+  it("keeps the requests that outlive the page within what browsers accept at once", async () => {
+    hide();
+    await tick();
+    for (let i = 0; i < 300; i += 1) void updateCard(3, cardId + 1000 + i, { title: "T" }).catch(() => {});
+    expect(requests.filter((r) => r.config).length).toBeLessThan(256);
+    expect(requests).toHaveLength(300);
+    for (let i = 0; i < 300; i += 1) await refuse(i);
+    const long = () => { void updateCard(3, cardId, { description: "x".repeat(15_000) }).catch(() => {}); return requests.at(-1)!.config; };
+    expect([long(), long()]).toEqual([KEEPALIVE, undefined]);
+    // The room comes back when one is done.
+    await refuse(300);
+    expect(long()).toEqual(KEEPALIVE);
   });
 
   it("does not write over someone else's change made since: the save fails instead", async () => {

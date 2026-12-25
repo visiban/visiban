@@ -280,3 +280,79 @@ describe("MultiSelectDropdown unmounted while open (#3487)", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 });
+
+/** Two quick picks (#3509): the reply to the first must not take the second one off the screen, or out of the next pick. */
+describe("a pick while an earlier one is still being saved (#3509)", () => {
+  let saves: { picked: string[]; done: () => void; refuse: () => void }[];
+  const field = (selected: string[]) => (
+    <MultiSelectDropdown
+      label="Tags" options={OPTIONS} selected={selected} escapePriority={39} saveErrorMessage="Not saved."
+      onCommit={(picked) => new Promise<void>((done, reject) => { saves.push({ picked, done, refuse: () => reject(new Error("offline")) }); })}
+    />
+  );
+  const pick = async (name: string) => {
+    await open();
+    fireEvent.mouseDown(screen.getByRole("option", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  };
+  const shown = () => screen.getByRole("button", { name: /, Tags$/ }).textContent;
+  const settle = (i: number, how: "done" | "refuse") => act(async () => { saves[i][how](); });
+  beforeEach(() => { saves = []; });
+
+  const twoPicks = async () => {
+    const view = render(field([]));
+    await pick("alpha");
+    await pick("beta");
+    expect(saves.map((s) => s.picked)).toEqual([["alpha"], ["alpha", "beta"]]);
+    return view;
+  };
+
+  it("keeps showing the second pick, and builds the third on it", async () => {
+    const { rerender } = await twoPicks();
+    rerender(field(["alpha"]));
+    await settle(0, "done");
+    expect(shown()).toContain("beta");
+    await pick("gamma");
+    expect(saves[2].picked).toEqual(["alpha", "beta", "gamma"]);
+  });
+
+  it("goes back to what is saved when the second one fails", async () => {
+    const { rerender } = await twoPicks();
+    rerender(field(["alpha"]));
+    await settle(0, "done");
+    await settle(1, "refuse");
+    expect(shown()).toContain("alpha");
+    expect(shown()).not.toContain("beta");
+    expect(screen.getByText("Not saved.")).toBeInTheDocument();
+  });
+
+  it("says nothing when only the first one fails: the second holds both", async () => {
+    const { rerender } = await twoPicks();
+    await settle(0, "refuse");
+    expect(shown()).toContain("beta");
+    expect(screen.queryByText("Not saved.")).not.toBeInTheDocument();
+    rerender(field(["alpha", "beta"]));
+    await settle(1, "done");
+    expect(shown()).toContain("beta");
+  });
+
+  it("follows a change made elsewhere once both are saved", async () => {
+    const { rerender } = await twoPicks();
+    rerender(field(["alpha"]));
+    await settle(0, "done");
+    rerender(field(["alpha", "beta"]));
+    await settle(1, "done");
+    rerender(field(["delta"]));
+    expect(shown()).toContain("delta");
+    expect(shown()).not.toContain("beta");
+  });
+
+  it("follows a change that came with the last reply", async () => {
+    const { rerender } = await twoPicks();
+    rerender(field(["alpha", "delta"]));
+    await settle(0, "done");
+    await settle(1, "done");
+    expect(shown()).toContain("delta");
+    expect(shown()).not.toContain("beta");
+  });
+});

@@ -1,7 +1,7 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
-import { outliveConfig, saveInOrder } from "./saveOrder";
+import { saveInOrder, sendOutliving } from "./saveOrder";
 
 export interface CardPatch {
   title?: string;
@@ -54,10 +54,9 @@ export const createCard = (boardId: number, data: {
   notify_assignee?: boolean;
 }) => client.post<Card>(`/api/v1/boards/${boardId}/cards/`, data).then((r) => r.data);
 
-const patchCard = (url: string, data: object) => (outlive: boolean) => {
-  const config = outlive ? outliveConfig(data) : undefined;
-  return (config ? client.patch<Card>(url, data, config) : client.patch<Card>(url, data)).then((r) => r.data);
-};
+const patchCard = (url: string, data: object) => (outlive: boolean) => (outlive
+  ? sendOutliving(data, (config) => (config ? client.patch<Card>(url, data, config) : client.patch<Card>(url, data)))
+  : client.patch<Card>(url, data)).then((r) => r.data);
 
 /** Two saves of the same field go out in turn, so the last one wins (#3509). A custom field counts as its own field. */
 export const updateCard = (boardId: number, cardId: number, data: CardPatch) => saveInOrder(

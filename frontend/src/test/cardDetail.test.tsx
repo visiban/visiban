@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
 import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
+import { keepUnsaved } from '../components/Card/useLiveCardFields'
 import { pickOption } from './pickOption'
 import type { Card, BoardFull, Label, User } from '../types'
 
@@ -5116,6 +5117,136 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
       expectLive(lastPayload(props))
     })
 
+  })
+})
+
+// Saves of one field go out in turn, so the reply to the first arrives while the next is still on its way (#3509).
+describe('CardDetail — the reply to an earlier save keeps a newer unsaved choice (#3509)', () => {
+  const [one, two, three] = ['One', 'Two', 'Three'].map((name, i) => ({ id: 101 + i, uid: `lbluid00000${i}`, name, color: '#EF4444' }))
+  let saves: { patch: Record<string, unknown>; land: (extra?: Partial<Card>) => Promise<void>; refuse: () => Promise<void> }[]
+  let stored: Card
+  const labelsOf = (ids: number[]) => [one, two, three, { id: 99, uid: 'x', name: 'Urgent', color: '#ff0000' }].filter((l) => ids.includes(l.id))
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    saves = []
+    stored = makeCard()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => new Promise((resolve, reject) => {
+      saves.push({
+        patch,
+        land: (extra = {}) => act(async () => {
+          const { label_ids, ...rest } = patch as { label_ids?: number[] }
+          stored = { ...stored, ...rest, ...(label_ids ? { labels: labelsOf(label_ids) } : {}), ...extra, version: stored.version + 1 }
+          resolve(stored)
+        }),
+        refuse: () => act(async () => { reject(new Error('offline')) }),
+      })
+    }))
+  })
+  function Host() {
+    const [card, setCard] = useState(stored)
+    return <CardDetail {...defaultProps()} board={{ ...makeBoard(), labels: [one, two, three] }} card={card} onUpdated={setCard} />
+  }
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const on = () => ['One', 'Two', 'Three'].filter((name) => screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true')
+
+  it('labels: a third toggle still holds the second one', async () => {
+    render(<Host />)
+    press('One')
+    press('Two')
+    await saves[0].land()
+    expect(on()).toEqual(['One', 'Two'])
+    press('Three')
+    expect(saves.map((s) => s.patch.label_ids)).toEqual([[101], [101, 102], [101, 102, 103]])
+    await saves[1].land()
+    expect(on()).toEqual(['One', 'Two', 'Three'])
+    await saves[2].land()
+    expect(on()).toEqual(['One', 'Two', 'Three'])
+  })
+
+  it('labels: a refused second toggle goes back to what the first one saved', async () => {
+    render(<Host />)
+    press('One')
+    press('Two')
+    await saves[0].land()
+    await saves[1].refuse()
+    expect(on()).toEqual(['One'])
+  })
+
+  it('labels: a refused first toggle leaves the second one, which holds both', async () => {
+    render(<Host />)
+    press('One')
+    press('Two')
+    await saves[0].refuse()
+    expect(on()).toEqual(['One', 'Two'])
+    await saves[1].land()
+    expect(on()).toEqual(['One', 'Two'])
+  })
+
+  it('labels: a refused save of another field leaves a toggle still on its way', async () => {
+    render(<Host />)
+    press('One')
+    press('High')
+    await saves[1].refuse()
+    expect(on()).toEqual(['One'])
+  })
+
+  it('keeps only what the panel still shows of an unsaved patch', () => {
+    const values = (value: string) => ({ custom_field_values: [{ field_definition: 500, value }] })
+    // `local` shows the label that is on its way, a priority changed elsewhere since, and a custom field not updated yet.
+    const local = makeCard({ labels: [one, two], priority: 'high', ...values('Old') })
+    const reply = makeCard({ labels: [one], priority: 'medium', ...values('Saved') })
+    expect(keepUnsaved(reply, local, [{ label_ids: [101, 102] }, { priority: 'low' }, values('Next')]))
+      .toEqual({ ...reply, labels: [one, two] })
+  })
+
+  it('labels: a label made here stays while its save is on its way, and so does one toggled meanwhile', async () => {
+    const { createLabel } = await import('../api/boards')
+    let created!: (label: Label) => void
+    ;(createLabel as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { created = r }))
+    render(<Host />)
+    fireEvent.click(screen.getByText('+ New label'))
+    const input = screen.getByPlaceholderText('Label name')
+    fireEvent.change(input, { target: { value: 'Urgent' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    press('One')
+    await act(async () => { created(labelsOf([99])[0]) })
+    press('Two')
+    expect(saves.map((s) => s.patch.label_ids)).toEqual([[101], [101, 99], [101, 99, 102]])
+  })
+
+  it('weight: a step made while the last one is being saved is not lost', async () => {
+    vi.useFakeTimers()
+    try {
+      render(<Host />)
+      press('Increase weight')
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      press('Increase weight')
+      await saves[0].land()
+      press('Increase weight')
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      expect(saves.map((s) => s.patch.weight)).toEqual([2, 4])
+      press('Increase weight')
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      await saves[1].land()
+      expect(saves[2].patch.weight).toBe(5)
+      expect(screen.getByText('5')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('priority: the newer pick stays shown, and a change that came with the reply is taken', async () => {
+    render(<Host />)
+    const picked = () => ['Low', 'Medium', 'High'].filter((name) => screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true')
+    press('High')
+    press('Low')
+    expect(saves.map((s) => s.patch.priority)).toEqual(['high', 'low'])
+    await saves[0].land({ weight: 7 })
+    expect(picked()).toEqual(['Low'])
+    expect(screen.getByText('7')).toBeInTheDocument()
+    await saves[1].refuse()
+    expect(picked()).toEqual(['High'])
   })
 })
 

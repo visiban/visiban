@@ -133,7 +133,12 @@ export default function MultiSelectDropdown({
   // `selected` is usually a freshly parsed array each render; key the reset
   // on its content, not its identity.
   const selectedKey = selected.join("\u0000");
-  useEffect(() => { setPending(null); }, [selectedKey]);
+  const selectedKeyRef = useRef(selectedKey);
+  selectedKeyRef.current = selectedKey;
+  // The commit still being saved. Saves of one field go out in turn, so `selected` first catches up with an earlier
+  // one: dropping the newer picks then would leave them out of the next commit (#3509).
+  const savingRef = useRef<object | null>(null);
+  useEffect(() => { if (!savingRef.current) setPending(null); }, [selectedKey]);
 
   const current = pending ?? selected;
 
@@ -170,11 +175,20 @@ export default function MultiSelectDropdown({
     if (sameSet(draft, openedRef.current) || sameSet(draft, current)) return;
     if (!addOnly) setPending(draft);
     const result = onCommit(draft);
-    if (result && typeof (result as Promise<void>).catch === "function") {
-      (result as Promise<void>).catch(() => {
-        setPending(null);
-        setError(saveErrorMessage);
-      });
+    if (result && typeof (result as Promise<void>).then === "function") {
+      const saving = {};
+      const before = selectedKey;
+      savingRef.current = saving;
+      // Only the last commit's outcome counts: it holds what the ones before it picked.
+      const settle = (apply: () => void) => () => {
+        if (savingRef.current !== saving) return;
+        savingRef.current = null;
+        apply();
+      };
+      (result as Promise<void>).then(
+        settle(() => { if (selectedKeyRef.current !== before) setPending(null); }),
+        settle(() => { setPending(null); setError(saveErrorMessage); }),
+      );
     }
   };
 

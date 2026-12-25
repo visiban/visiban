@@ -7,11 +7,17 @@ interface PendingSave {
   parts: readonly string[];
   /** The card version it left. 0 until it lands, and when it failed. */
   version: number;
+  over: boolean;
+  /** It is over, any repeat of it included. */
   settled: Promise<void>;
+  /** It is over, was reported saved, or went out `MAX_WAIT_MS` ago: nothing waits for it any longer. */
+  released: Promise<void>;
 }
 
 /** A save stuck on a dead connection holds up the next one no longer than this. */
 const MAX_WAIT_MS = 10_000;
+/** What browsers accept in keepalive requests on their way at once: 64 KiB of bodies, and 256 requests in Chromium. */
+const MAX_OUTLIVING = { bytes: 65_536, requests: 200 };
 
 const pending = new Set<PendingSave>();
 /** Starts each save that is waiting its turn. */
@@ -29,13 +35,19 @@ onPageHide(() => {
 });
 const pageLeaving = () => leaving || document.visibilityState === "hidden";
 
+let outliving = { bytes: 0, requests: 0 };
 /**
- * Request options for a save of `data` that has to outlive its page. Safari drops an ordinary request started as the
- * page unloads; `keepalive` is the one it finishes. Browsers refuse a keepalive body over 64 KiB, so a larger one
+ * Sends a save of `data` with options that let it outlive its page. Safari drops an ordinary request started as the
+ * page unloads; `keepalive` is the one it finishes. Browsers refuse one past `MAX_OUTLIVING`, so what does not fit
  * (at up to 3 bytes a character) goes out the ordinary way.
  */
-export const outliveConfig = (data: object): AxiosRequestConfig | undefined =>
-  JSON.stringify(data).length * 3 < 65_536 ? { adapter: "fetch", fetchOptions: { keepalive: true } } : undefined;
+export function sendOutliving<T>(data: object, send: (config?: AxiosRequestConfig) => Promise<T>): Promise<T> {
+  const bytes = JSON.stringify(data).length * 3;
+  if (outliving.bytes + bytes >= MAX_OUTLIVING.bytes || outliving.requests >= MAX_OUTLIVING.requests) return send();
+  const count = (by: 1 | -1) => { outliving = { bytes: outliving.bytes + by * bytes, requests: outliving.requests + by }; };
+  count(1);
+  return send({ adapter: "fetch", fetchOptions: { keepalive: true } }).finally(() => { count(-1); });
+}
 
 /** Sends the save. `outlive`: as a request that has to survive its page. */
 type Run = (outlive: boolean) => Promise<Card>;
@@ -48,6 +60,7 @@ type Run = (outlive: boolean) => Promise<Card>;
  * and the order is checked afterwards. Every reply carries the card version its save left, so an earlier save with
  * the higher version landed last and put its older value back. This one is then sent again, unless the card has
  * changed since; it fails instead, and the field's own Retry takes over. A page that is really gone cannot check.
+ * Behind one that still hangs, a save is reported saved on its own reply and that check follows when the other ends.
  *
  * With nothing to wait for, `run` is called right away and its promise returned as it is. A save that waited, or
  * follows a failed one, always has to outlive the page: on a navigation Safari fails the requests on their way before
@@ -55,27 +68,39 @@ type Run = (outlive: boolean) => Promise<Card>;
  */
 export function saveInOrder(parts: readonly string[], run: Run, reread: () => Promise<Card>): Promise<Card> {
   const ahead = [...pending].filter((save) => save.parts.some((part) => parts.includes(part)));
-  const save: PendingSave = { parts, version: 0, settled: Promise.resolve() };
-  const result = ahead.length === 0 ? run(pageLeaving() || parts.some((part) => failed.has(part))) : sendAfter(ahead, run, reread);
-  save.settled = result
+  let release = () => {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const save: PendingSave = {
+    parts, version: 0, over: false, settled: Promise.resolve(), released: new Promise((resolve) => { release = resolve; }),
+  };
+  const send: Run = (outlive) => { timer ??= setTimeout(release, MAX_WAIT_MS); return run(outlive); };
+  const sent = ahead.length === 0 ? send(pageLeaving() || parts.some((part) => failed.has(part))) : sendAfter(ahead, send);
+  const checked = ahead.length === 0 ? sent : sent.then((saved) => checkOrder(ahead, saved, send, reread));
+  save.settled = checked
     .then((card) => { for (const part of parts) failed.delete(part); save.version = card.version; }, () => { for (const part of parts) failed.add(part); })
     .catch(() => {})
-    .finally(() => { pending.delete(save); });
+    .finally(() => { pending.delete(save); save.over = true; clearTimeout(timer); release(); });
   pending.add(save);
-  return result;
+  return ahead.length === 0 ? sent : sent.then(async (saved) => {
+    await Promise.all(ahead.map((earlier) => earlier.released));
+    if (ahead.every((earlier) => earlier.over)) return checked;
+    release();
+    return saved;
+  });
 }
 
-async function sendAfter(ahead: PendingSave[], run: Run, reread: () => Promise<Card>): Promise<Card> {
-  const settled = Promise.all(ahead.map((save) => save.settled));
-  const saved = await (pageLeaving() ? run(true) : new Promise<Card>((resolve, reject) => {
-    const start = () => { if (waiting.delete(start)) run(true).then(resolve, reject); };
-    waiting.add(start);
-    void settled.then(start);
-    setTimeout(start, MAX_WAIT_MS);
-  }));
-  await settled;
+/** Sends once nothing waits for the saves `ahead` any longer, or the page is on its way out. */
+const sendAfter = (ahead: PendingSave[], send: Run): Promise<Card> => (pageLeaving() ? send(true) : new Promise((resolve, reject) => {
+  const start = () => { if (waiting.delete(start)) send(true).then(resolve, reject); };
+  waiting.add(start);
+  void Promise.all(ahead.map((save) => save.released)).then(start);
+}));
+
+/** Puts `saved` back when one of the saves `ahead` landed after it. */
+async function checkOrder(ahead: PendingSave[], saved: Card, send: Run, reread: () => Promise<Card>): Promise<Card> {
+  await Promise.all(ahead.map((save) => save.settled));
   const last = Math.max(...ahead.map((save) => save.version));
   if (!(last > saved.version)) return saved;
   if ((await reread()).version > last) throw new Error("The card changed after an earlier save overtook this one");
-  return run(true);
+  return send(true);
 }
