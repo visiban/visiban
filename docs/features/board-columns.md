@@ -27,7 +27,7 @@ Columns represent the steps of a pipeline. Each column has:
     - Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](board-column-limits.md#hard-wip-enforcement) for a stricter mode.
     - Optionally, the **Show at-limit WIP indicator** board setting (off by default) surfaces the *at*-limit case too — see [At-limit WIP indicator](board-column-limits.md#at-limit-wip-indicator).
 - **Weight limit** — maximum total card weight (story points / effort) allowed. When the limit is exceeded (and the column is not also over WIP — that state wins) the count line adds `Weight weight/limit` in warning text.
-    - If the board has **Enforce weight limits** enabled (Board settings → Rules & limits), moving, creating, or restoring a card that would push the column over its budget — or raising a card's weight so that it would — returns a `409` error; board admins (or the card's assignee, when enabled) can override with `?force=true`.
+    - If the board has **Enforce weight limits** enabled (Board settings → Rules & limits), moving, creating, or restoring a card that would push the column over its budget — or raising a card's weight so that it would — returns a `409` error. Board admins (or the card's assignee, when enabled) can override with `?force=true`.
     - Lowering a card's weight is never blocked.
     - Enforcement is **on by default** for newly created boards; existing boards are unchanged.
 - **Allow card creation** — only columns with this enabled show the add-card input; useful for marking "done" columns as write-protected
@@ -86,4 +86,4 @@ Dragging a column reorders it. Deleting by drag needs ⌥ (Alt); the column `⋮
 
 - The drag overlay shows **Hold ⌥ to delete**. Holding ⌥ reveals a red **Delete** drop target at the right edge of the board and the hint reads **Drop on trash to delete**; release to hide it.
 - Dropping there opens the same confirmation as `Delete column…`: type the column name if it holds cards, or delete an empty column with one click.
-- If the column is the last column tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another column needs that field done, the confirmation names those swimlanes and columns: deleting the column removes the marks, so the requirements apply there.
+- If the column is the last column tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another column needs that field done, the confirmation names those swimlanes and columns. Deleting the column removes the marks, so the requirements apply there.

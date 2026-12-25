@@ -83,11 +83,11 @@ The at-risk clause is left out when no board is at risk. Under it, one line says
 
 Reload the page, or use **Retry**, to count again. The counts are not a weekly total. Home counts the boards on its first page of results (up to 50).
 
-The board status (On track, At risk, Off track) is still the one auto health calculates once a day, or the one set by hand, so a board can show "On track" next to a blocked card that turned up today. If the counts cannot be loaded, the boards still list, the rows say "Stale, blocked: couldn't load", and **Retry** beside the line at the top tries again.
+The board status (On track, At risk, Off track) is still the one auto health calculates once a day, or the one set by hand. A board can therefore show "On track" next to a blocked card that turned up today. If the counts cannot be loaded, the boards still list, the rows say "Stale, blocked: couldn't load", and **Retry** beside the line at the top tries again.
 
 - **Jump back in** shows the last three boards you opened *on this device*, with the group (or "Personal"), the status, a column bar, the card count, stale and blocked counts, and when you opened it. Where a status was set by hand or inherited from a group, the tile says so after the counts *(1.3+, #3028)*. It is stored in this browser only, so it is empty on a new device, and the section is hidden when it has nothing to show.
 - **My cards** *(1.3+)* lists the open cards assigned to you on every board you can open, so you can find your work without opening each board. Cards that are archived or in a done column are left out.
-    - Each row shows the card's title, its due date (in red when it is overdue), **Blocked** when it is blocked, and **Overdue** or **Stale** when they apply (an overdue card shows **Overdue** only, even if it is also stale), and the board and column it is in. Select a row to open the card on its board.
+    - Each row shows the card's title, its due date (in red when it is overdue), **Blocked** when it is blocked, and **Overdue** or **Stale** when they apply, and the board and column it is in. An overdue card shows **Overdue** only, even if it is also stale. Select a row to open the card on its board.
     - The soonest due cards come first, then cards without a due date, longest in their column first.
     - The list shows five rows (three on a phone or tablet); **Show all N** expands it to at most 50, and the heading counts every open card assigned to you. With none, the section says so.
     - It is not shown on first run, while Home itself could not load, and it does not update live: reload Home to refresh it.
@@ -120,7 +120,7 @@ The board status (On track, At risk, Off track) is still the one auto health cal
 
 **Import** and **New board** sit in the header *(1.3+, #3024)*; on a phone **New board** is a floating button and **Import** stays in the header. `⌘K` (`Ctrl K`) on Home also lists **New board**, **Import board** and **New group** under **Actions**; while a dialog or the navigation drawer is open they are disabled until you close it. In a hosted demo, creating boards, importing them and creating groups is disabled with the reason shown.
 
-**First run.** With no boards and no groups, Home leads with joining a team: **I have an invite link** (paste a link or token), then the options for a board of your own: **Create a board** (pick a template or start from the plain Kanban default) and **Import a board** (Visiban or Trello).
+**First run.** With no boards and no groups, Home leads with joining a team: **I have an invite link** (paste a link or token). Then come the options for a board of your own: **Create a board** (pick a template or start from the plain Kanban default) and **Import a board** (Visiban or Trello).
 
 Boards you start there are personal. The header has no **Import** here, because this page already offers it. If you are in a group that has no boards yet, you see the normal page with its empty list.
 

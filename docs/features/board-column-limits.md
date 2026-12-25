@@ -95,6 +95,6 @@ Every override is recorded in the card's history with who did it, on what basis 
 
 The column header always shows `count/limit` and a full meter at the limit. The **Show at-limit WIP indicator** board setting (off by default, admin-only, in **Board settings → Rules & limits → Limit enforcement**) adds a cue to collapsed columns and does not change the expanded header:
 
-- **Collapsed columns:** with the setting on, a collapsed column exactly at its limit shows its card count in stronger text with a small `=` after it, and its tooltip reads "Expand \"Name\" · At WIP limit (N/N)", and the collapsed button's accessible name also carries the limit state (at WIP limit, over WIP limit, or over weight limit). With the setting off, a collapsed column at its limit looks like any other.
+- **Collapsed columns:** with the setting on, a collapsed column exactly at its limit shows its card count in stronger text with a small `=` after it. Its tooltip reads "Expand \"Name\" · At WIP limit (N/N)", and the collapsed button's accessible name also carries the limit state (at WIP limit, over WIP limit, or over weight limit). With the setting off, a collapsed column at its limit looks like any other.
 
 This setting is purely ambient: it does not change limit enforcement, which is controlled independently by **Enforce WIP limits** / **Hard mode (no admin override)** above.

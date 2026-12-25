@@ -24,7 +24,7 @@ Both apply to every card in the column; for one card's own to-dos, use its check
 - To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
 
 - A card that enters a column starts in its first sub-column, unless you drop it on a later one.
-- A card can leave a column before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details), you get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early").
+- A card can leave a column before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details). You get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early").
 
     When you moved one card and it left early, the warning has a **Move back** button that returns it to the column, swimlane, position and sub-column it came from. If the card has since changed column, swimlane or sub-column, it stays where it is, and the usual limits and entry requirements still apply to the move back. The history keeps both moves.
 - **Move to…** in the card menu and the bulk toolbar, and **Move** in the card's details, list every sub-column of a column with sub-columns. Picking a plain column, or moving a card some other way without picking a sub-column, places it in the column's first sub-column.

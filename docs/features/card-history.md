@@ -144,7 +144,7 @@ Color is never the only signal:
 - Card text fades with age, and the darkest step adds an inner outline.
 - A stale card's status line reads `Stale: 41 days in Review` (`41d` at Dense; `Stale 41d` when less than 180 px is left after the due date).
 - Hovering a tinted card shows board admins the idle days, threshold, multiple and blockers; other members see `Stale: 41 days in Review · Age counts from when the card entered the column` (no `Stale:` on a yellow card), plus any blockers on a stale one.
-- Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows (in Compact there is no tint, and the meter sits at the card's left edge, before the title) one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step. The meter never makes a card taller; a long title is shortened a little sooner.
+- Where no stale status shows (Compact layout, or an overdue or due-soon status line), a meter before the title shows one to three solid bars (1×, 2×, 3× and beyond), or a short outlined bar for the yellow step. In Compact there is no tint, and the meter sits at the card's left edge, before the title. The meter never makes a card taller; a long title is shortened a little sooner.
 - Screen readers hear the status-line wording, or "9 days in Review, approaching stale" on the yellow step.
 
 The **warning point**, `stale_warning_pct`, is the percentage of the threshold used before the yellow tint appears: 75% of 14 days is 10.5 days. `0` turns the yellow step off; `100` puts it at the threshold.

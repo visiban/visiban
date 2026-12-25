@@ -68,10 +68,10 @@ From 1024px wide the paired panels sit side by side; below that every panel take
 
 ### Page states
 
-- **Loading.** Each region shows a gray skeleton the size of its final panel (a chart panel gets a title, a summary line, the 260px chart and two note lines), the first chart panel says "Loading flow metrics…", and the filters stay usable. The pulse stops under reduced motion. A refetch keeps the previous numbers on screen, dimmed.
+- **Loading.** Each region shows a gray skeleton the size of its final panel (a chart panel gets a title, a summary line, the 260px chart and two note lines). The first chart panel says "Loading flow metrics…", and the filters stay usable. The pulse stops under reduced motion. A refetch keeps the previous numbers on screen, dimmed.
 - **Nothing has moved yet.** A board with no card movement shows a short explanation, a dimmed example bar labeled as an example, and **Go to board**.
 - **Too little data.** The page still renders. The bottleneck panel says "Too early to say" with the reason, and a tile marks its value **Provisional** and says what is withheld and when it appears.
-- **Could not load.** The Overview's charts come from one request, so they load, and fail, together: each chart and tile then says it could not load, the page shows **Some panels failed to load.** with **Retry**, and the dwell time heatmap, which has its own request, still draws.
+- **Could not load.** The Overview's charts come from one request, so they load, and fail, together. Each chart and tile then says it could not load, the page shows **Some panels failed to load.** with **Retry**, and the dwell time heatmap, which has its own request, still draws.
     - When a *refresh* fails after the page has loaded, the charts keep the last numbers, with their period, and the page shows **Could not refresh analytics. The numbers below are from the last load.** with **Retry**.
     - If you had changed Date range, Swimlane, Label or **Break down by** (in the Swimlanes view: Date range, Label or **Group lanes by**), it adds **They do not reflect your latest filter change.**
     - When the last result was empty it says **The message below is from the last load.** instead.

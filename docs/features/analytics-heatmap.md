@@ -55,7 +55,7 @@ A column with no card in any swimlane reads **No cards** in Current mode. CSV ex
 - With the defaults (7 days, 50%), the boundary is 3.5 days. With 75%, it is 5.25 days.
 - A value of `0` turns the Near band off, so cells are uncolored until the threshold.
 - The card [aging tint](card-history.md#card-aging-tint) uses the same boundary.
-- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d` but stays uncolored against a 7-day threshold when the Near band is off, or when it begins at the threshold, and yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays uncolored (*fixed in 1.3*).
+- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d`. Against a 7-day threshold it stays uncolored when the Near band is off, or when that band begins at the threshold, and turns yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays uncolored (*fixed in 1.3*).
 - The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays uncolored (*changed in 1.3*). A threshold of `0` counts as 1 day for the colors.
 
 !!! note "Changed in 1.2"
@@ -102,7 +102,7 @@ Click **Export CSV**, at the right of the filter bar, to download the heatmap da
 The file includes:
 
 - all active columns, the velocity column, and a stalled card count per swimlane (the stalled count follows the same planned-child rule as Needs attention)
-- <span class="vb-version" title="Added in 1.3">1.3+</span> for each column split into sub-columns, two more columns, "(Build, work days)" and "(Build, wait days)", the mean work and wait time from the Table view; they come after every other column, so a script that reads the file by position keeps working
+- <span class="vb-version" title="Added in 1.3">1.3+</span> for each column split into sub-columns, two more columns, "(Build, work days)" and "(Build, wait days)", the mean work and wait time from the Table view. They come after every other column, so a script that reads the file by position keeps working
 - after those, one column per sub-column, "(Build, Doing, median days)", the Table view's [per-sub-column medians](flow-metrics.md#work-and-wait), empty where the median is withheld; a board with no sub-columns gets the same file as before
 
 The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview does not wait for it. Names in the export are quoted where needed, and a name that starts with `=`, `+`, `-` or `@` gets an apostrophe in front so a spreadsheet does not run it as a formula, the same as the board CSV export (before 1.3 those characters were removed).

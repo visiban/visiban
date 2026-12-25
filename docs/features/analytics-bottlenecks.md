@@ -24,16 +24,16 @@ Medians here are the nearest-rank 50th percentile: see [how medians are counted]
 - **Labels:** a card with several labels is counted once in each, so the group numbers can add up to more than the board's.
 - **Custom fields:** cards with no value for the field are left out.
 - When no card in the view has a value to break down by, a status line replaces the legend ("No cards in this view have a swimlane to break down by.", or the same for label or the field) and the charts stay uncolored.
-- **Swimlanes count at the time of the work** (*changed in 1.3*): counts follow the swimlane the card was in at the moment they are dated by, blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane.
+- **Swimlanes count at the time of the work** (*changed in 1.3*): counts follow the swimlane the card was in at the moment they are dated by. Blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane.
     - A finished card counts under the swimlane it entered the done column in, and a card that moved to another swimlane after it finished stays with the first.
     - A card in progress counts under the swimlane it is in now.
-    - A stay in a column, counted whole, counts under the swimlane the card was in when it left the column (a swimlane change made by the exit move itself does not count, and a change during the stay moves the whole stay to the later swimlane).
+    - A stay in a column, counted whole, counts under the swimlane the card was in when it left the column. A swimlane change made by the exit move itself does not count, and a change during the stay moves the whole stay to the later swimlane.
     - A card dragged straight into done in another swimlane counts as finished in the new swimlane, while its blocked time and its last stay count in the one it left.
     - Work recorded in a swimlane that has since been deleted is left out of the swimlane groups and still counts in the board's numbers.
 - Labels and custom fields use each card's current values: their history is not recorded.
 - **Parent:** on a board where a card has a parent you can open, **Break down by** offers the parent boards' name for a parent (for example **Initiative**, or **Parent** when they differ) and groups each card by its current parent card, named by the parent's title (`group_by=parent` in the API).
     - An archived parent keeps its own group, labeled "(archived)".
-    - Cards with no parent are left out of the parent groups (the breakdown's `excluded`), and so are cards whose parent is on a board you cannot open: initiatives on parent boards you can't open count as **No initiative**, and that parent is never named, counted or listed on its own.
+    - Cards with no parent are left out of the parent groups (the breakdown's `excluded`). So are cards whose parent is on a board you cannot open: initiatives on parent boards you can't open count as **No initiative**, and that parent is never named, counted or listed on its own.
     - `metrics/parents/` lists the parents you can open, which is what the menu offers.
 
     Under this breakdown the page adds **Cycle time by initiative** (the term follows the parent boards) below the cycle-time chart:
@@ -42,12 +42,12 @@ Medians here are the nearest-rank 50th percentile: see [how medians are counted]
     - A parent with fewer than 5 finished cards shows "Not enough cards (3 of 5)" and no bar.
     - After the five named parents comes **Other · N** (N parents folded into it), and **No initiative** comes last with a hollow dot (the cycle-time `grouping.excluded_percentiles`).
 
-    The **Bottleneck** panel adds one line when most of the cards waiting in the bottleneck column belong to one parent you can open, for example "3 of the 5 waiting cards belong to Mobile offline mode."; it is left out when the largest share is No initiative, Other, or a tie.
+    The **Bottleneck** panel adds one line when most of the cards waiting in the bottleneck column belong to one parent you can open, for example "3 of the 5 waiting cards belong to Mobile offline mode." It is left out when the largest share is No initiative, Other, or a tie.
 - The [Summary view](analytics-summary.md#summary-view) finished counts and average cycle time, and the [dwell time heatmap](analytics-heatmap.md#dwell-time-heatmap) rows, still use each card's current swimlane, so for a card that changed swimlane they can differ from the breakdown and the Swimlanes view.
 
 ## Bottleneck
 
-The panel names the column the server reports as the bottleneck (the column that is not done and whose queue grew the most across the period, the hatched band of the cumulative flow chart; the first column that is not done (where new work arrives) is never named) and states its numbers in one sentence:
+The panel names the column the server reports as the bottleneck and states its numbers in one sentence. That is the column that is not done and whose queue grew the most across the period (the hatched band of the cumulative flow chart); the first column that is not done (where new work arrives) is never named. The sentence is one of:
 
 - **Median time:** the 50th percentile of completed time in that column ([dwell](flow-metrics.md#flow-metric-definitions)), as in "Cards spend 6.2 days here". *Changed in 1.3*: "wait" means only the time in a split column's last sub-column, and nothing in a column that [counts it as work](sub-columns.md#last-sub-column-work) ([Work and wait](flow-metrics.md#work-and-wait)).
 - **Share of the cycle:** the column's median time divided by the median cycle time, in words ("about half of the whole cycle"). It is a ratio of two medians, worked out in the browser from the numbers the server returns, so it is approximate; it is left out when either median is withheld or the median cycle time is 0.
@@ -92,7 +92,7 @@ One row, left to right, inside a box that scrolls sideways when the panel is nar
 - A final connector, the average number of cards finished per week, each card counted once at its first entry into a done column (a card moved from one done column to another is not counted again).
 - A **Done** box with the number of cards finished in the period: every card whose first entry into a done column falls in the selected range, partial weeks included.
     - It uses the same date window as the cycle time, so it can be higher than the Throughput chart, which counts whole weeks only.
-    - It can also be higher than the number of cards in the cycle-time chart, because it counts every finished card, including one that went straight to done or has incomplete history; cycle time needs a start, so those cards have no cycle time.
+    - It can also be higher than the number of cards in the cycle-time chart, because it counts every finished card, including one that went straight to done or has incomplete history. Cycle time needs a start, so those cards have no cycle time.
 
 **Where the time goes** sits under the row: one bar, "All cards" (or one bar per group under [Break down by](#break-down-by)), segmented by in-progress column.
 
@@ -141,10 +141,10 @@ A card with no sub-column record for its time in the column (history from before
 Opening the link waits for the numbers, then opens the drawer:
 
 - The card is looked up only among the cards the drawer lists, so a link never shows a card the viewer cannot open.
-- A card that has moved or finished, is outside the filters, is on another board, or is not in the sample of a column with more than 300 aged cards gets one notice, "The linked card is not listed here", with no reason given.
+- A card that has moved or finished, is outside the filters, is on another board, or is not in the sample of a column with more than 300 aged cards gets one notice: "The linked card is not listed here". No reason is given.
 - A column the board no longer has is ignored.
 
-The open drawer and the URL stay in step: closing the drawer, or changing a filter (which closes it), removes the drill from the URL, so switching to Swimlanes and back never reopens a drawer you closed, and going Back to a URL without the drill closes it.
+The open drawer and the URL stay in step: closing the drawer, or changing a filter (which closes it), removes the drill from the URL. So switching to Swimlanes and back never reopens a drawer you closed, and going Back to a URL without the drill closes it.
 
 A card's **transitions** list its moves between columns and between sub-columns together, oldest first, from the same history as the card's Comments and history tab.
 

@@ -35,7 +35,7 @@ You can also apply a preset from the [command palette](keyboard-shortcuts.md) (�
 
 Choosing the preset that is already active, and unmodified, changes nothing and shows a short notice, **“Default” is already applied**, so you know the choice registered. A long preset name is shortened on the trigger; hover it to see the full name.
 
-The trigger names a preset only when one is actually in use: one you chose, or the board's default preset. A density or overlay you set yourself is not shown as a preset even when its values match one.
+The trigger names a preset only when one is in use: one you chose, or the board's default preset. A density or overlay you set yourself is not shown as a preset even when its values match one.
 
 ### Modified and Reset
 
@@ -45,7 +45,7 @@ Choosing the modified preset again does the same. Reset also shows a notice with
 
 **Board Settings → Display** says when a preset set your density: the **Use my own density** toggle reads `Set by preset “Default” for your view only`.
 
-- Turning it off returns you to the board default preset's density if the board has one that sets a density, otherwise to the board's own density; the toggle says which, and says the preset will show as Modified when that density differs.
+- Turning it off returns you to the board default preset's density if the board has one that sets a density, otherwise to the board's own density. The toggle says which, and says the preset will show as Modified when that density differs.
 - Turning the toggle on starts from the density you see now, so it never changes your view by itself.
 - When the density comes from the board's default preset instead, the tab reads `Set by preset “Default”: your view shows standard density.`
 

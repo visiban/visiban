@@ -94,7 +94,7 @@ Analytics says which rule a board uses: the cycle time and age panels show "Meas
 **How the split is worked out.** The median time of a column and the medians of its work and wait cannot be added: each is the middle of a different ordering. So Analytics splits the median time by a share instead:
 
 - The server adds up the wait and the total time of the visits that ended in the period and have a sub-column record, and the wait's share of that total times the median is the wait part; the rest is the work part. The two parts always add up to the median time.
-- They are left out while the median is (fewer than 5 visits), while fewer than 5 visits have a sub-column record (so a column split last week does not show a split from one card), and on a column with no sub-columns.
+- They are left out while the median is (fewer than 5 visits), while fewer than 5 visits have a sub-column record (so a column split last week does not show a split from one card). They are also left out on a column with no sub-columns.
 - Visits that have no sub-column record, from before the column was split or before 1.3, are left out of the share but still count in the median time; `split_sample_size` says how many visits the share is over.
 - Work time includes blocked time, as everywhere else.
 
@@ -144,7 +144,7 @@ Cycle-time samples carry the same two fields: `wait_days` is 0 and `work_days` e
 
 Time a card spends archived inside a cycle counts as work time: only visits are split into work and wait, and archiving closes the visit, so an archived span is never wait. This is a known simplification.
 
-Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the column's last sub-column is wait (work, when the column counts it as work), and one earlier is work, as every other measure keeps it.
+Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the column's last sub-column is wait (work, when the column counts it as work). One earlier is work, as every other measure keeps it.
 
 It stays its own metric too (**Blocked time** above): each sub-column's `blocked_days` reports it, and the column drawer says, for example, "Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened."
 
@@ -159,7 +159,7 @@ Counting it in the first sub-column would make that sub-column's median the whol
 
 A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the column (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
 
-Which sub-column is "last" is read from the column as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the column: if the column gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
+Which sub-column is "last" is read from the column as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the column. If the column gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
 
 Two positions have no sub-column on record and are judged by their place in today's column instead:
 
