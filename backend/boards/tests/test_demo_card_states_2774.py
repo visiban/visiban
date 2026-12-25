@@ -94,7 +94,10 @@ class DemoDimensionPlanAndFieldChangeTests(TestCase):
 
     def test_the_field_change_row_carries_the_current_value(self):
         (title, field, _actor), = self.spec["custom_field_changes"]
-        row = CardActivity.objects.get(card__board=self.board, card__title=title, event_type="custom_field_changed")
+        # By field: the card's check answers have rows of the same type (#3507).
+        row = CardActivity.objects.get(
+            card__board=self.board, card__title=title, event_type="custom_field_changed", item_text=field,
+        )
         card = Card.objects.get(board=self.board, title=title)
         self.assertEqual((row.item_text, row.to_value), (field, card.custom_field_values.get(field_definition__name=field).value))
 

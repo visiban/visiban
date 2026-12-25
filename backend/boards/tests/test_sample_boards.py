@@ -23,6 +23,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from boards.management.commands._sample_export import NOT_CARRIED_EVENT_TYPES
 from boards.models import (
     Board, CardActivity, CardBlock, CardComment, CardDimensionPlan, CardExternalRef, CardMovement,
     CardRelation, CustomFieldDefinition, CustomFieldValue, SwimlaneCustomFieldDefinition,
@@ -36,31 +37,26 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = json.loads((SAMPLE_DIR / "manifest.json").read_text(encoding="utf-8"))
 TEMPLATES = sorted(p for p in SAMPLE_DIR.glob("*.json") if p.name != "manifest.json")
 
-# Every CardActivity type the JSON format can carry. Links and files are the
-# exception: the format has no attachment or card-link (CardReference, #2890)
-# payload until #2897, so a sample entry would describe a file or link the
-# imported card does not have.
-CARRIED_EVENT_TYPES = {
-    e.value for e in CardActivity.EventType
-} - {
-    CardActivity.EventType.ATTACHMENT_ADDED, CardActivity.EventType.ATTACHMENT_DELETED,
-    CardActivity.EventType.ATTACHMENT_CHANGED,
-    CardActivity.EventType.REFERENCE_ADDED, CardActivity.EventType.REFERENCE_REMOVED,
-    CardActivity.EventType.REFERENCE_CHANGED,
-    # Parent/child link events (#1104) record a cross-board parent/child link. A sample is
-    # one board, so a link entry would name a card on a board that is not in
-    # the file. The board-deleted removals (#2208) are the same: each one
-    # records a link to a card on another board that was deleted.
-    CardActivity.EventType.PARENT_LINKED, CardActivity.EventType.PARENT_UNLINKED,
-    CardActivity.EventType.CHILD_LINKED, CardActivity.EventType.CHILD_UNLINKED,
-    CardActivity.EventType.PARENT_REMOVED_BOARD_DELETED,
-    CardActivity.EventType.CHILDREN_REMOVED_BOARD_DELETED,
-    # Planned-child events (#2371) exist only on a card with a cross-board parent
-    # link (Needed is a column of the PARENT's board), and the importer cannot
-    # create links, so a sample entry would describe a state the import can't
-    # reproduce.
-    CardActivity.EventType.PLANNED_RELEASED, CardActivity.EventType.NEEDED_CHANGED,
-}
+# Every CardActivity type a single-board sample can carry; the exporter says
+# which it leaves out, and why (#3507).
+CARRIED_EVENT_TYPES = {e.value for e in CardActivity.EventType} - {e.value for e in NOT_CARRIED_EVENT_TYPES}
+
+# The boards written for the gallery, or shaped like them (#2774). The rules about
+# how much a sample shows off (every field kind, one column over its limit, an
+# open dependency) are theirs. The other demo boards (#3507) are samples too, but
+# each is shaped by what it shows on the demo: Simple Kanban is meant to be plain.
+# Rules about being importable and consistent apply to every sample.
+WRITTEN_FOR_THE_GALLERY = frozenset({
+    "software_development", "sales_overlay", "simple_kanban", "sales_pipeline", "product_roadmap", "customer_support",
+    "customer_success", "project_delivery", "content_production", "hiring_recruiting", "infra_devops", "legal_compliance",
+})
+
+
+def _gallery_templates():
+    found = [p for p in TEMPLATES if p.stem in WRITTEN_FOR_THE_GALLERY]
+    assert len(found) == len(WRITTEN_FOR_THE_GALLERY), "a listed sample is missing"
+    return found
+
 
 # (title regex, columns the card may legitimately sit in) per template.
 STAGE_EXPECTATIONS = {
@@ -174,7 +170,7 @@ class SampleBoardFeatureCoverageTests(SimpleTestCase):
     """The samples exist to show the product off; these pin what they show."""
 
     def test_every_template_carries_the_1_2_board_features(self):
-        for path in TEMPLATES:
+        for path in _gallery_templates():
             data = _load(path)
             with self.subTest(path.name):
                 self.assertGreaterEqual(len(data["custom_fields"]), 6)
@@ -190,16 +186,17 @@ class SampleBoardFeatureCoverageTests(SimpleTestCase):
 
     def test_every_board_shows_exactly_one_column_over_its_wip_limit(self):
         """Enough to show the over-limit flag, not so many the board reads as broken."""
-        for path in TEMPLATES:
+        for path in _gallery_templates():
             data = _load(path)
             live = collections.Counter(c["column"] for c in data["cards"] if not c.get("archived_at"))
             over = [c["name"] for c in data["columns"] if c["wip_limit"] and live[c["name"]] > c["wip_limit"]]
-            self.assertEqual(len(over), 1, (path.name, over))
+            # The flagship runs over in two on purpose (#2599).
+            self.assertEqual(len(over), 2 if path.stem == "sales_overlay" else 1, (path.name, over))
             self.assertTrue(any(c.get("weight_limit") for c in data["columns"]), path.name)
 
     def test_every_board_has_an_active_blocker_and_valid_relations(self):
         """#1448: relations by index into ``cards``, at least one open dependency per board."""
-        for path in TEMPLATES:
+        for path in _gallery_templates():
             data = _load(path)
             cards = data["cards"]
             done = {c["name"] for c in data["columns"] if c.get("is_done")}
@@ -263,15 +260,15 @@ class SampleBoardFeatureCoverageTests(SimpleTestCase):
         self.assertGreaterEqual(closed, 1)
         self.assertGreaterEqual(opened, 1)
 
-    def test_newest_event_is_a_day_before_the_anchor(self):
+    def test_no_event_is_after_the_anchors_midnight(self):
         """An import moves the anchor (noon) to noon on the import day. With
-        every event at least a day before it, an import at any hour dates
-        nothing in the future (#1889)."""
+        every event at or before that day's midnight, an import at any hour
+        dates nothing in the future (#1889, #3507)."""
         import datetime
 
         for path in TEMPLATES:
             data = _load(path)
-            anchor = datetime.datetime.fromisoformat(f"{data_anchor(path)}T12:00:00+00:00")
+            anchor = datetime.datetime.fromisoformat(f"{data_anchor(path)}T00:00:00+00:00")
             stamps = [
                 datetime.datetime.fromisoformat(ts)
                 for c in data["cards"]
@@ -282,7 +279,7 @@ class SampleBoardFeatureCoverageTests(SimpleTestCase):
                 + [cm["created_at"] for cm in c["comments"]]
                 if ts
             ]
-            self.assertLessEqual(max(stamps), anchor - datetime.timedelta(days=1), path.name)
+            self.assertLessEqual(max(stamps), anchor, path.name)
 
     def test_sales_overlay_uses_every_card_field_type_and_fifteen_row_fields(self):
         data = _load(SAMPLE_DIR / "sales_overlay.json")

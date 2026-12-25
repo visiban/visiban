@@ -447,11 +447,10 @@ volumes:
   {{- with include "visiban.outboundCA.volume" . }}
   {{- . | nindent 2 }}
   {{- end }}
-  # The base demo board seeds one small attachment, and the root filesystem is
-  # read-only. The file lands in this pod's own scratch volume, NOT in the
-  # backend pod's media (demo mode has no shared media volume by design: the
-  # media PVC is refused), so that one seeded attachment has no file behind it
-  # on the served instance and its download answers 404.
+  # The root filesystem is read-only, and the media directory must still be
+  # writable. The demo boards seed no attachment. A file written here would land
+  # in this pod's own scratch volume, NOT in the backend pod's media (demo mode
+  # has no shared media volume by design: the media PVC is refused).
   - name: media
     emptyDir: {}
 initContainers:

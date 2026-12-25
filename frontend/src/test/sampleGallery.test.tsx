@@ -20,8 +20,8 @@ const mockFile = getSampleBoardFile as Mock
 
 // Six samples: four fit the collapsed view, two sit behind "Show all".
 const SAMPLES: SampleBoardSummary[] = [
-  ['sales_overlay', 'Sales Overlay', 'account', 42],
-  ['simple_kanban', 'Simple Kanban', 'team', 113],
+  ['sales_overlay', 'Sales Territory (Overlay)', 'account', 42],
+  ['simple_kanban', 'Team Board', 'team', 113],
   ['sales_pipeline', 'Sales Pipeline', 'region', 60],
   ['product_roadmap', 'Product Roadmap', 'quarter', 50],
   ['customer_support', 'Customer Support', 'priority', 70],
@@ -49,7 +49,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const blob = () => new Blob(['{"name":"Sales Overlay"}'], { type: 'application/json' })
+const blob = () => new Blob(['{"name":"Sales Territory (Overlay)"}'], { type: 'application/json' })
 
 async function renderModal(overrides: { onImport?: Mock; onCancel?: Mock } = {}) {
   const onImport = overrides.onImport ?? vi.fn().mockResolvedValue(undefined)
@@ -88,16 +88,16 @@ describe('SampleGallery — layout (#1452)', () => {
   it('shows the first four samples, the count, and a Show all expander', async () => {
     await renderModal()
     expect(screen.getByText('6 samples')).toBeInTheDocument()
-    expect(cardTitles()).toEqual(['Sales Overlay', 'Simple Kanban', 'Sales Pipeline', 'Product Roadmap'])
+    expect(cardTitles()).toEqual(['Sales Territory (Overlay)', 'Team Board', 'Sales Pipeline', 'Product Roadmap'])
     expect(screen.getByRole('button', { name: /Show all 6 samples/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('renders each card from the manifest: count, theme and one-line description', async () => {
     await renderModal()
-    const item = card('Sales Overlay').closest('li') as HTMLElement
+    const item = card('Sales Territory (Overlay)').closest('li') as HTMLElement
     expect(within(item).getByText('~42 cards')).toBeInTheDocument()
     expect(within(item).getByText('Swimlanes by account')).toBeInTheDocument()
-    expect(within(item).getByText('Sales Overlay description.')).toBeInTheDocument()
+    expect(within(item).getByText('Sales Territory (Overlay) description.')).toBeInTheDocument()
   })
 
   it('shows identical Includes badges once, not on every card', async () => {
@@ -108,13 +108,31 @@ describe('SampleGallery — layout (#1452)', () => {
     expect(within(groups[0]).getAllByText(/Labels|Checklists|Comments|History/)).toHaveLength(4)
   })
 
-  it('shows per-card Includes badges as soon as one sample differs', async () => {
+  const badgeRow = (title: string) =>
+    within(card(title).closest('li') as HTMLElement).queryByRole('group', { name: 'Includes' })
+  const badges = (row: HTMLElement) => within(row).getAllByText(/Labels|Checklists|Comments|History/).map((el) => el.textContent)
+
+  it('shows the majority set once, and badges only on the cards that differ', async () => {
     mockList.mockResolvedValue(SAMPLES.map((x, i) => (i === 1 ? { ...x, includes: ['labels' as const] } : x)))
     await renderModal()
     expect(screen.queryByText('Every sample includes')).not.toBeInTheDocument()
-    const item = card('Simple Kanban').closest('li') as HTMLElement
-    expect(within(within(item).getByRole('group', { name: 'Includes' })).getAllByText(/Labels|Checklists|Comments|History/)).toHaveLength(1)
+    const line = screen.getByText('Most samples include').parentElement as HTMLElement
+    expect(badges(line)).toEqual(['Labels', 'Checklists', 'Comments', 'History'])
+    expect(badges(badgeRow('Team Board')!)).toEqual(['Labels'])
+    expect(badgeRow('Sales Territory (Overlay)')).not.toBeInTheDocument()
+    expect(badgeRow('Sales Pipeline')).not.toBeInTheDocument()
+    expect(badgeRow('Product Roadmap')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: 'Includes' })).toHaveLength(2)
+  })
+
+  it('shows badges on every card and no line when no set is held by more than half', async () => {
+    // Three against three: exactly half is not a majority.
+    mockList.mockResolvedValue(SAMPLES.map((x, i) => (i % 2 === 1 ? { ...x, includes: ['labels' as const] } : x)))
+    await renderModal()
+    expect(screen.queryByText(/^(Every sample includes|Most samples include)$/)).not.toBeInTheDocument()
     expect(screen.getAllByRole('group', { name: 'Includes' })).toHaveLength(4)
+    expect(badges(badgeRow('Team Board')!)).toEqual(['Labels'])
+    expect(badges(badgeRow('Sales Pipeline')!)).toHaveLength(4)
   })
 
   it('pluralizes the count', async () => {
@@ -126,7 +144,7 @@ describe('SampleGallery — layout (#1452)', () => {
   it('shows only three samples below 560px', async () => {
     stubNarrowViewport(true)
     await renderModal()
-    expect(cardTitles()).toEqual(['Sales Overlay', 'Simple Kanban', 'Sales Pipeline'])
+    expect(cardTitles()).toEqual(['Sales Territory (Overlay)', 'Team Board', 'Sales Pipeline'])
     expect(screen.getByRole('button', { name: /Show all 6 samples/ })).toBeInTheDocument()
   })
 
@@ -164,57 +182,57 @@ describe('SampleGallery — expand and collapse focus', () => {
     await waitFor(() => expect(card('Customer Support')).toHaveFocus())
     await user.click(screen.getByRole('button', { name: /Show fewer samples/ }))
     expect(card('Product Roadmap')).toHaveAttribute('tabindex', '0')
-    expect(card('Sales Overlay')).toHaveAttribute('tabindex', '-1')
+    expect(card('Sales Territory (Overlay)')).toHaveAttribute('tabindex', '-1')
   })
 })
 
 describe('SampleGallery — keyboard', () => {
   it('opens with focus on the first card and makes the gallery one Tab stop', async () => {
     await renderModal()
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
     const stops = screen.getAllByRole('button', { name: /^Use this sample: / }).filter((b) => b.getAttribute('tabindex') === '0')
     expect(stops).toHaveLength(1)
   })
 
   it('arrow keys move in two dimensions without selecting, and Home/End jump', async () => {
     const { user } = await renderModal()
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
     await user.keyboard('{ArrowRight}')
-    expect(card('Simple Kanban')).toHaveFocus()
+    expect(card('Team Board')).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(card('Product Roadmap')).toHaveFocus() // same column, next row
     await user.keyboard('{ArrowLeft}')
     expect(card('Sales Pipeline')).toHaveFocus() // previous in reading order
     await user.keyboard('{ArrowUp}')
-    expect(card('Sales Overlay')).toHaveFocus()
+    expect(card('Sales Territory (Overlay)')).toHaveFocus()
     await user.keyboard('{End}')
     expect(card('Product Roadmap')).toHaveFocus()
     await user.keyboard('{Home}')
-    expect(card('Sales Overlay')).toHaveFocus()
+    expect(card('Sales Territory (Overlay)')).toHaveFocus()
     expect(mockFile).not.toHaveBeenCalled()
   })
 
   it('moves the roving tab stop with focus', async () => {
     const { user } = await renderModal()
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
     await user.keyboard('{ArrowRight}')
-    expect(card('Simple Kanban')).toHaveAttribute('tabindex', '0')
-    expect(card('Sales Overlay')).toHaveAttribute('tabindex', '-1')
+    expect(card('Team Board')).toHaveAttribute('tabindex', '0')
+    expect(card('Sales Territory (Overlay)')).toHaveAttribute('tabindex', '-1')
   })
 
   it('in a single column, Up and Down step one card', async () => {
     stubNarrowViewport(true)
     const { user } = await renderModal()
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
     await user.keyboard('{ArrowDown}')
-    expect(card('Simple Kanban')).toHaveFocus()
+    expect(card('Team Board')).toHaveFocus()
     await user.keyboard('{ArrowUp}')
-    expect(card('Sales Overlay')).toHaveFocus()
+    expect(card('Sales Territory (Overlay)')).toHaveFocus()
   })
 
   it('Enter on a focused card uses the sample', async () => {
     const { user } = await renderModal()
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
     await user.keyboard('{Enter}')
     expect(mockFile).toHaveBeenCalledWith('sales_overlay', expect.any(AbortSignal))
   })
@@ -223,10 +241,10 @@ describe('SampleGallery — keyboard', () => {
 describe('SampleGallery — choosing a sample', () => {
   it('fetches the file and lands on the include step with a source row', async () => {
     const { user } = await renderModal()
-    await user.click(screen.getByRole('button', { name: 'Use this sample: Sales Overlay' }))
+    await user.click(screen.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' }))
 
     await screen.findByText(/From sample:/)
-    expect(screen.getByText('Sales Overlay', { selector: 'span.font-medium' })).toBeInTheDocument()
+    expect(screen.getByText('Sales Territory (Overlay)', { selector: 'span.font-medium' })).toBeInTheDocument()
     expect(screen.getByText(/~42 cards/, { selector: 'span.text-sm' })).toBeInTheDocument()
     // The gallery and the dropzone give way to the source row; the include step is shown.
     expect(screen.queryByRole('heading', { name: 'Start from a sample' })).not.toBeInTheDocument()
@@ -238,7 +256,7 @@ describe('SampleGallery — choosing a sample', () => {
 
   it('imports the fetched file through onImport with the date anchor and no name', async () => {
     const { user, onImport } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await screen.findByText(/From sample:/)
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -254,7 +272,7 @@ describe('SampleGallery — choosing a sample', () => {
 
   it('tells onImport the file is a sample, so unmatched demo assignees stay out of the notice (#2198)', async () => {
     const { user, onImport } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await screen.findByText(/From sample:/)
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
@@ -264,7 +282,7 @@ describe('SampleGallery — choosing a sample', () => {
 
   it('keeps the include choices alongside the date shift', async () => {
     const { user, onImport } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await screen.findByText(/From sample:/)
     await user.click(screen.getByRole('checkbox', { name: 'Comments' }))
     await user.click(screen.getByRole('button', { name: 'Import' }))
@@ -308,17 +326,17 @@ describe('SampleGallery — loading and cancel', () => {
     const d = deferred<Blob>()
     mockFile.mockReturnValue(d.promise)
     const { user } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
 
     expect(await screen.findByText('Loading sample…')).toBeInTheDocument()
     // Announced once, by the modal's single live region; the card text is visual only.
-    expect(screen.getByRole('status')).toHaveTextContent('Loading the Sales Overlay sample.')
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the Sales Territory (Overlay) sample.')
     expect(screen.getByText('Loading sample…')).toHaveAttribute('aria-hidden', 'true')
-    expect(card('Simple Kanban')).toHaveAttribute('aria-disabled', 'true')
+    expect(card('Team Board')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
 
     // A blocked card does not start a second request.
-    await user.click(card('Simple Kanban'))
+    await user.click(card('Team Board'))
     expect(mockFile).toHaveBeenCalledTimes(1)
   })
 
@@ -326,7 +344,7 @@ describe('SampleGallery — loading and cancel', () => {
     const d = deferred<Blob>()
     mockFile.mockReturnValue(d.promise)
     const { user, onCancel } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await screen.findByText('Loading sample…')
     const signal = mockFile.mock.calls[0][1] as AbortSignal
 
@@ -337,7 +355,7 @@ describe('SampleGallery — loading and cancel', () => {
     expect(screen.queryByText('Loading sample…')).not.toBeInTheDocument()
     expect(screen.getAllByText('Loading canceled.')).toHaveLength(1)
     expect(screen.getByRole('status')).toHaveTextContent('Loading canceled.')
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
 
     // A late response from the aborted request must not open the next step.
     await act(async () => d.resolve(blob()))
@@ -348,7 +366,7 @@ describe('SampleGallery — loading and cancel', () => {
     const d = deferred<Blob>()
     mockFile.mockReturnValue(d.promise)
     const { user, onCancel } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await screen.findByText('Loading sample…')
 
     await user.click(screen.getByPlaceholderText(/Leave blank for/))
@@ -375,7 +393,7 @@ describe('SampleGallery — loading and cancel', () => {
     const d = deferred<Blob>()
     mockFile.mockReturnValue(d.promise)
     const { user } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await screen.findByText('Loading sample…')
     const signal = mockFile.mock.calls[0][1] as AbortSignal
 
@@ -396,7 +414,7 @@ describe('SampleGallery — loading and cancel', () => {
     mockFile.mockReturnValue(deferred<Blob>().promise)
     const user = userEvent.setup()
     const { unmount } = render(<ImportBoardModal onImportGroup={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'Use this sample: Sales Overlay' }))
+    await user.click(await screen.findByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' }))
     const signal = mockFile.mock.calls[0][1] as AbortSignal
     unmount()
     expect(signal.aborted).toBe(true)
@@ -407,18 +425,18 @@ describe('SampleGallery — errors', () => {
   it('a failed sample shows one alert and Try again with focus; the rest keeps working', async () => {
     mockFile.mockRejectedValueOnce(new Error('network'))
     const { user } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
 
     const alert = await findFilledAlert()
     expect(alert).toHaveTextContent('Couldn’t load this sample.')
     expect(filledAlerts()).toHaveLength(1)
-    const retry = screen.getByRole('button', { name: /Try again, Sales Overlay sample/ })
+    const retry = screen.getByRole('button', { name: /Try again, Sales Territory \(Overlay\) sample/ })
     expect(retry).toHaveTextContent('Try again')
     await waitFor(() => expect(retry).toHaveFocus())
 
     // The upload path and the other samples are untouched.
     expect(screen.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
-    expect(card('Simple Kanban')).not.toHaveAttribute('aria-disabled')
+    expect(card('Team Board')).not.toHaveAttribute('aria-disabled')
 
     // Try again succeeds and opens the next step.
     await user.click(retry)
@@ -429,7 +447,7 @@ describe('SampleGallery — errors', () => {
   it('a sample failure does not surface as an import error', async () => {
     mockFile.mockRejectedValueOnce(new Error('network'))
     const { user } = await renderModal()
-    await user.click(card('Sales Overlay'))
+    await user.click(card('Sales Territory (Overlay)'))
     await findFilledAlert()
     expect(screen.queryByText(/Import failed/)).not.toBeInTheDocument()
   })
@@ -454,7 +472,7 @@ describe('SampleGallery — errors', () => {
     await act(async () => { answer(SAMPLES) })
     await screen.findByText('6 samples')
     expect(mockList).toHaveBeenCalledTimes(2)
-    await waitFor(() => expect(card('Sales Overlay')).toHaveFocus())
+    await waitFor(() => expect(card('Sales Territory (Overlay)')).toHaveFocus())
   })
 
   it('treats an empty list as unavailable rather than hiding the section', async () => {

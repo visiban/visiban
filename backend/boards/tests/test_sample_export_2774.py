@@ -55,6 +55,8 @@ def _advance_id_sequences(count=3):
 
 def _gallery_spec():
     spec = dict(next(b for b in BOARDS if b["name"] == "Logistics Exceptions"))
+    # The sample's title is the board's name (#3507).
+    spec["name"] = GALLERY["title"]
     spec["gallery"] = dict(GALLERY)
     return spec
 
@@ -70,7 +72,7 @@ class SampleBoardDriftTests(TestCase):
     """
 
     # Guards every sample a demo board exports (`_demo_site_gallery.py`), plus the manifest and the
-    # two generated docs tables; every gallery sample, Sales Overlay included, is exported from its demo board.
+    # two generated docs tables; every gallery sample, Sales Territory (Overlay) included, is exported from its demo board.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.
@@ -159,12 +161,12 @@ class SampleExportTests(TestCase):
             user_cells += [record.split("|")[3] for record in row["Movement History"].split("; ") if record]
             for cell in user_cells:
                 self.assertFalse(re.search(r"\b(admin|visitor|maya|jordan)\b", cell), cell)
-                self.assertRegex(cell, r"^(demo[1-5])?$")
+                self.assertRegex(cell, r"^(demo[1-3])?$")
         for address in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text):
             # Fictional addresses only: the reserved ``.example`` TLD, or a host under example.com.
             domain = address.split("@", 1)[1]
             self.assertTrue(domain.endswith((".example", ".example.com")) or domain == "example.com", address)
-        self.assertTrue(set(re.findall(r"\bdemo\d\b", text)) <= {f"demo{n}" for n in range(1, 6)})
+        self.assertTrue(set(re.findall(r"\bdemo\d\b", text)) <= {f"demo{n}" for n in range(1, 4)})
 
     def test_the_csv_has_lf_endings_and_no_archived_history_cards(self):
         raw = self.outputs[self.paths["csv_dir"] / "logistics_probe.csv"]
@@ -226,13 +228,13 @@ class SampleExportHelperTests(SimpleTestCase):
     def test_personas_are_renamed_in_user_fields_and_mentions_only(self):
         data = {
             "title": "admin", "assignee": "maya", "created_by": "admin",
-            "comments": [{"author": "jordan", "body": "@visitor please look; admin-only field", "imported_from_username": None}],
+            "comments": [{"author": "jordan", "body": "@maya please look; admin-only field", "imported_from_username": None}],
         }
         out = sample_export.remap_personas(data)
         self.assertEqual(out["title"], "admin")
         self.assertEqual((out["assignee"], out["created_by"]), ("demo1", "demo3"))
         self.assertEqual(out["comments"][0]["author"], "demo2")
-        self.assertEqual(out["comments"][0]["body"], "@demo4 please look; admin-only field")
+        self.assertEqual(out["comments"][0]["body"], "@demo1 please look; admin-only field")
 
     def test_choice_maps_are_key_sorted_wherever_they_nest(self):
         # PostgreSQL jsonb reorders keys, SQLite keeps insertion order: sorting makes both export alike (#2774).
@@ -247,9 +249,50 @@ class SampleExportHelperTests(SimpleTestCase):
         spec = {"name": "X", "gallery": {"id": "x"}}
         with self.assertRaisesMessage(ValueError, "gallery is missing"):
             sample_export.gallery_specs([spec])
-        full = {"name": "A", "gallery": dict(GALLERY)}
+        full = {"name": GALLERY["title"], "gallery": dict(GALLERY)}
         with self.assertRaisesMessage(ValueError, "duplicate gallery ids"):
-            sample_export.gallery_specs([full, {"name": "B", "gallery": dict(GALLERY)}])
+            sample_export.gallery_specs([full, {**full}])
+
+    def test_a_sample_has_the_name_of_its_demo_board(self):
+        # #3507: two names for one board is how the demo and the dialog came to look unrelated.
+        with self.assertRaisesMessage(ValueError, "not the board's name"):
+            sample_export.gallery_specs([{"name": "Another name", "gallery": dict(GALLERY)}])
+
+    def _card(self, comments=(), activities=()):
+        return {"title": "T", "description": "the visitor center", "comments": list(comments), "activities": list(activities)}
+
+    def _change(self, was, now, actor):
+        return {"event_type": "assignee_change", "from_value": was, "to_value": now, "actor": actor}
+
+    def test_the_visitor_is_recast_as_someone_with_no_other_part_in_the_card(self):
+        card = self._card(comments=[{"author": "maya", "body": "@visitor can you check?"}])
+        out = sample_export._recast_visitor(card)
+        self.assertEqual(out["comments"][0]["body"], "@jordan can you check?")  # not maya: she wrote it
+        self.assertEqual(out["description"], "the visitor center")
+
+        card = self._card(activities=[self._change("Unassigned", "visitor", "maya"), self._change("visitor", "jordan", "admin")])
+        out = sample_export._recast_visitor(card)
+        # Not maya (assigned it) or jordan (it went to him); admin passed on his own card.
+        self.assertEqual([(a["from_value"], a["to_value"]) for a in out["activities"]], [("Unassigned", "admin"), ("admin", "jordan")])
+
+    def test_a_card_the_visitor_has_no_part_in_is_untouched(self):
+        card = self._card(comments=[{"author": "maya", "body": "Done."}])
+        self.assertIs(sample_export._recast_visitor(card), card)
+
+    def test_a_card_that_leaves_no_stand_in_fails_the_export(self):
+        card = self._card(
+            comments=[{"author": "admin", "body": "@visitor please"}],
+            activities=[self._change("Unassigned", "visitor", "maya"), self._change("visitor", "jordan", "maya")],
+        )
+        with self.assertRaisesMessage(ValueError, "already has a part"):
+            sample_export._recast_visitor(card)
+
+    def test_only_times_after_the_anchor_are_clamped(self):
+        data = {
+            "created_at": "2026-03-15T02:00:00+00:00", "moved_at": "2026-03-14T23:00:00+00:00", "archived_at": None,
+            "body": "2026-03-16T00:00:00+00:00", "due_date": "2026-04-01", "position": 3,
+        }
+        self.assertEqual(sample_export._clamp_to_anchor(data), {**data, "created_at": "2026-03-15T00:00:00+00:00"})
 
     def test_specs_without_a_gallery_are_not_samples(self):
         self.assertEqual(sample_export.gallery_specs([{"name": "Plain"}]), [])

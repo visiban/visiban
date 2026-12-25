@@ -10,16 +10,21 @@ Management (property), Construction (project), Sales Territory (account),
 Sales Territory (Overlay) (account — a second, richer account-coverage shape,
 deliberately overlapping Sales Territory per #1412), Content Moderation
 (content queue), Logistics Exceptions (shipment) and Rollout Waves (rollout
-wave). The Trello import, Simple Kanban and the two connected boards are
-seeded too but are not showcase boards. The point of the roster is that a visitor recognizes
-one domain within a click and sees the swimlane as a real entity with its own
-fields, not as a Trello-style grouping.
+wave). Simple Kanban, the two connected boards and the boards of
+``_demo_site_gallery.GALLERY_BOARDS`` are seeded too but are not showcase
+boards. The point of the roster is that a visitor recognizes one domain within
+a click and sees the swimlane as a real entity with its own fields, not as a
+Trello-style grouping.
+
+**The demo site and the import dialog list the same boards** (#3507): every
+entry of ``BOARDS`` carries a ``gallery`` dict, ``export_sample_boards`` writes
+one sample per entry, and the sample's title is the board's name. The demo site
+seeds nothing else.
 
 Seven of the showcase boards are written out below, as are Simple Kanban and
-the two connected boards; the Trello import is a ``trello`` entry. The overlay
-board's spec is ``_demo_site_gallery.SALES_OVERLAY`` (#2774), because it is
-also the gallery's Sales Overlay sample, exported from that one spec. Its place
-in ``BOARDS`` is load-bearing; see the comment on the entry.
+the two connected boards; the other specs live in ``_demo_site_gallery``. The
+place of every entry in ``BOARDS`` is load-bearing (it is the board's URL); see
+the comment on the overlay entry.
 
 Everything here is deterministic — no ``random`` — so the hourly reset
 produces the same boards every time, and it never touches the ``random``
@@ -63,7 +68,10 @@ A field value is the string the API would store, except that a
 normalizer the API uses, so a value the API would refuse fails the seed.
 """
 
-from ._demo_site_gallery import SALES_OVERLAY
+from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, SETTLED, VALUES, CardFacts
+from ._demo_site_gallery import GALLERY_BOARDS, INFRA_DEVOPS, PRODUCT_ROADMAP, SALES_OVERLAY
+from ._demo_site_structure import STRUCTURE as HAND_WRITTEN_STRUCTURE
+from ._demo_site_structure import apply_structure
 
 
 def days_from_today(days):
@@ -97,7 +105,7 @@ DEMO_SITE_USERS = {
 
 #: The group tree (#3196): a top-level group and its subgroups, each with the
 #: showcase boards it holds. A board not listed here stands alone on purpose
-#: (Simple Kanban, the Trello import, every gallery board), so the demo also
+#: (Simple Kanban, every board of ``GALLERY_BOARDS``), so the demo also
 #: shows an ungrouped board. The two connected boards sit where their domain
 #: is: the program board above Software Team with Engineering, the delivery
 #: board under the overlay board's won deals with Revenue. ``labels`` are the
@@ -133,12 +141,12 @@ DEMO_SITE_SUBGROUPS = (
     },
 )
 
-#: Showcase boards earlier releases seeded and #1389 retired. ``--wipe``
-#: deletes these too, so a database seeded before #1389 and reseeded without
-#: ``--reset-database`` does not keep them around forever.
-RETIRED_BOARD_NAMES = ("Marketing Campaigns", "Hiring Pipeline")
+#: Demo-site boards earlier releases seeded and #1389 and #3507 retired.
+#: ``--wipe`` deletes these too, so a database seeded before and reseeded
+#: without ``--reset-database`` does not keep them around forever.
+RETIRED_BOARD_NAMES = ("Marketing Campaigns", "Hiring Pipeline", "Product Roadmap (Trello import)")
 
-#: The dead-simple first-run board (#2600); defined last in BOARDS.
+#: The dead-simple first-run board (#2600).
 SIMPLE_BOARD_NAME = "Simple Kanban"
 
 #: The connected boards (#2598): a delivery board under the overlay board, and a
@@ -151,6 +159,10 @@ PROGRAM_BOARD_NAME = "Platform Program"
 ROLLOUT_BOARD_NAME = "Rollout Waves"
 
 BOARDS = [
+    # At id 1, where the default seed's demo board was until #3507: the demo
+    # site no longer creates that board, and Sales Territory (Overlay) keeps
+    # /boards/6 only with a board in its place.
+    PRODUCT_ROADMAP,
     {
         "name": "Software Team",
         "description": "A product engineering board: bugs, features, and tech debt flowing to release.",
@@ -686,12 +698,12 @@ BOARDS = [
     # specs in ``_demo_site_gallery`` and ``export_sample_boards`` writes
     # ``sample_boards/sales_overlay.json`` from it (#1889, #2774).
     #
-    # Keep this entry FIFTH, and keep its name. The hosted demo's reset empties
+    # Keep this entry SIXTH, and keep its name. The hosted demo's reset empties
     # the database and restarts its id sequences, so each board's id, and with
-    # it its URL (/boards/<id>), comes from the order the boards are created
-    # in: the generic demo board is 1 and this one is 6 (/boards/6). Moving
-    # this entry, adding a board ahead of it, or creating any other board row
-    # before it would move that URL. test_overlay_board_keeps_its_url pins it.
+    # it its URL (/boards/<id>), is its position in this list: this one is
+    # /boards/6. Moving an entry, adding a board ahead of one, or creating any
+    # other board row first would move URLs; a new board goes last.
+    # OverlayBoardUrlTests pins them all.
     SALES_OVERLAY,
     {
         "name": "Content Moderation",
@@ -941,21 +953,12 @@ BOARDS = [
         ],
         "external_refs": {},
     },
-    # Appended AFTER every other board (#1908): the overlay board's id is its
-    # position in this list (see the note above it), so a new board goes last.
-    # Imported through the real Trello importer from the test suite's export,
-    # which ships in both images (Dockerfile and Dockerfile.prod COPY the whole
-    # backend/ tree and .dockerignore does not exclude tests/).
-    {
-        "name": "Product Roadmap (Trello import)",
-        "trello": "trello_export.json",
-    },
+    # At id 9, where the retired Trello import was (#3507), so the boards after
+    # it keep their URLs.
+    INFRA_DEVOPS,
     # The dead-simple first-run board (#2600): one swimlane, the Simple Kanban
     # template's columns minus Review, ten visible cards (archived analytics
-    # history aside) and nothing else on the board. The connected
-    # boards (#2598) are appended after it. The reset restarts the id sequences,
-    # so the order here is each board's URL and appending keeps Sales Territory
-    # (Overlay) at /boards/6. The board list is ordered by -updated_at, and this
+    # history aside) and nothing else on the board. The board list is ordered by -updated_at, and this
     # overlay is listed first, ahead of this board, because keep_overlay_board_first
     # touches it last (#2456: the account -> opportunity -> execution story leads;
     # this reverses #2600, which listed this board first). Empty extras on purpose: no custom
@@ -1221,10 +1224,93 @@ BOARDS = [
     },
 ]
 
+# The rest of the boards ``_demo_site_gallery`` defines (#2774), after every
+# board above so no earlier board id, and so no demo URL, moves.
+BOARDS.extend(b for b in GALLERY_BOARDS if b["name"] not in {listed["name"] for listed in BOARDS})
+
+#: The import dialog's entry for each board defined in this module (#3507);
+#: the ``_demo_site_gallery`` specs carry their own. ``id`` is the sample's file
+#: name and its public API id: never rename one. The title is the board's name.
+_GALLERY = {
+    "Software Team": {
+        "id": "software_team",
+        "order": 13,
+        "summary": "See a product team's bugs, features and tech debt move through review to done.",
+        "swimlane_theme": "service area",
+        "highlights": "Story points, target release, a QA sign-off check, merge and pull request links",
+    },
+    "Property Management": {
+        "id": "property_management",
+        "order": 14,
+        "summary": "Track maintenance requests across a rental portfolio, property by property.",
+        "swimlane_theme": "property",
+        "highlights": "Unit, vendor, cost estimate, a Tenant notified check",
+    },
+    "Construction": {
+        "id": "construction",
+        "order": 15,
+        "summary": "Follow open issues across active job sites and see what could delay each project.",
+        "swimlane_theme": "project",
+        "highlights": "Subcontractor, permit number and portal links, an Inspection status check",
+    },
+    "Sales Territory": {
+        "id": "sales_territory",
+        "order": 16,
+        "summary": "Keep every account in one territory moving, with its next step on the card.",
+        "swimlane_theme": "account",
+        "highlights": "Deal value, CRM record, stage, a Next step booked check",
+    },
+    "Content Moderation": {
+        "id": "content_moderation",
+        "order": 17,
+        "summary": "Work user reports from first review to action, by content queue.",
+        "swimlane_theme": "content queue",
+        "highlights": "Report reason, reporter count, a Legal review check",
+    },
+    "Logistics Exceptions": {
+        "id": "logistics_exceptions",
+        "order": 18,
+        "summary": "Resolve shipments that went off plan, one row per shipment.",
+        "swimlane_theme": "shipment",
+        "highlights": "Exception type, ETA, tracking links, a Customer notified check",
+    },
+    ROLLOUT_BOARD_NAME: {
+        "id": "rollout_waves",
+        "order": 19,
+        "summary": "Cut a customer's sites over in waves and see what each wave is waiting on.",
+        "swimlane_theme": "rollout wave",
+        "highlights": "Workstream, waiting on, runbook links, a Site readiness check, health per wave",
+    },
+    IMPLEMENTATION_BOARD_NAME: {
+        "id": "customer_implementation",
+        "order": 20,
+        "summary": "Take won deals from kickoff to go-live, one row per customer.",
+        "swimlane_theme": "customer",
+        "highlights": "Go-live date, customer sponsor, environment, a Customer sign-off check, entry requirements on UAT and Live",
+    },
+    PROGRAM_BOARD_NAME: {
+        "id": "platform_program",
+        "order": 21,
+        "summary": "Follow platform initiatives from proposal to shipped.",
+        "swimlane_theme": "initiative theme",
+        "highlights": "Target quarter, executive sponsor, design doc links, a Funding check",
+    },
+    SIMPLE_BOARD_NAME: {
+        "id": "simple_kanban_one_lane",
+        "order": 22,
+        "summary": "Start with the simplest board: one swimlane, four columns, a few cards.",
+        "swimlane_theme": "team",
+        "highlights": "One swimlane, no custom fields, no limits",
+    },
+}
+
+for _spec in BOARDS:
+    if _spec["name"] in _GALLERY:
+        _spec["gallery"] = {"title": _spec["name"], **_GALLERY[_spec["name"]]}
+
 # --- 1.3 board structure (#2597) -------------------------------------------
-# Appended after the hand-written boards so the roster above (and the URLs its
-# order fixes) stay untouched, and so a later seed issue's edits to BOARDS merge
-# without touching this block. Two things happen per showcase board:
+# Applied once ``BOARDS`` is complete, so the roster above (and the URLs its
+# order fixes) stay untouched. Two things happen per showcase board:
 #   1. ``_FILLER`` extends ``cards`` with deterministic, generated cards so the
 #      larger boards read like a busy board (WIP limits and aging only mean
 #      something with volume). They follow the same tuple layout and the same
@@ -1236,6 +1322,7 @@ BOARDS = [
 #      ``_add_demo_site_structure``.
 # The two connected boards (#2599) carry structure too but no filler: their
 # cards are the linked children Children mode counts, so they stay hand-written.
+# The boards with only hand-written cards are in ``_demo_site_structure`` (#3507).
 # ``held`` names (card, field) values left empty on purpose, so a card reads as
 # held back by the next column's entry requirements.
 # A board time zone is seeded only on the overlay board (America/New_York, in
@@ -1294,22 +1381,6 @@ def _filler_cards(spec, count, subjects, places, column_counts, label_names):
     return out
 
 
-def _filler_value(field, title, n):
-    """A deterministic value of the field's type for generated card ``n``."""
-    name, field_type, choices = field[0], field[1], field[2]
-    if field_type == "number":
-        return str(1 + (n * 3) % 9) if "points" in name.lower() else str(100 + (n * 70) % 900)
-    if field_type == "dropdown":
-        return choices[n % len(choices)]
-    if field_type == "multi_select":
-        return [choices[n % len(choices)]]
-    if field_type == "url":
-        return f"https://example.com/records/{1000 + n}"
-    if field_type == "date":
-        return days_from_today(1 + n % 12)
-    return title.split(": ", 1)[-1] if n % 2 else f"{name} {1 + n % 40}"
-
-
 def _resolutions(**by_choice):
     return {"is_dimension": True, "choice_resolutions": dict(by_choice)}
 
@@ -1332,15 +1403,16 @@ _STRUCTURE = {
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Passed": "satisfied"}),
         )],
         "tracks": {"Review": ["QA sign-off"]},
+        "entry_requirements": {"Review": ("warn", [("Target release", "filled", None)])},
         "field_sets": [
             ("Planning", "Sizing and release target", ["Story points", "Target release"]),
             ("Quality", "Sign-offs before a change ships", ["QA sign-off"]),
         ],
         "lane_health": {
-            "API": [(None, "on_track", 14, None), ("on_track", "on_track", 4, "Reconfirmed after the 1.4 freeze")],
-            "Infrastructure": [(None, "at_risk", 10, "Waiting on the new staging cluster"), ("at_risk", "on_track", 3, "Staging cluster is up")],
+            "API": [(None, "on_track", 14, None), ("on_track", "on_track", 4, "Cursor pagination is in review")],
+            "Infrastructure": [(None, "at_risk", 10, "No tested restore of a backup"), ("at_risk", "on_track", 3, "Nightly backups upload and the restore drill is booked")],
         },
-        "health": ("on_track", "Release 1.4 is on schedule; review is the busiest stage."),
+        "health": ("at_risk", "Seven open items for release 1.4 are past due, and In Progress is two over its limit."),
     },
     "Property Management": {
         "filler": (
@@ -1359,12 +1431,13 @@ _STRUCTURE = {
             _resolutions(Yes="satisfied", No="open", **{"Not needed": "not_applicable"}),
         )],
         "tracks": {"Scheduled": ["Tenant notified"]},
+        "entry_requirements": {"Scheduled": ("warn", [("Vendor", "filled", None)])},
         "field_sets": [
             ("Work order", "Where the work is and who does it", ["Unit", "Vendor"]),
             ("Cost", "What the repair is expected to cost", ["Cost estimate"]),
             ("Tenant", "Access and notice", ["Tenant notified"]),
         ],
-        "health": ("at_risk", "Two properties have repairs waiting on parts."),
+        "health": ("at_risk", "Two properties have repairs waiting on parts, and In Progress is two over its limit."),
     },
     "Construction": {
         "filler": (
@@ -1383,11 +1456,12 @@ _STRUCTURE = {
             _resolutions(**{"Not required": "not_applicable", "Scheduled": "open", "Passed": "satisfied"}),
         )],
         "tracks": {"In Progress": ["Inspection status"]},
+        "entry_requirements": {"In Progress": ("warn", [("Permit #", "filled", None)])},
         "field_sets": [
             ("Permitting", "Permit and inspection record", ["Permit #", "Permit portal", "Inspection status"]),
             ("Trade", "Who does the work", ["Subcontractor"]),
         ],
-        "health": ("off_track", "Elm Street is behind: framing waits on a revised permit."),
+        "health": ("off_track", "Elm Street is behind: the amended permit for its footings is past due."),
     },
     "Sales Territory": {
         "filler": (
@@ -1406,16 +1480,17 @@ _STRUCTURE = {
             _resolutions(Yes="satisfied", No="open"),
         )],
         "tracks": {"Waiting on Customer": ["Next step booked"]},
+        "entry_requirements": {"In Progress": ("warn", [("Deal value", "filled", None)])},
         "field_sets": [
             ("Opportunity", "What the deal is worth and where it stands", ["Deal value", "CRM record", "Stage"]),
             ("Follow-up", "Keeping the account warm", ["Next step booked"]),
         ],
         "lane_health": {
-            "Brightwater Health": [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
-            "Kestrel Aerospace": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
-            "Pinecrest Manufacturing": [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
+            "Brightwater Health": [(None, "at_risk", 20, "No pilot environment yet"), ("at_risk", "on_track", 6, "The pilot environment is ready")],
+            "Kestrel Aerospace": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Three more engineering teams want in")],
+            "Pinecrest Manufacturing": [(None, "at_risk", 9, "Decisions are slow"), ("at_risk", "off_track", 2, "Our champion moved to another role")],
         },
-        "health": ("at_risk", "Pinecrest has had no contact in two weeks."),
+        "health": ("at_risk", "Pinecrest has three open items past due, more than any other account."),
     },
     "Content Moderation": {
         "filler": (
@@ -1434,15 +1509,17 @@ _STRUCTURE = {
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Cleared": "satisfied"}),
         )],
         "tracks": {"Escalated": ["Legal review"]},
+        # Warn: an automated takedown escalates with no reporter's reason to fill in.
+        "entry_requirements": {"Escalated": ("warn", [("Report reason", "filled", None)])},
         "field_sets": [
             ("Report", "What was reported and how often", ["Report reason", "Reporter count"]),
             ("Legal", "Counsel sign-off", ["Legal review"]),
         ],
         "lane_health": {
-            "Comments": [(None, "at_risk", 9, "Spam wave outpacing reviewers"), ("at_risk", "on_track", 2, "Backlog cleared after the filter update")],
-            "Live streams": [(None, "on_track", 7, None), ("on_track", "at_risk", 1, "Escalations arriving faster than reviewers can clear them")],
+            "Comments": [(None, "at_risk", 9, "Spam wave outpacing reviewers"), ("at_risk", "on_track", 2, "No report in review has waited a week")],
+            "Live streams": [(None, "on_track", 7, None), ("on_track", "at_risk", 1, "Four reports are escalated, two of them past due")],
         },
-        "health": ("on_track", "The review queue is inside its target; escalations are the thing to watch."),
+        "health": ("at_risk", "In Review is two over its limit of 12, and four escalations wait on legal review."),
     },
     "Logistics Exceptions": {
         "filler": (
@@ -1461,16 +1538,17 @@ _STRUCTURE = {
             _resolutions(Yes="satisfied", No="open", **{"Not needed": "not_applicable"}),
         )],
         "tracks": {"Investigating": ["Customer notified"], "Awaiting Carrier": ["Customer notified"]},
+        "entry_requirements": {"Awaiting Carrier": ("warn", [("Tracking link", "filled", None)])},
         "field_sets": [
             ("Exception", "What went wrong and when it lands", ["Exception type", "ETA"]),
             ("Tracking", "Where to follow it", ["Tracking link"]),
             ("Customer", "Communication with the customer", ["Customer notified"]),
         ],
         "lane_health": {
-            "SHP-25102": [(None, "on_track", 8, None), ("on_track", "on_track", 2, "Carrier confirmed the new delivery window")],
-            "SHP-25544": [(None, "at_risk", 6, "Waiting on the carrier for a pickup time"), ("at_risk", "off_track", 1, "Cold-chain window is about to close")],
+            "SHP-25102": [(None, "on_track", 8, None), ("on_track", "on_track", 2, "The customer chose a replacement shipment")],
+            "SHP-25544": [(None, "at_risk", 6, "The dock door was wrong on the paperwork"), ("at_risk", "off_track", 1, "The delivery is past due: the store was closed on arrival")],
         },
-        "health": ("at_risk", "A temperature-controlled shipment is waiting on the carrier."),
+        "health": ("at_risk", "SHP-25390 is temperature-controlled and has four exceptions waiting on the carrier."),
     },
     # The connected boards (#2599): structure in their own vocabulary, no filler.
     IMPLEMENTATION_BOARD_NAME: {
@@ -1487,6 +1565,13 @@ _STRUCTURE = {
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Signed": "satisfied"}),
         )],
         "tracks": {"UAT": ["Customer sign-off"]},
+        "check_values": {"Customer sign-off": {
+            "Connect network telemetry feeds": "Pending", "Accessibility acceptance testing": "Pending",
+            "Claims portal acceptance run": "Signed",
+            # Live: every delivery was accepted; the standing review is not one.
+            "Integrate screen reader audit tool": "Signed", "Load historical encounter data": "Signed",
+            "Provision research workspaces": "Signed", "Quarterly health check": "Not needed",
+        }},
         "field_sets": [
             ("Implementation", "Go-live plan and the customer's sponsor", ["Go-live date", "Customer sponsor", "Environment"]),
             ("Acceptance", "Customer sign-off before go-live", ["Customer sign-off"]),
@@ -1510,11 +1595,20 @@ _STRUCTURE = {
         ],
         "wip": {"In Delivery": (3, None)},
         "sub_columns": {"In Delivery": ["Design", "Build", "Rollout"]},
-        "dimensions": [],
-        "tracks": {},
+        "dimensions": [(
+            "Funding", ["Not needed", "Requested", "Approved"], "Has the initiative's budget been approved?",
+            _resolutions(**{"Not needed": "not_applicable", "Requested": "open", "Approved": "satisfied"}),
+        )],
+        "tracks": {"In Delivery": ["Funding"]},
+        # Set per initiative rather than cycled, the shipped one included.
+        "check_values": {"Funding": {
+            "Zero-downtime upgrades": "Requested", "Faster board loads": "Approved", "Search that scales": "Not needed",
+            "Secure by default": "Approved",
+        }},
         "field_sets": [
             ("Initiative", "Who sponsors it, when it ships and where it is written up",
              ["Target quarter", "Executive sponsor", "Design doc"]),
+            ("Funding", "Budget approval", ["Funding"]),
         ],
         "entry_requirements": {"In Delivery": ("warn", [("Initiative", "set_complete", None)])},
         # Its design doc is not written, so it would enter delivery with a warning.
@@ -1524,41 +1618,87 @@ _STRUCTURE = {
 }
 
 
+def _card_facts(spec):
+    """Every card of ``spec`` as ``CardFacts``, in spec order."""
+    turn = {}
+    facts = []
+    for n, card in enumerate(spec["cards"]):
+        turn[card[2]] = turn.get(card[2], -1) + 1
+        facts.append(CardFacts(
+            title=card[0], column=spec["columns"][card[2]][0], lane=spec["swimlanes"][card[3]][0], age=card[8],
+            k=turn[card[2]], n=n,
+        ))
+    return facts
+
+
+def _place_cards(name, structure, facts):
+    """``{column: {title: sub-column index}}``: where ``PLACES`` puts a card, else in turn."""
+    placement = {}
+    for column, subs in structure["sub_columns"].items():
+        named = PLACES[name][column]
+        cards = [f for f in facts if f.column == column]
+        unknown = set(named) - {f.title for f in cards} - {f.subject for f in facts}
+        if unknown:
+            raise ValueError(f"{name} / {column}: no card is called {sorted(unknown)}")
+        placement[column] = {f.title: named.get(f.title, named.get(f.subject, f.k % len(subs))) for f in cards}
+        if set(placement[column].values()) != set(range(len(subs))):
+            raise ValueError(f"{name} / {column}: a sub-column holds no card")
+    return placement
+
+
 def _apply_structure():
     by_name = {spec["name"]: spec for spec in BOARDS}
     for name, structure in _STRUCTURE.items():
         spec = by_name[name]
+        generated = set()
         if "filler" in structure:
             count, subjects, places, cycle, labels = structure["filler"]
             spec["cards"] = list(spec["cards"]) + _filler_cards(spec, count, subjects, places, cycle, labels)
-            # Give each generated card a value for every plain field, so the
-            # board's fields do not go empty past the hand-written cards.
-            valued = spec["cards"][-count:]
+            generated = {card[0] for card in spec["cards"][-count:]}
         else:
             # A connected board (#2599): its own fields, valued on every card.
             spec["card_fields"] = list(spec["card_fields"]) + list(structure["fields"])
-            valued = spec["cards"]
         for dim_name, choices, help_text, display in structure["dimensions"]:
             spec["card_fields"] = list(spec["card_fields"]) + [(dim_name, "dropdown", choices, False, help_text, display)]
-        plain = [f for f in spec["card_fields"] if not (len(f) > 5 and f[5].get("is_dimension"))]
-        for n, card in enumerate(valued):
-            values = spec["card_field_values"].setdefault(card[0], {})
-            for field in plain:
-                values.setdefault(field[0], _filler_value(field, card[0], n))
+        facts = _card_facts(spec)
+        values = spec["card_field_values"]
+        by_title = {card[0]: card for card in spec["cards"]}
+        for card in facts:
+            if card.title in generated:
+                values[card.title] = VALUES[name](card)
+            elif name in CONNECTED_VALUES:
+                values[card.title] = CONNECTED_VALUES[name](card, due=by_title[card.title][9], labels=by_title[card.title][6])
         for title, field_name in structure.get("held", ()):
-            del spec["card_field_values"][title][field_name]
-        spec["structure"] = {k: v for k, v in structure.items() if k not in ("filler", "dimensions", "fields", "held")}
-        spec["structure"]["dimensions"] = [d[0] for d in structure["dimensions"]]
-        spec["structure"]["dimension_choices"] = {d[0]: d[1] for d in structure["dimensions"]}
+            del values[title][field_name]
+        placement = _place_cards(name, structure, facts)
+        # The check's answer is part of the card like any other value, so the
+        # seeder has nothing left to choose.
+        for dim_name, answers in structure.get("check_values", {}).items():
+            for title, value in answers.items():
+                values[title][dim_name] = value
+        if name in CHECKS:
+            for column, checks in structure["tracks"].items():
+                for card in (f for f in facts if f.column == column):
+                    sub = placement.get(column, {}).get(card.title)
+                    for check in checks:
+                        values.setdefault(card.title, {})[check] = CHECKS[name](card, sub)
+            # A card past every column that shows the check has its answer already.
+            order = [c[0] for c in spec["columns"]]
+            past = set(order[max(map(order.index, structure["tracks"])) + 1:])
+            for card in (f for f in facts if f.column in past):
+                for check in {check for checks in structure["tracks"].values() for check in checks}:
+                    values.setdefault(card.title, {})[check] = SETTLED[name](card)
+        spec["structure"] = {
+            k: v for k, v in structure.items() if k not in ("filler", "dimensions", "fields", "held", "check_values")
+        }
+        spec["structure"].update(
+            placement=placement, dimensions=[d[0] for d in structure["dimensions"]],
+        )
+    for name, structure in HAND_WRITTEN_STRUCTURE.items():
+        apply_structure(by_name[name], structure)
 
 
 _apply_structure()
-
-# The boards that are also import-gallery samples (#2774), after every board
-# above so no earlier board id, and so no demo URL, moves.
-from ._demo_site_gallery import GALLERY_BOARDS  # noqa: E402
-
-BOARDS.extend(GALLERY_BOARDS)
 
 #: The published visitor's saved filters (#1889): (board_name, filter name,
 #: state). ``labels`` are label names, resolved to ids at seed time; the rest

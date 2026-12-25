@@ -1,19 +1,20 @@
 """Connected boards, the flagship sales overlay and the full activity vocabulary (#2598, #2599, #2607).
 
-Used only by ``seed_demo_data --demo-site``, after every board in
-``_demo_site_data.BOARDS`` exists. Three things happen, in this order:
+Used by ``seed_demo_data --demo-site``, after every board in
+``_demo_site_data.BOARDS`` exists, and by the sample exporter through the same
+helper (#3507). Three things happen, in this order:
 
 1. **The overlay board is built out** (#2599). Its spec,
    ``_demo_site_gallery.SALES_OVERLAY``, is also the ``sales_overlay`` gallery
-   sample, which is exported before this layer runs, so the sample file does
-   not carry it (#2774). The seeder adds on top: about 90 more deals
-   (the largest of the demo site's own boards; the gallery boards are import
-   templates and are not compared), a dwell hot spot in Commercial, stages with
+   sample, exported with this layer (#3507). The seeder adds on top: about 90
+   more deals (the most active cards of any board on the demo site), a dwell hot spot in Commercial, stages with
    sub-columns, tracks, field sets, WIP and weight limits, entry requirements
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
 2. **Boards are connected** (#2598): the overlay board gets Customer
-   Implementation below it, and Platform Program gets Software Team below it.
+   Implementation below it, Platform Program gets Software Team below it,
+   Product Roadmap gets Software Development and Sales Pipeline gets Project
+   Delivery (#3507).
    Links are written directly (the seed is not a request), with the same rows
    the link service writes: a ``CardParentLink`` and one ``parent_linked`` /
    ``child_linked`` activity per end. Children mode reads real work.
@@ -60,13 +61,16 @@ from ._seed_history import history_window, write_activity_trail
 
 OVERLAY = "Sales Territory (Overlay)"
 SOFTWARE = "Software Team"
+ROADMAP = "Product Roadmap"
+DEVELOPMENT = "Software Development"
+PIPELINE = "Sales Pipeline"
+DELIVERY = "Project Delivery"
 
 # --- The overlay board (#2599) ----------------------------------------------
 
 #: How many generated deals land in each column of the overlay board, on top
-#: of the spec's 42 cards: 131 in all, the largest of the demo site's own boards
-#: (Visiban Demo Board has 122; Software Team 90). The gallery boards are import
-#: templates sized for the gallery and are not compared (#2774). Validate and Commercial end over their limits (8 and 3, from
+#: of the spec's 42 cards: 131 in all, the most active cards of any board on the site.
+#: Validate and Commercial end over their limits (8 and 3, from
 #: the spec); the limits below sit at or above their counts (Discover holds
 #: 16 of its 16).
 OVERLAY_COLUMN_COUNTS = {
@@ -104,9 +108,12 @@ _FORECAST = {
     "Validate": "Best case", "Commercial": "Commit", "Commit": "Commit", "Won": "Closed won",
 }
 _CHAMPIONS = ("VP Operations", "Director of Data", "Head of Security", "Chief Information Officer", "Platform Lead")
+#: Legal is done once a deal has left Commercial, so its next step is another one.
+_LEGAL_NEXT_STEP = "Get legal review of the redlines"
+_NEXT_STEP_AFTER_LEGAL = {"Commit": "Collect the signed order form", "Won": "Introduce the delivery team"}
 _NEXT_STEPS = (
     "Schedule the technical deep dive", "Send the revised proposal", "Confirm the pilot success criteria",
-    "Get legal review of the redlines", "Book the executive sponsor call", "Share the reference architecture",
+    _LEGAL_NEXT_STEP, "Book the executive sponsor call", "Share the reference architecture",
 )
 _SERVICES = ("Sam Ortega", "Priya Nair", "Alex Rivera", "Jamie Chen")
 _COMPETITORS = ("Incumbent", "Hyperscaler native", "Regional reseller", "Build in-house", "None identified")
@@ -114,6 +121,43 @@ _PRODUCTS = ("Data Platform", "Security", "AI Services", "Observability", "Integ
 _PRIORITIES = ("medium", "low", "high", "medium", "urgent", "low", "medium")
 _ASSIGNEES = ("maya", "jordan", "admin", None, "jordan", "maya", None, "admin")
 _LABELS = ("New Workload", "Expansion", "Cross-Sell", "Strategic Initiative", "Renewal", "Competitive Displacement")
+
+#: Where each deal in Validate and Commercial stands: (sub-column, the answer
+#: to that stage's check). Written out rather than cycled, so both agree with
+#: the deal's own comments, checklist and next step. A deal missing here fails
+#: the seed, and a test holds the list to the cards in the two columns.
+OVERLAY_DEALS = {
+    # Technical validation, Pilot, Customer sign-off / Security review.
+    "Validate": {
+        "Core ledger modernization": (0, "In progress"),
+        "Supply chain security assessment": (0, "In progress"),
+        "Sepsis early-warning model": (0, "Complete"),
+        "Store inventory integration": (0, "Not required"),
+        "Observability rollout: Evergreen": (0, "Not required"),
+        "NOC consolidation observability": (1, "Complete"),
+        "Claims automation proof of concept": (1, "In progress"),
+        "Workflow automation: Altair": (1, "In progress"),
+        "Pharmacovigilance data lake": (2, "Complete"),
+        "Data platform pilot: Evergreen": (2, "Complete"),
+    },
+    # Pricing, Legal review, Approval / Legal review.
+    "Commercial": {
+        "Underwriting workflow expansion": (0, "Not needed"),
+        "Cross-dock pilot proposal": (0, "Not needed"),
+        "Grid telemetry observability": (1, "Redlines out"),
+        "Integration project: Evergreen": (1, "Redlines out"),
+        "Contact center rollout: Orion": (1, "Redlines out"),
+        "Field service mobility: Orion": (1, "Redlines out"),
+        "Clinical data platform expansion": (2, "Signed off"),
+    },
+}
+#: Deals (by title or generated subject) that never needed the review; nor does
+#: a renewal on unchanged terms. Every other deal past the stage has passed it.
+_NO_SECURITY_REVIEW = (
+    "Training program", "Reporting add-on", "Observability rollout", "Field service mobility", "Cross-dock pilot proposal",
+    "Billing integration refresh",
+)
+_NO_LEGAL_REVIEW = ("Training program", "Reporting add-on", "Analytics rollout", "Backup and recovery")
 
 _RESOLUTIONS = {
     "Security review": {"Not required": "not_applicable", "In progress": "open", "Complete": "satisfied"},
@@ -130,7 +174,7 @@ OVERLAY_STRUCTURE = {
         "Commercial": ["Pricing", "Legal review", "Approval"],
     },
     "tracks": {"Validate": ["Security review"], "Commercial": ["Legal review"]},
-    "dimension_choices": {name: list(choices) for name, choices in _RESOLUTIONS.items()},
+    "placement": {column: {title: sub for title, (sub, _) in deals.items()} for column, deals in OVERLAY_DEALS.items()},
     "field_sets": [
         ("Deal", "What it is worth and where it stands",
          ["Deal value", "Forecast", "Win probability", "Expected close", "Primary competitor"]),
@@ -145,8 +189,8 @@ OVERLAY_STRUCTURE = {
     },
     "lane_health": {
         "Harborview Bank": [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
-        "Granite Peak Energy": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
-        "Copperline Telecom": [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
+        "Granite Peak Energy": [(None, "on_track", 12, None), ("on_track", "on_track", 2, "Counsel is turning the redlines on the telemetry deal")],
+        "Copperline Telecom": [(None, "at_risk", 9, "Open deals passed the limit"), ("at_risk", "off_track", 2, "Nine open deals against a limit of five")],
     },
     "health": (
         "at_risk",
@@ -161,6 +205,25 @@ def _weight_for(value):
         if value < ceiling:
             return weight
     return 8
+
+
+def _check_answers(title, column):
+    """What a deal's checks say: ``{check: answer}`` for its own stage and the ones it has passed.
+
+    A deal before the stage has no answer yet, and a lost one keeps none.
+    """
+    if column not in ("Validate", "Commercial", "Commit", "Won"):
+        return {}
+    if column == "Validate":
+        return {"Security review": OVERLAY_DEALS[column][title][1]}
+    subject, renewal = title.split(": ")[0], "renewal" in title.lower()
+    security = "Not required" if renewal or subject in _NO_SECURITY_REVIEW else "Complete"
+    if column == "Commercial":
+        return {"Security review": security, "Legal review": OVERLAY_DEALS[column][title][1]}
+    return {
+        "Security review": security,
+        "Legal review": "Not needed" if renewal or subject in _NO_LEGAL_REVIEW else "Signed off",
+    }
 
 
 def _overlay_cards(columns, lanes):
@@ -193,6 +256,9 @@ def _overlay_cards(columns, lanes):
         if col_name == "Commercial":
             comments = [("maya", "Legal is on the second round of redlines."), ("jordan", "Pricing approval is the open item.")]
         value = _DEAL_VALUES[(n * 5) % len(_DEAL_VALUES)]
+        next_step = _NEXT_STEPS[n % len(_NEXT_STEPS)]
+        if next_step == _LEGAL_NEXT_STEP:
+            next_step = _NEXT_STEP_AFTER_LEGAL.get(col_name, next_step)
         tuples.append((
             title, f"{subject} at {account}.", by_name[col_name], lane_i, _PRIORITIES[n % len(_PRIORITIES)],
             _ASSIGNEES[n % len(_ASSIGNEES)], ("Renewal" if col_name == "Won" else _LABELS[n % len(_LABELS)],),
@@ -202,7 +268,7 @@ def _overlay_cards(columns, lanes):
             "Deal value": str(value), "Forecast": _FORECAST[col_name], "Win probability": str(_PROBABILITY[col_name]),
             "Expected close": days_from_today(10 + (n * 9) % 120), "Overlay products": [_PRODUCTS[n % len(_PRODUCTS)]],
             "Overlay engaged": "true" if n % 3 else "false", "Champion": _CHAMPIONS[n % len(_CHAMPIONS)],
-            "Primary competitor": _COMPETITORS[n % len(_COMPETITORS)], "Next step": _NEXT_STEPS[n % len(_NEXT_STEPS)],
+            "Primary competitor": _COMPETITORS[n % len(_COMPETITORS)], "Next step": next_step,
             "Services": _SERVICES[n % len(_SERVICES)], "CRM opportunity": f"https://crm.example.com/opportunities/OPP-{6000 + n}",
         }
     return tuples, values
@@ -218,7 +284,7 @@ def _build_overlay(cmd, board, cards, users, anchor):
     # Two review gates as dimension fields, shown as tracks on their stage.
     definitions = {d.name: d for d in CustomFieldDefinition.objects.filter(board=board)}
     base = len(definitions)
-    for pos, (name, choices) in enumerate(OVERLAY_STRUCTURE["dimension_choices"].items()):
+    for pos, (name, choices) in enumerate(_RESOLUTIONS.items()):
         definitions[name] = CustomFieldDefinition.objects.create(
             board=board, name=name, field_type="dropdown", choices_json=list(choices), position=base + pos,
             show_on_card=False, help_text=f"Where the {name.lower()} stands.",
@@ -239,10 +305,19 @@ def _build_overlay(cmd, board, cards, users, anchor):
         weight = _weight_for(int(values["Deal value"]))
         Card.objects.filter(pk=card.pk).update(weight=weight)
         card.weight = weight
-    CustomFieldValue.objects.bulk_create(rows)
     cards.update(new)
+    column_names = {c.pk: c.name for c in columns}
+    for title, card in cards.items():
+        for name, answer in _check_answers(title, column_names[card.column_id]).items():
+            rows.append(CustomFieldValue(
+                card=card, field_definition=definitions[name],
+                value=cmd._demo_site_field_value(definitions[name], answer, anchor.date()),
+            ))
+    CustomFieldValue.objects.bulk_create(rows)
 
     cmd._add_demo_site_structure(board, {"cards": [], "structure": OVERLAY_STRUCTURE}, columns, cards, users, anchor)
+
+    cmd._record_check_history(board, cards, users, anchor)
 
     # Soft limits on, so an over-limit column is a decision somebody made and
     # the overrides seeded below have something to have overridden.
@@ -263,7 +338,8 @@ def _build_overlay(cmd, board, cards, users, anchor):
 #: ``kind``: None is a plain link ("Needed: Now"); ``planned`` is child work
 #: for a later parent stage (#2371); ``released`` is a planned child whose
 #: parent has reached the stage; ``relinked`` was linked, unlinked and linked
-#: again, so the timeline shows both directions.
+#: again, so the timeline shows both directions. A child's progress fits its
+#: parent's stage: ``LinkedCardsAgreeTests`` holds the rules.
 LINKS = (
     (OVERLAY, "Branch analytics renewal", IMPLEMENTATION_BOARD_NAME, "Migrate branch reporting data", None, None),
     (OVERLAY, "Branch analytics renewal", IMPLEMENTATION_BOARD_NAME, "Train branch analysts", None, None),
@@ -284,18 +360,52 @@ LINKS = (
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Upgrade PostgreSQL 15 to 16", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Automated database backups to S3", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Add health check for the load balancer", None, None),
-    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Reduce frontend bundle below 200 KB gzipped", None, None),
-    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Paginate movement history", None, None),
+    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Cache board summary: swimlane settings", None, None),
+    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Profile slow query: attachments", None, None),
     (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Fix pagination cursors on Safari", None, None),
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Write the on-call runbook", "In Delivery", "planned"),
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Set up preview environments for merge requests", "In Delivery", "planned"),
-    (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Structured JSON logging", None, None),
-    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Rate limit auth endpoints", None, None),
-    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Audit endpoints for IDOR", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Structured JSON logging", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Tighten validation: attachments", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Update dependency: board header", None, None),
+    # The gallery's pairs (#3507). A feature and the engineering work behind it.
+    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Webhook retry with exponential backoff", None, None),
+    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Idempotency keys for card creation", None, None),
+    (ROADMAP, "Offline-first card editing", DEVELOPMENT, "Offline queue for card edits on flaky connections", None, None),
+    (ROADMAP, "Role-based API key scoping", DEVELOPMENT, "Audit API tokens older than one year", None, None),
+    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Typed client SDK generated from the OpenAPI schema", None, None),
+    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Add curl examples to every endpoint page", None, None),
+    (ROADMAP, "Tablet split-view for board and card detail", DEVELOPMENT, "Column header collapse remembers its state", None, None),
+    (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "Audit log writer shared by every service", None, None),
+    (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Add an updated_since filter to the card list", None, None),
+    (ROADMAP, "Content Security Policy headers", DEVELOPMENT, "Add CSP headers to the web app", None, None),
+    (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "SOC 2 evidence collection for access reviews", "Launched", "planned"),
+    (ROADMAP, "Push notification preferences", DEVELOPMENT, "Push notification for cards assigned to me", "In Build", "planned"),
+    (ROADMAP, "Keyboard-driven command palette for navigation", DEVELOPMENT, "Keyboard shortcut cheat sheet overlay", "In Build", "planned"),
+    # A deal and what was promised in it. Delivery starts once the deal is won: the
+    # planned ones wait for it, and nothing below a won deal left Planning before it closed.
+    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Role-based portal access — admin vs viewer", None, None),
+    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Notification preferences center", None, None),
+    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Cloud security posture review — CIS benchmarks", None, None),
+    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Network segmentation review with diagrams", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Spend tracking dashboard — by vendor and category", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Customer feedback widget embedded in portal", None, None),
+    (PIPELINE, "Jakarta Logistics -- Last-Mile Delivery Board", DELIVERY, "Usage dashboard — users and API calls", None, None),
+    (PIPELINE, "Alpine Engineering GmbH -- Manufacturing Board", DELIVERY, "Compliance certificate tracking — SOC 2, ISO", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DELIVERY, "Data export — CSV and JSON download", "Closed Won", "planned"),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DELIVERY, "Procurement approval workflow — multi-tier", "Closed Won", "planned"),
+    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DELIVERY, "API key management self-service", "Closed Won", "planned"),
 )
 
 #: Which board is each board's default child board ("Add child" starts there).
-DEFAULT_CHILD_BOARDS = {OVERLAY: IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME: SOFTWARE}
+#: One entry per connected pair: ``LINKS`` joins no other boards.
+DEFAULT_CHILD_BOARDS = {
+    OVERLAY: IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DELIVERY,
+}
+
+#: The boards the flagship layer and the activity vocabulary are written on. All
+#: or nothing, because the vocabulary spans the four.
+FLAGSHIP_BOARDS = (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE)
 
 
 class _Activities:
@@ -332,16 +442,18 @@ def _at(card, frac):
     return start + (end - start) * frac
 
 
-def _link_boards(seeded, users, acts):
-    """Write the parent/child links, planned children and their activity (#2598)."""
+def _link_boards(seeded, users, acts, pairs):
+    """Write the parent/child links, planned children and their activity (#2598), for these board ``pairs``."""
     admin, maya, jordan = users["admin"], users["maya"], users["jordan"]
     actors = (admin, maya, jordan)
     columns = {
-        name: {c.name: c for c in seeded[name][0].columns.all()} for name in (OVERLAY, PROGRAM_BOARD_NAME)
+        name: {c.name: c for c in seeded[name][0].columns.all()} for name, _child in pairs
     }
     cards = {name: seeded[name][1] for name in seeded}
     ET = CardActivity.EventType
     for n, (pboard, ptitle, cboard, ctitle, needed, kind) in enumerate(LINKS):
+        if (pboard, cboard) not in pairs:
+            continue
         parent, child = cards[pboard][ptitle], cards[cboard][ctitle]
         actor = actors[n % len(actors)]
         # Linked after both cards existed, never before either.
@@ -529,7 +641,8 @@ def _seed_dimension_plans(board, users, acts, anchor):
         card, actor = row.card, (users["maya"], users["jordan"])[n % 2]
         owner = (users["jordan"], users["maya"])[n % 2]
         target = (anchor.date() + datetime.timedelta(days=days)).isoformat()
-        planned_at = min(_at(card, 0.65), acts.latest)
+        # Planned once the check had its answer, never before.
+        planned_at = min(max(_at(card, 0.65), row.value_changed_at), acts.latest)
         plan = CardDimensionPlan.objects.create(
             card=card, field_definition=row.field_definition, owner=owner,
             next_action=action, target_date=target, updated_by=actor,
@@ -553,7 +666,7 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     # into a "blocked" child in Children mode, and two that were cleared.
     # Both open ones wait on the customer, so they are External (#3020) and
     # "Exclude external blocks" in analytics has something to leave out.
-    _block(acts, overlay["Contract renewal at risk"], maya, "Customer legal has not returned the redlines.", 0.8,
+    _block(acts, overlay["Contract renewal at risk"], maya, "Their VP Operations has not agreed to a call about the renewal.", 0.8,
            category=BlockCategory.EXTERNAL)
     _block(acts, impl["Migrate legacy notebooks"], jordan, "Waiting for the customer to confirm the data-sharing terms.", 0.7,
            category=BlockCategory.EXTERNAL)
@@ -705,7 +818,8 @@ def add_card_states(spec, cards, users, anchor):
         card = cards[title]
         definition = CustomFieldDefinition.objects.get(board=card.board, name=dimension, is_dimension=True)
         target = (anchor.date() + datetime.timedelta(days=days)).isoformat()
-        planned_at = _at(card, 0.65)
+        value = CustomFieldValue.objects.get(card=card, field_definition=definition)
+        planned_at = max(_at(card, 0.65), value.value_changed_at)
         plan = CardDimensionPlan.objects.create(
             card=card, field_definition=definition, owner=users[owner], next_action=action,
             target_date=target, updated_by=users[owner],
@@ -772,29 +886,38 @@ def seed_connected(cmd, seeded, users, anchor):
     """Build out the overlay, connect the boards and complete the activity vocabulary.
 
     Idempotent the way the rest of the demo seed is: a board that already
-    existed is skipped by the caller, and nothing here runs unless every board
-    it touches was created in this run (``--wipe`` recreates them all).
+    existed is skipped by the caller, and nothing here touches a board that was
+    not created in this run (``--wipe`` recreates them all). The flagship
+    boards are all or nothing; any other pair is linked when both its boards
+    are new.
     """
-    needed = (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE)
-    if not all(name in seeded for name in needed):
+    acts = _Activities()
+    flagship = all(name in seeded for name in FLAGSHIP_BOARDS)
+    if flagship:
+        board, cards = seeded[OVERLAY]
+        new = _build_overlay(cmd, board, cards, users, anchor)
+        _seed_entry_requirement_cases(board, new, users, acts)
+        # After the cases, so a cleared value and the forced move are both seen.
+        cmd._record_unmet_entries(board, list(board.columns.order_by("position")), cards)
+    else:
         cmd.stdout.write(cmd.style.WARNING(
-            "Skipping the connected boards, the flagship overlay build-out and the activity "
+            "Skipping the flagship overlay build-out, its connected boards and the activity "
             "vocabulary: some of the boards they build on already existed and were not "
             "recreated. Re-run with --wipe to seed them."
         ))
-        return
-    board, cards = seeded[OVERLAY]
-    new = _build_overlay(cmd, board, cards, users, anchor)
-    acts = _Activities()
-    _seed_entry_requirement_cases(board, new, users, acts)
-    _link_boards(seeded, users, acts)
-    _seed_vocabulary(seeded, users, acts, anchor)
-    _seed_dimension_plans(board, users, acts, anchor)
+    pairs = [
+        (parent, child) for parent, child in DEFAULT_CHILD_BOARDS.items()
+        if parent in seeded and child in seeded and (flagship or parent not in FLAGSHIP_BOARDS)
+    ]
+    _link_boards(seeded, users, acts, pairs)
+    if flagship:
+        _seed_vocabulary(seeded, users, acts, anchor)
+        _seed_dimension_plans(board, users, acts, anchor)
     acts.flush()
-
-    names = {name: seeded[name][0] for name in seeded}
-    for parent_name, child_name in DEFAULT_CHILD_BOARDS.items():
-        Board.objects.filter(pk=names[parent_name].pk).update(default_child_board=names[child_name], cards_can_have_children=True)
+    for parent, child in pairs:
+        Board.objects.filter(pk=seeded[parent][0].pk).update(
+            default_child_board=seeded[child][0], cards_can_have_children=True,
+        )
 
 
 def keep_overlay_board_first(seeded):

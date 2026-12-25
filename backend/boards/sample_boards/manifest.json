@@ -13,16 +13,16 @@
     ],
     "file": "software_development.json",
     "order": 1,
-    "sha256": "c206fc911f04a9298acc0b44ae0d12349a57b15ac41b13c052b07f80095e197a",
+    "sha256": "f3adb88e06ad694c3922fd1f1ca34c2afc3ff8c94d270d76d617e5352f475b55",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
   {
     "id": "sales_overlay",
-    "title": "Sales Overlay",
+    "title": "Sales Territory (Overlay)",
     "description": "See which accounts have coverage gaps under an enterprise overlay sales model.",
     "swimlane_theme": "account",
-    "card_count": 42,
+    "card_count": 131,
     "includes": [
       "labels",
       "checklists",
@@ -31,13 +31,13 @@
     ],
     "file": "sales_overlay.json",
     "order": 2,
-    "sha256": "35921cb726a30f32486886411c05167e51882b52b375cb5555d987afe78cfb29",
+    "sha256": "1d67e8a71dbb9993f7437ceec801c236f8d98b6fbcb14a5c32a9b1ed0a5a0f51",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
   {
     "id": "simple_kanban",
-    "title": "Simple Kanban",
+    "title": "Team Board",
     "description": "A general-purpose team board with story points and merge request links.",
     "swimlane_theme": "team",
     "card_count": 113,
@@ -49,7 +49,7 @@
     ],
     "file": "simple_kanban.json",
     "order": 3,
-    "sha256": "e7102b5f3660c2ebdbb7f3ec1ee74c6fa4d93d9ef04712df9e39b395d8c971a2",
+    "sha256": "c1648c31a1c522c91deac2c3e202c10989e5e0c08255e1f8386e7a2975fe4939",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -67,7 +67,7 @@
     ],
     "file": "sales_pipeline.json",
     "order": 4,
-    "sha256": "14dd4fb4750fd50e6bb8757cc61e55d0dc0950cff8218e432f066ec5b8e421e8",
+    "sha256": "039e6edc97be4a37f3e1efa81533b975336c64ab33d58bf9494b995734f1496e",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -85,7 +85,7 @@
     ],
     "file": "product_roadmap.json",
     "order": 5,
-    "sha256": "3c572826171f228f00bbd2f9367c28048f29d5074133b83282134829c9b76041",
+    "sha256": "f6078a6956702c6d3f24ed5ea4d1a5ca4212f051452c6d81b9710647586e1f6f",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -103,7 +103,7 @@
     ],
     "file": "customer_support.json",
     "order": 6,
-    "sha256": "2a409070218b8016b2a62b908c17dc41042bafc00a747b8049ed86108491fc99",
+    "sha256": "f80bd7647615a316638d76d85333dea1736425c3984d5b5e5d5c3072094a632d",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -121,7 +121,7 @@
     ],
     "file": "customer_success.json",
     "order": 7,
-    "sha256": "437cadabb01b3a10996b1f7340fdb73fef282ec4205354bd2a0be1fcb4b72f3e",
+    "sha256": "84a661acf8e8556944fdcbdc1297a8c3f1bcc2748cef4a5fd67de9342c87ea27",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -139,7 +139,7 @@
     ],
     "file": "project_delivery.json",
     "order": 8,
-    "sha256": "d630598cdd2c4fb8215dab2e4865d0d96374590103abeb9ec7f651e7535d6494",
+    "sha256": "f4b1b43c50d9d716149bab0edc18a4e356b0d0b2b2a08deb763fbf9a63f633e1",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -157,7 +157,7 @@
     ],
     "file": "content_production.json",
     "order": 9,
-    "sha256": "11e2caad3906294db3efb7cc3ea57b417bc63a414f9397d4709b72a84e46b92c",
+    "sha256": "a8b3cc5c2fd3b17bab40d26103775b3d1c49a0ab618cf48b887208a267be8798",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -175,7 +175,7 @@
     ],
     "file": "hiring_recruiting.json",
     "order": 10,
-    "sha256": "94cc4ada84d76513c561103b5d275b49ee9ea68ce5861f1bbfee4fa1aee8e3f1",
+    "sha256": "fb335979af4fe92bdb0bc236f4b16678005f8941f7b17bd7187cbe7b3d8a21c5",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -193,7 +193,7 @@
     ],
     "file": "infra_devops.json",
     "order": 11,
-    "sha256": "059d85dc4f5f7e7b5d1d4ad3798904380999a18e51f5e855f50459321f5c637e",
+    "sha256": "0b22deaf883d2b0bdaa818ee23d0bdd642e5cae6020a2d1585a1b8758868adba",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -211,7 +211,185 @@
     ],
     "file": "legal_compliance.json",
     "order": 12,
-    "sha256": "64e97fe801cd108c7993f6aab87722b45dc485c0819af1cc56e4b436d50328e4",
+    "sha256": "725a36c38448b4b16caff5e1260f245bac513119190b88e0da66478c2fddde7f",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "software_team",
+    "title": "Software Team",
+    "description": "See a product team's bugs, features and tech debt move through review to done.",
+    "swimlane_theme": "service area",
+    "card_count": 90,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "software_team.json",
+    "order": 13,
+    "sha256": "0005eee3537657c1c4acf25df45b28352ba54fa64100fb60ece4d77fb3469b00",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "property_management",
+    "title": "Property Management",
+    "description": "Track maintenance requests across a rental portfolio, property by property.",
+    "swimlane_theme": "property",
+    "card_count": 71,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "property_management.json",
+    "order": 14,
+    "sha256": "dd00bbed975f10ed1b83638ddbb4127eddbf0a81a952a83cc6843b8080aad93e",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "construction",
+    "title": "Construction",
+    "description": "Follow open issues across active job sites and see what could delay each project.",
+    "swimlane_theme": "project",
+    "card_count": 76,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "construction.json",
+    "order": 15,
+    "sha256": "af6ebb1f03f0029a4e082d4cedd95fbd1c79c4f31e8e31baee8925138464a44b",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "sales_territory",
+    "title": "Sales Territory",
+    "description": "Keep every account in one territory moving, with its next step on the card.",
+    "swimlane_theme": "account",
+    "card_count": 66,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "sales_territory.json",
+    "order": 16,
+    "sha256": "788fcc6930ee2658c00a0d84ea01410ada9dc157739d6e15ad630ef266c370cb",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "content_moderation",
+    "title": "Content Moderation",
+    "description": "Work user reports from first review to action, by content queue.",
+    "swimlane_theme": "content queue",
+    "card_count": 86,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "content_moderation.json",
+    "order": 17,
+    "sha256": "5a276b2852f9acc5f9d159387f65e019b25456691884de037cbe0efc47b93f72",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "logistics_exceptions",
+    "title": "Logistics Exceptions",
+    "description": "Resolve shipments that went off plan, one row per shipment.",
+    "swimlane_theme": "shipment",
+    "card_count": 66,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "logistics_exceptions.json",
+    "order": 18,
+    "sha256": "7e6671632cdfb4484f5559ae1287df964153adbe9485ac6fd2f70a69f4dc5f65",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "rollout_waves",
+    "title": "Rollout Waves",
+    "description": "Cut a customer's sites over in waves and see what each wave is waiting on.",
+    "swimlane_theme": "rollout wave",
+    "card_count": 16,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "rollout_waves.json",
+    "order": 19,
+    "sha256": "5364771285d863cb0375305fca1fc3517c7f4ac796962506b678f15ca7bb2793",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "customer_implementation",
+    "title": "Customer Implementation",
+    "description": "Take won deals from kickoff to go-live, one row per customer.",
+    "swimlane_theme": "customer",
+    "card_count": 21,
+    "includes": [
+      "labels",
+      "checklists",
+      "comments",
+      "history"
+    ],
+    "file": "customer_implementation.json",
+    "order": 20,
+    "sha256": "25076fa19b7546dbe5344eaa4dce770fe4966351d1367b61a509a311c2180d4f",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "platform_program",
+    "title": "Platform Program",
+    "description": "Follow platform initiatives from proposal to shipped.",
+    "swimlane_theme": "initiative theme",
+    "card_count": 8,
+    "includes": [
+      "labels",
+      "comments",
+      "history"
+    ],
+    "file": "platform_program.json",
+    "order": 21,
+    "sha256": "d96be603c86c4591229fac014a0ca98c9c36915ed6b7b2d5463a68bfb243d8ac",
+    "schema_version": 2,
+    "date_anchor": "2026-03-15"
+  },
+  {
+    "id": "simple_kanban_one_lane",
+    "title": "Simple Kanban",
+    "description": "Start with the simplest board: one swimlane, four columns, a few cards.",
+    "swimlane_theme": "team",
+    "card_count": 10,
+    "includes": [
+      "labels",
+      "comments",
+      "history"
+    ],
+    "file": "simple_kanban_one_lane.json",
+    "order": 22,
+    "sha256": "e37662a946e2d97bd34ab1a33284c352c6bc46cd9129354e0c4d1ed9538b8f48",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   }

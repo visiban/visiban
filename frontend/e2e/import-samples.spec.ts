@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL } from './fixtures/board'
@@ -5,8 +6,8 @@ import { BOARD_FULL } from './fixtures/board'
 // "Start from a sample" gallery in the Import Board modal (#1452). Every API
 // call is mocked; the sample list mirrors the shape of GET /boards/samples/.
 const SAMPLES = [
-  ['sales_overlay', 'Sales Overlay', 'See which accounts have coverage gaps under an enterprise overlay sales model.', 'account', 42],
-  ['simple_kanban', 'Simple Kanban', 'A general-purpose team board with story points and merge request links.', 'team', 113],
+  ['sales_overlay', 'Sales Territory (Overlay)', 'See which accounts have coverage gaps under an enterprise overlay sales model.', 'account', 42],
+  ['simple_kanban', 'Team Board', 'A general-purpose team board with story points and merge request links.', 'team', 113],
   ['sales_pipeline', 'Sales Pipeline', 'Track deals from first prospect to closed, by region.', 'region', 60],
   ['product_roadmap', 'Product Roadmap', 'Plan and ship themes across quarters.', 'quarter', 50],
   ['customer_support', 'Customer Support', 'Triage and resolve tickets by priority.', 'priority', 70],
@@ -19,13 +20,19 @@ const SAMPLES = [
   date_anchor: '2026-03-15',
 }))
 
-const SAMPLE_JSON = JSON.stringify({ schema_version: 2, name: 'Sales Overlay' })
+// The shipped list, so the fold budget is measured against the real count and the
+// real per-sample `includes` (a few samples differ from the rest).
+const SHIPPED_SAMPLES: { id: string; title: string }[] = JSON.parse(
+  readFileSync(new URL('../../backend/boards/sample_boards/manifest.json', import.meta.url), 'utf8'),
+)
 
-async function routeSamples(page: Page) {
+const SAMPLE_JSON = JSON.stringify({ schema_version: 2, name: 'Sales Territory (Overlay)' })
+
+async function routeSamples(page: Page, samples: unknown[] = SAMPLES) {
   await routeAuth(page)
   await routeBoard(page)
   await page.route('**/api/v1/boards/samples/', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SAMPLES) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(samples) }),
   )
   await page.route('**/api/v1/boards/samples/*/', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: SAMPLE_JSON }),
@@ -41,12 +48,12 @@ async function openImport(page: Page) {
 test.describe('import board — sample gallery', () => {
   test('on a 768px-tall laptop screen the collapsed gallery still shows the dropzone without scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 768 })
-    await routeSamples(page)
+    await routeSamples(page, SHIPPED_SAMPLES)
     await openImport(page)
     const dialog = page.getByRole('dialog')
 
-    await expect(page.getByRole('button', { name: 'Use this sample: Sales Overlay' })).toBeVisible()
-    await expect(page.getByText('Show all 6 samples')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' })).toBeVisible()
+    await expect(page.getByText(`Show all ${SHIPPED_SAMPLES.length} samples`)).toBeVisible()
     await expect(dialog.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
@@ -63,16 +70,16 @@ test.describe('import board — sample gallery', () => {
     await openImport(page)
     await expect(page.getByRole('heading', { level: 4 })).toHaveCount(4)
     const [a, b] = [
-      await page.getByRole('heading', { name: 'Sales Overlay' }).boundingBox(),
-      await page.getByRole('heading', { name: 'Simple Kanban' }).boundingBox(),
+      await page.getByRole('heading', { name: 'Sales Territory (Overlay)' }).boundingBox(),
+      await page.getByRole('heading', { name: 'Team Board' }).boundingBox(),
     ]
     expect(Math.abs(a!.y - b!.y)).toBeLessThan(4) // same row
 
     await page.setViewportSize({ width: 480, height: 800 })
     await expect(page.getByRole('heading', { level: 4 })).toHaveCount(3)
     const [c, d] = [
-      await page.getByRole('heading', { name: 'Sales Overlay' }).boundingBox(),
-      await page.getByRole('heading', { name: 'Simple Kanban' }).boundingBox(),
+      await page.getByRole('heading', { name: 'Sales Territory (Overlay)' }).boundingBox(),
+      await page.getByRole('heading', { name: 'Team Board' }).boundingBox(),
     ]
     expect(d!.y).toBeGreaterThan(c!.y + 20) // stacked
     // The sheet never overflows the viewport sideways.
@@ -94,7 +101,7 @@ test.describe('import board — sample gallery', () => {
     })
     await openImport(page)
 
-    await page.getByRole('button', { name: 'Use this sample: Sales Overlay' }).click()
+    await page.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' }).click()
     await expect(page.getByText(/From sample:/)).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Cards' })).toBeFocused()
     await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click()
@@ -123,13 +130,13 @@ test.describe('import board — sample gallery', () => {
     })
     await openImport(page)
 
-    await page.getByRole('button', { name: 'Use this sample: Sales Overlay' }).click()
+    await page.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' }).click()
     await expect(page.getByText('Loading sample…')).toBeVisible()
     await page.keyboard.press('Escape')
 
     await expect(page.getByText('Loading canceled.')).toBeAttached()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Use this sample: Sales Overlay' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' })).toBeFocused()
     await expect(page.getByText(/From sample:/)).toHaveCount(0)
   })
 
@@ -138,11 +145,11 @@ test.describe('import board — sample gallery', () => {
     await page.route('**/api/v1/boards/samples/*/', (route) => route.fulfill({ status: 500, body: 'boom' }))
     await openImport(page)
 
-    await page.getByRole('button', { name: 'Use this sample: Sales Overlay' }).click()
+    await page.getByRole('button', { name: 'Use this sample: Sales Territory (Overlay)' }).click()
     // Scoped to the dialog: the shared toast region keeps an empty sr-only alert mounted (#2060).
     // The dialog keeps empty error slots mounted too (#3381), so read the alert that says something.
     await expect(page.getByRole('dialog').getByRole('alert').filter({ hasText: /\S/ })).toContainText('Couldn’t load this sample.')
-    await expect(page.getByRole('button', { name: /Try again, Sales Overlay sample/ })).toBeFocused()
+    await expect(page.getByRole('button', { name: /Try again, Sales Territory \(Overlay\) sample/ })).toBeFocused()
     await expect(page.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
   })
 

@@ -595,7 +595,7 @@ class ShiftBoardDatesUnitTests(SimpleTestCase):
 
 
 class SampleFetchCompressionTests(SimpleTestCase):
-    """Each sample is 265-560 KB raw, ~30-60 KB gzipped at nginx's default level, so the proxy in front of
+    """Each sample is 0.1-2 MB raw, ~10-140 KB gzipped at nginx's default level, so the proxy in front of
     /api/ must compress application/json. Pin it in every shipped nginx config
     (Compose dev, Compose prod, Helm) so dropping it fails here, not as a slow gallery."""
 
