@@ -197,7 +197,7 @@ Some endpoints have their own scope. This table lists every one; paths are under
 | `join_group` | `GET`/`POST groups/join/{token}/` and `boards/join/{token}/` | 10/hour | Client IP |
 | `share_link` | Public board share reads | 120/hour | Client IP |
 | `share_link_token` | Public board share reads | 240/hour | Share token |
-| `card_query` | `GET cards/`, `GET cards/mine/` *(`mine/` since 1.3)* | 120/minute | User, shared by the two |
+| `card_query` | `GET cards/`, `GET cards/mine/`, `GET cards/dimension-plans/mine/` *(the last two since 1.3)* | 120/minute | User, shared by the three |
 | `board_import` | `POST boards/import/`, `POST boards/import/trello/?confirm=true`, `POST groups/import/` | 10/hour | User, shared by the three |
 | `board_import_preview` | `POST boards/import/trello/` without `confirm` | 60/hour | User |
 | `board_export` | `GET boards/{id}/export/`, `GET groups/{id}/export/` | 20/hour | User, shared by the two |
@@ -253,6 +253,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 |---|---|
 | `GET /cards/` | Cursor pagination: `{results, next_cursor}`. See [Cards API](card-query.md#get-apiv1cards) |
 | `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](card-query.md#get-apiv1cardsmine) |
+| `GET /cards/dimension-plans/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](card-query.md#get-apiv1cardsdimension-plansmine) |
 | `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. See [Cards API](card-crud.md#get-apiv1boardsboard_idcards) |
 | `GET /boards/{id}/movements/` and `GET /boards/{id}/cards/archived/` | The standard envelope, but the page size is fixed at `50` and `page_size` is ignored; only `offset` pages |
 | `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](card-history.md#timeline) |
@@ -267,7 +268,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 
 **Yes, but:**
 
-- **`GET /cards/mine/`:** `count` is the full total.
+- **`GET /cards/mine/` and `GET /cards/dimension-plans/mine/`:** `count` is the full total.
 - **`GET /boards/{id}/cards/`:**
     - A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step.
     - A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`.

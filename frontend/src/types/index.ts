@@ -90,6 +90,25 @@ export interface MyCardsPage {
   results: MyCardRow[];
 }
 
+/** One row of `GET /api/v1/cards/dimension-plans/mine/` (#3497): an open check the caller owns. Mirrors `MyDimensionPlanRowSerializer`. */
+export interface MyCheckRow {
+  field: { id: number; name: string };
+  /** The dimension's current value, or null when it is not set. */
+  value: string | null;
+  /** Empty when there is none. */
+  next_action: string;
+  target_date: string | null;
+  card: { id: number; uid: string; title: string };
+  board: { id: number; uid: string; name: string };
+  column: { id: number; name: string };
+}
+
+/** `GET /api/v1/cards/dimension-plans/mine/` (#3497): at most 50 rows, soonest target date first; `count` is the full total. */
+export interface MyChecksPage {
+  count: number;
+  results: MyCheckRow[];
+}
+
 /** Why the bulk assign skipped a card (#3033). */
 export type NeedsReassignmentSkipCode = "not_found" | "forbidden" | "not_assignable" | "not_flagged";
 
@@ -1338,7 +1357,7 @@ export interface Card {
   /**
    * #1922 — per-dimension plan (owner, next action, optional target date), one
    * entry per planned dimension. Read-only; written through
-   * `PUT .../cards/{id}/dimension-plans/{field_id}/`. Optional because a
+   * `PUT`/`PATCH .../cards/{id}/dimension-plans/{field_id}/`. Optional because a
    * payload from a server before 1.3 does not carry it.
    */
   dimension_plans?: CardDimensionPlan[];

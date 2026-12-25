@@ -3495,8 +3495,21 @@ def _record_dimension_plan_changes(*, card, field, actor, previous, owner, next_
         CardActivity.objects.bulk_create(rows)
 
 
+#: Passed to :func:`set_dimension_plan` for a part the caller did not name. Distinct
+#: from ``None`` and ``""``, which clear the part.
+UNCHANGED = object()
+
+
 def set_dimension_plan(*, actor, board, card_id, field, owner, next_action, target_date, render, role=None):
-    """Replace a card's plan for one dimension (#1922).
+    """Write a card's plan for one dimension (#1922).
+
+    Each part is a new value or :data:`UNCHANGED`, which keeps what is stored
+    (#3479). The kept value is read under the card's row lock, never by the
+    caller, so two overlapping writes of different parts both survive in
+    either order. An unchanged owner is not validated again: one who lost
+    assignability since stays until the owner itself is rewritten. Such a
+    partial write that changes nothing writes and broadcasts nothing; a full
+    replace always has, and clients may rely on its version bump.
 
     Same role and ownership gate as editing the card (a member may plan only
     cards they created), since owner, next action and target date are card
@@ -3530,6 +3543,16 @@ def set_dimension_plan(*, actor, board, card_id, field, owner, next_action, targ
             CardDimensionPlan.objects.select_related("owner")
             .filter(card=card, field_definition=field).first()
         )
+        partial = any(part is UNCHANGED for part in (owner, next_action, target_date))
+        if owner is UNCHANGED:
+            owner = previous.owner if previous else None
+        if next_action is UNCHANGED:
+            next_action = previous.next_action if previous else ""
+        if target_date is UNCHANGED:
+            target_date = previous.target_date if previous else None
+        stored = (previous.owner, previous.next_action, previous.target_date) if previous else (None, "", None)
+        if partial and (owner, next_action, target_date) == stored:
+            return CardMutationResult(card=card, payload=render(card))
         _record_dimension_plan_changes(
             card=card, field=field, actor=actor, previous=previous,
             owner=owner, next_action=next_action, target_date=target_date,

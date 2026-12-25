@@ -13,7 +13,7 @@ const putPlan = vi.fn();
 const fetchCard = vi.fn();
 vi.mock("../api/cards", () => ({
   getCardActivities: (...a: unknown[]) => getActivities(...a),
-  putDimensionPlan: (...a: unknown[]) => putPlan(...a),
+  patchDimensionPlan: (...a: unknown[]) => putPlan(...a),
   getCard: (...a: unknown[]) => fetchCard(...a),
 }));
 
@@ -177,7 +177,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(onChangeValue).toHaveBeenCalledWith(1);
   });
 
-  it("saves the next action on blur with the full plan, then announces Saved", async () => {
+  it("saves only the next action on blur, then announces Saved", async () => {
     const updated = makeCard({}, [plan(1, { next_action: "Call counsel" })]);
     putPlan.mockResolvedValue(updated);
     const onCardUpdated = vi.fn();
@@ -186,7 +186,7 @@ describe("CardDimensionsSection (#2617)", () => {
     fireEvent.change(box, { target: { value: "Call counsel" } });
     expect(putPlan).not.toHaveBeenCalled();
     fireEvent.blur(box);
-    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { owner_id: 2, next_action: "Call counsel", target_date: "2026-12-04" }));
+    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { next_action: "Call counsel" }));
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalledWith(updated));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
@@ -250,7 +250,7 @@ describe("CardDimensionsSection (#2617)", () => {
     const date = screen.getAllByLabelText("Target date (optional)")[0];
     fireEvent.change(date, { target: { value: "" } });
     fireEvent.blur(date);
-    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { owner_id: null, next_action: "", target_date: null }));
+    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { target_date: null }));
   });
 
   it("counter appears from 160 characters and states the limit", () => {

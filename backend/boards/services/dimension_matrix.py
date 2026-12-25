@@ -65,6 +65,9 @@ _MAX_ID_DIGITS = 18
 _CURSOR_MAX_LENGTH = 512
 
 RESOLUTIONS = ("open", "not_set", "done", "not_applicable")
+#: The resolutions that still need someone: the matrix's "needs attention" rule
+#: and Home's My checks (#3497) both read "open" from here.
+OPEN_RESOLUTIONS = ("open", "not_set")
 #: ``sort=<id>:state`` order (#1924): not set, open, done, not applicable.
 _STATE_RANK = {"not_set": 0, "open": 1, "done": 2, "not_applicable": 3}
 #: ``counts`` keys per resolution (the issue's header segments).
@@ -508,7 +511,7 @@ def _entries(board, p, ctx, clock, *, only_ids=None):
             on_lane = (lane_id, fid) in lane_na
             resolution = _cell_resolution(value, d.choice_resolutions, on_lane)
             owner_id, target = plans.get((card_id, fid), (None, None))
-            pending = resolution in ("open", "not_set")
+            pending = resolution in OPEN_RESOLUTIONS
             # #2617 rule: open (or not set) and the plan's target date has passed.
             needs = bool(pending and target is not None and target < today)
             attention += needs

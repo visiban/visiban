@@ -11,6 +11,8 @@ import * as cardsApi from "../api/cards";
 import CardParentSection from "../components/Card/CardParentSection";
 import ParentCardPicker from "../components/Card/ParentCardPicker";
 import CardItem from "../components/Card/CardItem";
+import CardSummary from "../components/Card/CardSummary";
+import CardPeekPopover from "../components/Card/CardPeekPopover";
 import { CARD_PARENT_REFETCH_EVENT, LINKED_CARD_HIDDEN, candidateDisabledReason, linkErrorCopy } from "../components/Card/cardParent";
 import { carryParent } from "../hooks/useBoard";
 import { registerDescriptionDraftGuard } from "../components/Card/descriptionDraftGuard";
@@ -593,7 +595,7 @@ describe("Card face parent line (#1104)", () => {
   it("reserves the controls' width on the parent line at coarse pointers, like the title", () => {
     render(<CardItem card={makeCard({ parent: visibleParent })} onClick={vi.fn()} onOpenMenu={vi.fn()} />);
     const line = screen.getByTestId("card-parent-line");
-    expect(line).toHaveClass("[@media(pointer:coarse)]:group-focus-within:pr-28");
+    expect(line).toHaveClass("[@media(pointer:coarse)]:group-focus-within:pr-[clamp(2.75rem,calc(100%-6rem),7rem)]");
     expect(line.className).not.toContain("pointer:fine");
   });
 
@@ -601,6 +603,100 @@ describe("Card face parent line (#1104)", () => {
     const { rerender } = render(<CardItem card={makeCard({ parent: visibleParent })} />);
     rerender(<CardItem card={makeCard({ parent: { hidden: true } })} />);
     expect(screen.getByTestId("card-parent-line")).toHaveTextContent(LINKED_CARD_HIDDEN);
+  });
+});
+
+// #3498: the parent's board and column, on the face, the read-only summary and the sheet.
+describe("Parent board and column (#3498)", () => {
+  const renewal: CardParentVisible = { ...visibleParent, title: "Renewal", board_name: "Acme", column_name: "Proposal" };
+  const sheetBoard = { id: 7, columns: [{ id: 10, name: "Todo", position: 0 }], swimlanes: [{ id: 20, name: "North" }], cards: [], custom_field_definitions: [] } as unknown as BoardFull;
+  const rect = { top: 100, left: 50, bottom: 160, right: 250, width: 200, height: 60, x: 50, y: 100, toJSON: () => {} } as DOMRect;
+  const surfaces = [
+    { name: "face", id: "card-parent-line", prefix: "Parent: ", draw: (c: Card) => <CardItem card={c} /> },
+    { name: "peek", id: "card-peek-parent", prefix: "Parent ", draw: (c: Card) => <CardPeekPopover card={c} anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}} /> },
+    { name: "summary", id: "card-summary-parent", prefix: "Parent", draw: (c: Card) => <CardSummary card={c} board={sheetBoard} canEdit={false} onClose={() => {}} onOpenCard={() => {}} onMoveCard={async () => ({ ok: true })} /> },
+  ];
+  const spoken = (el: HTMLElement) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+    return copy.textContent;
+  };
+  const seen = (el: HTMLElement) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(".sr-only").forEach((n) => n.remove());
+    return copy.textContent?.replace(/\u00A0/g, " ");
+  };
+  const long = "x".repeat(60);
+
+  describe.each(surfaces)("$name", ({ id, prefix, draw }) => {
+    const shown = (parent: CardParentVisible) => {
+      render(draw(makeCard({ parent })));
+      return screen.getByTestId(id);
+    };
+
+    it("shows title, board and column, and says them as words", () => {
+      const el = shown(renewal);
+      expect(seen(el)).toContain("Renewal · Acme › Proposal");
+      expect(spoken(el)).toBe(`${prefix}Renewal, board Acme, column Proposal`);
+      expect(screen.getByTestId("parent-path-column")).toHaveClass("font-medium");
+    });
+
+    it("marks an archived parent in words and on screen", () => {
+      const el = shown({ ...renewal, archived: true });
+      expect(el).toHaveTextContent("· Archived");
+      expect(spoken(el)).toBe(`${prefix}Renewal, board Acme, column Proposal, archived`);
+    });
+
+    it.each([
+      [{ board_name: "" }, "Renewal, column Proposal", "Renewal · Proposal"],
+      [{ column_name: "" }, "Renewal, board Acme", "Renewal · Acme"],
+      [{ board_name: "", column_name: "" }, "Renewal", "Renewal"],
+    ])("drops a missing name with its separator: %o", (over, words, visible) => {
+      const el = shown({ ...renewal, ...over });
+      expect(spoken(el)).toBe(prefix + words);
+      expect(seen(el)).toContain(visible);
+      expect(el.textContent).not.toContain("›");
+    });
+
+    it("wraps long unbroken names and never truncates them", () => {
+      const el = shown({ ...renewal, title: long, board_name: long, column_name: long });
+      expect(el.textContent).toContain(long);
+      expect(el.closest(".break-words") ?? el.querySelector(".break-words")).not.toBeNull();
+      expect(el.outerHTML).not.toMatch(/truncate|line-clamp/);
+    });
+
+    it("shows only the shared string for a hidden parent, whatever else the payload carries", () => {
+      render(draw(makeCard({ parent: { ...renewal, hidden: true } as unknown as Card["parent"] })));
+      const el = screen.getByTestId(id);
+      expect(spoken(el)).toBe(id === "card-parent-line" ? LINKED_CARD_HIDDEN : prefix + LINKED_CARD_HIDDEN);
+      expect(el.textContent).not.toMatch(/Renewal|Acme|Proposal/);
+    });
+
+    it("shows nothing without the parent key (the share payload)", () => {
+      render(draw(makeCard()));
+      expect(screen.queryByTestId(id)).toBeNull();
+    });
+
+    it("follows a column-only and a board-only change", () => {
+      const { rerender } = render(draw(makeCard({ parent: renewal })));
+      rerender(draw(makeCard({ parent: { ...renewal, column_name: "Won" } })));
+      expect(spoken(screen.getByTestId(id))).toBe(`${prefix}Renewal, board Acme, column Won`);
+      rerender(draw(makeCard({ parent: { ...renewal, column_name: "Won", board_name: "Globex" } })));
+      expect(spoken(screen.getByTestId(id))).toBe(`${prefix}Renewal, board Globex, column Won`);
+    });
+  });
+
+  it.each(["comfortable", "standard", "dense"] as const)("at %s: a face line only at Comfortable, the summary at every density", (density) => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<CardItem card={makeCard({ parent: renewal })} density={density} />);
+      expect(screen.queryByTestId("card-parent-line") !== null).toBe(density === "comfortable");
+      fireEvent.mouseEnter(container.querySelector('[data-tour-step="card"]') as HTMLElement);
+      act(() => { vi.advanceTimersByTime(600); });
+      expect(spoken(screen.getByTestId("card-peek-parent"))).toBe("Parent Renewal, board Acme, column Proposal");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

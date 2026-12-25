@@ -203,6 +203,11 @@ expect "wt remove posts no released comment on a failed unlabel" no_notes 111
 git -C "$REPO" branch feat/112-reap main
 git -C "$REPO" worktree add -q "$TMP/reap112" feat/112-reap
 git -C "$REPO" config branch.feat/112-reap.remote origin
+# A commit made in the worktree and merged: prune keeps one that has none.
+echo reap > "$TMP/reap112/reap.txt"
+git -C "$TMP/reap112" add reap.txt; git -C "$TMP/reap112" commit -qm reap
+git -C "$REPO" merge -q --no-ff feat/112-reap -m "Merge feat/112-reap"
+git -C "$REPO" push -q origin main
 seed 112 opened
 rc=0; out="$(WT_STUB_UNLABEL_FAIL=1 wt prune)" || rc=$?
 expect "the reap removed the merged worktree" test ! -d "$TMP/reap112"

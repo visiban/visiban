@@ -17,7 +17,7 @@ const putPlan = vi.fn();
 const fetchCard = vi.fn();
 vi.mock("../api/cards", () => ({
   getCardActivities: (...a: unknown[]) => getActivities(...a),
-  putDimensionPlan: (...a: unknown[]) => putPlan(...a),
+  patchDimensionPlan: (...a: unknown[]) => putPlan(...a),
   getCard: (...a: unknown[]) => fetchCard(...a),
 }));
 
@@ -116,7 +116,7 @@ describe("concurrent-edit notice", () => {
     putPlan.mockResolvedValue(card(plan({ next_action: "Mine", updated_at: "2026-11-21T10:06:00Z" })));
     await startDraft();
     fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
-    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { owner_id: 1, next_action: "Mine", target_date: null }));
+    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { next_action: "Mine" }));
     expect(screen.queryByTestId("dimension-conflict-1")).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe("concurrent-edit notice on Target date", () => {
     putPlan.mockResolvedValue(card(plan({ target_date: "2026-12-10", updated_at: "2026-11-21T10:06:00Z" })));
     await startDraft();
     fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
-    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { owner_id: 1, next_action: "Draft MSA", target_date: "2026-12-10" }));
+    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { target_date: "2026-12-10" }));
     expect(screen.queryByTestId("dimension-conflict-date-1")).toBeNull();
   });
 
@@ -260,10 +260,10 @@ describe("retry after a teammate's newer change", () => {
   const sent = () => putPlan.mock.calls[putPlan.mock.calls.length - 1][3];
 
   it.each([
-    ["Next action", "Mine", { owner: priya }, { owner_id: 2, next_action: "Mine", target_date: "2026-12-01" }],
-    ["Target date (optional)", "2026-12-10", { next_action: "Theirs" }, { owner_id: 1, next_action: "Theirs", target_date: "2026-12-10" }],
-    ["Owner", "2", { next_action: "Theirs", target_date: "2026-12-20" }, { owner_id: 2, next_action: "Theirs", target_date: "2026-12-20" }],
-  ])("retrying %s keeps their newer values in the other fields", async (label, value, change, expected) => {
+    ["Next action", "Mine", { owner: priya }, { next_action: "Mine" }],
+    ["Target date (optional)", "2026-12-10", { next_action: "Theirs" }, { target_date: "2026-12-10" }],
+    ["Owner", "2", { next_action: "Theirs", target_date: "2026-12-20" }, { owner_id: 2 }],
+  ])("retrying %s sends only that part, so their newer values in the others stay", async (label, value, change, expected) => {
     await failedSave(label, value);
     fetchCard.mockResolvedValue(theirs(change));
     retry();
@@ -291,7 +291,7 @@ describe("retry after a teammate's newer change", () => {
     expectValue(select, "2");
     fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
     await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
-    expect(sent()).toEqual({ owner_id: null, next_action: "Draft MSA", target_date: "2026-12-01" });
+    expect(sent()).toEqual({ owner_id: null });
   });
 
   it("Use theirs on an owner conflict saves nothing", async () => {
@@ -386,8 +386,8 @@ describe("retry after a teammate's newer change", () => {
     expect(document.activeElement).toBe(owner);
   });
 
-  // Every save sends the plan's other two parts at their server values. A pending save of another part must
-  // not read as the echo of this part's own save: that hid the notice, and leaving the field wrote over theirs.
+  // A pending save of another part must not read as the echo of this part's own save: that hid the notice, and
+  // leaving the field wrote over theirs.
   it.each([
     { field: "Next action", mine: "Mine", edited: "Mine, edited", change: { next_action: "Theirs" }, notice: "dimension-conflict-1", other: "Owner", otherValue: "2" },
     { field: "Next action", mine: "Mine", edited: "Mine, edited", change: { next_action: "Theirs" }, notice: "dimension-conflict-1", other: "Target date (optional)", otherValue: "2026-12-05" },
@@ -574,7 +574,7 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
     act(() => push(at(3, { target_date: "2026-12-24" })));
     await act(async () => { slow.resolve(at(1, {})); });
     expect(fetchCard).toHaveBeenCalledTimes(2);
-    expect(putPlan).toHaveBeenLastCalledWith(3, 7, 1, { owner_id: 1, next_action: "Mine", target_date: "2026-12-24" });
+    expect(putPlan).toHaveBeenLastCalledWith(3, 7, 1, { next_action: "Mine" });
   });
 
   it("sends nothing and keeps Retry when the card still reads older", async () => {
