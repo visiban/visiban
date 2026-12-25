@@ -40,6 +40,8 @@ GitHub is a read-only mirror of the GitLab repository. All development happens o
 
 New to Visiban? [Move your first card in 10 minutes](docs/getting-started/quickstart.md) goes from install to a moved card and its history.
 
+These commands build the development branch from source and run it as a local development stack, not a stable release.
+
 ```bash
 git clone https://gitlab.com/visiban/visiban.git
 cd visiban
@@ -51,7 +53,7 @@ Open **http://localhost:5173**. Retrieve the first-boot admin password with `doc
 
 Want a populated board to explore? Import any file from [`backend/boards/sample_boards/`](backend/boards/sample_boards/) via **Dashboard → Import**.
 
-> **Running in production?** See the [installation guide](https://docs.visiban.com/getting-started/installation/) for HTTPS setup, environment variables, and database configuration.
+> **Running in production?** Install a stable release with the [installation guide](https://docs.visiban.com/getting-started/installation/), which covers HTTPS setup, environment variables, and database configuration.
 
 ---
 
@@ -165,7 +167,9 @@ docker pull ghcr.io/visiban/visiban/backend:latest
 docker pull ghcr.io/visiban/visiban/frontend:latest
 ```
 
-Pin to a specific release for production:
+Pin to a specific release. A tag ending in `-alpha.N`, `-beta.N` or `-rc.N` is a pre-release and not for production, so deploy the [latest stable release](https://github.com/visiban/visiban/releases/latest). The `:latest` tag points at the newest stable release, never a pre-release.
+
+The example below shows the version this branch is at, which may be a pre-release:
 
 ```bash
 docker pull ghcr.io/visiban/visiban/backend:v1.3.0-alpha.3
