@@ -20,6 +20,7 @@ imports this one lazily: a top-level import is circular, through
 """
 
 import collections
+import datetime
 import json
 
 from django.db import transaction
@@ -38,6 +39,7 @@ from ..models import Board, BoardExportLog
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
 from ..serializers import ImportOptionsSerializer
 from ..services import card_links
+from ..services.date_shift import shift_datetime
 from . import import_export as single
 
 BUNDLE_MARKER = "visiban-group"
@@ -245,8 +247,11 @@ def export_group_bundle(request, group):
 # ─── Import ──────────────────────────────────────────────────────────────────
 
 
-#: What the link rules need to know about one board of the file.
-BoardFacts = collections.namedtuple("BoardFacts", ("opens_parent_tier", "card_count", "column_names"))
+#: What the link rules need to know about one board of the file. ``shift_days``
+#: is how far the import moves that board's dates (0 without a ``date_anchor``).
+BoardFacts = collections.namedtuple(
+    "BoardFacts", ("opens_parent_tier", "card_count", "column_names", "shift_days"), defaults=(0,),
+)
 
 #: An accepted link, by index. ``column`` and ``released`` are None unless set.
 ResolvedLink = collections.namedtuple("ResolvedLink", ("parent", "child", "column", "released"))
@@ -287,6 +292,9 @@ def _resolve_link(entry, boards):
     column, released = entry.get("needed_at_column"), entry.get("planned_released_at")
     if column is not None and not (isinstance(column, str) and column in boards[parent[0]].column_names):
         return None
+    # The release is the child's own event, so it moves with the child's board
+    # (#3507). Moved before it is checked, like every date a board shifts.
+    released = shift_datetime(released, datetime.timedelta(days=boards[child[0]].shift_days))
     if released is not None and (not released or single._timestamp_error(released, parse_datetime)):
         return None
     return ResolvedLink(parent, child, column, single._aware_timestamp(released))
@@ -391,6 +399,7 @@ def _plan_bundle(data, importer):
             plan.parent_settings.get("cards_can_have_children", False),
             len(plan.data.get("cards", [])),
             frozenset(column["name"] for column in plan.data["columns"]),
+            plan.shift_days,
         )
         for plan in plans
     ]

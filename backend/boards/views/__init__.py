@@ -29,7 +29,7 @@ from .reassignment import (  # noqa: F401
     NeedsReassignmentListView,
 )
 from .templates import BoardTemplateListView  # noqa: F401
-from .samples import SampleBoardListView, SampleBoardDetailView  # noqa: F401
+from .samples import SampleBoardBundleView, SampleBoardListView, SampleBoardDetailView  # noqa: F401
 from .share import ShareBoardView, ShareLinkThrottle  # noqa: F401
 from .invites import JoinBoardView  # noqa: F401
 from .media import ServeMediaView  # noqa: F401

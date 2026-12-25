@@ -1,7 +1,8 @@
 import HelpLink from "../Common/HelpLink";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { SampleBoardInclude, SampleBoardSummary } from "../../types";
 import { focusSurvivor } from "../../utils/focusSurvivor";
+import { samplePairInfo } from "../../utils/groupBundleCopy";
 import { ChevronDownIcon } from "../Layout/shellIcons";
 
 export type SampleListState = "loading" | "ready" | "unavailable";
@@ -98,6 +99,8 @@ export default function SampleGallery({
   const retryRef = useRef<HTMLButtonElement>(null);
   // A card to focus once it is rendered (it may first need the list expanded).
   const wantFocus = useRef<string | null>(null);
+  const linkedId = useId();
+  const collapsing = useRef(false);
 
   // The remembered card falls back to the last visible one when "Show fewer"
   // hides it; before any focus the first card is the tab stop.
@@ -120,6 +123,14 @@ export default function SampleGallery({
       onExpandedChange(true); // the card is behind "Show all"
     }
   }, [focusRequest, expanded, samples, onExpandedChange]);
+
+  // Collapsing removes the rows above the focused toggle, which can leave it
+  // above the visible part of the dialog on a phone (#3507).
+  useEffect(() => {
+    if (expanded || !collapsing.current) return;
+    collapsing.current = false;
+    toggleRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [expanded]);
 
   // The modal opens with focus on the first card (or on Retry when the list is
   // unavailable) — but only when focus is still on the dialog or has been lost,
@@ -154,6 +165,7 @@ export default function SampleGallery({
 
   const toggle = () => {
     if (expanded) {
+      collapsing.current = true;
       onExpandedChange(false);
     } else {
       onExpandedChange(true);
@@ -231,6 +243,8 @@ export default function SampleGallery({
               const isLoading = pending?.id === s.id && pending.status === "loading";
               const isError = pending?.id === s.id && pending.status === "error";
               const blocked = disabled || (loadingAny && !isLoading);
+              const pair = samplePairInfo(s, samples);
+              const pairId = `${linkedId}-${s.id}`;
               const tone = isError
                 ? "border-danger"
                 : isLoading
@@ -248,7 +262,18 @@ export default function SampleGallery({
                       <span className="shrink-0 text-xs text-fg-tertiary">~{s.card_count} cards</span>
                     </div>
                     <p className="text-xs text-fg-secondary mt-0.5">{s.description}</p>
-                    <p className="text-xs text-fg-tertiary mt-0.5">Swimlanes by {s.swimlane_theme}</p>
+                    {/* On the swimlane line, never a line of its own: the fold has about 10px to spare (#3507). */}
+                    <p className="text-xs text-fg-tertiary mt-0.5">
+                      Swimlanes by {s.swimlane_theme}
+                      {pair && (
+                        <>
+                          {" "}&middot;{" "}
+                          <span id={pairId}>
+                            {pair.boardNames.length} linked boards<span className="sr-only">: {pair.groupName}</span>
+                          </span>
+                        </>
+                      )}
+                    </p>
                     {s.includes.join() !== commonKey && <IncludesBadges includes={s.includes} />}
                     <div className="mt-auto pt-2">
                       {isError && (
@@ -267,6 +292,7 @@ export default function SampleGallery({
                         type="button"
                         tabIndex={s.id === rovingId ? 0 : -1}
                         aria-disabled={blocked || isLoading ? true : undefined}
+                        aria-describedby={pair ? pairId : undefined}
                         aria-label={isError ? `Try again, ${s.title} sample` : `Use this sample: ${s.title}`}
                         onClick={() => {
                           if (!loadingAny && !disabled) onSelect(s);
@@ -297,7 +323,7 @@ export default function SampleGallery({
               type="button"
               aria-expanded={expanded}
               onClick={toggle}
-              className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {expanded ? "Show fewer samples" : `Show all ${samples.length} samples`}{" "}
               <ChevronDownIcon className={`w-3 h-3 inline ${expanded ? "rotate-180" : ""}`} />

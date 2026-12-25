@@ -101,6 +101,8 @@ The export writes one entry with `export_format` `group` to each exported board'
 
 Boards keep their names from the file; a repeated name gets ` - 1`, ` - 2` and so on. Assignees, dimension plan owners and default teams are matched as in a board import. Members are not imported.
 
+A board that carries a `date_anchor` (the [sample boards](board-crud.md#sample-boards) do; an export never does) has its dates moved to today, as in a [board import](board-import.md#date-shifting). `links[].planned_released_at` moves with the child's board. Without an anchor nothing moves.
+
 A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the parent's board must allow children and the child's must not, a child has one parent, a parent's children are on one board, and a parent has at most 100. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
 
 **Response:** `201 Created`

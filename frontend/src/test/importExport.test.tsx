@@ -729,6 +729,20 @@ describe('formatImportSkipped (#119)', () => {
     expect(forSampleImport(summaryOf({ cards: 2 }))).toEqual(summaryOf({ cards: 2 }))
   })
 
+  it('a linked pair drops assignees and notices but keeps its dropped links (#3507)', () => {
+    const group = {
+      ...summaryOf({ assignees: 96 }), notices: ['Members were not imported.'], links_imported: 15,
+      skipped: { ...summaryOf({ assignees: 96 }).skipped, parent_links: 1, default_child_boards: 0 },
+    }
+    const shown = forSampleImport(group)
+    expect(shown.links_imported).toBe(15)
+    expect(shown.skipped).toMatchObject({ assignees: 0, parent_links: 1 })
+    expect(shown.notices).toEqual([])
+    expect(hasImportSkips(shown)).toBe(true)
+    expect(hasImportSkips({ ...shown, skipped: { ...shown.skipped, parent_links: 0 } })).toBe(false)
+    expect(group.skipped.assignees).toBe(96)
+  })
+
   it('treats a missing assignees count (older server) as zero', () => {
     // `zero` has no `assignees` key, as a pre-#2198 server sends.
     expect('assignees' in zero).toBe(false)

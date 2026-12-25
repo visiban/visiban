@@ -27,11 +27,17 @@ Those differences are all made here, by ``_single_board``:
 * the generic cast instead of the demo accounts (``PERSONA_TO_SAMPLE_USER``,
   ``_recast_visitor``), and no member list.
 
+What the first point leaves out is not lost for a board with a default child
+board (#3507): the links to that board and their history go into the parent's
+manifest entry, under ``bundle``, and ``services.sample_boards`` puts them back
+when it serves the two samples as one group export.
+
 A ``gallery`` dict is ``{"id", "order", "title", "summary", "swimlane_theme",
 "highlights"}``; ``id`` is the manifest id and the file name, a persisted
 contract that is never renamed, and ``title`` is the board's name.
 """
 
+import collections
 import csv
 import datetime
 import hashlib
@@ -46,6 +52,7 @@ from django.test.utils import override_settings
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from boards.models import CardActivity
+from boards.services import sample_boards
 
 #: Every sample is dated from this day (the manifest's ``date_anchor``), passed
 #: to the seeder explicitly so the files never depend on the day they were
@@ -67,19 +74,24 @@ MANIFEST_NAME = "manifest.json"
 PERSONA_TO_SAMPLE_USER = {"maya": "demo1", "jordan": "demo2", "admin": "demo3"}
 _VISITOR = "visitor"
 
+#: The history of a link between two boards. A single-board sample leaves it out;
+#: the bundle of the pair carries it.
+LINK_EVENT_TYPES = frozenset({
+    CardActivity.EventType.PARENT_LINKED, CardActivity.EventType.PARENT_UNLINKED,
+    CardActivity.EventType.CHILD_LINKED, CardActivity.EventType.CHILD_UNLINKED,
+    CardActivity.EventType.PLANNED_RELEASED, CardActivity.EventType.NEEDED_CHANGED,
+})
+
 #: Activity types a single-board sample leaves out. A file or a reference has no
 #: payload in a plain JSON export, and a parent or child is a card on another
 #: board, so each row would describe something the imported card does not have.
-NOT_CARRIED_EVENT_TYPES = frozenset({
+NOT_CARRIED_EVENT_TYPES = LINK_EVENT_TYPES | frozenset({
     CardActivity.EventType.ATTACHMENT_ADDED, CardActivity.EventType.ATTACHMENT_DELETED,
     CardActivity.EventType.ATTACHMENT_CHANGED,
     CardActivity.EventType.REFERENCE_ADDED, CardActivity.EventType.REFERENCE_REMOVED,
     CardActivity.EventType.REFERENCE_CHANGED,
-    CardActivity.EventType.PARENT_LINKED, CardActivity.EventType.PARENT_UNLINKED,
-    CardActivity.EventType.CHILD_LINKED, CardActivity.EventType.CHILD_UNLINKED,
     CardActivity.EventType.PARENT_REMOVED_BOARD_DELETED,
     CardActivity.EventType.CHILDREN_REMOVED_BOARD_DELETED,
-    CardActivity.EventType.PLANNED_RELEASED, CardActivity.EventType.NEEDED_CHANGED,
 })
 _PERSONA_RE = re.compile(r"\b(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")
 _MENTION_RE = re.compile(r"@(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")
@@ -256,9 +268,24 @@ def _csv_bytes(raw, archived_ids):
     return out.getvalue().encode("utf-8")
 
 
-def sample_files(board, admin):
-    """Export one seeded board as ``(json_bytes, csv_bytes)`` exactly as the gallery ships them."""
-    data = _single_board(json.loads(_call_export(board, admin, "json")))
+def _link_rows(data):
+    """``{card index: rows}`` of an exported board's link history, ready to ship."""
+    rows = {
+        i: [a for a in card["activities"] if a["event_type"] in LINK_EVENT_TYPES]
+        for i, card in enumerate(data["cards"])
+    }
+    return {i: _clamp_to_anchor(remap_personas(found)) for i, found in rows.items() if found}
+
+
+#: One gallery board as exported: its two files and its link history (``_link_rows``).
+SampleParts = collections.namedtuple("SampleParts", ("json_bytes", "csv_bytes", "link_rows"))
+
+
+def sample_parts(board, admin):
+    """Export one seeded board exactly as the gallery ships it."""
+    data = json.loads(_call_export(board, admin, "json"))
+    link_rows = _link_rows(data)
+    data = _single_board(data)
     data = sort_choice_maps(remap_personas(data))
     # The exporter does not know the anchor; the writer adds it, right after
     # schema_version, as the importer reads it (#1949).
@@ -271,7 +298,39 @@ def sample_files(board, admin):
     }
     json_bytes = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     archived_ids = {str(pk) for pk in board.cards.filter(archived_at__isnull=False).values_list("pk", flat=True)}
-    return json_bytes, _csv_bytes(_call_export(board, admin, "csv"), archived_ids)
+    return SampleParts(json_bytes, _csv_bytes(_call_export(board, admin, "csv"), archived_ids), link_rows)
+
+
+def sample_bundle(parent, child, parts, admin):
+    """The manifest's ``bundle`` value: what joins the samples of ``parent`` and ``child`` (boards) into one file.
+
+    ``parts`` maps each board's pk to its :class:`SampleParts`. The links are
+    read by the group export's own reader, so they have the form and the order a
+    real export of the two boards has.
+    """
+    from boards.permissions import get_board_role
+    from boards.views.group_bundle import _links_export
+    from boards.views.import_export import _json_export_document
+
+    boards = [parent, child]
+    # The document's order is the order of the sample's cards: both are the board export.
+    indexes = [_json_export_document(board, get_board_role(admin, board)).card_index for board in boards]
+    bundle = {
+        "group": {
+            "name": f"{parent.name} and {child.name}",
+            "description": (
+                f"Two sample boards. Cards on {parent.name} have child cards on {child.name}."
+            ),
+        },
+        "default_child_boards": [{"board": 0, "child_board": 1}],
+        "links": _clamp_to_anchor(_links_export(boards, indexes, admin)),
+        "activities": [
+            {"board": b, "card": card, "rows": rows}
+            for b, board in enumerate(boards) for card, rows in sorted(parts[board.pk].link_rows.items())
+        ],
+    }
+    body = sample_boards.assemble_bundle(bundle, *(parts[board.pk].json_bytes for board in boards))
+    return {**bundle, "sha256": hashlib.sha256(body).hexdigest()}
 
 
 def _includes(data):
@@ -289,7 +348,7 @@ def _includes(data):
     return found
 
 
-def manifest_entry(gallery, json_bytes):
+def manifest_entry(gallery, json_bytes, bundle=None):
     data = json.loads(json_bytes)
     return {
         "id": gallery["id"],
@@ -304,11 +363,15 @@ def manifest_entry(gallery, json_bytes):
         "sha256": hashlib.sha256(json_bytes).hexdigest(),
         "schema_version": data["schema_version"],
         "date_anchor": data["date_anchor"],
+        "bundle": bundle,
     }
 
 
 def export_gallery_boards(specs, command=None):
-    """Seed the gallery specs as the demo site does and export each; return ``{id: (json, csv)}``.
+    """Seed the gallery specs as the demo site does and export each; return ``{id: (json, csv, bundle)}``.
+
+    ``bundle`` is :func:`sample_bundle` with the child's id for a board whose
+    default child board is exported too, else ``None``.
 
     Every board is seeded before the first is exported, because the connected
     layer writes to boards already seeded (#3507). The seed runs in a
@@ -330,10 +393,16 @@ def export_gallery_boards(specs, command=None):
     with override_settings(**secrets_), transaction.atomic():
         users = command._ensure_demo_site_users()
         seeded = command._seed_demo_site_boards(specs, users, SAMPLE_DATE_ANCHOR)
+        boards, parts, ids = {}, {}, {}
         for spec in specs:
             board, _cards = seeded[spec["name"]]
             board.refresh_from_db()
-            out[spec["gallery"]["id"]] = sample_files(board, users["admin"])
+            boards[board.pk], ids[board.pk] = board, spec["gallery"]["id"]
+            parts[board.pk] = sample_parts(board, users["admin"])
+        for pk, board in boards.items():
+            child = boards.get(board.default_child_board_id)
+            bundle = child and {"child": ids[child.pk], **sample_bundle(board, child, parts, users["admin"])}
+            out[ids[pk]] = (parts[pk].json_bytes, parts[pk].csv_bytes, bundle)
         transaction.set_rollback(True)
     return out
 
@@ -378,10 +447,10 @@ def expected_outputs(specs, sample_dir=SAMPLE_DIR, csv_dir=CSV_DIR, docs_page=DO
     galleries = {s["gallery"]["id"]: s["gallery"] for s in gallery_specs(specs)}
     outputs = {}
     entries = {}
-    for sample_id, (json_bytes, csv_bytes) in exported.items():
+    for sample_id, (json_bytes, csv_bytes, bundle) in exported.items():
         outputs[Path(sample_dir) / f"{sample_id}.json"] = json_bytes
         outputs[Path(csv_dir) / f"{sample_id}.csv"] = csv_bytes
-        entries[sample_id] = manifest_entry(galleries[sample_id], json_bytes)
+        entries[sample_id] = manifest_entry(galleries[sample_id], json_bytes, bundle)
 
     manifest = sorted(entries.values(), key=lambda e: e["order"])
     outputs[Path(sample_dir) / MANIFEST_NAME] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")

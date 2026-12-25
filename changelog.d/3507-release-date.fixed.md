@@ -1,0 +1,1 @@
+- Importing a group export whose boards carry a `date_anchor` now moves the release date of a planned child card with its board. Before, the board's dates moved to today and the release stayed at the date in the file. A group exported from Visiban has no `date_anchor` and imports as before (#3507)

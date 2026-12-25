@@ -500,7 +500,7 @@ List only boards the requesting user has starred.
 
 > **Added in 1.2**
 
-Read-only endpoints behind the **Start from a sample** gallery on the Import Board screen. They need the same access as importing (authentication, no pending password or username change) and, for a personal access token, the `read` scope. Both set `Cache-Control: private, max-age=3600`.
+Read-only endpoints behind the **Start from a sample** gallery on the Import Board screen. They need the same access as importing (authentication, no pending password or username change) and, for a personal access token, the `read` scope. All of them set `Cache-Control: private, max-age=3600`.
 
 The files ship in the backend image, so a sample always matches the same release's importer. To use one, fetch it and post it to [`POST /api/v1/boards/import/`](board-import.md#post-apiv1boardsimport) like any other export file; group access and the import rate limit are enforced there.
 
@@ -518,7 +518,8 @@ List the sample boards in gallery order.
     "includes": ["labels", "checklists", "comments", "history"],
     "order": 2,
     "schema_version": 2,
-    "date_anchor": "2026-03-15"
+    "date_anchor": "2026-03-15",
+    "child_sample_id": "customer_implementation"
   }
 ]
 ```
@@ -534,6 +535,7 @@ List the sample boards in gallery order.
 | `order` | Gallery order. Unique; the list is sorted by it. |
 | `schema_version` | The export schema version of the file. |
 | `date_anchor` | The day the board's dates are measured from |
+| `child_sample_id` | *(1.3+, #3507)* The sample whose board holds this board's child cards, or `null`. When it is set, [`GET /boards/samples/{id}/bundle/`](#get-apiv1boardssamplesidbundle) returns the two boards linked. |
 
 **Yes, but:**
 
@@ -551,5 +553,19 @@ The bundled nginx (Compose and the Helm frontend) gzips `application/json` for c
 | `401 Unauthorized` | Not authenticated. |
 | `403 Forbidden` | The account has a pending password or username change, or the token lacks the `read` scope. |
 | `404 Not Found` | `id` is not in the shipped manifest. |
+
+The file holds one board and no links to other boards, so it imports the same way whether or not the sample has a child board.
+
+### `GET /api/v1/boards/samples/{id}/bundle/`
+
+*(1.3+, #3507)* Return a sample together with its child board, as one [group export](group-export-import.md) (`Content-Type: application/json`), with a strong `ETag` and the same `304 Not Modified` behavior as above. Post it to [`POST /api/v1/groups/import/`](group-export-import.md#group-import) to create a new group with both boards and their cards linked.
+
+`boards[0]` is the sample itself and `boards[1]` its child board. Each is the file from `GET /boards/samples/{id}/`, plus the history entries about the links. The file also carries the links and makes `boards[1]` the default child board of `boards[0]`.
+
+A pair is 0.7-2.2 MB raw. The responses are those of `GET /boards/samples/{id}/`, with one more reason for a `404`:
+
+| Status | When |
+|---|---|
+| `404 Not Found` | `id` is not in the shipped manifest, or its `child_sample_id` is `null`. |
 
 ---

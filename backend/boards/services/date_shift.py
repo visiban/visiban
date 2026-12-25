@@ -37,7 +37,8 @@ def _shift_date(value, delta):
         return value
 
 
-def _shift_datetime(value, delta):
+def shift_datetime(value, delta):
+    """One timestamp string moved by ``delta``; anything else, or an unusable one, comes back as it was."""
     if not isinstance(value, str):
         return value
     try:
@@ -83,7 +84,7 @@ def _shift_dimension_dates(card, delta):
     changed_at = card.get("custom_field_values_changed_at")
     if isinstance(changed_at, dict):
         for name in list(changed_at):
-            changed_at[name] = _shift_datetime(changed_at[name], delta)
+            changed_at[name] = shift_datetime(changed_at[name], delta)
 
 
 def _shift_history(owner, card_date_fields, delta):
@@ -100,7 +101,7 @@ def _shift_history(owner, card_date_fields, delta):
         if isinstance(block, dict):
             for key in ("blocked_at", "unblocked_at"):
                 if block.get(key):
-                    block[key] = _shift_datetime(block[key], delta)
+                    block[key] = shift_datetime(block[key], delta)
     for child, key in (
         ("comments", "created_at"), ("comments", "edited_at"),  # #3136: stays after created_at
         ("movements", "moved_at"), ("activities", "created_at"),
@@ -111,7 +112,7 @@ def _shift_history(owner, card_date_fields, delta):
             if not isinstance(item, dict):
                 continue
             if item.get(key):
-                item[key] = _shift_datetime(item[key], delta)
+                item[key] = shift_datetime(item[key], delta)
             if child == "activities":
                 _shift_activity_values(item, card_date_fields, delta)
 
@@ -169,7 +170,7 @@ def shift_board_dates(data, days):
                 card[key] = _shift_date(card[key], delta)
         for key in ("archived_at", "created_at", "blocked_at"):
             if card.get(key):
-                card[key] = _shift_datetime(card[key], delta)
+                card[key] = shift_datetime(card[key], delta)
         _shift_custom_values(card.get("custom_field_values"), card_date_fields, delta)
         _shift_dimension_dates(card, delta)
         # Checklist item due dates (#445) are plain dates like the card's.

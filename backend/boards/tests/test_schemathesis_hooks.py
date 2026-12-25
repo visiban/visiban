@@ -644,6 +644,15 @@ class MapPathParametersTests(TestCase):
         )
         self.assertEqual(result, {"sample_id": hooks._EXTRA_IDS["sample_id"]})
 
+    def test_sample_bundle_route_gets_a_sample_with_a_child_board(self):
+        from boards.services import sample_boards
+
+        hooks = _hooks()
+        result = hooks.map_path_parameters(
+            _fake_context("/api/v1/boards/samples/{sample_id}/bundle/"), {"sample_id": "x"}
+        )
+        self.assertIsNotNone(sample_boards.get_entry(result["sample_id"])["bundle"])
+
     def _stub_mint(self, ids):
         """Make _mint_disposable hand out ids from `ids` (kind -> list)."""
         hooks = _hooks()

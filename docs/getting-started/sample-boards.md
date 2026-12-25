@@ -47,7 +47,7 @@ In the app, open **Import** on the Dashboard and pick a board under **Start from
 
 A sample carries what its board shows, except for what one board's file cannot hold:
 
-- **Links to cards on other boards.** On the demo, four boards have child cards on another board (for example Sales Pipeline and Project Delivery). A sample is one board, so those links and their history entries are left out. The four parent boards still allow child cards, but an imported one has no default child board until you choose it in the board's settings.
+- **Links to cards on other boards, when you import one board alone.** Four boards have child cards on another board. [Imported as a pair](#import-a-board-with-its-child-board), the two keep their links, the links' history and the default child board. A parent board imported alone has none of these: it still allows child cards, but has no default child board until you choose one in the board's settings.
 - **People and group.** The demo's accounts become `demo1` to `demo3`, and a sample lists no members. A demo board can also belong to a group under Acme Co; its sample does not carry the group.
 - **Dates.** They count from the day you import, not from the demo's last reset.
 - **History of attached files and references.** Board exports do not carry it.
@@ -72,8 +72,27 @@ The sample gallery in the Import Board dialog:
 
 - **It works offline.** The sample comes from your own Visiban server, so it matches your installed version and needs no internet access.
 - **Dates move to today,** so the board doesn't open mostly overdue (see [Dates on import](#dates-on-import)).
-- **The board is named "Imported: \<sample title\>".** A second import of the same sample gets a number.
+- **A board imported on its own is named "Imported: \<sample title\>".** A second import of the same sample gets a number.
 - **Press Esc** while a sample is loading to cancel. If samples can't be loaded, the dialog says so, and you can retry or upload a file instead.
+
+### Import a board with its child board
+
+*(1.3+)* Four samples come with a second board that holds their child cards. Their gallery card says **2 linked boards**:
+
+| Sample | Child board |
+|---|---|
+| Sales Territory (Overlay) | Customer Implementation |
+| Platform Program | Software Team |
+| Product Roadmap | Software Development |
+| Sales Pipeline | Project Delivery |
+
+Pick one of the four and click **Import group**. Visiban creates a new group that you own, with both boards in it and their cards linked.
+
+- **The group is named "Imported: \<parent\> and \<child\>",** unless you type a name. The two boards keep their own names.
+- **Both boards are imported whole,** with dates moved to today. A pair has no include or date choices.
+- **To import only the parent board,** untick **Also import its child board**. You then get the usual choices, and the board goes into the group page you opened the dialog from, if any. It has no linked child cards.
+- **A child board picked from the gallery** imports alone.
+- **A pair counts as one import** toward the hourly limit.
 
 ### From a file
 
@@ -82,6 +101,8 @@ The sample gallery in the Import Board dialog:
 3. Choose a `.json` file from `backend/boards/sample_boards/`.
 4. Optionally untick what you don't want (cards, labels, comments, checklists, history). The board's columns, swimlanes, and custom field definitions are always imported.
 5. The board is created with everything in the file, dated around today (see [Dates on import](#dates-on-import)).
+
+A sample file holds one board. For a linked pair, use the gallery or the [API](../api/board-crud.md#get-apiv1boardssamplesidbundle).
 
 **By the numbers:** Imports are limited to 10 per user per hour.
 
@@ -205,5 +226,7 @@ Every sample is also a board on the hosted demo (#2774, #3507). The demo board d
 python manage.py export_sample_boards          # write the samples, manifest and the tables above
 python manage.py export_sample_boards --check  # fail if the committed files differ (what the tests run)
 ```
+
+The links of a pair are in the parent's `bundle` entry in `manifest.json`, not in the board files.
 
 **What it writes:** the JSON files and `manifest.json` to `backend/boards/sample_boards/`, and the CSV files to `sample-boards/`. It also rewrites the sample table on this page and in `sample-boards/README.md`. It is the only writer of these files; the dates come from a fixed anchor (2026-03-15), so the output does not depend on the day you run it.

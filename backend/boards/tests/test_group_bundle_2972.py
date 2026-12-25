@@ -777,6 +777,23 @@ class ResolverTests(SimpleTestCase):
         for when in ("", "yesterday", 0, False, 5, "2026-02-30T00:00:00Z", ["x"]):
             self.assertEqual(self._pairs(self._link(planned_released_at=when)), [], when)
 
+    def test_a_release_moves_with_its_childs_board(self):
+        """#3507: by the child board's own shift, before it is checked, and not at all without one."""
+        boards = [self.BOARDS[0]._replace(shift_days=100), self.BOARDS[1]._replace(shift_days=3), self.BOARDS[2]]
+
+        def released(child, when):
+            links, _dropped = gb.resolve_links([self._link(child=child, planned_released_at=when)], boards)
+            return [link.released.isoformat() for link in links]
+
+        self.assertEqual(released((1, 0), "2026-03-13T08:00:00+00:00"), ["2026-03-16T08:00:00+00:00"])
+        self.assertEqual(released((1, 0), "2026-03-13T08:00:00Z"), ["2026-03-16T08:00:00+00:00"])
+        self.assertEqual(released((2, 0), "2026-03-13T08:00:00+00:00"), ["2026-03-13T08:00:00+00:00"])
+        # Unusable before the shift or because of it: refused, never a 500.
+        self.assertEqual(released((1, 0), "2026-02-30T00:00:00Z"), [])
+        self.assertEqual(released((1, 0), "9999-12-30T12:00:00+00:00"), ["9999-12-30T12:00:00+00:00"])
+        for bad in (0, False, 5, ["x"]):
+            self.assertEqual(released((1, 0), bad), [], bad)
+
     def test_tiers(self):
         self.assertEqual(self._pairs(self._link(parent=(2, 0))), [])  # a parent on a child board
         self.assertEqual(self._pairs(self._link(child=(3, 0))), [])  # a child on a parent board

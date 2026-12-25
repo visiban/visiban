@@ -3,6 +3,7 @@ from rest_framework_nested import routers
 from rest_framework.routers import SimpleRouter
 from .views import (
     BoardViewSet, BoardTemplateListView, SampleBoardListView, SampleBoardDetailView,
+    SampleBoardBundleView,
     ColumnViewSet, SwimlaneViewSet, LabelViewSet, CardViewSet,
     CardQueryViewSet, CustomFieldDefinitionViewSet, CustomFieldSetViewSet,
     SwimlaneCustomFieldDefinitionViewSet, ComputedValueDefinitionViewSet,
@@ -54,6 +55,7 @@ urlpatterns = [
     # Same reason as templates/: before the router, so "samples" is not a board PK.
     path("boards/samples/", SampleBoardListView.as_view()),
     re_path(r"^boards/samples/(?P<sample_id>[a-z0-9_]+)/$", SampleBoardDetailView.as_view()),
+    re_path(r"^boards/samples/(?P<sample_id>[a-z0-9_]+)/bundle/$", SampleBoardBundleView.as_view()),
     # Board invite join (#1444) — before the router for the same reason as
     # templates/ above.
     path("boards/join/<str:token>/", JoinBoardView.as_view(), name="board-join"),

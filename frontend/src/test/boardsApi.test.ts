@@ -36,6 +36,7 @@ import {
   importBoard,
   listSampleBoards,
   getSampleBoardFile,
+  getSampleBundleFile,
   previewTrelloImport,
   confirmTrelloImport,
   exportBoardCsv,
@@ -278,6 +279,11 @@ describe('Board API wrappers', () => {
       const controller = new AbortController()
       await expect(getSampleBoardFile('a b', controller.signal)).resolves.toBe(blob)
       expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/samples/a%20b/', {
+        responseType: 'blob',
+        signal: controller.signal,
+      })
+      await expect(getSampleBundleFile('a b', controller.signal)).resolves.toBe(blob)
+      expect(mockClient.get).toHaveBeenLastCalledWith('/api/v1/boards/samples/a%20b/bundle/', {
         responseType: 'blob',
         signal: controller.signal,
       })

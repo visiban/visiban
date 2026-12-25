@@ -126,6 +126,10 @@ export const listSampleBoards = (signal?: AbortSignal) =>
 export const getSampleBoardFile = (id: string, signal?: AbortSignal) =>
   client.get<Blob>(`/api/v1/boards/samples/${encodeURIComponent(id)}/`, { responseType: "blob", signal }).then((r) => r.data);
 
+/** A sample with its child board, as one group export (#3507). Only for a sample with a `child_sample_id`. */
+export const getSampleBundleFile = (id: string, signal?: AbortSignal) =>
+  client.get<Blob>(`/api/v1/boards/samples/${encodeURIComponent(id)}/bundle/`, { responseType: "blob", signal }).then((r) => r.data);
+
 export const createBoard = (data: { name: string; description?: string; template?: string; swimlane_name?: string }) =>
   client.post<Board>("/api/v1/boards/", data).then((r) => r.data);
 
