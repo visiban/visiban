@@ -65,7 +65,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 - **Delivery.** It is on the board payloads, on `/full/` (read-only there) and on the `board.updated` [WebSocket event](websockets.md). It is not on the public share-link payload.
 - **Audit.** Each switch that changes is recorded as a [board setting change](#allow_assignee_override-since-13-1923) named `card_sections.<key>`. There is no `card_sections.child_cards` row; a change to `cards_can_have_children` is its own setting.
 - **Dimensions and entry requirements.** While `dimensions` is off, the [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) save refuses a new `satisfied` requirement (see that endpoint), and turning `dimensions` off is refused while one exists (below).
-- **Dimensions and stage tracks.** While `dimensions` is off, the stage save (`PUT /api/v1/boards/{id}/columns/{col_id}/stage/`) refuses a track the stage does not already have with `400` `{"tracks": ["Dimensions is off on this board, so a stage can't track a dimension. Turn Dimensions on in Board settings, Cards first."]}` and saves nothing.
+- **Dimensions and stage tracks.** While `dimensions` is off, the stage save (`PUT /api/v1/boards/{id}/columns/{col_id}/stage/`) refuses a track the stage does not already have with `400` `{"tracks": ["Checks is off on this board, so a column can't show one. Turn Checks on in Board settings, Cards first."]}` and saves nothing.
     - Reordering or removing the tracks it already has is allowed.
     - Turning `dimensions` off is refused while any stage on the board has a track (below).
     - Both checks read the switch under the board row lock.
@@ -75,8 +75,8 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 |---|---|---|
 | `400 Bad Request` | `{"card_sections": ["card_sections ..."]}` | The value is not an object, has an unknown key, or has a value that is not a JSON boolean (`"true"`, `1` and `null` are refused). |
 | `400 Bad Request` | `{"card_sections": ["child_cards mirrors cards_can_have_children and cannot be set here. Change cards_can_have_children (Board settings, Child cards) instead."]}` | `child_cards` is sent with a value that differs from the board's `cards_can_have_children` after the request |
-| `400 Bad Request` | `{"card_sections": ["Dimensions cannot be turned off while an entry requirement on this board needs a dimension to be done. Change the entry requirements in Rules & limits first."]}` | The request turns `dimensions` off while a column on the board has an [entry requirement](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) with operator `satisfied` |
-| `400 Bad Request` | `{"card_sections": ["Dimensions cannot be turned off while a stage on this board tracks a dimension. Remove the stage tracks in the stage settings first."]}` | The request turns `dimensions` off while a column on the board has a stage track |
+| `400 Bad Request` | `{"card_sections": ["Checks cannot be turned off while an entry requirement on this board needs a check to be done. Change the entry requirements in Rules & limits first."]}` | The request turns `dimensions` off while a column on the board has an [entry requirement](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) with operator `satisfied` |
+| `400 Bad Request` | `{"card_sections": ["Checks cannot be turned off while a column on this board shows a check. Remove it in Column settings first."]}` | The request turns `dimensions` off while a column on the board has a stage track |
 
 **Yes, but:**
 

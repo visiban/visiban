@@ -50,7 +50,7 @@ function board(fields: CustomFieldDefinition[], extra: { columns?: unknown[]; sw
 
 const update = () => vi.mocked(boardsApi.updateCustomFieldDefinition);
 const body = () => update().mock.calls[0][2] as Record<string, unknown>;
-const toggle = () => screen.getByRole("switch", { name: "Dimension" });
+const toggle = () => screen.getByRole("switch", { name: "Use as a check" });
 const save = () => screen.getByRole("button", { name: "Save field" });
 
 async function edit(b: BoardFull, name = "Security") {
@@ -71,11 +71,16 @@ beforeEach(() => {
 });
 
 describe("Dimension toggle in Card fields (#2730)", () => {
+  it('says the section it adds the way the card names it, "To finish" (#2974)', async () => {
+    await edit(board([def({ name: "Security" })]));
+    expect(toggle()).toHaveAccessibleDescription(/adds the Matrix layout and a "To finish" section on cards\./);
+  });
+
   it("is offered for dropdown fields only", async () => {
     const user = await edit(board([def({ name: "Notes", field_type: "text", choices: [], has_values: false })]), "Notes");
-    expect(screen.queryByRole("switch", { name: "Dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Use as a check" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Multi-select/ }));
-    expect(screen.queryByRole("switch", { name: "Dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Use as a check" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Dropdown/ }));
     expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(toggle()).toHaveAccessibleDescription(/every choice counts as open, done or not applicable/);
@@ -108,7 +113,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(toggle());
     expect(screen.getByRole("switch", { name: "Pin to card face" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("button", { name: /Text/ })).toBeDisabled();
-    expect(screen.getByText("Only a dropdown can be a dimension. Turn off Dimension to change the type.")).toBeInTheDocument();
+    expect(screen.getByText("Only a dropdown can be a check. Turn off Use as a check to change the type.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "+ Add choice" }));
     expect(screen.getByRole("combobox", { name: "Open, Resolution for choice 1" })).toBeInTheDocument();
     // Name, help text, then the one choice row.
@@ -121,7 +126,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     }));
     expect(update()).not.toHaveBeenCalled();
     // A new "on" is not a saved dimension: nothing to confirm.
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
   });
 
   it("a removed choice takes its resolution with it, and the rows below keep theirs", async () => {
@@ -148,7 +153,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(toggle());
     await user.click(toggle());
     expect(toggle()).toHaveAttribute("aria-checked", "false");
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
     expect(body()).not.toHaveProperty("is_dimension");
@@ -158,14 +163,14 @@ describe("Dimension toggle in Card fields (#2730)", () => {
   it("turning off a saved dimension confirms first, names what is hidden, and Cancel keeps it", async () => {
     const user = await edit(board([dimension()]));
     await user.click(toggle());
-    const confirm = screen.getByRole("group", { name: "Turn off dimension" });
-    expect(confirm).toHaveTextContent("Every card's dimension plan (owner, next action, target date) for Security is hidden, not deleted, and comes back if you turn dimension on again. Card values are kept. Each choice's open, done or not applicable setting is cleared.");
+    const confirm = screen.getByRole("group", { name: "Stop using as a check" });
+    expect(confirm).toHaveTextContent("Every card's plan (owner, next action, target date) for Security is hidden, not deleted, and comes back if you use it as a check again. Card values are kept. Each choice's open, done or not applicable setting is cleared.");
     expect(confirm).not.toHaveTextContent("Entry requirements");
-    await waitFor(() => expect(announced()).toContain("Turn off dimension?"));
-    expectNoLiveRegionAncestor(screen.getByText(/Turn off dimension\?/));
+    await waitFor(() => expect(announced()).toContain("Stop using this as a check?"));
+    expectNoLiveRegionAncestor(screen.getByText(/Stop using this as a check\?/));
     expect(document.activeElement).toHaveTextContent("Cancel");
     await user.keyboard("{Enter}");
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
     expect(toggle()).toHaveAttribute("aria-checked", "true");
     expect(toggle()).toHaveFocus();
   });
@@ -174,7 +179,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const user = await edit(board([dimension()]));
     await user.click(toggle());
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
     expect(toggle()).toHaveAttribute("aria-checked", "true");
   });
 
@@ -183,11 +188,11 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const column = { id: 3, name: "Release", tracks: [], entry_requirements: [{ operator: "filled", field_uid: "cfuid001" }] };
     const user = await edit(board([dimension()], { columns: [column] }));
     await user.click(toggle());
-    expect(screen.getByRole("group", { name: "Turn off dimension" })).not.toHaveTextContent("Entry requirements");
-    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    expect(screen.getByRole("group", { name: "Stop using as a check" })).not.toHaveTextContent("Entry requirements");
+    await user.click(screen.getByRole("button", { name: "Stop using as a check" }));
     expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(toggle()).toHaveFocus();
-    expect(screen.getByText("Saving hides every card's dimension plan for this field. They come back if you turn it on again.")).toBeInTheDocument();
+    expect(screen.getByText("Saving hides every card's plan for this field. They come back if you use it as a check again.")).toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
     expect(body()).toMatchObject({ is_dimension: false });
@@ -198,10 +203,10 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const column = { id: 3, name: "Review", tracks: [{ field_id: 1 }] };
     const user = await edit(board([dimension()], { columns: [column] }));
     expect(toggle()).toHaveAttribute("aria-disabled", "true");
-    expect(toggle()).toHaveAccessibleDescription(/used as a stage track \(Review\)\. Remove it from the stage settings first/);
+    expect(toggle()).toHaveAccessibleDescription(/This check is shown in Review\. Remove it there first, in Column settings/);
     await user.click(toggle());
     expect(toggle()).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
   });
 
   it("is locked naming the stages whose entry requirements need it done (#2831)", async () => {
@@ -214,17 +219,17 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const user = await edit(board([dimension()], { columns }));
     expect(toggle()).toHaveAttribute("aria-disabled", "true");
     expect(toggle()).toHaveAccessibleDescription(
-      /Entry requirements on Build, Release need this dimension to be done\. Change them in Rules & limits first, then turn off dimension\./,
+      /Entry requirements on Build, Release need this check to be done\. Change them in Rules & limits first, then turn this off\./,
     );
     await user.click(toggle());
     expect(toggle()).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
   });
 
   it("a track's reason comes before an entry requirement's", async () => {
     const column = { id: 3, name: "Review", tracks: [{ field_id: 1 }], entry_requirements: [{ operator: "satisfied", field_uid: "cfuid001" }] };
     await edit(board([dimension()], { columns: [column] }));
-    expect(toggle()).toHaveAccessibleDescription(/used as a stage track \(Review\)/);
+    expect(toggle()).toHaveAccessibleDescription(/This check is shown in Review/);
     expect(toggle()).not.toHaveAccessibleDescription(/Entry requirements/);
   });
 
@@ -240,24 +245,24 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const user = await edit(board([dimension()], { swimlanes: [{ id: 2, name: "Acme", not_applicable_field_ids: [1] }] }));
     expect(toggle()).not.toHaveAttribute("aria-disabled", "true");
     await user.click(toggle());
-    expect(screen.getByRole("group", { name: "Turn off dimension" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Stop using as a check" })).toBeInTheDocument();
   });
 
   it("shows the server's refusal when the lock was not known yet", async () => {
-    update().mockRejectedValue({ response: { data: { is_dimension: ["This field is used as a stage track."] } } });
+    update().mockRejectedValue({ response: { data: { is_dimension: ["This check is shown in."] } } });
     const user = await edit(board([dimension()]));
     await user.click(toggle());
-    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    await user.click(screen.getByRole("button", { name: "Stop using as a check" }));
     await user.click(save());
-    expect(await screen.findByText("This field is used as a stage track.")).toBeInTheDocument();
+    expect(await screen.findByText("This check is shown in.")).toBeInTheDocument();
   });
 
   it("shows the server's refusal naming the stages when the requirement was not known yet (#2831)", async () => {
-    const refusal = "Entry requirements on Release need this dimension to be done. Change them in Rules & limits first, then turn off dimension.";
+    const refusal = "Entry requirements on Release need this check to be done. Change them in Rules & limits first, then turn this off.";
     update().mockRejectedValue({ response: { data: { is_dimension: [refusal] } } });
     const user = await edit(board([dimension()]));
     await user.click(toggle());
-    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    await user.click(screen.getByRole("button", { name: "Stop using as a check" }));
     await user.click(save());
     expect(await screen.findByText(refusal)).toBeInTheDocument();
   });
@@ -276,7 +281,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const others = [2, 3, 4].map((id) => dimension({ id, uid: `u${id}`, name: `D${id}`, position: id, show_on_card: true }));
     const user = await edit(board([def({ show_on_card: true }), ...others]));
     await user.click(toggle());
-    expect(screen.getByText(/3 of 3 dimensions are already pinned, so saving will unpin this field/)).toBeInTheDocument();
+    expect(screen.getByText(/3 of 3 checks are already pinned, so saving will unpin this field/)).toBeInTheDocument();
     await user.click(toggle());
     expect(screen.queryByText(/already pinned, so saving/)).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Pin to card face" })).toHaveAttribute("aria-checked", "true");
@@ -290,7 +295,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const others = [2, 3].map((id) => def({ id, uid: `u${id}`, name: `P${id}`, position: id, show_on_card: true }));
     const user = await edit(board([dimension({ show_on_card: true }), ...others]));
     await user.click(toggle());
-    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    await user.click(screen.getByRole("button", { name: "Stop using as a check" }));
     expect(screen.getByText(/2 of 2 fields are already pinned, so saving will unpin this field/)).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
     await user.click(save());
@@ -322,7 +327,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(pinSwitch());
     await user.click(toggle());
     expect(pinSwitch()).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText("Saving will not pin this field: a dimension is pinned from its row.")).toBeInTheDocument();
+    expect(screen.getByText("Saving will not pin this field: a check is pinned from its row.")).toBeInTheDocument();
     await user.click(toggle());
     expect(pinSwitch()).toHaveAttribute("aria-checked", "true");
   });
@@ -332,7 +337,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const user = await edit(board([dimension(), ...others]));
     const turnOff = async () => {
       await user.click(toggle());
-      await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+      await user.click(screen.getByRole("button", { name: "Stop using as a check" }));
     };
     await turnOff();
     await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
@@ -351,10 +356,10 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(screen.getByTitle("Edit Security"));
     await user.click(toggle());
     rerender(<BoardSettingsFieldsTab board={board(fields, { columns: [track] })} {...props} />);
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
-    expect(screen.getByText("The type stays Dropdown while this field is a dimension.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
+    expect(screen.getByText("The type stays Dropdown while this field is a check.")).toBeInTheDocument();
     rerender(<BoardSettingsFieldsTab board={board(fields)} {...props} />);
-    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Stop using as a check" })).not.toBeInTheDocument();
   });
 
   it("opens a dimension whose choices are named like Object members, reading them as open", async () => {
@@ -373,10 +378,10 @@ describe("Dimension toggle in Card fields (#2730)", () => {
   it("marks a dimension in the list, for admins and non-admins, and gives non-admins no control", () => {
     const fields = [dimension(), def({ id: 2, uid: "u2", name: "Size", position: 1 })];
     const { unmount } = render(<BoardSettingsFieldsTab board={board(fields)} isAdmin onFieldsUpdated={vi.fn()} />);
-    expect(screen.getAllByText("Dimension")).toHaveLength(1);
+    expect(screen.getAllByText("Check")).toHaveLength(1);
     unmount();
     render(<BoardSettingsFieldsTab board={board(fields)} isAdmin={false} onFieldsUpdated={vi.fn()} />);
-    expect(screen.getAllByText("Dimension")).toHaveLength(1);
+    expect(screen.getAllByText("Check")).toHaveLength(1);
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });

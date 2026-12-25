@@ -190,6 +190,9 @@ export interface CardTrackState {
   state: TrackState;
   /** True when the state comes from the lane's not-applicable mark, not the card. */
   fromLane: boolean;
+  /** An open check with no value and no swimlane rule (#2974). Drawn differently; `state` stays "open" so
+   *  filters, counts and attention treat it as open. Present only when true. */
+  notSet?: boolean;
 }
 
 /** Per-card track states for the card's stage, in the stage's track order. */
@@ -212,13 +215,18 @@ export function getTrackStates(
     const value = card.custom_field_values.find((v) => v.field_definition === t.field_id)?.value ?? "";
     const resolution = value ? ownResolution(def?.choice_resolutions, value) ?? "open" : "open";
     const state: TrackState = resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
-    return { id: t.field_id, name, state, fromLane: false };
+    return { id: t.field_id, name, state, fromLane: false, ...(value ? {} : { notSet: true }) };
   });
 }
 
 /** "done", "open", "not applicable": the words for a track state (phone chips, screen readers). */
 export function trackStateLabel(state: TrackState): string {
   return state === "done" ? "done" : state === "open" ? "open" : "not applicable";
+}
+
+/** The words for one check's state on a card: "not set" for an open check with no value, else {@link trackStateLabel}. */
+export function checkStateLabel(check: { state: TrackState; notSet?: boolean }): string {
+  return check.notSet ? "not set" : trackStateLabel(check.state);
 }
 
 /** Dimension fields never appear in generic custom-field lists or card pins (#1921). */

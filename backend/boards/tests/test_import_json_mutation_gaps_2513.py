@@ -284,13 +284,13 @@ class StructureValidationTests(_ImportCase):
         cols = [{"name": "Todo", "position": 0, "tracks": ["Plain"]}, {"name": "Done", "position": 1}]
         self.bad(
             _payload(custom_fields=[plain, dim], columns=cols),
-            "Column at index 0: 'tracks' references a field that is not a dimension in "
+            "Column at index 0: 'tracks' references a field that is not a check in "
             f"'custom_fields': {_bounded_repr('Plain')}",
         )
         sw = [{"name": "Lane", "position": 0, "not_applicable_tracks": ["Plain"]}]
         self.bad(
             _payload(custom_fields=[plain, dim], swimlanes=sw),
-            "Swimlane at index 0: 'not_applicable_tracks' references a field that is not a dimension in "
+            "Swimlane at index 0: 'not_applicable_tracks' references a field that is not a check in "
             f"'custom_fields': {_bounded_repr('Plain')}",
         )
         # Valid dimension names import, on both sides.

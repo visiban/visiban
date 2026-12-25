@@ -45,7 +45,7 @@ function Sheet({ members = board.members }: { members?: BoardFull["members"] }) 
   const [card, setCard] = useState(read);
   // An older reply never replaces a newer card, as in the card sheet.
   const adopt = (next: Card) => setCard((was) => (next.version >= was.version ? next : was));
-  return <CardDimensionsSection board={{ ...board, members }} card={card} canEdit onCardUpdated={adopt} onChangeValue={vi.fn()} />;
+  return <CardDimensionsSection board={{ ...board, members }} card={card} canEdit onCardUpdated={adopt} onSaveValue={vi.fn()} />;
 }
 
 const text = () => screen.getByLabelText("Next action") as HTMLTextAreaElement;

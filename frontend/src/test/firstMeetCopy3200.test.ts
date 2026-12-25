@@ -18,8 +18,8 @@ describe('firstMeetCopy (#3200)', () => {
   })
 
   it('tracks: one track or several, each shown as open or done', () => {
-    expect(tracksTip('Build', ['Design'])).toBe('Build has a track: Design. Each one shows on the card as open or done.')
-    expect(tracksTip('Build', ['Design', 'Legal'])).toBe('Build has tracks: Design and Legal. Each one shows on the card as open or done.')
+    expect(tracksTip('Build', ['Design'])).toBe('Build has a check: Design. Each one shows on the card as open or done.')
+    expect(tracksTip('Build', ['Design', 'Legal'])).toBe('Build has checks: Design and Legal. Each one shows on the card as open or done.')
   })
 
   it('entry requirements: the canvas sentence, naming the fields, and still true with none to name', () => {

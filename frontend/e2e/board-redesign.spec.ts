@@ -381,7 +381,7 @@ test.describe('board redesign baseline', () => {
         await page.getByRole('menuitem', { name: 'Column settings…' }).click()
         const dialog = page.getByRole('dialog', { name: 'Column settings' })
         await expect(dialog).toBeVisible()
-        await dialog.getByRole('tab', { name: 'Stage' }).click()
+        await dialog.getByRole('tab', { name: 'Sub-columns & checks' }).click()
         await expect(dialog.getByText(/sub-column/i).first()).toBeVisible()
         await page.mouse.move(0, 0)
         // The header tooltip the kebab's hover left open must not sit behind the dialog.
@@ -389,7 +389,7 @@ test.describe('board redesign baseline', () => {
         await page.evaluate(() => document.fonts.ready)
         // The dialog body scrolls (a fixed 640px at most): pin the top, then the bottom (tracks and swimlane exceptions).
         await expectShot(dialog, `stage-settings-${theme}.png`, SHOT)
-        await dialog.getByRole('tabpanel', { name: 'Stage' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
+        await dialog.getByRole('tabpanel', { name: 'Sub-columns & checks' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))))
         await expectShot(dialog, `stage-settings-${theme}-tracks.png`, SHOT)
       })

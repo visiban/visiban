@@ -69,7 +69,7 @@ and at most **3** [dimension](../features/dimension-fields.md#dimension-fields-1
 `show_on_card: true`. A pinned dimension never takes one of the 2 generic slots.
 
 A write past either cap is a `400` on `show_on_card`: `"At most 2 custom fields can be shown on the
-card face."` for the generic pool, `"Up to 3 dimensions show on the card. Unpin one to pin
+card face."` for the generic pool, `"Up to 3 checks can be pinned to the card. Unpin one to pin
 another."` for the dimension pool. Turning `is_dimension` on for a pinned field moves it
 into the dimension pool and is refused the same way when that pool is full. A JSON board
 import counts the two pools the same way.
@@ -496,8 +496,8 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   on: it is one of the stage's tracks, or *(since 1.3)* a column's
   [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
     - The requirement message names those columns, for example `"Entry requirements on Build,
-      Release need this dimension to be done. Change them in Rules & limits first, then turn
-      off dimension."` The field and its requirements are left unchanged: change or remove the
+      Release need this check to be done. Change them in Rules & limits first, then turn
+      this off."` The field and its requirements are left unchanged: change or remove the
       requirement first.
     - *(since 1.3)* A swimlane not-applicable exception left on a field that no stage tracks no
       longer refuses the change; it is deleted with the flag, and the lane emits `swimlane.updated`.
@@ -536,7 +536,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
     | A name that is not a string, is blank, or contains NUL (`\u0000`) | `Choice renames must use non-empty choice names without NUL (0x00) characters.` |
     | The same old name twice after trimming | `"A" is renamed more than once.` |
     | A create, or no `choices` in the body | `Choice renames need the new choice list in the same request, on an existing field.` |
-    | The field is not a dimension after the save | `Choice renames can only be used on a dimension field.` |
+    | The field is not a dimension after the save | `Choice renames can only be used on a check.` |
     | An old name that is not a stored choice, for example because another admin changed the list | `This field's choices have changed. Reload and try again.` |
     | A new name that is not in the submitted `choices` | `"X" is not in the new choice list.` |
     | Two old names with one new name | `Two choices can't be renamed to the same name.` |

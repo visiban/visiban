@@ -826,11 +826,23 @@ describe('CardSummary track hint (#2542)', () => {
     columns: board.columns.map((c) => (c.id === 2 ? { ...c, tracks: [{ id: 1, field_id: 1, field_uid: 'f1', name: 'Deal value', position: 0 }] } : c)),
   } as unknown as BoardFull
 
-  it('shows a visible static where-to-set line under the tracks, with no focusable element', () => {
-    setup({ board: trackBoard })
+  it('says where to change a check, as static text with no focusable element', () => {
+    setup({ board: trackBoard, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
     const hint = screen.getByTestId('summary-track-hint')
-    expect(hint).toHaveTextContent("Set in the card's Custom fields.")
+    expect(hint).toHaveTextContent("Change these from their chips on the card, or under \"To finish\" in the card's details.")
     expect(hint.querySelector('a, button, input, [tabindex]')).toBeNull()
+  })
+
+  it('omits the line for someone who cannot change a check (#3491)', () => {
+    setup({ board: trackBoard, currentUserId: 8, card: { ...card, created_by: { id: 7 } } as unknown as Card })
+    expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
+  })
+
+  it('omits the line when the swimlane sets them all, so none can be changed here (#2974)', () => {
+    const laneSets = { ...trackBoard, swimlanes: board.swimlanes.map((s) => ({ ...s, not_applicable_field_ids: [1] })) } as unknown as BoardFull
+    setup({ board: laneSets, currentUserId: 7, card: { ...card, created_by: { id: 7 } } as unknown as Card })
+    expect(screen.getByRole('list', { name: /^To finish in / })).toHaveTextContent('Not applicable for this swimlane')
+    expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
   })
 
   it('omits the line when the card has no tracks', () => {
@@ -1010,7 +1022,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(updateCard).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
-    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'new text' }]) })
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'new text' }] })
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
@@ -1025,7 +1037,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     input.focus()
     fireEvent.change(input, { target: { value: typed } })
     await userEvent.click(screen.getByTestId('quick-edit-save'))
-    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: id, value: typed }]) }))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: id, value: typed }] }))
   })
 
   // docs/features/cards.md and the changelog say multi-select fields edit in the summary too: pick values, then Save.
@@ -1043,7 +1055,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(within(pop).getByRole('button', { name: 'web, ios, android, Platforms' })).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
-    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 25, value: '["web","ios","android"]' }]) })
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 25, value: '["web","ios","android"]' }] })
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
@@ -1081,7 +1093,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
-    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'mine' }]) }))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'mine' }] }))
   })
 
   it('saves normally when only another field changed (version bump, same value)', async () => {
@@ -1274,5 +1286,18 @@ describe('CardSummary stale Move pick (#3471)', () => {
     expect(document.activeElement).toBe(column())
     expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('CardSummary checks (#2974)', () => {
+  const checkBoard = {
+    ...board,
+    columns: board.columns.map((c) => (c.id === 2 ? { ...c, tracks: [{ id: 1, field_id: 1, field_uid: 'f1', name: 'Deal value', position: 0 }] } : c)),
+  } as unknown as BoardFull
+
+  it('names the list after the column and tells Not set from Open', () => {
+    setup({ board: checkBoard, card: { ...card, custom_field_values: [] } as Card })
+    const name = checkBoard.columns.find((c) => c.id === 2)!.name
+    expect(screen.getByRole('list', { name: `To finish in ${name}` })).toHaveTextContent('Deal valueNot set')
   })
 })

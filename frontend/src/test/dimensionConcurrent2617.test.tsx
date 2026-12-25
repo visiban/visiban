@@ -43,7 +43,7 @@ const card = (p: unknown) => ({
 const edit = (event_type: string, created_at: string, actor = priya) =>
   ({ id: 9, event_type, item_text: "Legal review", from_value: "", to_value: "", created_at, actor }) as unknown as CardActivity;
 
-const props = { board, canEdit: true, onCardUpdated: vi.fn(), onChangeValue: vi.fn() };
+const props = { board, canEdit: true, onCardUpdated: vi.fn(), onSaveValue: vi.fn() };
 
 const OWNERS: Record<string, string> = { "": "Unassigned", "1": "Marcus Hale", "2": "Priya Raman" };
 /** Owner is a `SelectDropdown` (#3463), keyed here by user id like the fields beside it. */
@@ -374,7 +374,7 @@ describe("retry after a teammate's newer change", () => {
     screen.getByRole("button", { name: "Retry" }).focus();
     retry();
     await waitFor(() => expect(owner).toBeDisabled());
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
   });
 
   it("leaves focus where it is when Retry did not have it", async () => {
@@ -589,20 +589,20 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
 });
 
 describe("history read states", () => {
-  it("announces Loading dimensions on the first read only", async () => {
+  it("announces that the section is loading on the first read only", async () => {
     const view = render(<CardDimensionsSection {...props} card={card(plan())} />);
-    expect(screen.getByText("Loading dimensions")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Loading dimensions")).toBeNull());
+    expect(screen.getByText('Loading the "To finish" section')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Loading the "To finish" section')).toBeNull());
     getActivities.mockReturnValue(new Promise(() => {}));
     view.rerender(<CardDimensionsSection {...props} card={card(plan({ updated_at: T1 }))} />);
     expect(screen.getByText("Last value change: loading")).toBeInTheDocument();
-    expect(screen.queryByText("Loading dimensions")).toBeNull();
+    expect(screen.queryByText('Loading the "To finish" section')).toBeNull();
   });
 
   it("shows the error with its icon and re-reads when the browser comes back online", async () => {
     getActivities.mockRejectedValueOnce(new Error("offline"));
     render(<CardDimensionsSection {...props} card={card(plan())} />);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Dimensions didn't load."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent('The "To finish" section didn\'t load.'));
     expect(screen.getByTestId("dimension-history-error-icon").querySelector('[data-status-icon="warning"]')).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -622,10 +622,22 @@ describe("History pointer", () => {
   it("says Plan edits are in History and links to it", () => {
     const onOpenHistory = vi.fn();
     render(<CardDimensionsSection {...props} onOpenHistory={onOpenHistory} card={card(plan())} />);
-    expect(screen.getByText("Plans save when you leave a field. Last value change and Value history list value changes only.")).toBeInTheDocument();
+    expect(screen.getByText("Every card on this board has this same list. Values save when you pick one; owner, date and next action save when you leave the field.")).toBeInTheDocument();
     expect(screen.getByText(/Plan edits are in/)).toHaveTextContent("Plan edits are in History.");
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(onOpenHistory).toHaveBeenCalled();
+  });
+
+  it("does not mention picking a value when the swimlane sets every item (#2974)", () => {
+    const exempt = { ...board, swimlanes: [{ ...board.swimlanes[0], not_applicable_field_ids: [1] }] } as unknown as BoardFull;
+    render(<CardDimensionsSection {...props} board={exempt} card={card(plan())} />);
+    expect(screen.getByText("Every card on this board has this same list. Owner, date and next action save when you leave the field.")).toBeInTheDocument();
+  });
+
+  it("does not explain saving to someone who cannot edit (#2974)", () => {
+    render(<CardDimensionsSection {...props} canEdit={false} card={card(plan())} />);
+    expect(screen.getByText("Every card on this board has this same list.")).toBeInTheDocument();
+    expect(screen.queryByText(/Values save when/)).toBeNull();
   });
 
   it("is plain text without a History handler", () => {

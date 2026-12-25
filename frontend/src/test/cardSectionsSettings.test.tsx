@@ -72,7 +72,7 @@ describe('cardSections helpers (#2891)', () => {
     expect(SECTION_LABELS.cards).toBe('Cards')
     expect(SECTION_GROUPS[0].sections).toEqual(['display', 'cards', 'rules'])
     const targets = SETTINGS_INDEX.filter((e) => e.section === 'cards').map((e) => e.target)
-    for (const name of ['Priority', 'Due date', 'Weight', 'Checklist', 'Child cards', 'Relations', 'Pull / merge requests', 'Dimensions', 'Image on the card face', 'Start from a setup']) {
+    for (const name of ['Priority', 'Due date', 'Weight', 'Checklist', 'Child cards', 'Relations', 'Pull / merge requests', 'Checks', 'Image on the card face', 'Start from a setup']) {
       expect(targets).toContain(name)
     }
   })
@@ -82,7 +82,7 @@ describe('CardSectionsSettings (#2891)', () => {
   it('renders the intro, every row as a labelled switch, and the disabled image row', () => {
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
     expect(screen.getByText(/Choose what cards on this board can hold/)).toBeInTheDocument()
-    for (const name of ['Priority', 'Due date', 'Weight', 'Checklist', 'Relations', 'Pull / merge requests', 'Dimensions']) {
+    for (const name of ['Priority', 'Due date', 'Weight', 'Checklist', 'Relations', 'Pull / merge requests', 'Checks']) {
       expect(screen.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true')
     }
     expect(screen.queryByRole('switch', { name: 'Child cards' })).toBeNull()
@@ -117,10 +117,10 @@ describe('CardSectionsSettings (#2891)', () => {
   })
 
   it('reads the server message from an axios-shaped error and rolls back', async () => {
-    const err = Object.assign(new Error('400'), { response: { data: { card_sections: ['Dimensions cannot be turned off.'] } } })
+    const err = Object.assign(new Error('400'), { response: { data: { card_sections: ['Checks cannot be turned off.'] } } })
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn().mockResolvedValue(err)} />)
     fireEvent.click(sw('weight'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Dimensions cannot be turned off.'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Checks cannot be turned off.'))
     expect(sw('weight')).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -172,7 +172,7 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(dimensionsLockReason(board)).toMatch(/Release/)
     render(<CardSectionsSettings board={board} isAdmin onUpdate={onUpdate} />)
     expect(sw('dimensions')).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('switch', { name: 'Dimensions' })).toHaveAccessibleDescription(/Release/)
+    expect(screen.getByRole('switch', { name: 'Checks' })).toHaveAccessibleDescription(/Release/)
     fireEvent.click(sw('dimensions'))
     expect(onUpdate).not.toHaveBeenCalled()
     expect(dimensionsLockReason(makeBoard())).toBeNull()
@@ -182,12 +182,12 @@ describe('CardSectionsSettings (#2891)', () => {
     const onUpdate = vi.fn()
     const track = { id: 9, field_definition: 3, name: 'Security', position: 0 }
     const one = makeBoard({ columns: [{ id: 1, name: 'Review', tracks: [track] }] as unknown as BoardFull['columns'] })
-    expect(dimensionsLockReason(one)).toBe('Review tracks a dimension. Remove the stage tracks in the stage settings first.')
+    expect(dimensionsLockReason(one)).toBe('Review shows a check. Remove it in Column settings first.')
     const two = makeBoard({ columns: [{ id: 1, name: 'Review', tracks: [track] }, { id: 2, name: 'QA', tracks: [track] }, { id: 3, name: 'Done', tracks: [] }] as unknown as BoardFull['columns'] })
-    expect(dimensionsLockReason(two)).toBe('Review, QA track a dimension. Remove the stage tracks in the stage settings first.')
+    expect(dimensionsLockReason(two)).toBe('Review, QA show a check. Remove it in Column settings first.')
     render(<CardSectionsSettings board={one} isAdmin onUpdate={onUpdate} />)
     expect(sw('dimensions')).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('switch', { name: 'Dimensions' })).toHaveAccessibleDescription(/Review tracks a dimension/)
+    expect(screen.getByRole('switch', { name: 'Checks' })).toHaveAccessibleDescription(/Review shows a check/)
     fireEvent.click(sw('dimensions'))
     expect(onUpdate).not.toHaveBeenCalled()
   })
@@ -230,6 +230,14 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('Connected: Relations, Child cards')
   })
 
+  // #2974: the switch is named "Checks", the section on the card is "To finish"; the row and the preview tie them.
+  it('names the card section as the card does', () => {
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
+    expect(screen.getByRole('switch', { name: 'Checks' })).toBeInTheDocument()
+    expect(screen.getByText(/Card: About, under To finish/)).toBeInTheDocument()
+    expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('About: Priority, Weight, To finish, Labels')
+  })
+
   it('the preview checklist count keeps its words now the check mark is hidden (#2932)', () => {
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
     expect(screen.getByTestId('preview-card-face')).toHaveTextContent('Checklist 2/5')
@@ -242,6 +250,8 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(face).not.toHaveTextContent('Due Jan 15')
     expect(screen.queryByTitle('Weight: 3')).toBeNull()
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('First screen: Nothing')
+    // As the card's own "Hidden on this board" line names it, not as the switch does (#2974).
+    expect(screen.getByTestId('preview-hidden-values')).toHaveTextContent('Hidden on this board: Due date, Weight, To finish')
   })
 
   it('the preview follows the switches', () => {

@@ -48,7 +48,7 @@ const act = (id: number, event_type: string, item_text: string, from_value: stri
   ({ id, event_type, item_text, from_value, to_value, created_at, actor: user(1, "Marcus Hale") }) as unknown as CardActivity;
 
 const renderSection = (card: Card, extra: Partial<React.ComponentProps<typeof CardDimensionsSection>> = {}, b: BoardFull = board) =>
-  render(<CardDimensionsSection board={b} card={card} canEdit userTimezone="UTC" onCardUpdated={vi.fn()} onChangeValue={vi.fn()} {...extra} />);
+  render(<CardDimensionsSection board={b} card={card} canEdit userTimezone="UTC" onCardUpdated={vi.fn()} onSaveValue={vi.fn()} {...extra} />);
 
 beforeEach(() => {
   getActivities.mockReset().mockResolvedValue([]);
@@ -103,13 +103,13 @@ describe("dimensionPanel derivations (#2617)", () => {
   });
 
   it("readiness fact covers every case of the table", () => {
-    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 })).toMatchObject({ text: "Readiness: 2 of 4 done · 1 needs attention", tone: "warning" });
-    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 0 })).toMatchObject({ text: "Readiness: 2 of 4 done", tone: "neutral" });
+    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 })).toMatchObject({ text: "To finish: 2 of 4 done · 1 needs attention", tone: "warning" });
+    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 0 })).toMatchObject({ text: "To finish: 2 of 4 done", tone: "neutral" });
     expect(panel.readinessFact({ done: 4, total: 4, notApplicable: 0, attention: 0 }).tone).toBe("success");
-    expect(panel.readinessFact({ done: 0, total: 0, notApplicable: 2, attention: 0 })).toMatchObject({ text: "Readiness: not applicable", tone: "quiet" });
-    expect(panel.readinessFact(null, "loading")).toMatchObject({ text: "Readiness", tone: "neutral" });
-    expect(panel.readinessFact(null, "error").text).toBe("Readiness unavailable");
-    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 }).label).toBe("Readiness: 2 of 4 dimensions done, 1 needs attention. Jump to Dimensions");
+    expect(panel.readinessFact({ done: 0, total: 0, notApplicable: 2, attention: 0 })).toMatchObject({ text: "To finish: none applicable", tone: "quiet" });
+    expect(panel.readinessFact(null, "loading")).toMatchObject({ text: "To finish", tone: "neutral" });
+    expect(panel.readinessFact(null, "error").text).toBe("To finish: unavailable");
+    expect(panel.readinessFact({ done: 2, total: 4, notApplicable: 0, attention: 1 }).label).toBe("To finish: 2 of 4 done, 1 needs attention. Jump to this section");
   });
 
   it("splits value history from plan edits", () => {
@@ -127,8 +127,8 @@ describe("readiness key fact (#2617)", () => {
   const input = (card: Card, b: BoardFull = board) => ({ card, board: b, userTimezone: "UTC", userDateFormat: "MM/DD/YYYY", now: new Date("2026-11-25T12:00:00Z") });
   it("is a warning fact with icon and words when something needs attention, and links to the section", () => {
     const f = buildKeyFacts(input(makeCard({ 2: "Approved" }, [plan(1, { target_date: "2026-11-20" })]))).find((x) => x.key === "readiness")!;
-    expect(f).toMatchObject({ target: "dimensions", tone: "warning", icon: "warning", text: "Readiness: 1 of 4 done · 1 needs attention" });
-    expect(f.staticLabel).toBe("Readiness: 1 of 4 dimensions done, 1 needs attention");
+    expect(f).toMatchObject({ target: "dimensions", tone: "warning", icon: "warning", text: "To finish: 1 of 4 done · 1 needs attention" });
+    expect(f.staticLabel).toBe("To finish: 1 of 4 done, 1 needs attention");
   });
   it("is success with a check when all are done, and absent on a board without dimensions", () => {
     const all = buildKeyFacts(input(makeCard({ 1: "Approved", 2: "Approved", 3: "Approved", 4: "Approved" }))).find((x) => x.key === "readiness")!;
@@ -149,16 +149,16 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows summary, state chips, Set value for no value, and the needs-attention line", async () => {
+  it("shows summary, state chips, a Not set picker for no value, and the needs-attention line", async () => {
     renderSection(makeCard({ 2: "Approved" }, [plan(1, { target_date: "2020-01-01" })]));
     expect(screen.getByTestId("card-dimensions-summary")).toHaveTextContent("1 of 4 done · 1 needs attention");
     expect(screen.getByTestId("dimension-block-1")).toHaveAttribute("data-needs-attention", "true");
     expect(screen.getByText("Needs attention: open and the target date, Jan 1, has passed")).toBeInTheDocument();
     expect(screen.getByText("Needs attention: open and the target date, Jan 1, has passed").parentElement?.querySelector('[data-status-icon="warning"]')).not.toBeNull();
     expect(screen.getByText("Done")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Set value of Legal review in Custom fields" })).toBeInTheDocument();
-    expect(screen.getAllByText("No value yet").length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByText("Loading dimensions")).not.toBeInTheDocument());
+    expect(screen.getByRole("combobox", { name: "Not set, Value of Legal review" })).toBeInTheDocument();
+    expect(screen.getAllByText("Not set").length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByText('Loading the "To finish" section')).not.toBeInTheDocument());
   });
 
   it("starts done blocks collapsed with a three-part summary and expands on click", () => {
@@ -168,13 +168,6 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByText("Unassigned · No next action · No target date")).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("Change value jumps to the field's control", () => {
-    const onChangeValue = vi.fn();
-    renderSection(makeCard({ 1: "Pending" }), { onChangeValue });
-    fireEvent.click(screen.getByRole("button", { name: "Change value of Legal review in Custom fields" }));
-    expect(onChangeValue).toHaveBeenCalledWith(1);
   });
 
   it("saves only the next action on blur, then announces Saved", async () => {
@@ -263,11 +256,10 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(box).toHaveAttribute("aria-describedby", screen.getByTestId("dimension-counter-1").id);
   });
 
-  it("viewers get read-only text: no inputs, no Change value link, no Saved", () => {
+  it("viewers get read-only text: no inputs, no value picker, no Saved", () => {
     renderSection(makeCard({ 1: "Pending" }, [plan(1, { owner: user(2, "Priya Raman"), next_action: "Chase", target_date: "2020-01-01" })]), { canEdit: false });
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Change value/ })).not.toBeInTheDocument();
     expect(screen.getByText("Priya Raman")).toBeInTheDocument();
     expect(screen.getByText("Jan 1, passed")).toBeInTheDocument();
     expect(screen.getByText("Chase")).toBeInTheDocument();
@@ -301,14 +293,14 @@ describe("CardDimensionsSection (#2617)", () => {
   it("shows a loading status then, on error, a Retry that refetches", async () => {
     getActivities.mockRejectedValueOnce(new Error("x"));
     renderSection(makeCard({}));
-    expect(screen.getByText("Loading dimensions")).toBeInTheDocument();
-    expect(await screen.findByText("Dimensions didn't load.")).toBeInTheDocument();
+    expect(screen.getByText('Loading the "To finish" section')).toBeInTheDocument();
+    expect(await screen.findByText('The "To finish" section didn\'t load.')).toBeInTheDocument();
     screen.getByRole("button", { name: "Retry" }).focus();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     // The Retry line unmounts while the read runs: focus is on the section heading, not <body>.
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
     await waitFor(() => expect(getActivities).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText("Dimensions didn't load.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('The "To finish" section didn\'t load.')).not.toBeInTheDocument());
   });
 
   it("moves focus off the history Retry when a reconnect re-reads", async () => {
@@ -316,8 +308,8 @@ describe("CardDimensionsSection (#2617)", () => {
     renderSection(makeCard({}));
     (await screen.findByRole("button", { name: "Retry" })).focus();
     reactAct(() => { window.dispatchEvent(new Event("online")); });
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dimensions" }));
-    await waitFor(() => expect(screen.queryByText("Dimensions didn't load.")).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "To finish" }));
+    await waitFor(() => expect(screen.queryByText('The "To finish" section didn\'t load.')).not.toBeInTheDocument());
   });
 
   it("shows the lane override note and the 'Not applicable in <lane>' chip", () => {
@@ -326,7 +318,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByTestId("dimension-chip-1")).toHaveTextContent("Not applicable in APAC");
     expect(screen.getByTestId("dimension-block-1")).not.toHaveAttribute("data-needs-attention");
     fireEvent.click(screen.getByRole("button", { name: "Legal review" }));
-    expect(screen.getByText(/The APAC swimlane marks this track not applicable\. This card's own value, Pending, is kept/)).toBeInTheDocument();
+    expect(screen.getByText(/The APAC swimlane marks this not applicable, so its value can't be changed here\. This card's own value, Pending, is kept/)).toBeInTheDocument();
   });
 
   it("folds done and not applicable blocks behind one button at 12 dimensions", () => {
@@ -387,7 +379,7 @@ describe("hover peek Dimensions row (#2617)", () => {
 
   it("peekDimensions is null without dimensions and 'not applicable' when all are", () => {
     expect(panel.peekDimensions(makeCard({}), [], undefined, "2026-11-25")).toBeNull();
-    expect(panel.peekDimensions(makeCard({}), defs, [1, 2, 3, 4], "2026-11-25")?.summary).toBe("not applicable");
+    expect(panel.peekDimensions(makeCard({}), defs, [1, 2, 3, 4], "2026-11-25")?.summary).toBe("none applicable");
   });
 });
 
@@ -421,5 +413,16 @@ describe("a refused plan save (#3089)", () => {
     renderSection(makeCard({}));
     typeAndLeave();
     expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+});
+
+describe('Not set in the "To finish" section (#2974)', () => {
+  it("marks a check with no value and no swimlane rule, and keeps it open", () => {
+    const defs = [
+      { id: 1, name: "Legal", is_dimension: true, position: 0, choice_resolutions: {} },
+      { id: 2, name: "Security", is_dimension: true, position: 1, choice_resolutions: {} },
+    ] as never;
+    const blocks = panel.buildDimensionBlocks({ custom_field_values: [], dimension_plans: [] } as never, defs, { not_applicable_field_ids: [2] }, "2026-12-23");
+    expect(blocks.map((b) => [b.state, !!b.notSet])).toEqual([["open", true], ["not_applicable", false]]);
   });
 });

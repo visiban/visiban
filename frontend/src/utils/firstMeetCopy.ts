@@ -25,7 +25,7 @@ export function subColumnsTip(columnName: string, stepNames: readonly string[]):
  * carries each track as open or done, so the tip says that. Which wording is right is an open question on #3200.
  */
 export function tracksTip(columnName: string, trackNames: readonly string[]): string {
-  return `${columnName} has ${trackNames.length === 1 ? "a track" : "tracks"}: ${listNames(trackNames)}. Each one shows on the card as open or done.`;
+  return `${columnName} has ${trackNames.length === 1 ? "a check" : "checks"}: ${listNames(trackNames)}. Each one shows on the card as open or done.`;
 }
 
 /**

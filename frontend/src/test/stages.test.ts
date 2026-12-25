@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   cardSubColumnIndex, currentStopIndex, movedBetweenSteps, gatesOpen, getTrackStates, isDimensionField, isGatedStage, leftWithGatesOpenWarning,
-  movementGateNote, moveStops, splitCellBySubColumn, stageSubColumns, subColumnCounts, subColumnNeighbors, trackStateLabel,
+  movementGateNote, moveStops, splitCellBySubColumn, stageSubColumns, subColumnCounts, subColumnNeighbors, trackStateLabel, checkStateLabel,
 } from '../utils/stages'
 import { applyStageRemap } from '../hooks/useBoard'
 import { subColumnChoices } from '../utils/cardActions'
@@ -135,7 +135,7 @@ describe('track states (#1920/#1921)', () => {
 
   it('feeds the peek seam and keeps dimensions out of its field list and pinned count', () => {
     expect(getCardTrackStates(values('Done'), stage, lane, [tech, biz])).toEqual([
-      { id: 41, name: 'Technical', state: 'done', fromLane: false }, { id: 42, name: 'Business', state: 'open', fromLane: false },
+      { id: 41, name: 'Technical', state: 'done', fromLane: false }, { id: 42, name: 'Business', state: 'open', fromLane: false, notSet: true },
     ])
     const plain = { ...tech, id: 7, name: 'Region', is_dimension: false, show_on_card: true } as CustomFieldDefinition
     expect(buildFieldRows(values('Done'), [tech, plain]).map((r) => r.definition.id)).toEqual([7])
@@ -182,5 +182,31 @@ describe('movedBetweenSteps (#3201)', () => {
   })
   it('a column change is not a step move', () => {
     expect(movedBetweenSteps([card({ id: 7, column: 2, gates_passed: 0 })], done, stage, 1)).toBe(false)
+  })
+})
+
+describe('Not set checks (#2974)', () => {
+  const tech = { id: 41, name: 'Technical', is_dimension: true, choice_resolutions: { Done: 'satisfied' } } as unknown as CustomFieldDefinition
+  const stage = { tracks: [{ id: 1, field_id: 41, field_uid: 'f', name: 'Technical', position: 0 }] }
+  const card = (value?: string) => ({ custom_field_values: value === undefined ? [] : [{ field_definition: 41, value }] }) as never
+
+  it('marks an open check with no value as not set, and still open', () => {
+    for (const c of [card(), card('')]) {
+      const [t] = getTrackStates(c, stage, null, [tech])
+      expect(t).toMatchObject({ state: 'open', notSet: true })
+      expect(checkStateLabel(t)).toBe('not set')
+    }
+  })
+
+  it('reads open when a value is set but counts as open', () => {
+    const [t] = getTrackStates(card('Waiting'), stage, null, [tech])
+    expect(t.notSet).toBeUndefined()
+    expect(checkStateLabel(t)).toBe('open')
+  })
+
+  it('lets a swimlane rule win over not set', () => {
+    const [t] = getTrackStates(card(), stage, { not_applicable_field_ids: [41] }, [tech])
+    expect(t.notSet).toBeUndefined()
+    expect(checkStateLabel(t)).toBe('not applicable')
   })
 })

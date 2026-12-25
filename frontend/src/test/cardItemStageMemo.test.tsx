@@ -32,11 +32,18 @@ describe('CardItem memo and stage props (#2278)', () => {
     expect(screen.queryByText('Technical: open')).not.toBeInTheDocument()
   })
 
-  it('keeps track states and the where-to-set cue in the card name (#2542)', () => {
+  it('repaints when only notSet changes (#2974)', () => {
+    const card = makeCard()
+    const { rerender } = render(<CardItem card={card} trackStates={open} />)
+    rerender(<CardItem card={card} trackStates={[{ ...open[0], notSet: true }]} />)
+    expect(screen.getByText('Technical: not set')).toBeInTheDocument()
+  })
+
+  it('keeps check states and the group line in the card name (#2542)', () => {
     render(<CardItem card={makeCard()} trackStates={done} />)
     // The card is a named role=group (#2560); a child aria-label would replace the chips' text in its computed name.
     expect(screen.getByRole('group', { name: /Technical: done/ })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: /set in the card's Custom fields/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /Items to finish in this column\./ })).toBeInTheDocument()
   })
 
   it('repaints the progress bar when gateProgress changes', () => {

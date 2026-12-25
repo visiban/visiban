@@ -254,7 +254,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Waiting until on a block (#1842)** — `isWaiting()`. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet: Dock to edge toggle (#1915)** — A user's Dock to edge pin goes into the pure placement function and ranks below full screen. → `frontend/ui-conventions/card-detail.md`
 - **Card tab sections, section chips and Time per stage (#2905)** — About open by default, open set kept per user (#3175); headings are disclosures; chips only when content overflows; empty Connected hidden for readers; Time per stage in Progress. → `frontend/ui-conventions/card-detail.md`
-- **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
+- **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, "To finish" key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
 - **Card detail tabs and the History type filter (#967)** — Card detail tabs are Details, Comments and History; the History type filter. → `frontend/ui-conventions/card-detail.md`
 - **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — The destructive action sits far left. → `frontend/ui-conventions/card-detail.md`
 - **Card detail key-facts row and section counts (#1916)** — Header row 3 of the sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`

@@ -250,7 +250,7 @@ class DimensionPinPoolTests(_Base):
             self.assertEqual(resp.status_code, 200, resp.data)
         resp = self.client.patch(self.fields_url(dims[3]), {"show_on_card": True}, format="json")
         self.assertEqual(resp.status_code, 400)
-        self.assertIn("Up to 3 dimensions", str(resp.data["show_on_card"]))
+        self.assertIn("Up to 3 checks", str(resp.data["show_on_card"]))
 
     def test_pinned_dimensions_do_not_take_generic_slots(self):
         for d in (self.dim, self.make_dim("Budget", 1)):
@@ -282,7 +282,7 @@ class DimensionPinPoolTests(_Base):
         )
         resp = self.client.patch(self.fields_url(generic), {"is_dimension": True}, format="json")
         self.assertEqual(resp.status_code, 400, resp.data)
-        self.assertIn("Up to 3 dimensions", str(resp.data["show_on_card"]))
+        self.assertIn("Up to 3 checks", str(resp.data["show_on_card"]))
         generic.refresh_from_db()
         self.assertFalse(generic.is_dimension)
 
@@ -378,7 +378,7 @@ class DimensionPinPoolImportTests(_Base):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(
             resp.json()["detail"],
-            "'custom_fields' pins 4 dimensions with 'show_on_card'; at most 3 are allowed.",
+            "'custom_fields' pins 4 checks with 'show_on_card'; at most 3 are allowed.",
         )
 
     def test_three_generic_pins_is_still_400_beside_dimensions(self):

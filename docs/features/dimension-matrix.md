@@ -50,7 +50,7 @@ Matrix view is a third view of the **Board** tab, beside **Cards** view and **Ch
     - "Due today" and "Due this week" use your time zone, as in Cards; "Overdue" uses the instance's date in both.
     - When it can't apply an active filter it says "Not applied in Matrix view", names it with the reason, and adds "Results may include cards these would hide." That includes quick filters (Overdue, Stale, Due soon) and a column's stale filter. **View > Show as** says the same before you switch, and the filters are still on when you return to Cards view.
     - With **Match filters with: Or**, when another card filter is left out, it says "Results may leave out cards that match only these." instead. A lane filter always narrows, even under Or, and the note says both.
-    - It can't apply: card fields set to an operator or exact choices, sub-columns, track states and entry requirements (each "works only in Cards"), parent and parent lane ("depends on which boards you can open"), and a lane filter that keeps more than 100 lanes.
+    - It can't apply: card fields set to an operator or exact choices, sub-columns, column checks and entry requirements (each "works only in Cards"), parent and parent lane ("depends on which boards you can open"), and a lane filter that keeps more than 100 lanes.
     - When filters it applies leave no cards, it says "No cards match these filters" and offers **Clear filters**.
 
 !!! note "Not in this release"

@@ -24,7 +24,7 @@ interface Props {
    * pattern), url commits only on blur / Enter and only a valid address
    * (#1390) — so every call site gets consistent behavior without
    * reimplementing a timer. The caller is responsible for turning this into
-   * an actual save (building the full `custom_field_values` array and
+   * an actual save (sending only this field's `custom_field_values` entry,
    * calling the API), and for wrapping that in whatever autosave/optimistic
    * pattern its surface uses.
    */

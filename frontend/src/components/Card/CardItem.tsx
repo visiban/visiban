@@ -37,13 +37,14 @@ import MultiSelectChips from "./MultiSelectChips";
 import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
-import { updateCard } from "../../api/cards";
+import { getCard, updateCard } from "../../api/cards";
+import { useToast } from "../../contexts/useToast";
 import { PROVIDER_LABELS, isHttpUrl } from "../../utils/externalRef";
 import ExternalRefGlyph from "./ExternalRefGlyph";
 import type { CardMenuAnchor } from "./CardContextMenu";
 import TrackChips, { DimensionChips, GateProgress } from "./TrackChips";
-import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
-import { isDimensionField, trackStateLabel, type CardTrackState } from "../../utils/stages";
+import { attentionText, checkOptions, checkStateOf, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
+import { checkStateLabel, isDimensionField, type CardTrackState } from "../../utils/stages";
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../../utils/cardAttention";
@@ -221,7 +222,7 @@ function sameTrackStates(a: CardTrackState[] | undefined, b: CardTrackState[] | 
   const x = a ?? [];
   const y = b ?? [];
   if (x.length !== y.length) return false;
-  return x.every((t, i) => t.id === y[i].id && t.name === y[i].name && t.state === y[i].state && t.fromLane === y[i].fromLane);
+  return x.every((t, i) => t.id === y[i].id && t.name === y[i].name && t.state === y[i].state && t.fromLane === y[i].fromLane && !t.notSet === !y[i].notSet);
 }
 
 function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): boolean {
@@ -329,7 +330,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   );
   const dimensionChipsVisible = !compact && density !== "dense";
   const dimensionSrText = [
-    ...pinnedDimensions.map((d) => `${d.name}: ${trackStateLabel(d.state)}.`),
+    ...pinnedDimensions.map((d) => `${d.name}: ${checkStateLabel(d)}.`),
     dimensionAttention.length > 0 ? `${attentionText(dimensionAttention.length)}: ${dimensionAttention.join(", ")}.` : "",
   ].filter(Boolean).join(" ");
   // Per-density visibility booleans (#961, #2272). The decision tree:
@@ -360,6 +361,12 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // directly on click with no popover.
   const [quickEditFieldId, setQuickEditFieldId] = useState<number | null>(null);
   const [quickEditAnchor, setQuickEditAnchor] = useState<DOMRect | null>(null);
+  const quickEditTrigger = useRef<HTMLElement | null>(null);
+  const quickEditTriggerEl = useCallback(() => quickEditTrigger.current, []);
+  const closeQuickEdit = useCallback(() => setQuickEditFieldId(null), []);
+  // #3491: values picked for a check from its chip and still being saved, by field id.
+  const [pendingChecks, setPendingChecks] = useState<Readonly<Record<number, string>>>({});
+  const { notify, dismiss } = useToast();
   // Tracks tooltip visibility for the aging indicator. We manage this with
   // local state rather than wrapping the card in <Tooltip> (a sibling overlay
   // keeps the draggable root's ref={setNodeRef} untouched and needs no wrapper).
@@ -429,7 +436,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: a remount is the case this handles
   }, []);
 
-  const peekAllowed = !(readOnly || overlay || peekSuppressed || contextTarget);
+  const peekAllowed = !(readOnly || overlay || peekSuppressed || contextTarget || quickEditFieldId !== null);
   const openPeekNow = () => {
     if (!cardRef.current) return;
     setAnchorRect(cardRef.current.getBoundingClientRect());
@@ -782,6 +789,82 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     return (v && v.value !== "") || density === "dense" || ghostVisible;
   };
 
+  const openQuickEdit = (fieldId: number, trigger: HTMLElement) => {
+    // #2920: the release that ended a long press opened the summary; its click must not open a value list on top.
+    if (Date.now() - longPressOpenedAt.current < LONG_PRESS_CLICK_GUARD_MS) return;
+    if (quickEditFieldId === fieldId) { closeQuickEdit(); return; }
+    // The summary would cover the list; the card keeps its hover lift (#2508).
+    if (peekTimer.current !== null) { clearTimeout(peekTimer.current); peekTimer.current = null; }
+    setPeekVisible(false);
+    setShowTooltip(false);
+    quickEditTrigger.current = trigger;
+    setQuickEditAnchor(trigger.getBoundingClientRect());
+    setQuickEditFieldId(fieldId);
+  };
+  const checkDef = (fieldId: number) => allFieldDefinitions.find((d) => d.id === fieldId && isDimensionField(d));
+  const withPendingPick = (t: CardTrackState): CardTrackState => {
+    const picked = pendingChecks[t.id];
+    const def = picked === undefined || t.fromLane ? undefined : checkDef(t.id);
+    return def ? { id: t.id, name: t.name, fromLane: false, state: checkStateOf(def, picked), ...(picked ? {} : { notSet: true }) } : t;
+  };
+  const checkEditing = {
+    onEdit: quickEditEnabled ? openQuickEdit : undefined,
+    openId: quickEditFieldId,
+    pendingIds: new Set(Object.keys(pendingChecks).map(Number)),
+    editableLook: !!overlay && canEdit && !readOnly,
+  };
+  // What the open value list edits. A swimlane rule, a deleted field or a lost edit right leaves it empty.
+  const quickEditDef = quickEditFieldId === null || !quickEditEnabled ? undefined
+    : [...(trackStates ?? []), ...pinnedDimensions].some((t) => t.id === quickEditFieldId && !t.fromLane) ? checkDef(quickEditFieldId)
+      : pinnedFields.find((d) => d.id === quickEditFieldId && d.field_type === "dropdown");
+  const quickEditGone = quickEditFieldId !== null && !quickEditDef;
+  useEffect(() => {
+    if (!quickEditGone) return;
+    closeQuickEdit();
+    // The list took focus and went away with it; its chip may be plain text now, so the card itself is next.
+    if (document.activeElement !== document.body && document.activeElement !== null) return;
+    (quickEditTrigger.current?.isConnected ? quickEditTrigger.current : cardRef.current)?.focus({ preventScroll: true });
+  }, [quickEditGone, closeQuickEdit]);
+
+  const latestCard = useRef(card);
+  latestCard.current = card;
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const checkValue = (c: Card, fieldId: number) => c.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
+  const checkToastKey = (fieldId: number) => `check-save-${card.id}-${fieldId}`;
+  /** Saves a check picked from its chip (#3491): only that field is sent, so a teammate's change to another one stands. */
+  const saveCheck = async (def: CustomFieldDefinition, value: string): Promise<void> => {
+    if (boardId === undefined || !onCardUpdated) return;
+    const key = checkToastKey(def.id);
+    // Read before sending: a teammate's change that lands meanwhile must stop a Retry, not become its base.
+    const base = checkValue(latestCard.current, def.id);
+    setPendingChecks((p) => ({ ...p, [def.id]: value }));
+    try {
+      const updated = await updateCard(boardId, card.id, { custom_field_values: [{ field_definition: def.id, value }] });
+      dismiss(key);
+      onCardUpdated(updated);
+    } catch (err) {
+      const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+      // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule (#3089).
+      if (res?.status === 403 && !res.data?.code) {
+        notify({ key, variant: "danger", title: `Only the card's creator or an admin can change ${def.name}.` });
+      } else {
+        notify({
+          key, variant: "danger", title: `Couldn't change ${def.name} to ${value || "Not set"}.`,
+          action: { label: "Retry", pendingLabel: "Retrying…", onAction: async () => {
+            // The card may have moved since, which remounts its face: then only the server knows the live value.
+            const live = mounted.current ? latestCard.current : await getCard(boardId, card.id).catch(() => null);
+            if (live === null) return;
+            if (checkValue(live, def.id) !== base) { dismiss(key); return; }
+            await saveCheck(def, value);
+          } },
+        });
+      }
+    } finally {
+      setPendingChecks(({ [def.id]: _saved, ...rest }) => rest);
+    }
+  };
+
   const commitCustomFieldValue = async (fieldId: number, value: string) => {
     if (boardId === undefined || !onCardUpdated) return;
     try {
@@ -1059,16 +1142,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                         onClick={interactive ? (e) => {
                           e.stopPropagation();
                           if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
-                          setQuickEditFieldId(def.id);
-                          setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                          openQuickEdit(def.id, e.currentTarget);
                         } : undefined}
                         onKeyDown={interactive ? (e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             e.stopPropagation();
                             if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
-                            setQuickEditFieldId(def.id);
-                            setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                            openQuickEdit(def.id, e.currentTarget);
                           }
                         } : undefined}
                         aria-label={interactive ? `${def.name}: not set. Press Enter to ${def.field_type === "checkbox" ? "set it to Yes" : "edit"}.` : undefined}
@@ -1122,16 +1203,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                       onClick={interactive ? (e) => {
                         e.stopPropagation();
                         if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
-                        setQuickEditFieldId(def.id);
-                        setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                        openQuickEdit(def.id, e.currentTarget);
                       } : undefined}
                       onKeyDown={interactive ? (e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           e.stopPropagation();
                           if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
-                          setQuickEditFieldId(def.id);
-                          setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                          openQuickEdit(def.id, e.currentTarget);
                         }
                       } : undefined}
                       // An aria-label replaces the subtree's text, so the
@@ -1704,10 +1783,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
         {/* #1920 spec § Cards row 2: track chips, only in a column that has tracks; #1102 gate progress when sub-columns are hidden. */}
         {gateProgress && <GateProgress index={gateProgress.index} names={gateProgress.names} />}
-        {trackStates && trackStates.length > 0 && <TrackChips tracks={trackStates} spelledOut={trackStatesSpelledOut} />}
+        {trackStates && trackStates.length > 0 && <TrackChips tracks={trackStates.map((t) => withPendingPick(t))} spelledOut={trackStatesSpelledOut} {...checkEditing} />}
         {/* #1922: pinned dimension chips and "N need attention"; words only (sr-only) at Dense and in the compact layout. */}
         {!sections.dimensions ? null : dimensionChipsVisible
-          ? <DimensionChips dimensions={pinnedDimensions} attention={dimensionAttention} spelledOut={trackStatesSpelledOut} />
+          ? <DimensionChips dimensions={pinnedDimensions.map((t) => withPendingPick(t))} attention={dimensionAttention} spelledOut={trackStatesSpelledOut} {...checkEditing} />
           : dimensionSrText && <span data-testid="card-dimension-sr" className="sr-only">{dimensionSrText}</span>}
 
         {/* Description exists — indicator only; full content shown in card detail */}
@@ -1887,17 +1966,20 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       />,
       document.body,
     )}
-    {quickEditFieldId !== null && quickEditAnchor && (() => {
-      const def = pinnedFields.find((d) => d.id === quickEditFieldId);
-      if (!def || def.field_type !== "dropdown") return null;
-      const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+    {quickEditDef && quickEditAnchor && (() => {
+      const def = quickEditDef;
+      const isCheck = isDimensionField(def);
+      const selected = checkValue(card, def.id);
       return createPortal(
         <CustomFieldQuickEditPopover
           anchorRect={quickEditAnchor}
           choices={def.choices}
-          selected={entry?.value ?? ""}
-          onSelect={(v) => void commitCustomFieldValue(def.id, v)}
-          onDismiss={() => setQuickEditFieldId(null)}
+          label={isCheck ? `Value of ${def.name}` : undefined}
+          checks={isCheck ? checkOptions(def, selected) : undefined}
+          selected={selected}
+          onSelect={(v) => { if (!isCheck) void commitCustomFieldValue(def.id, v); else if (v !== selected) { dismiss(checkToastKey(def.id)); void saveCheck(def, v); } }}
+          onDismiss={closeQuickEdit}
+          returnFocusTo={quickEditTriggerEl}
         />,
         document.body,
       );

@@ -739,19 +739,20 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           </div>
           {tracks.length > 0 && (
             <>
-            <ul className="mt-2 space-y-1.5" aria-label="Tracks">
+            <ul className="mt-2 space-y-1.5" aria-label={currentColumn ? `To finish in ${currentColumn.name}` : "To finish in this column"}>
               {tracks.map((t) => (
                 <li key={t.id} className="flex justify-between rounded-md border border-line px-3 py-1.5 text-sm">
                   <span>{t.name}</span>
                   <span className="font-semibold">
-                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? "Open" : "Not applicable"}
+                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? (t.notSet ? "Not set" : "Open") : "Not applicable"}
                     {t.fromLane && <span className="font-normal text-fg-secondary"> for this swimlane</span>}
                   </span>
                 </li>
               ))}
             </ul>
-            {/* #2542: static, visible where-to-set line for keyboard users; chips and rows are not controls. */}
-            <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
+            {/* #2542, #3491: a static line, because these rows are not controls; only for someone who can change a check, and
+                only when one can change here: a swimlane sets the rest. */}
+            {canEditContent && tracks.some((t) => !t.fromLane) && <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Change these from their chips on the card, or under "To finish" in the card's details.</p>}
             </>
           )}
           {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}

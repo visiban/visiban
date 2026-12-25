@@ -28,7 +28,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
   const locked = lockReason !== null && saved && checked;
   const showConfirm = confirming && checked && !locked;
 
-  const message = `Turn off dimension? Every card's dimension plan (owner, next action, target date) for ${fieldName} is hidden, not deleted, and comes back if you turn dimension on again. Card values are kept. Each choice's open, done or not applicable setting is cleared.`;
+  const message = `Stop using this as a check? Every card's plan (owner, next action, target date) for ${fieldName} is hidden, not deleted, and comes back if you use it as a check again. Card values are kept. Each choice's open, done or not applicable setting is cleared.`;
   useConfirmAnnouncement(showConfirm ? message : null);
 
   // The prompt takes focus on Cancel; closing it hands focus back to the switch (#1367).
@@ -50,12 +50,12 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
     <div className="mb-3">
       <div id={`${id}-switch`}>
         <ToggleField
-          label="Dimension"
+          label="Use as a check"
           labelSize="xs"
           checked={checked}
           ariaDisabled={locked}
           descriptionId={helpId}
-          description="Tracks where each card stands: every choice counts as open, done or not applicable. The first dimension also adds Matrix view and a Dimensions section on cards."
+          description='Shows where each card stands: every choice counts as open, done or not applicable. The first check also adds the Matrix layout and a "To finish" section on cards.'
           aria-describedby={locked ? `${helpId} ${reasonId}` : helpId}
           onChange={(next) => {
             if (!next && saved) setConfirming(true);
@@ -65,14 +65,14 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
       </div>
       {/* The change happens on Save, so it stays said until then (#2730). */}
       <p role="status" className="text-xs text-warning mt-1 empty:mt-0">
-        {saved && !checked ? "Saving hides every card's dimension plan for this field. They come back if you turn it on again." : ""}
+        {saved && !checked ? "Saving hides every card's plan for this field. They come back if you use it as a check again." : ""}
       </p>
       {locked && <p id={reasonId} className="text-xs text-fg-secondary mt-1">{lockReason}</p>}
       {showConfirm && (
         <div className="mt-2">
           <InlineConfirm
             message={message}
-            actionLabel="Turn off dimension"
+            actionLabel="Stop using as a check"
             onCancel={close}
             onConfirm={() => { onChange(false); close(); }}
           />

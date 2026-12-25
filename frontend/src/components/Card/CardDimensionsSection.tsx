@@ -7,8 +7,8 @@ import { todayInTimezone, formatDateStr, isPlausibleDateInput, onPageHide } from
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
-import { trackStateLabel } from "../../utils/stages";
-import { trackToneClass } from "../../utils/dimensionChips";
+import { checkStateLabel } from "../../utils/stages";
+import { checkOptions, trackToneClass } from "../../utils/dimensionChips";
 import { isStaleCard } from "../../utils/cardVersion";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
@@ -30,8 +30,8 @@ interface Props {
   onCardUpdated: (card: Card) => void;
   /** A retry re-read the card: only its plans are news. Without it the whole card goes to onCardUpdated. */
   onPlansRead?: (card: Card) => void;
-  /** "Change value" link: jumps to the field's control in Custom fields. */
-  onChangeValue: (fieldId: number) => void;
+  /** Saves a check's value (#3491) through the card's own save, so Custom fields shows it too. Rejects when refused. */
+  onSaveValue: (fieldId: number, value: string) => Promise<void>;
   /** "See all in History". Omitted: the line shows without a link. */
   onOpenHistory?: () => void;
   /** Bumped when the card refreshes elsewhere, so the history lines refetch. */
@@ -109,7 +109,7 @@ function ConflictNotice({ testId, who, when, theirs, kept = "Your draft is kept.
 }
 
 function DimensionBlockView({
-  block, board, card, canEdit, userDateFormat, activities, activitiesState, initiallyOpen, onCardUpdated, onPlansRead, onChangeValue, onOpenHistory, laneName,
+  block, board, card, canEdit, userDateFormat, activities, activitiesState, initiallyOpen, onCardUpdated, onPlansRead, onSaveValue, onOpenHistory, laneName,
 }: {
   block: DimensionBlock;
   board: BoardFull;
@@ -121,7 +121,7 @@ function DimensionBlockView({
   initiallyOpen: boolean;
   onCardUpdated: (card: Card) => void;
   onPlansRead?: (card: Card) => void;
-  onChangeValue: (fieldId: number) => void;
+  onSaveValue: (fieldId: number, value: string) => Promise<void>;
   onOpenHistory?: () => void;
   laneName?: string;
 }) {
@@ -510,6 +510,68 @@ function DimensionBlockView({
     focusEnclosingDialog(input);
   }, NEXT_ACTION_ESCAPE_PRIORITY);
 
+  // #3491: the check's own value. One save at a time; a pick made meanwhile waits, and only the latest is sent.
+  const [pickedValue, setPickedValue] = useState<string | null>(null);
+  const [valueStatus, setValueStatus] = useState("");
+  const [valueError, setValueError] = useState<{ choice: string; base: string } | null>(null);
+  const valueBusy = useRef(false);
+  const valueQueued = useRef<string | null>(null);
+  const liveValue = useRef(block.value);
+  liveValue.current = block.value;
+  const valueRef = useRef<HTMLButtonElement>(null);
+  const valueRetryRef = useRef<HTMLButtonElement>(null);
+  const valueStatusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (valueStatusTimer.current) clearTimeout(valueStatusTimer.current); }, []);
+  const saveValue = async (value: string) => {
+    if (forbidden) return;
+    if (valueBusy.current) { valueQueued.current = value; setPickedValue(value); return; }
+    setValueError(null);
+    const base = liveValue.current;
+    if (value === base) { setPickedValue(null); return; }
+    valueBusy.current = true;
+    setValueStatus("");
+    setPickedValue(value);
+    try {
+      await onSaveValue(def.id, value);
+      // Not left to the next render: with the sheet closed there is none, and a queued pick compares with this.
+      liveValue.current = value;
+      setValueStatus("Value saved");
+      if (valueStatusTimer.current) clearTimeout(valueStatusTimer.current);
+      valueStatusTimer.current = setTimeout(() => setValueStatus(""), 3000);
+    } catch (err) {
+      // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
+      const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+      if (res?.status === 403 && !res.data?.code) { valueQueued.current = null; setForbidden(true); setErrors({}); }
+      else if (valueQueued.current === null) setValueError({ choice: value, base });
+    } finally {
+      valueBusy.current = false;
+      const queued = valueQueued.current;
+      valueQueued.current = null;
+      if (queued === null) setPickedValue(null);
+      // Next tick: this save's render has to land first, so the queued one compares with the value it left.
+      else setTimeout(() => void saveValueRef.current(queued), 0);
+    }
+  };
+  const saveValueRef = useRef(saveValue);
+  saveValueRef.current = saveValue;
+  // Someone changed the value after the failure: the Retry line is about a value that is no longer there.
+  const valueErrorShown = valueError !== null && canEdit && !block.fromLane && !forbidden && block.value === valueError.base;
+  useEffect(() => { if (valueError && block.value !== valueError.base) setValueError(null); }, [valueError, block.value]);
+  useLayoutEffect(() => {
+    if (!valueErrorShown || !valueError) return;
+    const onOnline = () => void saveValueRef.current(valueError.choice);
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [valueErrorShown, valueError]);
+  // As with the plan's Retry below: read during render, while the DOM still holds the line.
+  const valueRetryNode = valueRetryRef.current;
+  const lostValueRetry = !valueErrorShown && valueRetryNode !== null && document.activeElement === valueRetryNode;
+  useLayoutEffect(() => {
+    if (!lostValueRetry) return;
+    if (valueRef.current && !valueRef.current.disabled) valueRef.current.focus();
+    else document.getElementById("card-dimensions-heading")?.focus();
+  }, [lostValueRetry]);
+
   const values = valueChanges(activities, def.name);
   const lastChange = values[0] ?? null;
   const stateRow = card.dimension_states?.find((s) => s.field_id === def.id);
@@ -525,8 +587,9 @@ function DimensionBlockView({
   const bodyId = `${uid}-body`;
   const countId = `${uid}-count`;
   const counter = counterText(nextAction.length);
-  const stateText = block.fromLane && laneName ? `Not applicable in ${laneName}` : trackStateLabel(state).replace(/^./, (c) => c.toUpperCase());
-  const valueName = block.fromLane ? undefined : block.value;
+  const stateText = block.fromLane && laneName ? `Not applicable in ${laneName}` : checkStateLabel({ state, notSet: block.notSet }).replace(/^./, (c) => c.toUpperCase());
+  // Read-only: the value only when it says more than the state chip beside it.
+  const valueText = !canEdit && !block.fromLane && block.value.trim().toLowerCase() !== stateText.toLowerCase() ? block.value : "";
 
   return (
     <div
@@ -549,24 +612,40 @@ function DimensionBlockView({
             <span className="break-words">{def.name}</span>
           </button>
         </h4>
-        <span data-testid={`dimension-chip-${def.id}`} className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(state)}`}>
-          <TrackIcon state={state} />
+        <span data-testid={`dimension-chip-${def.id}`} className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(state, block.notSet)}`}>
+          <TrackIcon state={state} notSet={block.notSet} />
           {stateText}
         </span>
-        <span className="min-w-0 break-words text-sm text-fg-secondary">
-          {valueName ? valueName : "No value yet"}
-        </span>
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => onChangeValue(def.id)}
-            aria-label={`${block.value ? "Change value" : "Set value"} of ${def.name} in Custom fields`}
-            className="rounded text-sm text-info underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            {block.value ? "Change value" : "Set value"}
-          </button>
+        {canEdit && !block.fromLane && (
+          <SelectDropdown
+            buttonRef={valueRef}
+            phoneSheet
+            size="xs"
+            className="min-w-0 max-w-full"
+            ariaLabel={`Value of ${def.name}`}
+            sheetLabel={`Value of ${def.name}`}
+            value={pickedValue ?? block.value}
+            disabled={forbidden}
+            onChange={(v) => void saveValue(v)}
+            options={checkOptions(def, block.value).map(({ value, label, description }) => ({ value, label, description }))}
+          />
         )}
+        {valueText && <span className="min-w-0 break-words text-sm text-fg-secondary">{valueText}</span>}
       </div>
+
+      <p role="status" className={valueStatus ? "mt-1 text-xs text-fg-secondary" : "sr-only"}>{valueStatus}</p>
+      {forbidden && <p role="alert" className="mt-1 text-xs text-danger-on-tint">Only the card's creator or an admin can edit this. Your change was not saved.</p>}
+      {valueErrorShown && (
+        <p role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
+          <span className="min-w-0 break-words">{`Couldn't change the value to ${valueError.choice || "Not set"}, so it is back to ${valueError.base || "Not set"}.`}</span>
+          <button ref={valueRetryRef} type="button" onClick={() => void saveValue(valueError.choice)} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+        </p>
+      )}
+      {block.fromLane && (
+        <p className="mt-1 text-xs text-fg-secondary">
+          {`The ${laneName ?? "swimlane"} swimlane marks this not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
+        </p>
+      )}
 
       {block.needsAttention && (
         <p className="mt-1 flex items-start gap-1 text-xs text-warning-on-tint">
@@ -579,12 +658,6 @@ function DimensionBlockView({
 
       {open && (
         <div id={bodyId} className="mt-2 flex flex-col gap-3">
-          {block.fromLane && (
-            <p className="text-xs text-fg-secondary">
-              {`The ${laneName ?? "swimlane"} swimlane marks this track not applicable. This card's own value, ${block.value ? block.value : "Open"}, is kept and shows again if the card moves to another lane or the rule is removed.`}
-            </p>
-          )}
-
           {canEdit ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -687,7 +760,6 @@ function DimensionBlockView({
                 </span>
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>
-              {forbidden && <p role="alert" className="text-xs text-danger-on-tint">Only the card's creator or an admin can edit this. Your change was not saved.</p>}
               {shownErrors.length > 0 && (
                 <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
                   <span>{errorText(errors, shownErrors)}</span>
@@ -759,15 +831,15 @@ function DimensionBlockView({
 }
 
 /**
- * The card sheet's Dimensions section (#2617): one block per dimension with its
- * state, value, and the plan (owner, next action, target date) saved on blur.
- * Omitted when the board has no dimension fields.
+ * The card sheet's "To finish" section (#2617): one block per check with its state, its
+ * value (picked in the block's header, #3491), and the plan (owner, next action,
+ * target date) saved on blur. Omitted when the board has no checks.
  */
-export default function CardDimensionsSection({ board, card, canEdit, userDateFormat = "MM/DD/YYYY", onCardUpdated, onPlansRead, onChangeValue, onOpenHistory, refreshSignal }: Props) {
+export default function CardDimensionsSection({ board, card, canEdit, userDateFormat = "MM/DD/YYYY", onCardUpdated, onPlansRead, onSaveValue, onOpenHistory, refreshSignal }: Props) {
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
-  // "Loading dimensions" is announced once, on the first read; a re-read after a save stays quiet.
+  // The loading line is announced once, on the first read; a re-read after a save stays quiet.
   const [loadedOnce, setLoadedOnce] = useState(false);
 
   const historyRetryRef = useRef<HTMLButtonElement>(null);
@@ -801,18 +873,38 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   );
   const openIds = useMemo(() => defaultOpenIds(sorted), []); // eslint-disable-line react-hooks/exhaustive-deps -- the open state is a first-render default; later edits never re-collapse a block
 
+  // #3491: the order and the folded set are fixed when the section mounts for a card, so a value picked here never
+  // moves or hides the block the person is in. New checks go last, and a folded check that opens again shows.
+  const layout = useRef<{ cardId: number; ids: number[]; folded: Set<number> } | null>(null);
+  if (layout.current?.cardId !== card.id) {
+    layout.current = {
+      cardId: card.id, ids: sorted.map((b) => b.def.id),
+      folded: new Set(sorted.length >= FOLD_AT ? sorted.filter((b) => b.state !== "open").map((b) => b.def.id) : []),
+    };
+  }
+  const { ids, folded: foldedIds } = layout.current!;
+  for (const b of sorted) {
+    if (!ids.includes(b.def.id)) ids.push(b.def.id);
+    if (b.state === "open") foldedIds.delete(b.def.id);
+  }
+
   if (sorted.length === 0) return null;
   const r = readiness(sorted);
-  const folded = sorted.length >= FOLD_AT ? sorted.filter((b) => b.state !== "open") : [];
-  const shown = showFolded ? sorted : sorted.filter((b) => !folded.includes(b));
+  // A swimlane's not-applicable items have no picker, so values are mentioned only when one can be picked.
+  const saveNote = sorted.some((b) => !b.fromLane)
+    ? " Values save when you pick one; owner, date and next action save when you leave the field."
+    : " Owner, date and next action save when you leave the field.";
+  const ordered = ids.flatMap((id) => sorted.find((b) => b.def.id === id) ?? []);
+  const folded = ordered.filter((b) => foldedIds.has(b.def.id));
+  const shown = showFolded ? ordered : ordered.filter((b) => !foldedIds.has(b.def.id));
   const foldLabel = `Show ${folded.filter((b) => b.state === "done").length} done and ${folded.filter((b) => b.state === "not_applicable").length} not applicable`;
 
   return (
     <section data-fact-section="dimensions" aria-labelledby="card-dimensions-heading" className="flex flex-col gap-2" data-testid="card-dimensions">
       <div>
-        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Dimensions</h3>
+        <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">To finish</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">Plans save when you leave a field. Last value change and Value history list value changes only.</p>
+        <p className="text-xs text-fg-muted">Every card on this board has this same list.{canEdit && saveNote}</p>
         {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
           {"Plan edits are in "}
@@ -822,11 +914,11 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
           .
         </p>
       </div>
-      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading dimensions</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading the "To finish" section</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
           <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>Dimensions didn't load.</span>
+          <span>The "To finish" section didn't load.</span>
           <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>
       )}
@@ -844,7 +936,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
             initiallyOpen={openIds.has(b.def.id)}
             onCardUpdated={onCardUpdated}
             onPlansRead={onPlansRead}
-            onChangeValue={onChangeValue}
+            onSaveValue={onSaveValue}
             onOpenHistory={onOpenHistory}
             laneName={swimlane?.name}
           />

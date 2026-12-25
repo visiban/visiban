@@ -52,6 +52,56 @@ describe("CustomFieldQuickEditPopover", () => {
     expect(screen.getByRole("option", { name: /Low/ }).querySelector('[data-status-icon="check"]')).not.toBeNull();
   });
 
+  it("focuses the selected option once placed, even in a short list, and moves with the arrows, Home and End without wrapping (#3491)", () => {
+    const onBoardKey = vi.fn();
+    document.addEventListener("keydown", onBoardKey);
+    render(<CustomFieldQuickEditPopover anchorRect={makeRect()} choices={CHOICES} selected={CHOICES[0]} onSelect={() => {}} onDismiss={() => {}} />);
+    const options = screen.getAllByRole("option");
+    expect(options[1]).toHaveFocus();
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    press("ArrowUp"); expect(options[0]).toHaveFocus();
+    press("ArrowUp"); expect(options[0]).toHaveFocus();
+    press("End"); expect(options.at(-1)).toHaveFocus();
+    press("ArrowDown"); expect(options.at(-1)).toHaveFocus();
+    press("Home"); expect(options[0]).toHaveFocus();
+    press("ArrowDown"); expect(options[1]).toHaveFocus();
+    press("f");
+    expect(onBoardKey).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", onBoardKey);
+  });
+
+  it("picks with Enter or Space, closes on Tab, and returns focus to its trigger (#3491)", () => {
+    const trigger = document.body.appendChild(document.createElement("button"));
+    const onSelect = vi.fn();
+    const onDismiss = vi.fn();
+    render(<CustomFieldQuickEditPopover anchorRect={makeRect()} choices={CHOICES} selected="" onSelect={onSelect} onDismiss={onDismiss} returnFocusTo={() => trigger} />);
+    const options = screen.getAllByRole("option");
+    fireEvent.keyDown(options[0], { key: "Enter", repeat: true });
+    expect(onSelect).not.toHaveBeenCalled();
+    options[1].focus();
+    fireEvent.keyDown(options[1], { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith(CHOICES[0]);
+    expect(trigger).toHaveFocus();
+    options[0].focus();
+    fireEvent.keyDown(options[0], { key: "Tab" });
+    expect(trigger).toHaveFocus();
+    options[0].focus();
+    fireEvent.keyDown(options[0], { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    expect(onDismiss).toHaveBeenCalledTimes(3);
+    // A press on the trigger is left to its own click; a resize gives focus back only from inside.
+    fireEvent.mouseDown(trigger);
+    expect(onDismiss).toHaveBeenCalledTimes(3);
+    trigger.blur();
+    fireEvent(window, new Event("resize"));
+    expect(onDismiss).toHaveBeenCalledTimes(4);
+    expect(trigger).not.toHaveFocus();
+    options[0].focus();
+    fireEvent(window, new Event("resize"));
+    expect(trigger).toHaveFocus();
+    trigger.remove();
+  });
+
   it("calls onDismiss when Escape is pressed", () => {
     const onDismiss = vi.fn();
     render(
@@ -343,12 +393,6 @@ describe("CustomFieldQuickEditPopover", () => {
       mount(makeRect());
       expect(focusSpy).toHaveBeenCalledTimes(1);
       expect(visibilityAtFocus).toBe("");
-    });
-
-    it("does not move focus when the list fits", () => {
-      const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
-      mount(makeRect());
-      expect(focusSpy).not.toHaveBeenCalled();
     });
 
     it("shows the overflow fade only while more is below the fold", () => {

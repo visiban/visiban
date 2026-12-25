@@ -4822,7 +4822,7 @@ describe('BoardView', () => {
         } as unknown as DragEndEvent)
       })
       expect(screen.getByTestId('delete-column-reapplied-requirements')).toHaveTextContent(
-        `No stage will track Legal, so its "not applicable" mark on swimlane ${base.swimlanes[0].name} will be removed. `
+        `No column will show Legal, so its "not applicable" mark on swimlane ${base.swimlanes[0].name} will be removed. `
         + `The entry requirements on ${other.name} that need Legal done will then apply to cards in that swimlane.`,
       )
       // A warning, not a refusal: the empty column still deletes with one click.

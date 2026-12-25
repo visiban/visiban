@@ -12,7 +12,8 @@ export function hiddenCardValues(card: Card, sections: CardSections, dimensionId
   const out: { key: CardSectionKey; text: string }[] = [];
   for (const row of CARD_SECTION_ROWS) {
     if (row.key === "child_cards" || sections[row.key] || !row.hasValue?.(card, dimensionIds)) continue;
-    out.push({ key: row.key, text: `${row.name} ${hiddenValueText(row.key, card, dimensionIds, userDateFormat)}`.trim() });
+    // "To finish" is a phrase, so it takes a colon before its value; the section names read on without one.
+    out.push({ key: row.key, text: `${row.cardName ? `${row.cardName}:` : row.name} ${hiddenValueText(row.key, card, dimensionIds, userDateFormat)}`.trim() });
   }
   return out;
 }
