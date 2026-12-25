@@ -35,6 +35,7 @@ A missing index, a data-volume change, or a query-plan flip can leave the query 
 | Filtered, grouped and ranged | `metrics/overview/`, `metrics/cumulative-flow/?date=` and `movements/` with parameters (`flow_overview_*`, `flow_cumulative_flow_day`, `board_movements_exclude_type`, `board_movements_swimlane`) | See [Filtered, grouped and ranged reads](nightly-load-test-query-plans.md#filtered-grouped-and-ranged-reads--2785); budgets pending ([#2785](https://gitlab.com/visiban/visiban/-/issues/2785)) |
 | Home's live counts | `GET /api/v1/boards/attention-counts/?ids=` as `demo3` (`home_attention_counts`) | Home's stale and blocked counts ([#3186](https://gitlab.com/visiban/visiban/-/issues/3186)) for every board `demo3` can see |
 | Home's My cards | `GET /api/v1/cards/mine/` as `demo3` (`my_cards`) | Home's "My cards" list ([#3138](https://gitlab.com/visiban/visiban/-/issues/3138), scenario added in [#3192](https://gitlab.com/visiban/visiban/-/issues/3192), 2026-12-19) |
+| Home's My checks | `GET /api/v1/cards/dimension-plans/mine/` as `loadtest_checks` (`my_checks`) | Home's "My checks" list ([#3497](https://gitlab.com/visiban/visiban/-/issues/3497), scenario added in [#3503](https://gitlab.com/visiban/visiban/-/issues/3503)) |
 | Group move preview | `GET /api/v1/groups/{id}/move-preview/?parent=` (`move_preview`) | 4 boards of 2,500 cards under a group and its subgroup, half assigned to members who lose access under the move ([#3148](https://gitlab.com/visiban/visiban/-/issues/3148)). |
 | Children view | `GET /api/v1/boards/{id}/children-view/` on the parent board (`children_view`) | Children mode's first page ([#2370](https://gitlab.com/visiban/visiban/-/issues/2370)) |
 | Scale-100 summary probe | `GET /api/v1/boards/{id}/summary/` on the exit-run fixture (`summary_scale100_p95_ms`) | An opt-in probe of the 1,000-swimlane, 12k-card shape |
@@ -108,6 +109,10 @@ A missing index, a data-volume change, or a query-plan flip can leave the query 
 - **Home's My cards fixture:** `--assign-extra-board-cards` gives `demo3` every open card on their 199 extra boards (about 1,600, half with a due date). The script refuses to time it when `count` is under 1,000 (a seed without the flag).
 - **Home's My cards cost:** the filter is served by `card_board_open_assignee_idx`, but the order (`due_date`, the column-entry subquery, `id`, `LIMIT 50`) cannot use an index. The column-entry subquery therefore runs for every assigned open card before the 50 are taken: cost follows the assigned open cards, not the page size.
 - **Home's My cards budget:** pending ([#3267](https://gitlab.com/visiban/visiban/-/issues/3267)); not memory-gated (50 rows). The measured plan is in [the `my_cards` EXPLAIN note](#the-my_cards-explain-3192).
+- **Home's My checks fixture:** `--owned-checks-boards` seeds 4 boards of 500 cards with 6 checks each, all owned by `loadtest_checks`: **12,000 owned checks**. Of those, 2,400 are on cards in the done column, 1,200 on archived cards in an open column, and **8,400 on live cards outside a done column**, of which **4,840 are open** (the rest are done, not applicable or lane-excepted). The script refuses to time it when `count` is under 3,000.
+- **Home's My checks cost:** the 8,400 candidate rows are all read, each with a value subquery and a lane-exception subquery, sorted, and judged open or not in Python before 50 are listed. Cost follows the checks owned, not the page size.
+- **Home's My checks throttle:** the endpoint shares the `card_query` scope with `cards/` and `cards/mine/`, which is per user (9999/hour under the job's `DEBUG=True`). `loadtest_checks` sends nothing else, so it cannot use up `demo3`'s allowance for `my_cards`.
+- **Home's My checks budget:** pending ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503)); not memory-gated (50 rows).
 - **Children view fixture:** 500 parents over 5 lanes with 100 children each (the per-parent cap), 50,000 links, on "Visiban Load Test Children View Board" and its child board ([#2538](https://gitlab.com/visiban/visiban/-/issues/2538)).
 - **Children view cost:** the endpoint recomputes every live link on the board per page with correlated subqueries. A request is O(parents x children) and scrolling the board is that cost times the page count; the query-count tests cannot see it.
 - **Children view gating:** p95 and peak RSS are measured with the aged iteration count. Gated on p95 and peak RSS since job 18346366386 (p95 325ms, 258MB; [#2538](https://gitlab.com/visiban/visiban/-/issues/2538)); whether the per-page recompute should become per-lane or cached is that issue's open decision.
@@ -163,6 +168,7 @@ python3 scripts/nightly_load_test.py \
     --token-file /tmp/visiban_load_test_token \
     --owner-token-file /tmp/visiban_load_test_owner_token \
     --multi-board-token-file /tmp/visiban_load_test_multi_board_token \
+    --checks-token-file /tmp/visiban_load_test_checks_token \
     --analytics-token-file /tmp/visiban_load_test_analytics_token \
     --server-pid-file /tmp/visiban_load_test_server.pid \
     --board-name "Visiban Load Test Board" \
@@ -171,13 +177,14 @@ python3 scripts/nightly_load_test.py \
     --output nightly-load-test-results.json
 ```
 
-The other flags shown are the script's defaults. The CI job provisions four tokens:
+The other flags shown are the script's defaults. The CI job provisions five tokens:
 
 | Flag | User | Used for |
 |---|---|---|
-| `--token-file` | `demo2` (a plain member) | every scenario except `board_list`, `card_search_multi_board`, `home_attention_counts`, `my_cards` and the 21 `--analytics-token-file` scenarios (`linked_*`, `children_view`, `aged_*`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board`, `move_preview`) |
+| `--token-file` | `demo2` (a plain member) | every scenario except `board_list`, `card_search_multi_board`, `home_attention_counts`, `my_cards`, `my_checks` and the 21 `--analytics-token-file` scenarios (`linked_*`, `children_view`, `aged_*`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board`, `move_preview`) |
 | `--owner-token-file` | `demo1` (the board owner) | `board_list` alone |
 | `--multi-board-token-file` | `demo3` (can access 200 boards) | `card_search_multi_board`, `home_attention_counts` (#3186) and `my_cards` (#3192) |
+| `--checks-token-file` | `loadtest_checks` (sole member of the owned-checks boards) | `my_checks` (#3503) |
 | `--analytics-token-file` | `loadtest_analytics` (sole member of the aged, linked, parent, children-view, computed-values and move-preview boards) | the `aged_*`, `linked_*`, `children_view`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board` and `move_preview` scenarios ([#2430](https://gitlab.com/visiban/visiban/-/issues/2430), [#2424](https://gitlab.com/visiban/visiban/-/issues/2424), [#2858](https://gitlab.com/visiban/visiban/-/issues/2858)) |
 
 `--analytics-token-file` is optional: without it the aged and linked scenarios are skipped, with a `NOTE` line, so a local run against a plain fixture still works.
@@ -189,7 +196,7 @@ The other flags shown are the script's defaults. The CI job provisions four toke
     - the linked board has fewer than `--min-linked-cards` cards (default 500) or any without a parent
     - the children-view board's first page has no parent rows
 
-`--owner-token-file` and `--multi-board-token-file` have no default, and the script refuses to run without them. `board_list`'s budget was derived as the owner, whose access query spans all 20 memberships, so measuring it as `demo2` would compare a cheaper path against that budget and hide a regression. Measured as `demo2`, `card_search_multi_board` would time the one-board plan again and report a number that says nothing about the many-board plan.
+`--owner-token-file`, `--multi-board-token-file` and `--checks-token-file` have no default, and the script refuses to run without them. `board_list`'s budget was derived as the owner, whose access query spans all 20 memberships, so measuring it as `demo2` would compare a cheaper path against that budget and hide a regression. Measured as `demo2`, `card_search_multi_board` would time the one-board plan again and report a number that says nothing about the many-board plan.
 
 **How it measures.**
 
@@ -297,9 +304,10 @@ It isn't a silent default. The self-test fails a scenario whose budget is null w
     - **Index:** the preview's card reads use the partial index `card_board_open_assignee_idx`. Scheduled runs since 2026-12-17 have recorded it with the index (73 to 82 ms p95), none without it.
     - **The "before" figure:** the scenario and the index ship together, so the "before" figure for #3148 comes from a deliberate run with migration `0175_card_board_open_assignee_idx` reversed. On a throwaway branch, run `python manage.py migrate boards 0174` in the job after its `migrate` step (this also reverses any later `boards` migration), then compare with a run that keeps the index, on the same runner and fixture.
 - `my_cards` ([#3192](https://gitlab.com/visiban/visiban/-/issues/3192)) is pending against [#3267](https://gitlab.com/visiban/visiban/-/issues/3267). NUC runs since 2026-12-20 have recorded it; the local EXPLAIN is in [the `my_cards` EXPLAIN note](#the-my_cards-explain-3192).
+- `my_checks` ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503), the read of [#3497](https://gitlab.com/visiban/visiban/-/issues/3497)) is pending against #3503 until a NUC run records it. It is measured after every other scenario.
 - `dimension_matrix`, `dimension_matrix_next_page` and `dimension_matrix_500` ([#2745](https://gitlab.com/visiban/visiban/-/issues/2745), the matrix read of #2652) are pending against #2745.
     - The only NUC run with them so far (job 19169379243, 2026-12-21) ran them on a loaded host (load1 about 18, 90% of CPU busy), so no budget was taken from it. See [Dimension matrix](#dimension-matrix-2745).
-    - Apart from the scenarios named as pending above (`move_preview`, the p95 of `home_attention_counts` ([#3187](https://gitlab.com/visiban/visiban/-/issues/3187)), `my_cards` and the three `dimension_matrix` scenarios), every scenario is committed.
+    - Apart from the scenarios named as pending above (`move_preview`, the p95 of `home_attention_counts` ([#3187](https://gitlab.com/visiban/visiban/-/issues/3187)), `my_cards`, `my_checks` and the three `dimension_matrix` scenarios), every scenario is committed.
 - The whole file was re-derived on 2026-11-25 from NUC job 18346366386 (scheduled run, pipeline 3111903584, `main` at `f22f8d19a`, `gitlab-runner-nuc-3-visiban`).
     - All 42 scenarios were in the artifact and the job passed `--server-pid-file`, so every scenario has a committed p95 budget and, for the 27 then in `_MEMORY_GATED`, a committed `budget_peak_rss_mb`.
     - That cleared the `pending_budget` / `pending_memory_budget` keys that cited:
@@ -374,7 +382,7 @@ The job seeds a dedicated, larger board, never the real demo board:
 cd backend
 python manage.py seed_demo_data --force --scale 20 --extra-boards 199 --with-notifications \
     --aged-generations 4 --linked-boards --computed-values-board --share-link-board \
-    --move-preview-group --assign-extra-board-cards --dimension-matrix-boards
+    --move-preview-group --assign-extra-board-cards --dimension-matrix-boards --owned-checks-boards
 ```
 
 The large fixture is regenerated fresh in an ephemeral CI database on every run and is never committed anywhere.
@@ -398,6 +406,7 @@ The large fixture is regenerated fresh in an ephemeral CI database on every run 
     - The links are bulk-written but only between boards that satisfy `link_allowed` and under `CHILDREN_PER_PARENT_LIMIT`. Requires `--scale > 1`.
 - **`--linked-boards` also seeds the children-view fixture** ([#2538](https://gitlab.com/visiban/visiban/-/issues/2538)): "Visiban Load Test Children View Board" (parent tier, 500 parents over 5 lanes) and "Visiban Load Test Children View Child Board" (50,000 children, 100 per parent, spread across the five columns). That adds about 50,000 cards, so the existing gated scenarios' budgets may move for the same reason as the aged fixture, expected and not proven.
 - **`--assign-extra-board-cards`** ([#3192](https://gitlab.com/visiban/visiban/-/issues/3192)) assigns every open card on the `--extra-boards` boards to their owner (`demo3`) and gives every second one a due date, for the `my_cards` scenario. It reassigns no card that already has an assignee and adds no card. Requires `--extra-boards`.
+- **`--owned-checks-boards`** ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503)) seeds "Visiban Load Test Owned Checks Board 1" to "4" for the `my_checks` scenario (numbers under **Home's My checks fixture** above). The boards belong to `loadtest_checks` alone, so no other account sees them. It adds 2,000 cards, 12,000 check plans and 9,600 values to those tables, so other budgets may move: expected, not proven. Requires `--scale > 1`.
     - `card_search_multi_board` runs as `demo3` over the same 200 boards and now returns these cards with a populated `assignee` (the nested `BoardUserSerializer`) and a `due_date`, so its budget may move (expected, not proven): compare the next NUC run against its measured p95 of 90.2 ms (committed budget 130 ms).
     - `home_attention_counts` and the other scenarios do not read assignee or due date.
 - **`--move-preview-group`** ([#3148](https://gitlab.com/visiban/visiban/-/issues/3148)) seeds a group and its subgroup with 4 boards of 2,500 cards, every other card assigned to one of 20 members who lose access when the group moves, and every fifth card archived, for the `move_preview` scenario. That adds 10,000 cards, so other budgets may move: expected, not proven. Requires `--scale > 1`.

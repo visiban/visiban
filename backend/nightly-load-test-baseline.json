@@ -582,6 +582,15 @@
       "budget_p95_ms": null,
       "pending_budget": "#3267",
       "note": "Home's My cards list (#3138), as demo3: about 1,600 open cards assigned to them across 199 extra boards (--assign-extra-board-cards, #3192), half with a due date. The filter is served by card_board_open_assignee_idx; the order (due_date, _column_entered_at, id) cannot use an index, so the column-entry subquery runs for every assigned open card before LIMIT 50. Not memory-gated: it reads at most 50 rows. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
+    },
+    "my_checks": {
+      "method": "GET",
+      "path": "/api/v1/cards/dimension-plans/mine/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3503",
+      "note": "Home's My checks list (#3497), as loadtest_checks: 12,000 checks owned on 4 boards of 500 cards x 6 checks (--owned-checks-boards). 8,400 are on live cards outside a done column and are read and judged in Python; 4,840 of them are open. At most 50 rows are returned, so the cost is linear in the checks owned, not in the page. Not memory-gated. Not measured yet: the budget comes from a NUC nightly-load-test run."
     }
   }
 }

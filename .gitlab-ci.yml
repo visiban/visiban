@@ -7204,6 +7204,9 @@ nightly-load-test:
     # the committed budgets were derived on it. The exit run (#2588) adds burst users to the aged
     # board after the seed; see VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR.
     VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE: "/tmp/visiban_load_test_analytics_token"
+    # Fifth token, for loadtest_checks, the only member of the owned-checks boards, used
+    # ONLY by the my_checks scenario (#3503).
+    VISIBAN_LOAD_TEST_CHECKS_TOKEN_FILE: "/tmp/visiban_load_test_checks_token"
     # Archived generations on the aged board, 90 days apart: 4 is about a year of
     # history (about 12k cards, 125k movements) behind 2.4k active cards (#2430).
     LOAD_TEST_AGED_GENERATIONS: "4"
@@ -7267,7 +7270,7 @@ nightly-load-test:
     # A dedicated, larger board — never the normal demo board — so this job's
     # fixture size is independent of and cannot collide with seed-demo-data's
     # manual refresh of "Visiban Demo Board".
-    - python manage.py seed_demo_data --force --scale ${LOAD_TEST_SCALE} --extra-boards ${LOAD_TEST_EXTRA_BOARDS} --with-notifications --aged-generations ${LOAD_TEST_AGED_GENERATIONS} --linked-boards --computed-values-board --share-link-board --move-preview-group --assign-extra-board-cards --dimension-matrix-boards
+    - python manage.py seed_demo_data --force --scale ${LOAD_TEST_SCALE} --extra-boards ${LOAD_TEST_EXTRA_BOARDS} --with-notifications --aged-generations ${LOAD_TEST_AGED_GENERATIONS} --linked-boards --computed-values-board --share-link-board --move-preview-group --assign-extra-board-cards --dimension-matrix-boards --owned-checks-boards
     # --set-random-password: same defense in depth as backend-schema-fuzz
     # (#1607, #1609); the load profile does not change passwords today, but the
     # token must not be revocable by one. Throwaway CI database only.
@@ -7275,6 +7278,7 @@ nightly-load-test:
     - python manage.py provision_fuzz_token --username demo1 --token-file "${VISIBAN_LOAD_TEST_OWNER_TOKEN_FILE}" --set-random-password
     - python manage.py provision_fuzz_token --username demo3 --token-file "${VISIBAN_LOAD_TEST_MULTI_BOARD_TOKEN_FILE}" --set-random-password
     - python manage.py provision_fuzz_token --username loadtest_analytics --token-file "${VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE}" --set-random-password
+    - python manage.py provision_fuzz_token --username loadtest_checks --token-file "${VISIBAN_LOAD_TEST_CHECKS_TOKEN_FILE}" --set-random-password
     # Exit run only (#2588): the burst users. The server's per-user analytics limit (2 in flight,
     # analytics_admission.PER_USER_MAX_IN_FLIGHT) is checked before ANALYTICS_MAX_CONCURRENT, so a
     # burst from one user would be refused by that limit whatever the cap is. One plain member of
@@ -7440,6 +7444,7 @@ nightly-load-test:
         --token-file "${VISIBAN_LOAD_TEST_TOKEN_FILE}" \
         --owner-token-file "${VISIBAN_LOAD_TEST_OWNER_TOKEN_FILE}" \
         --multi-board-token-file "${VISIBAN_LOAD_TEST_MULTI_BOARD_TOKEN_FILE}" \
+        --checks-token-file "${VISIBAN_LOAD_TEST_CHECKS_TOKEN_FILE}" \
         --analytics-token-file "${VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE}" \
         --server-pid-file "${VISIBAN_LOAD_TEST_SERVER_PID_FILE}" \
         --min-multi-boards "$((LOAD_TEST_EXTRA_BOARDS + 1))" \

@@ -44,6 +44,7 @@ cursor page, as a one-board user (#1805).
   - share_link_board        GET  /api/share/{token}/  with no credentials  (#3054, 500 cards, each in an open column with movement history)
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
   - my_cards                GET  /api/v1/cards/mine/  (#3192, as demo3: about 1,600 open assigned cards over 199 boards)
+  - my_checks               GET  /api/v1/cards/dimension-plans/mine/  (#3503, as loadtest_checks: 12,000 owned checks over 4 boards)
   - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3; budget: #3187)
   - dimension_matrix        GET  .../{dimension matrix board}/dimension-matrix/?group=column&sort=<first field>:age  (#2745, 2,000 cards x 12 dimensions, page 1)
   - dimension_matrix_next_page  the same read with page 1's next_cursor ("Show 50 more", served from the page-1 snapshot)
@@ -66,6 +67,7 @@ Usage (CI — nightly-load-test job in .gitlab-ci.yml):
         --token-file /tmp/visiban_load_test_token \\
         --owner-token-file /tmp/visiban_load_test_owner_token \\
         --multi-board-token-file /tmp/visiban_load_test_multi_board_token \\
+        --checks-token-file /tmp/visiban_load_test_checks_token \\
         --budget-file backend/nightly-load-test-baseline.json \\
         --output nightly-load-test-results.json
 
@@ -76,6 +78,7 @@ docs/development/nightly-load-test.md):
         --token-file /tmp/visiban_load_test_token \\
         --owner-token-file /tmp/visiban_load_test_owner_token \\
         --multi-board-token-file /tmp/visiban_load_test_multi_board_token \\
+        --checks-token-file /tmp/visiban_load_test_checks_token \\
         --output nightly-load-test-results.json
     # Then recompute the WHOLE baseline from that artifact with the documented
     # formula budget_p95_ms = ceil(p95_ms * 1.4 / 5) * 5 (see the "Budget
@@ -553,6 +556,11 @@ _MY_CARDS_SCENARIOS = ("my_cards",)
 # The extra boards hold 8 open cards each (seed_demo_data LOAD_TEST_EXTRA_BOARD_CARDS); 1,000 leaves
 # room for a smaller --extra-boards while still refusing an unassigned fixture.
 MY_CARDS_MIN_COUNT = 1000
+# #3503: Home's "My checks" list, as loadtest_checks (seeded by --owned-checks-boards, its own
+# boards). Measured LAST, so no earlier scenario's server heap changes.
+_MY_CHECKS_SCENARIOS = ("my_checks",)
+# The fixture leaves about 4,900 open checks of 12,000 owned; an unseeded or mostly-resolved one is refused.
+MY_CHECKS_MIN_COUNT = 3000
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
 # the movements pages are plain paged queries.
@@ -1243,7 +1251,20 @@ def _self_test():
         except RuntimeError:
             if _ok:
                 failures.append(f"_check_my_cards_body refused {_body!r} (#3192)")
-    for name in list(eps) + list(_HOME_COUNTS_SCENARIOS) + list(_MY_CARDS_SCENARIOS):
+    # #3503: the My checks scenario, and its refusal of a fixture that would measure nothing.
+    if _my_checks_endpoints("https://x") != {"my_checks": "https://x/api/v1/cards/dimension-plans/mine/"} \
+            or set(_my_checks_endpoints("https://x")) != set(_MY_CHECKS_SCENARIOS):
+        failures.append("_my_checks_endpoints must name GET /api/v1/cards/dimension-plans/mine/ (#3503)")
+    for _body, _ok in (({"count": 4900}, True), ({"count": 3}, False), ({}, False), ([], False)):
+        try:
+            _check_my_checks_body(_body, MY_CHECKS_MIN_COUNT)
+            if not _ok:
+                failures.append(f"_check_my_checks_body accepted {_body!r} (#3503)")
+        except RuntimeError:
+            if _ok:
+                failures.append(f"_check_my_checks_body refused {_body!r} (#3503)")
+    for name in (list(eps) + list(_HOME_COUNTS_SCENARIOS) + list(_MY_CARDS_SCENARIOS)
+                 + list(_MY_CHECKS_SCENARIOS)):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -2952,6 +2973,25 @@ def _check_my_cards_body(body, minimum):
         )
 
 
+def _my_checks_endpoints(base_url):
+    """The Home "My checks" scenario (#3503)."""
+    return {"my_checks": f"{base_url}/api/v1/cards/dimension-plans/mine/"}
+
+
+def _check_my_checks_body(body, minimum):
+    """Raise unless a ``cards/dimension-plans/mine/`` page counts at least *minimum* checks (#3503).
+
+    The read's cost is linear in the checks the caller owns, so an account that owns few, or only
+    resolved ones, would give a p95 that says nothing about it.
+    """
+    count = body.get("count") if isinstance(body, dict) else None
+    if not isinstance(count, int) or count < minimum:
+        raise RuntimeError(
+            f"cards/dimension-plans/mine/ counts {count!r} open checks for loadtest_checks, fewer than "
+            f"{minimum}. Seed with --owned-checks-boards (#3503)."
+        )
+
+
 def _count_accessible_boards(session, base_url):
     """Number of boards visible to *session*'s user."""
     r = session.get(f"{base_url}/api/v1/boards/", timeout=30)
@@ -4100,6 +4140,15 @@ def _run_measurements(args, cleanups):
             multi_session.headers["Authorization"] = f"Token {fh.read().strip()}"
         sessions["card_search_multi_board"] = multi_session
 
+    # #3503: required, so a run cannot pass by silently not measuring my_checks.
+    if not args.checks_token_file:
+        raise RuntimeError(
+            "--checks-token-file is required: my_checks is measured as loadtest_checks (#3503)."
+        )
+    with open(resolve_within(cli_roots(), args.checks_token_file), encoding="utf-8") as fh:
+        checks_session = requests.Session()
+        checks_session.headers["Authorization"] = f"Token {fh.read().strip()}"
+
     analytics_session = None
     if args.analytics_token_file:
         with open(resolve_within(cli_roots(), args.analytics_token_file), encoding="utf-8") as fh:
@@ -4408,6 +4457,16 @@ def _run_measurements(args, cleanups):
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
 
+    # #3503: Home's My checks, as its own account. After everything else (the #2884 rule).
+    checks_urls = _my_checks_endpoints(base_url)
+    checks_probe = checks_session.get(checks_urls["my_checks"], timeout=60)
+    checks_probe.raise_for_status()
+    _check_my_checks_body(checks_probe.json(), MY_CHECKS_MIN_COUNT)
+    fixture["my_checks_count"] = checks_probe.json()["count"]
+    for name, url in checks_urls.items():
+        measure(name, lambda url=url: _time_requests(checks_session, url, args.iterations, args.warmup),
+                args.iterations, args.warmup)
+
     def write_output(remeasure_record):
         output = {
             "measured_at": datetime.now(timezone.utc).isoformat(),
@@ -4474,6 +4533,11 @@ def main():
     parser.add_argument(
         "--min-multi-boards", type=int, default=50,
         help="Fail if the multi-board user can access fewer boards than this (default: 50).",
+    )
+    parser.add_argument(
+        "--checks-token-file", default=None,
+        help="PAT for loadtest_checks (seed_demo_data --owned-checks-boards), used only for the "
+             "my_checks scenario (#3503). Required.",
     )
     parser.add_argument(
         "--analytics-token-file", default=None,
