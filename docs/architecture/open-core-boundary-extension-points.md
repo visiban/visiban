@@ -98,7 +98,7 @@ The hooks, settings and seams an enterprise install registers against, and their
     - `W004`: allauth login by code enabled (unsupported).
 - **Enterprise WebSocket routing extension point:**
     - Mirrors the HTTP URL extension point above. Skipped when the `enterprise` package or `enterprise.routing` is absent; any other import failure is re-raised at startup (see below).
-    - Consumers registered here must refuse a handshake with `accounts.ws_auth.refuse_handshake(consumer, code)` (accept, then close at once with a 4000-4999 code), as the OSS consumers do: a close before accept reaches the client as HTTP 403 under Daphne, so its code is lost.
+    - Consumers registered here must refuse a handshake with `accounts.ws_auth.refuse_handshake(consumer, code)` (accept, then close at once with a 4000-4999 code), as the OSS consumers do. A close before accept reaches the client as HTTP 403 under Daphne, so its code is lost.
     - **Stable:** `refuse_handshake`'s signature and behavior are part of this extension point. See [Authorization entry points](../development/authorization-entry-points.md).
 - **`BOARD_EVENT_HOOKS` list:**
     - Signature `(board_id: int, event_type: str, event_id: int) -> None`.
@@ -131,7 +131,7 @@ The hooks, settings and seams an enterprise install registers against, and their
     - *Since 1.3* every context that carries `comment_body` also carries `comment_body_format` (`"plain"` or `"markdown"`). A `"markdown"` body may hold `![alt](attachment:<id>)` image references, which are card attachment ids and never file URLs. Pinned by `boards/tests/test_comment_body_format.py` (`SignalContextTests`).
 - **`GROUP_MOVE_GUARDS` list:**
     - Signature `(group, new_parent, actor) -> None | str`.
-    - Called by `groups.moves.reparent_group`, the only writer of `Group.parent` (pinned by `groups/tests/test_group_parent_writer_scan_3036.py`), after the moved group and the destination's ancestor chain are locked and the move rules are re-checked, before the write; on every real move, a move to top level (`new_parent=None`) included.
+    - Called by `groups.moves.reparent_group`, the only writer of `Group.parent` (pinned by `groups/tests/test_group_parent_writer_scan_3036.py`), after the moved group and the destination's ancestor chain are locked and the move rules are re-checked, before the write. It is called on every real move, a move to top level (`new_parent=None`) included.
     - `group` is the locked, reloaded row (`group.parent` is the current parent); `actor` is a `User` or `groups.moves.SYSTEM`, never `None`.
     - **Fail closed:** only `None` allows. A non-empty string of at most 200 characters refuses with that reason (REST: `403 {"detail": <reason>, "code": "group_move_refused"}`, shown to the actor as plain text, so it must not name anything the actor cannot see).
     - Any other value or any exception refuses with a fixed generic reason, and an exception is logged with the guard's qualified name, the group id and the exception class only.
@@ -175,13 +175,13 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
 - `DEFAULT_FILTER_BACKENDS` must keep `visiban.filters.CodedDjangoFilterBackend` (#1832). It answers a malformed query parameter with `{detail, code: "invalid_query_param"}`. Falling back to the stock `DjangoFilterBackend` changes that 400 body, which is part of the API contract.
 - `DEFAULT_THROTTLE_RATES` must keep every scope OSS defines (`user_search`, `card_query`, `board_import`, `invite_email_*`, `password_change`, and the rest). A view that names a scope missing from this dict fails with `ImproperlyConfigured` on its first throttled request. Add enterprise scopes by updating the dict, not by replacing it.
 - `DEFAULT_THROTTLE_CLASSES` must stay in place. Dropping it removes the global anon/user limits from every view that does not name its own throttle classes (scoped throttles are attached per view).
-- `NUM_PROXIES` keys every per-IP throttle and `visiban.utils.get_client_ip`. Dropping it falls back to DRF's default (`None`): DRF then keys throttles on the whole client-controlled `X-Forwarded-For` string, so a client can pick a fresh bucket per request and bypass per-IP throttles, and `get_client_ip` falls back to `REMOTE_ADDR`, so every client shares the proxy's address for the admin allowlist, allauth rate limits and the MCP pre-auth throttle.
+- `NUM_PROXIES` keys every per-IP throttle and `visiban.utils.get_client_ip`. Dropping it falls back to DRF's default (`None`): DRF then keys throttles on the whole client-controlled `X-Forwarded-For` string, so a client can pick a fresh bucket per request and bypass per-IP throttles. `get_client_ip` also falls back to `REMOTE_ADDR`, so every client shares the proxy's address for the admin allowlist, allauth rate limits and the MCP pre-auth throttle.
 - `DEFAULT_AUTHENTICATION_CLASSES` must keep `accounts.authentication.PATAuthentication` first, because it makes DRF answer authentication failures with 401 instead of 403.
     - `DEFAULT_PERMISSION_CLASSES` must keep `rest_framework.permissions.IsAuthenticated`, `MustNotHavePendingPasswordChange`, `MustNotHavePendingUsernameChange` and `accounts.permissions.TokenHasScope`.
     - `IsAuthenticated` matters most: both forced-change gates return `True` for anonymous requests, so it is the only thing blocking anonymous access on views that use the default permissions (for example `PendingEmailView`, `ConnectedAccountsView` and `ConnectedAccountDetailView`).
     - Dropping any of them silently removes the forced-change gate or personal access token scopes ([Security Invariants](../development/security-invariants.md)).
     - An extension authenticator that returns `(user, None)` is no longer treated as a session: setting a first password, changing the email address or username, and disconnecting a sign-in provider answer `403` for it, and so does minting a WebSocket ticket.
-    - An extension authenticator must not subclass `SessionAuthentication` unless it really authenticates from the cookie session.
+    - An extension authenticator must not subclass `SessionAuthentication` unless it authenticates from the cookie session.
 - `DEFAULT_PARSER_CLASSES` must keep `visiban.parsers.StrictJSONParser` (a lone UTF-16 surrogate in a JSON body is a `400`, not a PostgreSQL encoding `500`), `visiban.parsers.LimitedFormParser` and `visiban.parsers.LimitedMultiPartParser`, in that order.
     - The two form parsers answer a form body over Django's upload limits with the documented JSON `400`: `DATA_UPLOAD_MAX_NUMBER_FILES` and `DATA_UPLOAD_MAX_NUMBER_FIELDS` for a multipart or urlencoded body, and `DATA_UPLOAD_MAX_MEMORY_SIZE` for a multipart body only (the same limits hit outside a parser are covered by `EXCEPTION_HANDLER`, below).
     - Dropping the key falls back to DRF's stock parsers, which let Django answer those bodies with an undocumented HTML `400`, and lets a lone UTF-16 surrogate in a JSON body reach PostgreSQL as an unhandled `500`.
@@ -194,7 +194,7 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
     - There is no system check for it (unlike `accounts.E005`), so this bullet is the only guard.
 
 - `MIDDLEWARE` must keep `visiban.middleware.SessionOutageMiddleware` immediately after `django.contrib.sessions.middleware.SessionMiddleware`, which keeps its own dotted path.
-    - With `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache` (or a subclass), it makes a cache outage answer the documented `503` with `code: "session_unavailable"` on requests that authenticate with or read the session, and keep the session cookie; for every other engine it does nothing.
+    - With `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache` (or a subclass), it makes a cache outage answer the documented `503` with `code: "session_unavailable"` on requests that authenticate with or read the session, and keep the session cookie. For every other engine it does nothing.
     - Dropping it brings back the pre-1.3 behavior: a cache outage reads as no session, REST answers `401`, the web app signs the user out and the session cookie is deleted.
     - There is no system check for it, so this bullet is the only guard.
 

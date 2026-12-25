@@ -234,7 +234,7 @@ Events that directly target the user (`card_assigned`, `mentioned`, `board_invit
 
 One-time notices (first-meet tips, the upgrade note) are dismissed as `UserNoticeDismissal` rows rather than one column each on `User` or a JSON list, so the identity payload does not grow per message and two tabs dismissing at once cannot lose an update.
 
-`dismissed_notices` on `/auth/me/` also lists both upgrade-note keys for anyone created at or after `SiteSetting.quiet_defaults_upgraded_at`, and for everyone when that marker is null (a fresh install, or an upgrade time that was not recorded): only people who used the earlier release are shown the note.
+`dismissed_notices` on `/auth/me/` also lists both upgrade-note keys for anyone created at or after `SiteSetting.quiet_defaults_upgraded_at`, and for everyone when that marker is null (a fresh install, or an upgrade time that was not recorded). Only people who used the earlier release are shown the note.
 
 ### PersonalAccessToken
 
