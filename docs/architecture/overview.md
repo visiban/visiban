@@ -71,7 +71,7 @@ A Django/DRF backend and a React SPA talk over REST and WebSocket, backed by Pos
 2. `AuthMiddlewareStack` authenticates the connection via the session cookie; unauthenticated connections close with code 4001.
 
     - The consumers refuse a handshake by accepting and closing at once (`accounts.ws_auth.refuse_handshake`), because Daphne answers a close before accept with HTTP 403 whatever the code.
-    - The handshake-outage `1011` refusals stay before accept and reach a browser as a failed upgrade (1006). See [How a refused handshake reaches the client](../api/websockets.md#how-a-refused-handshake-reaches-the-client).
+    - The handshake-outage `1011` refusals stay before accept and reach a browser as a failed upgrade (1006). See [How a refused handshake reaches the client](../api/websocket-connecting.md#how-a-refused-handshake-reaches-the-client).
     - A caller with no session cookie (a PAT/DRF-token client, a different origin, or a native/CLI client) first requests a short-lived, single-use **ticket** over REST and passes it as `?ticket=` on the upgrade (`accounts.ws_auth.TicketAuthMiddleware`).
     - The ticket only authenticates the connection; it grants no extra authorization
 3. On connect, the consumer checks board membership, closing with code 4003 for a non-member (or an account with a pending password or username change), however the connection was authenticated; only an admitted connection joins the `board_{id}` channel group
@@ -82,7 +82,7 @@ A Django/DRF backend and a React SPA talk over REST and WebSocket, backed by Pos
 
 ## Concurrent edits
 
-Card moves use optimistic concurrency control. Each card's `version` increments when it is moved or its fields change, and a move that sends an outdated `version` gets `409 Conflict` (`version_conflict`). [Delivery guarantees](../api/websockets.md#delivery-guarantees) lists what does and doesn't increment it.
+Card moves use optimistic concurrency control. Each card's `version` increments when it is moved or its fields change, and a move that sends an outdated `version` gets `409 Conflict` (`version_conflict`). [Delivery guarantees](../api/websocket-delivery.md#delivery-guarantees) lists what does and doesn't increment it.
 
 The web app also uses `version` to order copies of one card, which arrive both as HTTP responses and as `card.*` frames, in no guaranteed order:
 

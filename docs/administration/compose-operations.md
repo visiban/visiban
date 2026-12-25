@@ -68,7 +68,7 @@ db-1 | DETAIL: The data directory was initialized by PostgreSQL version 16, whic
 
 The backend applies migrations as it starts, and your accounts come back with the dump. If you have nothing to keep, run `docker compose down -v && docker compose up --build`: the backend also creates the site admin account on an empty database.
 
-**The frontend container exits right after upgrading from a pre-1.2 checkout.** The cause is a stale, root-owned `node_modules` volume. See [Upgrading to 1.2.x](upgrade/1.2.md).
+**The frontend container exits right after upgrading from a pre-1.2 checkout.** The cause is a stale, root-owned `node_modules` volume. See [Upgrade to 1.2: Helm, Compose and operator steps](upgrade/1.2-deployment.md).
 
 **API calls fail, or the browser console shows a CORS error** (for example `Access to fetch at 'http://...' from origin '...' has been blocked`). The backend is rejecting requests from the address the browser is using. This happens whenever you aren't on `http://localhost:5173`, for example from a LAN IP, a VM hostname, or a different port.
 

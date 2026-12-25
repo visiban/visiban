@@ -167,7 +167,7 @@ The response includes a one-time `token` field containing the raw `vbn_` value. 
 
 Mint a short-lived, single-use ticket for a WebSocket handshake. Added in 1.2.
 
-A browser WebSocket upgrade cannot carry an `Authorization` header, and the session cookie is `SameSite=Lax`, so it is not sent cross-origin. Token-authenticated clients (native, CLI, or a front end on another origin) exchange the credential they hold for a one-shot ticket here, then pass it as the `ticket` query parameter on the upgrade. See [WebSocket API → Ticket authentication](websockets.md#ticket-authentication-since-12).
+A browser WebSocket upgrade cannot carry an `Authorization` header, and the session cookie is `SameSite=Lax`, so it is not sent cross-origin. Token-authenticated clients (native, CLI, or a front end on another origin) exchange the credential they hold for a one-shot ticket here, then pass it as the `ticket` query parameter on the upgrade. See [WebSocket API → Ticket authentication](websocket-connecting.md#ticket-authentication-since-12).
 
 **Permission:** Requires authentication. Accepts any supported credential — PAT, session token, or session cookie.
 
@@ -195,10 +195,10 @@ The ticket authenticates only: board and group membership is still enforced on e
 
 The ticket is bound to the credential that minted it (since 1.2).
 
-- If that credential is revoked before the ticket is spent (the session logs out, the PAT is deleted or expires, or the session token is deleted), the handshake closes with `4001`. Since 1.3 your client receives the code, right after the connection opens; see [How a refused handshake reaches the client](websockets.md#how-a-refused-handshake-reaches-the-client).
+- If that credential is revoked before the ticket is spent (the session logs out, the PAT is deleted or expires, or the session token is deleted), the handshake closes with `4001`. Since 1.3 your client receives the code, right after the connection opens; see [How a refused handshake reaches the client](websocket-connecting.md#how-a-refused-handshake-reaches-the-client).
 - Once the socket is open, the server closes it with `4003` within the access re-check window after logout, password change, or credential revocation.
 
-See [WebSocket API → Credential revocation](websockets.md#credential-revocation-since-12).
+See [WebSocket API → Credential revocation](websocket-delivery.md#credential-revocation-since-12).
 
 **Errors**
 
