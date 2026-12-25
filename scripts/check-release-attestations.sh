@@ -359,7 +359,7 @@ run_checks() {
   if [ "$FAILURES" -gt 0 ]; then
     echo >&2
     echo "check-release-attestations: ${FAILURES} failure(s). A missing .sig/.att tag usually means a registry" >&2
-    echo "cleanup sweep or manual delete (#1541); see docs/development/ci-gates.md for the runbook." >&2
+    echo "cleanup sweep or manual delete (#1541); see docs/development/ci-gates-selftests.md for the runbook." >&2
     return 1
   fi
   echo "check-release-attestations: ${CHECKED_ATTESTATIONS} attestation(s) verified"

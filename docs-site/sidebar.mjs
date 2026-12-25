@@ -21,6 +21,8 @@ export const unpublished = [
   'development/api-compat-gate',
   'development/board-redesign',
   'development/ci-gates',
+  'development/ci-gates-schedules',
+  'development/ci-gates-selftests',
   'development/cost-ledger',
   'development/cost-ledger-internals',
   'development/cost-ledger-reporting',

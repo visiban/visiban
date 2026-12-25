@@ -122,7 +122,7 @@ node 20 for the `clients/typescript` floor (#2374) are exempt from major bumps.
 
 4. **Schedule: nothing to create.** The job runs only on the existing Nightly schedule (the one
    that sets `CVE_SCAN=true`; see
-   [Scheduled pipelines](../development/ci-gates.md#scheduled-pipelines)), never on the load-test
+   [Scheduled pipelines](../development/ci-gates-schedules.md#scheduled-pipelines)), never on the load-test
    or mutation schedules, so adding the `RENOVATE_TOKEN` variable in step 3 is all it needs.
 
     Do not add a schedule for it: every schedule runs the whole pipeline. Running nightly is harmless:
