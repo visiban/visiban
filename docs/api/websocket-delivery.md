@@ -114,7 +114,7 @@ Related behavior and limits:
 - Since 1.3 it re-reads the group, its subgroups, its members and its boards, and the subgroup boards while shown; before that only the boards list.
 - A socket that opens sooner than 1 second after the load does not re-read, so a frame committed inside that shorter gap is missed until the next reconnect.
 
-Only the most recently started boards read is applied, so a slower earlier read cannot overwrite it; a read that fails does not count and does not restore an older, superseded answer either, so the initial load's list is kept, with the frames recorded since the first re-read started applied on top (since 1.3, #2150).
+Only the most recently started boards read is applied, so a slower earlier read cannot overwrite it. A read that fails does not count and does not restore an older, superseded answer either, so the initial load's list is kept, with the frames recorded since the first re-read started applied on top (since 1.3, #2150).
 
 *(1.3+)* A group-channel frame applied while a boards re-read is in flight is applied again on top of its answer, in the order it arrived, so the re-read cannot undo it: a board deleted meanwhile stays gone even when the answer still lists it, a board created meanwhile stays even when the answer lacks it, and an update or star change is kept.
 
@@ -122,7 +122,7 @@ This is the rule the first-connect item below gives API clients: apply the frame
 
 How to resync:
 
-- **API clients** can replay board events from the durable [change feed](events.md). Call `GET /api/v1/boards/{id}/events/?after=<feed cursor>` with the last row `id` your last feed read returned (equal to `next_cursor` when a page has one; after an empty page, keep the `after` you sent), never a frame's `event_id`, and skip ids you have already applied: frames can arrive out of `event_id` order, so the last frame's `event_id` can be past an event that was still committing ([#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
+- **API clients** can replay board events from the durable [change feed](events.md). Call `GET /api/v1/boards/{id}/events/?after=<feed cursor>` with the last row `id` your last feed read returned (equal to `next_cursor` when a page has one; after an empty page, keep the `after` you sent), never a frame's `event_id`. Skip ids you have already applied: frames can arrive out of `event_id` order, so the last frame's `event_id` can be past an event that was still committing ([#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
 - **On first connect**, the same gap exists between your initial `GET /api/v1/boards/{id}/full/` and the socket's handshake. The server adds a connection to the board's broadcast group only during the handshake, so a change committed after the snapshot was read and before the handshake completes is in neither the snapshot nor the stream.
 
     - **With a cursor (since 1.3):** close the gap with the snapshot's `event_cursor`. Once the socket is open, read `GET /api/v1/boards/{id}/events/?after=<event_cursor>` and apply the rows and any frames that arrived meanwhile in `event_id` order, each once (see [the change feed](events.md#how-the-two-surfaces-fit-together) for `null` and `0`).

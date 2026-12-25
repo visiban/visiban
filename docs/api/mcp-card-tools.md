@@ -133,11 +133,11 @@ Lists a board's columns, ordered by position. All board roles may call it.
 
 **Arguments:** `board_id` (integer, required).
 
-**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards; `sub_columns` (since 1.3, #1102) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index); [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting; `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
+**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3, #1102) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
 
 **Watch out:** `wip_limit` is checked by both `move_card` and `create_card` (since 1.2, #1428); only a board import can leave `card_count` above it (see [Field Enforcement](../architecture/field-enforcement.md)). *(1.3+, #3245)* `wip_limit` `null` or `0` means no limit; a `0` is never enforced, and a column write of `0` or less is stored as `null`.
 
-`policy` (since 1.3, #1101) is the column's written entry criteria and definition of done, `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`, or `null`; it is [advisory](../features/column-policies.md), so `move_card` never refuses a move because of it — read it before moving a card if you want to follow the team's policy.
+`policy` (since 1.3, #1101) is the column's written entry criteria and definition of done, `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`, or `null`. It is [advisory](../features/column-policies.md), so `move_card` never refuses a move because of it. Read it before moving a card if you want to follow the team's policy.
 
 `entry_enforcement` (`warn`, `block` or `hard`) and `entry_requirements` (since 1.3, #1923) are the column's [entry requirements](../features/entry-requirements.md), in the same shape as REST's column. Unlike `policy` they are enforced: `move_card` and `create_card` into a column whose requirements the card does not meet return `entry_requirements_unmet` in `block` and `hard` mode, so read them first.
 
@@ -149,7 +149,7 @@ Lists a board's swimlanes, ordered by position. All board roles may call it.
 
 **Returns:** an array of `{id, uid, name, position, color, card_count, is_collapsed, wip_limit, weight_limit, health_status, effective_health_status, health_status_origin, computed_health_status, health_computed_at}`, plus `contact_email` for `admin`/`site_admin` callers only.
 
-- A `collaborator`/`viewer` response simply omits `contact_email`, matching the same admin-only visibility the web UI already applies to swimlane contact info.
+- A `collaborator`/`viewer` response omits `contact_email`, matching the same admin-only visibility the web UI already applies to swimlane contact info.
 - `uid` is there since 1.3.
 - `wip_limit` and `weight_limit` are the swimlane's own limits or `null`, since 1.3.
 - `health_status` is the lane's manual health status, `on_track`/`at_risk`/`off_track` or `null` for no status, read-only, since 1.3.
@@ -219,7 +219,7 @@ Creates a card, appended to the end of its column/swimlane cell (or inserted at 
 
 **Returns:** the created card, same shape as one row of `list_cards`. Writes a `CardMovement` record with no "from" column (matching how the REST API records card creation) and broadcasts `card.created` on the board's WebSocket channel.
 
-**How it works:** The broadcast frame (and its [change-feed](events.md) row) carries the full card exactly as a REST create sends it, not the tool's return shape above; when `position` is given and differs from the position the card was appended at, the follow-up reorder also sends a `card.moved` frame (`{card}`, with no `movement`, plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards it shifted). *Fixed in 1.2 (#1926): the frame carried the tool's return shape, which web clients could not apply.*
+**How it works:** The broadcast frame (and its [change-feed](events.md) row) carries the full card exactly as a REST create sends it, not the tool's return shape above. When `position` is given and differs from the position the card was appended at, the follow-up reorder also sends a `card.moved` frame (`{card}`, with no `movement`, plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards it shifted). *Fixed in 1.2 (#1926): the frame carried the tool's return shape, which web clients could not apply.*
 
 With `position`, the create and the reorder are one transaction: if the call returns an error, no card was created and no frame was sent, so it is safe to retry. *Fixed in 1.2 (#1992): a reorder that failed left the card created behind the error, and a retry created a duplicate.*
 
@@ -266,7 +266,7 @@ Updates one or more fields on a card. Requires `admin` or `member` board role an
 
 **Returns:** the updated card, same shape as `create_card`.
 
-Records a `CardActivity` audit entry per field that actually changed, and broadcasts `card.updated` with the full card, as a REST update does, not the tool's return shape. *Fixed in 1.2.*
+Records a `CardActivity` audit entry per field that changed, and broadcasts `card.updated` with the full card, as a REST update does, not the tool's return shape. *Fixed in 1.2.*
 
 ## `block_card`
 

@@ -217,7 +217,7 @@ rule as checklist-item reorder.)*
 
 *(1.3+, #2553)* A reorder also releases each [planned child](../features/child-cards.md#planned-child) whose Needed column now sits at or before its parent's current column, as if the parent had reached it, and sends `card.parent_changed` (card ids only) to each affected child board.
 
-*(1.3+, #2500)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column; a reorder that keeps the first column sends no listed ids. *(1.3+, #2654)* Any reorder of a child board's columns sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it (none when the frame above already went there), so Children view shows the new order. See [WebSockets](websockets.md).
+*(1.3+, #2500)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column. A reorder that keeps the first column sends no listed ids. *(1.3+, #2654)* Any reorder of a child board's columns sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it (none when the frame above already went there). This way Children view shows the new order. See [WebSockets](websockets.md).
 
 ---
 
@@ -397,7 +397,7 @@ One atomic write, recorded in the board's setting changes.
 - **`action`, scope:** `card_counts` and `remove` act only on the weight limits enforced now.
 - **`action`, `card_counts`:** the weight limits are kept but inactive (`enforce_weight_limits` off, `weight_limits_suspended` on, swimlanes with their own `limit_enforcement` included), the Weight [card section](board-settings.md#card-sections-since-13) is turned off, and each enforced column or swimlane limit with no `wip_limit` gets its `proposed_wip_limit`.
 - **`action`, `remove`:** the enforced weight limits are cleared (cannot be restored; card weights are kept), any earlier switch to card counts is ended (`weight_limits_suspended` off), and the Weight section is turned off.
-- **`action`, `restore`:** only after `card_counts`. The suspension ends, `enforce_weight_limits` goes back to the value it had before the switch (it stays off if it was off, and then only swimlanes with their own `limit_enforcement` enforce their weight limit again), the Weight section goes back on, and the card-count limits are kept (a restore never overwrites them, including any edited since the switch).
+- **`action`, `restore`:** only after `card_counts`. The suspension ends, `enforce_weight_limits` goes back to the value it had before the switch (it stays off if it was off, and then only swimlanes with their own `limit_enforcement` enforce their weight limit again). The Weight section goes back on, and the card-count limits are kept (a restore never overwrites them, including any edited since the switch).
 - **`action`, WIP:** `card_counts` never changes WIP enforcement: see `card_count_enforced` and `card_count_hard`.
 
 **Response** `200`

@@ -249,7 +249,7 @@ Remove the LensConnection for a board.
 
 **Permissions:** Board admin, board owner, or site admin. Board members without admin role receive `403 Forbidden`.
 
-**Response — 204 No Content** — empty body. The call is idempotent: it also returns `204` when no connection was configured, but in that case no `lens_connection.removed` event is broadcast. The event is sent only when a connection was actually deleted.
+**Response — 204 No Content** — empty body. The call is idempotent: it also returns `204` when no connection was configured, but in that case no `lens_connection.removed` event is broadcast. The event is sent only when a connection was deleted.
 
 **Errors**
 
@@ -562,7 +562,7 @@ limit, which every board pointing at the same repository shares:
 
 | Limit | Scope | Window | Behavior when exceeded |
 |---|---|---|---|
-| One forced refresh (`?refresh=1`) | user + repository | 30 s | The request is served the cached copy. No error; `fetched_at` simply does not advance. |
+| One forced refresh (`?refresh=1`) | user + repository | 30 s | The request is served the cached copy. No error; `fetched_at` does not advance. |
 | 12 upstream fetches from any path | user + repository | 5 min | A cached copy is served if one exists, otherwise `429 Too Many Requests` with `code: "fetch_budget_exhausted"`. |
 | 48 upstream fetches from any path | user, all repositories | 5 min | Same behavior |
 | *(1.3+)* `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` GitLab fetches (off by default) | the whole instance, GitLab in token mode only | 5 min | Same behavior |

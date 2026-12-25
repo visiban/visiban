@@ -121,7 +121,7 @@ List the board's invites, newest first, as a bare array (not paginated). Require
 **Yes, but:**
 
 - **`status`, inactive sender:** a pending invite whose sender's account was deleted, or who is no longer an admin of the board, is reported as `revoked` (the join endpoints refuse it the same way) although nobody revoked it explicitly. It frees its slot in the cap for its kind: the 50 pending emailed invites, or the 5 active shareable links.
-- **`status`, reversal:** this is **not written** to the invite: if the sender regains board admin, the invite reads as `pending` and can be redeemed again (until it expires). To make it permanent, revoke it with `DELETE` below, which accepts it because it was never actually revoked.
+- **`status`, reversal:** this is **not written** to the invite: if the sender regains board admin, the invite reads as `pending` and can be redeemed again (until it expires). To make it permanent, revoke it with `DELETE` below, which accepts it because it was never revoked.
 - **`can_register`:**
     - It is computed when you read it, so it changes if the mode or the sender's site-admin status changes.
     - Always `false` when `status` is not `pending`, and always `false` for a shareable link unless the site is `open`.
