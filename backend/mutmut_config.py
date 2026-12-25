@@ -71,6 +71,8 @@ _RBAC_TESTS = (
     "test_permissions_mutation_gaps_2772.py",
     # #3276: group_derived_board_roles (the bulk lookup the member import uses).
     "test_mutation_gaps_3276.py",
+    # #3276: who reads an admin-only swimlane field's thresholds (#2217).
+    "test_swimlane_field_thresholds_2217.py",
 )
 # The movement-record suites: the six files the CardMovement re-measure used (2026-10-08).
 _MOVEMENT_TESTS = (
@@ -135,6 +137,10 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     "test_waiting_until_1842.py",
     "test_blocked_peer_fanout_2234.py",
     "test_mutation_gaps_3276.py",
+    # #3276: the partial plan write (#3479), and the gap file for what it and the
+    # "Waiting until" suite above leave.
+    "test_dimension_plan_patch_3479.py",
+    "test_mutation_gaps_3276_r2.py",
 )
 # The union of the head (#1502) and remainder (#1484) re-measures, plus the
 # custom-field CSV suite for the code #1449 added after them (#1546).
@@ -255,11 +261,14 @@ _IMPORT_EXPORT_TESTS = (
 # #3277 moved 5 shards to import_export (29 -> 34) from the targets that finished far inside
 # the 125-minute run budget in pipeline 3224438932: permissions 3 -> 1 (jobs of 12-17 min),
 # card_movement 2 -> 1 (9 min each), cards 16 -> 14 (jobs of 42-74 min, about 84 min at 14).
+# The 2026-12-25 run then had 13 import_export shards out of run budget, so #3276 moved 3 more
+# from cards (14 -> 11; 54-98 min for 70-71 mutants, about 125 min for the slowest at 90) to
+# import_export (34 -> 37) and raised RUN_BUDGET_S from 140 to 155 min.
 MAX_SHARDS = 50
 
 TARGETS: tuple[Target, ...] = (
     Target("permissions", "boards/permissions.py", _RBAC_TESTS, shards=1),
-    Target("cards", "boards/services/cards.py", _CARD_SERVICE_TESTS, shards=14),
+    Target("cards", "boards/services/cards.py", _CARD_SERVICE_TESTS, shards=11),
     Target(
         "card_movement",
         "boards/models.py",
@@ -271,7 +280,7 @@ TARGETS: tuple[Target, ...] = (
         "import_export",
         "boards/views/import_export.py",
         _IMPORT_EXPORT_TESTS,
-        shards=34,
+        shards=37,
     ),
 )
 
@@ -424,9 +433,11 @@ def pre_mutation(context):
 # is run again), so checked mutants are not redone.
 # Anything still untested after the last attempt is counted by the export, which exits
 # 2 (fail closed); this never marks a mutant killed.
+# The job's `timeout:` is this plus 25 min. 3 h is the limit on GitLab's shared runners, so
+# neither goes higher; a shard that no longer fits needs fewer mutants or a cheaper list.
 RUN_BUDGET_S = (
-    140 * 60
-)  # all attempts together; the job has 165 min for setup, results, export (#3277)
+    155 * 60
+)  # all attempts together; the job has 180 min for setup, results, export (#3276)
 MAX_RETRIES = 2
 WEDGE_GRACE_S = 180  # worker gone this long (it normally respawns within a second)
 POLL_S = 10

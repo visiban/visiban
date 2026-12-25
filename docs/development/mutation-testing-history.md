@@ -389,3 +389,58 @@ The weekly run of 2026-12-20 (pipeline 3224438932) scored a merged adjusted 86.4
     - (3) re-balance by cost, since the dealing is round-robin and the cost is not even.
 
     More than 50 shards is not available. Do not drop whole test files that kill mutants.
+
+## 2026-12-25 run: above the floor, not fully measured
+
+A manual play of the weekly job on `main` at `e013dd97b` (pipeline 3247094165, report job 19310636804).
+
+| Target | Adjusted score | Survived | Unmeasured |
+|---|---|---:|---:|
+| `permissions` | 89.9% (213/237) | 24 | 0 |
+| `cards` | 98.7% (977/990) | 13 | 0 |
+| `card_movement` | 100% (78/78) | 0 | 0 |
+| `import_export` | 95.8% (4017/4192) | 175 | 227 of 4419 |
+| **Merged** | **96.1% (5285/5497)** | **212** | **227** |
+
+**Worst case:** count every unmeasured mutant as a survivor: 5285 / (5497 + 227) = 5285 / 5724 = 92.3%, above the 90% floor. The report still exited 2 (not measured), because `import_export` shards ran out of the 140 minute `RUN_BUDGET_S`.
+
+### The shards that hit the run budget
+
+13 of the 34 `import_export` shards logged `SUPERVISOR: wall-clock budget spent`. The mutant counts are each shard's own (`killed` plus `survived` against its share of 4419), not its `untested` figure, which includes other shards' mutants. The share not measured adds up to the 227.
+
+| Job (`backend-mutation`) | `import_export` shard | Runner | Job minutes | Mutants measured |
+|---|---:|---|---:|---:|
+| 17/50 | 1 | `gitlab-runner-dell-02` | 141 | 129 of 130 |
+| 24/50 | 8 | `gitlab-runner-dell-01` | 141 | 124 of 130 |
+| 25/50 | 9 | `gitlab-runner-dell-01` | 141 | 127 of 130 |
+| 28/50 | 12 | `gitlab-runner-dell-01` | 141 | 122 of 130 |
+| 31/50 | 15 | `gitlab-runner-dell-02` | 141 | 123 of 130 |
+| 32/50 | 16 | `gitlab-runner-dell-01` | 141 | 59 of 130 |
+| 33/50 | 17 | `gitlab-runner-dell-02` | 141 | 81 of 130 |
+| 34/50 | 18 | `gitlab-runner-dell-01` | 141 | 112 of 130 |
+| 35/50 | 19 | `gitlab-runner-dell-01` | 141 | 113 of 130 |
+| 38/50 | 22 | `gitlab-runner-dell-03` | 141 | 128 of 130 |
+| 40/50 | 24 | `Runner-03-NUC` | 140 | 129 of 130 |
+| 46/50 | 30 | `gitlab-runner-dell-02` | 141 | 120 of 130 |
+| 50/50 | 34 | `gitlab-runner-dell-01` | 141 | 95 of 129 |
+
+- **Runners:** 11 of the 13 ran on `gitlab-runner-dell-01` or `-02`, while several merge request pipelines shared the runners. The seven `import_export` shards on `gitlab-runner-nuc-2` all finished, in 74 to 111 minutes. One run cannot separate the runner from the load on it.
+- **The change (#3276):** `cards` 14 to 11 shards, `import_export` 34 to 37, `RUN_BUDGET_S` 140 to 155 minutes, job `timeout:` 165 to 180 minutes (see [Shard arithmetic](mutation-testing-ci-job.md#shard-arithmetic)).
+- **What it buys:** (155 / 140) x (37 / 34) = about 1.2x the time per mutant. That is enough for the shards that missed by up to about 18 mutants. It is **not** enough by itself for the three that measured 59, 81 and 95. The re-split also deals different mutants to each shard.
+- **Not proven:** this run does not show that the next one fits. The next run at a quiet hour is the proof.
+
+### `permissions` and `cards` survivors (#3276)
+
+All 24 `permissions` and 13 `cards` survivors are killed. None was excluded by pragma.
+
+| Survivors | Count | Killed by |
+|---|---:|---|
+| `permissions`: admin-only swimlane threshold redaction (#2217) | 24 | `test_swimlane_field_thresholds_2217.py`, which existed but was not listed |
+| `cards`: partial dimension plan write (#3479) | 9 | `test_dimension_plan_patch_3479.py`, which existed but was not listed |
+| `cards`: `set_block_until` reason default, denial text and hook name; an empty plan `PATCH` with no plan | 4 | new `test_mutation_gaps_3276_r2.py` |
+
+The deny path of `without_admin_only_lane_thresholds` with an input missing (no role, no flag, a malformed id) is already asserted by `test_swimlane_field_thresholds_2217.py`.
+
+Measured locally on SQLite: each survivor was applied alone with mutmut 2.5.1 to a throwaway copy of the repository, and the files above were run with `-x`, after passing unmutated. The whole target was not re-run.
+
+<!-- import_export result: 3277 -->

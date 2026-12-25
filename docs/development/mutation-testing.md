@@ -281,4 +281,5 @@ For the assertion patterns that kill these mutants, with examples, see [Writing 
 <a id="2026-11-29-split-field-set-and-entry-requirement-import-2768"></a>
 <a id="2026-12-20-run-below-the-floor-permissions-and-cards-3276"></a>
 <a id="2026-12-20-run-below-the-floor-importexport-3277"></a>
+<a id="2026-12-25-run-above-the-floor-not-fully-measured"></a>
 [History](mutation-testing-history.md): dated runs, splits and gap tests.
