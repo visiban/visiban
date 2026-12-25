@@ -125,7 +125,7 @@ guide.
 | `host`, `port`, `username`, `use_tls`, `use_ssl`, `from_email`, `timeout` | — | The stored configuration. Used only when `config_source` is `database`. |
 | `password_set` | boolean | Whether a password is stored. The password itself is **never** returned. |
 | `password_decryptable` | boolean | `false` means the instance encryption key changed (typically a `DJANGO_SECRET_KEY` rotation) and the stored password is unrecoverable. It must be re-entered before mail can be sent. |
-| `effective_*` | — | What is actually in effect right now, after resolving `config_source` and any explicit `EMAIL_BACKEND`. Read-only. |
+| `effective_*` | — | What is in effect right now, after resolving `config_source` and any explicit `EMAIL_BACKEND`. Read-only. |
 | `effective_source` | string | `env`, `database`, or `env_backend_override` — the last meaning the operator pinned `EMAIL_BACKEND`, so both the stored configuration and the `EMAIL_*` variables are bypassed. |
 
 ### `PATCH /api/v1/admin/email-settings/`

@@ -49,18 +49,18 @@ No setting changes these. Each value was read from the code on `main` when this 
 
 **Yes, but:**
 
-- **Native and Trello board import:** the file size cap is configurable; see [Limits](limits.md#import-limits). Details: [Export and import](../features/export-import.md#import), [Trello import](../features/trello-import.md#limits).
+- **Native and Trello board import:** the file size cap is configurable; see [Limits](limits-import.md#import-limits). Details: [Export and import](../features/export-import.md#import), [Trello import](../features/trello-import.md#limits).
 
 **Yes, but:**
 
 - **Scope:** the table covers caps a user or operator can hit. It is not every internal bound in the code.
-- **Imports:** import caps are listed in [Export and import](../features/export-import.md#import), the [import API reference](../api/board-import.md#post-apiv1boardsimport) and [Trello import](../features/trello-import.md#limits). The file size cap is under [Limits](limits.md#import-limits). Numbers are not repeated here, so they cannot drift.
+- **Imports:** import caps are listed in [Export and import](../features/export-import.md#import), the [import API reference](../api/board-import.md#post-apiv1boardsimport) and [Trello import](../features/trello-import.md#limits). The file size cap is under [Limits](limits-import.md#import-limits). Numbers are not repeated here, so they cannot drift.
 - **Rate limits** are per client and fixed by default; see [Rate limiting](../architecture/deployment.md#rate-limiting).
 - **Board size has no hard cap.** Nothing in the code stops a board at some card count; what happens as it grows is under [What has been tested](#what-has-been-tested).
 
 ## Configurable limits
 
-Upload and attachment sizes, per-card quotas, analytics bounds, comment and checklist counts, card links and webhooks have environment variables and defaults. They are all on [Limits](limits.md). The issue board lens also has its own page cap, `GIT_LENS_MAX_PAGES` (see [Configuration](configuration.md)).
+Upload and attachment sizes, per-card quotas, analytics bounds, comment and checklist counts, card links and webhooks have environment variables and defaults. They are all linked from [Limits](limits.md). The issue board lens also has its own page cap, `GIT_LENS_MAX_PAGES` (see [Configuration](configuration-features.md#lens-page-cap)).
 
 ## What has been tested
 
@@ -90,6 +90,6 @@ Each row links to the page that holds the measurement and says how it was taken.
 - Simultaneous WebSocket connections at the counts in the scaling guide.
 - Any size at or above the "approaching limit" column of the scaling guide.
 
-**Import timing:** see [Import limits](limits.md#import-limits) and #3164 for any figure recorded there. This page makes no import-time claim.
+**Import timing:** see [Import limits](limits-import.md#import-limits) and #3164 for any figure recorded there. This page makes no import-time claim.
 
 **Yes, but:** the laptop and shared-machine figures are for comparing versions, not for capacity planning. For planning, use the [Sizing](sizing.md) tiers and measure your own instance.

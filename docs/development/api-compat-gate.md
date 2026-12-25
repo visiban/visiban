@@ -87,7 +87,7 @@ Env var names freeze the same way, and the gate can't tell a good name from a ba
   - **Why the names matter:** This gate (`scripts/check-api-compat.py`) and the chart's reader check (`scripts/helm-structure-check.sh` section 3) match calls to `_env_alias_name(...)` and `_warn_deprecated_env_alias(...)` by those names, with the variable names as string literals. A call under any other name, or with a name passed through a variable, is invisible to both.
   - `_env_alias_name("NEW", "OLD")` picks which name to read: the new name wins when it's non-empty.
   - `_warn_deprecated_env_alias("OLD", "NEW")` logs the startup warning. Pass `removed=True` for an old name that's no longer read at all, so the warning says it has no effect.
-  - List the alias in the deprecated-names table in `docs/administration/configuration.md`.
+  - List the alias in the deprecated-names table in `docs/administration/configuration-env-vars.md`.
 
 Applied in #1873, before the first baseline roll that contains them. None of the old names is in the v1.1.0 baseline, but all of them shipped in 1.2 pre-releases (from `v1.2.0-alpha.1` on), so all of them are still read:
 
@@ -229,7 +229,7 @@ Then, as a manual step on the release checklist:
 
 Every allow-list entry is a diff against the old baseline. After regenerating, run `python3 scripts/check-api-compat.py` and delete every entry it reports as stale: a finding the new baseline already contains no longer fires.
 
-Re-run until it prints OK with no stale entries. An entry for a break that is still live (a field removed after the tag, for example) keeps firing and stays. Then update the baseline paths in this file and in `docs/development/ci-gates.md`.
+Re-run until it prints OK with no stale entries. An entry for a break that is still live (a field removed after the tag, for example) keeps firing and stays. Then update the baseline paths in this file and in `docs/development/ci-gates-selftests.md`.
 
 ## Not covered
 

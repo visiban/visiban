@@ -222,7 +222,7 @@ function sameTrackStates(a: CardTrackState[] | undefined, b: CardTrackState[] | 
   const x = a ?? [];
   const y = b ?? [];
   if (x.length !== y.length) return false;
-  return x.every((t, i) => t.id === y[i].id && t.name === y[i].name && t.state === y[i].state && t.fromLane === y[i].fromLane && !t.notSet === !y[i].notSet);
+  return x.every((t, i) => t.id === y[i].id && t.name === y[i].name && t.state === y[i].state && t.fromLane === y[i].fromLane && Boolean(t.notSet) === Boolean(y[i].notSet));
 }
 
 function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): boolean {

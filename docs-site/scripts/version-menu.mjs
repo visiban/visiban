@@ -38,6 +38,7 @@ export function currentEntry(pathname, target, versions) {
 const splitFrom = (parent, pages) => Object.fromEntries(pages.map((p) => [`${p}/`, [`${parent}/`]]))
 
 export const elsewhere = {
+  ...splitFrom('development/security-invariants', ['accounts', 'revocation', 'roles', 'reads', 'writes'].map((s) => `development/security-invariants-${s}`)),
   ...splitFrom('api/authentication', ['api/auth-tokens', 'api/auth-login', 'api/auth-registration', 'api/auth-profile', 'api/auth-connected-accounts']),
   ...splitFrom('api/boards', [
     'api/board-crud', 'api/board-settings', 'api/board-health-events', 'api/board-templates', 'api/board-analytics',
@@ -50,6 +51,11 @@ export const elsewhere = {
   ...splitFrom('api/admin', ['api/admin-settings', 'api/admin-action-log', 'api/admin-users', 'api/admin-invites']),
   ...splitFrom('api/mcp', ['api/mcp-card-tools', 'api/mcp-flow-tools', 'api/mcp-errors', 'api/mcp-resources']),
   ...splitFrom('features/board', ['features/board-presets', 'features/filter-reference', 'features/filter-sharing', 'features/grid-overlays', 'features/lane-filters', 'features/swimlane-limits', 'features/swimlane-order', 'features/swimlane-sorting']),
+  ...splitFrom('features/board', ['features/board-toolbar', 'features/board-columns', 'features/board-column-limits', 'features/board-states', 'features/board-activity', 'features/board-card-sections']),
+  ...splitFrom('features/analytics', ['features/analytics-views', 'features/analytics-bottlenecks', 'features/analytics-flow-charts', 'features/analytics-heatmap', 'features/analytics-needs-attention']),
+  ...splitFrom('features/keyboard-shortcuts', ['features/keyboard-shortcuts-browser-conflicts']),
+  // No release has features/cards/ (v1.2 kept cards on the board page), so these go to the board page too.
+  ...splitFrom('features/board', ['features/cards-display', 'features/cards-detail', 'features/cards-detail-fields', 'features/cards-comments', 'features/cards-moving', 'features/cards-actions']),
   ...splitFrom('features/issue-board-lens', ['features/issue-board-lens-views', 'features/issue-board-lens-operators', 'features/issue-board-lens-monitoring']),
   ...splitFrom('architecture/decisions', ['adr', 
     'adr/0001-guiding-principle', 'adr/0002-django-drf', 'adr/0003-channels-asgi', 'adr/0004-mcp-in-process',
@@ -82,6 +88,17 @@ export const elsewhere = {
   'administration/limits/': ['administration/configuration/'],
   'administration/application-limits/': ['administration/configuration/'],
   'administration/demo-mode/': ['administration/configuration/'],
+  'administration/configuration-env-vars/': ['administration/configuration/'],
+  'administration/configuration-network/': ['administration/configuration/'],
+  'administration/configuration-features/': ['administration/configuration/'],
+  'administration/limits-import/': ['administration/configuration/'],
+  'administration/limits-attachments/': ['administration/configuration/'],
+  'administration/limits-analytics/': ['administration/configuration/'],
+  'administration/limits-webhooks/': ['administration/configuration/'],
+  'architecture/open-core-boundary-extension-points/': ['architecture/open-core-boundary/'],
+  'architecture/service-layer-lock-order/': ['architecture/service-layer/'],
+  'architecture/data-model-stages-audit/': ['architecture/data-model/'],
+  'architecture/data-model-custom-fields/': ['architecture/data-model/'],
   'administration/sizing/': ['getting-started/installation/'],
   'administration/compose-operations/': ['getting-started/installation/'],
   'administration/issue-board-lens-usage/': ['features/issue-board-lens/'],

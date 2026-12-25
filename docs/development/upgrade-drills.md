@@ -64,7 +64,7 @@ The `main` trigger is narrowed: a push to `main` runs the drills only when it ch
 
 - None of them run on a docs-only MR. The two upgrade drills and `backend-test-pg-matrix-nightly` run on every schedule except the Sonar one (the schedule that sets `SONAR_SCHEDULED=true`, titled "Nightly (CVE/OSV, Sonar, deep fuzz, kaizen)"): the "Nightly load test (#1082)" and "Weekly mutation testing (#1384)" schedules run them, as advisory jobs.
 - They skip the Sonar schedule with an explicit first rule on `SONAR_SCHEDULED`, because `changes:` always evaluates true on a schedule. `backend-test-pg-matrix` skips every schedule with `schedule` then `when: never`.
-- The older compose and helm drills (`helm-install`, `helm-netpol`, `compose-prod-drill`) skip it the same way (#2471). The other `changes:`-gated jobs skip it too, except the ones `sonar:scan` takes coverage from; see [Scheduled pipelines](ci-gates.md#scheduled-pipelines).
+- The older compose and helm drills (`helm-install`, `helm-netpol`, `compose-prod-drill`) skip it the same way (#2471). The other `changes:`-gated jobs skip it too, except the ones `sonar:scan` takes coverage from; see [Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines).
 
 ## Run one locally
 

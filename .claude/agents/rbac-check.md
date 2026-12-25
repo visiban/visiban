@@ -40,7 +40,7 @@ Every non-public endpoint must require authentication. Check:
 For any endpoint that accesses board-scoped resources:
 - Does it call `get_board_role(request.user, board)` or equivalent?
 - Does it return the **same** response (404) for a board that does not exist and for one the caller cannot access, whether the target arrives in the URL or in the request body? Do not leak existence to non-members.
-- Board-scoped routes answer 404 to a caller with no access to the board (`get_board_for_user`) and 403 only for a too-low role on a visible board; see Rule 7 in `docs/development/security-invariants.md`.
+- Board-scoped routes answer 404 to a caller with no access to the board (`get_board_for_user`) and 403 only for a too-low role on a visible board; see Rule 7 in `docs/development/security-invariants-roles.md`.
 
 ### 3. Verify role enforcement per action
 
@@ -111,7 +111,7 @@ For every endpoint with no authentication, confirm that failure responses carry 
 
 ### Security invariants registry
 
-Read `docs/development/security-invariants.md`. If the diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
+Read `docs/development/security-invariants.md`. That page is the index: it lists every rule by name, and each rule's text and table are on a rule page, `docs/development/security-invariants-*.md`. Open the rule page for every rule that may apply, and grep `docs/development/security-invariants*.md` before you conclude that no rule covers something. If the diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
 
 For design-level trust-boundary questions that precede code, see the `threat-model` skill (`.claude/skills/threat-model/SKILL.md`), which runs upstream of `architect`.
 

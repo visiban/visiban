@@ -15,7 +15,7 @@ Each movement record of a deleted card keeps:
 - the card's UID, and the card's title **as it was at the time of that move** (`card_uid`, `card_title`);
 - the movement's notes, the columns and swimlanes involved, who moved it and when.
 
-Since 1.3, each [block](../features/blocked-cards.md) of a deleted card is kept the same way (#1149): the card's UID and title when it was blocked, the block's **reason** and **resolution** (free text), the column, who blocked and unblocked it and when. Board members see the reasons in [Analytics](../features/analytics.md#why-cards-get-blocked).
+Since 1.3, each [block](../features/blocked-cards.md) of a deleted card is kept the same way (#1149): the card's UID and title when it was blocked, the block's **reason** and **resolution** (free text), the column, who blocked and unblocked it and when. Board members see the reasons in [Analytics](../features/analytics-needs-attention.md#why-cards-get-blocked).
 
 Since 1.3, a deleted card's **activity trail** is kept too.
 
@@ -104,7 +104,7 @@ On Kubernetes, run the same command with `kubectl exec` in a backend pod.
 - **`--include-live-cards`:** it needs `--card` or `--board`.
 - **`--yes`:** without it the command only reports what would be deleted and redacted.
 
-Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [sub-columns](../api/card-stages.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
+Every selector matches block records the same way it matches movements, and one run erases both. The output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [sub-columns](../api/card-stages.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
 
 Dates are `YYYY-MM-DD` (midnight UTC at the start of that day) or an ISO 8601 datetime (UTC when it has no offset). `--since 2026-03-01 --before 2026-04-01` covers exactly March.
 

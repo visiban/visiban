@@ -25,6 +25,13 @@
 #   attachments  print `ATTACHMENTS count=N sha256=<digest>`: every attachment
 #                row's file READ BACK through Django's storage, so a restored
 #                row whose file did not come back fails, not just a count
+#   seed-links   link cards across two boards, one planned child (needed-at
+#                column set), one released child, and a default child board
+#                (backup drill, #3514); the demo seed has none of them
+#   links        print `LINKS links=N planned=N default_child_boards=N sha256=<digest>`:
+#                parent, child, needed-at column and release time of every
+#                link, and each board's default child board. HEAD only: older
+#                releases lack these tables, so the upgrade drills never call it
 import json
 import os
 import sys
@@ -116,6 +123,80 @@ def main():
                 digest.update(row.file.name.encode() + b"\0" + hashlib.sha256(handle.read()).digest())
             count += 1
         print(f"ATTACHMENTS count={count} sha256={digest.hexdigest()}")
+    elif mode == "seed-links":
+        _django()
+        from django.apps import apps
+        from django.utils import timezone
+
+        board_model = apps.get_model("boards", "Board")
+        card_model = apps.get_model("boards", "Card")
+        link_model = apps.get_model("boards", "CardParentLink")
+        # Start from a card, not from the first board: the drill's user journey
+        # has already created a board with no cards, and it sorts first.
+        parent = card_model.objects.order_by("pk").first()
+        parent_board = parent.board if parent else None
+        needed_column = parent_board.columns.order_by("pk").first() if parent_board else None
+        if parent is None or needed_column is None:
+            print("the seed lacks a card or a column to link; seed first", file=sys.stderr)
+            sys.exit(1)
+        # The demo seed has one board and links cross boards, so the children
+        # live on a board of their own, made here.
+        child_board = board_model.objects.create(
+            name="Backup drill child board", description="", owner=parent_board.owner
+        )
+        child_column = apps.get_model("boards", "Column").objects.create(
+            board=child_board, name="To do"
+        )
+        swimlane = apps.get_model("boards", "Swimlane").objects.create(
+            board=child_board, name="Default"
+        )
+        children = [
+            card_model.objects.create(
+                board=child_board, column=child_column, swimlane=swimlane,
+                title=f"Backup drill child {n}", description="",
+            )
+            for n in (1, 2)
+        ]
+        parents = [parent]
+        link_model.objects.create(
+            parent=parents[0], child=children[0], needed_at_column=needed_column
+        )
+        link_model.objects.create(
+            parent=parents[0],
+            child=children[1],
+            needed_at_column=needed_column,
+            planned_released_at=timezone.now(),
+        )
+        board_model.objects.filter(pk=parent_board.pk).update(default_child_board=child_board)
+        print("LINKS seeded")
+    elif mode == "links":
+        _django()
+        import hashlib
+
+        from django.apps import apps
+
+        digest = hashlib.sha256()
+        rows = list(
+            apps.get_model("boards", "CardParentLink")
+            .objects.order_by("parent_id", "child_id")
+            .values_list("parent_id", "child_id", "needed_at_column_id", "planned_released_at")
+        )
+        planned = 0
+        for parent_id, child_id, column_id, released_at in rows:
+            planned += column_id is not None
+            digest.update(f"link|{parent_id}|{child_id}|{column_id}|{released_at.isoformat() if released_at else ''}\n".encode())
+        defaults = list(
+            apps.get_model("boards", "Board")
+            .objects.filter(default_child_board__isnull=False)
+            .order_by("pk")
+            .values_list("pk", "default_child_board_id")
+        )
+        for board_id, target_id in defaults:
+            digest.update(f"default|{board_id}|{target_id}\n".encode())
+        print(
+            f"LINKS links={len(rows)} planned={planned} "
+            f"default_child_boards={len(defaults)} sha256={digest.hexdigest()}"
+        )
     elif mode == "health":
         status, body = _request("GET", "/api/health/readiness/")
         ok = status == 200 and json.loads(body or "{}").get("status") == "ok"

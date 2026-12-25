@@ -702,7 +702,7 @@ size and disk, so time the backfill on a production-sized snapshot before you re
 - **No wasted writes:** a 12,000-row run with `BATCH_SIZE` 5000 updated exactly as many rows as
   it filled, confirming no `NULL`-to-`NULL` rewrites.
 
-Operators: see the [1.3 upgrade note](../administration/upgrade/1.3.md).
+Operators: see the [1.3 upgrade note](../administration/upgrade/1.3-migrations.md).
 
 ---
 

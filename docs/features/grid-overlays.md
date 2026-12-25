@@ -48,7 +48,7 @@ Because the overlay reads the cards that are currently *visible*, narrowing the 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The **Dwell time** overlay shows where work has stopped moving. Each cell shows the median of how long its visible cards have been in their current column, for example `4.0d`; the median keeps one forgotten card from repainting a whole cell. The steps are a share of each column's [stale threshold](board.md#column-stale-threshold), so a long stay in a slow column does not look like the same stay in a fast one:
+The **Dwell time** overlay shows where work has stopped moving. Each cell shows the median of how long its visible cards have been in their current column, for example `4.0d`; the median keeps one forgotten card from repainting a whole cell. The steps are a share of each column's [stale threshold](board-column-limits.md#column-stale-threshold), so a long stay in a slow column does not look like the same stay in a fast one:
 
 | Median in the cell, against the column's threshold | Tint and bottom bar |
 |---|---|

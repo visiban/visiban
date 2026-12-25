@@ -25,6 +25,8 @@ vi.mock('../api/boards', () => ({
   removeBoardMember: vi.fn(),
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
+  // #3512: the Export section's links notice.
+  getBoardExportFilesEstimate: vi.fn().mockResolvedValue({ file_count: 0, file_bytes: 0, max_bytes: 1, links_left_out: 0, can_export_group: null }),
   patchBoard: vi.fn(),
   patchColumn: vi.fn(),
   // #2913 — the staleness section's "Last change" line.
@@ -62,7 +64,7 @@ vi.mock('../api/auth', () => ({
   }),
 }))
 
-import { setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory } from '../api/boards'
+import { setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, getBoardExportFilesEstimate } from '../api/boards'
 import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
@@ -1556,6 +1558,25 @@ describe('BoardSettingsModal — Export section', () => {
     await user.click(screen.getByRole('tab', { name: 'Export' }))
     expect(screen.getByRole('radio', { name: /JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /CSV/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
+  })
+
+  it('says that the board\'s parent/child links are not in the file, and nothing when the check fails (#3512)', async () => {
+    const user = userEvent.setup()
+    const estimate = vi.mocked(getBoardExportFilesEstimate)
+    estimate.mockResolvedValueOnce({ file_count: 0, file_bytes: 0, max_bytes: 1, links_left_out: 2, can_export_group: true })
+    const view = render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+    expect(estimate).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('tab', { name: 'Export' }))
+    expect(estimate).toHaveBeenCalledWith(fakeBoard.id)
+    const note = /^This board has parent\/child links to cards on other boards\. They won't be in the file\. To keep them, use Export group/
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    view.unmount()
+    estimate.mockRejectedValueOnce(new Error('403'))
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+    await user.click(screen.getByRole('tab', { name: 'Export' }))
+    await waitFor(() => expect(estimate).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
   })
 

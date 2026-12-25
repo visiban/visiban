@@ -291,7 +291,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 
 - Ingress controller → frontend (port 8080, the frontend container's own listen port, #1224; the frontend Service itself still fronts port 80 by default)
 - Frontend (and the `helm test` probe) → backend (port 8000)
-- Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration.md#analytics-process))
+- Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
 - Backend → PostgreSQL (port 5432)
 - Backend → Valkey (port 6379)
 
@@ -343,7 +343,7 @@ To use an `emptyDir` instead (data lost on pod restart):
 
 ## Scaling
 
-Each backend pod runs two server processes by default (the `backend` container and the `analytics` container, see [Analytics process](configuration.md#analytics-process)); replicas multiply both.
+Each backend pod runs two server processes by default (the `backend` container and the `analytics` container, see [Analytics process](configuration-network.md#analytics-process)); replicas multiply both.
 
 The chart defaults to one replica of each workload. Before you raise `backendReplicaCount`, work through [Scaling](../architecture/scaling.md#application-server-daphne-asgi): media storage, rollouts, and disruption budgets all need attention.
 
@@ -545,7 +545,7 @@ The reboot step comes from reading the [containerd source](https://github.com/co
 
 ## Upgrading PostgreSQL major versions
 
-**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3.md) if a release still runs it.
+**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3-deployment.md) if a release still runs it.
 
 Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`.
 

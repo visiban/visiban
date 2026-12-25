@@ -103,7 +103,7 @@ Recipients opt in with the **Due date approaching** preference. Cards that are a
 
 **Scheduling:** the scan runs from the `notify_due_soon` management command rather than on a request, so it has to be scheduled. It runs daily at 07:00 UTC once you turn on the shipped scheduler (the Compose `scheduler` profile or the Helm `scheduledJobs.enabled` value), and **nothing is sent until you do**.
 
-The due-soon window, and the rule that a card is notified once per due date, follow the [instance time zone](../administration/configuration.md#instance-time-zone) (`INSTANCE_TIMEZONE`, UTC by default). See [Scheduled Jobs](../administration/scheduled-jobs.md).
+The due-soon window, and the rule that a card is notified once per due date, follow the [instance time zone](../administration/configuration-features.md#instance-time-zone) (`INSTANCE_TIMEZONE`, UTC by default). See [Scheduled Jobs](../administration/scheduled-jobs.md).
 
 ```bash
 python manage.py notify_due_soon
@@ -173,7 +173,7 @@ The notice carries a count only (`action_type` `needs_reassignment`, no card), a
 
 Cards that have been in their current column longer than that column's stale threshold are **stale** (*changed in 1.3*).
 
-The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
+The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards. Only those who have the **Card has gone stale** preference on are notified (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
 
 The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+)*.
 
@@ -197,7 +197,7 @@ Stale cards are tinted on the board, and the tint deepens from orange to red to 
 - **Meter:** where the status line is not stale, for example in the Compact card layout or on an overdue card, a one-to-three-bar meter at the start of the title marks the step.
 - **Never-moved cards** are measured from their creation date, as in the threshold rule above.
 - **Done columns:** cards there are never tinted or badged, and the `notify_stale_cards` digest skips them too, so you are never notified about finished work.
-- **API:** the card API's `is_stale` field uses the same rule: the card's time in its current column against that column's threshold, and it is `false` for a card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* unless an active blocking relation blocks it.
+- **API:** the card API's `is_stale` field uses the same rule: the card's time in its current column against that column's threshold. It is `false` for a card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* unless an active blocking relation blocks it.
 
 See [Card aging tint](card-history.md#card-aging-tint).
 
@@ -299,7 +299,7 @@ There is no retry and no queue: a notification email is only useful promptly, an
 
 ### Extending delivery
 
-Notification creation fires a `post_notification_created` signal, which is a stable extension point: additional delivery backends attach to it without modifying any file in this repository. See [Open core boundary](../architecture/open-core-boundary.md#oss-extension-points-implementation-status).
+Notification creation fires a `post_notification_created` signal, which is a stable extension point: additional delivery backends attach to it without modifying any file in this repository. See [Open core boundary](../architecture/open-core-boundary-extension-points.md#oss-extension-points-implementation-status).
 
 ---
 

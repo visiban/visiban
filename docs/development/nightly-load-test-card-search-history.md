@@ -93,7 +93,7 @@ Freezing shrinks the survivor count to about 10,000, which could have made full 
     - `GC_FREEZE_AFTER_STARTUP` defaults to off under pytest or `manage.py test` (the same `_TESTING` detection settings already use) and on everywhere else; the environment variable overrides either way. A missing setting means off.
     - `boards/tests/test_gc_freeze_3008.py` loads each entrypoint in a subprocess and asserts it froze, that the switch turns it off, that importing settings alone doesn't freeze, and that the test process never froze.
 - **The cost.** Objects alive at startup are never freed by the collector afterwards. They were never going to be: they are modules, classes, URL patterns and settings. Peak RSS was not measured here; the nightly's peak-RSS budgets will show any change on the NUC.
-- **Turning it off.** `GC_FREEZE_AFTER_STARTUP=false` ([Configuration](../administration/configuration.md#environment-variables)).
+- **Turning it off.** `GC_FREEZE_AFTER_STARTUP=false` ([Configuration](../administration/configuration-env-vars.md#environment-variables)).
 
 ### Budgets
 

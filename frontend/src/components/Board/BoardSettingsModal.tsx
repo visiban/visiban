@@ -72,6 +72,7 @@ import { DEMO_SETTINGS_REASON } from "../../constants/demoCopy";
 import { LOCKED_MEMBERSHIP_NOTE } from "../../constants/membership";
 import { resolveCommitmentColumn } from "../../utils/commitment";
 import { formatExportFormatLabel, formatExportRowCount } from "../../utils/exportHistory";
+import { FetchedBoardExportLinksNote } from "./BoardExportLinksNote";
 import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
 import type { WebhookTakeOverReturn } from "../../api/webhooks";
 
@@ -2553,6 +2554,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     </label>
                   ))}
                 </fieldset>
+                <FetchedBoardExportLinksNote boardId={board.id} className="mt-3" />
                 <button
                   onClick={() => { if (exportFormat === "json") { exportBoardJson(board.id); } else { exportBoardCsv(board.id); } guardedClose(); }}
                   className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"

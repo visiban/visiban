@@ -20,10 +20,10 @@ Set them in the **Edit Swimlane** modal (board admins), under **Limits**:
     - When the limit is not enforced (**Follow board settings** on a board that enforces nothing), it only shows on the row.
 - **Columns that count.** Only cards in the checked columns count toward the row's limits. By default every column not marked as done counts, so a finished card stops counting the moment it reaches a done column. Deleting a column removes it from every row's selection; a row left with none goes back to the default.
 - **When the row is full.** **Follow board settings** (the default) applies the board's **Enforce WIP limits** (including **Hard mode (no admin override)**) and **Enforce weight limits** rules, exactly as for columns.
-    - **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves).
+    - **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](board-column-limits.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves).
     - **Block for everyone** is the hard mode: nobody, board admins included, can add a card past the row's WIP limit.
     - A weight limit can always be overridden by a board admin, as on columns, and by the assignee on the same terms.
-    - After the board's weight limits are [switched to card counts](board.md#turning-weight-off-on-a-board-with-weight-limits), a row's weight limit does not apply under any of these rules until they are restored.
+    - After the board's weight limits are [switched to card counts](board-card-sections.md#turning-weight-off-on-a-board-with-weight-limits), a row's weight limit does not apply under any of these rules until they are restored.
 
 **What the row shows.** Once a row has a limit, its band shows one state line in the right-hand stats, worst state first:
 
@@ -51,7 +51,7 @@ Set it in the **Edit Swimlane** modal (board admins), under **Default team**. Ea
     - For Add child: "From the Acme Corp default team on Pipeline, the lane the parent is in. Delivery's own lanes are not consulted."
     - **Unassign NAME** removes them for that card only, and **+ Add** puts them back; assign someone else in card detail afterward.
     - The Add child dialog's header names the parent card and its column ("Parent: Acme: platform renewal · Qualify"), and on a phone both sheets have **‹ Board** to go back.
-- **The pre-assigned person is notified.** Being pre-assigned is an assignment like any other: the person gets the usual "You were assigned to ..." notification under their **Card assigned to me** preference (in-app, and email when they turned it on), once per card, from Add card and Add child alike.
+- **The pre-assigned person is notified.** Being pre-assigned is an assignment like any other: the person gets the usual "You were assigned to ..." notification under their **Card assigned to me** preference (in-app, and email when they turned it on). The notification is sent once per card, from Add card and Add child alike.
     - Nobody is notified when you assign yourself, when you removed the chip (Unassign), or when nobody on the team can be assigned there.
     - Only this pre-assignment notifies: a card created with an assignee any other way (the API without `notify_assignee`, MCP, import) does not.
 - **Add child uses the parent's lane.** A child gets the team of the lane its parent is in; the lanes of the child's board are not consulted. A team member who can't be assigned on the child's board is skipped (the next person is used) and never shown as a chip. If the person on the chip can no longer be assigned there by the time you select **Add to \<board\>**, the child is created unassigned, never given to someone the dialog did not show.
@@ -60,7 +60,7 @@ Set it in the **Edit Swimlane** modal (board admins), under **Default team**. Ea
 - **Deactivated people.** A deactivated person who is still on a lane team is marked "Deactivated: remove to save the team". They are never pre-assigned, and a change to the team can't be saved until they are removed (one click on **Remove**).
 - **On the lane band.** The team is not on the band itself. It is the first row in the band's **Details** panel: "Default team: Mia Reyes, Dan Kovacs".
 
-- **Leaving the board.** Removing someone from the board, in the app or in the Django admin, removes them from every lane team on it. Someone who loses access another way (a group change, or becoming a viewer) keeps their id in the lane's team in the API until someone edits that team; the Edit Swimlane modal hides them in the meantime, and neither Add card nor Add child pre-assigns or notifies them.
+- **Leaving the board.** Removing someone from the board, in the app or in the Django admin, removes them from every lane team on it. Someone who loses access another way (a group change, or becoming a viewer) keeps their id in the lane's team in the API until someone edits that team. The Edit Swimlane modal hides them in the meantime, and neither Add card nor Add child pre-assigns or notifies them.
 
 ## Swimlane rollup
 
@@ -79,11 +79,11 @@ Deleting the field turns the rollup off. Changing the field to another type hide
 
 The lane's own WIP limit is set in **Edit Swimlane** (see [Swimlane limits](#swimlane-limits) above); the rollup does not affect limits or moves.
 
-**What a move does.** A move is checked against a row only when it adds to the row's count: the card enters one of the row's counted columns from another row, from a non-counted column of this row, or by being created or restored there. Moving between two counted columns of the same row never trips the limit.
+**What a move does.** A move is checked against a row only when it adds to the row's count. That happens when the card enters one of the row's counted columns from another row, from a non-counted column of this row, or by being created or restored there. Moving between two counted columns of the same row never trips the limit.
 
 - While you drag over a full cell it turns amber with a dashed edge and names the limit (for example "WIP limit 5/5 · Payouts"); keyboard announcements carry the same verdict.
 - A refused drop shows the column-limit toast naming the row, or both when a column and a row limit trip.
 - Board admins get **Move anyway (admin override)** for a soft limit, never for a hard one.
-- The card's assignee gets **Move anyway (assignee override)** for a soft limit, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves, never for a hard one.
+- The card's assignee gets **Move anyway (assignee override)** for a soft limit, [when enabled](board-column-limits.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves, never for a hard one.
 
 Board import restores row limits as exported and does not check them, as with column limits.

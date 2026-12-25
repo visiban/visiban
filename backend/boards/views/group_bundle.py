@@ -78,7 +78,10 @@ def _options():
 
 
 def is_estimate(request):
-    """``?estimate=true``: what an export would include. Reads no board content."""
+    """``?estimate=true``: what an export would include, and how many links it leaves out.
+
+    Names boards only; from the cards it reads nothing but a count of links.
+    """
     return single._query_flag(request, "estimate")
 
 
@@ -168,6 +171,11 @@ def export_group_bundle(request, group):
         return Response({
             "max_boards": MAX_BOARDS,
             "boards": [{"id": b.pk, "name": b.name, "included": ok} for b, _role, ok in visible],
+            # Here only, so the dialog can say it before the download (#3512).
+            # The file never says that something was left out (ADR 0020).
+            "links_left_out": card_links.links_left_out_for_viewer(
+                [b.pk for b, _role, ok in visible if ok], user,
+            ),
         })
     if not visible:
         return _refuse("This group has no boards you can export.", ExportErrorCode.NOTHING_TO_EXPORT)
@@ -278,16 +286,22 @@ def _card_ref(value, boards):
 def _resolve_link(entry, boards):
     """One ``links`` entry as a :class:`ResolvedLink`, or None when it is malformed or not allowed.
 
-    Judges the entry alone. A parent sits on a board that opens the parent
-    tier and a child on one that does not, which also means the two are never
-    on one board and a child is never a parent.
+    Judges the entry alone: the child sits on a board that does not open the
+    parent tier, and the two ends are on different boards. The parent's board
+    may have the setting off (#3513, ADR 0020 note of 2026-12-24): REST keeps a
+    flag-off board's leftover parents (#2446, ``card_links.card_can_have_children``),
+    the export writes their links, and so the import takes them back. Whether a
+    card is both a parent and a child is a per-card question across entries,
+    so :func:`resolve_links` answers it.
     """
     if not isinstance(entry, dict):
         return None
     parent, child = _card_ref(entry.get("parent"), boards), _card_ref(entry.get("child"), boards)
     if parent is None or child is None:
         return None
-    if not boards[parent[0]].opens_parent_tier or boards[child[0]].opens_parent_tier:
+    # The board flags no longer keep both ends off one board, since a
+    # flag-off board may hold a parent: refuse it explicitly, as REST does.
+    if parent[0] == child[0] or boards[child[0]].opens_parent_tier:
         return None
     column, released = entry.get("needed_at_column"), entry.get("planned_released_at")
     if column is not None and not (isinstance(column, str) and column in boards[parent[0]].column_names):
@@ -305,9 +319,15 @@ def resolve_links(entries, boards):
 
     The link rules REST applies (``card_links``), applied to the file: one
     parent per child, one child board per parent, at most
-    ``CHILDREN_PER_PARENT_LIMIT`` children. The first listed wins, and an
-    entry that breaks a rule is dropped and counted, never repaired. A link
-    with an archived end is kept: REST keeps it when a card is archived.
+    ``CHILDREN_PER_PARENT_LIMIT`` children, and a card is never both a parent
+    and a child. The first listed wins, and an entry that breaks a rule is
+    dropped and counted, never repaired. A link with an archived end is kept:
+    REST keeps it when a card is archived.
+
+    The last rule is checked per card (#3513): with the setting off on both
+    boards, the board flags no longer keep a child from being a parent, so an
+    entry whose parent is already a child, or whose child is already a parent,
+    is dropped whichever of the two was listed first.
     """
     accepted, linked, child_board, children = [], set(), {}, collections.Counter()
     for entry in entries:
@@ -315,6 +335,8 @@ def resolve_links(entries, boards):
         if (
             link is None
             or link.child in linked
+            or link.parent in linked
+            or link.child in child_board
             or child_board.get(link.parent, link.child[0]) != link.child[0]
             or children[link.parent] >= card_links.CHILDREN_PER_PARENT_LIMIT
         ):

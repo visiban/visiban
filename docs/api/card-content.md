@@ -42,7 +42,7 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 
 A `"markdown"` body is checked on write (*since 1.3*, #2896) and refused with a `400` on `body` when it holds:
 
-- an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments); a write whose id is not a file of this same card uploaded with `source` `description` or `comment` is refused with `400` on `body` (*since 1.3*, #3268: a file added under Links and files keeps its metadata, so it is never shown inline), and the web app resolves it only against the same card's files, so a file removed later shows a "Removed image" placeholder;
+- an image whose source is not exactly `attachment:<id>` or `attachment:missing` (`![screenshot](attachment:42)`). The id is a file in the card's [Links and files](#attachments). A write whose id is not a file of this same card uploaded with `source` `description` or `comment` is refused with `400` on `body` (*since 1.3*, #3268: a file added under Links and files keeps its metadata, so it is never shown inline). The web app resolves the id only against the same card's files, so a file removed later shows a "Removed image" placeholder;
 - a link whose target names a scheme other than `http:`, `https:` or `mailto:` (`attachment:` is not a link target). This covers inline links, including link text that spans lines or holds escaped brackets, and `<scheme:...>` autolinks: `<https://example.com>` is accepted, `<javascript:alert(1)>` is refused;
 - a raw HTML tag, comment or declaration outside code. `<script>` or `<div>` in the text is refused; ``List<String>`` in a code span or a fenced code block is code, and a `<` that starts no tag (`a <b`, `x < y`) is text;
 - a form the check cannot read with certainty: a reference definition or reference-style link (`[r]: https://...`, at any depth of blockquote or list nesting and after any line ending, a bare carriage return included), nested brackets before a destination, link text over 1,000 characters, or a `](` that belongs to no link or image it can read.
@@ -159,7 +159,7 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 Upload an attachment (`multipart/form-data`). **Minimum role: Collaborator.**
 
 - **Max size:** 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var.
-- **Quotas (since 1.3):** a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)).
+- **Quotas (since 1.3):** a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits-attachments.md#attachment-limits)).
 - Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*); the request has no effect.
 
 | Form field | Type | Required | Description |
@@ -221,7 +221,7 @@ The server validates both the declared `Content-Type` and the file's magic bytes
 { "detail": "File too large. Maximum size is 10 MB." }
 ```
 
-**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](../administration/limits.md#attachment-limits)). The upload that would break either is refused and nothing is stored.
+**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](../administration/limits-attachments.md#attachment-limits)). The upload that would break either is refused and nothing is stored.
 
 Attachments already on the card are kept. Deleting one makes room.
 
@@ -302,7 +302,7 @@ The `detail` depends on the reason. For a file that is not an image:
 { "code": "inline_image_rejected", "detail": "Only PNG, JPEG, WebP and GIF images can be added to a description or comment, so this file was not uploaded. Add it under Links and files instead." }
 ```
 
-**Error response (storage budget reached)** — `400 Bad Request` *(since 1.3)*. An operator may cap the attachment bytes stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site (`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default (see [Storage budgets](../administration/limits.md#storage-budgets)).
+**Error response (storage budget reached)** — `400 Bad Request` *(since 1.3)*. An operator may cap the attachment bytes stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site (`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default (see [Storage budgets](../administration/limits-attachments.md#storage-budgets)).
 
 The upload that would go over either is refused and nothing is stored. The per-card quota is checked first, then the board budget, then the site budget. The `detail` names the limit, never the current usage.
 
@@ -450,7 +450,7 @@ Returns `201` with the link object, writes a `reference_added` [history entry](#
 | Status | When |
 |---|---|
 | `400` | Missing or invalid field, as field errors: `{"url": ["Only http and https URLs are allowed."]}` |
-| `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits.md)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
+| `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits-attachments.md#attachment-limits)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
 | `403` | Viewer, or [public demo](#links-and-files-on-the-public-demo) |
 | `404` | No access to the board, the card is not on it, or the card is archived (*since 1.3*, #1957); nothing is saved |
 

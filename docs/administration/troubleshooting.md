@@ -42,7 +42,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend
 | **Live** dot stays yellow | Backend, Valkey, then the proxy's WebSocket headers | [Production problems](compose-operations.md#when-production-misbehaves) |
 | Others' changes do not appear | Readiness says `degraded` | [Monitoring](monitoring.md#what-to-probe) |
 | Nobody can save changes | Is maintenance mode on? | [Maintenance mode](maintenance-mode.md) |
-| Attachment upload refused | Is **File uploads** off? Is the file over the limit? | [Features](admin-panel.md#features), [limits](limits.md) |
+| Attachment upload refused | Is **File uploads** off? Is the file over the limit? | [Features](admin-panel.md#features), [limits](limits-attachments.md#attachment-limits) |
 | Notification email not arriving | SMTP settings | [Email](email.md) |
 | Stale or due-date notices never arrive | Is the scheduler on? | [Scheduled jobs](scheduled-jobs.md) |
 

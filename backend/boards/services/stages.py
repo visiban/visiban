@@ -149,7 +149,7 @@ def lock_track_fields(board_ids, field_ids):
     requirement save (board, column, then fields) and the dimension plan
     write (card, then field) already take. Never take the board row after
     this: a column PATCH holds the board row and waits on the column, so a
-    board lock here would close a cycle (``docs/architecture/service-layer.md``).
+    board lock here would close a cycle (``docs/architecture/service-layer-lock-order.md``).
     ``FOR NO KEY UPDATE`` conflicts with itself and with the switch-off's
     lock, but not with the ``FOR KEY SHARE`` a card value or track insert
     takes on the row. Scoped to ``board_ids`` so a request cannot lock

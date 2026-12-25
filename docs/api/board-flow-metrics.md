@@ -8,7 +8,7 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../adr/0014-flow-metric-definitions.md), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../adr/0014-flow-metric-definitions.md#swimlane-comparison-2266).
+`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics-flow-charts.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../adr/0014-flow-metric-definitions.md), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../adr/0014-flow-metric-definitions.md#swimlane-comparison-2266).
 
 **Query parameters** (`days`, `from_date`, `to_date`, `label_id` and `parent_id` on all nine; `swimlane_id` on all but `swimlanes`):
 
@@ -46,7 +46,7 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
     - It is ignored elsewhere, whatever its value.
     - See [Capped lists](#flow-metric-limit).
 
-A bad value, or a swimlane or label that is not on this board, returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. A `group_by_field_id` that does not exist, is on another board, or is not a dropdown or checkbox field of the right kind (card field, or swimlane field on `metrics/swimlanes`) gets one and the same `400` (`group_by_field_id: Not a dropdown or checkbox card field on this board.`, or `... swimlane field ...` on `metrics/swimlanes`), so the answer says nothing about the field. A board you cannot access returns `404`.
+A bad value, or a swimlane or label that is not on this board, returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. A `group_by_field_id` that does not exist, is on another board, or is not a dropdown or checkbox field of the right kind (card field, or swimlane field on `metrics/swimlanes`) gets one and the same `400` (`group_by_field_id: Not a dropdown or checkbox card field on this board.`, or `... swimlane field ...` on `metrics/swimlanes`). The answer therefore says nothing about the field. A board you cannot access returns `404`.
 
 <a id="flow-metric-parent-filter"></a>
 **Parent filter** (`parent_id`, *added in 1.3*, #2754). A `parent_id` that is a positive integer but not a parent you can filter by always returns one fixed `400`, whether the card does not exist, is on a board you cannot open, is not a parent, or is a parent only of another board's cards. The id is never echoed:
@@ -90,7 +90,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 **Yes, but:**
 
 - **`overview`, WIP samples:** when an integer `limit` is sent, `wip_age.samples` is cut to at most 170 (*changed in 1.3*: with the per-card split a full list of 300 would pass 1 MiB on the test fixture), so with more samples than that `limit=300` returns at most 170 and `sampled: true`.
-- **`overview`, card lists:** with an integer `limit`, the four card lists (`wip_age.samples`, `cycle_time.samples` with `cycle_time.lead_time.samples`, each `throughput` period's `card_uids` and `by_group[].card_uids`, and `attention.items`) are cut further, each to a byte budget, so the whole response stays under 1 MiB, except a board whose columns alone fill it; see the size budget.
+- **`overview`, card lists:** with an integer `limit`, the four card lists (`wip_age.samples`, `cycle_time.samples` with `cycle_time.lead_time.samples`, each `throughput` period's `card_uids` and `by_group[].card_uids`, and `attention.items`) are cut further, each to a byte budget, so the whole response stays under 1 MiB, except a board whose columns alone fill it. See the size budget.
 - **`overview`, flow days:** *changed in 1.3*: `cumulative_flow.days` is thinned too, see the size budget below.
 - **`overview`, no cap:** without `limit`, or with `limit=all`, nothing is cut. Use each section's own endpoint for more.
 - **`cycle-time`:**
@@ -102,7 +102,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
     - The `stalled_cards` cap is across the shown rows together, and the longest-unmoved are kept.
     - The medians maps are emptied (`{}`) on the shown rows past the first 100 the cut ranks.
 
-`sampled` is `true` when a list was actually cut (by `limit`, or on `overview` also by its [size budget](#flow-metric-overview-budget), *1.3*), `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included.
+`sampled` is `true` when a list was cut (by `limit`, or on `overview` also by its [size budget](#flow-metric-overview-budget), *1.3*), `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included.
 
 Downsampling is deterministic: the same board and query give the same samples. The Analytics page sends `limit=300`, its day drawer included. `dwell`, `swimlanes`, `blocked` and `cumulative-flow` without `date` have no per-card list to cap and ignore `limit` like any unknown parameter, whatever its value.
 
@@ -283,7 +283,7 @@ Counts follow the swimlane at their moment and `blocked_share` the swimlane the 
 - `definition`, `board` `{finished, median_days, p85_days, split_work_days, split_wait_days, split_finished}`, and the two thresholds `status_threshold_pct` (20) and `status_min_finished` (10).
 - `swimlanes`: every swimlane in position order, empty ones included, each `{id, name, position, group, finished, in_progress, median_days, p85_days, blocked_share, rolling_median, status, trend, split_work_days, split_wait_days, split_finished}`.
     - `median_days` is `null` below 5 finished cards; `p85_days` is `null` below 7.
-    - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now), so blocked share covers the same in-progress time as age and `in_progress` (*changed in 1.3*, #2297; before, the window ended at the first completion), and time a block spent in a done column never counts (#2775); `null` when no card was in progress.
+    - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now). Blocked share therefore covers the same in-progress time as age and `in_progress` (*changed in 1.3*, #2297; before, the window ended at the first completion), and time a block spent in a done column never counts (#2775). `blocked_share` is `null` when no card was in progress.
     - `rolling_median` has eight `{at, median_days, sample_size}` points. Each is the median of the cards finished in a window half as long as the period, ending at `at`; the first window ends at the middle of the period and the last at its end, or at now when the period ends later (a `to_date` of today ends at tomorrow's midnight). A window with fewer than 5 cards has `median_days: null`.
     - `split_work_days`, `split_wait_days`, `split_finished` (*added in 1.3*, #2751; also on `board`): the work/wait split of In-period visits to columns with sub-columns, each attributed to the swimlane the card left the column from. Wait is time in last sub-columns, except in columns that count it as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)). `split_work_days` and `split_wait_days` are floats, `null` on a board with no column that has sub-columns, with no card in the range, or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no sub-columns or no card in the range.
     - `status` is `slower`, `in_line` or `faster` against the board median: more than 20% above or below, and only with at least 10 finished cards. Otherwise `null`.
@@ -639,7 +639,7 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 
 *Added in 1.3.* Every chart of the Analytics overview in one response, computed from **one** load of the board's history.
 
-Calling `cycle-time`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked` and `attention` separately loads and replays that history seven times, which on a board with years of archived work holds several copies of it in the server process at once; the Analytics page uses this endpoint instead. The single-metric endpoints are unchanged and still answer on their own.
+Calling `cycle-time`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked` and `attention` separately loads and replays that history seven times, which on a board with years of archived work holds several copies of it in the server process at once. The Analytics page uses this endpoint instead. The single-metric endpoints are unchanged and still answer on their own.
 
 **Query parameters:**
 
@@ -664,7 +664,7 @@ A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoi
 }
 ```
 
-- Each section is exactly the response its own endpoint returns for the same query string (shortened above), except that with an integer `limit` its card list can be shorter, with `sampled: true` (the 170 cap on `wip_age.samples` and the [size budget](#flow-metric-overview-budget)); `cumulative_flow.days` can likewise be thinned, with `sampled: true` and `days_total` on `cumulative_flow` (#2873). `group_by` breaks down `cycle_time`, `throughput`, `wip_age` and `dwell`, and `period` buckets `throughput`; the other sections ignore both, as their endpoints do.
+- Each section is exactly the response its own endpoint returns for the same query string (shortened above), except that with an integer `limit` its card list can be shorter, with `sampled: true` (the 170 cap on `wip_age.samples` and the [size budget](#flow-metric-overview-budget)). `cumulative_flow.days` can likewise be thinned, with `sampled: true` and `days_total` on `cumulative_flow` (#2873). `group_by` breaks down `cycle_time`, `throughput`, `wip_age` and `dwell`, and `period` buckets `throughput`; the other sections ignore both, as their endpoints do.
 - The request succeeds or fails as a whole: there is no partial response.
 - `metrics/swimlanes` is not included; the Swimlanes view calls it on its own.
 
@@ -687,7 +687,7 @@ A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoi
 
 - Each list section also carries bytes no row cut removes (`wip_age.columns`, one entry per column, and each section's counts and shell), so each keeps at least its emptied size.
 - The room left after those and the three aggregate sections, less a 16 KiB margin, is shared by the four sections that list cards: `wip_age` 40%, `cycle_time` 25%, `throughput` 20%, `attention` 15%. Room a small section does not use goes to the others.
-- A section over its budget keeps the most rows per list that fit, chosen the same way as the `limit` cut: `wip_age.samples`, `cycle_time.samples` and `cycle_time.lead_time.samples` are downsampled (the largest quarter by value, at least one, then an even spread over the rest), while each `throughput` period's `card_uids` (and `by_group[].card_uids`) and `attention.items` keep their first entries.
+- A section over its budget keeps the most rows per list that fit, chosen the same way as the `limit` cut: `wip_age.samples`, `cycle_time.samples` and `cycle_time.lead_time.samples` are downsampled (the largest quarter by value, at least one, then an even spread over the rest). Each `throughput` period's `card_uids` (and `by_group[].card_uids`) and `attention.items` keep their first entries.
 - The two cycle-time lists share one row count, as do all the `throughput` lists; if not even one row fits, the lists are empty.
 - The section's `cards` is rebuilt to match, and it says so with `sampled: true` (`cycle_time.sampled` and `cycle_time.lead_time.sampled` each describe their own list).
 - Every count, percentile and total (`samples_total`, `items_total`, each period's `count`) is still computed from the whole set.

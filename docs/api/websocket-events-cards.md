@@ -122,7 +122,7 @@ A child board here is a board whose cards are linked as children of cards on thi
     publishes nothing).
 
     No field was removed or renamed, so a client that does not know them keeps
-    working and simply ignores them. The change feed records the same
+    working and ignores them. The change feed records the same
     `card.updated` row.
 
 In the [change feed](events.md), a row for one of these events can later be

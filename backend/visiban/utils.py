@@ -63,7 +63,7 @@ def get_client_ip(request) -> str:
     re-checked by completeness-check, #1180; the second corrected in #1852,
     after an earlier version of this note claimed the opposite; the third is
     the unconfigured ``NUM_PROXIES`` case, also documented in
-    docs/architecture/open-core-boundary.md):
+    docs/architecture/open-core-boundary-extension-points.md):
 
     * When neither ``X-Forwarded-For`` nor ``REMOTE_ADDR`` is present, this
       returns the literal string ``"unknown"`` rather than DRF's ``None`` -- a
