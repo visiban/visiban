@@ -27,6 +27,28 @@ const pickReadOnlyParts = (card: Card): Partial<Card> => ({
 /** A write response as the panel's new copy, keeping what that response never carries. */
 export const carryReadOnlyParts = (updated: Card, local: Card): Card => ({ ...pickReadOnlyParts(local), ...updated });
 
+/** Whether `local` still shows what a patch sent for `key`. */
+function showsSent(local: Card, key: string, sent: unknown): boolean {
+  if (key === "label_ids") return JSON.stringify(local.labels.map((l) => l.id)) === JSON.stringify(sent);
+  const field = (key === "assignee_id" ? "assignee" : key) as keyof Card;
+  return (field === "assignee" ? local.assignee?.id ?? null : comparable(field, local[field])) === comparable(field, sent);
+}
+/** The card field a patch key changes. */
+const cardField = (key: string) => (key === "label_ids" ? "labels" : key === "assignee_id" ? "assignee" : key) as keyof Card;
+
+/**
+ * `next`, a saved copy, with what `local` shows for the `unsaved` patches (#3509). Saves of one field go out in turn,
+ * so the reply to an earlier one arrives without the later ones. Taken as it is, it would show the older value again,
+ * and the next label toggle would be built on a list without the last one.
+ */
+export function keepUnsaved(next: Card, local: Card, unsaved: CardPatch[]): Card {
+  const kept: Partial<Card> = {};
+  for (const [key, sent] of unsaved.flatMap((patch) => Object.entries(patch))) {
+    if (showsSent(local, key, sent)) Object.assign(kept, { [cardField(key)]: local[cardField(key)] });
+  }
+  return { ...next, ...kept };
+}
+
 /**
  * What a refused `patch` puts back in `local`: only the fields it sent, and only where `local` still
  * shows the refused value. A field that moved on since (a teammate's value, or a newer edit of ours)
@@ -36,13 +58,7 @@ export function undoRefusedPatch(local: Card, source: Card, patch: CardPatch): P
   const undo: Partial<Card> = {};
   for (const [key, sent] of Object.entries(patch)) {
     if (key === "title") continue;
-    if (key === "label_ids") {
-      if (JSON.stringify(local.labels.map((l) => l.id)) === JSON.stringify(sent)) undo.labels = source.labels;
-      continue;
-    }
-    const field = (key === "assignee_id" ? "assignee" : key) as keyof Card;
-    const shown = field === "assignee" ? local.assignee?.id ?? null : comparable(field, local[field]);
-    if (shown === comparable(field, sent)) Object.assign(undo, { [field]: source[field] });
+    if (showsSent(local, key, sent)) Object.assign(undo, { [cardField(key)]: source[cardField(key)] });
   }
   return undo;
 }
