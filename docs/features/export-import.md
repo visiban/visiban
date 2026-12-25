@@ -18,7 +18,11 @@ Choose **Export board** in the **Board actions ⋮** menu in the board header (o
     - Use it to move a board with its screenshots and documents to another instance. See [Export with files](#export-with-files).
 
 !!! note "A single-board export has no parent/child links"
-    A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or the board set in **Where new child cards go**. To keep them, [export the group](#export-a-group-of-boards) that holds both boards. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
+    A link joins two boards, so a board's own JSON export carries its parent and child names and the **Cards on this board can have children** setting, but not the links, planned children or the board set in **Where new child cards go**. To keep them, [export the group](#export-a-group-of-boards) that holds both boards.
+
+    When the board has such links, the export dialog and **Board settings → Export** say so before you download (1.3+). They count only links to boards you can open, so a link to a board you can't see is left out without a notice. In demo mode neither place shows the notice, because the size estimate it comes from is turned off there. The export itself still works.
+
+    [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are always exported.
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
@@ -28,7 +32,7 @@ Below the threshold, **Export board** is not in the menu and direct API calls re
 
 - `GET /api/v1/boards/{id}/export/` — CSV
 - `GET /api/v1/boards/{id}/export/?format=json` — JSON
-- `GET /api/v1/boards/{id}/export/?format=zip` — JSON with files (1.3+); `&estimate=true` returns the file count and size instead
+- `GET /api/v1/boards/{id}/export/?format=zip` — JSON with files (1.3+); `&estimate=true` returns the file count and size instead, and how many parent/child links the export leaves out
 
 #### Export audit history
 
@@ -67,16 +71,20 @@ Boards that work together, such as a parent board and its [children's board](chi
 
 Open the group, choose **Export group** in the **Group actions ⋮** menu, check the list of boards and click **Export**. The list also shows the boards an export restriction leaves out.
 
+If cards in the file have parent/child links to boards that won't be in it, the dialog says how many links will be left out. That covers a board in another group, in a subgroup or in no group, and one left out by its export restriction. Links to boards you can't open are left out too, but are not counted. The file itself never says that anything was left out.
+
 To import, click **Import** on Home or on a group page and choose the file. Visiban recognizes a group export and creates a new top-level group.
 
 Give it a name, or leave the name blank for "Imported: " and the name in the file. Keep the page open until the import finishes; the new group then opens with a notice of what was restored.
 
 In the API:
 
-- `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see which boards that is first; it also lists a board you hold a role on whose export is restricted, marked as not included (you can already see its name), and the file leaves it out entirely.
+- `GET /api/v1/groups/{id}/export/` downloads one `.json` file with every board directly in the group that you may export. Add `?estimate=true` to see first which boards that is and how many links to other boards are left out; it also lists a board you hold a role on whose export is restricted, marked as not included (you can already see its name), and the file leaves it out entirely.
 - `POST /api/v1/groups/import/` creates a new group from that file.
 
 **What comes back:** each board as in its own JSON export, plus parent/child links, planned children (the column they are needed at and when they were released), links of archived cards, and each board's **Where new child cards go** choice.
+
+If **Cards on this board can have children** was turned off on a board whose cards still had children, those links come back too, and the setting stays off on the imported board. As on the original, the cards that came back with children can still get more, and the board's other cards can't.
 
 **What is left out:**
 

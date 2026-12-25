@@ -41,7 +41,7 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
   [api('boards/\\d+/export-history/'), EMPTY_PAGE],
   // The Export modal's files estimate (#2897): no files, so the "include files" option stays hidden.
   // Only the estimate query: the export itself is a window.open download, never an XHR.
-  [/\/api\/v1\/boards\/\d+\/export\/\?(.*&)?estimate=true(&.*)?$/, { file_count: 0, file_bytes: 0, max_bytes: 268435456 }],
+  [/\/api\/v1\/boards\/\d+\/export\/\?(.*&)?estimate=true(&.*)?$/, { file_count: 0, file_bytes: 0, max_bytes: 268435456, links_left_out: 0, can_export_group: null }],
   // The in-board needs-reassignment cue (#3203): BoardView reads it for board admins. None flagged.
   [api('boards/\\d+/needs-reassignment/'), { board: 0, count: 0, cards: [] }],
   // Swimlane values (#1851): BoardView always reads the definitions. With none, it never reads

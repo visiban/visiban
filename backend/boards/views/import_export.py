@@ -39,6 +39,7 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.throttling import UserRateThrottle
 from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter, OpenApiResponse, OpenApiTypes
+from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
 from visiban.colors import normalize_hex_color
 from visiban.import_limits import native_import_max_bytes
 from visiban.parsers import LimitedMultiPartParser
@@ -55,11 +56,13 @@ from ..models import (
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
 from groups.health import valid_health_status
+from groups.models import user_has_group_access
 
 from .. import broadcast as _broadcast
 from ..card_signals import signal_today, waiting_until_range
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
+from ..services.card_links import links_left_out_for_viewer
 from ..services.cards import active_wip_limit
 from ..services.date_shift import shift_board_dates
 from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
@@ -346,10 +349,22 @@ class BoardExportThrottle(UserRateThrottle):
     scope = "board_export"
 
     def allow_request(self, request, view):
-        # The export-with-files size estimate (#2897) reads one aggregate and
-        # no board data, so opening the export dialog spends no export.
+        # The export-with-files size estimate (#2897) reads aggregates and no
+        # board data, so opening the export dialog spends no export. It still
+        # runs link counts (#3512), and ``throttle_classes`` on the action
+        # replaces the default ``user`` throttle, so it is held to that scope
+        # here and nowhere else (``BoardExportFilesThrottle`` skips it). Fail
+        # open on a cache outage like the default throttle it stands in for;
+        # a real export keeps failing closed.
         if _is_files_estimate(request):
-            return True
+            self.scope = "user"
+            self.rate = self.get_rate()
+            self.num_requests, self.duration = self.parse_rate(self.rate)
+            try:
+                return super().allow_request(request, view)
+            except CACHE_OUTAGE_ERRORS as exc:
+                log_cache_outage("the board export estimate throttle", exc)
+                return True
         return super().allow_request(request, view)
 
 
@@ -6880,6 +6895,17 @@ class BoardImportExportMixin:
                     # Includes the zip's per-entry overhead (#2897).
                     "file_bytes": sum(sizes.values()) + _zip_overhead(n_files),
                     "max_bytes": _archive.export_files_max_bytes(),
+                    # No format of a single-board export carries a parent/child
+                    # link (ADR 0020), so the dialog says so for a board that
+                    # has some (#3512). Counted per viewer; never in the file.
+                    "links_left_out": links_left_out_for_viewer([board.pk], request.user),
+                    # Whether the caller may use the group's export, which keeps
+                    # the links: null when the board is not directly in a
+                    # group. The same access check as that endpoint's. Its size
+                    # limits still apply and can refuse a large group.
+                    "can_export_group": (
+                        user_has_group_access(request.user, board.group) if board.group_id is not None else None
+                    ),
                 })
             export_format = "json"
         safe_name = slugify(board.name) or "board"
