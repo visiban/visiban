@@ -229,7 +229,7 @@ Then, as a manual step on the release checklist:
 
 Every allow-list entry is a diff against the old baseline. After regenerating, run `python3 scripts/check-api-compat.py` and delete every entry it reports as stale: a finding the new baseline already contains no longer fires.
 
-Re-run until it prints OK with no stale entries. An entry for a break that is still live (a field removed after the tag, for example) keeps firing and stays. Then update the baseline paths in this file and in `docs/development/ci-gates.md`.
+Re-run until it prints OK with no stale entries. An entry for a break that is still live (a field removed after the tag, for example) keeps firing and stays. Then update the baseline paths in this file and in `docs/development/ci-gates-selftests.md`.
 
 ## Not covered
 

@@ -419,7 +419,7 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
     WIP, weight and ``allow_card_creation`` are enforced by ``CardAdminForm``
     (#1428); the ``CardMovement`` audit row and hooks are still skipped (see
-    ``docs/architecture/service-layer.md``).
+    ``docs/architecture/service-layer-lock-order.md``).
 
     ``version`` is read-only here. A change save sets it to the version read
     under the card lock plus one (#1969, #2040); an add keeps the model

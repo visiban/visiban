@@ -6,7 +6,7 @@ _HINT = (
     "(subclasses are accepted); a later settings include, such as the "
     "enterprise one, may have overridden it. To opt out deliberately, add "
     '"accounts.E001" to SILENCED_SYSTEM_CHECKS. See '
-    "docs/architecture/open-core-boundary.md."
+    "docs/architecture/open-core-boundary-extension-points.md."
 )
 
 
