@@ -450,6 +450,16 @@ chmod +x init-prod.sh
 ./init-prod.sh
 ```
 
+:::caution[First boot stops with `PermissionError`]
+On a fresh install, `backend-init` exits 1 with `PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'`. Run this once, then run `./init-prod.sh` again:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
+```
+
+See [Troubleshooting](#first-boot-permission-error) for the cause.
+:::
+
 The script performs these steps automatically based on `TLS_MODE`:
 
 | TLS_MODE | What the script does |
@@ -588,6 +598,15 @@ docker compose -f docker-compose.prod.yml cp backend:/tmp/media.tar.gz ./media_b
 <a id="troubleshooting_1"></a>
 
 ### Troubleshooting
+
+<a id="first-boot-permission-error"></a>
+
+**`PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'` on first boot**
+`backend-init` exits 1 with this error (see `docker compose -f docker-compose.prod.yml logs backend-init`). The backend image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them. Give both volumes to uid 1001 once, then run the init script again:
+```bash
+docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
+./init-prod.sh
+```
 
 **`certbot: error: Could not bind to port 80`**
 Something else is already using port 80. Stop it before running the init script:

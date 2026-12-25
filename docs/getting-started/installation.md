@@ -109,6 +109,8 @@ After you change `SECURE_HSTS_SECONDS` in `.env`, re-run `./init-prod.sh` to re-
 
 ### Step 1: clone and configure
 
+**Choose a stable release.** Replace `vX.Y.Z` below with the tag of the [latest stable release](https://github.com/visiban/visiban/releases/latest). A tag ending in `-alpha.N`, `-beta.N` or `-rc.N` is a pre-release and not for production.
+
 ```bash
 git clone https://gitlab.com/visiban/visiban.git && cd visiban
 git checkout vX.Y.Z        # the release you are installing; same tag as APP_VERSION
@@ -165,6 +167,9 @@ CERTBOT_EMAIL=admin@yourdomain.com     # required — used for cert expiry alert
 
 # App version — pin to a release tag of the form vX.Y.Z (see CHANGELOG.md);
 # the bare X.Y.Z form is not published on GHCR and the pull will fail.
+# Use the tag you checked out. In production, that is the latest stable release:
+# https://github.com/visiban/visiban/releases/latest
+# A tag ending in -alpha.N, -beta.N or -rc.N is a pre-release.
 APP_VERSION=v1.3.0-alpha.3
 ```
 
@@ -228,6 +233,8 @@ Without `UPSTREAM_TLS_PROXY=true`, nginx reports plain HTTP to Django whatever t
 chmod +x init-prod.sh
 ./init-prod.sh
 ```
+
+**First boot stops with `PermissionError` on `/app/staticfiles`?** Images up to and including 1.2.0 need a [one-time volume ownership fix](../administration/compose-operations.md#first-boot-permission-error).
 
 **How it works:** The script follows `TLS_MODE`:
 
