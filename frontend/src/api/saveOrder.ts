@@ -1,12 +1,13 @@
 import type { AxiosRequestConfig } from "axios";
 import type { Card } from "../types";
 import { onPageHide } from "../utils/date";
+import { ChangedElsewhereError } from "../utils/fieldSaveFailure";
 
 /** A save sent, or waiting to be, and not settled yet. */
 interface PendingSave {
   parts: readonly string[];
-  /** The card version it left. 0 until it lands, and when it failed. */
-  version: number;
+  /** The card it left. None until it lands, or when it failed. */
+  left?: Card;
   over: boolean;
   /** It is over, any repeat of it included. */
   settled: Promise<void>;
@@ -58,26 +59,27 @@ type Run = (outlive: boolean) => Promise<Card>;
  *
  * When the page is hidden or unloaded a save cannot wait, nor can it wait for ever on one that hangs: it goes out
  * and the order is checked afterwards. Every reply carries the card version its save left, so an earlier save with
- * the higher version landed last and put its older value back. This one is then sent again, unless the card has
- * changed since; it fails instead, and the field's own Retry takes over. A page that is really gone cannot check.
+ * the higher version landed last and put its older value back. This one is then sent again, unless someone has
+ * changed the same parts since (`held` reads them from a card): it fails instead. Changes to the rest of the card do
+ * not count, since a card saves all its open fields as the page hides. A page that is really gone cannot check.
  * Behind one that still hangs, a save is reported saved on its own reply and that check follows when the other ends.
  *
  * With nothing to wait for, `run` is called right away and its promise returned as it is. A save that waited, or
  * follows a failed one, always has to outlive the page: on a navigation Safari fails the requests on their way before
  * `pagehide`, while nothing says yet that the page is going.
  */
-export function saveInOrder(parts: readonly string[], run: Run, reread: () => Promise<Card>): Promise<Card> {
+export function saveInOrder(parts: readonly string[], run: Run, reread: () => Promise<Card>, held: (card: Card) => unknown): Promise<Card> {
   const ahead = [...pending].filter((save) => save.parts.some((part) => parts.includes(part)));
   let release = () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   const save: PendingSave = {
-    parts, version: 0, over: false, settled: Promise.resolve(), released: new Promise((resolve) => { release = resolve; }),
+    parts, over: false, settled: Promise.resolve(), released: new Promise((resolve) => { release = resolve; }),
   };
   const send: Run = (outlive) => { timer ??= setTimeout(release, MAX_WAIT_MS); return run(outlive); };
   const sent = ahead.length === 0 ? send(pageLeaving() || parts.some((part) => failed.has(part))) : sendAfter(ahead, send);
-  const checked = ahead.length === 0 ? sent : sent.then((saved) => checkOrder(ahead, saved, send, reread));
+  const checked = ahead.length === 0 ? sent : sent.then((saved) => checkOrder(ahead, saved, () => send(true), reread, held));
   save.settled = checked
-    .then((card) => { for (const part of parts) failed.delete(part); save.version = card.version; }, () => { for (const part of parts) failed.add(part); })
+    .then((card) => { for (const part of parts) failed.delete(part); save.left = card; }, () => { for (const part of parts) failed.add(part); })
     .catch(() => {})
     .finally(() => { pending.delete(save); save.over = true; clearTimeout(timer); release(); });
   pending.add(save);
@@ -97,10 +99,12 @@ const sendAfter = (ahead: PendingSave[], send: Run): Promise<Card> => (pageLeavi
 }));
 
 /** Puts `saved` back when one of the saves `ahead` landed after it. */
-async function checkOrder(ahead: PendingSave[], saved: Card, send: Run, reread: () => Promise<Card>): Promise<Card> {
+async function checkOrder(
+  ahead: PendingSave[], saved: Card, again: () => Promise<Card>, reread: () => Promise<Card>, held: (card: Card) => unknown,
+): Promise<Card> {
   await Promise.all(ahead.map((save) => save.settled));
-  const last = Math.max(...ahead.map((save) => save.version));
-  if (!(last > saved.version)) return saved;
-  if ((await reread()).version > last) throw new Error("The card changed after an earlier save overtook this one");
-  return send(true);
+  const last = ahead.reduce((newest, { left }) => (left && left.version > newest.version ? left : newest), saved);
+  if (last === saved) return saved;
+  if (JSON.stringify(held(await reread())) !== JSON.stringify(held(last))) throw new ChangedElsewhereError();
+  return again();
 }

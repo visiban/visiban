@@ -1086,8 +1086,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     // Custom field values and weight follow it as well (#1840): the custom field
     // inputs show localCard's values and the weight buttons step from
     // localCard.weight, so a stale copy hides another session's edit or writes it back.
-    // Dimension plans too (#2617): the plan PUT replaces all three parts, and its
-    // Keep mine / Use theirs notice only shows when their change lands here.
+    // Dimension plans too (#2617): their Keep mine / Use theirs notice only
+    // shows when the other change lands here.
     // Labels follow the live card here too (#1840): label toggle/create build
     // their label_ids from localCard.labels, and the label buttons render their
     // active state from it, so a label another session added or removed must

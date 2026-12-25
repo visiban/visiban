@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import { NextActionPanel } from "../components/Card/NextActionPanel";
 import { patchDimensionPlan, updateCard, type CardPatch } from "../api/cards";
+import client from "../api/client";
+import { fieldSaveFailureReason } from "../utils/fieldSaveFailure";
 import type { BoardFull, Card, CustomFieldDefinition } from "../types";
 
 /**
@@ -29,7 +31,7 @@ const read = () => ({
   }],
 }) as unknown as Card;
 const apply = (url: string, body: Body) => {
-  // Like the server: a write that changes nothing does not bump the version.
+  // A write that changes nothing keeps the version here. The harder case: the server bumps it for every card PATCH.
   const before = JSON.stringify(server);
   if (url.includes("dimension-plans")) Object.assign(server.plan, body);
   else if (body.custom_field_values) server.value = body.custom_field_values[0].value as string;
@@ -64,6 +66,7 @@ const unload = () => act(() => { window.dispatchEvent(new Event("pagehide")); })
 
 beforeEach(() => { server = structuredClone(START); version = 1; requests = []; reads = 0; cardId += 10; });
 afterEach(async () => {
+  vi.restoreAllMocks();
   setVisibility("visible");
   // Nothing may be left waiting for the next test's page hide to send, and the unload flag clears on a timer.
   for (let i = 0; i < requests.length; i += 1) await refuse(i);
@@ -166,6 +169,22 @@ describe("saves of one card field (#3509)", () => {
       expect((await last).next_action).toBe("B");
     });
 
+    // The card sheet saves every open field from the same event.
+    it("sends it again when another field of the card was saved since", async () => {
+      void next("A");
+      const last = next("B");
+      leave();
+      const title = updateCard(3, cardId, { title: "Typed" });
+      await land(1);
+      requests[0].land();
+      requests[2].land();
+      await act(async () => {});
+      await title;
+      expect(bodies()[3]).toEqual({ next_action: "B" });
+      await land(3);
+      expect([server.card, (await last).next_action]).toEqual([{ next_action: "B", title: "Typed" }, "B"]);
+    });
+
     it("sends it again when it had changed nothing: the saved value put back", async () => {
       void next("New");
       void next("Old");
@@ -251,6 +270,18 @@ describe("saves of one card field (#3509)", () => {
       expect(values().at(-1)).toBe("C");
     });
 
+    it("is sent again after a change to another field too", async () => {
+      void next("A");
+      void next("B");
+      await wait(10_000);
+      await land(1);
+      requests[0].land();
+      server.card.title = "Theirs";
+      version += 1;
+      await wait(0);
+      expect(values()).toEqual(["A", "B", "B"]);
+    });
+
     it("leaves someone else's later change alone", async () => {
       void next("A");
       void next("B");
@@ -281,15 +312,41 @@ describe("saves of one card field (#3509)", () => {
 
   it("does not write over someone else's change made since: the save fails instead", async () => {
     void next("A");
-    const last = expect(next("B")).rejects.toThrow();
+    const last = next("B").catch(fieldSaveFailureReason);
     hide();
     await land(1);
     requests[0].land();
     server.card.next_action = "Theirs";
     version += 1;
     await act(async () => {});
-    await last;
+    expect(await last).toBe("Someone else changed it at the same time.");
     expect([server.card.next_action, requests.length]).toEqual(["Theirs", 2]);
+  });
+
+  // Each kind of part is compared by its own value: someone else's change to it stops the repeat, any other does not.
+  const plan = (held: object) => ({ dimension_plans: [{ field_id: 2, owner: { id: 9 } }, { field_id: 1, owner: null, next_action: "", target_date: null, ...held }] });
+  const fields = (seven: string, eight: string) => ({ custom_field_values: [{ field_definition: 8, value: eight }, { field_definition: 7, value: seven }] });
+  describe.each([
+    // What it is, the two saves, the card the first one left, a change to something else, and a change to the same thing.
+    ["an assignee", { assignee_id: 1 }, { assignee_id: 2 }, { assignee: { id: 1, display_name: "Ben" } }, { assignee: { id: 1, display_name: "Benjamin" } }, { assignee: { id: 3 } }],
+    ["labels", { label_ids: [1] }, { label_ids: [1, 2] }, { labels: [{ id: 1, name: "Bug" }] }, { labels: [{ id: 1, name: "Defect" }] }, { labels: [{ id: 3 }] }],
+    ["a custom field", { custom_field_values: [{ field_definition: 7, value: "a" }] }, { custom_field_values: [{ field_definition: 7, value: "b" }] }, fields("a", "x"), fields("a", "y"), fields("c", "x")],
+    ["a check's owner", { owner_id: 1 }, { owner_id: 2 }, plan({ owner: { id: 1 } }), plan({ owner: { id: 1 }, next_action: "Call" }), plan({ owner: { id: 3 } })],
+    ["a check's date", { target_date: "2026-12-10" }, { target_date: "2026-12-11" }, plan({ target_date: "2026-12-10" }), plan({ target_date: "2026-12-10", next_action: "Call" }), plan({ target_date: "2026-12-12" })],
+    // The server keeps no plan with nothing in it, so clearing the last part leaves none.
+    ["a check's cleared Next action", { next_action: "" }, { next_action: "B" }, { dimension_plans: [] }, plan({ owner: { id: 1 } }), plan({ next_action: "Theirs" })],
+  ])("of %s, overtaken on a hidden page", (what, first, second, left, other, theirs) => {
+    it.each([["something else", other, 3], ["the same thing", theirs, 2]])("after a change to %s", async (_what, change, sent) => {
+      const versions = [3, 2, 5];
+      vi.spyOn(client, "get").mockResolvedValue({ data: { ...left, ...change, version: 4 } });
+      const patch = vi.spyOn(client, "patch").mockImplementation(() => Promise.resolve({ data: { ...left, version: versions[patch.mock.calls.length - 1] } }));
+      const save = (body: object) => quiet(what.startsWith("a check") ? patchDimensionPlan(3, cardId, 1, body) : updateCard(3, cardId, body));
+      hide();
+      void save(first);
+      const last = save(second).then((card) => card.version, fieldSaveFailureReason);
+      expect(await last).toBe(sent === 3 ? 5 : "Someone else changed it at the same time.");
+      expect(patch).toHaveBeenCalledTimes(sent);
+    });
   });
 });
 

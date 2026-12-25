@@ -12,11 +12,15 @@ function serverReason(data: unknown): string | null {
   return null;
 }
 
+/** Someone else changed the same field while its save was on its way, so the save was not repeated over it (#3509). */
+export class ChangedElsewhereError extends Error {}
+
 /**
  * Why a card field save failed, as a sentence for the card sheet's alert (#3364). Offline, a 403 or a
  * 429 used to flip the value back with no word; the server's own reason is shown when it gave one.
  */
 export function fieldSaveFailureReason(err: unknown): string {
+  if (err instanceof ChangedElsewhereError) return "Someone else changed it at the same time.";
   if (!axios.isAxiosError(err) || !err.response) return "Check your connection and try again.";
   // A 404's "Not found." and a server error's body say nothing a person can act on.
   if (err.response.status === 404) return "This card may have been deleted or moved to a board you can't see.";

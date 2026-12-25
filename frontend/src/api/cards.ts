@@ -64,6 +64,12 @@ export const updateCard = (boardId: number, cardId: number, data: CardPatch) => 
     ? data.custom_field_values.map((v) => `${cardId}:value:${v.field_definition}`) : `${cardId}:${field}`)),
   patchCard(`/api/v1/boards/${boardId}/cards/${cardId}/`, data),
   () => getCard(boardId, cardId),
+  (card) => Object.keys(data).map((field) => {
+    if (field === "assignee_id") return card.assignee?.id ?? null;
+    if (field === "label_ids") return card.labels.map((l) => l.id).sort((a, b) => a - b);
+    if (field !== "custom_field_values") return card[field as keyof Card];
+    return data.custom_field_values?.map((v) => card.custom_field_values.find((h) => h.field_definition === v.field_definition)?.value ?? "");
+  }),
 );
 
 /**
@@ -79,6 +85,11 @@ export const patchDimensionPlan = (
   Object.keys(data).map((part) => `${cardId}:plan:${fieldId}:${part}`),
   patchCard(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data),
   () => getCard(boardId, cardId),
+  (card) => {
+    const plan = card.dimension_plans?.find((p) => p.field_id === fieldId);
+    // A plan with nothing in it may not be stored at all, so an empty part and a missing one are the same.
+    return Object.keys(data).map((part) => (part === "owner_id" ? plan?.owner?.id : plan?.[part as "next_action" | "target_date"]) || null);
+  },
 );
 
 export const deleteCard = (boardId: number, cardId: number) =>
