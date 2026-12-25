@@ -386,7 +386,7 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 ### Upgrading to 1.2.x
 
 :::caution[Docker Compose: step 3 can fail with `PermissionError`]
-This applies on an upgrade from 1.0 or 1.1, once your clone has the 1.2 `docker-compose.prod.yml`. Step 3 ("Run migrations") prints `service "backend-init" didn't complete successfully: exit 1`, and so does `up -d` if you go straight to it. The `backend-init` log shows a `PermissionError` on `/app/staticfiles`. That file adds the `staticfiles` volume; Docker creates it owned by `root`, and `backend-init` runs as uid 1001. Run this once:
+This applies on an upgrade from 1.0 or 1.1, once your clone has the 1.2 `docker-compose.prod.yml`. Step 3 ("Run migrations") prints `service "backend-init" didn't complete successfully: exit 1`, and so does `up -d` if you go straight to it. The `backend-init` log shows a `PermissionError` on `/app/staticfiles`. The 1.2 compose file adds the `staticfiles` volume; Docker creates it owned by `root`, and `backend-init` runs as uid 1001. Run this once:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
