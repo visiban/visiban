@@ -816,7 +816,7 @@ function MatrixKey() {
       <span className={item}><ResolutionMark res="not_applicable" />Not applicable</span>
       <span className={item}><ResolutionMark res="not_set" />Not set</span>
       <span className={`${item} text-warning font-semibold`}><ClockIcon />Stale: unchanged past the board&apos;s threshold</span>
-      <span className={item}><MatrixLock />Required to enter the next column</span>
+      <span className={item}><MatrixLock />Required to enter a later column</span>
       <span className={item}>Unassigned: no plan owner</span>
       <HelpLink topic="checks" variant="text" />
     </div>

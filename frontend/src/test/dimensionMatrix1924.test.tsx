@@ -30,7 +30,7 @@ function makeBoard(overrides: Record<string, unknown> = {}) {
     staleness_threshold_days: 14,
     columns: [
       { id: 1, name: 'Build', entry_requirements: [] },
-      { id: 2, name: 'Demo', entry_requirements: [{ uid: 'r1', field_uid: 'f-sec', field_set_uid: null, operator: 'is_done', operand: null, position: 0 }] },
+      { id: 2, name: 'Demo', entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: 'f-sec', field_set_uid: null, operator: 'is_done', operand: null, position: 0 }] },
     ],
     swimlanes: [{ id: 5, name: 'EMEA', not_applicable_field_ids: [] }, { id: 6, name: 'APAC', not_applicable_field_ids: [12] }],
     members: [{ id: 1, user: priya, role: 'member' }],
@@ -175,6 +175,11 @@ describe('dimensionMatrix utils (#1924)', () => {
     expect(rowHealth({ needs_attention: 0, sitting_days: 400 }, null).text).toBe('Moving')
     expect(entryText({ uid: 'f-sec' }, makeBoard().columns)).toBe('Entry to Demo')
     expect(entryText({ uid: 'f-fit' }, makeBoard().columns)).toBe('No entry requirement')
+    // #3519: a Warn rule still names its column; one that is off is saved but never checked.
+    const withMode = (mode: 'warn' | 'hard' | null) => makeBoard().columns.map((c) => (c.id === 2 ? { ...c, entry_enforcement: mode } : c))
+    expect(entryText({ uid: 'f-sec' }, withMode('warn'))).toBe('Entry to Demo')
+    expect(entryText({ uid: 'f-sec' }, withMode('hard'))).toBe('Entry to Demo')
+    expect(entryText({ uid: 'f-sec' }, withMode(null))).toBe('No entry requirement')
     const names = { column: (id: number) => (id === 2 ? 'Demo' : 'Build'), lane: () => 'APAC', field: () => 'Technical fit' }
     expect(groupHeader({ key: 1, total: 10, not_ready: 4, next_column_id: 2 }, 'column', names)).toEqual({ title: 'Build · 10 cards', note: 'Entry to Demo: 4 of 10 not ready', warning: true })
     expect(groupHeader({ key: 2, total: 1, not_ready: 0, next_column_id: null }, 'column', names)).toEqual({ title: 'Demo · 1 card', note: null, warning: false })
@@ -533,6 +538,7 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Technical fit left' }))
     await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12,11'))
     expect(screen.getByTestId('matrix-key')).toHaveTextContent('Not applicable')
+    expect(screen.getByTestId('matrix-key')).toHaveTextContent('Required to enter a later column')
     fireEvent.click(screen.getByRole('button', { name: 'Hide key' }))
     expect(screen.queryByTestId('matrix-key')).toBeNull()
     expect(screen.getByRole('button', { name: 'Show key' })).toBeInTheDocument()

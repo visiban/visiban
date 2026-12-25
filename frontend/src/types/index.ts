@@ -1759,7 +1759,7 @@ export interface DimensionMatrixCell {
   needs_attention: boolean;
   /** The card's lane marks this dimension not applicable. */
   lane_rule: boolean;
-  /** When open or not set: the nearest later column whose entry requirements this cell fails. */
+  /** When open or not set: the nearest later column that refuses the card for this cell (Block or Hard, #3519). */
   blocks_column_id: number | null;
 }
 

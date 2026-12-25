@@ -23,15 +23,15 @@ Matrix view is a third view of the **Board** tab, beside **Cards** view and **Ch
     - The four resolutions differ by shape, not only color: **Open** (ring), **Done** (check, green tint, owner hidden), **Not applicable** (dash, stripes) and **Not set** (dotted ring, dashed border, aged from when the card entered its column).
     - A cell the lane marks not applicable reads "Not applicable" with "Lane rule" in place of the age.
     - An open or not-set cell unchanged for the board's staleness threshold or more is **stale** (clock, amber); this uses the board's number, not the column's, so it can differ from the row health.
-    - A lock shows when a later column's [entry requirements](entry-requirements.md) include the check and the cell does not meet them.
+    - A lock shows when a later column's [entry requirements](entry-requirements.md) include the check, the cell does not meet them, and that column is set to **Block** or **Hard**. A **Warn** column lets the card in, so it shows no lock.
     - **Hide key** hides the legend.
-- **Headers.** Each check's header names the columns whose entry requirements use it ("Entry to Demo", or "No entry requirement"), a sort button that cycles **Oldest in state**, **State** and off, and four counts ("12 open · 20 done · 5 n/a · 3 not set").
+- **Headers.** Each check's header names the columns whose entry requirements use it ("Entry to Demo", or "No entry requirement"; requirements that are turned off are not named), a sort button that cycles **Oldest in state**, **State** and off, and four counts ("12 open · 20 done · 5 n/a · 3 not set").
     - Counts cover every card matching the filters, not just the loaded page, and ignore the check's own count filter.
     - Selecting a count filters the matrix to that resolution with a toolbar chip (select again to remove); a zero count is disabled.
     - When that check's Filter panel row also picks exact choices or another operator, the matrix can't apply it, so counts are disabled and the header says "Set in Filters with other options".
 - **Toolbar.**
     - **Sort**: Board order (default), Needs attention first, Sitting longest first (ranked by raw days since the last check change, so a "Moving" row can still lead), or one check by Oldest in state or State; ties keep board order.
-    - **Group**: Column (default; each group says how many cards are not ready for the next column, for example "Entry to Demo: 4 of 10 not ready"), Swimlane (each group names the checks the lane marks not applicable) or None.
+    - **Group**: Column (default; each group says how many cards are not ready for the next column, for example "Entry to Demo: 4 of 10 not ready"; a **Warn** column counts, requirements that are turned off do not), Swimlane (each group names the checks the lane marks not applicable) or None.
     - **Checks**: show, hide and reorder columns ("Checks 4 of 5"); hiding one drops its sort, but its filter stays applied with its chip.
     - "Showing 12 of 40 cards" is announced politely.
 - **Default scope and remembered view.** The matrix opens on **Only outstanding checks** (1.3+): cards with at least one shown check open or not set.

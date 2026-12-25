@@ -5501,7 +5501,10 @@ class _DimensionMatrixCellSerializer(serializers.Serializer):
     target_date = serializers.DateField(allow_null=True)
     needs_attention = serializers.BooleanField()
     lane_rule = serializers.BooleanField(help_text="The card's lane marks this dimension not applicable.")
-    blocks_column_id = serializers.IntegerField(allow_null=True)
+    blocks_column_id = serializers.IntegerField(
+        allow_null=True,
+        help_text="The nearest later column that refuses the card for this cell (`block` or `hard`, never `warn`).",
+    )
 
 
 class _DimensionMatrixRowSerializer(serializers.Serializer):

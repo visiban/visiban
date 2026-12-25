@@ -76,6 +76,11 @@ class DimensionMatrixFixtureTests(TestCase):
         self.assertEqual(page1.data["total"], BIG)
         self.assertEqual(len(page1.data["rows"][0]["dimensions"]), 12)
         self.assertTrue(any(g["not_ready"] for g in page1.data["groups"]))
+        # The per-cell "blocks entry" walk runs too (#3519).
+        self.assertTrue(any(
+            c["blocks_column_id"] for page in (page1, client.get(url, {**params, "page_size": 200}))
+            for r in page.data["rows"] for c in r["dimensions"].values()
+        ))
         page2 = client.get(url, {**params, "cursor": page1.data["next_cursor"]})
         self.assertEqual(page2.status_code, 200)
         self.assertEqual(page2.data["total"], BIG)

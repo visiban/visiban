@@ -377,17 +377,23 @@ def _cell_resolution(value, choice_resolutions, lane_na):
 
 
 def _requirements(board, dims_by_id):
-    """Per column, the entry requirements that name a dimension field, with the
-    lanes they apply in (None: every lane). Two queries at most."""
+    """``(by_column, blocking)``: per column, the entry requirements that name a
+    dimension field, with the lanes they apply in (None: every lane), and the
+    ids of those columns that refuse a card (Block or Hard). Two queries at most.
+
+    A column with no mode keeps its saved rows but never evaluates them, so it
+    is left out. A Warn column is kept but not blocking: a card can be "not
+    ready" for it, yet nothing stops the card (#3519)."""
     rows = list(
         ColumnEntryRequirement.objects.filter(
-            column__board_id=board.pk, field_definition_id__in=list(dims_by_id),
+            column__board_id=board.pk, column__entry_enforcement__isnull=False,
+            field_definition_id__in=list(dims_by_id),
         ).order_by("position", "pk").values_list(
             "column_id", "field_definition_id", "operator", "operand",
-            "field_definition__field_set_id", "field_definition__field_set__scope",
+            "field_definition__field_set_id", "field_definition__field_set__scope", "column__entry_enforcement",
         )
     )
-    scoped_sets = {set_id for *_x, set_id, scope in rows if set_id and scope == CustomFieldSet.Scope.SWIMLANES}
+    scoped_sets = {set_id for *_x, set_id, scope, _mode in rows if set_id and scope == CustomFieldSet.Scope.SWIMLANES}
     set_lanes = {}
     if scoped_sets:
         through = CustomFieldSet.swimlanes.through
@@ -395,11 +401,13 @@ def _requirements(board, dims_by_id):
             "customfieldset_id", "swimlane_id",
         ):
             set_lanes.setdefault(set_id, set()).add(lane_id)
-    by_column = {}
-    for column_id, fid, operator, operand, set_id, scope in rows:
+    by_column, blocking = {}, set()
+    for column_id, fid, operator, operand, set_id, scope, mode in rows:
         lanes = set_lanes.get(set_id, set()) if set_id and scope == CustomFieldSet.Scope.SWIMLANES else None
         by_column.setdefault(column_id, []).append((fid, operator, operand, lanes))
-    return by_column
+        if mode in entry_requirements.BLOCKING_MODES:
+            blocking.add(column_id)
+    return by_column, blocking
 
 
 def _board_context(board, dims_by_id):
@@ -415,12 +423,13 @@ def _board_context(board, dims_by_id):
     for lane_id, fid in lane_na:
         lane_na_by_lane.setdefault(lane_id, []).append(fid)
     col_ids = [pk for pk, _pos in columns]
+    reqs, blocking = _requirements(board, dims_by_id) if dims_by_id else ({}, set())
     return {
         "columns": columns, "lanes": lanes,
         "col_order": {pk: (pos, pk) for pk, pos in columns},
         "lane_order": {pk: (pos, pk) for pk, pos in lanes},
         "lane_na": lane_na, "lane_na_by_lane": lane_na_by_lane,
-        "reqs": _requirements(board, dims_by_id) if dims_by_id else {},
+        "reqs": reqs, "blocking": blocking,
         "col_ids": col_ids,
         "next_col": {pk: (col_ids[i + 1] if i + 1 < len(col_ids) else None) for i, pk in enumerate(col_ids)},
         "dims_by_id": dims_by_id,
@@ -837,9 +846,9 @@ def matrix_for_viewer(board, request_params, *, viewer=None):
             c = e["cells"][fid]
             blocks = None
             if c["_pending"]:
-                # The nearest later column whose entry requirements this cell fails.
+                # The nearest later column that would refuse the card for this cell.
                 for column_id in col_ids[col_ids.index(e["column"]) + 1:]:
-                    if _unmet(ctx, e, column_id, fid):
+                    if column_id in ctx["blocking"] and _unmet(ctx, e, column_id, fid):
                         blocks = column_id
                         break
             cells[str(fid)] = {
