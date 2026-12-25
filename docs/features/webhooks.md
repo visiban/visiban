@@ -30,7 +30,7 @@ What follows from that design:
 - **Latency.** Events are sent about 10 to 25 seconds after they happen. The dispatcher waits a few seconds so that events from slow transactions are not skipped.
 - **Retention.** Events stay in the feed for `BOARD_EVENT_RETENTION_DAYS` (30 by default).
     - When history cleanup removes an event a webhook would have sent and has not sent yet, the webhook is turned off with the reason *fell too far behind*, rather than skipping what it missed.
-    - This is exact: `prune_board_events` records the highest event it removed from each board per event type, so it applies even when every missed event was removed and nothing newer has happened, and when the missed event is one whose delivery was failing.
+    - This is exact: `prune_board_events` records the highest event it removed from each board per event type, so it applies even when every missed event was removed and nothing newer has happened. It also applies when the missed event is one whose delivery was failing.
     - A webhook that missed nothing keeps sending, however long it was idle or turned off. So does one when the only events removed were ones it would never have been sent (another person's stars or saved filters, admin-only events, or types it does not subscribe to).
     - The types are the ones it subscribes to now, so adding a type whose removed events are past the webhook's position turns it off the same way. A record with no type detail does not say what was removed, so it counts for every webhook.
     - If you schedule `prune_board_events` from host cron or a separately pinned image, keep it on the same version as the backend: an older pruner removes events without recording them, and a webhook then cannot report the loss.
@@ -114,7 +114,7 @@ Another board admin can **take it over**: that turns it back on with them as the
 
 ### Notices
 
-When a webhook is turned off automatically, every admin of the board, and the person who last set the webhook up if they still administer the board (a site admin who isn't a member, for example), gets an in-app notification and an email.
+When a webhook is turned off automatically, every admin of the board gets an in-app notification and an email. So does the person who last set the webhook up, if they still administer the board (a site admin who isn't a member, for example).
 
 The email is sent whatever your email notification settings are, but only to a verified address.
 

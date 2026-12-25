@@ -11,7 +11,7 @@ Swimlanes represent entities moving through your pipeline (customers, projects, 
 - a collapse chevron (it points down when expanded and turns to point right when collapsed);
 - a small square in the swimlane color, then the name in larger semibold type (a set [health status](health-status.md#lane-status) follows the name);
 - the lane's **Band** fields as `Label value` pairs (2 to 6 by board width, see [how many fit](swimlane-fields.md#band-fit)), shortened to fit;
-- a **Details** toggle that opens the rest of the lane's fields under the band (Band fields that did not fit first), with its default team and a lane limit that is not exceeded; admins also see the contact email there
+- a **Details** toggle that opens the rest of the lane's fields under the band (Band fields that did not fit first), with its default team and a lane limit that is not exceeded. Admins also see the contact email there
 - at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](swimlane-limits.md#swimlane-limits) line when it is exceeded, and the swimlane rollup total (`$413k open`) when the board has chosen one.
 
 The band is one line at a fixed height (except [swimlane values](computed-values.md), which wrap onto extra lines and grow it): a long name or field value is shortened, and the full text shows on hover, focus or tap.
@@ -86,7 +86,7 @@ On a board with many lanes, **Go to lane** at the top of the toolbar's [**Lanes*
 - While a filter or quick filter is on, a lane none of whose cards match is still listed, marked **No matching cards**.
 - Lanes hidden through **View**, by the lane filters, or by **Hide lanes with no matching cards** are not listed (they are not on the board to go to); a line at the bottom counts them and names the reason.
 
-Type to narrow the list by lane name, use **↑** and **↓** to move, and press **Enter** or click a lane. Its band moves to the top of the board (a collapsed lane stays collapsed), focus lands on the lane's collapse button, and screen readers hear the lane, its position and its counts, for example "Lane Backend, 4 of 52, collapsed, 3 overdue". **Esc** closes the list and returns focus to the button.
+Type to narrow the list by lane name, use **↑** and **↓** to move, and press **Enter** or click a lane. Its band moves to the top of the board (a collapsed lane stays collapsed), focus lands on the lane's collapse button. Screen readers hear the lane, its position and its counts, for example "Lane Backend, 4 of 52, collapsed, 3 overdue". **Esc** closes the list and returns focus to the button.
 
 Press **J** and **K** to go to the next and previous lane without the list; see [Keyboard shortcuts](keyboard-shortcuts.md#board-actions). The button is not shown on a board with one lane, in Children view or in Matrix view.
 
@@ -125,7 +125,7 @@ On exit, the swimlane collapse state is restored to exactly what it was before f
 Each lane starts with a one-line band: the lane name, health, its Band fields, **Details**, the overdue and stale counts (plus a lane limit when exceeded) and the lane total (`$413k open`) when the board has chosen one.
 
 - The band stays pinned under the column headers while you scroll the lane, and the next lane's band pushes it away.
-- **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded; it stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself).
+- **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded. It stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself).
 - **Details** appears only when there is something to show, and not on a collapsed lane.
 - **Collapse all** in the toolbar's **Lanes** menu collapses or expands every lane.
 

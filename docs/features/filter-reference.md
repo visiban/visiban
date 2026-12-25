@@ -37,7 +37,7 @@ Other filters are documented with their features: [Blocked](blocked-cards.md#sho
 
 **Using the bar:**
 
-- **+ Filter** picks a filter and reveals its dropdown, which collapses when closed; a badge counts filters with a value. Set values show as removable chips (e.g. `backend ×`); **×** clears just that one. **Clear all** resets everything.
+- **+ Filter** picks a filter and reveals its dropdown, which collapses when closed; a badge counts filters with a value. Set values show as removable chips (e.g. `backend ×`); **×** clears only that one. **Clear all** resets everything.
 - The **Filters** button has an active-count badge, with "24 of 61 cards" beside it whether the bar is shown or hidden.
 - **One line, edit in place, undo (1.3+).** Controls and chips each stay on one line; the bar slides open and closed (instantly with reduced motion).
     - On a narrow window the search box shrinks first, then the controls scroll.
@@ -63,7 +63,7 @@ These are the filters under [**Advanced**](filtering.md#advanced) in the Filter 
 
 - **It opens by itself** whenever one of those filters is active, including **Matching any** and a filter from a saved preset or a shared link. Collapsed with a filter active, the heading reads "1 active" and a short summary under it names what is filtering ("Priority: High"). An active filter is also listed under **Active** when you open the panel.
 - **It is remembered on your account** (1.3+), so it follows you across browsers and devices. The choice is saved once per time you open the panel, when you close it with Advanced in a different state than it started; filters that open it on their own do not change it. In the public demo the choice is kept for the page only.
-- **Advanced can open by itself the first time you use one of its fields.** While you have not chosen (new accounts and accounts that never opened or closed Advanced), a board load re-checks: Advanced opens once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced.
+- **Advanced can open by itself the first time you use one of its fields.** While you have not chosen (new accounts and accounts that never opened or closed Advanced), a board load re-checks. Advanced opens once a saved filter on the board you are viewing, or any of your Recent filters in this browser (every board), uses a field that moved into Advanced.
     - This is not limited to the day you upgrade; it can happen months later if you have never toggled Advanced.
     - A board without one does not decide it for the rest; opening or closing Advanced yourself ends the check.
     - The check happens once for your account, not once per browser: after Advanced opened by itself, or after you opened or closed it yourself, no other browser or device opens it again.

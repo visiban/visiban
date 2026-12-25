@@ -53,7 +53,7 @@ They follow the page's [filters](analytics-views.md#filters). All dates are in t
     - <span class="vb-version" title="Added in 1.3">1.3+</span> A dot's label, read on hover and by a screen reader, names the card's blocked days beside its age when it has any, for example "62.0 days in progress, 41.0 days blocked", and "blocked now" when the card is still blocked.
     - A key under the chart shows each gray, orange and red tier that has a dot on screen (under a breakdown the dots take group colors, so no tier key appears) and a "Blocked card" entry for the square.
 
-**Measured from.** <span class="vb-version" title="Added in 1.3">1.3+</span> The **Cycle time** and **WIP age** panels end with a line saying where the clock starts, on every board. With a [commitment point](flow-metrics.md#commitment-point) set it reads "Measured from Doing, the commitment point." and carries the start-gate mark; without one, or when the chosen column was deleted or marked done, it reads "Measured from a card's first move out of the column it was created in." The Lead time view has no such line, because lead time runs from creation.
+**Measured from.** <span class="vb-version" title="Added in 1.3">1.3+</span> The **Cycle time** and **WIP age** panels end with a line saying where the clock starts, on every board. With a [commitment point](flow-metrics.md#commitment-point) set it reads "Measured from Doing, the commitment point." and carries the start-gate mark. Without one, or when the chosen column was deleted or marked done, it reads "Measured from a card's first move out of the column it was created in." The Lead time view has no such line, because lead time runs from creation.
 
 **Lead time.** The Cycle time chart has a **Cycle time | Lead time** switch beside its **Chart | Table** toggle. Lead time runs from when a card is created to Done. Cycle time starts when work starts.
 
@@ -66,12 +66,12 @@ They follow the page's [filters](analytics-views.md#filters). All dates are in t
 
 **What is left out.** A card with missing or broken history (for example, imported without its history) has no cycle time or age, and the chart says how many were left out. It still counts toward throughput once it reaches a done column.
 
-- A card restored from the archive outside the app, by the Django admin or a direct database update, has no record of being restored, so its current stay in a column is not measured and it has no Current dwell, like a card with broken history.
+- A card restored from the archive outside the app, by the Django admin or a direct database update, has no record of being restored. Its current stay in a column is therefore not measured and it has no Current dwell, like a card with broken history.
 - The MCP [`aging_cards`](../api/mcp.md#aging_cards) tool counts such cards in `excluded_incomplete_history`.
 - The dwell heatmap's Age mode says how many it left out under the table, for example "2 cards left out for missing or broken history." (`age_excluded_incomplete_history` in the API).
 - The board's Current dwell overlay already counts them in its note ("3 cards with no recorded time in this column left out."), because such a card has no `column_entered_at`, so it needs no new field.
 
-Blocked time is part of cycle time and age, never subtracted, because the wait is real. <span class="vb-version" title="Added in 1.3">1.3+</span> WIP age, the column drawer and Needs attention show a card's blocked days beside its age, so a long age that is mostly blocked reads as such; the age stays the number every percentile, color and ring uses.
+Blocked time is part of cycle time and age, never subtracted, because the wait is real. <span class="vb-version" title="Added in 1.3">1.3+</span> WIP age, the column drawer and Needs attention show a card's blocked days beside its age, so a long age that is mostly blocked reads as such. The age stays the number every percentile, color and ring uses.
 
 **Sub-columns:** [Work and wait](flow-metrics.md#work-and-wait) says how a column split into sub-columns is measured.
 
@@ -79,14 +79,14 @@ Blocked time is part of cycle time and age, never subtracted, because the wait i
 
 **Very large boards.** Every number stays exact: the headline tiles, percentiles, sample sizes, WIP counts and per-week counts are computed from every card. Only what is drawn shrinks.
 
-The page asks for at most 300 cards per list, so a board with thousands of cards in flight transfers far less: on a test board with 1,000 swimlanes and about 12,000 cards, opening the Overview transfers about 0.99 MB of uncompressed JSON in all (the uncapped heatmap alone was about 2.39 MB).
+The page asks for at most 300 cards per list, so a board with thousands of cards in flight transfers far less. On a test board with 1,000 swimlanes and about 12,000 cards, opening the Overview transfers about 0.99 MB of uncompressed JSON in all (the uncapped heatmap alone was about 2.39 MB).
 
 What is drawn:
 
-- **Cumulative flow days.** On a board with many columns over a long range, the chart may draw fewer days than the range holds, always including the first and last, and says so under the chart ("Showing 30 of 366 days"); every figure beside it is computed from all days.
+- **Cumulative flow days.** On a board with many columns over a long range, the chart may draw fewer days than the range holds, always including the first and last, and says so under the chart ("Showing 30 of 366 days"). Every figure beside it is computed from all days.
 - **Heatmap swimlanes.** The [dwell time heatmap](analytics-heatmap.md#dwell-time-heatmap) shows at most 300 swimlanes, so its size does not grow with the number of swimlanes. It keeps the swimlanes with the most stalled cards, then the most red and yellow cells, in board order, and says so above the table ("Showing 300 of 1,000 swimlanes, by most stalled cards and hot cells"). Pick a swimlane in the filter bar to see any other one; **Export CSV** still writes every swimlane.
-- **Sub-column medians.** When the board has split columns, they are kept for only the 100 swimlanes with the most stalled cards and hot cells, and a note above the table says so; Export CSV refetches the full set, so it includes every median.
-- **Dots.** Cycle time plots a sample of 300 dots and WIP aging a sample of 170 (the per-card work and wait split would otherwise push the Overview past 1 MiB on a board with long card titles), always including the longest cycle times and the oldest work, and say so under the chart ("Showing 300 of 2,430 cards, the longest always included"); their table view lists the same sample.
+- **Sub-column medians.** When the board has split columns, they are kept for only the 100 swimlanes with the most stalled cards and hot cells, and a note above the table says so. Export CSV refetches the full set, so it includes every median.
+- **Dots.** Cycle time plots a sample of 300 dots and WIP aging a sample of 170 (the per-card work and wait split would otherwise push the Overview past 1 MiB on a board with long card titles), always including the longest cycle times and the oldest work. Both say so under the chart ("Showing 300 of 2,430 cards, the longest always included"), and their table view lists the same sample.
 - **Drawers.** A week's drawer lists its first 300 cards (fewer on a board with very long text, see below) and names how many more there are; a cumulative-flow day's drawer does the same for each column. Both show 20 cards at a time with **Show N more**; and a column drawer names the aged cards the sample left out.
 
 On a board with very long card titles, swimlane names or user names, the charts and lists may show fewer cards than these numbers, so the Overview stays under 1 MiB. The counts stay exact:
@@ -99,4 +99,4 @@ The full lists are still available from the API without `limit` ([Capped lists](
 
 One case is not held under 1 MiB: on a board with many hundreds of columns the Overview can be larger, because it always keeps every column and its counts rather than leave any out (an accepted limit, see the [size budget](../api/boards.md#flow-metric-overview-budget)).
 
-**Keyboard.** Tab reaches the filters, each chart's toggle, then the aging dots, which are one tab stop: the arrow keys move between cards, column by column and oldest first, Home and End jump to the first and last, and Enter opens the drawer. The table view is the complete keyboard path: every point of every chart is a row there, with a button to open it.
+**Keyboard.** Tab reaches the filters, each chart's toggle, then the aging dots. The dots are one tab stop: the arrow keys move between cards, column by column and oldest first, Home and End jump to the first and last, and Enter opens the drawer. The table view is the complete keyboard path: every point of every chart is a row there, with a button to open it.

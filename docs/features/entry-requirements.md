@@ -155,8 +155,8 @@ you save.
     - Clearing a required value after a card entered the column is allowed and shows the same line.
     - The line goes away once the card meets every requirement, or leaves the column.
 - **Column header.** The header stays one stats line, with a marker when cards do not meet the rules.
-    - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market"; no swimlane names when a rule covers every swimlane, "· 3 lanes" beyond two) and "3 cards don't meet them". Screen readers hear the same detail.
-    - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on; without the glyph, its stale-card count can take the slot.
+    - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market") and "3 cards don't meet them". No swimlane names show when a rule covers every swimlane, and "· 3 lanes" shows beyond two. Screen readers hear the same detail.
+    - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on. Without the glyph, its stale-card count can take the slot.
     - For everyone else the tooltip and screen-reader detail follow the same rule (1.3+).
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
 - **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.

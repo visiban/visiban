@@ -134,7 +134,7 @@ set_env REDIS_PASSWORD "$(openssl rand -hex 32)"
 !!! warning "Use hex, not base64, for `DB_PASSWORD` and `REDIS_PASSWORD`"
     `docker-compose.prod.yml` puts both passwords inside connection URLs (`postgres://visiban:<DB_PASSWORD>@db…`), and Compose can't escape them. A `/`, `?`, `#`, `%`, `[`, `]`, or space in either one breaks the URL and the backend refuses to start.
 
-    `openssl rand -base64` puts a `/` in about half its outputs. `openssl rand -hex 32` is just as strong and URL-safe. `init-prod.sh` rejects an unsafe value before it starts anything.
+    `openssl rand -base64` puts a `/` in about half its outputs. `openssl rand -hex 32` is as strong and URL-safe. `init-prod.sh` rejects an unsafe value before it starts anything.
 
 ```bash
 # Django

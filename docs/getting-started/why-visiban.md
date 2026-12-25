@@ -94,7 +94,7 @@ This is the honest version: each of these tools is better than Visiban at someth
     - It has no swimlane view among the views it lists (Calendar, Timeline, Table, Dashboard, Map), and its pricing FAQ says "Trello is proudly a cloud-only product."
     - Visiban imports Trello JSON exports directly: see [Import from Trello](../features/trello-import.md).
 - **Linear:**
-    - Its interface and keyboard model are genuinely excellent. Its cycle and triage workflow is more opinionated and polished than anything Visiban offers. For a software team that doesn't need self-hosting, it's very hard to beat.
+    - Its interface and keyboard model are genuinely excellent. Its cycle and triage workflow is more opinionated and polished than anything Visiban offers. For a software team that doesn't need self-hosting, it's hard to beat.
     - Its pricing page lists no self-hosted option.
     - Its board docs say swimlanes can group by fields "such as teams, cycles, assignee, lead, initiative or project health," and we found no row type with typed fields of its own in its public docs.
 - **GitLab / GitHub issue boards:**
@@ -123,7 +123,7 @@ This is the honest version: each of these tools is better than Visiban at someth
     - WeKan and Kanboard are long-lived and battle-tested, and a tool your team already knows has real value. WeKan is MIT licensed and its README says changes land many times a day. WeKan also has swimlanes.
     - Focalboard's repository says it is currently not maintained, and Kanboard's README says it is in maintenance mode: its author is "not actively developing any new major features (only small fixes)," though community pull requests for new features are accepted. Weigh that in your evaluation.
 
-**Yes, but: Visiban won't grow into a project suite.** Visiban [deliberately doesn't ship Gantt charts, sprints, or capacity planning](../architecture/overview.md), and there are no plans to add them. If Gantt charts or sprints are on your list, Vikunja (which has a Gantt view) or Plane (whose cycles group work items for a set period, such as a two-week sprint) is a better fit *(checked 2026-12)*, and we'd rather you knew now.
+**Yes, but: Visiban won't grow into a project suite.** Visiban [deliberately doesn't ship Gantt charts, sprints, or capacity planning](../architecture/overview.md), and there are no plans to add them. If Gantt charts or sprints are on your list, Vikunja (which has a Gantt view) or Plane (whose cycles group work items for a set period, such as a two-week sprint) is a better fit *(checked 2026-12)*.
 
 <a id="vs-a-real-crm"></a>
 

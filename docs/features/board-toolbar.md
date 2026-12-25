@@ -37,13 +37,13 @@ Under the header, the phone toolbar is:
 - A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the children badge when the board has children on other boards). Board admins add a column from **Board actions ⋮**.
 - The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
 
-**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes** (before, they were a row of their own under the toolbar); Show as, density and the other display options are in **View** (before, they were reached through **Filters**); lane value filters are in **Filters**.
+**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes** (before, they were a row of their own under the toolbar). Show as, density and the other display options are in **View** (before, they were reached through **Filters**). Lane value filters are in **Filters**.
 
 **The board toolbar** holds what you see: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
 **View menu**, in order:
 
-1. <span class="vb-version" title="Added in 1.3">1.3+</span> **Show column rules** (everyone but board admins, who always see the rules). It appears only once a column has its own stale threshold, "never stale" or entry requirements (your saved choice is kept while hidden), shows on and locked while **Always show column rules** is on, and on a phone is also the first item in **Board actions** ⋮.
+1. <span class="vb-version" title="Added in 1.3">1.3+</span> **Show column rules** (everyone but board admins, who always see the rules). It appears only once a column has its own stale threshold, "never stale" or entry requirements (your saved choice is kept while hidden). It shows on and locked while **Always show column rules** is on, and on a phone is also the first item in **Board actions** ⋮.
 2. **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one; <kbd>M</kbd> cycles them), with a line saying what Children view shows. When filters are on, it also says which ones a view won't apply ("Won't apply: priority, quick filters."); they are still on when you return to Cards view.
 3. **Preset**, card density and card layout (Expanded or Compact), the last two each with a line saying what it changes.
 4. **Overlay** (the select reads its current value, "None" by default).
@@ -82,14 +82,14 @@ On the Board tab the toolbar is one measured row that gives way step by step (be
 **When the row runs short,** because the window is narrower or your system font is wider, the controls give way one step at a time, in this order, and come back in reverse as room returns:
 
 1. The count shortens to **N cards** (point at it for the full text).
-2. The View button's children hint shortens to a badge: the children glyph and the count (just the glyph when there is no exact count).
+2. The View button's children hint shortens to a badge: the children glyph and the count (only the glyph when there is no exact count).
 3. The quick filters show only their glyph and count (point at one for its name).
 4. The view tabs take their own line above the row.
 5. The count hides.
 
 **Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar. The same order is listed under **Board** in the [Keyboard shortcuts](keyboard-shortcuts.md) dialog (<kbd>?</kbd>).
 
-Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name, and at the last step the count is hidden (only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step).
+Nothing that gives way loses its reach, with one exception: until the last step the count's full text stays in its tooltip and its accessible name. At the last step the count is hidden. Only the unfiltered total, including "N in progress", stays in the summary line at the top of the **Lanes** menu; while a quick filter is on, the filtered count is not shown at that step.
 
 A quick filter keeps its button and its name, and the view tabs keep <kbd>B</kbd>, <kbd>S</kbd>, <kbd>H</kbd> and <kbd>A</kbd>. There is no setting to pin a control: the order depends only on the row's measured width, so it is the same for everyone at the same window and font size.
 

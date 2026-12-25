@@ -133,7 +133,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 
 The board toolbar gives way in a fixed order when its row runs short; the dialog lists it under **Board**, and [The board toolbar](board-toolbar.md#when-the-row-runs-short) describes each step.
 
-Every control that gives way keeps its button, its accessible name and its tooltip, except the count: it keeps its full text in its tooltip and accessible name until the last step, where it is hidden (only the unfiltered total stays, in the summary line of the **Lanes** menu; the filtered count is not shown at that step). The view tabs keep their keys above.
+Every control that gives way keeps its button, its accessible name and its tooltip, except the count: it keeps its full text in its tooltip and accessible name until the last step, where it is hidden. Only the unfiltered total stays, in the summary line of the **Lanes** menu; the filtered count is not shown at that step. The view tabs keep their keys above.
 
 ## Cards
 

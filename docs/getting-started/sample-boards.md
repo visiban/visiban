@@ -175,7 +175,7 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 
     Sales Territory (Overlay) uses all of them on one board. At most two per template are pinned to the card face.
 - **Swimlane fields.** (Not on Customer Implementation, Platform Program or Simple Kanban.) Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.
-- **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban splits one or more columns into sub-columns, shows a check on a column (for example Security review on Software Development, with some cards cleared, some waiting and some that don't need it) and groups its card fields into sets.
+- **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban splits one or more columns into sub-columns, shows a check on a column and groups its card fields into sets. For example, Software Development has a Security review check, with some cards cleared, some waiting and some that don't need it.
 - **Entry requirements.** *(1.3+)* Every template except Simple Kanban names fields a card needs before it enters a column. Some block the move and some only warn; a card that came in without a field keeps the warning in its history.
 - **Health.** *(1.3+)* A status for the board, with a note that says why.
 - **Column limits.** WIP and weight limits on the busy columns. On most templates a column is deliberately just over its limit, so you can see how that's flagged. Rollout Waves, Customer Implementation, Platform Program and Simple Kanban have none over.

@@ -173,7 +173,7 @@ The notice carries a count only (`action_type` `needs_reassignment`, no card), a
 
 Cards that have been in their current column longer than that column's stale threshold are **stale** (*changed in 1.3*).
 
-The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
+The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards. Only those who have the **Card has gone stale** preference on are notified (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
 
 The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+)*.
 
@@ -197,7 +197,7 @@ Stale cards are tinted on the board, and the tint deepens from orange to red to 
 - **Meter:** where the status line is not stale, for example in the Compact card layout or on an overdue card, a one-to-three-bar meter at the start of the title marks the step.
 - **Never-moved cards** are measured from their creation date, as in the threshold rule above.
 - **Done columns:** cards there are never tinted or badged, and the `notify_stale_cards` digest skips them too, so you are never notified about finished work.
-- **API:** the card API's `is_stale` field uses the same rule: the card's time in its current column against that column's threshold, and it is `false` for a card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* unless an active blocking relation blocks it.
+- **API:** the card API's `is_stale` field uses the same rule: the card's time in its current column against that column's threshold. It is `false` for a card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* unless an active blocking relation blocks it.
 
 See [Card aging tint](card-history.md#card-aging-tint).
 

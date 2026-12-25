@@ -45,7 +45,7 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 
 **Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card [waiting until a date](blocked-cards.md#waiting-until) is not stale until that date, unless an active blocking relation blocks it, and shows a neutral **Waiting until Nov 3** line instead. A card that is on track has none.
 
-- At Comfortable and Standard it is the one lead line under the title. A stale card reads *Stale: 14 days in Review* (whole days since it entered the column, or since it was released from planned, whichever is later; the short *Stale 14d* only when less than 180 px is left after the due date).
+- At Comfortable and Standard it is the one lead line under the title. A stale card reads *Stale: 14 days in Review*: whole days since it entered the column, or since it was released from planned, whichever is later. It reads the short *Stale 14d* only when less than 180 px is left after the due date.
 - At Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*).
 - <span class="vb-version" title="Added in 1.3">1.3+</span> A blocked card can carry a **Waiting until** date. Until then it stays blocked, but its status line is the neutral *Waiting until Nov 3 · 41d idle* and it is not stale; see [Waiting until a date](blocked-cards.md#waiting-until).
 - When a card 2× or more past the stale threshold leads with Overdue, Due soon or Blocked, the idle days join the same line: *Due in 2 days · Stale 43d* (Dense: *Due soon · 43d*).
