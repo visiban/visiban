@@ -1,6 +1,6 @@
 # Contributing to Visiban
 
-**Where to report bugs and request features:** [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues), where development happens. If you open an issue on GitHub instead, it is bridged to GitLab and you'll receive a comment with the tracking link. Merge requests are accepted on GitLab only.
+**Where to report bugs and request features:** [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues), where development happens. Issues opened on GitHub are not copied to GitLab, so please report on GitLab. Merge requests are accepted on GitLab only.
 
 Thank you for taking the time to contribute. This document covers how to report bugs, request features, and submit code changes.
 

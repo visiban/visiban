@@ -106,7 +106,7 @@ Each release pushes `<tag>-amd64` and `<tag>-arm64` to both registries so `manif
 
 ## GHCR (GitHub Container Registry)
 
-GHCR has **no per-package automatic retention setting** on any GitHub plan, so only a workflow that deletes package versions can sweep it. The only GitHub Actions workflow, `.github/workflows/issue-bridge.yml`, deletes none (checked 2026-09-27).
+GHCR has **no per-package automatic retention setting** on any GitHub plan, so only a workflow that deletes package versions can sweep it. This repository has no GitHub Actions workflow files, so nothing sweeps it (checked 2026-12-25).
 
 Packages and manual deletions were **not** checked (the `gh` token lacked `read:packages`, so `gh api orgs/visiban/packages` gave 403). To check:
 
