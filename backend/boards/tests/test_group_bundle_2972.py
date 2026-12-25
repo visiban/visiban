@@ -795,7 +795,8 @@ class ResolverTests(SimpleTestCase):
             self.assertEqual(released((1, 0), bad), [], bad)
 
     def test_tiers(self):
-        self.assertEqual(self._pairs(self._link(parent=(2, 0))), [])  # a parent on a child board
+        # A parent on a flag-off board is kept since #3513 (test_group_bundle_flag_off_parent_3513).
+        self.assertEqual(self._pairs(self._link(parent=(2, 0))), [((2, 0), (1, 0))])
         self.assertEqual(self._pairs(self._link(child=(3, 0))), [])  # a child on a parent board
         self.assertEqual(self._pairs(self._link(child=(0, 1))), [])  # one board
         self.assertEqual(self._pairs(self._link(parent=(1, 1))), [])

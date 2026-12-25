@@ -103,7 +103,9 @@ Boards keep their names from the file; a repeated name gets ` - 1`, ` - 2` and s
 
 A board that carries a `date_anchor` (the [sample boards](board-crud.md#sample-boards) do; an export never does) has its dates moved to today, as in a [board import](board-import.md#date-shifting). `links[].planned_released_at` moves with the child's board. Without an anchor nothing moves.
 
-A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the parent's board must allow children and the child's must not, a child has one parent, a parent's children are on one board, and a parent has at most 100. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
+A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the two cards are on different boards, the child's board does not allow children (`cards_can_have_children` is `false`), a child has one parent, a parent's children are on one board, a parent has at most 100, and a card is never both a parent and a child. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
+
+*(#3513)* The parent's board may have `cards_can_have_children` set to `false`: a board where the setting was turned off keeps the children its cards already had, and the import restores those links and leaves the setting off. On the imported board, as through the API, a card that came back with children can get more and its other cards can't. Because the board setting no longer keeps a child from being a parent there, that rule is checked per card: an entry whose parent is already a child in an earlier entry, or whose child is already a parent, is dropped and counted in `skipped.parent_links`, whichever is listed first.
 
 **Response:** `201 Created`
 

@@ -78,6 +78,8 @@ In the API:
 
 **What comes back:** each board as in its own JSON export, plus parent/child links, planned children (the column they are needed at and when they were released), links of archived cards, and each board's **Where new child cards go** choice.
 
+If **Cards on this board can have children** was turned off on a board whose cards still had children, those links come back too, and the setting stays off on the imported board. As on the original, the cards that came back with children can still get more, and the board's other cards can't.
+
 **What is left out:**
 
 - boards in subgroups: export each subgroup on its own (an export that includes subgroups is tracked in #3440);
