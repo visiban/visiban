@@ -60,7 +60,7 @@ A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single
 
 Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets run asynchronously (coroutines). REST requests are async-capable but go through synchronous Django views today.
 
-**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration.md#analytics-process).
+**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration-network.md#analytics-process).
 
 - Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey.
 - A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out.

@@ -191,7 +191,7 @@ On **Home**, a board row (under the status pill) and a *Jump back in* tile (afte
 
 On an install that does not run the scheduler nothing updates them after that: the time keeps aging until someone uses **Recompute now**, so an old calculated value always says how old it is. **Never computed** is shown for a lane added since the last run, and for any board or lane that has no calculation time yet.
 
-**"Overdue" follows the instance time zone.** A due date is a plain date, so "overdue" turns over at midnight in the `INSTANCE_TIMEZONE` setting, which is UTC unless your administrator sets it (see [Instance time zone](../administration/configuration.md#instance-time-zone)).
+**"Overdue" follows the instance time zone.** A due date is a plain date, so "overdue" turns over at midnight in the `INSTANCE_TIMEZONE` setting, which is UTC unless your administrator sets it (see [Instance time zone](../administration/configuration-features.md#instance-time-zone)).
 
 - With the default, a team far from UTC can see a card read as overdue a few hours early or late.
 - The card face uses the same rule and zone (see [Overdue](cards.md#overdue)).

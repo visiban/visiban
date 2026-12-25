@@ -159,7 +159,7 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 Upload an attachment (`multipart/form-data`). **Minimum role: Collaborator.**
 
 - **Max size:** 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var.
-- **Quotas (since 1.3):** a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)).
+- **Quotas (since 1.3):** a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits-attachments.md#attachment-limits)).
 - Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*); the request has no effect.
 
 | Form field | Type | Required | Description |
@@ -221,7 +221,7 @@ The server validates both the declared `Content-Type` and the file's magic bytes
 { "detail": "File too large. Maximum size is 10 MB." }
 ```
 
-**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](../administration/limits.md#attachment-limits)). The upload that would break either is refused and nothing is stored.
+**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](../administration/limits-attachments.md#attachment-limits)). The upload that would break either is refused and nothing is stored.
 
 Attachments already on the card are kept. Deleting one makes room.
 
@@ -302,7 +302,7 @@ The `detail` depends on the reason. For a file that is not an image:
 { "code": "inline_image_rejected", "detail": "Only PNG, JPEG, WebP and GIF images can be added to a description or comment, so this file was not uploaded. Add it under Links and files instead." }
 ```
 
-**Error response (storage budget reached)** — `400 Bad Request` *(since 1.3)*. An operator may cap the attachment bytes stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site (`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default (see [Storage budgets](../administration/limits.md#storage-budgets)).
+**Error response (storage budget reached)** — `400 Bad Request` *(since 1.3)*. An operator may cap the attachment bytes stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site (`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default (see [Storage budgets](../administration/limits-attachments.md#storage-budgets)).
 
 The upload that would go over either is refused and nothing is stored. The per-card quota is checked first, then the board budget, then the site budget. The `detail` names the limit, never the current usage.
 

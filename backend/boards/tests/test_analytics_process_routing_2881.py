@@ -31,8 +31,8 @@ COMPOSE_TEMPLATES = (REPO_ROOT / "nginx" / "app.conf.template", REPO_ROOT / "ngi
 HELM_CONFIGMAP = REPO_ROOT / "helm" / "visiban" / "templates" / "frontend-configmap.yaml"
 LOAD_TEST_HARNESS = REPO_ROOT / "scripts" / "nightly_load_test.py"
 DOC_PAGES = (
-    REPO_ROOT / "docs" / "administration" / "configuration.md",
-    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md",
+    REPO_ROOT / "docs" / "administration" / "configuration-network.md",
+    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3-deployment.md",
 )
 
 BACKEND_ROOT = REPO_ROOT / "backend"
@@ -261,7 +261,7 @@ class ProxyConfigParityTests(SimpleTestCase):
 # Exact phrases the 1.3 docs used while the backend pod was a single container.
 # Each is false once the analytics container is on by default.
 _STALE_PHRASES = {
-    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md": (
+    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3-deployment.md": (
         "`requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged",
         "The backend pod may now use up to 1 GiB.",
     ),
@@ -321,7 +321,7 @@ def backend_image_services_without_ca_hint(compose_text):
     return missing
 
 
-_UPGRADE_13 = REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md"
+_UPGRADE_13 = REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3-deployment.md"
 _COMPOSE_NGINX_REFRESH = (
     "`./init-prod.sh`",
     "`docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`",

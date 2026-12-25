@@ -34,7 +34,7 @@ helm test visiban-demo -n visiban-demo --logs
 | `demo.seed.*` | | `activeDeadlineSeconds` and `backoffLimit` of the seed hook |
 | `demo.throttle.userRate` | *(empty)* | `DEMO_THROTTLE_USER_RATE` |
 | `demo.resourceQuota.*` | off | A ResourceQuota and a LimitRange for the namespace |
-| `backend.settings.numProxies` | *required, ≥ 1* | `NUM_PROXIES`, [the client-IP depth](configuration.md#reverse-proxies-and-the-client-ip) |
+| `backend.settings.numProxies` | *required, ≥ 1* | `NUM_PROXIES`, [the client-IP depth](configuration-network.md#reverse-proxies-and-the-client-ip) |
 
 **Yes, but:**
 

@@ -216,7 +216,7 @@ python manage.py seed_demo_data --force --wipe --demo-site --reset-database
 
 The Helm chart's seed hook and hourly reset CronJob run exactly this command. A per-board `--wipe` is not enough for a public demo: it leaves sessions (visitors stay signed in), rows that deleting a board does not reach (`BoardEvent.board_id` is deliberately not a foreign key), and anything a visitor created elsewhere. After the flush the command re-applies the Sites domain from `SITE_DOMAIN`.
 
-See [Demo mode](configuration.md#demo-mode) for the settings.
+See [Demo mode](configuration-features.md#demo-mode) for the settings.
 
 ### Threat model
 

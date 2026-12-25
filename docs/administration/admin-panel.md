@@ -120,7 +120,7 @@ Set **Docs address** to send them to your own copy of the docs instead, for exam
 - Open tabs pick up a change the next time they reload site settings: on a page reload, after signing in, or when someone returns to the tab.
 - Changes to this field are recorded in [Change history](#change-history) (`docs_base_url.changed`).
 
-See [In-app help links](configuration.md#in-app-help-links) for the build-time alternative.
+See [In-app help links](configuration-features.md#in-app-help-links) for the build-time alternative.
 
 ### Backups note
 

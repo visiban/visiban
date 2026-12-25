@@ -281,7 +281,7 @@ If your pod, service or node ranges are not in the default deny list, replace `d
 
 ### Limits and tuning
 
-All settings, with their defaults, are in [Limits: Webhooks](../administration/limits.md#webhooks): timeouts, retry and turn-off thresholds, and caps of 10 webhooks per board, 25 per user and 1000 per server.
+All settings, with their defaults, are in [Limits: Webhooks](../administration/limits-webhooks.md#webhooks): timeouts, retry and turn-off thresholds, and caps of 10 webhooks per board, 25 per user and 1000 per server.
 
 Since 1.3 the dispatcher also limits what one receiver gets, however many boards point webhooks at it: at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) in flight at once, per destination host. A webhook whose host is at a limit waits for a later run; it is not a failure, so it neither backs off nor moves toward being turned off.
 

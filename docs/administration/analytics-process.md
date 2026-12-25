@@ -15,7 +15,7 @@ It runs the same image and settings as the main process and answers the whole AP
 - `summary/` and `analytics/`
 - the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`
 
-`metrics/parents/`, `movements/`, exports, the WebSocket and the MCP server stay on the main process. The full list, the regular expression for a custom proxy and the Helm fallback rules are in [Analytics process](configuration.md#analytics-process).
+`metrics/parents/`, `movements/`, exports, the WebSocket and the MCP server stay on the main process. The full list, the regular expression for a custom proxy and the Helm fallback rules are in [Analytics process](configuration-network.md#analytics-process).
 
 | | Compose | Helm |
 |---|---|---|
@@ -34,14 +34,14 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
     - One Overview on a 12k-card board peaked at 551 MB, and one on a 2.4k-card board with three years of history at 1.1 GB.
     - The largest process peak measured was 1,956 MB.
 - **Memory is not given back:** the process keeps its high-water mark after a burst, so leave headroom above the peak, not just above idle.
-- **Concurrency:** each process admits `ANALYTICS_MAX_CONCURRENT` analytics requests at once. See [Sizing analytics for your pod](limits.md#sizing-analytics-for-your-pod).
+- **Concurrency:** each process admits `ANALYTICS_MAX_CONCURRENT` analytics requests at once. See [Sizing analytics for your pod](limits-analytics.md#sizing-analytics-for-your-pod).
 - **Not measured:** the drill-down day and the other routed actions beyond the Overview and full Analytics response have no separate sizing table here. Measure your own instance before relying on them.
 
 ## Health and what to watch
 
 - **Health check:** both platforms probe `GET /api/health/liveness/` on the process. Compose's `backend-analytics` healthcheck sends your `DOMAIN` as the Host header, and reports healthy while the process is turned off. Helm has a liveness probe (and a startup probe when enabled) on the `analytics` container and, on purpose, **no readiness probe**: a slow analytics process never takes the pod out of the Service.
 - **Restarts:** on Helm, a restart of the `analytics` container (crash, out-of-memory kill, failed liveness probe) takes the pod out of the Service for both ports until it runs again. With `backendReplicaCount: 1` the whole API answers `502` for that time. On Compose, analytics requests fail while `backend-analytics` is down and the rest of the API is unaffected.
-- **Logs:** each analytics computation writes one `analytics.replay` line, with `outcome=ok|busy|too_large|timeout|disconnected|error`. See [The analytics log line](limits.md#the-analytics-log-line).
+- **Logs:** each analytics computation writes one `analytics.replay` line, with `outcome=ok|busy|too_large|timeout|disconnected|error`. See [The analytics log line](limits-analytics.md#the-analytics-log-line).
     - Compose: `docker compose -f docker-compose.prod.yml logs backend-analytics`.
     - Helm: `kubectl logs <backend pod> -c analytics`.
 - **Watch:** container memory against its limit, container restarts, and the counts of `busy`, `too_large` and `timeout` outcomes.
@@ -62,7 +62,7 @@ Details: [Database connection pool](sizing.md#database-connection-pool).
 Everything then runs in the main process, as before 1.3, and the separation is lost: a heavy Analytics request can slow card requests again, and the main process needs the memory the analytics process had. The API answers the same.
 
 - **Compose:** set `ANALYTICS_PROCESS_ENABLED=false` in `.env`, then run `docker compose -f docker-compose.prod.yml up -d`. nginx sends analytics to `backend`; the `backend-analytics` container stays defined and idles.
-- **Helm:** set `backend.analyticsProcess.enabled: false`. On a running release this is briefly visible; see [Analytics process](configuration.md#analytics-process).
+- **Helm:** set `backend.analyticsProcess.enabled: false`. On a running release this is briefly visible; see [Analytics process](configuration-network.md#analytics-process).
 
 ## Examples
 
@@ -90,5 +90,5 @@ backend:
 
 ## Next steps
 
-- [Analytics process](configuration.md#analytics-process): routes, fallback and stability promise
+- [Analytics process](configuration-network.md#analytics-process): routes, fallback and stability promise
 - [Sizing](sizing.md) and [Limits](limits.md)

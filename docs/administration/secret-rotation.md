@@ -341,7 +341,7 @@ beyond loopback. The chart uses the one value in two places:
     The Nginx rules match the address of the connection reaching the frontend pod,
     which is the ingress controller's pod address. The backend middleware uses the
     client address derived from `X-Forwarded-For` and `NUM_PROXIES` (the chart renders `2`
-    behind its Ingress by default, see [Reverse proxies](configuration.md#reverse-proxies-and-the-client-ip)).
+    behind its Ingress by default, see [Reverse proxies](configuration-network.md#reverse-proxies-and-the-client-ip)).
     Because one `adminAllowedIPs` value feeds both, list the ingress controller's range
     (for Nginx) as well as the client addresses (for Django).
 

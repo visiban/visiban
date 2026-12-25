@@ -103,7 +103,7 @@ Recipients opt in with the **Due date approaching** preference. Cards that are a
 
 **Scheduling:** the scan runs from the `notify_due_soon` management command rather than on a request, so it has to be scheduled. It runs daily at 07:00 UTC once you turn on the shipped scheduler (the Compose `scheduler` profile or the Helm `scheduledJobs.enabled` value), and **nothing is sent until you do**.
 
-The due-soon window, and the rule that a card is notified once per due date, follow the [instance time zone](../administration/configuration.md#instance-time-zone) (`INSTANCE_TIMEZONE`, UTC by default). See [Scheduled Jobs](../administration/scheduled-jobs.md).
+The due-soon window, and the rule that a card is notified once per due date, follow the [instance time zone](../administration/configuration-features.md#instance-time-zone) (`INSTANCE_TIMEZONE`, UTC by default). See [Scheduled Jobs](../administration/scheduled-jobs.md).
 
 ```bash
 python manage.py notify_due_soon
@@ -299,7 +299,7 @@ There is no retry and no queue: a notification email is only useful promptly, an
 
 ### Extending delivery
 
-Notification creation fires a `post_notification_created` signal, which is a stable extension point: additional delivery backends attach to it without modifying any file in this repository. See [Open core boundary](../architecture/open-core-boundary.md#oss-extension-points-implementation-status).
+Notification creation fires a `post_notification_created` signal, which is a stable extension point: additional delivery backends attach to it without modifying any file in this repository. See [Open core boundary](../architecture/open-core-boundary-extension-points.md#oss-extension-points-implementation-status).
 
 ---
 

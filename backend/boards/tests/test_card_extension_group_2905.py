@@ -95,8 +95,8 @@ class SectionGroupPinnedTests(_Base):
         self.assertEqual(tuple(re.findall(r'"([a-z]+)"', match.group(1))), SECTION_GROUPS)
 
     def test_docs_name_every_group(self):
-        for doc in ("docs/architecture/open-core-boundary.md", "docs/development/card-detail-extensions.md", "docs/api/card-relations.md"):
+        for doc in ("docs/architecture/open-core-boundary-extension-points.md", "docs/development/card-detail-extensions.md", "docs/api/card-relations.md"):
             text = (REPO / doc).read_text()
             for group in SECTION_GROUPS:
                 self.assertIn(f"`{group}`", text, f"{doc} does not name group `{group}`")
-        self.assertIn("test_card_extension_group_2905.py", (REPO / "docs/architecture/open-core-boundary.md").read_text())
+        self.assertIn("test_card_extension_group_2905.py", (REPO / "docs/architecture/open-core-boundary-extension-points.md").read_text())

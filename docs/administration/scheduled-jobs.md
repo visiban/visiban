@@ -2,7 +2,7 @@
 
 Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs.enabled=true`) so the notification scans run. On Compose the board-event prune also runs by default; the notification prune stays off until you enable it. On Helm both prune jobs stay off until you enable each one.
 
-**Why it matters:** Visiban has no task queue, and nothing runs these commands on a web request. Without a schedule, opted-in users never get due-date or stale-card notifications. The due-soon window and its once-per-card rule follow [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) (UTC by default).
+**Why it matters:** Visiban has no task queue, and nothing runs these commands on a web request. Without a schedule, opted-in users never get due-date or stale-card notifications. The due-soon window and its once-per-card rule follow [`INSTANCE_TIMEZONE`](configuration-features.md#instance-time-zone) (UTC by default).
 
 !!! note "Added in 1.2"
     Before 1.2, Visiban documented these commands but shipped nothing to run
@@ -171,7 +171,7 @@ scheduledJobs:
 
 **Yes, but:**
 
-- **`scheduledJobs.timeZone`:** empty means the controller's zone, which is UTC on almost every cluster. Set it to the same zone as [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) so the jobs run at local times.
+- **`scheduledJobs.timeZone`:** empty means the controller's zone, which is UTC on almost every cluster. Set it to the same zone as [`INSTANCE_TIMEZONE`](configuration-features.md#instance-time-zone) so the jobs run at local times.
 
 Every CronJob uses `concurrencyPolicy: Forbid`, so a slow run is never joined by the next. The pods carry `app.kubernetes.io/component: scheduler`; with `networkPolicy.enabled=true`, that label may reach PostgreSQL and Valkey.
 
@@ -196,7 +196,7 @@ kubectl create job -n <namespace> --from=cronjob/visiban-notify-due-soon notify-
 - Each board is computed in its own transaction under its own row lock, so two runs at once (the job and a manual recompute) never record a change twice.
 - One board that fails is logged and skipped; the command then exits non-zero.
 
-**Time zones.** "Overdue" uses today's date in [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) (UTC by default), so a team far from UTC should set it or a card can turn overdue a few hours early or late.
+**Time zones.** "Overdue" uses today's date in [`INSTANCE_TIMEZONE`](configuration-features.md#instance-time-zone) (UTC by default), so a team far from UTC should set it or a card can turn overdue a few hours early or late.
 
 `INSTANCE_TIMEZONE` does not move the job itself: it runs at 02:00 UTC by default (18:00 or 19:00 the previous day in Los Angeles, about 11 hours after local midnight in Tokyo), so a card that turns overdue at local midnight is not counted until the next auto run.
 

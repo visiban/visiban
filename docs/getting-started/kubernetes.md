@@ -126,7 +126,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERS
 
 That single command is all a fresh install needs, including the bundled PostgreSQL. The chart creates it and waits for it as part of the same release.
 
-**How it works:** three init containers run in order inside each backend pod, before the application containers start. The pod then runs the `backend` container and, by default since 1.3, a second `analytics` container on port 8001 that serves the board analytics routes (set `backend.analyticsProcess.enabled: false` for a single-container pod; see [Analytics process](../administration/configuration.md#analytics-process)):
+**How it works:** three init containers run in order inside each backend pod, before the application containers start. The pod then runs the `backend` container and, by default since 1.3, a second `analytics` container on port 8001 that serves the board analytics routes (set `backend.analyticsProcess.enabled: false` for a single-container pod; see [Analytics process](../administration/configuration-network.md#analytics-process)):
 
 1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
 
@@ -219,7 +219,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached (added in 1.3) |
 | `backend.settings.dimensionMatrixCacheTtlSeconds` | unset (the backend default of `120`) | `DIMENSION_MATRIX_CACHE_TTL_SECONDS`: cache lifetime, in seconds, for dimension matrix cursor pages (added in 1.3) |
 | `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) (added in 1.3) |
-| `backend.analyticsProcess.enabled` | `true` | Runs the second `analytics` container (port 8001) that serves the board analytics routes; `false` restores the single-container pod (added in 1.3; see [Analytics process](../administration/configuration.md#analytics-process)) |
+| `backend.analyticsProcess.enabled` | `true` | Runs the second `analytics` container (port 8001) that serves the board analytics routes; `false` restores the single-container pod (added in 1.3; see [Analytics process](../administration/configuration-network.md#analytics-process)) |
 | `backend.analyticsProcess.resources` | requests `50m` / `192Mi`, limits `500m` / `1Gi` | CPU and memory for the `analytics` container; the pod's totals are the sum of both containers (added in 1.3; see [Sizing](../administration/sizing.md#the-analytics-process)) |
 | `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend pod; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
 | `backend.preStopSleepSeconds` | unset (no hook) | Sleeps in a preStop hook so the pod leaves the Service endpoints before daphne gets SIGTERM; counts against the grace period (added in 1.3) |
@@ -374,7 +374,7 @@ backend:
 
 - Keep `forceInsecureCookies: false` (the default) and set `corsAllowedOrigins` to `https://...` as usual.
 - Make sure `backend.settings.numProxies` matches your proxy chain. The chart renders `2` (this chart's frontend nginx plus the ingress controller) when the ingress is enabled and the frontend Service is `ClusterIP`.
-- Set `numProxies` explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration.md#reverse-proxies-and-the-client-ip).
+- Set `numProxies` explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration-network.md#reverse-proxies-and-the-client-ip).
 
 Since 1.3 the chart's nginx passes the `X-Forwarded-Proto: https` header on, and Django treats the request as secure.
 

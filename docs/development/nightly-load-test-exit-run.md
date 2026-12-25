@@ -65,7 +65,7 @@ The script fires each open as a different one of them, after confirming through 
 <a id="exit-run-two-server-processes"></a>
 ### Two server processes, as a default install runs them
 
-Since 1.3 the bundled proxies send the board analytics routes to a second server process, the [analytics process](../administration/configuration.md#analytics-process). The exit run measures that topology by default (`LOAD_TEST_EXIT_ANALYTICS_PROCESS=true`):
+Since 1.3 the bundled proxies send the board analytics routes to a second server process, the [analytics process](../administration/configuration-network.md#analytics-process). The exit run measures that topology by default (`LOAD_TEST_EXIT_ANALYTICS_PROCESS=true`):
 
 - **The servers:** the job starts a second plain `daphne` on port 8001 with the same per-command variables (`DEBUG=False`, `ANALYTICS_MAX_CONCURRENT`, `MALLOC_ARENA_MAX`, `CORS_ALLOWED_ORIGINS`).
     - Its PID goes in `VISIBAN_LOAD_TEST_ANALYTICS_SERVER_PID_FILE` and its output in the `nightly-load-test-analytics-server.log` artifact.

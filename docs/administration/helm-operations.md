@@ -291,7 +291,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 
 - Ingress controller → frontend (port 8080, the frontend container's own listen port, #1224; the frontend Service itself still fronts port 80 by default)
 - Frontend (and the `helm test` probe) → backend (port 8000)
-- Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration.md#analytics-process))
+- Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
 - Backend → PostgreSQL (port 5432)
 - Backend → Valkey (port 6379)
 
@@ -343,7 +343,7 @@ To use an `emptyDir` instead (data lost on pod restart):
 
 ## Scaling
 
-Each backend pod runs two server processes by default (the `backend` container and the `analytics` container, see [Analytics process](configuration.md#analytics-process)); replicas multiply both.
+Each backend pod runs two server processes by default (the `backend` container and the `analytics` container, see [Analytics process](configuration-network.md#analytics-process)); replicas multiply both.
 
 The chart defaults to one replica of each workload. Before you raise `backendReplicaCount`, work through [Scaling](../architecture/scaling.md#application-server-daphne-asgi): media storage, rollouts, and disruption budgets all need attention.
 
