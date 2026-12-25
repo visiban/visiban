@@ -31,7 +31,7 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 
 <a id="overdue"></a>**Overdue:** a card is overdue when it has a due date before today and is still open. A card in a done column or an archived card is never overdue or *Due soon*.
 
-- "Today" is the date in the instance time zone (`INSTANCE_TIMEZONE`, UTC unless your administrator sets it; see [Instance time zone](../administration/configuration.md#instance-time-zone)), so a card due today is *Due soon* until midnight in that zone, then *Overdue*.
+- "Today" is the date in the instance time zone (`INSTANCE_TIMEZONE`, UTC unless your administrator sets it; see [Instance time zone](../administration/configuration-features.md#instance-time-zone)), so a card due today is *Due soon* until midnight in that zone, then *Overdue*.
 - The Overdue status line and border, the Show chips, the lane counts, the **Overdue** filter and [auto health status](health-status.md) use this rule.
 - Two things still follow your personal time zone: the due date's own label (*Due today*, *Due tomorrow*) and the **Due today** and **Due this week** filters, so around midnight a card can match neither **Overdue** nor **Due today**.
 - The card list's `?overdue=` API filter applies only the date part, so combine it with the column and archive filters for the full rule.

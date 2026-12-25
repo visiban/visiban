@@ -121,7 +121,7 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 
 **What it decides:** due dates are plain dates, so without a zone a card turns overdue at midnight UTC.
 
-- **Overdue**, everywhere it shows: the card list filter, the auto health count, and the card face's overdue badge, border, status line and Show chips. The web app reads the zone from `GET /api/v1/auth/site-config/`, so both sides turn a card overdue at the same midnight. See [Overdue](../features/cards.md#overdue).
+- **Overdue**, everywhere it shows: the card list filter, the auto health count, and the card face's overdue badge, border, status line and Show chips. The web app reads the zone from `GET /api/v1/auth/site-config/`, so both sides turn a card overdue at the same midnight. See [Overdue](../features/cards-display.md#overdue).
 - The `notify_due_soon` job's due-soon window.
 - [Auto health status](../features/health-status.md).
 

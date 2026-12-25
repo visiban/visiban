@@ -53,7 +53,7 @@ Time-in-column and flow data derived from `CardMovement` records, on one scrolli
 
     <span class="vb-version" title="Added in 1.3">1.3+</span> Then the time they were fetched ("Updated 1:42 PM", in the board's time zone) and **Refresh**, which fetches the view on screen again with the same filters. While a request is running the button reads **Refreshing…** and does nothing.
 
-    The page never refetches on its own when cards move, because the server computes a limited number of Analytics requests at once (see [Analytics limits](../administration/limits.md#analytics-limits)), so a page left open says how old its numbers are instead.
+    The page never refetches on its own when cards move, because the server computes a limited number of Analytics requests at once (see [Analytics limits](../administration/limits-analytics.md#analytics-limits)), so a page left open says how old its numbers are instead.
 2. **Filter bar:** one **Date range**, **Swimlane** and **Label** selection for the whole page (see [Filters](analytics-views.md#filters)), and **Export CSV** for admins.
 3. Four sections, one per question:
     - **What is happening?** The **Bottleneck** panel and four [headline tiles](analytics-flow-charts.md#headline-tiles).
@@ -81,7 +81,7 @@ From 1024px wide the paired panels sit side by side; below that every panel take
     - **Too much history:** a board with more history than the server is set up to analyze in one request shows **This board has more history than this server is set up to analyze** and suggests asking your administrator; it is not retried.
     - **Too slow:** a request that runs longer than the server allows (45 seconds by default) is stopped, so a long period on an old board ends with a message rather than a page that never loads. The page shows **This took longer than the server allows** with the next step, and it offers no **Retry**, because the same request would run as long again.
 
-    The history and time messages suggest a shorter period where one would help (the charts and the swimlanes table, which read only the cards active in the period). A chart's day drill-down reads every card on the board whatever the period, and the Summary tab has no period, so those only suggest asking your administrator. Administrators: see [Analytics limits](../administration/limits.md#analytics-limits).
+    The history and time messages suggest a shorter period where one would help (the charts and the swimlanes table, which read only the cards active in the period). A chart's day drill-down reads every card on the board whatever the period, and the Summary tab has no period, so those only suggest asking your administrator. Administrators: see [Analytics limits](../administration/limits-analytics.md#analytics-limits).
 - **No cards match these filters.** The message names the active swimlane, label and period, with one removable chip per filter. **Show last 90 days** appears when the period is shorter than 90 days, and **Clear all filters** resets the date range, swimlane and label, including a choice you made after the result on screen was loaded. It does not predict how many cards a wider filter would match.
 
 ### Empty states
@@ -101,7 +101,7 @@ While an analytics view is loading, other requests to the server can respond mor
 The limits below show on a board with about three years of history and 12k active cards. They were measured with `ANALYTICS_MAX_CONCURRENT=1` on `daphne`.
 
 - **Drill-down memory.** One cumulative-flow day drill-down (`?date=`) peaked at about 676-720 MB of process memory before 1.3 cut what it holds (#2962), which has not been measured again on that runner. The chart's default backend memory limit is `1Gi` for this reason. See [Backend memory and CPU sizing](../administration/sizing.md#backend-memory-and-cpu-sizing).
-- **Overview and cumulative flow are refused.** A board that old holds more movements than `ANALYTICS_MAX_MOVEMENTS` (150000 by default), so the Overview and the cumulative flow chart without a date return `422 analytics_too_large`. This is by design: the limit protects the backend from running out of memory. See [Analytics limits](../administration/limits.md#analytics-limits).
+- **Overview and cumulative flow are refused.** A board that old holds more movements than `ANALYTICS_MAX_MOVEMENTS` (150000 by default), so the Overview and the cumulative flow chart without a date return `422 analytics_too_large`. This is by design: the limit protects the backend from running out of memory. See [Analytics limits](../administration/limits-analytics.md#analytics-limits).
 
 ### API reference
 
