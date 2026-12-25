@@ -222,6 +222,23 @@ describe("CardItem — pinned custom field chips (#371)", () => {
     expect(screen.getByTitle("Stage: Beta")).toBeInTheDocument();
   });
 
+  it("sends only the edited field, so a second quick edit cannot write the first one's old value back (#3487)", async () => {
+    vi.mocked(cardsApi.updateCard).mockReset();
+    vi.mocked(cardsApi.updateCard).mockReturnValue(new Promise(() => {}));
+    render(
+      <CardItem
+        card={makeCard({ custom_field_values: [{ field_definition: 5, value: "false" }, { field_definition: 6, value: "false" }] })}
+        customFieldDefinitions={[makeDefinition({ field_type: "checkbox", name: "Blocked" }), makeDefinition({ id: 6, field_type: "checkbox", name: "Signed" })]}
+        boardId={7}
+        onCardUpdated={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Blocked: No/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Signed: No/ }));
+    await waitFor(() => expect(cardsApi.updateCard).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(cardsApi.updateCard).mock.calls[1][2]).toEqual({ custom_field_values: [{ field_definition: 6, value: "true" }] });
+  });
+
   it("toggling a checkbox chip issues an optimistic update via updateCard and calls onCardUpdated on success", async () => {
     const updatedCard = makeCard({ custom_field_values: [{ field_definition: 5, value: "true" }] });
     vi.mocked(cardsApi.updateCard).mockResolvedValue(updatedCard);

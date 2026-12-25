@@ -127,4 +127,11 @@ commits = [
   # `gitleaks:allow`, but gitleaks-commits scans each commit's own patch, so the introducing
   # commit is exempted by commit, not by file. Never a credential.
   "e38f403f9264693028a11d88e576fea8310dbe88",
+  # #3446: two commits added a literal fixture password to tests under
+  # backend/accounts/tests/ (test_confirm_keeps_account_email_3446.py and
+  # test_manage_email_remove.py). Used only against the throwaway test database,
+  # never a real credential; the current tree uses a value the rule does not match,
+  # so these exist only in history. Re-pin if the branch is rebased.
+  "e4c3a80ca07a8b44665ef8d8742cf1638f2837e2",
+  "fc877fd60f83d1ebf2b0feab54ea75137ea066d2",
 ]

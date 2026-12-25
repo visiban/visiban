@@ -8,7 +8,7 @@ import type { BoardFull, BoardUser, Card, CardChecklistItem, CustomFieldDefiniti
 const putPlan = vi.fn();
 vi.mock("../api/cards", () => ({
   getCardActivities: () => Promise.resolve([]),
-  putDimensionPlan: (...a: unknown[]) => putPlan(...a),
+  patchDimensionPlan: (...a: unknown[]) => putPlan(...a),
   getCard: vi.fn(),
 }));
 

@@ -74,6 +74,8 @@ Admins can double-click the swimlane band, or choose **Edit swimlane…** from i
 
 Admins add a swimlane with **+ Add swimlane** below the last lane (once the board has one), or insert one next to an existing lane with **Add swimlane above…** or **Add swimlane below…** in its **⋮** menu.
 
+The **Add Swimlane** dialog says where the new swimlane will go *(1.3+)*: at the end, at the start, or between two named swimlanes. It names neighbors in the saved board order, not in your sorted or filtered view, and follows other people's swimlane changes while the dialog is open. A board with no swimlanes shows no line.
+
 ### Go to a lane
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

@@ -69,6 +69,25 @@ def check_password_reset_token_generator(app_configs, **kwargs):
     return errors
 
 
+@checks.register(checks.Tags.security)
+def check_login_by_code_off(app_configs, **kwargs):
+    """Login by code is unsupported; leave it off (#3446).
+
+    No environment variable turns it on; this is for a settings include that does.
+    """
+    from allauth.account import app_settings as allauth_settings
+
+    if not getattr(allauth_settings, "LOGIN_BY_CODE_ENABLED", False):
+        return []
+    return [
+        checks.Warning(
+            "Login by code is unsupported; leave it off.",
+            hint="Unset ACCOUNT_LOGIN_BY_CODE_ENABLED.",
+            id="accounts.W004",
+        )
+    ]
+
+
 _SIGNED_COOKIES_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 
 

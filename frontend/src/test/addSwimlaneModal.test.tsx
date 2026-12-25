@@ -39,6 +39,22 @@ describe('AddSwimlaneModal', () => {
     expect(screen.getByRole('button', { name: 'Add Swimlane' })).toBeInTheDocument()
   })
 
+  it('describes Name with the position line, and keeps it beside a name error (#3481)', async () => {
+    const text = 'Goes at the end, after “Acme”.'
+    mockCreateSwimlane.mockRejectedValueOnce({ response: { data: { name: ['Taken.'] } } })
+    render(<AddSwimlaneModal boardId={1} onAdded={onAdded} onClose={onClose} positionText={text} />)
+    const name = screen.getByPlaceholderText('Swimlane name')
+    expect(name).toHaveAccessibleDescription(text)
+    expect(screen.getByText(text)).toHaveClass('break-words')
+    await userEvent.setup().type(name, 'Acme{Enter}')
+    await waitFor(() => expect(name).toHaveAccessibleDescription(`${text} Taken.`))
+  })
+
+  it('draws no position line without one (#3481)', () => {
+    render(<AddSwimlaneModal boardId={1} onAdded={onAdded} onClose={onClose} positionText={null} />)
+    expect(screen.getByPlaceholderText('Swimlane name')).not.toHaveAttribute('aria-describedby')
+  })
+
   it('gives Cancel a focus ring and type="button" (#1737)', () => {
     render(<AddSwimlaneModal boardId={1} onAdded={onAdded} onClose={onClose} />)
     const cancel = screen.getByRole('button', { name: 'Cancel' })

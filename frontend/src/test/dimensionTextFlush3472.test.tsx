@@ -6,7 +6,7 @@ import type { BoardFull, Card, CustomFieldDefinition } from "../types";
 const putPlan = vi.fn();
 vi.mock("../api/cards", () => ({
   getCardActivities: () => Promise.resolve([]),
-  putDimensionPlan: (...a: unknown[]) => putPlan(...a),
+  patchDimensionPlan: (...a: unknown[]) => putPlan(...a),
   getCard: vi.fn(),
 }));
 import { getCard } from "../api/cards";
@@ -19,9 +19,9 @@ const board = {
     id: 1, name: "Legal review", field_type: "dropdown", choices: ["Pending"], position: 1, is_dimension: true, choice_resolutions: {},
   }] as unknown as CustomFieldDefinition[],
 } as unknown as BoardFull;
-const card = (next_action = "Draft", updated_at = "t0") => ({
+const card = (next_action = "Draft", updated_at = "t0", target_date = "2026-12-01") => ({
   id: 7, column: 1, swimlane: 1, version: 1, dimension_states: [], custom_field_values: [],
-  dimension_plans: [{ field_id: 1, owner: null, next_action, target_date: "2026-12-01", updated_at }],
+  dimension_plans: [{ field_id: 1, owner: null, next_action, target_date, updated_at }],
 }) as unknown as Card;
 const section = (c = card(), canEdit = true) =>
   <CardDimensionsSection board={board} card={c} canEdit={canEdit} onCardUpdated={vi.fn()} onSaveValue={vi.fn()} />;
@@ -31,8 +31,6 @@ const date = () => screen.getByLabelText("Target date (optional)") as HTMLInputE
 const type = (value: string) => fireEvent.change(text(), { target: { value } });
 const pick = (value: string) => fireEvent.change(date(), { target: { value } });
 const hidePage = () => act(() => { window.dispatchEvent(new Event("pagehide")); });
-const body = (next_action: string, target_date = "2026-12-01", owner_id: number | null = null) =>
-  ({ owner_id, next_action, target_date });
 const sent = () => putPlan.mock.calls.map((c) => c[3]);
 const settle = () => act(async () => {});
 
@@ -44,7 +42,7 @@ describe("dimension Next action (#3472)", () => {
     const view = render(section());
     type("Call Ana");
     view.unmount();
-    expect(sent()).toEqual([body("Call Ana")]);
+    expect(sent()).toEqual([{ next_action: "Call Ana" }]);
   });
 
   it("saves once on page hide, and not again on close", () => {
@@ -53,7 +51,7 @@ describe("dimension Next action (#3472)", () => {
     hidePage();
     hidePage();
     view.unmount();
-    expect(sent()).toEqual([body("Call Ana")]);
+    expect(sent()).toEqual([{ next_action: "Call Ana" }]);
   });
 
   it("does not resend text that blur already sent", () => {
@@ -90,49 +88,25 @@ describe("dimension Next action (#3472)", () => {
     expect(putPlan).toHaveBeenCalledTimes(1);
   });
 
-  it("sends one PUT with both when text and date are dirty", () => {
+  it("sends one request with both when text and date are dirty", () => {
     const view = render(section());
     type("Call Ana");
     pick("2026-12-10");
     hidePage();
     view.unmount();
-    expect(sent()).toEqual([body("Call Ana", "2026-12-10")]);
+    expect(sent()).toEqual([{ next_action: "Call Ana", target_date: "2026-12-10" }]);
   });
 
-  it("carries text in flight on a date save, and a date in flight on a text save", () => {
-    const view = render(section());
+  // #3479: the server keeps the parts a save leaves out, so overlapping saves cannot undo each other in any order.
+  it("sends only the part that changed while another part's save is on its way", () => {
+    render(section());
     type("Call Ana");
     fireEvent.blur(text());
-    pick("2026-12-10");
-    view.unmount();
-    expect(sent()).toEqual([body("Call Ana"), body("Call Ana", "2026-12-10")]);
-    putPlan.mockClear();
-    render(section());
     pick("2026-12-10");
     fireEvent.blur(date());
-    type("Call Ana");
-    fireEvent.blur(text());
-    expect(sent()).toEqual([body("Draft", "2026-12-10"), body("Call Ana", "2026-12-10")]);
-  });
-
-  it("carries text in flight on an owner save", () => {
-    render(section());
-    type("Call Ana");
-    fireEvent.blur(text());
     fireEvent.click(screen.getByRole("combobox", { name: /Owner$/ }));
     fireEvent.click(screen.getByRole("option", { name: "Ana" }));
-    expect(sent()[1]).toEqual(body("Call Ana", "2026-12-01", 2));
-  });
-
-  it("does not carry a save that already failed", async () => {
-    putPlan.mockRejectedValueOnce(new Error("offline"));
-    render(section());
-    type("Call Ana");
-    fireEvent.blur(text());
-    await settle();
-    pick("2026-12-10");
-    fireEvent.blur(date());
-    expect(sent()[1]).toEqual(body("Draft", "2026-12-10"));
+    expect(sent()).toEqual([{ next_action: "Call Ana" }, { target_date: "2026-12-10" }, { owner_id: 2 }]);
   });
 
   it("keeps both drafts after a failed combined save, and Retry sends both", async () => {
@@ -148,7 +122,7 @@ describe("dimension Next action (#3472)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
-    expect(sent()[1]).toEqual(body("Call Ana", "2026-12-10"));
+    expect(sent()[1]).toEqual({ next_action: "Call Ana", target_date: "2026-12-10" });
   });
 
   describe("a date still unsaved after a failed combined save", () => {
@@ -163,13 +137,13 @@ describe("dimension Next action (#3472)", () => {
       await settle();
       return view;
     };
-    const dateIsOwed = async (next_action: string) => {
+    const dateIsOwed = async () => {
       expect(date().value).toBe("2026-12-10");
       expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your date is kept here.");
       putPlan.mockClear();
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       await settle();
-      expect(sent()).toEqual([body(next_action, "2026-12-10")]);
+      expect(sent()).toEqual([{ target_date: "2026-12-10" }]);
     };
 
     it("keeps its Retry when the text then saves alone on blur", async () => {
@@ -178,7 +152,7 @@ describe("dimension Next action (#3472)", () => {
       fireEvent.blur(text());
       await settle();
       vi.mocked(getCard).mockResolvedValue(card("Call Ana", "t1"));
-      await dateIsOwed("Call Ana");
+      await dateIsOwed();
     });
 
     it("keeps its Retry when the person takes the other person's text", async () => {
@@ -187,23 +161,21 @@ describe("dimension Next action (#3472)", () => {
       vi.mocked(getCard).mockResolvedValue(card("Theirs", "t1"));
       fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
       expect(text().value).toBe("Theirs");
-      await dateIsOwed("Theirs");
+      await dateIsOwed();
     });
 
     it("keeps its Retry when someone else saves the same text", async () => {
       const view = await failBoth();
       view.rerender(section(card("Call Ana", "t1")));
       vi.mocked(getCard).mockResolvedValue(card("Call Ana", "t1"));
-      await dateIsOwed("Call Ana");
+      await dateIsOwed();
     });
 
     it("keeps its Retry when the text was typed back to the saved value", async () => {
       await failBoth();
       type("Draft");
       fireEvent.blur(text());
-      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-      await settle();
-      await dateIsOwed("Draft");
+      await dateIsOwed();
     });
 
     it("is still sent by Retry when the text fails again on its own", async () => {
@@ -214,60 +186,32 @@ describe("dimension Next action (#3472)", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       await settle();
-      expect(sent().at(-1)).toEqual(body("Call Ana", "2026-12-10"));
+      expect(sent().at(-1)).toEqual({ next_action: "Call Ana", target_date: "2026-12-10" });
     });
   });
 
-  it("drops a failed text draft that a later date save carried", async () => {
-    let failText = (_: Error) => {};
-    let saveBoth = (_: Card) => {};
+  it.each(["text first", "date first"])("keeps the failed part and its Retry when the other part's save lands (%s)", async (order) => {
+    let fail = (_: Error) => {};
+    let save = (_: Card) => {};
     putPlan
-      .mockReturnValueOnce(new Promise((_, no) => { failText = no; }))
-      .mockReturnValueOnce(new Promise((yes) => { saveBoth = yes; }));
+      .mockReturnValueOnce(new Promise((_, no) => { fail = no; }))
+      .mockReturnValueOnce(new Promise((yes) => { save = yes; }));
     const view = render(section());
-    type("Call Ana");
-    fireEvent.blur(text());
-    pick("2026-12-10");
-    fireEvent.blur(date());
-    await act(async () => failText(new Error("offline")));
-    expect(screen.getByRole("alert")).toHaveTextContent("Your text is kept here.");
-    await act(async () => saveBoth(card("Call Ana", "t1")));
-    expect(screen.queryByRole("alert")).toBeNull();
-    view.rerender(section(card("Theirs", "t2")));
-    expect(text().value).toBe("Theirs");
-      expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull();
-  });
-
-  it("drops a failed date draft that a later text save carried", async () => {
-    let failDate = (_: Error) => {};
-    putPlan
-      .mockReturnValueOnce(new Promise((_, no) => { failDate = no; }))
-      .mockResolvedValueOnce(card("Call Ana", "t1"));
-    const view = render(section());
-    pick("2026-12-10");
-    fireEvent.blur(date());
-    type("Call Ana");
-    fireEvent.blur(text());
-    await act(async () => failDate(new Error("offline")));
-    view.rerender(section(card("Theirs", "t2")));
-    expect(date().value).toBe("2026-12-01");
-  });
-
-  it("shows no failure for text that a later date save already landed", async () => {
-    let failText = (_: Error) => {};
-    let saveDate = (_: Card) => {};
-    putPlan
-      .mockReturnValueOnce(new Promise((_, no) => { failText = no; }))
-      .mockReturnValueOnce(new Promise((yes) => { saveDate = yes; }));
-    const view = render(section());
-    type("Call Ana");
-    fireEvent.blur(text());
-    pick("2026-12-10");
-    fireEvent.blur(date());
-    await act(async () => saveDate(card("Call Ana", "t1")));
-    view.rerender(section(card("Call Ana", "t1")));
-    await act(async () => failText(new Error("timeout")));
-    expect(screen.queryByRole("alert")).toBeNull();
+    const textFails = order === "text first";
+    const saveText = () => { type("Call Ana"); fireEvent.blur(text()); };
+    const saveDate = () => { pick("2026-12-10"); fireEvent.blur(date()); };
+    if (textFails) { saveText(); saveDate(); } else { saveDate(); saveText(); }
+    await act(async () => fail(new Error("offline")));
+    const landed = textFails ? card("Draft", "t1", "2026-12-10") : card("Call Ana", "t1");
+    await act(async () => save(landed));
+    view.rerender(section(landed));
+    expect(text().value).toBe("Call Ana");
+    expect(date().value).toBe("2026-12-10");
+    expect(screen.getByRole("alert")).toHaveTextContent(`Your ${textFails ? "text" : "date"} is kept here.`);
+    vi.mocked(getCard).mockResolvedValue(landed);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await settle();
+    expect(sent().at(-1)).toEqual(textFails ? { next_action: "Call Ana" } : { target_date: "2026-12-10" });
   });
 
   it("says only the text is kept once the date saved alone after a failed combined save", async () => {
@@ -283,7 +227,7 @@ describe("dimension Next action (#3472)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
-    expect(sent().at(-1)).toEqual(body("Call Ana"));
+    expect(sent().at(-1)).toEqual({ next_action: "Call Ana" });
   });
 
   it("still owes a newer date picked while the date save after a failed combined save was on its way", async () => {
@@ -292,7 +236,7 @@ describe("dimension Next action (#3472)", () => {
     const landed = { ...card("Draft", "t1") };
     landed.dimension_plans = [{ ...landed.dimension_plans![0], target_date: "2026-12-10" }];
     vi.mocked(getCard).mockResolvedValue(landed);
-    render(section());
+    const view = render(section());
     type("Call Ana");
     pick("2026-12-10");
     hidePage();
@@ -300,10 +244,11 @@ describe("dimension Next action (#3472)", () => {
     fireEvent.blur(date());
     pick("2026-12-11");
     await act(async () => saveDate(landed));
+    view.rerender(section(landed));
     expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
-    expect(sent().at(-1)).toEqual(body("Call Ana", "2026-12-11"));
+    expect(sent().at(-1)).toEqual({ next_action: "Call Ana", target_date: "2026-12-11" });
   });
 
   describe("text the server trims", () => {
@@ -325,7 +270,7 @@ describe("dimension Next action (#3472)", () => {
       view.rerender(section(card("Call", "t1")));
       noNotice();
       view.unmount();
-      expect(sent().slice(1)).toEqual([body("Call Ana")]);
+      expect(sent().slice(1)).toEqual([{ next_action: "Call Ana" }]);
     });
 
     it("is not read as someone else's change when the live update lands before the reply", () => {

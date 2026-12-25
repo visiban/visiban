@@ -219,6 +219,33 @@ describe("BoardSettingsFieldSetsSection", () => {
     expect(screen.getByText("3 of 5 card fields are in a set · 2 of 10 sets")).toBeInTheDocument();
   });
 
+  // #3485: a removed swimlane or field has no control to clear it, and the server refuses its id.
+  it("leaves out a swimlane and a field removed while the form is open", async () => {
+    const lanes = [{ id: 7, name: "L1" }, { id: 8, name: "L2" }] as BoardFull["swimlanes"];
+    const set = fset(1, "MEDDIC", [1, 2], { scope: "swimlanes", swimlanes: [7, 8] });
+    const at = (swimlanes: BoardFull["swimlanes"], custom_field_definitions: CustomFieldDefinition[]) => (
+      <BoardSettingsFieldSetsSection board={{ ...board, swimlanes, custom_field_definitions, custom_field_sets: [set] }} isAdmin
+        onFieldSetsUpdated={vi.fn()} onFieldsUpdated={vi.fn()} />
+    );
+    vi.mocked(api.updateFieldSet).mockResolvedValue(set);
+    vi.mocked(api.listFieldSets).mockResolvedValue([set]);
+    const { rerender } = render(at(lanes, defs));
+    fireEvent.click(screen.getByRole("button", { name: /^MEDDIC/ }));
+    rerender(at([lanes[0]], defs.filter((d) => d.id !== 2)));
+    // Nothing was edited here, so leaving asks nothing.
+    fireEvent.click(screen.getByRole("button", { name: /^MEDDIC/ }));
+    expect(screen.queryByText(/^Discard changes/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^MEDDIC/ }));
+    rerender(at(lanes, defs));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sales" } });
+    rerender(at([lanes[0]], defs.filter((d) => d.id !== 2)));
+    fireEvent.click(screen.getByRole("button", { name: "Save field set" }));
+    await waitFor(() => expect(api.updateFieldSet).toHaveBeenCalled());
+    const body = expect.objectContaining({ name: "Sales", swimlanes: [7], field_ids: [1] });
+    expect(api.previewUpdateFieldSet).toHaveBeenCalledWith(board.id, 1, body);
+    expect(api.updateFieldSet).toHaveBeenCalledWith(board.id, 1, body);
+  });
+
   it("creates a set and re-reads the list", async () => {
     const onSets = vi.fn();
     vi.mocked(api.createFieldSet).mockResolvedValue(fset(3, "New", [5]));

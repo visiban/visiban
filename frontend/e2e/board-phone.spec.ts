@@ -1495,6 +1495,20 @@ for (const width of [390, 320]) {
       expect(await toolbar.evaluate((el) => Array.from(el.querySelectorAll("*")).filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 && c.getBoundingClientRect().width > 0).map((c) => `${c.tagName}.${c.getAttribute("data-testid") ?? ""} ${(c.textContent ?? "").trim().slice(0, 20)}`))).toEqual([])
     })
 
+    // #3481 — where the lane goes, read with Name; one unbroken lane name has to wrap inside the dialog.
+    test('Add Swimlane says where the lane goes and wraps a long name', async ({ page }) => {
+      const long = 'Supercalifragilisticexpialidocious_handoff_to_implementation_team'
+      await routeBoard(page, { ...BOARD_FULL, swimlanes: [{ ...SWIMLANE, name: long }] })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByRole('button', { name: '+ Add swimlane' }).dispatchEvent('click')
+      const dialog = page.getByRole('dialog', { name: 'Add Swimlane' })
+      await expect(dialog.getByPlaceholder('Swimlane name')).toHaveAccessibleDescription(`Goes at the end, after “${long}”.`)
+      const where = dialog.locator('#add-swimlane-position')
+      expect(await where.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      const box = (await where.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    })
+
     test('Board actions offers Add column… with 44px targets, and add-another keeps the dialog inside the screen (#3336)', async ({ page }) => {
       await page.route('**/api/v1/boards/*/columns/', async (route) => {
         if (route.request().method() !== 'POST') return route.fallback()

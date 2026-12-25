@@ -4675,7 +4675,7 @@ class ParkedCustomFieldValueListSerializer(serializers.ListSerializer):
 class CardDimensionPlanSerializer(serializers.ModelSerializer):
     """One dimension's plan on a card (#1922): owner, next action, target date.
 
-    Read-only here; written through ``PUT .../cards/{id}/dimension-plans/{field_id}/``
+    Read-only here; written through ``PUT``/``PATCH .../cards/{id}/dimension-plans/{field_id}/``
     (:class:`DimensionPlanWriteSerializer`), which broadcasts ``card.updated``.
     """
 
@@ -4728,10 +4728,11 @@ class ParkedDimensionPlanListSerializer(serializers.ListSerializer):
 
 
 class DimensionPlanWriteSerializer(serializers.Serializer):
-    """Body of ``PUT .../cards/{id}/dimension-plans/{field_id}/`` (#1922).
+    """Body of ``PUT``/``PATCH .../cards/{id}/dimension-plans/{field_id}/`` (#1922).
 
-    A full replace of the plan: an omitted key is cleared. All three empty
-    deletes the row. ``owner_id`` is scoped to the board's assignable members
+    ``PUT`` is a full replace of the plan: an omitted key is cleared. ``PATCH``
+    (``partial=True``, #3479) leaves an omitted key out of ``validated_data``,
+    and the view keeps its stored value. All three empty deletes the row. ``owner_id`` is scoped to the board's assignable members
     (viewers excluded) and is ``none()`` until ``__init__`` sees a board, so a
     caller that forgets the context accepts no user at all (#1075, IDOR).
     """
@@ -4948,6 +4949,44 @@ class MyCardRowSerializer(serializers.Serializer):
 
     def get_is_blocked(self, obj) -> bool:
         return _is_blocked(obj)
+
+
+class MyDimensionPlanFieldSerializer(serializers.Serializer):
+    """The dimension of a ``GET /cards/dimension-plans/mine/`` row (#3497). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class MyDimensionPlanCardSerializer(serializers.Serializer):
+    """The card of a ``GET /cards/dimension-plans/mine/`` row (#3497). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    uid = serializers.CharField(read_only=True)
+    title = serializers.CharField(read_only=True)
+
+
+class MyDimensionPlanRowSerializer(serializers.Serializer):
+    """One row of ``GET /cards/dimension-plans/mine/`` (#3497): an open check the caller owns.
+
+    Stable since 1.3. Keyed by card and dimension, so there is no plan id. The
+    owner is always the caller and is not repeated; the card's assignee is left
+    out because the row is about the check, not the card. Built over the rows
+    of ``services.owned_dimension_plans.owned_open_checks``, which loads every
+    relation read here and sets ``check_value``.
+    """
+
+    field = MyDimensionPlanFieldSerializer(source="field_definition", read_only=True)
+    value = serializers.CharField(
+        source="check_value", read_only=True, allow_null=True,
+        help_text="The dimension's current value, or null when it is not set.",
+    )
+    next_action = serializers.CharField(read_only=True, help_text="An empty string when there is none.")
+    target_date = serializers.DateField(read_only=True, allow_null=True)
+    card = MyDimensionPlanCardSerializer(read_only=True)
+    board = MyCardBoardSerializer(source="card.board", read_only=True)
+    column = MyCardColumnSerializer(source="card.column", read_only=True)
+
 
 class BoardSettingChangeSerializer(serializers.Serializer):
     """One row of ``GET /boards/{id}/setting-changes/`` (#2913 AC-6). Stable since 1.3.

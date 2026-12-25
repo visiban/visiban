@@ -60,7 +60,14 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
   const sets = useMemo(() => [...(board.custom_field_sets ?? [])].sort((a, b) => a.position - b.position), [board.custom_field_sets]);
   const definitions = board.custom_field_definitions;
   const [openId, setOpenId] = useState<number | "new" | null>(null);
-  const [draft, setDraft] = useState<Draft>(draftOf(null));
+  const [editedDraft, setDraft] = useState<Draft>(draftOf(null));
+  // A swimlane or field deleted meanwhile has no control to clear it, and the server refuses its id (#3485).
+  const live = (d: Draft): Draft => ({
+    ...d,
+    swimlanes: d.swimlanes.filter((id) => board.swimlanes.some((sw) => sw.id === id)),
+    field_ids: d.field_ids.filter((id) => definitions.some((f) => f.id === id)),
+  });
+  const draft = live(editedDraft);
   /** What to do if the admin discards the dirty draft. */
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -73,7 +80,7 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
   const [copyOpen, setCopyOpen] = useState(false);
 
   const openSet = openId === "new" ? null : sets.find((s) => s.id === openId) ?? null;
-  const dirty = openId !== null && JSON.stringify(draft) !== JSON.stringify(draftOf(openSet, definitions));
+  const dirty = openId !== null && JSON.stringify(draft) !== JSON.stringify(live(draftOf(openSet, definitions)));
   const atCap = sets.length >= SET_CAP;
   const grouped = new Set(sets.flatMap((s) => s.field_ids));
   const setOfField = (id: number) => sets.find((s) => s.field_ids.includes(id));

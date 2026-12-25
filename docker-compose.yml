@@ -2,6 +2,11 @@
 # project on the same machine. Override DB_PORT / BACKEND_PORT / FRONTEND_PORT
 # (and COMPOSE_PROJECT_NAME) in .env when you need a second checkout to coexist.
 #
+# Postgres and Valkey use development credentials, so their host ports listen on
+# this machine only. Set DEV_BIND_ADDRESS in .env to another host address (or
+# 0.0.0.0 for all of them) to reach them from another machine. The backend and
+# frontend ports are not affected, so you can still test from a phone.
+#
 # The default is `visiban-dev`, NOT `visiban`: docker-compose.prod.yml pins
 # `visiban`, both files declare a bare `pgdata:` volume, and both define `db`,
 # `valkey` and `backend`. Sharing a project name would mean sharing
@@ -21,7 +26,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${DEV_BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U visiban"]
       interval: 5s
@@ -43,7 +48,7 @@ services:
     # REDIS_PORT in .env on a second checkout to avoid colliding with another
     # project's Valkey/Redis on the same machine.
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${DEV_BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
 
   backend:
     # The image installs backend/requirements.lock (hash-pinned), not

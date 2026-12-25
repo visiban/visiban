@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import type { Card, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from "../../types";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import HelpLink from "../Common/HelpLink";
@@ -23,10 +23,7 @@ interface Props {
    * `warn`: the move went through (Warn column); "Save" only saves.
    */
   mode: "move" | "warn";
-  /**
-   * PATCHes the given `custom_field_values` entries, only those changed in this
-   * dialog; fields not named are left alone. Rejects on a refused save.
-   */
+  /** PATCHes only the fields filled in here (#3487). Rejects on a refused save. */
   save: (values: { field_definition: number; value: string }[]) => Promise<unknown>;
   /** Sends the refused move again without force (useBoard.retryMoveCard). Unused in `warn`. */
   retry?: () => Promise<MoveOutcome>;
@@ -37,29 +34,26 @@ interface Props {
 
 /**
  * "Fill in and move" (#2571): one editor per unmet entry requirement. Saves
- * the changed values, then sends the move again. A failed save keeps the values and
+ * the values, then sends the move again. A failed save keeps the values and
  * says so inline; a second entry refusal shows "Still needed:" in place; a
  * refusal for another reason closes the dialog, and the host adds "Your values
  * were saved." to that refusal's toast.
  */
 export default function EntryResolveDialog({ open, card, columnName, unmet, definitions, sets, mode, save, retry, onClose, onSurfaced }: Props) {
   const [values, setValues] = useState(card.custom_field_values);
-  // What the card held when the dialog opened, then what was last saved: only
-  // entries that differ are sent, so an untouched field never overwrites a
-  // teammate's newer value.
-  const [baseline, setBaseline] = useState(card.custom_field_values);
-  const [saved, setSaved] = useState(false);
   const [remaining, setRemaining] = useState<EntryUnmetItem[]>(unmet);
   const [stillNeeded, setStillNeeded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The fields filled in here. Only these are saved: sending the card's whole list would write back values a
+  // teammate changed while the dialog was open (#3487).
+  const edited = useRef(new Set<number>());
 
   // A new refusal or card starts over.
   useEffect(() => {
     if (!open) return;
     setValues(card.custom_field_values);
-    setBaseline(card.custom_field_values);
-    setSaved(false);
+    edited.current.clear();
     setRemaining(unmet);
     setStillNeeded(false);
     setError("");
@@ -75,22 +69,16 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     setBusy(true);
     setError("");
     try {
-      const changed = values.filter((v) => v.value !== (baseline.find((b) => b.field_definition === v.field_definition)?.value ?? ""));
-      if (changed.length > 0) {
-        try {
-          await save(changed);
-        } catch (err) {
-          setError(`Your values could not be saved: ${failureReason(err)}.`);
-          return;
-        }
-        setBaseline(values);
-        setSaved(true);
+      try {
+        await save(values.filter((v) => edited.current.has(v.field_definition)));
+      } catch (err) {
+        setError(`Your values could not be saved: ${failureReason(err)}.`);
+        return;
       }
-      const anySaved = saved || changed.length > 0;
       if (mode === "warn" || !retry) { onClose(); return; }
       const outcome = await retry();
       if (outcome.ok) { onClose(); return; }
-      if (outcome.surfaced) { if (anySaved) onSurfaced?.(); onClose(); return; }
+      if (outcome.surfaced) { onSurfaced?.(); onClose(); return; }
       const again = entryRefusal(outcome.error);
       if (again) {
         setRemaining(again.unmet);
@@ -98,7 +86,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
         setError("");
         return;
       }
-      setError(`${anySaved ? "Your values were saved, but the" : "The"} card could not be moved: ${failureReason(outcome.error)}.`);
+      setError(`Your values were saved, but the card could not be moved: ${failureReason(outcome.error)}.`);
     } finally {
       setBusy(false);
     }
@@ -147,7 +135,10 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
                   <CustomFieldValueInput
                     definition={field}
                     value={valueOf(field.id)}
-                    onCommit={(v) => setValues((cur) => withCustomFieldValue(cur, field.id, v))}
+                    onCommit={(v) => {
+                      edited.current.add(field.id);
+                      setValues((cur) => withCustomFieldValue(cur, field.id, v));
+                    }}
                     debounceMs={0}
                     escapePriority={ENTRY_RESOLVE_EDITOR_ESCAPE}
                     disabled={busy}

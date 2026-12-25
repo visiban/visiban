@@ -1,4 +1,4 @@
-import type { Column } from "../types";
+import type { Column, Swimlane } from "../types";
 
 /**
  * The Add Column dialog's line saying where the new column will go (#3477).
@@ -11,7 +11,7 @@ import type { Column } from "../types";
  * board has no columns, so there is nothing to place the new one against.
  */
 export function newColumnPositionText(
-  columns: readonly Column[],
+  columns: readonly Pick<Column, "name">[],
   insertIndex: number | null,
 ): string | null {
   if (columns.length === 0) return null;
@@ -20,3 +20,9 @@ export function newColumnPositionText(
   if (at === 0) return `Goes at the start, before “${columns[0].name}”.`;
   return `Goes between “${columns[at - 1].name}” and “${columns[at].name}”.`;
 }
+
+/**
+ * The Add Swimlane dialog's line (#3481): the same rule over lanes. Pass the full `board.swimlanes` (the saved
+ * board order, never the viewer's sorted or filtered one) and the index `handleSwimlaneAdded` splices at.
+ */
+export const newSwimlanePositionText: (swimlanes: readonly Pick<Swimlane, "name">[], insertIndex: number | null) => string | null = newColumnPositionText;
