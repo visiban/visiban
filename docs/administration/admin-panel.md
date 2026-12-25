@@ -147,8 +147,8 @@ Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and *
 - **Search.** Use the search box to filter by username, display name, or email address.
 - **Filters** *(1.3+)*. **All**, **Active**, **Inactive**, **Deactivated** and **Admins** below the search box narrow the list further, each with the number of matching accounts; on a phone they are a dropdown instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**.
 - **Counts.** They follow the search, so with a search typed they count only the matching accounts.
-- **Rows leaving the list.** A row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there.
-- **Added users.** A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them.
+- **Rows leaving the list.** A row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list. The page reloads, so it fills up again from the next page, or moves back a page if it was the last row there.
+- **Added users.** A user you add takes its place in the list, which is sorted by username unless you choose another **Sort**, so it may land on another page. With a search typed or a filter selected it shows up only if it matches them.
 
 **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
 
@@ -366,7 +366,7 @@ Emailed links count toward their own limit of 200 pending, not the 50 shareable 
 
 **Yes, but:** when emailing isn't possible, the form is replaced by a note. It points to **Site admin → Email** (select it to open the Email section) and reminds you that email invites must be enabled (`INVITE_EMAIL_ENABLED`, see [Email invites](email.md#email-invites)).
 
-On a demo site the note just says email invites are disabled. You can still create shareable links as usual.
+On a demo site the note says only that email invites are disabled. You can still create shareable links as usual.
 
 ### Revoking a link
 

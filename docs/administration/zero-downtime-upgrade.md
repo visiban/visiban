@@ -37,7 +37,7 @@ The release contract behind them — never remove a field, never rename an env v
 Work through this before touching the cluster.
 
 1. **Read the changelog for every version between your current release and the target.**
-   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2-deployment.md).
+   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key). `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2-deployment.md).
 
     ```bash
     # From a checkout at the target tag
@@ -141,7 +141,7 @@ retrying the database connection).
 
 **Watch out:** unlike a hook Job, there is no separate "migration step" Helm blocks on before
 touching the Deployment. `helm upgrade` returns once the updated `Deployment` manifest is
-*applied*, not once any pod — let alone the migration inside it — is actually `Ready`. The
+*applied*, not once any pod — let alone the migration inside it — is `Ready`. The
 terminal returning promptly is not itself a signal that migrations finished.
 
 ### Step 3 — Verify a partial rollout before letting it finish

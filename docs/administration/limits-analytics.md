@@ -68,7 +68,7 @@ baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_M
 On a board with 11,990 active and 143,880 archived cards (about 3 years), one cumulative-flow `?date=` drill-down (218,843 streamed rows) peaked at 676-720 MB of process memory, with `ANALYTICS_MAX_CONCURRENT=1` and the default `ANALYTICS_MAX_MOVEMENTS`. That was measured before 1.3 cut what one drill-down holds; it has not been measured again on that runner.
 
 !!! warning "Leave headroom above the high-water mark"
-    The baseline in the formula is not only idle memory: `daphne` keeps its high-water mark after a burst of Analytics requests, so a process that has already served one heavy request starts the next one higher. Leave headroom above that, not just above idle. See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing) for the measured peaks, the suggested memory tiers and the restart options.
+    The baseline in the formula is not only idle memory: `daphne` keeps its high-water mark after a burst of Analytics requests, so a process that has already served one heavy request starts the next one higher. Leave headroom above that, not only above idle. See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing) for the measured peaks, the suggested memory tiers and the restart options.
 
 **When to raise each:**
 

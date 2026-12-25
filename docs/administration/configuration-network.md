@@ -94,7 +94,7 @@ Per-IP rate limits (the login throttle, the anonymous request ceiling, allauth's
 - **Too low**: every client appears to come from the nearest proxy. One client exhausts the login and anonymous throttles for everyone.
 - **Too high**: a client can choose its own address by sending its own `X-Forwarded-For`, and so escape per-IP limits.
 
-**Behind an ingress controller, `1` is too low.** The Helm chart therefore renders `2` by default when its Ingress is enabled and the frontend Service is `ClusterIP` (if the frontend Service is exposed directly, only one hop applies; set `backend.settings.numProxies` to override; an additional proxy in front of the ingress, such as a CDN, needs an explicit value).
+**Behind an ingress controller, `1` is too low.** The Helm chart therefore renders `2` by default when its Ingress is enabled and the frontend Service is `ClusterIP` (if the frontend Service is exposed directly, only one hop applies. Set `backend.settings.numProxies` to override. An additional proxy in front of the ingress, such as a CDN, needs an explicit value).
 
 **How to count:**
 

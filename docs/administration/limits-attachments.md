@@ -94,6 +94,6 @@ Size the media volume, or lower the rate, with that in mind. Turning uploads off
 
 **What counts:** only attachment (file) bytes. Comments, descriptions and checklist items are not counted.
 
-Each is capped in length (a comment at 10,000 characters, a description at 50,000) and in number per card (see [Comment and checklist limits](limits.md#comment-and-checklist-limits)), so a card's text is bounded, though not small: at the defaults 1,000 comments of 10,000 characters is at least 10 MB of ASCII and up to about 40 MB of UTF-8, plus a description of up to 50,000 characters. A card's files may reach the 1 GiB per-card quota, so files dominate and are what fill a volume.
+Each is capped in length (a comment at 10,000 characters, a description at 50,000) and in number per card (see [Comment and checklist limits](limits.md#comment-and-checklist-limits)), so a card's text is bounded, though not small. At the defaults 1,000 comments of 10,000 characters is at least 10 MB of ASCII and up to about 40 MB of UTF-8, plus a description of up to 50,000 characters. A card's files may reach the 1 GiB per-card quota, so files dominate and are what fill a volume.
 
 **Sizing:** set the site budget below the media volume's free space, leaving room for backups and for growth until you next resize. Set a board budget when one team's boards should not be able to use the whole budget.

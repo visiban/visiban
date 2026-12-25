@@ -67,7 +67,7 @@ backend:
 If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autoscaler needs it.
 
 !!! warning "Memory is not given back after a burst"
-    `daphne` keeps its high-water mark, so leave headroom above the peak, not just above idle. After a burst of Analytics requests the process does not give the memory back: it sat at 703 MB before the next burst after a 1,128 MB peak, and at 1,407 MB after a 1,956 MB peak. A pod that survived one heavy open starts the next one closer to its limit.
+    `daphne` keeps its high-water mark, so leave headroom above the peak, not only above idle. After a burst of Analytics requests the process does not give the memory back: it sat at 703 MB before the next burst after a 1,128 MB peak, and at 1,407 MB after a 1,956 MB peak. A pod that survived one heavy open starts the next one closer to its limit.
 
     This is CPython allocator behavior (arenas and fragmentation), not a leak in Visiban code, and it was not proven to grow without bound.
 
