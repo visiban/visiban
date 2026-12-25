@@ -541,7 +541,7 @@ function DimensionBlockView({
     } catch (err) {
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
-      if (res?.status === 403 && !res.data?.code) { valueQueued.current = null; setForbidden(true); setError(null); }
+      if (res?.status === 403 && !res.data?.code) { valueQueued.current = null; setForbidden(true); setErrors({}); }
       else if (valueQueued.current === null) setValueError({ choice: value, base });
     } finally {
       valueBusy.current = false;
