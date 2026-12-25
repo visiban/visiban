@@ -380,9 +380,9 @@ The weekly run of 2026-12-20 (pipeline 3224438932) scored a merged adjusted 86.4
     How many kills only a no-database test makes was not measured, so this saving is not counted in the estimate above; at about 89 s saved per such kill in CI (19.8 s x the 4.5 CI/SQLite ratio of the old list), about 4 of them per shard bring the slowest shard under 120 minutes.
 - **What is not proven.** The per-mutant CI costs are one shard's averages scaled by local SQLite ratios, and the slowest-shard figure assumes the old kills cost what they did on 12-20. The 2026-12-27 weekly run is the measurement.
 
-    Step (1) below was applied ahead of that run (`RUN_BUDGET_S` was then `140 * 60` and the `backend-mutation` job's `timeout:` `165m`; #3276 raised them to `155 * 60` and `180m` after the 2026-12-25 run, with 25 minutes for setup, `mutmut results` and the export, which take under 3 minutes of a job; no project runner caps the job timeout and the SaaS limit is 3 hours), so the budget is 140 minutes.
+    Step (1) below was applied ahead of that run (`RUN_BUDGET_S` was then `140 * 60` and the `backend-mutation` job's `timeout:` `165m`; #3276 raised them to `155 * 60` and `180m` after the 2026-12-25 run, with 25 minutes for setup, `mutmut results` and the export, which take under 3 minutes of a job; no project runner caps the job timeout and the SaaS limit is 3 hours), so the budget is now 155 minutes.
 
-    If an `import_export` shard on the 2026-12-27 run uses more than about 130 of the 140 minutes, in this order:
+    If an `import_export` shard on the 2026-12-27 run uses more than about 145 of the 155 minutes, in this order:
 
     - (1) done; the next raise would need the 3 hour limit rechecked;
     - (2) move one or two more shards from `cards` to `import_export` in `TARGETS` (the `parallel:` total stays 50);
@@ -449,7 +449,7 @@ Measured locally on SQLite: each survivor was applied alone with mutmut 2.5.1 to
 
 | Group | Total | Killed | Excluded (pragma) | Left |
 |---|---:|---:|---:|---:|
-| Survivors, new code | 107 | 92 | 5 | 10 |
+| Survivors, new code | 107 | 89 | 5 | 13 |
 | Survivors, old code | 68 | 40 | 0 | 28 |
 | Unmeasured, new code | 118 | 115 | 0 | 3 |
 | Unmeasured, old code | 109 | 97 | 0 | 12 |
@@ -458,15 +458,17 @@ The kills come from test files already listed, from files that existed and are n
 
 **Excluded by pragma (5):** four `getattr` setting defaults (attachment count and bytes, reference cap, `DEMO_MODE`), which `settings.py` always defines, and `ROLE_RANK.get(current, 0)`, where `current` is always a key.
 
-**Left in new code (13).** None has a pragma, because the line also holds mutants that a test does kill.
+**Left in new code (16).** None has a pragma, because the line also holds mutants that a test does kill.
 
 | Function | Mutants (line at `e013dd97b`) | Why no test can tell the difference |
 |---|---|---|
 | `_plan_import_files` | 3616, 3617 (fallback name and type) | neither fallback is an allowed type, so the entry is skipped either way |
 | `_plan_json_import` | 3862 (`schema_version` default) | 0 and 1 are both only compared with the supported version, 2 |
+| `_plan_json_import` | 4085, 4086 (`name` default of a column and a swimlane) | an earlier check in the same function refuses a column or swimlane whose name is not text, so the default is never read |
+| `_write_json_board` | 4352 (`+= 1` to `= 1` on `skipped["board_settings"]`) | the count is always 0 at that point |
 | `_write_json_board` | 4481 (`added` starts at 1) | `_import_members` always overwrites it |
 | `_write_json_board` | 4532 (priority default) | an invalid priority becomes `medium` |
-| `_write_json_board` | 4613 (`and` to `or` on the attachment id) | the id is validated as an integer or null, never a boolean |
+| `_write_json_board` | 4613 (`and` to `or` on the attachment id) | the id is validated as an integer or null. With `or`, a null id is stored under the key `None`, which `remap_attachment_refs` never looks up because it only looks up integers |
 | `_write_json_board` | 4956, 4993 (`event_type` default) | both defaults are unknown types and are skipped |
 | `_write_json_board` | 4402 (in-memory rollup field) | the next statement writes the column, and the board is fetched again before it is returned (read from the code, not proven) |
 | `import_board` | 5880, 5881 (file name and content type fallbacks) | neither fallback matches a format check, and both variables are assigned again |
@@ -477,8 +479,8 @@ The kills come from test files already listed, from files that existed and are n
 
 **Projected merged score, not a measured one.** It adds this work and #3276 to the 2026-12-25 counts and assumes that no other mutant changes:
 
-- `import_export`: (4419 - 5 excluded - 53 left) / (4419 - 5) = 4361 / 4414 = 98.8%.
-- Merged: (5724 - 5 - 53) / (5724 - 5) = 5666 / 5719 = 99.1%.
+- `import_export`: (4419 - 5 excluded - 56 left) / (4419 - 5) = 4358 / 4414 = 98.7%.
+- Merged: (5724 - 5 - 56) / (5724 - 5) = 5663 / 5719 = 99.0%.
 
 **Not proven.**
 

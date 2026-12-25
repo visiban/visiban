@@ -2603,8 +2603,8 @@ backend-schema-fuzz-git-lens:
 # A mutmut worker that dies (#2925, `database is locked`) no longer holds a shard to the timeout:
 # the driver kills a `mutmut run` that hangs without its worker, or re-runs one that exits
 # clean with mutants untested, restores the source and resumes (<= 2 retries, 155 min in all).
-# `timeout: 180m` (165m until #3276) is therefore headroom for those outliers (~5x the ~30 min
-# average shard), not a substitute for sharding. It was 90m until #2111: the
+# `timeout: 180m` (165m until #3276) is therefore headroom for those outliers (the 50 jobs of
+# 2026-12-25 averaged 105 min), not a substitute for sharding. It was 90m until #2111: the
 # slowest shard (import_export 36/50) reached 82.1 min on 2026-10-28. It
 # deliberately exceeds the
 # project's 60 m default job timeout; as of 2026-10-21 no runner caps it (all 7

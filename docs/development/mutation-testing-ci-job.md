@@ -115,7 +115,7 @@ The new split, sized from those measurements:
 Each job spends about 5 minutes on setup on top of the mutants: services, `pip install` of the backend and test requirements, and mutmut's baseline test run (up to ~2.5 min for `cards` at the CI estimate).
 
 - **Original estimate:** the slowest job at about 35 minutes with `timeout: 60m` (1.7x headroom). The 2026-10-10 sizing was an estimate; the 2026-10-18 run is the first measurement that exceeded it, and showed it was too low for `cards`.
-- **Now:** with the re-derived split the average job is about 35 minutes including setup, and `timeout` is `180m` (`165m` from #3277 until #3276, `150m` from #2111, `90m` before that).
+- **Now:** the 50 jobs of 2026-12-25 averaged 105 minutes including setup (87.7 runner-hours in all, on runners shared with merge request pipelines), and `timeout` is `180m` (`165m` from #3277 until #3276, `150m` from #2111, `90m` before that).
 - **Survivors** cost a full test pass instead of a pass to the first failure. At a 3 to 4% survivor rate that adds about a minute to a shard.
 - **A shard that times out** makes the report exit 2 (not measured), never a smaller score.
 - **Why the timeout, not more shards:** the default response to long shards is to raise that target's count (and `parallel:`), but the shard cap is now fully used (below). So the timeout was raised from 60m to 90m (#1818), then to 150m (#2111: the slowest shard reached 82.1 min, about 8 minutes under 90m). mutmut lets a single mutant run 10x the baseline, so one hanging mutant costs minutes that no split can remove, and only timeout headroom absorbs it.
