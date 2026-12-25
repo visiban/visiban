@@ -1947,7 +1947,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         minTop={peekMinTop}
         onMouseEnter={() => setPeekVisible(true)}
         onMouseLeave={endHover}
-        customFieldDefinitions={customFieldDefinitions}
+        // The full list: the preview counts dimension fields and leaves them out of its own field rows (#3510).
+        customFieldDefinitions={allFieldDefinitions}
         userDateFormat={userDateFormat}
         userTimezone={userTimezone}
         laneNotApplicableIds={laneNotApplicableIds}
