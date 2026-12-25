@@ -1297,6 +1297,7 @@ def _self_test():
         ("missing multi-board token", _require_multi_board_session,
          ({"card_search_multi_board": object()},), ({"board_list": object()},)),
         ("too few multi-board boards", _check_multi_board_count, (200, 200), (199, 200)),
+        ("missing checks token file", _require_checks_token, ("checks_token",), (None,)),
     ):
         try:
             fn(*ok_args)
@@ -2896,6 +2897,14 @@ def _find_board(session, base_url, board_name):
     )
 
 
+def _require_checks_token(path):
+    """Required, so a run cannot pass by silently not measuring my_checks (#3503)."""
+    if not path:
+        raise RuntimeError(
+            "--checks-token-file is required: my_checks is measured as loadtest_checks (#3503)."
+        )
+
+
 def _require_multi_board_session(sessions):
     """Raise unless the multi-board viewer's session is configured (#1810).
 
@@ -4140,11 +4149,7 @@ def _run_measurements(args, cleanups):
             multi_session.headers["Authorization"] = f"Token {fh.read().strip()}"
         sessions["card_search_multi_board"] = multi_session
 
-    # #3503: required, so a run cannot pass by silently not measuring my_checks.
-    if not args.checks_token_file:
-        raise RuntimeError(
-            "--checks-token-file is required: my_checks is measured as loadtest_checks (#3503)."
-        )
+    _require_checks_token(args.checks_token_file)
     with open(resolve_within(cli_roots(), args.checks_token_file), encoding="utf-8") as fh:
         checks_session = requests.Session()
         checks_session.headers["Authorization"] = f"Token {fh.read().strip()}"

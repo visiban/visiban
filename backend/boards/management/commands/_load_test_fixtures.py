@@ -730,9 +730,9 @@ def seed_owned_checks_boards(create_columns):
     owns on a live card outside a done column, with a value subquery and a lane-exception subquery
     each, and decides "open" in Python before it takes 50, so its cost grows with the checks owned.
     Each of ``OWNED_CHECKS_BOARDS`` boards has ``OWNED_CHECKS_CARDS_PER_BOARD`` cards x
-    ``OWNED_CHECKS_FIELDS`` checks, every one owned by ``LOAD_TEST_CHECKS_USERNAME``. The rows the
-    read must drop are all there: cards in the done column (one in five), archived cards in an open
-    column (one in ten), and, among the rest, done, not-applicable and lane-excepted checks.
+    ``OWNED_CHECKS_FIELDS`` checks, every one owned by ``LOAD_TEST_CHECKS_USERNAME``. It seeds these
+    kinds of row the read must drop: cards in the done column (one in five), archived cards in an
+    open column (one in ten), and, among the rest, done, not-applicable and lane-excepted checks.
     Open ones are those with an open choice or no value. A third of the plans have no target date
     (they sort last). Deterministic (no ``random``). Returns ``(owner, boards, plan_count)``.
     """

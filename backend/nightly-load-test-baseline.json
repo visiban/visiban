@@ -590,7 +590,7 @@
       "measured_p99_ms": null,
       "budget_p95_ms": null,
       "pending_budget": "#3503",
-      "note": "Home's My checks list (#3497), as loadtest_checks: 12,000 checks owned on 4 boards of 500 cards x 6 checks (--owned-checks-boards). 8,400 are on live cards outside a done column and are read and judged in Python; 4,840 of them are open. At most 50 rows are returned, so the cost is linear in the checks owned, not in the page. Not memory-gated. Not measured yet: the budget comes from a NUC nightly-load-test run."
+      "note": "Home's My checks list (#3497), as loadtest_checks: 12,000 checks owned on 4 boards of 500 cards x 6 checks (--owned-checks-boards). 8,400 are on live cards outside a done column and are read and judged in Python; 4,840 of them are open. At most 50 rows are returned, so the cost is linear in the checks owned, not in the page. Not memory-gated: the 8,400 candidates are held in a Python list, but as narrow tuples of four values, not as model rows. Not measured yet: the budget comes from a NUC nightly-load-test run."
     }
   }
 }
