@@ -92,7 +92,7 @@ The hooks, settings and seams an enterprise install registers against, and their
     - `E006`: malformed `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` entry.
     - `E007`: exempt view that is OSS-gated.
     - `E008`: `changepassword` command no longer provided by `operator_commands`.
-    - `E009`: the same for `createsuperuser` ([security invariants](../development/security-invariants.md) Rule 3).
+    - `E009`: the same for `createsuperuser` ([security invariants](../development/security-invariants-revocation.md#rule-3-anything-that-grants-access-declares-what-revokes-it) Rule 3).
     - `W002`: wildcard `ALLOWED_HOSTS` with no public origin listed in `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` and no exact public host in `ALLOWED_HOSTS`.
     - `W003`: a certificate in the extra CA file has expired or isn't a CA certificate.
     - `W004`: allauth login by code enabled (unsupported).

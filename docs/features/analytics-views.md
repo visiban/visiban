@@ -4,6 +4,8 @@ Compare swimlanes, filter what you see and share the view as a link.
 
 Part of [Analytics](analytics.md).
 
+Medians here are the nearest-rank 50th percentile: see [how medians are counted](analytics-flow-charts.md#headline-tiles).
+
 ## Swimlanes view
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

@@ -7,7 +7,7 @@ whole and the extension is never called: a typo must not silently move a
 section, and the browser drops the same value.
 
 ``SectionGroupPinnedTests`` is the boundary pin named in
-``docs/architecture/open-core-boundary.md``: the set is an enterprise-facing
+``docs/architecture/open-core-boundary-extension-points.md``: the set is an enterprise-facing
 contract, so changing it fails here until the server, the browser parser and
 the docs agree.
 """

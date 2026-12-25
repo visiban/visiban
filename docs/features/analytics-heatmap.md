@@ -4,6 +4,8 @@ See how long cards sit in each column, and take the data out as CSV.
 
 Part of [Analytics](analytics.md).
 
+Medians here are the nearest-rank 50th percentile: see [how medians are counted](analytics-flow-charts.md#headline-tiles).
+
 ## Dwell time heatmap
 
 Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that column during the selected period.

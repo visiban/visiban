@@ -1,6 +1,6 @@
 # Webhook limits
 
-Delivery limits and destination rules for outgoing webhooks. All limits are listed on [Set upload, analytics and rate limits](limits.md).
+Delivery limits and destination rules for outgoing webhooks. Other limits are linked from [Set upload, analytics and rate limits](limits.md).
 
 ## Webhooks
 

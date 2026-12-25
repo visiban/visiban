@@ -1,6 +1,6 @@
 # Import limits
 
-Size and count limits for board imports. All limits are listed on [Set upload, analytics and rate limits](limits.md).
+Size and count limits for board imports. Other limits are linked from [Set upload, analytics and rate limits](limits.md).
 
 ## Import limits
 

@@ -8,7 +8,7 @@ Find every secret, credential, and environment variable Visiban needs in local d
 
 | Page | Covers |
 |---|---|
-| [Environment variable reference](configuration-env-vars.md) | Every variable and its default, variables documented elsewhere, deprecated names |
+| [Environment variable reference](configuration-env-vars.md) | Core variables and their defaults, some variables documented elsewhere, deprecated names |
 | [Proxies, real-time and processes](configuration-network.md) | Analytics process, reverse proxies and client IPs, Valkey and WebSockets, health checks |
 | [Features and instance behavior](configuration-features.md) | Help links, optional features, time zone, demo mode |
 | [Email](email.md) | SMTP, invite email and the admin-UI mail settings |

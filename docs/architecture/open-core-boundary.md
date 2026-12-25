@@ -359,7 +359,7 @@ The OSS analytics summary exposes an `ANALYTICS_EXTENSIONS` registration point (
 
 **Authorization is OSS's job, not each panel's.** A panel declares the lowest board role that may see it with a `min_role` attribute on the callable. The summary drops every panel above the caller's role before calling any panel, so a panel that forgets a role check cannot leak to viewers.
 
-**Behavior change for extension authors in 1.2:** a panel with no `min_role`, or an invalid one, is admin-only (fail closed). Enterprise panels registered before 1.2 must set `min_role` to stay visible to non-admin members. See [panel visibility by role](../api/board-analytics.md#panel-visibility-by-role) and [Security Invariants](../development/security-invariants.md) Rule 12.
+**Behavior change for extension authors in 1.2:** a panel with no `min_role`, or an invalid one, is admin-only (fail closed). Enterprise panels registered before 1.2 must set `min_role` to stay visible to non-admin members. See [panel visibility by role](../api/board-analytics.md#panel-visibility-by-role) and [Security Invariants](../development/security-invariants-reads.md#rule-12-extension-panels-and-card-sections-are-filtered-on-the-callers-role-before-they-run) Rule 12.
 
 **Issue:** #1750 (ruling), #341 (basic analytics), #448 (flow charts), #1100 (forecasting), #1151 (MCP tools). Enterprise side: enterprise #12.
 

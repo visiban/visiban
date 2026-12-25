@@ -1,6 +1,6 @@
 # Environment variable reference
 
-Every environment variable Visiban reads, with its default, the variables documented on other pages, and deprecated names.
+The core environment variables Visiban reads, with their defaults, and deprecated names. Others are documented with their feature: [limits](limits.md), [proxies and processes](configuration-network.md), [features and demo mode](configuration-features.md), [sizing](sizing.md), [email](email.md) and [OAuth and SSO](../getting-started/oauth.md).
 
 Start with [Configure your instance](configuration.md) for the required production settings.
 

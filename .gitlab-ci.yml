@@ -2376,7 +2376,7 @@ clients-contract:
 # pipeline emails nobody, after_script files one tracking issue (or comments on
 # the open one) via scripts/fuzz_deep_file_issue.py when a
 # FUZZ_DEEP_API_TOKEN / KAIZEN_API_TOKEN (`api` scope) is configured, and prints
-# what it would have filed otherwise. See docs/development/ci-gates.md.
+# what it would have filed otherwise. See docs/development/ci-gates-schedules.md.
 #
 # Budget: --max-time 2400s inside a 55m job timeout leaves ~15 minutes for pip
 # install, migrate, seed and server boot (the MR job's boot is ~45s). The MR
@@ -4724,7 +4724,7 @@ suppressions-check:
 # registering with check-pipeline-schedules.sh. Needs GITLAB_API_TOKEN (read_api);
 # without it the lookup is inconclusive and the job just warns. Unit test:
 # scripts/tests/check-stale-mrs.test.sh (run in suppressions-check). See
-# docs/development/ci-gates.md.
+# docs/development/ci-gates-schedules.md.
 stale-mr-report:
   stage: lint
   needs: []

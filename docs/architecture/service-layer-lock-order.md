@@ -53,7 +53,7 @@ The order in which writers take row locks, and how writes race deletes. What a s
         - A promotion of a target, or an ownership transfer to one, locks the target's account row first, so it queues behind the delete and then finds the membership gone.
         - The other admins' account rows are held, so a deactivation of one of them queues too.
         - An account made a group admin after statement 1 is counted by the statement 3 re-check without its row held.
-    - Account rows before group rows is the order every group writer that locks an account row follows (Rule 11 of `docs/development/security-invariants.md`, and `groups/services.py` above `lock_member_accounts`). Any other group writer needs at most `FOR KEY SHARE` on a user row, which statement 1 does not block, so taking the group rows after the user rows cannot invert.
+    - Account rows before group rows is the order every group writer that locks an account row follows (Rule 11 of `docs/development/security-invariants-roles.md`, and `groups/services.py` above `lock_member_accounts`). Any other group writer needs at most `FOR KEY SHARE` on a user row, which statement 1 does not block, so taking the group rows after the user rows cannot invert.
 2. **Statement 2.** Locks the owned boards' rows `FOR NO KEY UPDATE`, then the cards the cascade will write (the owned boards' cards and every card carrying a reference to a target) `FOR UPDATE`, then the owned boards' entry columns (`lock_cards_for_cascade()` with `boards=` and `entry_columns=`, #1602). The board -> card -> column order matches every other container delete.
 3. **Statement 3.** Locks the target rows `FOR UPDATE` and judges the refusals again, so a board committed by then is seen and the delete is refused.
 

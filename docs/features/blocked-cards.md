@@ -8,7 +8,7 @@ Open a card and click **Block…** in its header. Say what it is waiting on, the
 
 **Why it matters:** "waiting on the customer" or "vendor outage" is not another card, so a [relation](card-relations.md) cannot say it. A block records who blocked the card, when, and why, so you can see how long work sat blocked, in which column, and for which reasons.
 
-**How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics.md). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics-needs-attention.md#why-cards-get-blocked)).
+**How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics-needs-attention.md#why-cards-get-blocked). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics-needs-attention.md#why-cards-get-blocked)).
 
 **Yes, but:** blocking does not stop anyone from moving or editing the card, and it is never set or cleared automatically. Unblock it when the wait is over. If you know the date, set [Waiting until](#waiting-until) so the card does not turn stale before it.
 
@@ -102,7 +102,7 @@ The **Summary** view has a **Blocked** column: how many active cards in each swi
 
 ### Analytics
 
-[Analytics](analytics.md) adds **Why cards get blocked** for the selected period: the reasons ranked by days blocked, each with its number of blocks and a bar, and a footnote naming the column where most blocks started.
+[Analytics](analytics-needs-attention.md#why-cards-get-blocked) adds **Why cards get blocked** for the selected period: the reasons ranked by days blocked, each with its number of blocks and a bar, and a footnote naming the column where most blocks started.
 
 ---
 

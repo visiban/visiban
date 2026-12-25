@@ -435,7 +435,7 @@ See [Scheduled Jobs](../administration/scheduled-jobs.md).
 
 **How it works:** Deletion runs in batches (`--batch-size`, default `5000`), so a large cleanup does not hold locks against concurrent writers for the whole run. Each batch also records, per board and event type, the highest event id it deleted, in the same transaction; that record is what decides [when a cursor expires](#errors). `--dry-run` records nothing.
 
-See [Configuration](../administration/configuration.md) for
+See [Configuration](../administration/configuration-env-vars.md#variables-documented-on-other-pages) for
 `BOARD_EVENT_RETENTION_DAYS`.
 
 A [webhook](webhooks.md) that falls further behind than the window, and misses an event it would have been sent, is turned off with `disabled_reason: "cursor_expired"` instead of skipping what was pruned, the webhook counterpart of `410`.

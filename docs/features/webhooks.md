@@ -296,7 +296,7 @@ Since 1.3 the dispatcher also limits what one receiver gets, however many boards
 - Each run starts with the webhooks that have waited longest, and a webhook that the limit stopped before it sent anything keeps its place in that order, so it goes ahead of the webhooks that did send.
 - A turn is not an equal share: one webhook's turn can use a whole minute's budget (up to `WEBHOOK_MAX_EVENTS_PER_RUN` events), and the next waiting webhook goes next.
 
-This matters most for a shared hosted receiver such as Slack or a SaaS automation service, where every board's webhooks to it share one budget. Raise `WEBHOOK_HOST_MAX_PER_MINUTE` for a receiver many boards share (see [Configuration](../administration/configuration.md); on Helm, `backend.settings.webhookHostMaxPerMinute`).
+This matters most for a shared hosted receiver such as Slack or a SaaS automation service, where every board's webhooks to it share one budget. Raise `WEBHOOK_HOST_MAX_PER_MINUTE` for a receiver many boards share (see [Configuration](../administration/limits-webhooks.md#webhooks); on Helm, `backend.settings.webhookHostMaxPerMinute`).
 
 The run log reports how many webhooks waited, never which host. Test events are not counted. Set either to `0` to turn that limit off.
 

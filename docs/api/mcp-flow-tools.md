@@ -10,7 +10,7 @@ Ask how work is flowing on a board, which cards need attention, and what the com
 
 > **Added in 1.3** (#1151)
 
-Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](../features/analytics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
+Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](board-flow-metrics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
 
 **Yes, but:** WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 

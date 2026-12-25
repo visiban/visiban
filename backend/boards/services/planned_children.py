@@ -12,7 +12,7 @@ predicate ``card_signals.planned_link_exists`` (``not_planned_q`` for dates,
 ``serializers._annotate_is_stale`` / ``_row_is_stale`` for Stale).
 
 **Release is a system write caused by the link, not by a role on the child
-board** (threat model addendum, ``docs/development/security-invariants.md``):
+board** (threat model addendum, ``docs/development/security-invariants-roles.md``):
 whoever moves the parent may hold no role on the child board, and the move
 still releases the child. The write is narrow on purpose: it sets one
 timestamp on the link row and writes one history row that names no parent,

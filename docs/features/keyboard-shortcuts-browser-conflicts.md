@@ -52,7 +52,7 @@ A **known limit** is a chord that a browser or OS may act on before Visiban sees
     - macOS: **not listed** by Chrome, Edge or Safari. GNOME and KDE: **not listed**.
     - Firefox: **bound** on Windows, Linux and macOS (focus the address bar for a web search, or the search bar).
 - **<kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd>:**
-    - macOS: **bound** by Chrome and Safari (open Settings), the usual app-level convention. Edge on macOS: **not listed**.
+    - macOS: **bound** by Chrome and Safari (open Settings), the usual app-level convention. Edge on macOS: **not listed**. Firefox: **not listed**.
     - Windows and Linux: **not listed** by Chrome, Edge or Firefox. GNOME and KDE: **not listed**.
 - **<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>:**
     - **Not listed** by Chrome, Windows, macOS, GNOME or KDE. Edge uses it only inside a PDF, which is not a page conflict. Firefox: **not listed**.

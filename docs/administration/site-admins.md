@@ -39,7 +39,7 @@ Moving a group needs admin on its current parent chain, or access to all content
 docker compose -f docker-compose.prod.yml exec backend python manage.py find_group_move_losses [--format json]
 ```
 
-It prints each affected group, its current parent, and the owners and admins who lose the right, by id and username. See [Upgrade to 1.3](upgrade/1.3.md) for the reasoning and the fix.
+It prints each affected group, its current parent, and the owners and admins who lose the right, by id and username. See [Upgrade to 1.3](upgrade/1.3-behavior.md) for the reasoning and the fix.
 
 ## Granting and revoking content access separately
 

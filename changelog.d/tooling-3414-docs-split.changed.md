@@ -1,2 +1,2 @@
 - The WebSocket event reachability check reads the split WebSocket event pages under `docs/api/` instead of one `websockets.md` (#3414).
-- The Analytics, Cards, Board layout and Keyboard shortcuts documentation is split into shorter task pages; old links still resolve and in-app help opens the new page (#3414).
+- The Analytics, Cards, Board layout, Keyboard shortcuts, Configuration, Limits, 1.3 upgrade, Architecture (open-core boundary, service layer, data model), Security invariants and CI gates documentation is split into shorter task pages; old links still resolve and in-app help opens the new page (#3414).

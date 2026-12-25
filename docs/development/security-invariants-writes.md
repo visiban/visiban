@@ -331,7 +331,7 @@ check.
 
 - `Card.assigned_by` is only maintained by 1.3 code.
 - An older instance (during a rolling deploy, or after a rollback) changes `assignee` without it, leaving an earlier assigner that can make a self-assignment look like someone else's.
-- Operators turn `allow_assignee_override` on only once every instance runs 1.3, and after a rollback and roll-forward turn it off and reassign the affected cards first (`docs/administration/upgrade/1.3.md`).
+- Operators turn `allow_assignee_override` on only once every instance runs 1.3, and after a rollback and roll-forward turn it off and reassign the affected cards first (`docs/administration/upgrade/1.3-deployment.md`).
 - A new assignee write path must set or clear `assigned_by`.
 
 **MCP stays force-less (#1923):** a Block limit acts as Hard over MCP for every role. Adding one later must go through `_require_force`, never a copy in `tools.py`.

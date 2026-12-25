@@ -296,7 +296,7 @@ Get board summary. Response includes:
     - The `uid` of a column of this board that is not a done column, where [cycle time and age](../features/flow-metrics.md#flow-metric-definitions) start. `null` keeps the default definitions: the first move out of the column a card was created in.
     - A done column or another board's column returns `400 Bad Request`; send `null` to clear. Not accepted with a non-null value on create (a new board has no columns yet).
     - Sending the current value back unchanged is accepted even if that column has since been deleted or marked done; such a value reads as unset.
-    - Changing it re-measures the board's history and the `definition` the [metrics endpoints](../features/analytics.md) return for cycle time and age. Every change is recorded in `BoardSettingChange` (since 1.3).
+    - Changing it re-measures the board's history and the `definition` the [metrics endpoints](board-flow-metrics.md) return for cycle time and age. Every change is recorded in `BoardSettingChange` (since 1.3).
     - Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload.
 - **`time_zone`:**
     - An [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), for example `America/Los_Angeles`, used by [flow metrics](../features/flow-metrics.md#flow-metric-definitions). `null` is the rule every board had before.

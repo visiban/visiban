@@ -1,6 +1,6 @@
 # Analytics limits
 
-Concurrency, size and time limits for board analytics, and how to size for them. All limits are listed on [Set upload, analytics and rate limits](limits.md).
+Concurrency, size and time limits for board analytics, and how to size for them. Other limits are linked from [Set upload, analytics and rate limits](limits.md).
 
 ## Analytics limits
 

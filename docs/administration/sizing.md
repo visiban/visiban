@@ -73,7 +73,7 @@ If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autosca
 
 **Watch out:**
 
-- **Namespace quotas:** if the namespace has a ResourceQuota on `limits.memory`, or a LimitRange max below `1Gi` (it must admit the `analytics` container too), raise it. See [Upgrading to 1.3.x](upgrade/1.3.md).
+- **Namespace quotas:** if the namespace has a ResourceQuota on `limits.memory`, or a LimitRange max below `1Gi` (it must admit the `analytics` container too), raise it. See [Upgrading to 1.3.x](upgrade/1.3-deployment.md).
     - The default `limits.memory` of `1Gi` means the `backend` container may use up to 1 GiB before it is OOM-killed.
     - With the analytics process on (the default) the pod also runs the 1 GiB `analytics` container, so the pod's requests are `150m` / `448Mi` and its memory limit is up to `2Gi` (see [the analytics process](#the-analytics-process)).
     - Setting `backend.resources.limits.memory: 512Mi` changes only the `backend` container.

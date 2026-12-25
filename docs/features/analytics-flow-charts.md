@@ -24,7 +24,7 @@ A tile shows only what the server returns:
 - With a swimlane or label filter on, Work in progress leaves out the over-limit count, because a WIP limit counts every card in the column.
 - The over-limit count counts every card in the column too, including cards that have not started, as the column header does.
 
-**Medians.** Every median on this page is the nearest-rank 50th percentile: with an even number of values it is the lower of the two middle values (of 6 values, the 3rd), never their average. The `board_medians` field of the older `GET /api/v1/boards/{id}/analytics/` response uses the conventional median, which averages the two middle values, so it can differ from the medians here even over the same visits.
+**Medians.** Every median in the Analytics view is the nearest-rank 50th percentile: with an even number of values it is the lower of the two middle values (of 6 values, the 3rd), never their average. The `board_medians` field of the older `GET /api/v1/boards/{id}/analytics/` response uses the conventional median, which averages the two middle values, so it can differ from the medians here even over the same visits.
 
 ## Flow metrics
 

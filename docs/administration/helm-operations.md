@@ -545,7 +545,7 @@ The reboot step comes from reading the [containerd source](https://github.com/co
 
 ## Upgrading PostgreSQL major versions
 
-**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3.md) if a release still runs it.
+**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3-deployment.md) if a release still runs it.
 
 Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`.
 

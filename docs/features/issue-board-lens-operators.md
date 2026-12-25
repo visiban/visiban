@@ -131,6 +131,6 @@ By default the lens loads at most **300 issues** per refresh (three pages of 100
 
 The cap then counts open issues only, because closed issues are loaded separately (see the [**Closed** filter](issue-board-lens-views.md#closed-issues)). With **Closed: All**, open and closed issues share the cap and the warning reads "Showing first 300 issues". With a filter active it reads "Showing first N matching open issues — more match beyond the fetch limit" instead ("matching issues" with **Closed: All**, or when a **State** filter is set).
 
-The cap applies per refresh. An operator can raise it for the whole instance with `GIT_LENS_MAX_PAGES` (pages of 100, default `3`, at most `10` for 1,000 issues); see [Configuration](../administration/configuration.md).
+The cap applies per refresh. An operator can raise it for the whole instance with `GIT_LENS_MAX_PAGES` (pages of 100, default `3`, at most `10` for 1,000 issues); see [Configuration](../administration/configuration-features.md#lens-page-cap).
 
 Each extra page is one more request to the provider per refresh. *(new in 1.3)*

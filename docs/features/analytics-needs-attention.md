@@ -22,7 +22,7 @@ A card appears once; cards in progress come first, by age, then the rest by days
 
 **Each row** shows the title, then <span class="vb-version" title="Added in 1.3">1.3+</span> the card's owner ("Unassigned" when nobody owns it), its column, swimlane and reason, with its age in days on the right: red past the 85th percentile, orange otherwise.
 
-- <span class="vb-version" title="Added in 1.3">1.3+</span> A stalled card's reason reads, for example, "14.2 days in Review, stale after 14 days"; the figures are to one decimal, as elsewhere on this page; a card with no column age shows "no movement for N days" instead.
+- <span class="vb-version" title="Added in 1.3">1.3+</span> A stalled card's reason reads, for example, "14.2 days in Review, stale after 14 days"; the figures are to one decimal, as elsewhere in Analytics; a card with no column age shows "no movement for N days" instead.
 - <span class="vb-version" title="Added in 1.3">1.3+</span> A card in progress that has spent time blocked shows its blocked days under its age in neutral text, for example "62.0d" over "41.0d blocked", so the red or orange stays the age's; a card that was never blocked, or has no age, shows the number alone.
 - A [manually blocked](blocked-cards.md) card names its block's reason, as in "blocked: waiting on security review", after any other reasons so a long one does not hide them; the line is cut to fit the row, and hovering it or opening the card shows it in full.
 - A card blocked only by another card shows just "blocked".

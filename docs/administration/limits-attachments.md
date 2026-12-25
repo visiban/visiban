@@ -1,6 +1,6 @@
 # Attachment limits
 
-Upload sizes, per-card quotas and storage budgets. All limits are listed on [Set upload, analytics and rate limits](limits.md).
+Upload sizes, per-card quotas and storage budgets. Other limits are linked from [Set upload, analytics and rate limits](limits.md).
 
 ## Attachment limits
 

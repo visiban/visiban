@@ -258,13 +258,13 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
     - A catch-all or loopback entry fails the render unless `backend.settings.allowUnsafeHosts` is `true`. Those are `*`, `localhost`, `localhost.localdomain`, `ip6-localhost`, `127.0.0.1`, `0.0.0.0`, `[::ffff:127.0.0.1]`, the IPv6 loopback or unspecified address in any spelling (`[::1]`, `::1`, `[::]`, `[0:0:0:0:0:0:0:1]`), or a leading-dot form of any of these (`.localhost`).
 - **`backend.settings.allowUnsafeHosts`:** prefer sending the real `Host` header. Refused when `demo.enabled` is true.
 - **`backend.settings.secureHstsSeconds`:** the header is sent on HTTPS requests, with `includeSubDomains`. `0` sends no header.
-- **`backend.settings.gitLensMaxPages`:** unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration.md).
+- **`backend.settings.gitLensMaxPages`:** unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration-features.md#lens-page-cap).
 - **`backend.settings.gitLensGitlabInstanceFetchBudget`:** applies with a GitLab token and takes `0` or more. Unset keeps the backend default of `0` (off).
 - **`backend.settings.gitLensGitlabUrl`:** empty keeps `https://gitlab.com`; see [GitLab rate limits and the instance token](../features/issue-board-lens-operators.md#gitlab-rate-limits-and-the-instance-token).
 - **`secret.gitLensGitlabToken`:** with `secret.existingSecret`, add an optional `git-lens-gitlab-token` key instead. Rendered only when `gitLensEnabled` is on.
 - **`backend.settings.patRefuseLegacyTokens`:**
     - `true` refuses those tokens with `401` on REST, MCP and open WebSockets; `false` keeps them working.
-    - `null` renders nothing, so the backend default applies (off in 1.3, planned to turn on in 1.4.0); see [upgrading to 1.3](../administration/upgrade/1.3.md).
+    - `null` renders nothing, so the backend default applies (off in 1.3, planned to turn on in 1.4.0); see [upgrading to 1.3](../administration/upgrade/1.3-behavior.md).
 - **`backend.settings.webhooksEnabled`:** also enable `webhooks.dispatcher.enabled`, or nothing is delivered. Refused together with `demo.enabled`.
 - **`backend.settings.webhookEgressProxy`:** empty delivers directly. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 - **`backend.settings.webhookHostMaxPerMinute`:** the limit is shared by every board on the instance; raise it for a hosted receiver many boards use. `0` turns the limit off (see [Limits and tuning](../features/webhooks.md#limits-and-tuning)).

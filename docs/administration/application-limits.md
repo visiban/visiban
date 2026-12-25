@@ -60,7 +60,7 @@ No setting changes these. Each value was read from the code on `main` when this 
 
 ## Configurable limits
 
-Upload and attachment sizes, per-card quotas, analytics bounds, comment and checklist counts, card links and webhooks have environment variables and defaults. They are all on [Limits](limits.md). The issue board lens also has its own page cap, `GIT_LENS_MAX_PAGES` (see [Configuration](configuration.md)).
+Upload and attachment sizes, per-card quotas, analytics bounds, comment and checklist counts, card links and webhooks have environment variables and defaults. They are all linked from [Limits](limits.md). The issue board lens also has its own page cap, `GIT_LENS_MAX_PAGES` (see [Configuration](configuration-features.md#lens-page-cap)).
 
 ## What has been tested
 

@@ -134,7 +134,7 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 
 > **Changed in 1.3**
 
-Card faces, lane counts and Show chips call a card overdue only once its due day has ended, and never for cards in done columns, even on `UTC`. See the [1.3 upgrade notes](upgrade/1.3.md).
+Card faces, lane counts and Show chips call a card overdue only once its due day has ended, and never for cards in done columns, even on `UTC`. See the [1.3 upgrade notes](upgrade/1.3-behavior.md).
 
 **After changing it:**
 

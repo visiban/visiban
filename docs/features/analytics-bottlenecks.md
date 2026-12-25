@@ -4,6 +4,8 @@ Break results down, find the bottleneck and open a column for detail.
 
 Part of [Analytics](analytics.md).
 
+Medians here are the nearest-rank 50th percentile: see [how medians are counted](analytics-flow-charts.md#headline-tiles).
+
 ## Break down by
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

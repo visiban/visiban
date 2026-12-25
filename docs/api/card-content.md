@@ -450,7 +450,7 @@ Returns `201` with the link object, writes a `reference_added` [history entry](#
 | Status | When |
 |---|---|
 | `400` | Missing or invalid field, as field errors: `{"url": ["Only http and https URLs are allowed."]}` |
-| `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits.md)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
+| `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits-attachments.md#attachment-limits)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
 | `403` | Viewer, or [public demo](#links-and-files-on-the-public-demo) |
 | `404` | No access to the board, the card is not on it, or the card is archived (*since 1.3*, #1957); nothing is saved |
 

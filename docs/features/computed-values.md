@@ -18,7 +18,7 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 Open **Board settings → Swimlane values** (in the **Fields** group). Everyone who can open the board can see the section; only board admins can change it.
 
-- **Open total, existing setting** shows the [swimlane rollup](board.md), which stays a separate setting. **Change in Rules & limits** takes an admin to it.
+- **Open total, existing setting** shows the [swimlane rollup](swimlane-limits.md#swimlane-rollup), which stays a separate setting. **Change in Rules & limits** takes an admin to it.
 - **Values, in band order** lists the values with what each counts and its value on the board's first swimlane. The count shows how many of the 8 are used. The first two show on every band; the rest are marked **behind +N**.
 - **Add value** and **Edit** open a form: **Calculation**, **Number field**, **Label on the band**, **Cards included** and **When someone filters the board**, with a preview on the first swimlane. A count can also count cards, with no number field.
 - Reorder with the arrow buttons or drag a row.
@@ -74,7 +74,7 @@ Rules that apply to every value:
 - **A field changed away from number** keeps its computed values, but they count no numbers until the field is a number field again.
 - **Values of 10^15 or more**, and nonzero values smaller than 10^-30 (such as `1e-31`), are treated as "no number". The bound is ±10^15, exclusive: `9.9e14` counts, `1e15` does not. The bounds look at the number's leading digit only, so a value with many decimal places, such as `1.000…0001` with 40 decimals, still counts.
 - **Deleting the field** deletes the computed values that read it. Deleting the label of a `label` scope keeps the value, which then counts no cards until an admin picks another label.
-- The existing [swimlane rollup](board.md) ("$413k open", **Rules & limits → Swimlane rollup**) is a separate setting and keeps working unchanged.
+- The existing [swimlane rollup](swimlane-limits.md#swimlane-rollup) ("$413k open", **Rules & limits → Swimlane rollup**) is a separate setting and keeps working unchanged.
 
 ## Summary widgets
 
