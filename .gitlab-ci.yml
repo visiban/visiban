@@ -407,15 +407,31 @@ default:
     - pip install --quiet --require-hashes -r scripts/uv-requirements.txt
     - uv --version
 
-# Fetch every tag, trying three times: one refused connection to gitlab.com
+# Network fetches that retry three times: one refused connection to gitlab.com
 # failed check-release-images (2026-12-21), and `default: retry:` does not cover
 # script_failure. After the last attempt the job fails with git's own error
-# above the message. Reference as `- !reference [.fetch-tags, script]`.
+# above the message. `.fetch-tags` is the forced fetch; `.fetch-tags-quiet`
+# keeps docs-build's original quiet, unforced command, so a reused build dir
+# behaves as before. Reference as `- !reference [.fetch-tags, script]`.
 .fetch-tags:
   script:
     - |
       attempt=1
       until git fetch origin --tags --force; do
+        if [ "$attempt" -ge 3 ]; then
+          echo "ERROR: git fetch of tags failed after $attempt attempts" >&2
+          exit 1
+        fi
+        echo "git fetch of tags failed (attempt $attempt of 3); retrying in 10s" >&2
+        attempt=$((attempt + 1))
+        sleep 10
+      done
+
+.fetch-tags-quiet:
+  script:
+    - |
+      attempt=1
+      until git fetch --quiet --tags origin; do
         if [ "$attempt" -ge 3 ]; then
           echo "ERROR: git fetch of tags failed after $attempt attempts" >&2
           exit 1
@@ -4024,7 +4040,7 @@ docs-build:
     - apk add --no-cache git bash python3
     # check:archive and check:version-anchors read docs/ at each archived
     # version's release tag (docs-versions.mjs `tag`).
-    - git fetch --quiet --tags origin
+    - !reference [.fetch-tags-quiet, script]
   script:
     - cd docs-site
     # The release lookup runs first, before dependencies are installed: it needs
@@ -6862,7 +6878,16 @@ check-release-attestations:
       # shallow; the shallow-file guard keeps a complete repo from erroring.
       if [ "$(git rev-parse --is-shallow-repository)" != "false" ] \
           && [ -f "$(git rev-parse --git-dir)/shallow" ]; then
-        git fetch --unshallow origin
+        attempt=1
+        until git fetch --unshallow origin; do
+          if [ "$attempt" -ge 3 ]; then
+            echo "ERROR: git fetch --unshallow failed after $attempt attempts" >&2
+            exit 1
+          fi
+          echo "git fetch --unshallow failed (attempt $attempt of 3); retrying in 10s" >&2
+          attempt=$((attempt + 1))
+          sleep 10
+        done
       fi
     - !reference [.fetch-tags, script]
   script:

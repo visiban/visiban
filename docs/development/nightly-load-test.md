@@ -449,8 +449,8 @@ Configure once in GitLab: **CI/CD → Schedules → New schedule**
 
 **The job does not start with the pipeline.** It has an optional `needs` on `backend-test-pg-matrix-nightly`, so it starts after all of that job's legs have finished, passed or failed.
 
-- **Why it matters:** the legs ran beside the load test on its own host, and their load failed it with no code change (2026-12-21 and 2026-12-24).
-- **Where it starts at once:** in a pipeline without the matrix job (a merge request, a manual run on a branch, the Sonar nightly).
+- **Why it matters:** the legs ran beside the load test on its own host, and their load probably failed it with no code change (2026-12-21 and 2026-12-24).
+- **Where it is playable at once:** in a pipeline without the matrix job (a merge request, a manual run on a branch, the Sonar nightly), where the job is `when: manual`. On any other non-Sonar schedule that has the matrix job (for example the weekly mutation schedule), the manual job becomes playable only after all 24 legs finish.
 - **What it does not cover:** the pipeline's shorter jobs, and other pipelines on the same host ([#2494](https://gitlab.com/visiban/visiban/-/issues/2494) tracks per-host concurrency).
 
 The job can be run manually at any time, via "Run pipeline" or the job's manual play button. The manual path is advisory (`allow_failure: true`); the scheduled run is blocking.
