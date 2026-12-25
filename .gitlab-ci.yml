@@ -2580,7 +2580,7 @@ backend-schema-fuzz-git-lens:
 # `scheduler:mutation` (#2282).
 #
 # Schedule-only (MUTATION_TEST=true on the Weekly mutation testing schedule,
-# 4485984, Sundays 06:00 America/New_York); it cannot
+# 4485984, Sundays 01:45 America/New_York); it cannot
 # run on an MR or a main push, its only rule is the schedule rule. Targets: every
 # module with a manual baseline in docs/development/mutation-testing.md:
 # boards/permissions.py, boards/services/cards.py, the CardMovement class of
@@ -6983,13 +6983,13 @@ github-release:
 # The schedule itself is configured in GitLab: CI/CD → Schedules (schedule id
 # 4176726, formerly "Weekly CVE scan"):
 #   Description : Nightly (CVE/OSV, Sonar, deep fuzz, kaizen)
-#   Interval    : 0 3 * * *  (daily 03:00 America/New_York, three hours after the load test)
+#   Interval    : 45 5 * * *  (daily 05:45 America/New_York, the last slot of the night)
 #   Target branch: main
 #   Variables   : CVE_SCAN=true OSV_SCAN=true SONAR_SCHEDULED=true
 #                 FUZZ_DEEP=true KAIZEN_YIELD_WATCH=true
-# backend-mutation keeps its own weekly schedule (4485984, Sundays 06:00
+# backend-mutation keeps its own weekly schedule (4485984, Sundays 01:45
 # America/New_York, MUTATION_TEST=true): 50 shards are too heavy for the Nightly.
-# nightly-load-test keeps its own 00:00 America/New_York schedule
+# nightly-load-test keeps its own 00:30 America/New_York schedule
 # (LOAD_TEST_SCHEDULE=true): its latency budgets are noisy on a busy runner. The full schedule table, and
 # what red means for each job, is in docs/development/ci-gates-schedules.md.
 #
@@ -7178,8 +7178,8 @@ backend-benchmark:
 # backend/nightly-load-test-baseline.json for the committed budgets.
 #
 # To configure the schedule: CI/CD → Schedules → New schedule → target branch
-# main, cron "0 0 * * *" in timezone America/New_York (midnight Eastern, i.e.
-# 04:00 UTC in daylight time), variable LOAD_TEST_SCHEDULE=true.
+# main, cron "30 0 * * *" in timezone America/New_York (00:30 Eastern, i.e.
+# 04:30 UTC in daylight time), variable LOAD_TEST_SCHEDULE=true.
 # Can also be run manually at any time (advisory — allow_failure: true) via
 # "Run pipeline" or the pipeline's manual job button.
 nightly-load-test:

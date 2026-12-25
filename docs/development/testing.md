@@ -615,7 +615,7 @@ It covers `boards/permissions.py`, `boards/services/cards.py`, the `CardMovement
 - **Score:** the **adjusted** score is `(killed + timeout) / (killed + timeout + survived + suspicious)`; mutants on other shards' lines (`skipped`) aren't counted.
     - Mutants excluded with `# pragma: no mutate -- <reason>` are left out of it. The **raw** score also counts them (as not detected), so exclusions stay visible; both are printed and written to the artifact.
     - A timeout counts as killed because the change hung the suite.
-- **Where to read it:** the `backend-mutation-report` job log prints one line per target and then the merged counts and score. The `mutmut-cicd-stats.json` artifact (kept 30 days) holds the merged numbers at the top level and each target under `targets`. It runs on the Weekly mutation testing schedule only (Sundays, 06:00 ET), never on an MR.
+- **Where to read it:** the `backend-mutation-report` job log prints one line per target and then the merged counts and score. The `mutmut-cicd-stats.json` artifact (kept 30 days) holds the merged numbers at the top level and each target under `targets`. It runs on the Weekly mutation testing schedule only (Sundays, 01:45 ET), never on an MR.
 - **Floor:** `MUTATION_MIN=0.90` gates the **merged adjusted** score over all targets (exit 1 below it).
     - A target under 90% on its own is named in the log but doesn't fail the job by itself. `backend-mutation-report` is blocking (`allow_failure: false`, #1384), so a score under the floor turns the Weekly mutation testing pipeline red; the shard jobs stay `allow_failure: true` because the report judges them.
     - The floor is a fraction (`0.90`, never `90`); `0` or a value outside (0, 1] is rejected (exit 2).
