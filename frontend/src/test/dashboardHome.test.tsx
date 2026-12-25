@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from '../pages/Dashboard'
+import { listMyChecks } from '../api/cards'
 import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA, type ShellNavData } from '../contexts/ShellNavContext'
 import type { Board, User } from '../types'
 
@@ -30,10 +31,11 @@ vi.mock('../api/boards', () => ({
   unstarBoard: vi.fn(),
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
-// Home's My cards section (#3138) loads on its own; an empty list keeps it out of these tests' way.
+// Home's My cards (#3138) and My checks (#3497) load on their own; empty lists keep them out of these tests' way.
 vi.mock('../api/cards', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/cards')>()),
   listMyCards: vi.fn().mockResolvedValue({ count: 0, results: [] }),
+  listMyChecks: vi.fn().mockResolvedValue({ count: 0, results: [] }),
 }))
 
 vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
@@ -102,6 +104,26 @@ describe('Home status page (#2474)', () => {
     const all = screen.getByRole('heading', { level: 2, name: 'All boards' }).closest('section')!
     expect(mine.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await within(mine).findByTestId('mycards-empty')).toBeInTheDocument()
+  })
+
+  it('shows My checks right after My cards when you own any (#3497)', async () => {
+    mockListBoards.mockResolvedValue([mk(1)])
+    vi.mocked(listMyChecks).mockResolvedValueOnce({ count: 1, results: [{
+      field: { id: 3, name: 'Security' }, value: null, next_action: '', target_date: null,
+      card: { id: 11, uid: 'c11', title: 'Ship it' }, board: { id: 1, uid: 'b1', name: 'Board 1' }, column: { id: 9, name: 'Doing' },
+    }] })
+    renderHome()
+    const checks = await screen.findByRole('region', { name: 'My checks' })
+    expect(within(checks).getByRole('link')).toHaveAttribute('href', '/boards/1?card=11')
+    expect(checks.previousElementSibling).toBe(screen.getByRole('region', { name: 'My cards' }))
+  })
+
+  it('does not load or show My checks on first run (#3497)', async () => {
+    mockListBoards.mockResolvedValue([])
+    renderHome()
+    await screen.findByRole('button', { name: /Create a board/ })
+    expect(listMyChecks).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('home-mychecks')).not.toBeInTheDocument()
   })
 
   it('opens a board from its All boards row (#2883)', async () => {

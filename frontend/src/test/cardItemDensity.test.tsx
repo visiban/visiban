@@ -495,11 +495,11 @@ describe('CardItem — card_density (#961)', () => {
 
     it('at Dense the title takes no coarse-pointer menu reserve (the row pr-11 clears the ⋯); Standard keeps it (#3314)', () => {
       const { container, unmount } = render(<CardItem card={makeCard({})} density="dense" selected onOpenMenu={() => {}} />)
-      expect(container.querySelector('[data-testid="card-dense-row"] p')!.className).not.toContain('pr-28')
+      expect(container.querySelector('[data-testid="card-dense-row"] p')!.className).not.toContain('pr-[clamp')
       expect(container.querySelector('[data-testid="card-dense-row"]')!.className).toContain('[@media(pointer:coarse)]:pr-11')
       unmount()
       const std = render(<CardItem card={makeCard({})} density="standard" selected onOpenMenu={() => {}} />)
-      expect(std.container.innerHTML).toContain('[@media(pointer:coarse)]:pr-28')
+      expect(std.container.innerHTML).toContain('[@media(pointer:coarse)]:pr-[clamp(2.75rem,calc(100%-6rem),7rem)]')
     })
 
     it('the Comfortable and Standard faces do not take the Dense drop classes (#3314)', () => {

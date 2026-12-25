@@ -379,6 +379,8 @@ Each [dimension](../features/dimension-fields.md#dimension-fields-13) on a card 
 
 Same edit rule as block: **minimum role Member**, and a member may plan only cards they created unless they have the `is_moderator` entitlement or are a board admin. It bumps `version` and broadcasts `card.updated` with the full card after the transaction commits; there is no new WebSocket event type.
 
+To list the open checks you own across boards, use [`GET /api/v1/cards/dimension-plans/mine/`](card-query.md#get-apiv1cardsdimension-plansmine) *(since 1.3)*.
+
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
 
 A full replace: an omitted key is cleared. Sending all three empty (`{}`) removes the plan. To change one part and keep the others, use [`PATCH`](#patch-apiv1boardsboard_idcardsiddimension-plansfield_id).

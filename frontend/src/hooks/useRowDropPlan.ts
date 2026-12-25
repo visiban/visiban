@@ -13,7 +13,8 @@ import { useSharedResizeObserver } from "./useSharedResizeObserver";
  * A `data-drop-alt` child is one of two alternatives that is not drawn: it is out of flow, and is put back in flow
  * for the read, so the width found never depends on the current plan. `signature` is anything that changes what the
  * row holds (each item's drawn text, not only its key; density; pointer): a re-render that changes it re-measures,
- * one that does not measures nothing. Without a `signature`, every render measures.
+ * one that does not measures nothing. Without a `signature`, the row's own markup is the signature (#3473): a render
+ * that changed nothing in the row measures nothing, so it forces no reflow. A width change is the observer's job.
  */
 /** The card's own padding around the Compact row (9 px a side): the card is the row plus this. */
 const CARD_ROW_INSET = 18;
@@ -43,6 +44,9 @@ export function useRowDropPlan(
   const planRef = useRef<RowDropPlan | null>(null);
   const v1FitsRef = useRef(v1Fits);
   v1FitsRef.current = v1Fits;
+  /** The markup the last read saw, and the `measure` that read it (new options must re-read the same markup). */
+  const measuredRef = useRef<{ measure: () => void; markup: string } | null>(null);
+  const bySignature = signature !== undefined;
   const measure = useCallback(() => {
     const row = rowRef.current;
     const line = itemsSelector ? row?.querySelector<HTMLElement>(itemsSelector) : row;
@@ -70,6 +74,8 @@ export function useRowDropPlan(
       else if (el.dataset.dropFixed !== undefined) fixed.push(px(el));
     }
     for (const el of alts) el.style.position = "";
+    // Taken after the alternatives are restored, so it matches what the next render compares against.
+    if (!bySignature) measuredRef.current = { measure, markup: row.outerHTML };
     const v1Out = v1FitsRef.current?.() === false;
     if (v1Out) widths.delete("v1");
     const items: RowDropItem[] = [];
@@ -86,10 +92,14 @@ export function useRowDropPlan(
       planRef.current = next;
       setPlan(next);
     }
-  }, [rowRef, enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, itemsSelector]);
+  }, [rowRef, enabled, order, titleFloorPx, gapPx, alwaysHidden, signalCount, bySignature, itemsSelector]);
   // `signature` stands for the row's content, which `measure` reads from the DOM: a change re-measures.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list without a signature, on purpose: every render reads the row, and state is set only when the plan changed
-  useLayoutEffect(measure, signature === undefined ? undefined : [measure, signature]);
+  useLayoutEffect(() => {
+    const last = measuredRef.current;
+    if (!bySignature && last?.measure === measure && rowRef.current?.outerHTML === last.markup) return;
+    measure();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list without a signature, on purpose: every render compares the markup, and state is set only when the plan changed
+  }, bySignature ? [measure, signature] : undefined);
   useSharedResizeObserver(rowRef, measure, enabled);
   return enabled ? plan : null;
 }

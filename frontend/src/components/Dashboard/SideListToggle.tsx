@@ -2,7 +2,7 @@ import { Button } from "../Page";
 import { SIDE_LIST_CAP, sideListToggleLabel } from "./homeModel";
 
 /**
- * "Show all N" / "Show fewer" under a capped Home list (#2487; shared with My cards, #3138).
+ * "Show all N" / "Show fewer" under a capped Home list (#2487; shared with My cards, #3138, and My checks, #3497).
  * Rendered only when the list is longer than the cap. The toggle stays mounted in both states,
  * so focus never drops.
  */
