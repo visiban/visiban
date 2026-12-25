@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HelpLink from "../Common/HelpLink";
 import type { BoardFull, CustomFieldDefinition, DimensionMatrixCell, DimensionMatrixCounts, DimensionMatrixResolution, DimensionMatrixRow } from "../../types";
 import { isDimensionField } from "../../utils/stages";
 import { dimensionFilterChips } from "./filterChips";
@@ -817,6 +818,7 @@ function MatrixKey() {
       <span className={`${item} text-warning font-semibold`}><ClockIcon />Stale: unchanged past the board&apos;s threshold</span>
       <span className={item}><MatrixLock />Required to enter the next column</span>
       <span className={item}>Unassigned: no plan owner</span>
+      <HelpLink topic="checks" variant="text" />
     </div>
   );
 }

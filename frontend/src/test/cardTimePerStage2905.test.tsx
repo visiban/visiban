@@ -51,17 +51,17 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     let resolve: (v: CardStageHistory) => void = () => {}
     mockGet.mockReturnValue(new Promise((r) => { resolve = r }))
     render(<CardTimePerStage boardId={1} card={card()} columns={columns} userPrefs={prefs} />)
-    expect(screen.getByRole('heading', { name: 'Time per stage' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Time per column' })).toBeInTheDocument()
     expect(screen.getByTestId('card-time-per-stage')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('time-per-stage-skeleton')).toBeInTheDocument()
     resolve(history([seg(1, 0, 3), seg(2, 3, null)]))
-    expect(await screen.findByRole('img', { name: 'Time per stage, 2 visits. Details in the list below.' })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Time per column, 2 visits. Details in the list below.' })).toBeInTheDocument()
     expect(screen.getByTestId('card-time-per-stage')).toHaveAttribute('aria-busy', 'false')
     expect(rows()).toEqual([
       ['Todo | 3 d', '2026-01-01 00:00 to 2026-01-04 00:00'],
       ['Doing (current) | 7 d', 'Since 2026-01-04 00:00'],
     ])
-    expect(screen.getByRole('list', { name: 'Time per stage' }).tagName).toBe('OL')
+    expect(screen.getByRole('list', { name: 'Time per column' }).tagName).toBe('OL')
     expect(segments().map((s) => [s.dataset.current, s.style.flexGrow])).toEqual([['false', String(3 * DAY)], ['true', String(7 * DAY)]])
     expect(mockGet).toHaveBeenCalledWith(1, 9)
   })
@@ -177,7 +177,7 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     expect(screen.getByRole('button', { name: 'Show 1 earlier visit' })).toBeInTheDocument()
     unmount()
     const one = await show(history([seg(2, 0, null)]))
-    expect(screen.getByRole('img', { name: 'Time per stage, 1 visit. Details in the list below.' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Time per column, 1 visit. Details in the list below.' })).toBeInTheDocument()
     one.unmount()
     const gaps = await show(history(Array.from({ length: 41 }, (_, i) => seg((i % 2) + 1, i / 10, i === 40 ? null : (i + 1) / 10))))
     expect([segments()[1].style.minWidth, segments()[1].style.marginLeft]).toEqual(['3px', '1px'])
@@ -202,7 +202,7 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     mockGet.mockRejectedValueOnce(new Error('down'))
     const onErrorChange = vi.fn()
     render(<CardTimePerStage boardId={1} card={card()} columns={columns} onErrorChange={onErrorChange} />)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load time per stage. Please try again.'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load time per column. Please try again.'))
     expect(onErrorChange).toHaveBeenLastCalledWith(true)
     expect(screen.queryByText('No movement recorded yet.')).not.toBeInTheDocument()
     mockGet.mockResolvedValueOnce(history([seg(1, 0, 3), seg(2, 3, null)]))
@@ -212,7 +212,7 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     expect(onErrorChange).toHaveBeenLastCalledWith(false)
     expect(mockGet).toHaveBeenCalledTimes(2)
     // Focus moved to the heading before Retry unmounted.
-    expect(screen.getByRole('heading', { name: 'Time per stage' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Time per column' })).toHaveFocus()
   })
 
   it.each([

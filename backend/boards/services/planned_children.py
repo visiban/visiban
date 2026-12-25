@@ -126,7 +126,7 @@ def resolve_needed_column(parent, value):
 
 
 def record_created_planned(card, actor):
-    """History for a child created planned: "Created in To do · planned for a later stage"."""
+    """History for a child created planned: "Created in To do · planned for a later column"."""
     _record(card.pk, CardActivity.EventType.NEEDED_CHANGED, actor, "created", "planned")
 
 

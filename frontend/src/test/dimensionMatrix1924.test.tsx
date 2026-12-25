@@ -991,3 +991,9 @@ describe('dimension matrix #2746', () => {
     expect(loadMatrixView(1)).toEqual(DEFAULT_MATRIX_VIEW)
   })
 })
+
+it('the matrix key, not the dense toolbar, links the dimensions help topic (#3494)', async () => {
+  renderMatrix()
+  const link = await screen.findByRole('link', { name: 'Learn more about how checks work, opens docs' })
+  expect(screen.getByTestId('matrix-key')).toContainElement(link)
+})

@@ -30,7 +30,7 @@ Switch the toolbar toggle (**Board**, **Summary**, **Analytics**) to see where c
 
 ## Analytics view
 
-Time-in-stage and flow data derived from `CardMovement` records, on one scrolling page. From the top:
+Time-in-column and flow data derived from `CardMovement` records, on one scrolling page. From the top:
 
 1. **Title row:** "Analytics", the board name and the period shown, which ends when the numbers on screen were fetched.
 
@@ -63,10 +63,10 @@ The selected view is kept in the URL (`a_tab=swimlanes`), so a reload or a copie
 - **Status:** "Slower than the board" or "Faster than the board" when the median is more than 20% away from the board median, otherwise "In line with the board". A swimlane needs 10 finished cards for a status; with 5 to 9 it shows its median and no status line. Color repeats the words and never replaces them.
 - **Small samples:** under 5 finished cards a swimlane shows no median, bar or trend; with 5 or 6 it shows no 85th percentile line.
 - **Cards that changed swimlane** (*changed in 1.3*): finished cards and their cycle times count under the swimlane each card entered the done column in, cards in progress under the swimlane they are in now, and blocked share splits a card's time between the swimlanes it was in. A card dragged straight into done in another swimlane is finished in the new swimlane and blocked in the one it left. The board median includes every finished card, also one that finished in a swimlane since deleted.
-- **Work and wait in sub-columns:** on a board with a gated stage, the Swimlanes view draws a thin second bar under each swimlane's cycle-time bar, labeled "Sub-columns: 61% work, 39% wait".
+- **Work and wait in sub-columns:** on a board with a column that has sub-columns, the Swimlanes view draws a thin second bar under each swimlane's cycle-time bar, labeled "Sub-columns: 61% work, 39% wait".
     - A swimlane with fewer than 5 cards behind it shows "Sub-columns: not enough cards yet (4 of 5)" instead of a bar, and a board with no sub-columns shows no bar at all.
     - `metrics/swimlanes` returns each swimlane's and the board's time in sub-columns as `split_work_days` and `split_wait_days` (the last sub-column is wait, unless [the column counts it as work](sub-columns.md#last-sub-column-work)), from the visits that closed in the period, each under the swimlane the card left the column from.
-    - `split_finished` counts the cards behind it; with fewer than 5 the two sums are null. All three are null on a board with no gated stage.
+    - `split_finished` counts the cards behind it; with fewer than 5 the two sums are null. All three are null on a board with no column that has sub-columns.
     - The MCP `board_flow_metrics` tool returns the board's three fields.
 - The server computes every number. See `GET /api/v1/boards/{id}/metrics/swimlanes/` in the [API reference](../api/boards.md).
 
@@ -203,10 +203,10 @@ One row, left to right, inside a box that scrolls sideways when the panel is nar
 
     **Squares beyond the WIP limit are hollow**, outlined in the danger color. The bottleneck's box has the warning border.
 
-    <span class="vb-version" title="Added in 1.3">1.3+</span> A stage with [sub-columns](sub-columns.md) keeps one box of the same size:
+    <span class="vb-version" title="Added in 1.3">1.3+</span> A column with [sub-columns](sub-columns.md) keeps one box of the same size:
 
     - Its squares are grouped by sub-column in board order, and a line names each sub-column's count ("Doing 3 · Review 3 · Ready 5").
-    - The queue line adds the waiting sub-column's change ("Queue +3 since Nov 1, Ready +4"), so cards queued at the end of a stage are visible there.
+    - The queue line adds the waiting sub-column's change ("Queue +3 since Nov 1, Ready +4"), so cards queued at the end of a column are visible there.
     - Under its median time a split column adds its work and wait parts, "of which work 3.6d · wait 2.6d" (see [Work and wait](flow-metrics.md#work-and-wait)).
 - A final connector, the average number of cards finished per week, each card counted once at its first entry into a done column (a card moved from one done column to another is not counted again).
 - A **Done** box with the number of cards finished in the period: every card whose first entry into a done column falls in the selected range, partial weeks included.
@@ -236,13 +236,13 @@ Opens from a column box or from the bottleneck panel's **See the N cards** butto
 
 Only cards with an age are listed: cards that have not started, or have missing history, count toward N, and a note says how many are not listed.
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> For a stage with sub-columns the drawer adds, under the figures:
+<span class="vb-version" title="Added in 1.3">1.3+</span> For a column with sub-columns the drawer adds, under the figures:
 
-- **A line with the median work and median wait time** ("Median work 3.6d, median wait 2.6d, over visits with a sub-column record."). Both are taken over the visits with a record of their sub-column, so on a board with history from before the stage had sub-columns they are not parts of the stage's median time.
-- **An Inside table:** each sub-column, its cards now, its own median time and its queue change over the period, the last row tagged **Wait**. Each sub-column's median is its own, over the visits that spent time there, so the medians need not add up to the stage's; a visit that passed a sub-column without stopping is no sample for it.
-- **A blocked split,** when the stage had blocked time in the range, on a line under the table: "Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened."
+- **A line with the median work and median wait time** ("Median work 3.6d, median wait 2.6d, over visits with a sub-column record."). Both are taken over the visits with a record of their sub-column, so on a board with history from before the column had sub-columns they are not parts of the column's median time.
+- **An Inside table:** each sub-column, its cards now, its own median time and its queue change over the period, the last row tagged **Wait**. Each sub-column's median is its own, over the visits that spent time there, so the medians need not add up to the column's; a visit that passed a sub-column without stopping is no sample for it.
+- **A blocked split,** when the column had blocked time in the range, on a line under the table: "Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened."
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> **Per-card split, expand in place and a shareable link**. Under the median work and wait line, a split stage's drawer names the visits those figures come from: "Work and wait come from 74 visits to Build that ended in the last 90 days and have a sub-column record. 12 visits without one are left out."
+<span class="vb-version" title="Added in 1.3">1.3+</span> **Per-card split, expand in place and a shareable link**. Under the median work and wait line, a split column's drawer names the visits those figures come from: "Work and wait come from 74 visits to Build that ended in the last 90 days and have a sub-column record. 12 visits without one are left out."
 
 Clicking one of the other cards now expands it in place, rather than opening it on its own. The expanded card shows:
 
@@ -253,7 +253,7 @@ Clicking one of the other cards now expands it in place, rather than opening it 
 
 One card is open at a time; Escape collapses it and returns focus to its row, and a second Escape closes the drawer. The oldest card shows the same split.
 
-A card with no sub-column record for its time in the stage (history from before the stage was split) says so instead of showing zeros, and time with no record is named as such. In a card's own drawer (from an aging dot), **Time per column** shows the same split under each split stage.
+A card with no sub-column record for its time in the column (history from before the column was split) says so instead of showing zeros, and time with no record is named as such. In a card's own drawer (from an aging dot), **Time per column** shows the same split under each split column.
 
 **Copy link** in the column drawer's header copies a link to this page with the drawer open and the expanded card, if any, plus the period and filters. "Link copied" or "Could not copy the link" shows beside the button. The link has the form `?view=analytics&a_drill=<column>&a_card=<card>`, alongside the other `a_` parameters; nothing else on the URL is copied.
 
@@ -338,7 +338,7 @@ They follow the page's [filters](#filters). All dates are in the board's time zo
 
 Blocked time is part of cycle time and age, never subtracted, because the wait is real. <span class="vb-version" title="Added in 1.3">1.3+</span> WIP age, the column drawer and Needs attention show a card's blocked days beside its age, so a long age that is mostly blocked reads as such; the age stays the number every percentile, color and ring uses.
 
-**Gated stages:** [Work and wait](flow-metrics.md#work-and-wait) says how a column split into sub-columns is measured.
+**Sub-columns:** [Work and wait](flow-metrics.md#work-and-wait) says how a column split into sub-columns is measured.
 
 **See the cards behind a number.** Click a point or a day, or use the table, to open a drawer with the card's owner and transitions, or the list of cards behind that week or day. From an aging dot the drawer also shows days in progress, the 85th percentile, blocked time, and time per column, counted from when the card's age started so the columns add up to the days in progress. **Open card** opens the card; an archived card has no **Open card**.
 
@@ -386,13 +386,13 @@ One case is not held under 1 MiB: on a board with many hundreds of columns the O
 
 ### Dwell time heatmap
 
-Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that stage during the selected period.
+Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that column during the selected period.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> In **Current** mode, select a value (click, or Tab to it and press Enter) to open the [column drawer](#column-drawer) for its column, narrowed to that row's swimlane:
 
 - It lists the cards the value averages, those in that swimlane and column now, oldest first.
 - Its title names both ("Review · Customer A") over "N cards in this swimlane and column now".
-- Because the WIP limit, median time and stage split are the whole column's, a swimlane's drawer leaves them out; open the column from the flow row for those.
+- Because the WIP limit, median time and column split are the whole column's, a swimlane's drawer leaves them out; open the column from the flow row for those.
 - On a column large enough to be sampled, the drawer says the swimlane may have more cards than listed.
 - A swimlane's drawer has no shareable link.
 
@@ -459,8 +459,8 @@ The heatmap is the **Table** view of [How work flows](#how-work-flows). A button
 
 | Mode | What the table shows | Use it to |
 |---|---|---|
-| **Current** | Average time (days) cards have currently been sitting in each stage | Find current bottlenecks |
-| **In period** | Average time cards that **left** a stage during the selected period spent there | View historical time in each stage over the filter bar's date range |
+| **Current** | Average time (days) cards have currently been sitting in each column | Find current bottlenecks |
+| **In period** | Average time cards that **left** a column during the selected period spent there | View historical time in each column over the filter bar's date range |
 
 **Yes, but:**
 
@@ -469,7 +469,7 @@ The heatmap is the **Table** view of [How work flows](#how-work-flows). A button
 
 Neither mode measures [throughput](flow-metrics.md#flow-metric-definitions) (cards finished per period); both measure dwell time.
 
-- In **In period** each cell shows under its average how many stays are behind it (for example "5 stays"; a card that visits a stage twice is two stays), and stages with no stay in the period show a dash (`—`).
+- In **In period** each cell shows under its average how many stays are behind it (for example "5 stays"; a card that visits a column twice is two stays), and columns with no stay in the period show a dash (`—`).
 - The Near and Stale thresholds apply to both modes, using the same per-column thresholds as they are today.
 - *(1.3+)* The response's `threshold_changes` lists up to three changes to the board default or a not-done column's threshold inside the range, newest first, with `threshold_changes_total` counting them all.
 

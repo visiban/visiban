@@ -11,9 +11,9 @@ Board admins define typed fields in **Board Settings → Card fields**, and ever
 **The big picture:** this page covers card fields. Two related pages cover the rest:
 
 - [Swimlane fields and field sets](swimlane-fields.md): typed fields on rows, and named groups of card fields. Card and swimlane fields are separate per-board schemas: both may define the same name, and they are never merged or compared.
-- [Dimension fields](dimension-fields.md): a dropdown whose choices count as open, done or not applicable.
+- [Checks (dimension fields)](dimension-fields.md): a dropdown whose choices count as open, done or not applicable.
 
-**By the numbers:** up to **30 card fields**, **2 of them pinned** to the card face. Dimensions pin from [their own pool of 3](dimension-fields.md#dimension-chips-on-the-card-face).
+**By the numbers:** up to **30 card fields**, **2 of them pinned** to the card face. [Checks](dimension-fields.md) pin from [their own pool of 3](dimension-fields.md#dimension-chips-on-the-card-face).
 
 ## Field types
 
@@ -61,7 +61,7 @@ Up to **2 fields per board** can be pinned, so their values show on the card fac
 
 - **A third pin** asks which of the 2 pinned fields to replace.
 - **Unpinning** keeps the values: they stay in the card detail panel and [hover peek](#hover-peek).
-- **Dimension fields,** tracks included, [pin from a separate pool of 3](dimension-fields.md#dimension-chips-on-the-card-face).
+- **Checks,** those a column shows included, [pin from a separate pool of 3](dimension-fields.md#dimension-chips-on-the-card-face).
 
 ### Deleting a field
 
@@ -172,7 +172,7 @@ With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) t
 
 #### Renaming or removing a choice
 
-Renaming or removing a choice **never changes values already on cards or swimlanes**, except that a [dimension](dimension-fields.md#rename-a-choice) offers to update its cards when you rename a choice (1.3+). The old text still shows (without a [color](#choice-colors)) and exports, but the filter list offers only current choices. A multi-select lists such values under **No longer a choice**, checked; uncheck to drop them for good.
+Renaming or removing a choice **never changes values already on cards or swimlanes**, except that a [check](dimension-fields.md#rename-a-choice) offers to update its cards when you rename a choice (1.3+). The old text still shows (without a [color](#choice-colors)) and exports, but the filter list offers only current choices. A multi-select lists such values under **No longer a choice**, checked; uncheck to drop them for good.
 
 ### Choice colors
 
@@ -206,7 +206,7 @@ The filter bar shows a control for each **pinned** field; **+ Custom fields** ad
 | Checkbox | Multi-select of Yes / No |
 | URL | Substring match on the full address; 1.3+ the text [operators](#filter-operators) |
 | Multi-select | Multi-select list of choices; 1.3+ [operators](#filter-operators) in the Filter panel |
-| Dimension | [Dimension filters](dimension-fields.md#dimension-filters) |
+| Check | [Filter by a check](dimension-fields.md#dimension-filters) |
 
 - **Matching:** a never-checked checkbox counts as **No**. A multi-select matches **any** checked choice, whole values only (`web` never matches `webhooks`).
 - **Combining:** choices within a field are **or**-ed (except a multi-select's **has all of**, which is **and**, and **has none of**, which excludes); different fields are **and**-ed unless [**Match filters with** is **Or**](filter-sharing.md#match-all-or-any) (1.3+).
@@ -216,7 +216,7 @@ The filter bar shows a control for each **pinned** field; **+ Custom fields** ad
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-In the [Filter panel](filtering.md#filter-panel), each field row except checkbox and [dimension](dimension-fields.md#dimension-filters) has an **is** menu:
+In the [Filter panel](filtering.md#filter-panel), each field row except checkbox and [check](dimension-fields.md#dimension-filters) has an **is** menu:
 
 | Type | Operators | Chip reads |
 |---|---|---|

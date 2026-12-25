@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dismissNotice, updateQuietDefaultsPrefs } from "../api/auth";
-import type { BoardFull, Card, Column, NoticeKey, User } from "../types";
+import type { BoardFull, Card, Column, CustomFieldDefinition, NoticeKey, User } from "../types";
+import { isDimensionField } from "../utils/stages";
 import { boardHasColumnRules } from "../utils/columnRulesVisibility";
 import { useOnboardingTourRunning } from "../utils/onboardingTourRunning";
-import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../utils/firstMeetCopy";
+import { childCardsTip, dimensionsTip, entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../utils/firstMeetCopy";
 
 /**
  * #3201 — first-meet tips and the one-time upgrade lines, one message per visit.
@@ -19,7 +20,8 @@ import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../ut
  *   Compact cards that draw a mark (overdue, due soon, stale, needs a new owner) are on screen
  *   (`compactMarksOnScreen`). It is for new accounts too, so it is not an upgrade key, and it shows once per viewer:
  *   the visit that claims it retires it on the account (it stays up for that visit until Got it / Esc).
- * - Then a first-meet tip (sub-columns, tracks, entry requirements), in that order.
+ * - Then a first-meet tip (sub-columns, tracks, entry requirements, dimensions, child cards), in that order.
+ *   Board admins get none of them (#3494): they set these up, and the copy is written for people who did not.
  * - A visit is this tab's session (sessionStorage). The first message shown claims the visit; it stays until it
  *   is dismissed or used, and after that nothing else shows until the next visit. Tips never queue behind each
  *   other: the next one waits for a new visit, not for the first to close.
@@ -35,7 +37,7 @@ import { entryRequirementsTip, listNames, subColumnsTip, tracksTip } from "../ut
  * joined after the upgrade marker (or when the marker is unknown), so a new account never sees them.
  */
 
-export type TipKey = "tip_sub_columns" | "tip_tracks" | "tip_entry_requirements";
+export type TipKey = "tip_sub_columns" | "tip_tracks" | "tip_entry_requirements" | "tip_dimensions" | "tip_child_cards_use";
 type UpgradeKey = "upgrade_line" | "upgrade_line_admin";
 export type MovedKey = "moved_board_actions" | "moved_view";
 /** #3317: the one-time note that explains the marks on Compact cards. */
@@ -125,10 +127,28 @@ export function changedTrackValue(
   return tracks.some((t) => valueOf(before, t.field_id) !== valueOf(after, t.field_id));
 }
 
+/**
+ * #3494: a dimension's value or plan changed on the card, which is using dimensions. A payload without
+ * `dimension_plans` says nothing about plans.
+ */
+export function changedDimension(
+  before: Pick<Card, "custom_field_values" | "dimension_plans"> | undefined,
+  after: Pick<Card, "custom_field_values" | "dimension_plans">,
+  definitions: CustomFieldDefinition[],
+): boolean {
+  if (!before) return false;
+  if (after.dimension_plans && JSON.stringify(before.dimension_plans ?? []) !== JSON.stringify(after.dimension_plans)) return true;
+  const valueOf = (card: Pick<Card, "custom_field_values">, fieldId: number) =>
+    JSON.stringify(card.custom_field_values?.find((v) => v.field_definition === fieldId)?.value ?? null);
+  return definitions.some((d) => isDimensionField(d) && valueOf(before, d.id) !== valueOf(after, d.id));
+}
+
 type TipBoard = Pick<BoardFull, "columns" | "custom_field_definitions" | "custom_field_sets">;
 
 /** #3200: the words come from utils/firstMeetCopy, the one home for this copy. */
-function tipText(key: TipKey, column: Column, board: TipBoard): string {
+function tipText(key: TipKey, column: Column, board: TipBoard, dimensionNames: readonly string[] = []): string {
+  if (key === "tip_dimensions") return dimensionsTip(dimensionNames);
+  if (key === "tip_child_cards_use") return childCardsTip(column.name);
   if (key === "tip_sub_columns") return subColumnsTip(column.name, (column.sub_columns ?? []).map((s) => s.name));
   if (key === "tip_tracks") return tracksTip(column.name, (column.tracks ?? []).map((t) => t.name));
   const names = (column.entry_requirements ?? []).map((r) =>
@@ -148,6 +168,10 @@ export function pickTip(
     columnRulesShown?: boolean;
     /** #3174: cards failing each column's entry requirements. */
     entryUnmetByColumn?: ReadonlyMap<number, number>;
+    /** #3494: per column, the names of the dimension chips its cards draw. Absent: no dimensions tip. */
+    dimensionsByColumn?: ReadonlyMap<number, readonly string[]>;
+    /** #3494: columns where a card draws its child count. Absent: no child cards tip. */
+    childCardColumnIds?: ReadonlySet<number>;
   },
 ): Extract<FirstMeetMessage, { kind: "tip" }> | null {
   // On a phone only the current column renders, so only its concepts may claim the visit's message slot (#3201).
@@ -159,11 +183,13 @@ export function pickTip(
     // column rules shown, or while cards in the column fail it. A bare rule with nothing unmet is quiet for a
     // member, and a tip must not point at a marker they cannot see. Both inputs absent: no entry tip (fails closed).
     ["tip_entry_requirements", (c) => hasEntryRequirements(c) && (opts.columnRulesShown === true || (opts.entryUnmetByColumn?.get(c.id) ?? 0) > 0)],
+    ["tip_dimensions", (c) => (opts.dimensionsByColumn?.get(c.id)?.length ?? 0) > 0],
+    ["tip_child_cards_use", (c) => opts.childCardColumnIds?.has(c.id) === true],
   ];
   for (const [key, test] of tests) {
     if (dismissed.has(key)) continue;
     const column = shown.find((c) => test(c));
-    if (column) return { kind: "tip", key, columnId: column.id, text: tipText(key, column, board) };
+    if (column) return { kind: "tip", key, columnId: column.id, text: tipText(key, column, board, opts.dimensionsByColumn?.get(column.id)) };
   }
   return null;
 }
@@ -193,6 +219,9 @@ export interface FirstMeetInput {
   columnRulesShown?: boolean;
   /** #3174: cards failing each column's entry requirements (BoardView `entryUnmetByColumn`). */
   entryUnmetByColumn?: ReadonlyMap<number, number>;
+  /** #3494: see `pickTip`. */
+  dimensionsByColumn?: ReadonlyMap<number, readonly string[]>;
+  childCardColumnIds?: ReadonlySet<number>;
 }
 
 /** Pure decision, for the hook and for tests. */
@@ -254,8 +283,10 @@ export function useFirstMeetMessage(args: {
   compactMarksOnScreen?: boolean;
   columnRulesShown?: boolean;
   entryUnmetByColumn?: ReadonlyMap<number, number>;
+  dimensionsByColumn?: ReadonlyMap<number, readonly string[]>;
+  childCardColumnIds?: ReadonlySet<number>;
 }): UseFirstMeetMessage {
-  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn } = args;
+  const { board, currentUser, role, demoMode, showSubColumns, hiddenColumnIds, collapsedColumnIds, onUserUpdated, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn, dimensionsByColumn, childCardColumnIds } = args;
   const tourRunning = useOnboardingTourRunning();
   const userId = currentUser?.id ?? null;
   const [visit, setVisit] = useState<VisitState>(() => (userId === null ? {} : readVisit(userId)));
@@ -288,8 +319,8 @@ export function useFirstMeetMessage(args: {
 
   const message = useMemo(() => pickFirstMeetMessage({
     board, user: currentUser, role, tourRunning, visit, localDismissed: hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId,
-    boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn,
-  }), [board, currentUser, role, tourRunning, visit, hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn]);
+    boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn, dimensionsByColumn, childCardColumnIds,
+  }), [board, currentUser, role, tourRunning, visit, hidden, showSubColumns, hiddenColumnIds, collapsedColumnIds, upgradeLinesLive, onlyColumnId, boardActionsOnScreen, viewMenuOnScreen, compactMarksOnScreen, columnRulesShown, entryUnmetByColumn, dimensionsByColumn, childCardColumnIds]);
 
   // The first message on screen claims the visit.
   useEffect(() => {

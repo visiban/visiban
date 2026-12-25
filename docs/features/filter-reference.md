@@ -17,7 +17,7 @@ Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then tu
 | Priority | One or more of low / medium / high / urgent |
 | Due date | None set · Overdue · Due today · Due this week · **Custom range** (1.3+) |
 
-Other filters are documented with their features: [Blocked](blocked-cards.md#show-blocked-only), [Planned](planned-children.md#planned-children), [Parent and Parent lane](children-tab.md#children-tab-parent-side), [custom fields](custom-fields.md#filtering-by-custom-fields), [Entry requirements](entry-requirements.md#on-the-board), and [Sub-column and Track state](sub-columns.md#filtering-by-sub-column-and-track-state).
+Other filters are documented with their features: [Blocked](blocked-cards.md#show-blocked-only), [Planned](planned-children.md#planned-children), [Parent and Parent lane](children-tab.md#children-tab-parent-side), [custom fields](custom-fields.md#filtering-by-custom-fields), [Entry requirements](entry-requirements.md#on-the-board), and [Sub-column and Column checks](sub-columns.md#filtering-by-sub-column-and-track-state).
 
 **My cards and Assignee** (yes, but):
 

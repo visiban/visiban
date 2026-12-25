@@ -137,7 +137,7 @@ Board admins create, rename, reorder and delete up to **10** sets (also via **Ma
 
 ### Field sets on the card
 
-On a board with at least one set, the card's Custom fields section becomes **Field sets**: one block per set, then **Other fields**. Each block shows filled of total (checkbox and dimension fields are not counted) and a size:
+On a board with at least one set, the card's Custom fields section becomes **Field sets**: one block per set, then **Other fields**. Each block shows filled of total (checkbox fields and checks are not counted) and a size:
 
 - **Collapsed:** header only.
 - **Summary:** one line of chips, missing fields first, then "+N".

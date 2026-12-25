@@ -133,10 +133,10 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 **Carried:**
 
 - **Board:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, lane details cap, and since 1.3 the staleness threshold and stale warning percentage, allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names, and the "always show column rules" lock)
-- **Columns:** with their limits, policies, staleness days and **Never stale** switch, sub-columns, what the last sub-column counts as, tracks and entry requirements
-- **Swimlanes:** with their limits, health pin, team, fields and track exceptions
-- **Definitions:** labels; card and swimlane custom fields, dimensions and field sets; computed values
-- **Cards:** with their fields, dimension plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history
+- **Columns:** with their limits, policies, staleness days and **Never stale** switch, sub-columns, what the last sub-column counts as, checks and entry requirements
+- **Swimlanes:** with their limits, health pin, team, fields and check exceptions
+- **Definitions:** labels; card and swimlane custom fields, checks and field sets; computed values
+- **Cards:** with their fields, check plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history
 - **Deleted cards:** their retained history
 
 **Not carried, by design:**
@@ -219,7 +219,7 @@ Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restor
 
 Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/board-import.md#custom-fields-in-a-csv-import).
 
-A [dimension](dimension-fields.md) comes back as an ordinary field, and dimension plans are not carried in either direction (decided); use a JSON file to keep them.
+A [check](dimension-fields.md) comes back as an ordinary field, and check plans are not carried in either direction (decided); use a JSON file to keep them.
 
 **Board name:** the new board is named **Imported: &lt;name&gt;**, where the name is the board name stored in a JSON file, or the filename without its extension for a CSV file (for example, `Q3 plan.csv` becomes **Imported: Q3 plan**).
 

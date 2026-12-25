@@ -195,7 +195,7 @@ Page past the cap with `limit`/`offset`. Pass `include_meta: true` to get the to
 **Returns:** by default, an array of `{id, uid, version, title, description, next_action, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, blocked_until, gates_passed, dimension_plans}`.
 
 - `blocked_until` (*added in 1.3*) is the block's [waiting date](cards.md#waiting-until-since-13) or `null`.
-- `gates_passed` (*added in 1.3*) is how many sub-columns of its gated stage the card has passed, `0` outside a stage.
+- `gates_passed` (*added in 1.3*) is how many sub-columns of its column the card has passed, `0` in a column without sub-columns.
 - `dimension_plans` (*added in 1.3*) has one `{field, owner, next_action, target_date, updated_at}` entry per planned [dimension](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), `[]` when none is planned. `field` is a `{id, uid, name}` object (its `name` is what `set_dimension_plan` takes), `owner` a `{username, display_name}` object or `null`, `target_date` a `YYYY-MM-DD` string or `null`.
 - Every card in tool and resource output (`board://`, `card://`) carries `dimension_plans`; the compact `aging_cards` rows do not.
 - `assignee` is a `{username, display_name}` object or `null` (see [User fields](#user-fields)).

@@ -236,9 +236,9 @@ describe('Home status page (#2474)', () => {
       ])
       renderHome()
       const row = await rowOf('Overfull')
-      const line = within(row).getByText(/2 stages over WIP limit/)
+      const line = within(row).getByText(/2 columns over WIP limit/)
       expect(line).toHaveClass('text-warning-on-tint', 'font-semibold', 'sm:whitespace-nowrap')
-      expect(line).toHaveTextContent(/^, 2 stages over WIP limit$/)
+      expect(line).toHaveTextContent(/^, 2 columns over WIP limit$/)
       expect(line.querySelector('[data-status-icon="warning"]')).toHaveAttribute('aria-hidden', 'true')
       await waitFor(() => expect(row).toHaveTextContent('1 stale'))
       expect(await rowOf('Full')).not.toHaveTextContent('over WIP limit')
@@ -247,11 +247,11 @@ describe('Home status page (#2474)', () => {
     it('is red and names the hard limit when the board enforces it, on the row and the tile', async () => {
       mockListBoards.mockResolvedValue([mk(1, { name: 'Strict', enforce_wip_hard: true, stage_counts: [stage(4, 3)] })])
       renderHome({ recentBoards: [{ id: 1, name: 'Strict' }] })
-      const lines = await screen.findAllByText(/1 stage over WIP limit/)
+      const lines = await screen.findAllByText(/1 column over WIP limit/)
       expect(lines).toHaveLength(2)
       for (const line of lines) {
         expect(line).toHaveClass('text-danger-on-tint')
-        expect(line).toHaveTextContent(/^, 1 stage over WIP limit, hard limit$/)
+        expect(line).toHaveTextContent(/^, 1 column over WIP limit, hard limit$/)
       }
     })
 
@@ -261,7 +261,7 @@ describe('Home status page (#2474)', () => {
       renderHome()
       const row = await rowOf('Overfull')
       await waitFor(() => expect(row).toHaveTextContent("Stale, blocked: couldn't load"))
-      expect(row).toHaveTextContent('1 stage over WIP limit')
+      expect(row).toHaveTextContent('1 column over WIP limit')
     })
   })
 
@@ -294,8 +294,8 @@ describe('Home status page (#2474)', () => {
     const bare = rows.find((r) => r.textContent?.includes('Bare'))!
     const bar = within(staged).getByTestId('stage-bar')
     expect(bar.parentElement).toHaveClass('max-sm:hidden')
-    expect(within(bar).getByRole('img')).toHaveAccessibleName('Cards by stage: Todo 1, Shipped 1')
-    expect(within(bar).getByRole('img')).toHaveAttribute('title', 'Cards by stage: Todo 1, Shipped 1')
+    expect(within(bar).getByRole('img')).toHaveAccessibleName('Cards by column: Todo 1, Shipped 1')
+    expect(within(bar).getByRole('img')).toHaveAttribute('title', 'Cards by column: Todo 1, Shipped 1')
     expect(bar).toHaveTextContent('Todo')
     expect(bar).toHaveTextContent('Shipped')
     expect(within(bare).queryByTestId('stage-bar')).not.toBeInTheDocument()
@@ -516,7 +516,7 @@ describe('Home status page (#2474)', () => {
       renderHome({ recentBoards: [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta' }] })
       const section = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
       const [alpha, beta] = within(section).getAllByRole('listitem')
-      const bar = within(alpha).getByRole('img', { name: 'Cards by stage: Backlog 2, Doing 0, Done 6' })
+      const bar = within(alpha).getByRole('img', { name: 'Cards by column: Backlog 2, Doing 0, Done 6' })
       const segments = within(alpha).getAllByTestId('stage-bar-segment')
       expect(segments).toHaveLength(2)
       expect(segments[0]).toHaveStyle({ flexGrow: '2', backgroundColor: '#111111' })

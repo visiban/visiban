@@ -167,8 +167,8 @@ export default function DwellTable({ data, mode, days, canExport = false, timeZo
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 -mt-2">
           <p className="text-xs min-h-4 min-w-0 flex-1 basis-60 text-fg-tertiary">
             {mode === "throughput"
-              ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
-              : <span>Average time cards in each stage have been there so far{anyOpenable && ". Select a value to see the cards behind it, in that swimlane and column"}</span>}
+              ? <span>{`Average time in each column for cards that exited ${period}`}</span>
+              : <span>Average time cards in each column have been there so far{anyOpenable && ". Select a value to see the cards behind it, in that swimlane and column"}</span>}
           </p>
         </div>
 

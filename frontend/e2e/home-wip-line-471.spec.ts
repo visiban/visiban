@@ -39,7 +39,7 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await expect(rows).toHaveCount(2)
     await expect(rows.first()).toContainText('12 stale')
     for (const row of await rows.all()) {
-      const line = row.getByText(/12 stages over WIP limit/)
+      const line = row.getByText(/12 columns over WIP limit/)
       await expect(line).toBeVisible()
       const updated = (await row.getByText(/^Updated /).boundingBox())!
       // The ink, not the box: text that spills out of a nowrap box does not widen it.
@@ -53,7 +53,7 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
       expect(ink.left).toBeGreaterThanOrEqual((await row.boundingBox())!.x)
     }
     const tile = page.getByRole('region', { name: 'Jump back in' }).getByRole('listitem')
-    const spill = await tile.getByText(/12 stages over WIP limit/).evaluate((el) => {
+    const spill = await tile.getByText(/12 columns over WIP limit/).evaluate((el) => {
       const range = document.createRange()
       range.selectNodeContents(el)
       return Math.max(...Array.from(range.getClientRects()).map((r) => r.right)) - el.closest('li')!.getBoundingClientRect().right

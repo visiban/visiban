@@ -101,7 +101,7 @@ Once connected, Claude Desktop lists Visiban as an MCP server with:
 | `archive_card` | Soft-delete a card (idempotent) | admin, member | `mcp:read` + `mcp:write` |
 | `block_card` | Mark a card blocked with a reason and an optional waiting date (*1.3*, see [Blocked cards](blocked-cards.md)) | admin, member | `mcp:read` + `mcp:write` |
 | `unblock_card` | Clear a card's manual block, with an optional resolution (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
-| `set_dimension_plan` | Set a card's plan for one dimension: owner, next action, target date (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
+| `set_dimension_plan` | Set a card's plan for one check (a dimension field): owner, next action, target date (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 
 **Moves follow the board's rules.** `move_card` and `create_card` are checked against the same WIP limits, weight limits and entry requirements as a move in the web app or through the REST API.
 
@@ -115,7 +115,7 @@ The three flow tools answer "how is work moving?" from the flow service behind t
 
 - `board_flow_metrics` cycle time and throughput equal the REST `metrics/cycle-time` and `metrics/throughput` endpoints for the same `days` and swimlane (both default to 90), and its `lead_time` (*new in 1.3*) equals that endpoint's `lead_time` without the per-card samples; WIP and blocked time come from the same service with no REST twin for per-column WIP.
 - `blocked` is the `/analytics/` shape (rounded days by column name, reasons ranked by block count); `blocked_summary` (*new in 1.3*) is the REST `metrics/blocked` response, reasons ranked by blocked time as on the Analytics page.
-- `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap, and each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` when its time there counts as waiting: the last sub-column, unless [the column counts it as work](sub-columns.md#last-sub-column-work); null outside a gated stage, *1.3*) rather than a second dwell comparison per sub-column. It follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*).
+- `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap, and each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` when its time there counts as waiting: the last sub-column, unless [the column counts it as work](sub-columns.md#last-sub-column-work); null outside a column with sub-columns, *1.3*) rather than a second dwell comparison per sub-column. It follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*).
 - `needs_attention` (*1.3*) is the REST `metrics/attention` response, the Analytics page's Needs attention list, for the same days and filters.
 
 **Filters and date ranges:**

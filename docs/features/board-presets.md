@@ -82,8 +82,8 @@ The tab row provides these views of the same board data:
 | View | Description |
 |---|---|
 | **Board** | Default kanban grid with drag-and-drop |
-| **Summary** | Table of swimlanes with card counts, stage distribution, and cards finished in the last 7 and 30 days |
-| **Analytics** | Heatmap of average dwell time per stage, outlier detection, stalled card list, CSV export |
+| **Summary** | Table of swimlanes with card counts, column distribution, and cards finished in the last 7 and 30 days |
+| **Analytics** | Heatmap of average dwell time per column, outlier detection, stalled card list, CSV export |
 | **Lens** | Issues from the connected repository; shown only on a board with an [issue lens](issue-board-lens.md) |
 
 See [Analytics](analytics.md) for details on the Summary and Analytics views.
@@ -98,7 +98,7 @@ Open it with the **Full history** button at the bottom of the **Activity** drawe
 
 While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> History is not a tab of its own.
 
-When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
+When a move left a column with sub-columns open, or entered a column past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
 
 When a movement export backend is installed (enterprise), the filter row has **Export CSV**. It downloads every movement matching the current filters, not only the page on screen, and follows the board's export role and rate limit. By default the file leaves out the rows of permanently deleted cards, although the table still shows them; an export backend has to opt in to include them. If the export is refused, the reason shows under the button. Without a backend there is no button.
 

@@ -21,7 +21,7 @@ interface Props {
  * first column; a child already in progress is plain work, so there is nothing to change.
  *
  * The column options are the PARENT board's columns after the parent's own, read from that board only when the
- * viewer can open the parent. A viewer who can't open it sees "Planned for a later stage" and may only choose Now
+ * viewer can open the parent. A viewer who can't open it sees "Planned for a later column" and may only choose Now
  * (the column names would reveal the parent board, Rule 19); the server enforces the same and records every change
  * in the card's history.
  */
@@ -58,7 +58,7 @@ export default function CardNeededField({ card, boardId, firstColumnId, canEdit,
 
   const current = card.planned && card.needed_at_column != null ? String(card.needed_at_column) : card.planned ? "planned" : "now";
   const options = [{ value: "now", label: "Now" }];
-  if (card.planned && card.needed_at_column == null) options.push({ value: "planned", label: "Planned for a later stage" });
+  if (card.planned && card.needed_at_column == null) options.push({ value: "planned", label: "Planned for a later column" });
   const columns = later ?? (card.planned && card.needed_at_column != null && card.needed_at_column_name
     ? [{ id: card.needed_at_column, name: card.needed_at_column_name }]
     : []);

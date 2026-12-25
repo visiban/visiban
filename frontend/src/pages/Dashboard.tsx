@@ -98,7 +98,7 @@ function BoardStatusPill({ board }: { board: Board }) {
   return <StatusPill tone={status as StatusTone} label={HEALTH_STATUS_LABELS[status]} />;
 }
 
-/** "2 stages over WIP limit" (#471), or nothing. Read from the board list, so it does not wait for the live counts. */
+/** "2 columns over WIP limit" (#471), or nothing. Read from the board list, so it does not wait for the live counts. */
 function WipLine({ board, className = "" }: { board: Board; className?: string }) {
   const over = stagesOverWipLimit(board);
   if (over === 0) return null;
@@ -107,7 +107,7 @@ function WipLine({ board, className = "" }: { board: Board; className?: string }
     <span className={`flex items-center gap-1 font-semibold max-sm:items-start sm:whitespace-nowrap ${hard ? "text-danger-on-tint" : "text-warning-on-tint"} ${className}`}>
       <span className="sr-only">, </span>
       <LimitMark hard={hard} size={12} className="max-sm:mt-0.5" />
-      {over} {over === 1 ? "stage" : "stages"} over WIP limit
+      {over} {over === 1 ? "column" : "columns"} over WIP limit
       {hard && <span className="sr-only">, hard limit</span>}
     </span>
   );

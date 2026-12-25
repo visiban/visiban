@@ -198,7 +198,10 @@ export type NoticeKey =
   | "moved_view"
   // #3317: the one-time note on the View trigger that explains the marks on Compact cards.
   | "tip_compact_marks"
-  | "tip_child_cards";
+  | "tip_child_cards"
+  // #3494: first-use tips for checks and child cards.
+  | "tip_dimensions"
+  | "tip_child_cards_use";
 
 export interface User {
   id: number;
@@ -1651,7 +1654,7 @@ export interface ChildrenViewTotals {
   blocked: number;
   /** Live children on boards you can't open: a count only. */
   hidden: number;
-  /** Of `total`, children planned for a later parent stage (#2371): their own bucket, never in `in_progress` (#2551). */
+  /** Of `total`, children planned for a later column of the parent's board (#2371): their own bucket, never in `in_progress` (#2551). */
   planned: number;
 }
 
@@ -1692,7 +1695,7 @@ export interface ChildrenViewChild {
   blocked_reason: string | null;
   /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
   blocked_until?: string | null;
-  /** Planned for a later parent stage (#2371); never true for a done or blocked child. */
+  /** Planned for a later column of the parent's board (#2371); never true for a done or blocked child. */
   planned: boolean;
 }
 

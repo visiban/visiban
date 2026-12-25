@@ -195,7 +195,7 @@ export function activityLabel(
     }
     case "needed_changed":
       if (d.to_value === "now") return d.from_value === "column_deleted" ? "Needed: Now (its column was deleted)" : "Needed: Now";
-      return d.from_value === "created" ? "Created planned for a later stage" : "Needed column changed";
+      return d.from_value === "created" ? "Created planned for a later column" : "Needed column changed";
     // #1923: from_value is the actor basis, to_value the kinds, item_text the
     // reason. #2594: an assignee override names who assigned the card; with no
     // assigner (admin basis, older or imported row, deleted account) the row
@@ -240,7 +240,7 @@ export function gateTransitionLabel(
   const where = gateWhere(g);
   // A stage-settings remap is a system change, not a person moving the card,
   // so it never uses a user-action verb (Jordan reads this in retrospectives).
-  if (g.cause === "stage_edited") return `Now in ${where} (stage edited)`;
+  if (g.cause === "stage_edited") return `Now in ${where} (column edited)`;
   return g.kind === "reopen" ? `Moved back to ${where}` : `Moved to ${where}`;
 }
 

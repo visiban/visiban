@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import HelpLink from "../Common/HelpLink";
 import { ToggleField } from "../Common/Toggle";
 import { InlineConfirm } from "../Page/parts";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -68,6 +69,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
         {saved && !checked ? "Saving hides every card's plan for this field. They come back if you use it as a check again." : ""}
       </p>
       {locked && <p id={reasonId} className="text-xs text-fg-secondary mt-1">{lockReason}</p>}
+      <p className="text-xs mt-1"><HelpLink topic="checks" variant="text" /></p>
       {showConfirm && (
         <div className="mt-2">
           <InlineConfirm

@@ -317,6 +317,6 @@ export function stageBar(board: Pick<Board, "stage_counts">): StageBarModel | nu
     total,
     first: stages[0].name,
     last: stages.length > 1 ? stages[stages.length - 1].name : null,
-    label: `Cards by stage: ${stages.map((s) => `${s.name} ${s.card_count}`).join(", ")}`,
+    label: `Cards by column: ${stages.map((s) => `${s.name} ${s.card_count}`).join(", ")}`,
   };
 }

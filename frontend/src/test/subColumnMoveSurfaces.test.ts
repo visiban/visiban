@@ -22,7 +22,7 @@ describe('leave warning (#1102): one helper for every Move surface', () => {
     expect(leaveWarningForMove([card(1, 2, 0)], [plain, stage, done], 3)).toBe('Left Review in Doing, before Ready')
   })
   it('counts several cards, and is null when none left early or the move stays in the stage', () => {
-    expect(leaveWarningForMove([card(1, 2, 0), card(2, 2, 0)], [plain, stage, done], 3)).toBe('2 cards left a stage before its last sub-column')
+    expect(leaveWarningForMove([card(1, 2, 0), card(2, 2, 0)], [plain, stage, done], 3)).toBe('2 cards left a column before its last sub-column')
     expect(leaveWarningForMove([card(1, 2, 1)], [plain, stage, done], 3)).toBeNull()
     expect(leaveWarningForMove([card(1, 2, 0)], [plain, stage, done], 2)).toBeNull()
     expect(leaveWarningForMove([card(1, 1)], [plain, stage, done], 3)).toBeNull()

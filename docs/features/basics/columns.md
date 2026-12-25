@@ -1,6 +1,6 @@
 # Add, change and delete columns
 
-Columns are the stages of your process, and a board admin manages them from the column's **⋮** menu.
+Columns are the steps of your process, and a board admin manages them from the column's **⋮** menu.
 
 **Why it matters:** a card's column is what says how far its work has got.
 
@@ -24,9 +24,9 @@ Open the column's **⋮** menu.
 
 - **Rename** changes the name in place.
 - **Move column left** and **Move column right** reorder the board.
-- **Column settings…** holds the name, color, **Allow card creation**, limits, entry rules and whether cards there count as completed. Click **Save**.
+- **Column settings…** holds the name, color, **Allow card creation**, limits, entry rules, whether cards there count as completed, and the column's sub-columns and checks. Click **Save**.
 
-On a phone, tap **Column actions** under the column header for **Column settings** (which holds the name), **Stage settings**, **Move earlier**, **Move later** and **Delete column…**. To add a column, tap **+ Add column** below the board.
+On a phone, tap **Column actions** under the column header for **Column settings** (which holds the name), **Sub-columns and checks**, **Move earlier**, **Move later** and **Delete column…**. To add a column, tap **+ Add column** below the board.
 
 ## Delete a column
 
@@ -39,4 +39,4 @@ On a phone, tap **Column actions** under the column header for **Column settings
 
 ## Go further
 
-[Board layout and columns](../board.md#columns), [sub-columns and tracks](../sub-columns.md), [column policies](../column-policies.md) and [entry requirements](../entry-requirements.md).
+[Board layout and columns](../board.md#columns), [sub-columns and checks](../sub-columns.md), [column policies](../column-policies.md) and [entry requirements](../entry-requirements.md).

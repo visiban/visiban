@@ -43,7 +43,7 @@ describe("activityLabel for planned-child rows", () => {
     ["planned_released", "parent_reached", "2026-12-04", "Needed now: the parent moved on · due date 12/04/2026 now counts"],
     ["planned_released", "parent_reached", "", "Needed now: the parent moved on"],
     ["planned_released", "pulled", "", "Needed now: started before the parent got there"],
-    ["needed_changed", "created", "planned", "Created planned for a later stage"],
+    ["needed_changed", "created", "planned", "Created planned for a later column"],
     ["needed_changed", "manual", "planned", "Needed column changed"],
     ["needed_changed", "manual", "now", "Needed: Now"],
     ["needed_changed", "column_deleted", "now", "Needed: Now (its column was deleted)"],

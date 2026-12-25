@@ -144,4 +144,4 @@ Each lane starts with a one-line band: the lane name, health, its Band fields, *
 [Limit and staff a swimlane](swimlane-limits.md): set row limits, a default team and a rollup total.
 
 <a id="dimension-matrix"></a>
-[Read dimension fields as a matrix](dimension-matrix.md): compare cards across the board's dimensions.
+[Compare checks across cards in the matrix](dimension-matrix.md): one row per card, one column per check.

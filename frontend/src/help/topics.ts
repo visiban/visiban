@@ -37,6 +37,7 @@
  *   User menu        help/pageTopic.ts: board.overview, groups, admin.panel, else home
  *   Site admin       admin.general, admin.email, admin.users, admin.invites, admin.board-invites, admin.legacy-tokens  administration/admin-panel#...  (section headings)
  *                    admin.backups            administration/backup-and-restore#cadence-and-off-host-copies  (Backups card, #2641)
+ *   Checks           checks                   features/dimension-fields#dimension-fields-13 (field settings, card "To finish" section, Matrix key)
  *   Group overview   groups.members                              (Members card heading)
  *   Not in scope     the home page (#2474) and the app shell (#2473) are outside #2593's area list. SSO/OIDC has
  *                    no UI surface in the app (configured by env vars), so it has no link.
@@ -386,6 +387,12 @@ export const HELP_TOPICS = {
     anchor: "sub-columns-and-tracks",
     subject: "checks in a column",
     summary: "How a column's checks work.",
+  },
+  checks: {
+    path: "features/dimension-fields/",
+    anchor: "dimension-fields-13",
+    subject: "how checks work",
+    summary: "How a check works and how to set one up.",
   },
   checklist: {
     path: "features/cards/",

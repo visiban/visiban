@@ -51,7 +51,7 @@ See [Card History](../features/card-history.md#deleted-cards-keep-their-history)
 **Watch out:** `purge_card_history` erases movement records and, since 1.3, block, gate transition and activity records, and redacts the card's change-feed events (see [What the purge redacts in the change feed](#what-the-purge-redacts-in-the-change-feed)). A deleted card's title can also remain in the places below.
 
 - **The board [change feed](../api/events.md)** (`GET /api/v1/boards/{id}/events/`), when you have not purged the card. Each event stores its broadcast payload verbatim.
-    - `card.created`, `card.updated` and `card.unarchived` events, and the `card` object inside `card.moved`, hold the full card as it was at that moment: title, description, block reason, custom field values, dimension next actions and external reference. `card.moved` also holds the movement's notes.
+    - `card.created`, `card.updated` and `card.unarchived` events, and the `card` object inside `card.moved`, hold the full card as it was at that moment: title, description, block reason, custom field values, check next actions and external reference. `card.moved` also holds the movement's notes.
     - Deleting a card does not remove or redact these events. They are not tied to the board by a foreign key either, so deleting the board does not remove them.
     - Only a `purge_card_history` run or the [`prune_board_events`](scheduled-jobs.md) job changes them. The job deletes events older than its retention window (30 days by default).
     - Since 1.3 the job runs by default on the Compose `scheduler` service (`SCHEDULE_PRUNE_BOARD_EVENTS`, `03:00` UTC). On Helm it is off until you enable `scheduledJobs.pruneBoardEvents`.
@@ -104,7 +104,7 @@ On Kubernetes, run the same command with `kubectl exec` in a backend pod.
 - **`--include-live-cards`:** it needs `--card` or `--board`.
 - **`--yes`:** without it the command only reports what would be deleted and redacted.
 
-Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [gated stages](../api/card-stages.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
+Every selector matches block records the same way it matches movements, and one run erases both; the output and the action-log entry count them separately (`deleted_count` is movements, `deleted_block_count` blocks, `redacted_event_count` change-feed events, and `deleted_gate_transition_count` gate transition rows and `deleted_override_count` [force override](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923) rows, all since 1.3). Gate transitions, the pass and reopen rows of [sub-columns](../api/card-stages.md#gated-stages-and-gate-transitions-13-1102), are matched by the same selectors and erased in the same run.
 
 Dates are `YYYY-MM-DD` (midnight UTC at the start of that day) or an ISO 8601 datetime (UTC when it has no offset). `--since 2026-03-01 --before 2026-04-01` covers exactly March.
 

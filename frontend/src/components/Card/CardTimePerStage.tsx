@@ -67,9 +67,9 @@ export default function CardTimePerStage({ boardId, card, columns, userPrefs = n
 
   return (
     <div data-testid="card-time-per-stage" aria-busy={loading}>
-      <h4 id={headingId} ref={headingRef} tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-2 focus:outline-none">Time per stage</h4>
+      <h4 id={headingId} ref={headingRef} tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-2 focus:outline-none">Time per column</h4>
       {failed ? (
-        <SectionLoadFailure what="time per stage" onRetry={retry} />
+        <SectionLoadFailure what="time per column" onRetry={retry} />
       ) : loading ? (
         <SectionSkeleton rows={2} testId="time-per-stage-skeleton" />
       ) : visits.length === 0 ? (
@@ -116,7 +116,7 @@ function StageBar({ visits }: { visits: StageVisit[] }) {
     <div
       className="flex w-full overflow-hidden"
       role="img"
-      aria-label={`Time per stage, ${visits.length} ${visits.length === 1 ? "visit" : "visits"}. Details in the list below.`}
+      aria-label={`Time per column, ${visits.length} ${visits.length === 1 ? "visit" : "visits"}. Details in the list below.`}
     >
       {measured.map((v, i) => (
         <div

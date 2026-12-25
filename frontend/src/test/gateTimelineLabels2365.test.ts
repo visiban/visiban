@@ -15,7 +15,7 @@ describe("gateTransitionLabel (#2365)", () => {
   });
 
   it("marks a stage-settings remap", () => {
-    expect(gateTransitionLabel({ ...gate, kind: "reopen", cause: "stage_edited" })).toBe("Now in Review in Build (stage edited)");
+    expect(gateTransitionLabel({ ...gate, kind: "reopen", cause: "stage_edited" })).toBe("Now in Review in Build (column edited)");
   });
 });
 
@@ -31,6 +31,6 @@ describe("lastActivitySummary for a gate entry (#2365)", () => {
     const reopen = { ...(entry.data as object), kind: "reopen" };
     expect(lastActivitySummary({ ...entry, data: reopen } as unknown as CardTimelineEntry)).toBe("Jane Doe moved back to Review in Build");
     const remap = { ...(entry.data as object), cause: "stage_edited" };
-    expect(lastActivitySummary({ ...entry, data: remap } as unknown as CardTimelineEntry)).toBe("Now in Review in Build (stage edited)");
+    expect(lastActivitySummary({ ...entry, data: remap } as unknown as CardTimelineEntry)).toBe("Now in Review in Build (column edited)");
   });
 });

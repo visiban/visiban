@@ -5348,7 +5348,7 @@ class _ChildrenViewTotalsSerializer(serializers.Serializer):
     blocked = serializers.IntegerField(help_text="Of `total`, blocked (the #449 predicate), in any column.")
     hidden = serializers.IntegerField(help_text="Live children on boards you can't open: a count only.")
     planned = serializers.IntegerField(
-        help_text="Of `total`, children planned for a later parent stage (#2371): a bucket of their own, never in "
+        help_text="Of `total`, children planned for a later column of the parent's board (#2371): a bucket of their own, never in "
                   "`in_progress`, `todo`, `doing` or `blocked` (#2551). Children you can open only.",
     )
 
@@ -5396,7 +5396,7 @@ class ChildrenViewChildSerializer(serializers.Serializer):
         help_text="Since 1.3 (#1842): the manual block's \"Waiting until\" date; null without one.",
     )
     planned = serializers.BooleanField(
-        help_text="Planned for a later parent stage (#2371); never true for a done or blocked child, which beat planned.",
+        help_text="Planned for a later column of the parent's board (#2371); never true for a done or blocked child, which beat planned.",
     )
 
 

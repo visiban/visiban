@@ -5063,7 +5063,7 @@ PRODUCT_ROADMAP = {
         "title": "Product Roadmap",
         "summary": "Move features from idea to launch, by product area.",
         "swimlane_theme": "product area",
-        "highlights": "RICE score, target quarter, platforms, design review dimension, GitHub issue links",
+        "highlights": "RICE score, target quarter, platforms, design review check, GitHub issue links",
     },
     "columns": [
         ("Idea", "#8B5CF6", False),

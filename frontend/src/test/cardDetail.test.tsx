@@ -6245,7 +6245,7 @@ describe('CardDetail Dimensions block on a board with no dimension field (#3223,
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(screen.queryByText('No dimensions on this board')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Checks' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'To finish' })).toBeNull()
   })
 
   it('still shows the section once the board has a dimension field', async () => {
@@ -6253,6 +6253,7 @@ describe('CardDetail Dimensions block on a board with no dimension field (#3223,
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(await screen.findByText('Review')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'To finish' })).toBeInTheDocument()
   })
 
   it('stays hidden when the board turned the Dimensions section off', async () => {

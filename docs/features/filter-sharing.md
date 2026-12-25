@@ -34,9 +34,9 @@ Saved filters are private to each user; other board members cannot see or modify
 
 By default a card must match **every** active filter. Once two or more are active, the Filter panel's **Advanced** section shows **Match filters with: And / Or**. Pick **Or** to show cards that match **any** of them: "AE: Bob" or "SA: Glenda", not only cards with both.
 
-- Each filter counts once: one custom field, Assignee, Label, Priority, Due date (a preset and a Custom range are one filter), Blocked, Planned, Entry requirements, Sub-column, Track state, Parent and Parent lane. Within one filter **Match** changes nothing: two checked labels need both unless the Label filter is set to **Any** (see [Labels: all or any](#labels-all-or-any)), and two checked assignees need either (a card has one assignee, so "all of" two people could never match).
+- Each filter counts once: one custom field, Assignee, Label, Priority, Due date (a preset and a Custom range are one filter), Blocked, Planned, Entry requirements, Sub-column, Column checks, Parent and Parent lane. Within one filter **Match** changes nothing: two checked labels need both unless the Label filter is set to **Any** (see [Labels: all or any](#labels-all-or-any)), and two checked assignees need either (a card has one assignee, so "all of" two people could never match).
 - **Search and lane filters always narrow.** Search text keeps only cards that match it, and lane filter rules keep hiding lanes, whatever **Match** says.
-- A custom-field filter set to an operator or a dimension's Resolution, Unassigned or Stale shows in the toolbar as a summary button. Click it to open that filter's editor (the Filters sheet on a phone).
+- A custom-field filter set to an operator or a check's Resolution, Unassigned or Stale shows in the toolbar as a summary button. Click it to open that filter's editor (the Filters sheet on a phone).
 - While **Or** applies, the filter bar shows a **Matching any** chip first, so the board never looks like an ordinary all-filters view. Remove the chip (its **×**) to go back to **And**, or click the chip itself to open the Filter panel on the **And / Or** switch (it opens **Advanced** for you). With fewer than two filters the setting has no effect, and neither the switch nor the chip shows.
 - **Clear all** resets it to **And**. It is kept with the board's filters in your browser and in saved filters, and travels in the page address as `?f_join=or` (**And**, the default, adds nothing). A saved filter from before 1.3 is **And**.
 
@@ -68,7 +68,7 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | `?f_due_from=` / `?f_due_to=` | Due date **Custom range** (1.3+): inclusive `YYYY-MM-DD` bounds |
 | `?f_lanes=` | [Lane filters](lane-filters.md#lane-filters) (1.3+): `1.` followed by compact JSON. A malformed value is ignored |
 | `?f_sub=` | [Sub-column](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated sub-column IDs. Anything that is not a whole number is ignored |
-| `?f_tracks=` | [Track state](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated `done`, `open`, `not_applicable`. Other values are ignored |
+| `?f_tracks=` | [Column checks](sub-columns.md#filtering-by-sub-column-and-track-state) (1.3+): comma-separated `done`, `open`, `not_applicable`. Other values are ignored |
 | `?f_parent=` | [Parent card](children-tab.md#children-tab-parent-side) (1.3+): a parent card id, `any` or `none` |
 | `?f_parent_lane=` | Parent lane (1.3+): a lane id on a parent board |
 | `?f_join=or` | Match any (1.3+): the card filters join with **Or** |

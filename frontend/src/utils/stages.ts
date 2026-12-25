@@ -106,7 +106,7 @@ export function leaveWarningForMove(
     .filter((w): w is string => w !== null);
   if (warnings.length === 0) return null;
   if (warnings.length === 1) return warnings[0];
-  return `${warnings.length} cards left a stage before its last sub-column`;
+  return `${warnings.length} cards left a column before its last sub-column`;
 }
 
 /**

@@ -75,7 +75,7 @@ describe('buildPlannedStatusLine (#2371)', () => {
     expect(buildPlannedStatusLine({ ...base, planned: true, needed_at_column_name: 'Proposal', due_date: '2026-12-04' }, today)?.text)
       .toBe('Planned for Proposal · Dec 4, counts once needed')
     expect(buildPlannedStatusLine({ ...base, planned: true, needed_at_column_name: null }, today))
-      .toMatchObject({ text: 'Planned for a later stage', shortText: 'Planned' })
+      .toMatchObject({ text: 'Planned for a later column', shortText: 'Planned' })
   })
 
   it('a date that passed while planned is a warning', () => {

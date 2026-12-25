@@ -126,7 +126,7 @@ function subColumnNames(columns: StageColumns): Map<string, string> {
  */
 function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<string, string> }) {
   if (split.work === null || split.wait === null) {
-    return <p className="text-xs text-fg-tertiary" data-testid="card-split">Work and wait are unknown: none of this stage's time was recorded by sub-column.</p>;
+    return <p className="text-xs text-fg-tertiary" data-testid="card-split">Work and wait are unknown: none of this column's time was recorded by sub-column.</p>;
   }
   // Without the board's sub-columns (a page that did not pass them) the server's parts stand as sent.
   const resolve = subNames.size > 0;

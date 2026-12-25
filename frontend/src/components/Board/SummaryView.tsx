@@ -86,7 +86,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Cards</th>
               {/* #1149 — blocked now, manual or relation (the card's is_blocked). */}
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Blocked</th>
-              <th className="pb-2 pr-6 font-medium" rowSpan={2}>Stage Distribution</th>
+              <th className="pb-2 pr-6 font-medium" rowSpan={2}>Column Distribution</th>
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (7d)</th>
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (30d)</th>
               <th className="pb-2 font-medium text-center border-l border-line pl-4" colSpan={2}>

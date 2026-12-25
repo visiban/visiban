@@ -32,7 +32,7 @@ Card events, the `override`, `entry_unmet` and `sibling_positions` fields, and w
 
 - **`card.moved`, `movement`:** The object also carries `card_uid` and `card_title` so board-level consumers can identify the card without a second fetch.
 - **`card.moved`, `card_deleted`:** Since 1.3 `movement` also carries `card_deleted`, a boolean that is `false` for a live card (always so in a `card.moved` frame, since the card exists).
-- **`card.moved`, no `movement`:** A reorder within the same column and swimlane sends no `movement` key. A move inside a gated stage (since 1.3) also sends no `movement` key.
+- **`card.moved`, no `movement`:** A reorder within the same column and swimlane sends no `movement` key. A move inside a column with sub-columns (since 1.3) also sends no `movement` key.
 - **`card.moved`, gates:** The `card` object carries `gates_passed`, and a move that passes or reopens gates adds a `gate_transitions` array (one entry per gate crossed, additive).
 - **`card.moved`, `sibling_positions`:** *(since 1.3)* It lists the other cards the move renumbered; see [the note below](#sibling-positions-on-cardmoved-since-13).
 
