@@ -1,7 +1,8 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
-import { saveInOrder, sendOutliving } from "./saveOrder";
+import { cardOrder, landed, saveInOrder, sendOutliving } from "./saveOrder";
+import { ChangedElsewhereError } from "../utils/fieldSaveFailure";
 
 export interface CardPatch {
   title?: string;
@@ -54,22 +55,21 @@ export const createCard = (boardId: number, data: {
   notify_assignee?: boolean;
 }) => client.post<Card>(`/api/v1/boards/${boardId}/cards/`, data).then((r) => r.data);
 
-const patchCard = (url: string, data: object) => (outlive: boolean) => (outlive
-  ? sendOutliving(data, (config) => (config ? client.patch<Card>(url, data, config) : client.patch<Card>(url, data)))
-  : client.patch<Card>(url, data)).then((r) => r.data);
+const patchInOrder = <T>(url: string, data: object) => (outlive: boolean) => (outlive
+  ? sendOutliving(data, (config) => (config ? client.patch<T>(url, data, config) : client.patch<T>(url, data)))
+  : client.patch<T>(url, data)).then((r) => r.data);
 
 /** Two saves of the same field go out in turn, so the last one wins (#3509). A custom field counts as its own field. */
 export const updateCard = (boardId: number, cardId: number, data: CardPatch) => saveInOrder(
   Object.keys(data).flatMap((field) => (field === "custom_field_values" && data.custom_field_values
     ? data.custom_field_values.map((v) => `${cardId}:value:${v.field_definition}`) : `${cardId}:${field}`)),
-  patchCard(`/api/v1/boards/${boardId}/cards/${cardId}/`, data),
-  () => getCard(boardId, cardId),
-  (card) => Object.keys(data).map((field) => {
+  patchInOrder<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`, data),
+  cardOrder(() => getCard(boardId, cardId), (card) => Object.keys(data).map((field) => {
     if (field === "assignee_id") return card.assignee?.id ?? null;
     if (field === "label_ids") return card.labels.map((l) => l.id).sort((a, b) => a - b);
     if (field !== "custom_field_values") return card[field as keyof Card];
     return data.custom_field_values?.map((v) => card.custom_field_values.find((h) => h.field_definition === v.field_definition)?.value ?? "");
-  }),
+  })),
 );
 
 /**
@@ -83,13 +83,12 @@ export const patchDimensionPlan = (
   data: { owner_id?: number | null; next_action?: string; target_date?: string | null },
 ) => saveInOrder(
   Object.keys(data).map((part) => `${cardId}:plan:${fieldId}:${part}`),
-  patchCard(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data),
-  () => getCard(boardId, cardId),
-  (card) => {
+  patchInOrder<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data),
+  cardOrder(() => getCard(boardId, cardId), (card) => {
     const plan = card.dimension_plans?.find((p) => p.field_id === fieldId);
     // A plan with nothing in it may not be stored at all, so an empty part and a missing one are the same.
     return Object.keys(data).map((part) => (part === "owner_id" ? plan?.owner?.id : plan?.[part as "next_action" | "target_date"]) || null);
-  },
+  }),
 );
 
 export const deleteCard = (boardId: number, cardId: number) =>
@@ -239,8 +238,31 @@ export const getChecklist = (boardId: number, cardId: number) =>
 export const addChecklistItem = (boardId: number, cardId: number, text: string) =>
   client.post<CardChecklistItem>(`/api/v1/boards/${boardId}/cards/${cardId}/checklist/`, { text }).then((r) => r.data);
 
-export const updateChecklistItem = (boardId: number, cardId: number, itemId: number, data: Partial<CardChecklistItem>) =>
-  client.patch<CardChecklistItem>(`/api/v1/boards/${boardId}/cards/${cardId}/checklist/${itemId}/`, data).then((r) => r.data);
+/**
+ * Two saves of the same field of one item go out in turn, so the last one wins (#3523). An item has no version: a
+ * save that could not wait rereads the item, and is sent again only if an earlier one of ours is what is stored.
+ */
+export const updateChecklistItem = (boardId: number, cardId: number, itemId: number, data: Partial<CardChecklistItem>) => {
+  const fields = Object.keys(data);
+  const held = (item: CardChecklistItem) => JSON.stringify(fields.map((field) => (field === "assignee_id"
+    ? item.assignee?.id ?? null : item[field as keyof CardChecklistItem])));
+  return saveInOrder<CardChecklistItem>(
+    fields.map((field) => `${cardId}:item:${itemId}:${field}`),
+    patchInOrder<CardChecklistItem>(`/api/v1/boards/${boardId}/cards/${cardId}/checklist/${itemId}/`, data),
+    async (saved, _, overtaken, again, superseded) => {
+      const theirs = (await landed<CardChecklistItem>(overtaken)).map((item) => held(item));
+      if (theirs.length === 0) return saved;
+      const now = (await getChecklist(boardId, cardId)).find((item) => item.id === itemId);
+      if (!now || held(now) === held(saved)) return saved;
+      if (!theirs.includes(held(now))) {
+        // A later save of ours may be what is stored: it has its own check.
+        if (superseded()) return saved;
+        throw new ChangedElsewhereError();
+      }
+      return again();
+    },
+  );
+};
 
 export const deleteChecklistItem = (boardId: number, cardId: number, itemId: number) =>
   client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/checklist/${itemId}/`);
