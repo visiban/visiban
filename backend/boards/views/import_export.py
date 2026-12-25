@@ -3437,7 +3437,10 @@ def _import_members(board, importer, group, entries, user_map, counts):
         if capped:
             role = _IMPORT_MEMBER_ROLE_CAP
         current = group_roles.get(user.pk)
-        if current is not None and ROLE_RANK.get(current, 0) >= ROLE_RANK[role]:
+        if current is not None and (
+            ROLE_RANK.get(current, 0)  # pragma: no mutate -- current is a role from group_derived_board_roles, always in ROLE_RANK
+            >= ROLE_RANK[role]
+        ):
             counts["skipped"] += 1
             continue
         counts["role_capped"] += capped
@@ -3617,8 +3620,14 @@ def _plan_import_files(cards, archive):
     from ..models import CardAttachment
     from .cards import _ALLOWED_MIME_TYPES, _sanitize_attachment_filename, _validate_upload_mime
 
-    max_count = int(getattr(django_settings, "ATTACHMENT_MAX_PER_CARD", 0) or 0)
-    max_bytes = int(getattr(django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD", 0) or 0)
+    max_count = int(getattr(
+        django_settings, "ATTACHMENT_MAX_PER_CARD",
+        0,  # pragma: no mutate -- settings.py always defines it, so this default is never read
+    ) or 0)
+    max_bytes = int(getattr(
+        django_settings, "ATTACHMENT_MAX_BYTES_PER_CARD",
+        0,  # pragma: no mutate -- settings.py always defines it, so this default is never read
+    ) or 0)
     plan, skipped, unsupported, checked, used = {}, 0, 0, set(), set()
     inline, not_inline, work = {}, 0, CleaningWork()
     for ci, card in enumerate(cards):
@@ -3628,8 +3637,8 @@ def _plan_import_files(cards, archive):
             if archive is None or sha not in archive.files or sha in archive.derived:
                 skipped += 1
                 continue
-            filename = _sanitize_attachment_filename(entry.get("filename") or "file")
-            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            filename = _sanitize_attachment_filename(entry.get("filename") or "file")  # pragma: no mutate -- a fallback name with no extension has no allowed type, so the entry is skipped unnamed
+            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"  # pragma: no mutate -- any string outside _ALLOWED_MIME_TYPES takes the same skip branch
             if content_type not in _ALLOWED_MIME_TYPES:
                 # The upload trusted the client's declared type, which the
                 # filename cannot reproduce (extensionless, .jfif): skip this
@@ -3679,7 +3688,10 @@ def _imported_references(card_pk, entries, importer):
     """
     from ..models import CardReference, validate_external_ref_url
 
-    cap = int(getattr(django_settings, "REFERENCE_MAX_PER_CARD", 0) or 0)
+    cap = int(getattr(
+        django_settings, "REFERENCE_MAX_PER_CARD",
+        0,  # pragma: no mutate -- settings.py always defines it, so this default is never read
+    ) or 0)
     rows, skipped = [], 0
     for entry in entries or ():
         url = entry.get("url")
@@ -6871,7 +6883,10 @@ class BoardImportExportMixin:
         # Export with files (#2897): the JSON export plus the card files, as a zip.
         with_files = export_format == "zip"
         if with_files:
-            if getattr(django_settings, "DEMO_MODE", False):
+            if getattr(
+                django_settings, "DEMO_MODE",
+                False,  # pragma: no mutate -- settings.py always defines it, so this default is never read
+            ):
                 return Response(
                     {"detail": "Export with files is not available in the demo.", "code": "export_files_demo"},
                     status=status.HTTP_403_FORBIDDEN,

@@ -217,6 +217,12 @@ _IMPORT_EXPORT_TESTS = (
     "test_comment_body_format.py",
     # #3277: size-message and allowed-priorities survivors of the 1.3 import code; no database.
     "test_import_export_mutation_gaps_3277.py",
+    # #3283: exact messages, boundaries and constants of the import code; no database.
+    "test_import_export_mutation_gaps_3283.py",
+    # #3283: each kills a survivor no file above does (prefetch reader #3443,
+    # `last_sub_column_is_work` default #3493).
+    "test_export_prefetch_clones_3443.py",
+    "test_last_sub_column_is_work_3493.py",
     # #3277 round 2: export and import with files (#2897) and the description image
     # unmapping on import (#3268) merged after the list was chosen.
     "test_import_archive.py",
