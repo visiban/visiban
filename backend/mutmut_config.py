@@ -230,6 +230,8 @@ _IMPORT_EXPORT_TESTS = (
     # `last_sub_column_is_work` default #3493).
     "test_export_prefetch_clones_3443.py",
     "test_last_sub_column_is_work_3493.py",
+    # #3283: the export estimate's link count and throttle (#3512), merged after the 2026-12-25 run.
+    "test_export_links_left_out_3512.py",
     # #3277 round 2: export and import with files (#2897) and the description image
     # unmapping on import (#3268) merged after the list was chosen.
     "test_import_archive.py",

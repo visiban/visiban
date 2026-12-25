@@ -483,5 +483,6 @@ The kills come from test files already listed, from files that existed and are n
 **Not proven.**
 
 - The weekly job was not run. It has to show the scores above, and that no shard runs out of the run budget with the added files.
+- The export estimate's link count and throttle (#3512) reached `import_export.py` after this run. Their mutants were not measured; their suite, `test_export_links_left_out_3512.py`, is listed.
 - Counts come from several local passes. A kill from a test that fails at random under load would be counted as a kill.
 - A mutant left in old code was run against the tests that reach its line, not against every listed file.
