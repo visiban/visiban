@@ -41,9 +41,9 @@ Visiban provides a WebSocket endpoint for real-time board updates. Clients conne
 
 **Authentication:** session cookie, or a short-lived ticket (since 1.2). The browser SPA relies on the existing session cookie and needs no `Authorization` header.
 
-Token-authenticated clients — native, CLI, or a front end on another origin — obtain a ticket from `POST /api/v1/auth/ws-ticket/` and pass it as `?ticket=`. See [WebSockets](websockets.md#ticket-authentication-since-12).
+Token-authenticated clients — native, CLI, or a front end on another origin — obtain a ticket from `POST /api/v1/auth/ws-ticket/` and pass it as `?ticket=`. See [WebSockets](websocket-connecting.md#ticket-authentication-since-12).
 
-**Close codes:** since 1.3 a `4001` or `4003` sent at the handshake reaches the client as that code, right after the connection opens; a handshake `1011` reaches it as a refused upgrade (HTTP `403`). See [How a refused handshake reaches the client](websockets.md#how-a-refused-handshake-reaches-the-client).
+**Close codes:** since 1.3 a `4001` or `4003` sent at the handshake reaches the client as that code, right after the connection opens; a handshake `1011` reaches it as a refused upgrade (HTTP `403`). See [How a refused handshake reaches the client](websocket-connecting.md#how-a-refused-handshake-reaches-the-client).
 
 | Code | Meaning |
 |------|---------|
@@ -56,8 +56,8 @@ Token-authenticated clients — native, CLI, or a front end on another origin �
 
 - **`4003`:**
     - Since 1.2, it can also arrive mid-stream on an open connection, when access is lost, when the account has a pending password or username change, or when the connection's credential is revoked.
-    - A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
-- **`4503`:** the server could not complete its mid-stream access re-check, for example during a database outage. It is not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked separately). See [Access re-check and eviction](websockets.md#access-re-check-and-eviction).
+    - A later reconnect can succeed once a pending change is completed. See [Access re-check and eviction](websocket-delivery.md#access-re-check-and-eviction).
+- **`4503`:** the server could not complete its mid-stream access re-check, for example during a database outage. It is not a loss of access: reconnect (the web app retries after a fixed 3-second delay; exponential backoff is tracked separately). See [Access re-check and eviction](websocket-delivery.md#access-re-check-and-eviction).
 - **`1011`:** sent when the server fails unexpectedly after the handshake. Since 1.3 a failed mid-stream access re-check closes with `4503` instead.
 
 ### Message envelope
@@ -72,7 +72,7 @@ All messages from the server use the following shape:
 
 ### Event types
 
-Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope shown above. The full, CI-enforced list of event types — board, column, swimlane, label, custom field, swimlane field, card, member, and Git Lens events — is maintained in one place: see [WebSockets → Event reference](websockets.md#event-reference).
+Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope shown above. The full, CI-enforced list of event types — board, column, swimlane, label, custom field, swimlane field, card, member, and Git Lens events — is maintained in the event pages indexed at [WebSockets → Event reference](websockets.md#event-reference).
 
 ---
 
@@ -197,7 +197,7 @@ Some endpoints have their own scope. This table lists every one; paths are under
 | `join_group` | `GET`/`POST groups/join/{token}/` and `boards/join/{token}/` | 10/hour | Client IP |
 | `share_link` | Public board share reads | 120/hour | Client IP |
 | `share_link_token` | Public board share reads | 240/hour | Share token |
-| `card_query` | `GET cards/`, `GET cards/mine/` *(`mine/` since 1.3)* | 120/minute | User, shared by the two |
+| `card_query` | `GET cards/`, `GET cards/mine/`, `GET cards/dimension-plans/mine/` *(the last two since 1.3)* | 120/minute | User, shared by the three |
 | `board_import` | `POST boards/import/`, `POST boards/import/trello/?confirm=true`, `POST groups/import/` | 10/hour | User, shared by the three |
 | `board_import_preview` | `POST boards/import/trello/` without `confirm` | 60/hour | User |
 | `board_export` | `GET boards/{id}/export/`, `GET groups/{id}/export/` | 20/hour | User, shared by the two |
@@ -253,6 +253,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 |---|---|
 | `GET /cards/` | Cursor pagination: `{results, next_cursor}`. See [Cards API](card-query.md#get-apiv1cards) |
 | `GET /cards/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](card-query.md#get-apiv1cardsmine) |
+| `GET /cards/dimension-plans/mine/` | `{count, results}`, no paging parameters: at most 50 rows *(since 1.3)*. See [Cards API](card-query.md#get-apiv1cardsdimension-plansmine) |
 | `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. See [Cards API](card-crud.md#get-apiv1boardsboard_idcards) |
 | `GET /boards/{id}/movements/` and `GET /boards/{id}/cards/archived/` | The standard envelope, but the page size is fixed at `50` and `page_size` is ignored; only `offset` pages |
 | `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](card-history.md#timeline) |
@@ -267,7 +268,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 
 **Yes, but:**
 
-- **`GET /cards/mine/`:** `count` is the full total.
+- **`GET /cards/mine/` and `GET /cards/dimension-plans/mine/`:** `count` is the full total.
 - **`GET /boards/{id}/cards/`:**
     - A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step.
     - A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`.
@@ -414,7 +415,7 @@ deliberate, and none will be removed or renamed in 1.x:
 | Shape | Where | Why |
 |---|---|---|
 | Nested `BoardUser` — `{ id, username, display_name, avatar_url }`, or `null` | `CardTimelineEntry.actor`, `CardActivity.actor`, `CardMovement.moved_by`, `BoardExportLog.actor`, `LensConnection.created_by`, and `BoardEvent.actor` on the [change feed](events.md) | The default for every board-scoped resource except invite links. |
-| Integer id — `actor_id` / `created_by_id` | The [change feed](events.md) (`BoardEvent.actor_id`), the admin action log (alongside `actor_username`), and the `invite.created_by_id` of a [`member.added`](websockets.md#member-events) WebSocket payload, sent to `admin` and `site_admin` recipients only | The row is append-only and stores a plain column, not a foreign key. |
+| Integer id — `actor_id` / `created_by_id` | The [change feed](events.md) (`BoardEvent.actor_id`), the admin action log (alongside `actor_username`), and the `invite.created_by_id` of a [`member.added`](websocket-events-access.md#member-events) WebSocket payload, sent to `admin` and `site_admin` recipients only | The row is append-only and stores a plain column, not a foreign key. |
 | Username string — `created_by_username` | Every invite-link row: site (`/admin/invite-links/`), group, board, and the site-admin board-invite list | One consistent convention across the whole invite family since 1.1. |
 
 **Yes, but:**

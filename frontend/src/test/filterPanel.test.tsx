@@ -66,7 +66,7 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
   return { onChange, onLoadSaved, onToggleFilterBar, onOpenLaneFilters, setFilters: (next: FilterState) => rerender(element(next)) }
 }
 
-// #3199 — Priority, Parent, custom fields, Sub-column, Track state and Lane filters sit behind Advanced; open it when closed.
+// #3199 — Priority, Parent, custom fields, Sub-column, Column checks and Lane filters sit behind Advanced; open it when closed.
 const openAdvanced = async (u: ReturnType<typeof userEvent.setup>) => {
   const b = screen.queryByRole('button', { name: /^Advanced/ })
   if (b && b.getAttribute('aria-expanded') === 'false') await u.click(b)

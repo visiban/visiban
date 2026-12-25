@@ -86,14 +86,14 @@ describe('requirementsReappliedByTrackRemoval: field-set lane scope (#2836)', ()
 describe('reappliedRequirementLine (#2836)', () => {
   it('reads in the singular for one lane and one stage', () => {
     expect(reappliedRequirementLine({ fieldId: 41, fieldName: 'Legal', lanes: ['APAC'], stages: ['Ship'] })).toBe(
-      'No stage will track Legal, so its "not applicable" mark on swimlane APAC will be removed. '
+      'No column will show Legal, so its "not applicable" mark on swimlane APAC will be removed. '
       + 'The entry requirements on Ship that need Legal done will then apply to cards in that swimlane.',
     )
   })
 
   it('lists several lanes and stages', () => {
     expect(reappliedRequirementLine({ fieldId: 41, fieldName: 'Legal', lanes: ['APAC', 'EMEA', 'US'], stages: ['Ship', 'Release'] })).toBe(
-      'No stage will track Legal, so its "not applicable" marks on swimlanes APAC, EMEA and US will be removed. '
+      'No column will show Legal, so its "not applicable" marks on swimlanes APAC, EMEA and US will be removed. '
       + 'The entry requirements on Ship and Release that need Legal done will then apply to cards in those swimlanes.',
     )
   })

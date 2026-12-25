@@ -182,7 +182,7 @@ describe('chip edited in place (#2696)', () => {
     expect(chipRowId('parent-lane')).toBe('parentLane')
     expect(chipFieldName('assignee:-1')).toBe('Assignee')
     expect(chipFieldName('cf:50')).toBe('')
-    expect(chipFieldName('track:late')).toBe('Track state')
+    expect(chipFieldName('track:late')).toBe('Column checks')
   })
 })
 

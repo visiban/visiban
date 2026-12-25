@@ -10,6 +10,7 @@ import { buildKeyFacts, suggestedWeight, weightIsUnset } from '../utils/cardKeyF
 import { dimensionsNeedingAttention } from '../utils/dimensionChips'
 import { setInstanceTimezone, instanceTimezone } from '../utils/instanceTimezone'
 import { todayInTimezone } from '../utils/date'
+import { pickOption } from './pickOption'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
 
@@ -568,18 +569,18 @@ describe('CardDetail field set branch (#2570)', () => {
     expect(screen.queryByTestId('field-set-blocks')).toBeNull()
   })
 
-  it('renders field set blocks for one set, and saving a field sends the card values', async () => {
+  it('renders field set blocks for one set, and saving a field sends only that field (#3491)', async () => {
     vi.mocked(updateCard).mockResolvedValue(makeCard())
-    render(<CardDetail {...baseProps()} board={makeBoard({ custom_field_definitions: [dealField, other], custom_field_sets: [fieldSet] })} />)
+    render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: 55, value: 'old' }, { field_definition: 56, value: 'keep' }] })}
+      board={makeBoard({ custom_field_definitions: [dealField, other], custom_field_sets: [fieldSet] })} />)
     expect(screen.getByTestId('field-set-blocks')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Custom fields/ })).toBeNull()
     const input = within(screen.getByTestId('field-set-fsuid1')).getByRole('textbox')
+    await userEvent.clear(input)
     await userEvent.type(input, 'big')
     fireEvent.blur(input)
     await waitFor(() => expect(updateCard).toHaveBeenCalled())
-    expect(vi.mocked(updateCard).mock.calls[0]).toEqual(expect.arrayContaining([
-      expect.objectContaining({ custom_field_values: [{ field_definition: 55, value: 'big' }] }),
-    ]))
+    expect(vi.mocked(updateCard).mock.calls[0][2]).toEqual({ custom_field_values: [{ field_definition: 55, value: 'big' }] })
   })
 
   it('keeps focus inside the field when a viewer jumps to a field in a set', async () => {
@@ -645,6 +646,26 @@ describe('CardDetail entry requirements (#2571)', () => {
     expect(screen.getByTestId('field-set-required')).toHaveTextContent(`Required to enter Review: ${dealField.name}`)
   })
 
+  // A Warn column lets the card in, so "Required to enter" would be untrue there (#2974).
+  it('says "Needed for" on a column that only warns, on the field and in a set summary', () => {
+    const warns = requiring()
+    warns.columns[0].entry_enforcement = 'warn'
+    const { unmount } = render(<CardDetail {...baseProps()} board={warns} />)
+    expect(screen.getByTestId('required-to-enter')).toHaveTextContent(/^Needed for Review$/)
+    unmount()
+    localStorage.clear()
+    const fieldSet = { id: 1, uid: 'fsuid1', name: 'Deal', description: null, position: 0, default_size: 'collapsed' as const, scope: 'all' as const, swimlanes: [], field_ids: [dealField.id], created_at: '' }
+    render(<CardDetail {...baseProps()} board={{ ...warns, custom_field_sets: [fieldSet] }} />)
+    expect(screen.getByTestId('field-set-required')).toHaveTextContent(`Needed for Review: ${dealField.name}`)
+  })
+
+  it('says "Required to enter" on a hard column', () => {
+    const hard = requiring()
+    hard.columns[0].entry_enforcement = 'hard'
+    render(<CardDetail {...baseProps()} board={hard} />)
+    expect(screen.getByTestId('required-to-enter')).toHaveTextContent(/^Required to enter Review$/)
+  })
+
   it('marks nothing once the field is filled', () => {
     render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: dealField.id, value: 'x' }] })} board={requiring()} />)
     expect(screen.queryByTestId('card-entry-status')).toBeNull()
@@ -652,24 +673,21 @@ describe('CardDetail entry requirements (#2571)', () => {
   })
 })
 
-// #2617: "Set value" / "Change value" lands on the field's control and tints its row for 2 seconds.
-describe('CardDetail Dimensions Change value (#2617)', () => {
-  afterEach(() => vi.useRealTimers())
-
-  it('focuses the field control and tints the row for 2 seconds', async () => {
-    const dimension = {
+describe('CardDetail check value (#3491)', () => {
+  it('saves only the picked check, and Custom fields then shows the same value', async () => {
+    const security = {
       ...dealField, id: 57, uid: 'dimuid57', name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'],
       is_dimension: true, position: 0, choice_resolutions: { Approved: 'satisfied' },
     } as unknown as CustomFieldDefinition
-    render(<CardDetail {...baseProps()} board={makeBoard({ custom_field_definitions: [dimension], custom_field_sets: [] })} />)
+    const props = baseProps()
+    vi.mocked(updateCard).mockResolvedValueOnce({ ...props.card, version: (props.card.version ?? 1) + 1, custom_field_values: [{ field_definition: 57, value: 'Approved' }] } as Card)
+    render(<CardDetail {...props} board={makeBoard({ custom_field_definitions: [security], custom_field_sets: [] })} />)
     await act(async () => {})
-    vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Set value of Security in Custom fields' }))
-    const row = document.querySelector<HTMLElement>('[data-fact-section="field:57"]')!
-    expect(row.dataset.jumpTint).toBe('true')
-    expect(row.contains(document.activeElement)).toBe(true)
-    act(() => { vi.advanceTimersByTime(2000) })
-    expect(row.dataset.jumpTint).toBeUndefined()
+    pickOption(screen.getByRole('combobox', { name: 'Not set, Value of Security' }), 'Approved')
+    await screen.findByText('Value saved')
+    expect(updateCard).toHaveBeenCalledWith(1, props.card.id, { custom_field_values: [{ field_definition: 57, value: 'Approved' }] })
+    if (!document.querySelector('[data-fact-section="field:57"]')) fireEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))
+    expect(document.querySelector('[data-fact-section="field:57"]')).toHaveTextContent('Approved')
   })
 })
 

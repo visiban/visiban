@@ -122,7 +122,7 @@ class ColumnConfigurationTests(_Fixture, TestCase):
         self.assertEqual(settings, {f"column:{col.uid}:stage", f"column:{col.uid}:policy"})
         stage_row = BoardSettingChange.objects.get(setting=f"column:{col.uid}:stage")
         self.assertEqual(stage_row.old_value, "Doing > Review > Ready")
-        self.assertTrue(stage_row.new_value.startswith("Doing > Ready · tracks: QA · 1 lane exception "), stage_row.new_value)
+        self.assertTrue(stage_row.new_value.startswith("Doing > Ready · checks: QA · 1 lane exception "), stage_row.new_value)
         # Both cards' own sub-column was removed: each really moved (#3116).
         self.assertEqual({r["moved"] for r in resp.data["remapped"]}, {True})
 
@@ -273,8 +273,8 @@ class ColumnConfigurationTests(_Fixture, TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         row = BoardSettingChange.objects.get()
         self.assertEqual(row.setting, f"column:{self.stage.uid}:stage")
-        self.assertEqual(row.old_value, "Doing > Review > Ready · tracks: QA")
-        self.assertRegex(row.new_value, r"^Doing > Review > Ready · tracks: QA · 1 lane exception [0-9a-f]{8}$")
+        self.assertEqual(row.old_value, "Doing > Review > Ready · checks: QA")
+        self.assertRegex(row.new_value, r"^Doing > Review > Ready · checks: QA · 1 lane exception [0-9a-f]{8}$")
         # The same exceptions again is no change.
         self.put({"column": {}, "stage": {"not_applicable": [{"swimlane_id": self.lane.pk, "field_id": qa.pk}]}})
         self.assertEqual(BoardSettingChange.objects.count(), 1)
@@ -372,8 +372,8 @@ class OldEndpointAuditTests(_Fixture, TestCase):
             sorted([f"column:{self.stage.uid}:stage", f"column:{self.done.uid}:stage"]),
         )
         other = BoardSettingChange.objects.get(setting=f"column:{self.done.uid}:stage")
-        self.assertEqual(other.old_value, "plain · tracks: QA")
-        self.assertTrue(other.new_value.startswith("plain · tracks: QA · 1 lane exception "))
+        self.assertEqual(other.old_value, "plain · checks: QA")
+        self.assertTrue(other.new_value.startswith("plain · checks: QA · 1 lane exception "))
         self.assertEqual(other.actor, self.user)
 
     def test_exception_edit_audits_every_column_tracking_the_field(self):
@@ -433,7 +433,7 @@ class OldEndpointAuditTests(_Fixture, TestCase):
         row = BoardSettingChange.objects.get()
         self.assertEqual(
             (row.setting, row.new_value, row.actor),
-            (f"column:{self.stage.uid}:stage", "Doing > Review > Ready · tracks: QA", staff),
+            (f"column:{self.stage.uid}:stage", "Doing > Review > Ready · checks: QA", staff),
         )
         self.assertIn(" · 1 lane exception ", row.old_value)
 
@@ -469,7 +469,7 @@ class OldEndpointAuditTests(_Fixture, TestCase):
             sorted([f"column:{self.stage.uid}:stage", f"column:{self.done.uid}:entry_requirements"]),
         )
         stage = BoardSettingChange.objects.get(setting=f"column:{self.stage.uid}:stage")
-        self.assertTrue(stage.old_value.startswith("Doing > Review > Ready · tracks: QA · 1 lane exception "))
+        self.assertTrue(stage.old_value.startswith("Doing > Review > Ready · checks: QA · 1 lane exception "))
         self.assertEqual(stage.new_value, "Doing > Review > Ready")
         req = BoardSettingChange.objects.get(setting=f"column:{self.done.uid}:entry_requirements")
         self.assertTrue(req.old_value.startswith("warn · 1 requirement · "))
@@ -490,7 +490,7 @@ class OldEndpointAuditTests(_Fixture, TestCase):
         resp = self.client.delete(f"/api/v1/boards/{self.board.pk}/swimlanes/{lane.pk}/")
         self.assertEqual(resp.status_code, 204)
         row = BoardSettingChange.objects.get()
-        self.assertEqual((row.setting, row.new_value), (f"column:{self.stage.uid}:stage", "Doing > Review > Ready · tracks: QA"))
+        self.assertEqual((row.setting, row.new_value), (f"column:{self.stage.uid}:stage", "Doing > Review > Ready · checks: QA"))
         # A lane with no exceptions writes nothing.
         plain = Swimlane.objects.create(board=self.board, name="Plain", position=2)
         self.client.delete(f"/api/v1/boards/{self.board.pk}/swimlanes/{plain.pk}/")

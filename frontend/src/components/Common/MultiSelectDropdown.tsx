@@ -13,7 +13,7 @@ export interface MultiSelectDropdownProps {
   /** The committed selection. Entries not in `options` are shown as orphans. */
   selected: string[];
   /**
-   * Called once when the menu closes with a changed selection (compared as a
+   * Called once when the menu closes (or unmounts while open) with a changed selection (compared as a
    * set — order is the caller's to canonicalize). Return the save promise to
    * get revert-on-failure plus `saveErrorMessage`; a form surface that only
    * updates local state may return nothing.
@@ -114,6 +114,9 @@ export default function MultiSelectDropdown({
   const [orphans, setOrphans] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const openRef = useRef(false);
+  // The selection when the list opened: a draft still equal to it holds no picks of the viewer's.
+  const openedRef = useRef<string[]>([]);
   // The last selection handed to onCommit, shown until `selected` catches up
   // (or the save fails), so the trigger does not flash the old selection.
   const [pending, setPending] = useState<string[] | null>(null);
@@ -154,13 +157,17 @@ export default function MultiSelectDropdown({
     setQuery("");
     setActive(0);
     setError(null);
+    openRef.current = true;
+    openedRef.current = current;
     setOpen(true);
   };
 
   const closeMenu = () => {
+    openRef.current = false;
     setOpen(false);
     setAnchor(null);
-    if (sameSet(draft, current)) return;
+    // Untouched, or already what is stored: writing it could only undo a change that arrived while open (#3487).
+    if (sameSet(draft, openedRef.current) || sameSet(draft, current)) return;
     if (!addOnly) setPending(draft);
     const result = onCommit(draft);
     if (result && typeof (result as Promise<void>).catch === "function") {
@@ -175,6 +182,9 @@ export default function MultiSelectDropdown({
   const closeRef = useRef(closeMenu);
   closeRef.current = closeMenu;
   const closeFromViewport = useCallback(() => closeRef.current(), []);
+  // Unmounting with the list open (the card or dialog goes away) is a close too, or the picks are lost (#3487).
+  // A ref rather than `open`: a close and an unmount in one batch must not commit twice.
+  useEffect(() => () => { if (openRef.current) closeRef.current(); }, []);
   // The side chosen at open is kept while filtering shrinks the list (#1457).
   const top = useAnchoredPlacement(menuRef, {
     anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,
@@ -194,8 +204,10 @@ export default function MultiSelectDropdown({
 
   useEffect(() => {
     if (!open) return;
-    document.addEventListener("mousedown", closeFromOutside);
-    return () => document.removeEventListener("mousedown", closeFromOutside);
+    // Capture phase (#3487): a popover host that stops mousedown propagation (the card preview's) would
+    // otherwise keep the list open when its Save is pressed, and save the value from before the picks.
+    document.addEventListener("mousedown", closeFromOutside, true);
+    return () => document.removeEventListener("mousedown", closeFromOutside, true);
   }, [open, closeFromOutside]);
 
   // Focus the search only once the menu is placed: a browser ignores focus()

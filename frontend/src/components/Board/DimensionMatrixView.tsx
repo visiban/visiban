@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HelpLink from "../Common/HelpLink";
 import type { BoardFull, CustomFieldDefinition, DimensionMatrixCell, DimensionMatrixCounts, DimensionMatrixResolution, DimensionMatrixRow } from "../../types";
 import { isDimensionField } from "../../utils/stages";
 import { dimensionFilterChips } from "./filterChips";
@@ -163,7 +164,7 @@ export default function DimensionMatrixView({
   }, [board.columns, threshold]);
   const columnName = useCallback((id: number) => board.columns.find((c) => c.id === id)?.name ?? "Unknown column", [board.columns]);
   const laneName = useCallback((id: number) => board.swimlanes.find((s) => s.id === id)?.name ?? "Unknown lane", [board.swimlanes]);
-  const fieldName = useCallback((id: number) => allDims.find((d) => d.id === id)?.name ?? "Unknown dimension", [allDims]);
+  const fieldName = useCallback((id: number) => allDims.find((d) => d.id === id)?.name ?? "Unknown check", [allDims]);
   const memberById = useMemo(() => new Map(board.members.map((m) => [m.user.id, m.user])), [board.members]);
   const ownerInitials = useCallback((id: number | null) => { const u = id != null ? memberById.get(id) : undefined; return u ? getInitials(u) : null; }, [memberById]);
   const ownerName = useCallback((id: number | null) => { const u = id != null ? memberById.get(id) : undefined; return u ? (u.display_name || u.username) : null; }, [memberById]);
@@ -185,7 +186,7 @@ export default function DimensionMatrixView({
       setShownIds(kept.length ? kept : null);
     }
     if (sortGone) setSortGroup((p) => ({ ...p, sort: BOARD_ORDER }));
-    if (sortGone) setNotice("A dimension was removed; its sort was cleared");
+    if (sortGone) setNotice("A check was removed; its sort was cleared");
   }, [allDims, shownIds, sortGroup]);
   // A column that disappears under the focused cell must not take the grid's only Tab stop with it.
   useEffect(() => {
@@ -216,12 +217,12 @@ export default function DimensionMatrixView({
   if (allDims.length === 0) {
     return (
       <div data-testid="matrix-no-dimensions" className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center">
-        <h2 className="text-base font-semibold text-fg">This board has no dimensions yet</h2>
+        <h2 className="text-base font-semibold text-fg">This board has no checks yet</h2>
         <p className="text-sm text-fg-secondary max-w-md">
-          A dimension is a dropdown card field whose choices count as open, done or not applicable. The matrix shows one column per dimension.
+          A check is something every card needs, such as a security review, that is open, done or not applicable. The matrix shows one column per check.
         </p>
         {isAdmin ? (
-          <button type="button" className={SECONDARY} onClick={onSetUpDimensions}>Set up dimensions</button>
+          <button type="button" className={SECONDARY} onClick={onSetUpDimensions}>Set up checks</button>
         ) : (
           <p className="text-sm text-fg-secondary">Ask a board admin to add one.</p>
         )}
@@ -238,8 +239,8 @@ export default function DimensionMatrixView({
     { value: "attention", label: "Needs attention first" },
     { value: "sitting", label: "Sitting longest first" },
     ...dims.flatMap((d) => [
-      { value: `${d.id}:age` as SortChoice, label: `${d.name}: Oldest in state`, group: "By one dimension" },
-      { value: `${d.id}:state` as SortChoice, label: `${d.name}: State`, group: "By one dimension" },
+      { value: `${d.id}:age` as SortChoice, label: `${d.name}: Oldest in state`, group: "By one check" },
+      { value: `${d.id}:state` as SortChoice, label: `${d.name}: State`, group: "By one check" },
     ]),
   ];
   const setSortChoice = (v: SortChoice | null) => {
@@ -350,7 +351,7 @@ export default function DimensionMatrixView({
       {status === "ready" && total === 0 && outstanding && !hasSharedFilters && (
         <div data-testid="matrix-all-ready" className="flex flex-col items-center gap-2 p-8 text-center">
           <p className="text-sm font-semibold text-fg">Every card is ready</p>
-          <p className="text-sm text-fg-secondary">No card has an open or unset check across the shown dimensions.</p>
+          <p className="text-sm text-fg-secondary">None of the shown checks is open or not set on any card.</p>
           <button type="button" className={SECONDARY} onClick={() => setOutstanding(false)}>Show everything</button>
         </div>
       )}
@@ -394,7 +395,7 @@ export default function DimensionMatrixView({
           {keyVisible ? "Hide key" : "Show key"}
         </button>
         {viewCustom && (
-          <button type="button" className={QUIET} aria-label="Reset view to defaults (sort, group and dimensions)" onClick={resetView}>Reset view</button>
+          <button type="button" className={QUIET} aria-label="Reset view to defaults (sort, group and checks)" onClick={resetView}>Reset view</button>
         )}
         {segChips.map((c) => (
           <button
@@ -460,7 +461,7 @@ export default function DimensionMatrixView({
           ref={gridRef}
           role="grid"
           aria-readonly="true"
-          aria-label="Dimension matrix"
+          aria-label="Matrix of cards and checks"
           aria-rowcount={(status === "ready" ? total : rows.length) + 1}
           aria-colcount={dims.length + 1}
           onKeyDown={onGridKeyDown}
@@ -550,7 +551,7 @@ export default function DimensionMatrixView({
                 {moreStatus === "loading" ? "Loading…" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
               </button>
             )}
-            <p className="text-xs text-fg-secondary">Counts in each dimension header are for all {total} cards</p>
+            <p className="text-xs text-fg-secondary">Counts in each check's header are for all {total} cards</p>
           </div>
         )}
       </div>
@@ -817,6 +818,7 @@ function MatrixKey() {
       <span className={`${item} text-warning font-semibold`}><ClockIcon />Stale: unchanged past the board&apos;s threshold</span>
       <span className={item}><MatrixLock />Required to enter the next column</span>
       <span className={item}>Unassigned: no plan owner</span>
+      <HelpLink topic="checks" variant="text" />
     </div>
   );
 }
@@ -852,10 +854,10 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
         onClick={() => setOpen((o) => !o)}
         className={`bg-surface border rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm outline-none flex items-center gap-1 transition focus:ring-2 focus:ring-primary-emphasis ${shown.length < all.length ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
       >
-        Dimensions {shown.length} of {all.length}
+        Checks {shown.length} of {all.length}
       </button>
       {open && (
-        <div role="dialog" aria-label="Dimensions" className="absolute left-0 top-full mt-1 z-40 w-72 bg-surface border border-line-strong rounded-lg shadow-lg py-1">
+        <div role="dialog" aria-label="Checks" className="absolute left-0 top-full mt-1 z-40 w-72 bg-surface border border-line-strong rounded-lg shadow-lg py-1">
           {ordered.map((d) => {
             const on = shownIds.has(d.id);
             const idx = shown.findIndex((x) => x.id === d.id);
@@ -909,7 +911,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
   let lastGroup: string | null = null;
   return (
     <div data-testid="matrix-phone" className="flex-1 min-h-0 relative overflow-y-auto">
-      <div role="group" aria-label="Dimension in focus" className="flex gap-2 overflow-x-auto px-4 py-2">
+      <div role="group" aria-label="Check in focus" className="flex gap-2 overflow-x-auto px-4 py-2">
         {dims.map((d) => (
           <button
             key={d.id}

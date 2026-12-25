@@ -33,6 +33,7 @@ import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewpor
 import StageBar from "../components/Dashboard/StageBar";
 import SideListToggle from "../components/Dashboard/SideListToggle";
 import MyCardsSection from "../components/Dashboard/MyCardsSection";
+import MyChecksSection from "../components/Dashboard/MyChecksSection";
 import { LimitMark } from "../components/Common/StatusIcons";
 import SelectDropdown from "../components/Common/SelectDropdown";
 import {
@@ -97,7 +98,7 @@ function BoardStatusPill({ board }: { board: Board }) {
   return <StatusPill tone={status as StatusTone} label={HEALTH_STATUS_LABELS[status]} />;
 }
 
-/** "2 stages over WIP limit" (#471), or nothing. Read from the board list, so it does not wait for the live counts. */
+/** "2 columns over WIP limit" (#471), or nothing. Read from the board list, so it does not wait for the live counts. */
 function WipLine({ board, className = "" }: { board: Board; className?: string }) {
   const over = stagesOverWipLimit(board);
   if (over === 0) return null;
@@ -106,7 +107,7 @@ function WipLine({ board, className = "" }: { board: Board; className?: string }
     <span className={`flex items-center gap-1 font-semibold max-sm:items-start sm:whitespace-nowrap ${hard ? "text-danger-on-tint" : "text-warning-on-tint"} ${className}`}>
       <span className="sr-only">, </span>
       <LimitMark hard={hard} size={12} className="max-sm:mt-0.5" />
-      {over} {over === 1 ? "stage" : "stages"} over WIP limit
+      {over} {over === 1 ? "column" : "columns"} over WIP limit
       {hard && <span className="sr-only">, hard limit</span>}
     </span>
   );
@@ -804,8 +805,12 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
               in the DOM across lg. Hidden on first run, where Home leads with onboarding, and while the
               page's own load has failed, so the page shows one error and one Retry. */}
           {isLoaded && !isEmpty && !loadFailed && (
-            // Same cap as Needs attention (5, 3 below lg): both are short lists above All boards.
-            <MyCardsSection timezone={user.timezone ?? ""} dateFormat={user.date_format} cap={attentionCap} />
+            <>
+              {/* Same cap as Needs attention (5, 3 below lg): all are short lists above All boards. */}
+              <MyCardsSection timezone={user.timezone ?? ""} dateFormat={user.date_format} cap={attentionCap} />
+              {/* The checks the user owns on anyone's card (#3497). Hidden when there are none. */}
+              <MyChecksSection dateFormat={user.date_format} cap={attentionCap} />
+            </>
           )}
 
           {stackedRail && attentionSection}

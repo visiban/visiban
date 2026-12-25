@@ -12,7 +12,7 @@ Some entries say more:
 
 - **Limit override** (1.3+): a card placed past a WIP or weight limit shows, for example, "WIP limit overridden (assignee override). Reason: Customer escalation · Assigned by Avery Admin". Only assignee overrides name who had assigned the card (not older or imported entries, or a deleted account).
 - **Entry requirements** (1.3+): a card moved past a column's [entry requirements](entry-requirements.md#when-a-move-is-refused) reads "Moved this to Proposal anyway (admin override). Reason: ...", and names any limit the same reason covered. Entries recorded before 1.3, and imported files without the column, read "Moved this in anyway past its entry requirements".
-- **Sub-columns** (1.3+): moves within a stage show as "Moved to Review in Build" or "Moved back to Doing in Build", with no "Spent … here" line, and the opened card lists them too. A move entering a stage past its first sub-column says so ("entered at sub-column 3"). When a stage edit removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)".
+- **Sub-columns** (1.3+): moves within a column show as "Moved to Review in Build" or "Moved back to Doing in Build", with no "Spent … here" line, and the opened card lists them too. A move entering a column past its first sub-column says so ("entered at sub-column 3"). When a column edit removes a card's sub-column, the entry reads "Now in Review in Build (column edited)".
 
 ### Tabs, counts and the last-activity line
 
@@ -36,7 +36,7 @@ Three toggles above the timeline choose what the tab shows, each with the card's
 
 All start on, at least one stays on, and they keep their setting while the card is open, including when you switch to the **Card** tab and back.
 
-Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **Dimensions**. They are the only timeline filter; a saved **Show full history** choice is ignored.
+Going to something a toggle hides turns that toggle back on: the **Last activity** line, **All N comments**, a comment you post, and the **History** links under **To finish**. They are the only timeline filter; a saved **Show full history** choice is ignored.
 
 **Open the board's full history** closes the card and opens the board's [Full history](#board-level-movement-history) view (the same as <kbd>H</kbd>). If only **Comments** is on, the History area says it is hidden: turn on **Moves** or **Field changes**, or choose **Show all types**.
 
@@ -111,7 +111,7 @@ A [JSON import](export-import.md#import) with **Card history** included brings t
 
 **Dwell time** is how long a card stayed in one column, from entering to leaving, or until now. A swimlane change doesn't end a stay. Archiving ends it, and restoring starts a new one.
 
-Analytics averages it per stage to flag outliers; see the [flow metric definition](../adr/0014-flow-metric-definitions.md) and [Analytics](analytics.md#flow-metric-definitions).
+Analytics averages it per column to flag outliers; see the [flow metric definition](../adr/0014-flow-metric-definitions.md) and [Analytics](analytics.md#flow-metric-definitions).
 
 ## Stale card detection
 

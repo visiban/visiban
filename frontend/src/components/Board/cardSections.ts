@@ -78,6 +78,8 @@ export function matchSetup(sections: CardSections): CardSectionSetup["id"] | "cu
 export interface RowSpec {
   key: CardSectionKey;
   name: string;
+  /** What the card itself calls the section, when that is not `name` (#2974). */
+  cardName?: string;
   description: string;
   where: string;
   /** Noun for the "N cards have … values" warning. */
@@ -89,12 +91,12 @@ export interface RowSpec {
 export const CARD_SECTION_ROWS: RowSpec[] = [
   { key: "priority", name: "Priority", description: "Low to Urgent.", where: "Face: only High and Urgent · Card: About", noun: "priority", hasValue: (c) => c.priority !== "medium" },
   { key: "due_date", name: "Due date", description: "One date the work is due by. Drives Overdue and Due soon.", where: "Face: footer, or the lead signal · Card: first screen", noun: "due date", hasValue: (c) => !!c.due_date },
-  { key: "weight", name: "Weight", description: "A size number. Can drive stage and lane limits.", where: "Face: before the due date, only when limits use weight · Card: first screen when limits use it, else About", noun: "weight", hasValue: (c) => c.weight > 1 },
+  { key: "weight", name: "Weight", description: "A size number. Can drive column and swimlane limits.", where: "Face: before the due date, only when limits use weight · Card: first screen when limits use it, else About", noun: "weight", hasValue: (c) => c.weight > 1 },
   { key: "checklist", name: "Checklist", description: "Items with an optional owner and date. The first open item is the Next action.", where: "Face: count · Card: Progress", noun: "checklist", hasValue: (c) => c.checklist_total > 0 },
   { key: "child_cards", name: "Child cards", description: "Same setting as Child cards settings, with its own turn-off rules.", where: "Face: rollup count · Card: first screen and the Children tab", noun: "child card" },
   { key: "relations", name: "Relations", description: "Blocks, blocked by, relates to.", where: "Face: never; blocking shows as Blocked · Card: Connected", noun: "relation" },
   { key: "pull_requests", name: "Pull / merge requests", description: "Links recognized as pull or merge requests show their reference.", where: "Face: first one's reference · Card: Links and files", noun: "pull / merge request", hasValue: (c) => !!c.external_ref },
-  { key: "dimensions", name: "Dimensions", description: "Classification fields defined on this board.", where: "Face: pinned chips · Card: About, under Dimensions", noun: "dimension", hasValue: (c, ids) => (c.custom_field_values ?? []).some((v) => ids.has(v.field_definition) && v.value !== "") },
+  { key: "dimensions", name: "Checks", cardName: "To finish", description: "The same checks on every card, each with an owner, next action and target date. For one card's to-dos, use its checklist.", where: "Face: pinned chips · Card: About, under To finish", noun: "check", hasValue: (c, ids) => (c.custom_field_values ?? []).some((v) => ids.has(v.field_definition) && v.value !== "") },
 ];
 
 /**
@@ -105,11 +107,11 @@ export const CARD_SECTION_ROWS: RowSpec[] = [
 export function dimensionsLockReason(board: BoardFull): string | null {
   const columns = (board.columns ?? []).filter((c) => c.entry_requirements?.some((r) => r.operator === "satisfied")).map((c) => c.name);
   if (columns.length > 0) {
-    return `Entry requirements on ${columns.join(", ")} need a dimension to be done. Change them in Rules & limits first.`;
+    return `Entry requirements on ${columns.join(", ")} need a check to be done. Change them in Rules & limits first.`;
   }
   const stages = (board.columns ?? []).filter((c) => (c.tracks?.length ?? 0) > 0).map((c) => c.name);
   return stages.length > 0
-    ? `${stages.join(", ")} ${stages.length === 1 ? "tracks" : "track"} a dimension. Remove the stage tracks in the stage settings first.`
+    ? `${stages.join(", ")} ${stages.length === 1 ? "shows" : "show"} a check. Remove it in Column settings first.`
     : null;
 }
 

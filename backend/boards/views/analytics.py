@@ -2526,7 +2526,7 @@ class BoardAnalyticsMixin:
     )
     @action(detail=True, methods=["get"])
     def analytics(self, request, pk=None):
-        """Time-in-stage heatmap with outlier detection and stalled cards.
+        """Time-in-column heatmap with outlier detection and stalled cards.
 
         Query params:
           - ``days`` (int, default 30): window for dwell-time and velocity calculations.

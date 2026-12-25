@@ -1022,7 +1022,7 @@ def _validate_import_field_definitions(raw, serializer_class, model, pin_attr, l
         )
         cap, _message = pin_pool_cap(model, is_dimension=dimension_pool)
         if pinned > cap:
-            kind = "dimensions" if dimension_pool else "fields"
+            kind = "checks" if dimension_pool else "fields"
             return None, (
                 f"'{list_name}' pins {pinned} {kind} with '{pin_attr}'; "
                 f"at most {cap} are allowed."
@@ -1264,14 +1264,14 @@ def _validate_import_board_settings(data):
 
 
 DIMENSIONS_REENABLED_WARNING = (
-    "Dimensions was turned back on for this board: an entry requirement in the "
-    "file needs a dimension to be satisfied, and it can't be met with Dimensions off."
+    "Checks was turned back on for this board: an entry requirement in the "
+    "file needs a check to be done, and it can't be met with Checks off."
 )
 
 
 DIMENSIONS_REENABLED_FOR_TRACKS_WARNING = (
-    "Dimensions was turned back on for this board: a stage in the file tracks a "
-    "dimension, and a stage track can't be shown with Dimensions off."
+    "Checks was turned back on for this board: a column in the file shows a "
+    "check, and it can't be shown with Checks off."
 )
 
 
@@ -4144,7 +4144,7 @@ def _plan_json_import(data, options, importer, tally=None):
                     return Response(
                         {"detail": (
                             f"{_label} at index {_i}: '{_key}' references a field that is not "
-                            f"a dimension in 'custom_fields': {_bounded_repr(_name)}"
+                            f"a check in 'custom_fields': {_bounded_repr(_name)}"
                         )},
                         status=status.HTTP_400_BAD_REQUEST,
                     )

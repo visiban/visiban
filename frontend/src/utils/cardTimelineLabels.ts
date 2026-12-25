@@ -154,14 +154,14 @@ export function activityLabel(
     // Any custom field value change (#1921); item_text names the field.
     case "custom_field_changed":
       return `${d.item_text ? cappedName(d.item_text) : "Custom field"}: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
-    // #2703: dimension plan edits; item_text names the dimension.
+    // #2703: dimension plan edits; item_text names the check.
     case "dimension_owner_changed":
-      return `${d.item_text ? cappedName(d.item_text) : "Dimension"} owner: ${d.from_value || "Unassigned"} → ${d.to_value || "Unassigned"}`;
+      return `${d.item_text ? cappedName(d.item_text) : "Check"} owner: ${d.from_value || "Unassigned"} → ${d.to_value || "Unassigned"}`;
     case "dimension_next_action_changed":
-      return `${d.item_text ? cappedName(d.item_text) : "Dimension"} next action: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
+      return `${d.item_text ? cappedName(d.item_text) : "Check"} next action: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
     case "dimension_target_date_changed": {
       const fmt = (iso: string) => (iso ? formatDateStr(iso, userDateFormat) : "(none)");
-      return `${d.item_text ? cappedName(d.item_text) : "Dimension"} target date: ${fmt(d.from_value)} → ${fmt(d.to_value)}`;
+      return `${d.item_text ? cappedName(d.item_text) : "Check"} target date: ${fmt(d.from_value)} → ${fmt(d.to_value)}`;
     }
     // Cross-board links (#1104). The row names nothing about the other card,
     // not even its id (from_value and to_value are blank), because it may be on
@@ -195,7 +195,7 @@ export function activityLabel(
     }
     case "needed_changed":
       if (d.to_value === "now") return d.from_value === "column_deleted" ? "Needed: Now (its column was deleted)" : "Needed: Now";
-      return d.from_value === "created" ? "Created planned for a later stage" : "Needed column changed";
+      return d.from_value === "created" ? "Created planned for a later column" : "Needed column changed";
     // #1923: from_value is the actor basis, to_value the kinds, item_text the
     // reason. #2594: an assignee override names who assigned the card; with no
     // assigner (admin basis, older or imported row, deleted account) the row
@@ -240,7 +240,7 @@ export function gateTransitionLabel(
   const where = gateWhere(g);
   // A stage-settings remap is a system change, not a person moving the card,
   // so it never uses a user-action verb (Jordan reads this in retrospectives).
-  if (g.cause === "stage_edited") return `Now in ${where} (stage edited)`;
+  if (g.cause === "stage_edited") return `Now in ${where} (column edited)`;
   return g.kind === "reopen" ? `Moved back to ${where}` : `Moved to ${where}`;
 }
 

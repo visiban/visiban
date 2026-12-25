@@ -25,7 +25,7 @@ export function subColumnsTip(columnName: string, stepNames: readonly string[]):
  * carries each track as open or done, so the tip says that. Which wording is right is an open question on #3200.
  */
 export function tracksTip(columnName: string, trackNames: readonly string[]): string {
-  return `${columnName} has ${trackNames.length === 1 ? "a track" : "tracks"}: ${listNames(trackNames)}. Each one shows on the card as open or done.`;
+  return `${columnName} has ${trackNames.length === 1 ? "a check" : "checks"}: ${listNames(trackNames)}. Each one shows on the card as open or done.`;
 }
 
 /**
@@ -37,4 +37,14 @@ export function tracksTip(columnName: string, trackNames: readonly string[]): st
 export function entryRequirementsTip(columnName: string, fieldNames: readonly string[]): string {
   const what = fieldNames.length > 0 ? listNames(fieldNames) : "some fields";
   return `${columnName} asks for ${what} before a card can enter. If one is missing, you'll see it when you pick the card up.`;
+}
+
+/** First-meet tip, dimensions (#3494): names the pinned dimensions whose chips the column's cards draw. */
+export function dimensionsTip(dimensionNames: readonly string[]): string {
+  return `Cards here show ${listNames(dimensionNames)}: ${dimensionNames.length === 1 ? "a check that is" : "checks that are each"} open, done or not applicable. Open a card to see who does it and by when.`;
+}
+
+/** First-meet tip, child cards (#3494): anchored under a column holding a card whose footer counts children. */
+export function childCardsTip(columnName: string): string {
+  return `Some cards in ${columnName} have child cards on another board. The count on the card shows how many are done; open the card's Children tab to see them.`;
 }

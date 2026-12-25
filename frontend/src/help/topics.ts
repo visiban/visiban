@@ -37,6 +37,7 @@
  *   User menu        help/pageTopic.ts: board.overview, groups, admin.panel, else home
  *   Site admin       admin.general, admin.email, admin.users, admin.invites, admin.board-invites, admin.legacy-tokens  administration/admin-panel#...  (section headings)
  *                    admin.backups            administration/backup-and-restore#cadence-and-off-host-copies  (Backups card, #2641)
+ *   Checks           checks                   features/dimension-fields#dimension-fields-13 (field settings, card "To finish" section, Matrix key)
  *   Group overview   groups.members                              (Members card heading)
  *   Not in scope     the home page (#2474) and the app shell (#2473) are outside #2593's area list. SSO/OIDC has
  *                    no UI surface in the app (configured by env vars), so it has no link.
@@ -379,13 +380,19 @@ export const HELP_TOPICS = {
     path: "features/sub-columns/",
     anchor: "sub-columns-and-tracks",
     subject: "sub-columns",
-    summary: "How a stage's sub-columns work.",
+    summary: "How a column's sub-columns work.",
   },
   "stage.tracks": {
     path: "features/sub-columns/",
     anchor: "sub-columns-and-tracks",
-    subject: "tracks",
-    summary: "How a stage's tracks work.",
+    subject: "checks in a column",
+    summary: "How a column's checks work.",
+  },
+  checks: {
+    path: "features/dimension-fields/",
+    anchor: "dimension-fields-13",
+    subject: "how checks work",
+    summary: "How a check works and how to set one up.",
   },
   checklist: {
     path: "features/cards/",
@@ -408,10 +415,10 @@ export const HELP_TOPICS = {
   },
   "tracks.where": {
     path: "features/concepts/",
-    anchor: "concept-track",
-    subject: "where a track is set",
-    linkText: "Where tracks are set",
-    summary: "What a track is and where it is set.",
+    anchor: "concept-check",
+    subject: "checks",
+    linkText: "About checks",
+    summary: "What a check is and where it shows.",
   },
   "entry-requirements": {
     path: "features/entry-requirements/",
@@ -459,7 +466,7 @@ export const HELP_TOPICS = {
   "work-breakdown": {
     path: "features/breaking-work-down/",
     anchor: "which-tool",
-    subject: "choosing between a checklist, a track and a child card",
+    subject: "choosing between a checklist, a check and a child card",
     linkText: "Which tool?",
     summary: "Breaking work down: which tool to use.",
   },

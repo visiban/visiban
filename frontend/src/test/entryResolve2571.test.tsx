@@ -74,7 +74,7 @@ describe('requirementHint and unmetEditors', () => {
     expect(requirementHint({ ...amountReq, operator: 'lte' })).toMatch(/^Must be at most /)
     expect(requirementHint({ ...amountReq, operator: 'min_count', operand: '1' })).toBe('Choose at least 1 option')
     expect(requirementHint({ ...amountReq, operator: 'min_count', operand: '2' })).toBe('Choose at least 2 options')
-    expect(requirementHint({ ...amountReq, operator: 'satisfied' })).toBe('Must be satisfied')
+    expect(requirementHint({ ...amountReq, operator: 'satisfied' })).toBe('Must be done')
     expect(requirementHint(ownerReq)).toBe('Required')
   })
 
@@ -241,8 +241,17 @@ describe('EntryResolveDialog (#2571)', () => {
 
   it('shows one editor per unmet field with its rule', () => {
     setup()
-    expect(screen.getByRole('dialog', { name: 'Finish these to enter Proposal' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Required to enter Proposal' })).toBeInTheDocument()
     expect(screen.getByText('Must be more than 50,000')).toBeInTheDocument()
+  })
+
+  it('saves only what was filled in here, not the card\'s other fields (#3487)', async () => {
+    const card = makeCard({ custom_field_values: [{ field_definition: 3, value: 'Ana' }] })
+    const props = setup({ card })
+    const user = userEvent.setup()
+    await fill(user, '60000')
+    await user.click(screen.getByRole('button', { name: 'Save and move' }))
+    await waitFor(() => expect(props.save).toHaveBeenCalledWith([{ field_definition: 1, value: '60000' }]))
   })
 
   it('Save and move saves the values, then sends the move again', async () => {
@@ -299,7 +308,7 @@ describe('EntryResolveDialog (#2571)', () => {
   it('warn mode saves only', async () => {
     const user = userEvent.setup()
     const props = setup({ mode: 'warn', columnName: 'Negotiation' })
-    expect(screen.getByRole('dialog', { name: 'Finish these for Negotiation' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Needed for Negotiation' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(props.onClose).toHaveBeenCalled())
     expect(props.retry).not.toHaveBeenCalled()

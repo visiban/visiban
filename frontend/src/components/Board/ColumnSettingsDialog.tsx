@@ -35,7 +35,7 @@ const SECTIONS: { id: ColumnSettingsSection; label: string }[] = [
   { id: "entering", label: "Entering this column" },
   { id: "completion", label: "Completion" },
   // Stage settings (#2278): sub-columns, tracks and lane exceptions, saved with the rest by the one Save (#3116).
-  { id: "stage", label: "Stage" },
+  { id: "stage", label: "Sub-columns & checks" },
 ];
 
 const MODE_TEXT = { advisory: "Shown", confirm: "Mover confirms" } as const;
@@ -687,7 +687,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         <dl className="flex flex-col gap-2">
           {readOnlyRow("Sub-columns", subs.length ? subs.map((s) => s.name).join(", ") : "None")}
           {subs.length > 0 && readOnlyRow("Time in the last sub-column", waitSubColumnIndex(column) === null ? "Counts as work" : "Counts as waiting")}
-          {readOnlyRow("Tracks", (column.tracks ?? []).length ? [...(column.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.name).join(", ") : "None")}
+          {readOnlyRow("Checks", (column.tracks ?? []).length ? [...(column.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.name).join(", ") : "None")}
         </dl>
       );
     }
@@ -752,7 +752,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const status = saving ? "Saving…"
     : error ?? conflictStatus
       ?? (!general.name.trim() ? "Name is required."
-        : stageInvalid ? `Stage: ${stageDraft?.error ?? "check the highlighted settings."}`
+        : stageInvalid ? `Sub-columns & checks: ${stageDraft?.error ?? "check the highlighted settings."}`
           : unsaved > 0 ? plural(unsaved, "unsaved change") : savedLine ?? "");
   const statusIsError = !saving && (!!error || !!conflictStatus || !general.name.trim() || stageInvalid);
   const stageMoves = stageDirty && stageDraft ? stageDraft.moving + stageDraft.movingArchived : 0;
@@ -785,7 +785,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         {(conflict || stageConflict) && (
           <p data-testid="column-settings-conflict" className="mx-4 mt-3 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-fg">
             This column changed elsewhere. Sections you haven't edited show the new values; your edits are kept.
-            {stageConflict && " Save would replace the other change to Stage."}
+            {stageConflict && " Save would replace the other change to Sub-columns & checks."}
           </p>
         )}
       </div>
@@ -845,7 +845,7 @@ function StageTab({ boardId, column, swimlanes, definitions, cards, busy, onDraf
   if (!lanes || !defs) {
     return (
       <p role="alert" data-testid="stage-settings-unavailable" className="text-sm text-fg-secondary">
-        Stage settings can't load this board's swimlanes and fields here, so they can't be edited. Close this dialog, reload the board and try again.
+        Sub-columns and checks can't be edited here, because this board's swimlanes and fields didn't load. Close this dialog, reload the board and try again.
       </p>
     );
   }

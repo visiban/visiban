@@ -840,7 +840,7 @@ test.describe('card detail sheet — section chips (#2905)', () => {
       if (await toggle.count()) await toggle.click()
     }
     await expect(chips).toBeVisible({ timeout: 5_000 })
-    await expect(dialog.getByTestId('card-time-per-stage').getByRole('img', { name: 'Time per stage, 2 visits. Details in the list below.' })).toBeVisible()
+    await expect(dialog.getByTestId('card-time-per-stage').getByRole('img', { name: 'Time per column, 2 visits. Details in the list below.' })).toBeVisible()
     const progress = chips.getByRole('button', { name: /^Progress/ })
     await progress.click()
     await expect(progress).toHaveAttribute('aria-current', 'true')

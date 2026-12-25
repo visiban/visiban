@@ -81,13 +81,13 @@ export default function DimensionMatrixPeek({
         {attention > 0 && (
           <p className="text-sm font-semibold text-warning flex items-center gap-1">
             <WarningIcon size={12} />
-            {attention === 1 ? "1 dimension needs attention" : `${attention} dimensions need attention`}
+            {attention === 1 ? "1 check needs attention" : `${attention} checks need attention`}
           </p>
         )}
       </div>
       {!card && <p role="alert" data-testid="peek-load-failed" className="px-4 pb-3 text-sm text-fg-secondary">Couldn&apos;t load this card&apos;s plan.</p>}
       {card && <div className="px-4 pb-3">
-        <h3 className="text-sm font-semibold text-fg">Dimensions</h3>
+        <h3 className="text-sm font-semibold text-fg">Checks</h3>
         <p className="text-xs text-fg-secondary mb-2">{summary}</p>
         <ul className="space-y-2">
           {blocks.map((b) => (

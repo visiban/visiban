@@ -1,47 +1,94 @@
 import type { CardTrackState } from "../../utils/stages";
-import { trackStateLabel } from "../../utils/stages";
+import { checkStateLabel } from "../../utils/stages";
 import { WarningIcon } from "../Common/StatusIcons";
 import { attentionText, trackToneClass } from "../../utils/dimensionChips";
 
+/** Set by the card face when the viewer can edit the card (#3491). Absent: the chips are plain text. */
+export interface CheckChipEditing {
+  onEdit?: (fieldId: number, trigger: HTMLButtonElement) => void;
+  /** The check whose value list is open. */
+  openId?: number | null;
+  /** Checks whose picked value is being saved: drawn as picked, and inert until the reply. */
+  pendingIds?: ReadonlySet<number>;
+  /** Draws the editable look with no control: the drag overlay, which must keep the card's size. */
+  editableLook?: boolean;
+}
+
 /**
- * Track chips (#1920, spec § Sub-columns and tracks): one chip per track on
- * the card's stage. State is carried by icon AND fill, never color alone
- * (WCAG 1.4.1): done = check on `bg-success/20`, open = hollow circle with a
- * border, not applicable = dash on a neutral fill. Every chip's accessible
- * name spells the state out ("Technical: done"); `spelledOut` also prints it
- * (phone width). The chips are not controls (#2542): an sr-only line before the list says where
- * a track's value is set (once per card, not once per chip, to keep a board of
- * cards terse for screen readers), and each chip's tooltip repeats it.
+ * One check's chip (#1920, #1922, #3491): a button when the viewer can edit the card, plain text otherwise.
+ * A chip its swimlane marks not applicable is always plain text. The button has no `aria-label`: the card is
+ * named from its content, and a label would replace the chip's words in that name.
  */
-export default function TrackChips({ tracks, spelledOut = false }: { tracks: CardTrackState[]; spelledOut?: boolean }) {
+function CheckChip({ check, spelledOut, truncate = false, kind, onEdit, openId, pendingIds, editableLook = false }: {
+  check: CardTrackState; spelledOut: boolean; truncate?: boolean; kind: "track" | "dimension";
+} & CheckChipEditing) {
+  // A swimlane-derived state says so in words, not only in a tooltip (#2278 N1).
+  const words = `${check.name}: ${checkStateLabel(check)}${check.fromLane && kind === "track" ? " for this swimlane" : ""}`;
+  const editable = !check.fromLane && (!!onEdit || editableLook);
+  const pending = pendingIds?.has(check.id) ?? false;
+  const title = check.fromLane
+    ? `${check.name}: not applicable for this swimlane. The swimlane sets this, so it can't be changed here.`
+    : pending ? `${words}. Saving…` : editable ? `${words}. Select to change.` : `${words}.`;
+  const box = `${truncate ? `min-w-0 ${spelledOut ? "" : "max-w-[10rem] "}overflow-hidden ` : ""}inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(check.state, check.notSet)}${editable ? " [@media(pointer:coarse)]:min-h-11" : ""}`;
+  const content = (
+    <>
+      <TrackIcon state={check.state} notSet={check.notSet} />
+      <span className="sr-only">{words}</span>
+      {/* Phone width spells the state out, so it is never cut. The dotted line is the always-visible edit cue of
+          #371; `-mb-px` keeps the chip's height. */}
+      <span aria-hidden="true" className={`${truncate ? "min-w-0" : ""} ${truncate && !spelledOut ? "truncate" : ""} ${editable ? "-mb-px border-b border-dotted border-current" : ""}`}>{spelledOut ? words : check.name}</span>
+    </>
+  );
+  const data = { [kind === "track" ? "data-track-state" : "data-dimension-state"]: check.state };
+  if (!editable || !onEdit) return <li {...data} title={title} className={box}>{content}</li>;
+  const activate = (trigger: HTMLButtonElement) => { if (!pending) onEdit(check.id, trigger); };
+  return (
+    <li {...data} className="inline-flex min-w-0 max-w-full">
+      <button
+        type="button"
+        title={title}
+        aria-haspopup="listbox"
+        aria-expanded={openId === check.id}
+        aria-busy={pending || undefined}
+        aria-disabled={pending || undefined}
+        // Pointer, mouse and touch starts are left alone, so a drag that begins on a chip still moves the card.
+        onClick={(e) => { e.stopPropagation(); activate(e.currentTarget); }}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          // Never the card's own Enter/Space, and never a repeat from the key that just picked a value.
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) activate(e.currentTarget);
+        }}
+        className={`${box} cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis${pending ? " opacity-70" : ""}`}
+      >
+        {content}
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Track chips (#1920, spec § Sub-columns and tracks): one chip per check shown in the card's column.
+ * State is carried by icon AND fill, never color alone (WCAG 1.4.1): done = check on `bg-success/20`,
+ * open = hollow circle with a border, not applicable = dash on a neutral fill. Every chip's accessible
+ * text spells the state out ("Technical: done"); `spelledOut` also prints it (phone width). An sr-only
+ * line names the group once per card, not once per chip, to keep a board of cards terse for screen readers. It starts
+ * with a noun because the card's title comes right before it in the card's name ("First task To finish in" runs on).
+ */
+export default function TrackChips({ tracks, spelledOut = false, ...editing }: { tracks: CardTrackState[]; spelledOut?: boolean } & CheckChipEditing) {
   if (tracks.length === 0) return null;
   return (
     <>
-    <span className="sr-only">Tracks, set in the card's Custom fields.</span>
+    <span className="sr-only">Items to finish in this column.</span>
     <ul data-testid="card-track-chips" className="mt-1 flex flex-wrap gap-1">
-      {tracks.map((t) => {
-        // A lane-derived state says so in words, not only in a tooltip (#2278 N1).
-        const words = `${t.name}: ${trackStateLabel(t.state)}${t.fromLane ? " for this swimlane" : ""}`;
-        const tone = trackToneClass(t.state);
-        return (
-          <li
-            key={t.id}
-            data-track-state={t.state}
-            title={`${words}. Set in the card's Custom fields.`}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${tone}`}
-          >
-            <TrackIcon state={t.state} />
-            <span className="sr-only">{words}</span>
-            <span aria-hidden="true">{spelledOut ? words : t.name}</span>
-          </li>
-        );
-      })}
+      {tracks.map((t) => <CheckChip key={t.id} check={t} spelledOut={spelledOut} kind="track" {...editing} />)}
     </ul>
     </>
   );
 }
 
-export function TrackIcon({ state }: { state: CardTrackState["state"] }) {
+export function TrackIcon({ state, notSet = false }: { state: CardTrackState["state"]; notSet?: boolean }) {
   if (state === "done") {
     return (
       <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -52,7 +99,9 @@ export function TrackIcon({ state }: { state: CardTrackState["state"] }) {
   if (state === "open") {
     return (
       <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <circle cx="6" cy="6" r="3.75" />
+        {/* Not set is Matrix's shape, a dashed circle with a center dot, so it reads without color (#2974). */}
+        <circle cx="6" cy="6" r="3.75" strokeDasharray={notSet ? "2 1.5" : undefined} />
+        {notSet && <circle cx="6" cy="6" r="1" fill="currentColor" stroke="none" />}
       </svg>
     );
   }
@@ -64,40 +113,22 @@ export function TrackIcon({ state }: { state: CardTrackState["state"] }) {
 }
 
 /**
- * Pinned dimension chips (#1922): the track-chip language (icon AND fill,
- * spelled-out state for screen readers and the tooltip), then the
+ * Pinned check chips (#1922): the same chip as {@link TrackChips}, then the
  * "N need attention" count, which is words in amber with the shared warning
- * icon (#2617; the flag and danger red stay the overdue card's alone), so it never rests on color. Not
- * controls, like track chips (#2542).
+ * icon (#2617; the flag and danger red stay the overdue card's alone), so it never rests on color.
  */
-export function DimensionChips({ dimensions, attention, spelledOut = false }: { dimensions: CardTrackState[]; attention: string[]; spelledOut?: boolean }) {
+export function DimensionChips({ dimensions, attention, spelledOut = false, ...editing }: { dimensions: CardTrackState[]; attention: string[]; spelledOut?: boolean } & CheckChipEditing) {
   if (dimensions.length === 0 && attention.length === 0) return null;
   const count = attentionText(attention.length);
   return (
     <>
-    {dimensions.length > 0 && <span className="sr-only">Dimensions, set in the card's Custom fields.</span>}
+    {dimensions.length > 0 && <span className="sr-only">Pinned items to finish.</span>}
     <ul data-testid="card-dimension-chips" className="mt-1 flex flex-wrap items-center gap-1">
-      {dimensions.map((t) => {
-        const words = `${t.name}: ${trackStateLabel(t.state)}`;
-        const tone = trackToneClass(t.state);
-        return (
-          <li
-            key={t.id}
-            data-dimension-state={t.state}
-            title={`${words}. Set in the card's Custom fields.`}
-            className={`inline-flex min-w-0 ${spelledOut ? "" : "max-w-[10rem] "}items-center gap-1 overflow-hidden rounded border px-1.5 py-px text-xs font-semibold leading-4 ${tone}`}
-          >
-            <TrackIcon state={t.state} />
-            <span className="sr-only">{words}</span>
-            {/* Phone width spells the state out, so it is never cut. */}
-            <span aria-hidden="true" className={spelledOut ? "min-w-0" : "min-w-0 truncate"}>{spelledOut ? words : t.name}</span>
-          </li>
-        );
-      })}
+      {dimensions.map((t) => <CheckChip key={t.id} check={t} spelledOut={spelledOut} truncate kind="dimension" {...editing} />)}
       {count && (
         <li
           data-testid="card-dimension-attention"
-          title={`Open dimensions past their target date: ${attention.join(", ")}`}
+          title={`Open past the target date: ${attention.join(", ")}`}
           className="inline-flex items-center text-xs font-semibold leading-4 text-warning-on-tint"
         >
           {/* Words and the shared warning icon (#2617), amber, not the overdue red or flag (red stays for an overdue card). */}

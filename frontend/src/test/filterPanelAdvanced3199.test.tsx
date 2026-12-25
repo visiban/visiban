@@ -8,7 +8,7 @@ import type { BoardFull, Column } from "../types";
 import { filterUsesAdvancedField, recentUsesAdvancedField, shouldSeedAdvancedOpen } from "../utils/advancedFiltersSeed";
 import { recentKey } from "../utils/filterRecent";
 
-// #3199 — Advanced holds Match, Priority, Parent, custom fields, Entry requirements, Sub-column, Track state, Lane filters,
+// #3199 — Advanced holds Match, Priority, Parent, custom fields, Entry requirements, Sub-column, Column checks, Lane filters,
 // and its open state lives on the account.
 const review = {
   id: 10, name: "Review", position: 1,
@@ -43,7 +43,7 @@ describe("Filters Advanced membership and order (#3199)", () => {
     await openPanel(u);
     const advanced = screen.getByTestId("filter-panel-advanced");
     expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).toEqual(["Search", "Assignee", "Label", "Due date", "Blocked"]);
-    expect(labelsIn(advanced)).toEqual(["Priority", "Parent", "Parent lane", "Region", "Entry requirements", "Sub-column", "Track state", "Lane filters"]);
+    expect(labelsIn(advanced)).toEqual(["Priority", "Parent", "Parent lane", "Region", "Entry requirements", "Sub-column", "Column checks", "Lane filters"]);
     expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).not.toContain("Entry requirements");
     expect(labelsIn(screen.getByRole("list", { name: "Filterable fields" }))).not.toContain("Parent");
     expect(screen.queryAllByText("Card fields").filter((e) => e.tagName !== "BUTTON")).toEqual([]);

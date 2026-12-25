@@ -88,7 +88,7 @@ Every other create keeps its "moved" notification: an assignee who has **Card mo
 
 Since 1.3 (#2191), the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid, where they previously got `400` with field errors for an invalid body. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
 
-*Changed in 1.3* (#2822): a create in a [gated stage](card-stages.md#gated-stages-and-gate-transitions-13-1102) (a column with sub-columns) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
+*Changed in 1.3* (#2822): a create in a [column with sub-columns](card-stages.md#gated-stages-and-gate-transitions-13-1102) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
 
 Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight (#1602).
 
@@ -165,7 +165,7 @@ Get a single card. The response includes two read-only values:
 - the card's fields are updated (including its labels and custom-field values)
 - the card is blocked or unblocked (since 1.3)
 - the card is moved
-- a field's Dimension switch is turned on again and the card's hidden dimension plan returns (since 1.3)
+- a field's **Use as a check** switch (`is_dimension`) is turned on again and the card's hidden dimension plan returns (since 1.3)
 - a dimension choice is renamed with `choice_renames` and the card's value moves to the new name (since 1.3)
 - the card is saved in the Django admin, including a save that only archives or restores it (since 1.3)
 
@@ -244,7 +244,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`is_stale`, upgrade:** *changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - **`is_stale`, Done column:** such a card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 - **`is_stale`, waiting:** a card waiting until a date is not stale until that date.
-- **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), the card is moved, a field's Dimension switch is turned on again and returns the card's hidden dimension plan (since 1.3), or a `choice_renames` choice rename changes the card's value (since 1.3).
+- **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), the card is moved, a field's **Use as a check** switch (`is_dimension`) is turned on again and returns the card's hidden dimension plan (since 1.3), or a `choice_renames` choice rename changes the card's value (since 1.3).
 - **`version`, admin saves:** every Django admin save of the card increments it, including one that only archives or restores it (since 1.3). A move sent with the `version` read before an admin save gets `409 version_conflict`.
 - **`version`, unchanged by:** archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes.
 - **`version`, use:** it never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass it as `version` in the [move endpoint](card-moves.md#move) to enable OCC; PATCH and PUT do not accept or check `version`.

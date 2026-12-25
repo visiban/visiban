@@ -5,14 +5,14 @@ import { BOARD_FULL, CARD } from './fixtures/board'
 // #2371 acceptance "every state in light and dark, at 390px" (delivery check row 19): the planned card-face
 // status-line states from the issue's §2 table that the other planned specs do not render on the child board.
 // (Children-tab + Move warning: planned-children-2550; filter row: planned-children-2550; Add child sheet,
-// inactive-date helper, rollup, "Planned for a later stage": planned-children-flow-2552.)
+// inactive-date helper, rollup, "Planned for a later column": planned-children-flow-2552.)
 // Every line: the exact text, the status kind, contrast >= 4.5:1, no overflow off the 390px screen.
 const base = { ...CARD, parent: { hidden: false, column_name: 'Proposal' }, needed_at_column: 5, needed_at_column_name: 'Proposal' }
 const STATES = [
   { id: 41, title: 'S Planned', text: 'Planned for Proposal', kind: 'planned', f: { planned: true, due_date: null } },
   { id: 42, title: 'S Planned dated', text: 'Planned for Proposal · Dec 4, counts once needed', kind: 'planned', f: { planned: true, due_date: '2099-12-04' } },
   { id: 43, title: 'S Passed', text: 'Dec 4 passed while planned', kind: 'planned-passed', f: { planned: true, due_date: '2020-12-04' } },
-  { id: 47, title: 'S Planned hidden parent', text: 'Planned for a later stage', kind: 'planned', f: { planned: true, due_date: null, needed_at_column: null, needed_at_column_name: null, parent: { hidden: true } } },
+  { id: 47, title: 'S Planned hidden parent', text: 'Planned for a later column', kind: 'planned', f: { planned: true, due_date: null, needed_at_column: null, needed_at_column_name: null, parent: { hidden: true } } },
   { id: 44, title: 'S Needed now', text: 'Needed now: parent is in Proposal', kind: 'needed-now', f: { planned: false, needed_now: true, needed_now_reason: 'parent', due_date: null } },
   { id: 45, title: 'S Needed hidden', text: 'Needed now: the parent moved on', kind: 'needed-now', f: { planned: false, needed_now: true, needed_now_reason: 'parent', due_date: null, parent: { hidden: true } } },
   { id: 46, title: 'S Pulled overdue', text: 'Overdue Dec 4', kind: 'overdue', f: { planned: false, due_date: '2020-12-04' } },

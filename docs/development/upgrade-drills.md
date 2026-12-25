@@ -84,7 +84,7 @@ The Compose drill keeps its `.env` and compose file in a temporary project direc
 To check one PostgreSQL major, start that major, point `DATABASE_URL` at it, and pick a group:
 
 ```bash
-docker run -d --name pg16 -e POSTGRES_PASSWORD=pw -p 55432:5432 postgres:16-alpine
+docker run -d --name pg16 -e POSTGRES_PASSWORD=pw -p 127.0.0.1:55432:5432 postgres:16-alpine
 DATABASE_URL=postgres://postgres:pw@localhost:55432/postgres \
   PG_MAJOR=16 PG_TEST_GROUP=3 bash scripts/pg-matrix-check.sh
 ```

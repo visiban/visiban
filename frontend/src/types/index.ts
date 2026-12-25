@@ -90,6 +90,25 @@ export interface MyCardsPage {
   results: MyCardRow[];
 }
 
+/** One row of `GET /api/v1/cards/dimension-plans/mine/` (#3497): an open check the caller owns. Mirrors `MyDimensionPlanRowSerializer`. */
+export interface MyCheckRow {
+  field: { id: number; name: string };
+  /** The dimension's current value, or null when it is not set. */
+  value: string | null;
+  /** Empty when there is none. */
+  next_action: string;
+  target_date: string | null;
+  card: { id: number; uid: string; title: string };
+  board: { id: number; uid: string; name: string };
+  column: { id: number; name: string };
+}
+
+/** `GET /api/v1/cards/dimension-plans/mine/` (#3497): at most 50 rows, soonest target date first; `count` is the full total. */
+export interface MyChecksPage {
+  count: number;
+  results: MyCheckRow[];
+}
+
 /** Why the bulk assign skipped a card (#3033). */
 export type NeedsReassignmentSkipCode = "not_found" | "forbidden" | "not_assignable" | "not_flagged";
 
@@ -179,7 +198,10 @@ export type NoticeKey =
   | "moved_view"
   // #3317: the one-time note on the View trigger that explains the marks on Compact cards.
   | "tip_compact_marks"
-  | "tip_child_cards";
+  | "tip_child_cards"
+  // #3494: first-use tips for checks and child cards.
+  | "tip_dimensions"
+  | "tip_child_cards_use";
 
 export interface User {
   id: number;
@@ -1338,7 +1360,7 @@ export interface Card {
   /**
    * #1922 — per-dimension plan (owner, next action, optional target date), one
    * entry per planned dimension. Read-only; written through
-   * `PUT .../cards/{id}/dimension-plans/{field_id}/`. Optional because a
+   * `PUT`/`PATCH .../cards/{id}/dimension-plans/{field_id}/`. Optional because a
    * payload from a server before 1.3 does not carry it.
    */
   dimension_plans?: CardDimensionPlan[];
@@ -1632,7 +1654,7 @@ export interface ChildrenViewTotals {
   blocked: number;
   /** Live children on boards you can't open: a count only. */
   hidden: number;
-  /** Of `total`, children planned for a later parent stage (#2371): their own bucket, never in `in_progress` (#2551). */
+  /** Of `total`, children planned for a later column of the parent's board (#2371): their own bucket, never in `in_progress` (#2551). */
   planned: number;
 }
 
@@ -1673,7 +1695,7 @@ export interface ChildrenViewChild {
   blocked_reason: string | null;
   /** Since 1.3 (#1842): the manual block's "Waiting until" date, or null. */
   blocked_until?: string | null;
-  /** Planned for a later parent stage (#2371); never true for a done or blocked child. */
+  /** Planned for a later column of the parent's board (#2371); never true for a done or blocked child. */
   planned: boolean;
 }
 

@@ -69,7 +69,7 @@ and at most **3** [dimension](../features/dimension-fields.md#dimension-fields-1
 `show_on_card: true`. A pinned dimension never takes one of the 2 generic slots.
 
 A write past either cap is a `400` on `show_on_card`: `"At most 2 custom fields can be shown on the
-card face."` for the generic pool, `"Up to 3 dimensions show on the card. Unpin one to pin
+card face."` for the generic pool, `"Up to 3 checks can be pinned to the card. Unpin one to pin
 another."` for the dimension pool. Turning `is_dimension` on for a pinned field moves it
 into the dimension pool and is refused the same way when that pool is full. A JSON board
 import counts the two pools the same way.
@@ -118,7 +118,7 @@ import counts the two pools the same way.
 - **`threshold_direction`:** `"number"` and `"date"` fields only; see [Threshold marking](#threshold-marking).
 - **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
 - **`has_values`:** while it is `true`, `field_type` cannot be changed.
-- **`is_dimension`:** refused on any other type, and cannot be turned off while the field is a stage track or a swimlane marks it not applicable.
+- **`is_dimension`:** refused on any other type, and cannot be turned off while the field is a column track or a swimlane marks it not applicable.
 - **`choice_resolutions`:**
     - A choice with no entry is open.
     - Dimensions only: a non-empty map on another field is a `400`, and entries for removed choices are dropped.
@@ -330,7 +330,7 @@ The rules are the same for both, except that an admin-only swimlane field's thre
 - **Board `/full/`.** `custom_field_definitions` and `swimlane_custom_field_definitions`
   carry the five keys; an admin-only swimlane field's read as off below `admin`.
 - **Events.** `custom_field.created` / `custom_field.updated` and the
-  `swimlane_custom_field.*` [events](websockets.md#custom-field-events-since-12) carry the
+  `swimlane_custom_field.*` [events](websocket-events-fields.md#custom-field-events-since-12) carry the
   full definition, so the five fields arrive with them.
 
 ### Choice colors
@@ -492,21 +492,21 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   the map.
 - `400 Bad Request` with a `choice_renames` key for a map that cannot be applied; see [Renaming a dimension's choice](#renaming-a-dimensions-choice).
 - `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
-  [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a stage still depends
-  on: it is one of the stage's tracks, or *(since 1.3)* a column's
+  [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a column still depends
+  on: it is one of the column's tracks, or *(since 1.3)* a column's
   [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
     - The requirement message names those columns, for example `"Entry requirements on Build,
-      Release need this dimension to be done. Change them in Rules & limits first, then turn
-      off dimension."` The field and its requirements are left unchanged: change or remove the
+      Release need this check to be done. Change them in Rules & limits first, then turn
+      this off."` The field and its requirements are left unchanged: change or remove the
       requirement first.
-    - *(since 1.3)* A swimlane not-applicable exception left on a field that no stage tracks no
+    - *(since 1.3)* A swimlane not-applicable exception left on a field that no column tracks no
       longer refuses the change; it is deleted with the flag, and the lane emits `swimlane.updated`.
     - An `is_dimension` value equal to the stored one is never refused.
 
 *(since 1.3, #3488)* **`is_dimension` and card plans:** turning it off hides every card's [`dimension_plans`](card-crud.md#get-apiv1boardsboard_idcardsid) entry for the field and keeps it; turning it on again brings the entries back unchanged.
 
 - **Turning off** clears `choice_resolutions`, writes no card history and changes no card's `version`. No `card.*` event is sent for the hidden plans.
-- **Turning on** with plans to bring back adds 1 to the `version` of each card holding one, archived cards included, and leaves its `updated_at`. After `custom_field.updated`, one [`card.bulk_updated`](websockets.md) `{ "card_ids": [], "reload": true }` is sent if any of those cards is not archived, whatever their number: re-read the board. `choice_resolutions` is not restored; send it in the same request.
+- **Turning on** with plans to bring back adds 1 to the `version` of each card holding one, archived cards included, and leaves its `updated_at`. After `custom_field.updated`, one [`card.bulk_updated`](websocket-events-cards.md) `{ "card_ids": [], "reload": true }` is sent if any of those cards is not archived, whatever their number: re-read the board. `choice_resolutions` is not restored; send it in the same request.
 
 *(1.3+, #3244)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.
 
@@ -525,7 +525,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
 - **Each card holding an old name**, archived cards included, gets the new value, a `custom_field_changed` history entry, a new `updated_at` and 1 added to its `version`. `value_changed_at` is kept: a rename is not a change of state.
 - **`choice_resolutions`** follows the rename when you do not send it. If you send it, use the new names. **`choice_colors`** does not follow, because a color is keyed by the choice's name on every field that has choices and no card value depends on it: send the color under the new name to keep it.
 - **Saved filters** that name the old choice are not changed, because the filters in use are kept in each person's browser, out of the server's reach, and changing only the saved ones would leave the two different. An "is any of" filter on the old name no longer matches the updated cards, and an "is none of" filter no longer excludes them. Tracked in [#3500](https://gitlab.com/visiban/visiban/-/issues/3500).
-- **Events:** `custom_field.updated`, then a `card.updated` for each updated card that is not archived, or one [`card.bulk_updated`](websockets.md) reload above 100 such cards or when the same save turns `is_dimension` on.
+- **Events:** `custom_field.updated`, then a `card.updated` for each updated card that is not archived, or one [`card.bulk_updated`](websocket-events-cards.md) reload above 100 such cards or when the same save turns `is_dimension` on.
 - **Errors:** all `400 Bad Request` keyed by `choice_renames`, and nothing is written:
 
     | Cause | Message |
@@ -536,7 +536,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
     | A name that is not a string, is blank, or contains NUL (`\u0000`) | `Choice renames must use non-empty choice names without NUL (0x00) characters.` |
     | The same old name twice after trimming | `"A" is renamed more than once.` |
     | A create, or no `choices` in the body | `Choice renames need the new choice list in the same request, on an existing field.` |
-    | The field is not a dimension after the save | `Choice renames can only be used on a dimension field.` |
+    | The field is not a dimension after the save | `Choice renames can only be used on a check.` |
     | An old name that is not a stored choice, for example because another admin changed the list | `This field's choices have changed. Reload and try again.` |
     | A new name that is not in the submitted `choices` | `"X" is not in the new choice list.` |
     | Two old names with one new name | `Two choices can't be renamed to the same name.` |

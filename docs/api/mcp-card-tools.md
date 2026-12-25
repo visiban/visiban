@@ -195,7 +195,7 @@ Page past the cap with `limit`/`offset`. Pass `include_meta: true` to get the to
 **Returns:** by default, an array of `{id, uid, version, title, description, next_action, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, blocked_until, gates_passed, dimension_plans}`.
 
 - `blocked_until` (*added in 1.3*) is the block's [waiting date](cards.md#waiting-until-since-13) or `null`.
-- `gates_passed` (*added in 1.3*) is how many sub-columns of its gated stage the card has passed, `0` outside a stage.
+- `gates_passed` (*added in 1.3*) is how many sub-columns of its column the card has passed, `0` in a column without sub-columns.
 - `dimension_plans` (*added in 1.3*) has one `{field, owner, next_action, target_date, updated_at}` entry per planned [dimension](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), `[]` when none is planned. `field` is a `{id, uid, name}` object (its `name` is what `set_dimension_plan` takes), `owner` a `{username, display_name}` object or `null`, `target_date` a `YYYY-MM-DD` string or `null`.
 - Every card in tool and resource output (`board://`, `card://`) carries `dimension_plans`; the compact `aging_cards` rows do not.
 - `assignee` is a `{username, display_name}` object or `null` (see [User fields](#user-fields)).
@@ -219,7 +219,7 @@ Creates a card, appended to the end of its column/swimlane cell (or inserted at 
 
 **Returns:** the created card, same shape as one row of `list_cards`. Writes a `CardMovement` record with no "from" column (matching how the REST API records card creation) and broadcasts `card.created` on the board's WebSocket channel.
 
-**How it works:** The broadcast frame (and its [change-feed](events.md) row) carries the full card exactly as a REST create sends it, not the tool's return shape above; when `position` is given and differs from the position the card was appended at, the follow-up reorder also sends a `card.moved` frame (`{card}`, with no `movement`, plus since 1.3 the [`sibling_positions`](websockets.md#sibling-positions-on-cardmoved-since-13) of the cards it shifted). *Fixed in 1.2 (#1926): the frame carried the tool's return shape, which web clients could not apply.*
+**How it works:** The broadcast frame (and its [change-feed](events.md) row) carries the full card exactly as a REST create sends it, not the tool's return shape above; when `position` is given and differs from the position the card was appended at, the follow-up reorder also sends a `card.moved` frame (`{card}`, with no `movement`, plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards it shifted). *Fixed in 1.2 (#1926): the frame carried the tool's return shape, which web clients could not apply.*
 
 With `position`, the create and the reorder are one transaction: if the call returns an error, no card was created and no frame was sent, so it is safe to retry. *Fixed in 1.2 (#1992): a reorder that failed left the card created behind the error, and a retry created a duplicate.*
 
@@ -252,7 +252,7 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 
 **Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does, with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card. A forward move that leaves a Block or Hard column's entry requirements unmet returns `entry_requirements_unmet` the same way (Block acts as Hard over MCP).
 
-Broadcasts `card.moved` with the same payload as the REST move endpoint (`{card, movement}`, full card and movement objects, `movement` omitted for a same-cell reorder), plus since 1.3 the [`sibling_positions`](websockets.md#sibling-positions-on-cardmoved-since-13) of the cards the move renumbered, not the tool's return shape. *Fixed in 1.2 (#1926).*
+Broadcasts `card.moved` with the same payload as the REST move endpoint (`{card, movement}`, full card and movement objects, `movement` omitted for a same-cell reorder), plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards the move renumbered, not the tool's return shape. *Fixed in 1.2 (#1926).*
 
 ## `update_card`
 

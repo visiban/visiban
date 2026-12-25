@@ -31,7 +31,7 @@ function activeRowNames(f: FilterState): string[] {
     ["card fields", Object.values(f.customFields).some((v) => isCustomFieldFilterActive(v))],
     ["blocked only", !!f.blockedOnly],
     ["sub-columns", (f.subColumnIds?.length ?? 0) > 0],
-    ["track states", (f.trackStates?.length ?? 0) > 0],
+    ["column checks", (f.trackStates?.length ?? 0) > 0],
     ["parent", f.parentFilter !== undefined],
     ["parent lane", f.parentLaneFilter !== undefined],
     ["planned", f.plannedFilter !== undefined],

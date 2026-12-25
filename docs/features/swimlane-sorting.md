@@ -58,6 +58,7 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
         - "Lanes re-sorted: Partner API moved up 2." (or "3 lanes moved.") is announced once per batch, and each moved lane carries a **Moved up 3** tag and an outline for 6 seconds.
         - The message waits while you hover or focus it, and **Dismiss** clears it.
         - Your own changes apply at once.
+        - A sort by a number the server calculates, such as Card count, follows the same rules: a teammate's change is held when the new number arrives, a moment after the change itself.
     - Turn the toggle off to freeze the order: the control shows the time ("Sorted by Card count ↓ · 10:42 AM"), lanes that would move are tagged **Would move up 2**, and "1 lane has changed since 10:42 AM." offers **Sort again**.
     - When a teammate changes the board order while your sort is on, your sort stays: "Dana Okafor changed the board order. Your sort is still on." with **Reset to board order** and **Dismiss**.
         - With no sort on, the new board order arrives under the same hold and glide, with "Dana Okafor changed the board order: 2 lanes moved."

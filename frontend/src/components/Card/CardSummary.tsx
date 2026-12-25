@@ -3,7 +3,6 @@ import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
-import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import SelectDropdown from "../Common/SelectDropdown";
 import { BOARD_SCROLL_SELECTOR, classifyTransition, findBoardCardElement, useCardSheetPlacement, type SheetPlacement } from "../../hooks/useCardSheetPlacement";
@@ -42,6 +41,9 @@ import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/ca
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
+import CardParentPath from "./CardParentPath";
+import LockGlyph from "./LockGlyph";
+import { LINKED_CARD_HIDDEN } from "./cardParent";
 import { forecastChipLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { columnRulesById } from "../../utils/columnRulesLine";
 
@@ -249,7 +251,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const commitField = async (fieldId: number, value: string, opts: { inEditor?: boolean } = {}): Promise<boolean> => {
     setEditError(null);
     try {
-      const updated = await updateCard(board.id, card.id, { custom_field_values: withCustomFieldValue(card.custom_field_values, fieldId, value) });
+      // Only the edited field, so a quick second edit cannot undo this one (#3487).
+      const updated = await updateCard(board.id, card.id, { custom_field_values: [{ field_definition: fieldId, value }] });
       onCardUpdated?.(updated);
       return true;
     } catch (err) {
@@ -620,7 +623,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             : "text-fg-secondary border-line"
         }`}
       >
-        <span className="sr-only">{kind === "previous" ? "Previous stage: " : kind === "next" ? "Next stage: " : "Current stage: "}</span>
+        <span className="sr-only">{kind === "previous" ? "Previous column: " : kind === "next" ? "Next column: " : "Current column: "}</span>
         {name}
       </span>
     ) : null;
@@ -736,19 +739,20 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           </div>
           {tracks.length > 0 && (
             <>
-            <ul className="mt-2 space-y-1.5" aria-label="Tracks">
+            <ul className="mt-2 space-y-1.5" aria-label={currentColumn ? `To finish in ${currentColumn.name}` : "To finish in this column"}>
               {tracks.map((t) => (
                 <li key={t.id} className="flex justify-between rounded-md border border-line px-3 py-1.5 text-sm">
                   <span>{t.name}</span>
                   <span className="font-semibold">
-                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? "Open" : "Not applicable"}
+                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? (t.notSet ? "Not set" : "Open") : "Not applicable"}
                     {t.fromLane && <span className="font-normal text-fg-secondary"> for this swimlane</span>}
                   </span>
                 </li>
               ))}
             </ul>
-            {/* #2542: static, visible where-to-set line for keyboard users; chips and rows are not controls. */}
-            <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
+            {/* #2542, #3491: a static line, because these rows are not controls; only for someone who can change a check, and
+                only when one can change here: a swimlane sets the rest. */}
+            {canEditContent && tracks.some((t) => !t.fromLane) && <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Change these from their chips on the card, or under "To finish" in the card's details.</p>}
             </>
           )}
           {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
@@ -765,6 +769,14 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             )}
           </div>
           <dl className="space-y-2 text-sm">
+            {card.parent && (
+              <div className="flex justify-between gap-3" data-testid="card-summary-parent">
+                <dt className="shrink-0 text-fg-secondary">Parent</dt>
+                <dd className={`min-w-0 break-words text-right ${card.parent.hidden ? "text-fg-tertiary" : "text-fg"}`}>
+                  {card.parent.hidden ? <><LockGlyph className="mr-1" />{LINKED_CARD_HIDDEN}</> : <CardParentPath parent={card.parent} />}
+                </dd>
+              </div>
+            )}
             {fields.map(({ definition, value }) => (
               <div key={definition.id} className="flex flex-wrap justify-between gap-x-3">
                 <dt className="min-w-0 break-words text-fg-secondary">{definition.name}</dt>

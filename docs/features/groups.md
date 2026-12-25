@@ -290,7 +290,7 @@ The group page's board list updates in real time over `ws/groups/<group_id>/`:
 | `board.updated` | A board was renamed or its settings changed |
 | `board.deleted` | A board was deleted or moved out |
 
-The header's connection indicator has the same [five states](realtime.md#connection-status) as a board's, except that it keeps **Reconnecting…** while retrying. It has no **Refresh board** action; lists are re-read on reconnect. The [group channel reference](../api/websockets.md#group-channel-since-11) lists every event.
+The header's connection indicator has the same [five states](realtime.md#connection-status) as a board's, except that it keeps **Reconnecting…** while retrying. It has no **Refresh board** action; lists are re-read on reconnect. The [group channel reference](../api/websocket-group-channel.md#group-channel-since-11) lists every event.
 
 ## Dashboard
 

@@ -12,7 +12,6 @@ import { useCardSectionsOpenPref } from "../../hooks/useCardSectionsOpenPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection from "./CardDimensionsSection";
-import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts, suggestedWeight } from "../../utils/cardKeyFacts";
 import { columnLimitModes, hasActiveWeightLimit } from "../../utils/placementLimits";
 import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
@@ -110,7 +109,7 @@ import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
-import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds, entryMode, entryNeedLabel } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { importedNote } from "../../utils/importedHistory";
@@ -533,7 +532,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [customFieldsOpen, setCustomFieldsOpen] = useState(
     () => card.custom_field_values.some((v) => v.value !== "")
       // #2571: open when the card's column still requires a field, so the
-      // collapsed section never hides "Required to enter {column}".
+      // collapsed section never hides the marker (`entryNeedLabel`).
       || cardEntryUnmetFieldIds(card, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }).size > 0
   );
   const panelRef = useRef<HTMLDivElement>(null);
@@ -1228,6 +1227,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setLocalCard((c) => keepTypedTitle(c, carryReadOnlyParts(dropUnknownLabels(updated, boardLabelsRef.current), c)));
   };
 
+  // Custom field saves send only the field that changed: the whole list would put back the old value of another
+  // field whose save is still in flight (#3491).
   const save = async (patch: CardPatch) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
@@ -1955,7 +1956,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   );
   // #2571: each field the column still requires is marked on the sheet.
   const entryRequiredFor = column && entryDetailLine
-    ? { columnName: column.name, fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
+    ? { label: entryNeedLabel(column.name, entryMode(column) === "warn"), fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
     : null;
   // Rule A (#3175): a section held open also counts as revealed on this card
   // (never stored), so it stays open when the state clears. Otherwise filling
@@ -1999,7 +2000,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // "Fill in" without a dialog host (#2571): the first unmet field this card can fill on its own sheet. Its
-  // "Required to enter" marker names the card's current column, so with a host the dialog is used instead.
+  // marker (`entryNeedLabel`) names the card's current column, so with a host the dialog is used instead.
   const firstUnmetFieldId = moveEntryRefusal && canEdit
     ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
     : null;
@@ -2153,9 +2154,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Key-facts jump (#1916): switch to Details if needed, open a collapsed
   // section, then (after the render that makes the target exist) scroll it to
   // the top of the body, under the fixed header, and focus its first control.
-  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number; tint?: boolean } | null>(null);
-  const jumpTintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current); }, []);
+  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number } | null>(null);
   const focusMovePopoverNext = useRef(false);
   // Short windows (design 1.2): below 720px tall a non-fullscreen sheet shows
   // one line of facts so the body keeps at least half the sheet.
@@ -2170,9 +2169,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [hadFieldSets, setHadFieldSets] = useState(false);
   if (!hadFieldSets && (board.custom_field_sets?.length ?? 0) > 0) setHadFieldSets(true);
   const [revealFieldId, setRevealFieldId] = useState<number | null>(null);
-  /** `tint`: the field row is tinted for 2 seconds after the jump (a Dimensions "Change value" link, #2617). */
   const jumpRetriedFor = useRef(-1);
-  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement, tint = false) => {
+  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement) => {
     if (target === "move") {
       if (!canEdit || !onMoveCard) return;
       focusMovePopoverNext.current = !showMovePopover;
@@ -2185,11 +2183,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setRevealFieldId(Number(target.slice("field:".length)));
     }
     if (tab !== "details") selectTab("details");
-    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1, tint }));
+    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1 }));
   };
   useEffect(() => {
     if (!pendingJump || tab !== "details") return;
-    const { target, tint } = pendingJump;
+    const { target } = pendingJump;
     setPendingJump(null);
     const run = () => {
     const section = bodyScrollRef.current?.querySelector<HTMLElement>(`[data-fact-section="${target}"]`);
@@ -2202,7 +2200,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const key = collapsedBody.dataset.cardSectionBody as CardTabSectionKey;
       jumpRetriedFor.current = pendingJump.n + 1;
       setRevealedSections((prev) => new Set(prev).add(key));
-      setPendingJump({ target, n: pendingJump.n + 1, tint });
+      setPendingJump({ target, n: pendingJump.n + 1 });
       return;
     }
     if (typeof section.scrollIntoView === "function") {
@@ -2216,13 +2214,6 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
-    if (tint) {
-      // The row's own `data-[jump-tint]` class; a DOM flag, so no re-render of the field list.
-      document.querySelectorAll<HTMLElement>("[data-jump-tint]").forEach((el) => { delete el.dataset.jumpTint; });
-      section.dataset.jumpTint = "true";
-      if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current);
-      jumpTintTimer.current = setTimeout(() => { delete section.dataset.jumpTint; }, JUMP_TINT_MS);
-    }
     };
     // A field inside a set block only exists after the block has expanded (#2570).
     if (target.startsWith("field:") && hadFieldSets) requestAnimationFrame(() => requestAnimationFrame(run));
@@ -3606,14 +3597,14 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                       <div className="flex flex-col gap-4">
                         {cardHasTracks && (
                           // #2542: static line, no control; tracks are set here and shown as chips on the card.
-                          <p data-testid="card-track-hint" className="-mb-2 text-xs text-fg-muted">Tracks show as chips on the card. <HelpLink topic="tracks.where" variant="text" /></p>
+                          <p data-testid="card-track-hint" className="-mb-2 text-xs text-fg-muted">The "To finish" items for {column?.name} also show as chips on the card. <HelpLink topic="tracks.where" variant="text" /></p>
                         )}
                         {[...board.custom_field_definitions]
                           .sort((a, b) => a.position - b.position)
                           .map((definition) => {
                             const existing = localCard.custom_field_values.find((v) => v.field_definition === definition.id);
                             return (
-                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className={`focus:outline-none ${JUMP_TINT_CLASS}`}>
+                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className="focus:outline-none">
                                 <CustomFieldEditRow
                                   definition={definition}
                                   value={existing?.value}
@@ -3622,7 +3613,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   userTimezone={userTimezone}
                                   onSave={(v) => saveCustomField(definition.id, v)}
                                 />
-                                {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={entryRequiredFor.columnName} />}
+                                {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={entryRequiredFor.label} />}
                               </div>
                             );
                           })}
@@ -3645,7 +3636,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
-                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
+                    onSaveValue={saveCustomField}
                     // Value changes and plan edits are field changes: the jump must not land on a History that hides them.
                     onOpenHistory={() => { if (selectTab("comments")) showHistoryType("fields"); }}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}

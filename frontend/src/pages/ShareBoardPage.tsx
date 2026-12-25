@@ -187,7 +187,7 @@ function StageDetail({ column, cards }: { column: PublicColumn; cards: PublicCar
         </ul>
       )}
       {tracks.length > 0 && (
-        <ul data-testid="share-track-chips" role="list" aria-label={`${column.name} tracks`} className="px-2 pb-2 flex flex-wrap gap-1">
+        <ul data-testid="share-track-chips" role="list" aria-label={`${column.name} checks`} className="px-2 pb-2 flex flex-wrap gap-1">
           {tracks.map((t) => (
             <li key={t.id} className="inline-flex items-center rounded border border-line-strong px-1.5 py-px text-xs font-semibold leading-4 text-fg-secondary">
               {t.name}

@@ -253,7 +253,7 @@ describe('DimensionMatrixView (#1924)', () => {
     const view = render(<DimensionMatrixView board={board} isAdmin={false} filters={filters} now={NOW} todayStr="2026-03-10" {...handlers} />)
     await screen.findByText('Fix login')
     // Show only the second dimension (11 hidden), then sort and segment by it.
-    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Checks 2 of 2' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
     const header = await screen.findByTestId('matrix-header-12')
     const name = board.custom_field_definitions.find((d) => d.id === 12)!.name
@@ -262,7 +262,7 @@ describe('DimensionMatrixView (#1924)', () => {
     const off = { ...board, custom_field_definitions: board.custom_field_definitions.map((d) => (d.id === 12 ? { ...d, is_dimension: false } : d)) }
     view.rerender(<DimensionMatrixView board={off} isAdmin={false} filters={filters} now={NOW} todayStr="2026-03-10" {...handlers} />)
     await waitFor(() => expect(qs()).toBe('group=column&page_size=50'))
-    expect(await screen.findByText('A dimension was removed; its sort was cleared')).toBeInTheDocument()
+    expect(await screen.findByText('A check was removed; its sort was cleared')).toBeInTheDocument()
   })
 
   it('renders the table from the endpoint response', async () => {
@@ -270,7 +270,7 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(await screen.findByText('Fix login')).toBeInTheDocument()
     expect(qs(0)).toBe('group=column&page_size=50')
     expect(getDimensionMatrix.mock.calls[0][0]).toBe(1)
-    const grid = screen.getByRole('grid', { name: 'Dimension matrix' })
+    const grid = screen.getByRole('grid', { name: 'Matrix of cards and checks' })
     expect(grid).toHaveAttribute('aria-readonly', 'true')
     expect(grid).toHaveAttribute('aria-rowcount', '61')
     // Only dimension fields become columns; Notes is not one.
@@ -420,8 +420,8 @@ describe('DimensionMatrixView (#1924)', () => {
     const peek = screen.getByRole('complementary', { name: 'Card peek: Fix login' })
     expect(peek).toHaveTextContent('EMEA · Build')
     expect(peek).toHaveTextContent('Login fails on Safari')
-    expect(peek).toHaveTextContent('1 dimension needs attention')
-    expect(within(peek).getByText('1 dimension needs attention').querySelector('[data-status-icon="warning"]')).not.toBeNull()
+    expect(peek).toHaveTextContent('1 check needs attention')
+    expect(within(peek).getByText('1 check needs attention').querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(peek).toHaveTextContent('1 of 2 done · 1 needs attention')
     const block = within(peek).getByTestId('peek-dimension-11')
     expect(block).toHaveTextContent('In this state')
@@ -465,10 +465,10 @@ describe('DimensionMatrixView (#1924)', () => {
     render(<EscapeLowerHandlers onLower={lower} />)
     renderMatrix()
     fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Checks 2 of 2' }))
     within(screen.getByRole('complementary')).getByRole('button', { name: 'Back to matrix' }).focus()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Checks' })).toBeNull()
     expect(screen.getByRole('complementary')).toBeInTheDocument()
     expect(lower).not.toHaveBeenCalled()
   })
@@ -520,7 +520,7 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.click(within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: 'Sort by Security review: off' }))
     fireEvent.click(await within(screen.getByTestId('matrix-header-11')).findByRole('button', { name: '1 open' }))
     await waitFor(() => expect(qs()).toContain('seg=11'))
-    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Checks 2 of 2' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
     await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12'))
     // The filter is the board-wide Filter panel's (#2746): hiding the column keeps it, and its chip stays.
@@ -538,11 +538,11 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(screen.getByRole('button', { name: 'Show key' })).toBeInTheDocument()
   })
 
-  it('shows the no-dimensions state, with Set up dimensions for admins only', () => {
+  it('shows the no-dimensions state, with Set up checks for admins only', () => {
     const board = makeBoard({ custom_field_definitions: [defs[2]] })
     const h = renderMatrix({ board, isAdmin: true })
-    expect(screen.getByText('This board has no dimensions yet')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Set up dimensions' }))
+    expect(screen.getByText('This board has no checks yet')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up checks' }))
     expect(h.onSetUpDimensions).toHaveBeenCalled()
     expect(getDimensionMatrix).not.toHaveBeenCalled()
   })
@@ -550,7 +550,7 @@ describe('DimensionMatrixView (#1924)', () => {
   it('tells a member to ask a board admin', () => {
     renderMatrix({ board: makeBoard({ custom_field_definitions: [] }) })
     expect(screen.getByText('Ask a board admin to add one.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Set up dimensions' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Set up checks' })).toBeNull()
   })
 
   it('shows skeleton rows while loading, with headers drawn from the field list', () => {
@@ -635,7 +635,7 @@ describe('DimensionMatrixView (#1924)', () => {
   it('sizes the phone controls to 44px with max-sm:min-h-11', async () => {
     renderMatrix({ phone: true, board: makeBoard() })
     await screen.findByText('Fix login')
-    for (const name of ['Hide key', 'Dimensions 2 of 2']) {
+    for (const name of ['Hide key', 'Checks 2 of 2']) {
       expect(screen.getByRole('button', { name }).className).toContain('max-sm:min-h-11')
     }
   })
@@ -651,7 +651,7 @@ describe('DimensionMatrixView (#1924)', () => {
     try {
       renderMatrix()
       await screen.findByText('Fix login')
-      fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Checks 2 of 2' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
       expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
       // The advance runs inside act(): React's scheduler captured the real setImmediate at import, so the render that
@@ -677,19 +677,19 @@ describe('DimensionMatrixView (#1924)', () => {
   it('Dimensions menu: haspopup dialog, Escape returns focus, outside click closes, arrows match names', async () => {
     renderMatrix()
     await screen.findByText('Fix login')
-    const trigger = screen.getByRole('button', { name: 'Dimensions 2 of 2' })
+    const trigger = screen.getByRole('button', { name: 'Checks 2 of 2' })
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
     fireEvent.click(trigger)
     const left = screen.getByRole('button', { name: 'Move Technical fit left' })
     expect(left).toHaveTextContent('\u2190')
     expect(screen.getByRole('button', { name: 'Move Security review right' })).toHaveTextContent('\u2192')
     fireEvent.keyDown(left, { key: 'Escape' })
-    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Checks' })).toBeNull()
     expect(document.activeElement).toBe(trigger)
     fireEvent.click(trigger)
-    expect(screen.getByRole('dialog', { name: 'Dimensions' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Checks' })).toBeInTheDocument()
     fireEvent.mouseDown(document.body)
-    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Checks' })).toBeNull()
   })
 
   it('keeps the previous counts, disabled, while refetching, and says "Loading cards"', async () => {
@@ -937,7 +937,7 @@ describe('dimension matrix #2746', () => {
     render(<DimensionMatrixView board={makeBoard()} isAdmin={false} now={NOW} todayStr="2026-03-10" onOpenCard={vi.fn()} onBackToCards={vi.fn()} onToggleResolution={onToggleResolution} onSetDimensionFilter={onSetDimensionFilter}
       filters={{ ...filters, dimension: { 11: { resolutions: ['open'], unassigned: false, stale: false } } }} />)
     await screen.findByText('Fix login')
-    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Checks 2 of 2' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
     await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12'))
     expect(onSetDimensionFilter).not.toHaveBeenCalled()
@@ -979,9 +979,9 @@ describe('dimension matrix #2746', () => {
     renderMatrix()
     await screen.findByText('Fix login')
     expect(qs(0)).toBe('dims=12&sort=attention&group=none&page_size=50')
-    fireEvent.click(screen.getByRole('button', { name: 'Reset view to defaults (sort, group and dimensions)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset view to defaults (sort, group and checks)' }))
     await waitFor(() => expect(qs()).toBe('group=column&page_size=50'))
-    expect(screen.queryByRole('button', { name: 'Reset view to defaults (sort, group and dimensions)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset view to defaults (sort, group and checks)' })).not.toBeInTheDocument()
   })
 
   it('falls back to defaults for an unreadable remembered view', async () => {
@@ -990,4 +990,10 @@ describe('dimension matrix #2746', () => {
     localStorage.setItem('board:1:matrix-view', 'not json')
     expect(loadMatrixView(1)).toEqual(DEFAULT_MATRIX_VIEW)
   })
+})
+
+it('the matrix key, not the dense toolbar, links the dimensions help topic (#3494)', async () => {
+  renderMatrix()
+  const link = await screen.findByRole('link', { name: 'Learn more about how checks work, opens docs' })
+  expect(screen.getByTestId('matrix-key')).toContainElement(link)
 })

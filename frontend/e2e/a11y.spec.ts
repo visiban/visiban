@@ -316,7 +316,7 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
       await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
       await page.getByText(BOARD_FULL.columns[0].name).first().dblclick()
       const dialog = page.getByRole('dialog', { name: 'Column settings' })
-      for (const name of ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Stage']) {
+      for (const name of ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Sub-columns & checks']) {
         await dialog.getByRole('tab', { name }).click()
         await expect(dialog.getByRole('tabpanel', { name })).toBeVisible()
         await scan(page, 'column settings')
@@ -354,7 +354,7 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
       await page.getByRole('button', { name: `Actions for column "${BOARD_FULL.columns[0].name}"` }).click({ force: true })
       await page.getByRole('menuitem', { name: 'Column details' }).click()
       const dialog = page.getByRole('dialog', { name: 'Column details' })
-      for (const name of ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Stage']) {
+      for (const name of ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Sub-columns & checks']) {
         await dialog.getByRole('tab', { name }).click()
         await expect(dialog.getByRole('tabpanel', { name })).toBeVisible()
         await scan(page, 'column details')

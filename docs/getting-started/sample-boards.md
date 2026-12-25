@@ -16,7 +16,7 @@ In the app, open **Import** on the Dashboard and pick a board under **Start from
 | `sales_overlay.json` | Sales Overlay | Account | 42 | Enterprise overlay coverage: AD, AE, SA, overlay AE/SA pods and services lead per account. Uses every custom field type and 15 swimlane fields. One account is partly covered and one has no overlay coverage |
 | `simple_kanban.json` | Simple Kanban | Team | 113 | Story points, sprint, GitLab merge request links |
 | `sales_pipeline.json` | Sales Pipeline | Region | 114 | Deal value, forecast category, win probability, competitors |
-| `product_roadmap.json` | Product Roadmap | Product area | 119 | RICE score, target quarter, platforms, design review dimension, GitHub issue links |
+| `product_roadmap.json` | Product Roadmap | Product area | 119 | RICE score, target quarter, platforms, design review check, GitHub issue links |
 | `customer_support.json` | Customer Support | Customer account | 109 | Severity, SLA due, affected components, support plan per account |
 | `customer_success.json` | Customer Success | Segment | 129 | Health score, ARR at stake, risk driver, products adopted |
 | `project_delivery.json` | Project Delivery | Project | 119 | RAG status, percent complete, budget, sponsor per project |
@@ -130,7 +130,7 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 - **A full audit trail on every card.** Creation, assignments and reassignments, labels added and removed, priority escalations, due-date changes, renames, description edits, checklist items added, checked, unchecked, and deleted, and comments. Each entry has the user and time it happened, written in the same form the app writes it. So every label, assignee, and checked item on a card traces back to the entry that set it.
 - **Block history on Simple Kanban.** Blocked and unblocked entries in the activity trail, two cards with a closed block, and one card that is still blocked.
 - **Card relations.** *(1.3+)* Every template has one card that blocks another, both still in progress, so the card face shows an open dependency, and a pair of related cards. They travel in the JSON file's `relations` list and are restored on import.
-- **Movement history.** Cards move through the workflow, sometimes skipping a stage or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first.
+- **Movement history.** Cards move through the workflow, sometimes skipping a column or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first.
 
     The heatmap and dwell-time charts are populated as soon as you import. *(1.3+)* Each card's last move is spread across about a month, so the **Dwell time** board overlay shows cells on several of its steps (1, 3, 5 and 8 days) right after an import instead of one uniform shade. The same ages drive the staleness and aging cues, so a freshly imported sample shows a mix of fresh and stale cards.
 - **Archived cards.** Some finished cards are archived, the way a team clears its Done column.

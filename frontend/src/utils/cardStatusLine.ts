@@ -88,7 +88,7 @@ export function buildPlannedStatusLine(
       return { kind: "planned-passed", tone: "warning", text, shortText: text };
     }
     const name = card.needed_at_column_name;
-    const stage = name ? `Planned for ${name}` : "Planned for a later stage";
+    const stage = name ? `Planned for ${name}` : "Planned for a later column";
     return {
       kind: "planned", tone: "tertiary",
       text: due && showDate ? `${stage} · ${formatShortMonthDay(due)}, counts once needed` : stage,

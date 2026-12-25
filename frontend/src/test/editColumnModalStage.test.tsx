@@ -39,7 +39,7 @@ const renderModal = (over: Partial<Parameters<typeof ColumnSettingsDialog>[0]> =
 describe('ColumnSettingsDialog Stage section (#2278)', () => {
   it('never offers Save stage without loaded swimlanes and fields (B1)', () => {
     renderModal({ initialSection: 'stage' })
-    expect(screen.getByTestId('stage-settings-unavailable')).toHaveTextContent(/can't load/)
+    expect(screen.getByTestId('stage-settings-unavailable')).toHaveTextContent(/can't be edited here/)
     expect(screen.queryByRole('button', { name: 'Save stage' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('stage-settings-panel')).not.toBeInTheDocument()
   })
@@ -62,11 +62,11 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
   it('keeps Stage drafts across tab switches and counts them in the one Save (G2, #3116)', () => {
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     expect(screen.getByTestId('column-settings-status')).toHaveTextContent('2 unsaved changes')
     fireEvent.click(screen.getByRole('tab', { name: /^General/ }))
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
   })
 
@@ -77,11 +77,11 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     const onUpdated = vi.fn(); const onClose = vi.fn()
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Security' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
-    fireEvent.change(screen.getByLabelText('Track 1 name'), { target: { value: 'Tech' } })
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'Security' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add' }))
+    fireEvent.change(screen.getByLabelText('Check 1 name'), { target: { value: 'Tech' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saving…')
@@ -152,7 +152,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     const onClose = vi.fn()
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Nothing was saved. Something went wrong. Try again. Your edits are kept.'))
@@ -180,7 +180,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     })).mockResolvedValueOnce({ column: { ...column, name: 'Mine' }, remapped: [] })
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     const status = screen.getByTestId('column-settings-status')
@@ -216,7 +216,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     save.mockReset().mockResolvedValue({ column: { ...column, name: 'Mine' }, remapped: [] })
     const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
-    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     // Another admin renames the column and its first sub-column after these edits.
     const theirs = { ...column, name: 'Theirs', sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
@@ -239,7 +239,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     // Another admin removes APAC's exception: only the lanes change, the column does not.
     const cleared = [{ id: 3, name: 'APAC', not_applicable_field_ids: [] }] as unknown as Swimlane[]
     rerender(<ColumnSettingsDialog boardId={9} column={column} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={cleared} customFieldDefinitions={defs} />)
-    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Stage.')
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Sub-columns & checks.')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
     expect(save.mock.calls[0][2].base?.stage?.not_applicable).toEqual([{ swimlane_id: 3, field_id: 41 }])
@@ -269,12 +269,12 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     save.mockReset().mockRejectedValueOnce(conflict409({ stage: { tracks: { current: [], base: [41] } } }))
     renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
     await waitFor(() => expect(getStageCardCounts).toHaveBeenCalled())
-    fireEvent.change(screen.getByLabelText('Track 1 name'), { target: { value: 'Tech' } })
-    fireEvent.change(screen.getByLabelText('New track name'), { target: { value: 'Security' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add track' }))
+    fireEvent.change(screen.getByLabelText('Check 1 name'), { target: { value: 'Tech' } })
+    fireEvent.change(screen.getByLabelText('New check name'), { target: { value: 'Security' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create and add' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Save and move 1 card' }))
-    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Tracks: theirs none, yours Tech, Security.'))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Checks: theirs none, yours Tech, Security.'))
     expect(screen.getByRole('button', { name: 'Save again and move 1 card' })).toBeInTheDocument()
   })
 
@@ -282,7 +282,7 @@ describe('ColumnSettingsDialog Stage section (#2278)', () => {
     renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Ready' } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Stage: Sub-column names must be different.')
+    expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Sub-columns & checks: Sub-column names must be different.')
   })
 })
 
@@ -298,12 +298,12 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
   it('warns when the field set covers the marked lane, and not when it excludes it', () => {
     mockBoard = { columns: [column, ship], custom_field_sets: setsFor([3]) }
     const { unmount } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     expect(screen.getByTestId('stage-reapplied-requirements')).toBeInTheDocument()
     unmount()
     mockBoard = { columns: [column, ship], custom_field_sets: setsFor([4]) }
     renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
-    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove check Technical' }))
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
     mockBoard = null
   })
@@ -315,7 +315,7 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
     rerender(<ColumnSettingsDialog boardId={9} column={changed} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Triage')
     expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
-    expect(document.activeElement).not.toBe(screen.getByRole('tab', { name: /^Stage/ }))
+    expect(document.activeElement).not.toBe(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
   })
 
   it('a change to Stage elsewhere keeps a dirty Stage panel and says so (#3115)', () => {
@@ -324,7 +324,7 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
     const changed = { ...column, sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
     rerender(<ColumnSettingsDialog boardId={9} column={changed} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Stage.')
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save would replace the other change to Sub-columns & checks.')
     // An unrelated change (the name) never touches Stage.
     rerender(<ColumnSettingsDialog boardId={9} column={{ ...changed, name: 'Renamed' }} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
@@ -340,15 +340,15 @@ describe('ColumnSettingsDialog Stage section: re-applied requirements honor fiel
 
     it('"Sections" hides the panel without unmounting it, so Stage edits survive, and focus follows the swap (#3115)', () => {
       renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
-      const stageTab = screen.getByRole('tab', { name: /^Stage/ })
+      const stageTab = screen.getByRole('tab', { name: /^Sub-columns & checks/ })
       fireEvent.click(stageTab)
-      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Stage' }))
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Sub-columns & checks' }))
       fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
       fireEvent.click(screen.getByRole('button', { name: 'Sections' }))
       expect(screen.getByTestId('stage-section').closest('[hidden]')).not.toBeNull()
-      expect(document.activeElement).toBe(screen.getByRole('tab', { name: /^Stage/ }))
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
       expect(screen.getByTestId('column-settings-edited-stage')).toHaveTextContent('Edited')
-      fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+      fireEvent.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
       expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
     })
   })

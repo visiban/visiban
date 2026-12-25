@@ -71,7 +71,7 @@ describe('per-card split (#2765)', () => {
   it('says the split is unknown without a record, and gives an unnamed sub-column to no record', () => {
     const unknown = dwellEntries([gated(null, null, 6, [])], new Map())
     const { unmount } = render(<Host pick={{ kind: 'card', uid: 'c3', facts: [], dwell: unknown }} />)
-    expect(screen.getByTestId('card-split')).toHaveTextContent("Work and wait are unknown: none of this stage's time was recorded by sub-column.")
+    expect(screen.getByTestId('card-split')).toHaveTextContent("Work and wait are unknown: none of this column's time was recorded by sub-column.")
     unmount()
     const deleted = dwellEntries([gated(2, 3, 1, [['doing', false, 2, 0], ['gone', true, 3, 0]])], new Map())
     render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell: deleted }} />)

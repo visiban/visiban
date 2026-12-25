@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from '../pages/Dashboard'
+import { listMyChecks } from '../api/cards'
 import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA, type ShellNavData } from '../contexts/ShellNavContext'
 import type { Board, User } from '../types'
 
@@ -30,10 +31,11 @@ vi.mock('../api/boards', () => ({
   unstarBoard: vi.fn(),
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
-// Home's My cards section (#3138) loads on its own; an empty list keeps it out of these tests' way.
+// Home's My cards (#3138) and My checks (#3497) load on their own; empty lists keep them out of these tests' way.
 vi.mock('../api/cards', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/cards')>()),
   listMyCards: vi.fn().mockResolvedValue({ count: 0, results: [] }),
+  listMyChecks: vi.fn().mockResolvedValue({ count: 0, results: [] }),
 }))
 
 vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
@@ -102,6 +104,26 @@ describe('Home status page (#2474)', () => {
     const all = screen.getByRole('heading', { level: 2, name: 'All boards' }).closest('section')!
     expect(mine.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await within(mine).findByTestId('mycards-empty')).toBeInTheDocument()
+  })
+
+  it('shows My checks right after My cards when you own any (#3497)', async () => {
+    mockListBoards.mockResolvedValue([mk(1)])
+    vi.mocked(listMyChecks).mockResolvedValueOnce({ count: 1, results: [{
+      field: { id: 3, name: 'Security' }, value: null, next_action: '', target_date: null,
+      card: { id: 11, uid: 'c11', title: 'Ship it' }, board: { id: 1, uid: 'b1', name: 'Board 1' }, column: { id: 9, name: 'Doing' },
+    }] })
+    renderHome()
+    const checks = await screen.findByRole('region', { name: 'My checks' })
+    expect(within(checks).getByRole('link')).toHaveAttribute('href', '/boards/1?card=11')
+    expect(checks.previousElementSibling).toBe(screen.getByRole('region', { name: 'My cards' }))
+  })
+
+  it('does not load or show My checks on first run (#3497)', async () => {
+    mockListBoards.mockResolvedValue([])
+    renderHome()
+    await screen.findByRole('button', { name: /Create a board/ })
+    expect(listMyChecks).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('home-mychecks')).not.toBeInTheDocument()
   })
 
   it('opens a board from its All boards row (#2883)', async () => {
@@ -214,9 +236,9 @@ describe('Home status page (#2474)', () => {
       ])
       renderHome()
       const row = await rowOf('Overfull')
-      const line = within(row).getByText(/2 stages over WIP limit/)
+      const line = within(row).getByText(/2 columns over WIP limit/)
       expect(line).toHaveClass('text-warning-on-tint', 'font-semibold', 'sm:whitespace-nowrap')
-      expect(line).toHaveTextContent(/^, 2 stages over WIP limit$/)
+      expect(line).toHaveTextContent(/^, 2 columns over WIP limit$/)
       expect(line.querySelector('[data-status-icon="warning"]')).toHaveAttribute('aria-hidden', 'true')
       await waitFor(() => expect(row).toHaveTextContent('1 stale'))
       expect(await rowOf('Full')).not.toHaveTextContent('over WIP limit')
@@ -225,11 +247,11 @@ describe('Home status page (#2474)', () => {
     it('is red and names the hard limit when the board enforces it, on the row and the tile', async () => {
       mockListBoards.mockResolvedValue([mk(1, { name: 'Strict', enforce_wip_hard: true, stage_counts: [stage(4, 3)] })])
       renderHome({ recentBoards: [{ id: 1, name: 'Strict' }] })
-      const lines = await screen.findAllByText(/1 stage over WIP limit/)
+      const lines = await screen.findAllByText(/1 column over WIP limit/)
       expect(lines).toHaveLength(2)
       for (const line of lines) {
         expect(line).toHaveClass('text-danger-on-tint')
-        expect(line).toHaveTextContent(/^, 1 stage over WIP limit, hard limit$/)
+        expect(line).toHaveTextContent(/^, 1 column over WIP limit, hard limit$/)
       }
     })
 
@@ -239,7 +261,7 @@ describe('Home status page (#2474)', () => {
       renderHome()
       const row = await rowOf('Overfull')
       await waitFor(() => expect(row).toHaveTextContent("Stale, blocked: couldn't load"))
-      expect(row).toHaveTextContent('1 stage over WIP limit')
+      expect(row).toHaveTextContent('1 column over WIP limit')
     })
   })
 
@@ -272,8 +294,8 @@ describe('Home status page (#2474)', () => {
     const bare = rows.find((r) => r.textContent?.includes('Bare'))!
     const bar = within(staged).getByTestId('stage-bar')
     expect(bar.parentElement).toHaveClass('max-sm:hidden')
-    expect(within(bar).getByRole('img')).toHaveAccessibleName('Cards by stage: Todo 1, Shipped 1')
-    expect(within(bar).getByRole('img')).toHaveAttribute('title', 'Cards by stage: Todo 1, Shipped 1')
+    expect(within(bar).getByRole('img')).toHaveAccessibleName('Cards by column: Todo 1, Shipped 1')
+    expect(within(bar).getByRole('img')).toHaveAttribute('title', 'Cards by column: Todo 1, Shipped 1')
     expect(bar).toHaveTextContent('Todo')
     expect(bar).toHaveTextContent('Shipped')
     expect(within(bare).queryByTestId('stage-bar')).not.toBeInTheDocument()
@@ -494,7 +516,7 @@ describe('Home status page (#2474)', () => {
       renderHome({ recentBoards: [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta' }] })
       const section = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
       const [alpha, beta] = within(section).getAllByRole('listitem')
-      const bar = within(alpha).getByRole('img', { name: 'Cards by stage: Backlog 2, Doing 0, Done 6' })
+      const bar = within(alpha).getByRole('img', { name: 'Cards by column: Backlog 2, Doing 0, Done 6' })
       const segments = within(alpha).getAllByTestId('stage-bar-segment')
       expect(segments).toHaveLength(2)
       expect(segments[0]).toHaveStyle({ flexGrow: '2', backgroundColor: '#111111' })

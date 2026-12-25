@@ -221,7 +221,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal; the drop forecast marks every refusing cell from drag start (#2930). → `frontend/ui-conventions/board-grid.md`
 - **Board drag state (#2930, #2885, #2931)** — One `resetDragState()` for every drag end, one stable prop per drag cue on `SwimlaneRow`, and the z-order of separator and cell cues. → `frontend/ui-conventions/board-grid.md`
 - **Commitment point (#2931)** — A 2px `bg-primary` bar in the separator left of the commitment column, every row, never interactive. → `frontend/ui-conventions/board-grid.md`
-- **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
+- **Gated stages and tracks (#2278, #1102, #1920)** — Docs say "column with sub-columns", never "gated stage"; neither sub-columns nor checks block a move. → `frontend/ui-conventions/board-grid.md`
 - **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
 - **Add-column entry points (#3025, #3336)** — No toolbar button (overrides the canvas). Board actions, ⌘K, column menu; the dialog has Add and add another. → `frontend/ui-conventions/board-grid.md`
 
@@ -253,8 +253,8 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Card detail sheet placement (#1914)** — Card detail sheet placement rules, including peek suppression while the sheet is open. → `frontend/ui-conventions/card-detail.md`
 - **Waiting until on a block (#1842)** — `isWaiting()`. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet: Dock to edge toggle (#1915)** — A user's Dock to edge pin goes into the pure placement function and ranks below full screen. → `frontend/ui-conventions/card-detail.md`
-- **Card tab sections, section chips and Time per stage (#2905)** — About open by default, open set kept per user (#3175); headings are disclosures; chips only when content overflows; empty Connected hidden for readers; Time per stage in Progress. → `frontend/ui-conventions/card-detail.md`
-- **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
+- **Card tab sections, section chips and Time per column (#2905)** — About open by default, open set kept per user (#3175); headings are disclosures; chips only when content overflows; empty Connected hidden for readers; Time per column in Progress. → `frontend/ui-conventions/card-detail.md`
+- **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, "To finish" key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
 - **Card detail tabs and the History type filter (#967)** — Card detail tabs are Details, Comments and History; the History type filter. → `frontend/ui-conventions/card-detail.md`
 - **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — The destructive action sits far left. → `frontend/ui-conventions/card-detail.md`
 - **Card detail key-facts row and section counts (#1916)** — Header row 3 of the sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`

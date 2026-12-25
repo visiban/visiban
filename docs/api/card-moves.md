@@ -30,7 +30,7 @@ Members get `400` with `{"detail": "Request body must be a JSON object."}` for s
 | `position` | | Target position within the destination cell (0-based, default: `0`) |
 | `version` | | Optimistic concurrency token |
 
-On a gated stage, the move also accepts `gates_passed`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
+On a column with sub-columns, the move also accepts `gates_passed`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
 
 **Yes, but:**
 
@@ -379,9 +379,11 @@ Each [dimension](../features/dimension-fields.md#dimension-fields-13) on a card 
 
 Same edit rule as block: **minimum role Member**, and a member may plan only cards they created unless they have the `is_moderator` entitlement or are a board admin. It bumps `version` and broadcasts `card.updated` with the full card after the transaction commits; there is no new WebSocket event type.
 
+To list the open checks you own across boards, use [`GET /api/v1/cards/dimension-plans/mine/`](card-query.md#get-apiv1cardsdimension-plansmine) *(since 1.3)*.
+
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
 
-A full replace: an omitted key is cleared. Sending all three empty (`{}`) removes the plan.
+A full replace: an omitted key is cleared. Sending all three empty (`{}`) removes the plan. To change one part and keep the others, use [`PATCH`](#patch-apiv1boardsboard_idcardsiddimension-plansfield_id).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -400,3 +402,16 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 | `400` | `owner_id` is not an assignable member; `next_action` over 200 characters or containing a NUL character; `target_date` is not a date |
 | `403` | Viewer or collaborator, or a member planning another user's card |
 | `404` | The card is not on this board or is archived, or `field_id` is not a dimension field on this board. A plan hidden because `is_dimension` was turned off cannot be read or changed until it is on again |
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
+
+*Added in 1.3* (#3479). Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
+
+- **Clearing a part:** send `null` for `owner_id` or `target_date`, and `""` for `next_action` (`null` there is a `400`). A plan left with all three empty is removed.
+- **Changing nothing:** a body that names one or two parts and repeats their stored values, or names none, answers `200` and leaves `version` alone.
+- **Overlapping requests:** the kept parts are read under the card's lock, so two requests that change different parts both take effect in either order.
+- **A kept owner is not checked again:** a stored owner who can no longer be assigned does not block a change to the other parts. Sending that `owner_id` is still a `400`.
+
+```json
+{ "target_date": "2026-12-10" }
+```

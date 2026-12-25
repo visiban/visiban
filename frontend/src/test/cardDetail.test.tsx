@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
 import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
+import { pickOption } from './pickOption'
 import type { Card, BoardFull, Label, User } from '../types'
 
 vi.mock('../api/cards', () => ({
@@ -173,7 +174,6 @@ async function removeAndCommit(title: string) {
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { announced } from './confirmAnnouncer'
-import { pickOption } from './pickOption'
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
 
@@ -5203,7 +5203,7 @@ describe('CardDetail — custom field and weight saves follow the live card (#18
     await user.click(screen.getByRole('menuitem', { name: 'Green' }))
     await waitFor(() => expect(mockUpdateCard).toHaveBeenCalled())
     const sent = (mockUpdateCard.mock.calls.at(-1)![2] as { custom_field_values: { field_definition: number; value: string }[] }).custom_field_values
-    // Only the edited field: the server leaves the others alone, so theirs cannot be written back (#3478).
+    // Only the edited field: the server leaves the others alone, so theirs cannot be written back (#3478, #3491).
     expect(sent).toEqual([{ field_definition: 500, value: 'Green' }])
   })
 
@@ -5393,11 +5393,11 @@ describe('CardDetail track hint (#2542)', () => {
     render(<CardDetail {...defaultProps()} board={withTracks(tracks)} />)
     await userEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))
     const hint = screen.getByTestId('card-track-hint')
-    expect(hint).toHaveTextContent('Tracks show as chips on the card.')
+    expect(hint).toHaveTextContent(`The "To finish" items for ${withTracks(tracks).columns[0].name} also show as chips on the card.`)
     // #2592: the one focusable thing in the line is the help link to where tracks are set.
     const focusable = hint.querySelectorAll('a, button, input, select, textarea, [tabindex]')
     expect(focusable).toHaveLength(1)
-    expect(screen.getByRole('link', { name: /Where tracks are set about where a track is set, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-track'))
+    expect(screen.getByRole('link', { name: /About checks about checks, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/concepts/#concept-check'))
   })
 
   it('puts one help link beside the Checklist toggle, outside it, and a Which tool? link in the hint (#2592, #3305)', async () => {
@@ -5407,7 +5407,7 @@ describe('CardDetail track hint (#2542)', () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards/#checklist'))
     expect(screen.getByRole('button', { name: /^Checklist/ })).not.toContainElement(link)
     // #3305 dropped the empty line; the Which tool? link moved to the hint under the add box.
-    const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a track and a child card, opens docs/ })
+    const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a check and a child card, opens docs/ })
     expect(which).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool'))
   })
 
@@ -6214,6 +6214,28 @@ describe('CardDetail Next action rule text (#3287)', () => {
   })
 })
 
+describe('CardDetail — a value picked in the To finish section (#3491)', () => {
+  it('sends that one check, not the other filled fields', async () => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) =>
+      Promise.resolve({ ...makeCard(), ...patch, version: 9 }))
+    const defs = [
+      { id: 1, uid: 'cfduid000001', name: 'Legal review', field_type: 'dropdown', choices: ['Pending', 'Approved'], position: 1, is_dimension: true, show_on_card: false, choice_resolutions: {} },
+      { id: 2, uid: 'cfduid000002', name: 'Region', field_type: 'dropdown', choices: ['East', 'West'], position: 2, is_dimension: false, show_on_card: false },
+    ]
+    const props = {
+      ...defaultProps(),
+      board: makeBoard({ custom_field_definitions: defs } as unknown as Partial<BoardFull>),
+      card: makeCard({ custom_field_values: [{ field_definition: 1, value: 'Pending' }, { field_definition: 2, value: 'East' }] }),
+    }
+    render(<CardDetail {...props} />)
+    pickOption(within(screen.getByTestId('card-dimensions')).getByRole('combobox', { name: 'Pending, Value of Legal review' }), 'Approved')
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(1))
+    // The whole patch: the filled "Region" value is left to the server, so a teammate's edit to it survives.
+    expect(mockUpdateCard.mock.calls[0][2]).toEqual({ custom_field_values: [{ field_definition: 1, value: 'Approved' }] })
+  })
+})
+
 describe('CardDetail Dimensions block on a board with no dimension field (#3223, #3286)', () => {
   const noDims = () => makeBoard({ card_sections: undefined, custom_field_definitions: [] } as unknown as Partial<BoardFull>)
   const withDim = () => makeBoard({ card_sections: undefined, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] } as unknown as Partial<BoardFull>)
@@ -6223,7 +6245,7 @@ describe('CardDetail Dimensions block on a board with no dimension field (#3223,
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(screen.queryByText('No dimensions on this board')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Dimensions' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'To finish' })).toBeNull()
   })
 
   it('still shows the section once the board has a dimension field', async () => {
@@ -6231,6 +6253,7 @@ describe('CardDetail Dimensions block on a board with no dimension field (#3223,
     await waitForSheetLoaded()
     expect(screen.queryByTestId('card-dimensions-empty')).toBeNull()
     expect(await screen.findByText('Review')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'To finish' })).toBeInTheDocument()
   })
 
   it('stays hidden when the board turned the Dimensions section off', async () => {

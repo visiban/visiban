@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { newColumnPositionText } from '../utils/newColumnPosition'
+import { newColumnPositionText, newSwimlanePositionText } from '../utils/newColumnPosition'
 import type { Column } from '../types'
 
 // #3477 — the Add Column dialog's "where will it go" line.
@@ -29,5 +29,15 @@ describe('newColumnPositionText', () => {
   it('says nothing on a board with no columns', () => {
     expect(newColumnPositionText([], null)).toBeNull()
     expect(newColumnPositionText([], 0)).toBeNull()
+  })
+})
+
+describe('newSwimlanePositionText (#3481)', () => {
+  it('words lanes the same way', () => {
+    const lanes = [{ name: 'Acme' }, { name: 'Globex' }]
+    expect(newSwimlanePositionText(lanes, null)).toBe('Goes at the end, after “Globex”.')
+    expect(newSwimlanePositionText(lanes, 0)).toBe('Goes at the start, before “Acme”.')
+    expect(newSwimlanePositionText(lanes, 1)).toBe('Goes between “Acme” and “Globex”.')
+    expect(newSwimlanePositionText([], 0)).toBeNull()
   })
 })

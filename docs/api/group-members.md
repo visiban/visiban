@@ -82,7 +82,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 
 Changing a member's role away from `admin` revokes their unused [invite links](group-invites.md#invite-links) in this group and its subgroups that they can no longer administer (for example through another admin membership on an ancestor). Each revoked link emits `invite_link.revoked` on its group's channel, and frees its slot under the 5-active-link cap.
 
-*(1.2+)* It also turns off the public [board share links](boards.md#board-sharing) the member enabled on boards where they are no longer a board admin by another route. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event.
+*(1.2+)* It also turns off the public [board share links](boards.md#board-sharing) the member enabled on boards where they are no longer a board admin by another route. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event.
 
 > **Added in 1.2**
 
@@ -115,7 +115,7 @@ Remove a member. Requires group admin, and cannot remove a site admin who is a m
 **Side effects:**
 
 - *(1.2+)* The removed member's unused invite links in this group and its subgroups that they can no longer administer are revoked, with an `invite_link.revoked` event per link.
-- *(1.2+)* Removing an admin membership also turns off the public [board share links](boards.md#board-sharing) the member enabled on boards where they are no longer a board admin by another route, with a `board.updated` event per board and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event per board.
+- *(1.2+)* Removing an admin membership also turns off the public [board share links](boards.md#board-sharing) the member enabled on boards where they are no longer a board admin by another route, with a `board.updated` event per board and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event per board.
 
 *(1.2+)* Deleting a user account removes all of that user's group memberships, so the Django admin's user delete applies the same minimum: it refuses to delete the last active admin of a group, or, in a bulk delete, every active admin of one. See [Django admin](../administration/django-admin.md).
 

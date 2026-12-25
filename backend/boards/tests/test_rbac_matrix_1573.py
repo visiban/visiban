@@ -95,6 +95,7 @@ _EXTRA_AUDITED = (
 BODIES = {
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/needed/"): {"needed_at_column": None},
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): {"next_action": "ship it"},
+    ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): {"next_action": "ship it"},
 }
 
 _CARD = "/api/v1/boards/{board_pk}/cards/{id}/"
@@ -149,6 +150,7 @@ EXPECTED = {
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/block/category/"): "mutate",
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/block/until/"): "mutate",
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): "mutate",
+    ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/checklist/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/checklist/reorder/"): "annotate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/checklist/{item_pk}/"): "annotate",

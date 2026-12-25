@@ -676,11 +676,11 @@ export default function PhoneBoard({
           <button
             type="button"
             data-testid="phone-column-stage-settings"
-            aria-label={`Stage settings for ${column.name}`}
+            aria-label={`Sub-columns and checks for ${column.name}`}
             onClick={() => setEditTab("stage")}
             className={ACTION_BTN}
           >
-            Stage settings
+            Sub-columns and checks
           </button>
           {canReorderColumns && (
             <>

@@ -528,7 +528,7 @@ export default function FilterPanel({
   }
   if (hasTracks) {
     const picked = filters.trackStates ?? [];
-    rows.push({ id: "trackState", label: "Track state", value: picked.length ? TRACK_STATE_OPTIONS.filter((o) => picked.includes(o.value)).map((o) => o.label).join(", ") : null });
+    rows.push({ id: "trackState", label: "Column checks", value: picked.length ? TRACK_STATE_OPTIONS.filter((o) => picked.includes(o.value)).map((o) => o.label).join(", ") : null });
   }
   // #2336 — the same gate as the filter bar's Lanes trigger.
   if (laneFilterAvailable(laneFields.filter((f) => !isLaneBuiltinField(f.id)).length, board.swimlanes.length, filters.laneFilter)) {

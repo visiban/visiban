@@ -18,10 +18,12 @@ guard's input is missing must deny, not wave through.
 from django.test import TestCase
 from django.urls import get_resolver
 from rest_framework import status
+from rest_framework.authtoken.models import Token
 from rest_framework.permissions import BasePermission
 from rest_framework.test import APIClient, APIRequestFactory, APITestCase
 from rest_framework.views import APIView
 
+from accounts import credentials
 from accounts.authentication import (
     ADMIN_API_PREFIX,
     LEGACY_SCOPE_LABEL,
@@ -717,10 +719,10 @@ class TokenCreateApiScopeTests(APITestCase):
 
     def test_create_accepts_an_explicit_scope_list(self):
         r = self.client.post(
-            self.url, {"name": "agent", "scopes": [SCOPE_MCP_READ]}, format="json"
+            self.url, {"name": "agent", "scopes": [SCOPE_READ]}, format="json"
         )
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(r.json()["scopes"], [SCOPE_MCP_READ])
+        self.assertEqual(r.json()["scopes"], [SCOPE_READ])
 
     def test_create_rejects_an_unknown_scope(self):
         r = self.client.post(
@@ -763,6 +765,73 @@ class TokenCreateApiScopeTests(APITestCase):
         """Audit metadata, not client-facing state."""
         PersonalAccessToken.generate(self.user, "a", scopes=[SCOPE_READ])
         self.assertNotIn("last_used_scope", self.client.get(self.url).json()[0])
+
+
+class McpScopeNeedsSessionTests(APITestCase):
+    """An ``mcp:*`` scope is granted from an interactive session only (#3349)."""
+
+    MCP_REQUESTS = (
+        [SCOPE_MCP_READ],
+        [SCOPE_MCP_WRITE],
+        [SCOPE_READ, SCOPE_WRITE, SCOPE_MCP_READ, SCOPE_MCP_WRITE],
+    )
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = make_user()
+        self.url = "/api/v1/auth/tokens/"
+
+    def _create(self, scopes=None, **headers):
+        body = {"name": "new"} if scopes is None else {"name": "new", "scopes": scopes}
+        return self.client.post(self.url, body, format="json", **headers)
+
+    def _assert_refused(self, **headers):
+        for scopes in self.MCP_REQUESTS:
+            with self.subTest(scopes=scopes):
+                r = self._create(scopes, **headers)
+                self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertEqual(
+                    r.json()["detail"], credentials.MCP_SCOPE_SESSION_REQUIRED_MESSAGE
+                )
+        self.assertFalse(self.user.personal_access_tokens.filter(name="new").exists())
+
+    def test_signed_in_session_may_grant_mcp_scopes(self):
+        self.client.force_login(self.user)
+        for scopes in self.MCP_REQUESTS:
+            with self.subTest(scopes=scopes):
+                r = self._create(scopes)
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+                self.assertEqual(r.json()["scopes"], scopes)
+
+    def test_legacy_token_is_refused(self):
+        _, raw = PersonalAccessToken.generate(self.user, "legacy")
+        self._assert_refused(**auth(raw))
+
+    def test_login_token_is_refused(self):
+        self._assert_refused(**auth(Token.objects.create(user=self.user).key))
+
+    def test_request_without_a_known_authenticator_is_refused(self):
+        """Absent input (#1075): no session behind the request means no grant."""
+        self.client.force_authenticate(self.user)
+        self._assert_refused()
+
+    def test_token_header_decides_even_with_a_session_cookie(self):
+        self.client.force_login(self.user)
+        _, raw = PersonalAccessToken.generate(self.user, "legacy")
+        self._assert_refused(**auth(raw))
+
+    def test_other_scopes_are_unchanged_for_tokens(self):
+        _, legacy = PersonalAccessToken.generate(self.user, "legacy")
+        for raw in (legacy, Token.objects.create(user=self.user).key):
+            for scopes, stored in (
+                (None, PAT_DEFAULT_SCOPES),
+                ([SCOPE_READ], [SCOPE_READ]),
+                ([SCOPE_ADMIN], [SCOPE_ADMIN]),
+            ):
+                with self.subTest(scopes=scopes):
+                    r = self._create(scopes, **auth(raw))
+                    self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+                    self.assertEqual(r.json()["scopes"], stored)
 
 
 class ScopeAuditTrailTests(APITestCase):
@@ -899,10 +968,28 @@ class WSTicketScopeTests(APITestCase):
         _, raw = PersonalAccessToken.generate(self.user, "agent", scopes=scopes)
         return raw
 
-    def test_write_scope_can_mint_a_ticket(self):
-        r = self.client.post("/api/v1/auth/ws-ticket/", **auth(self._token([SCOPE_WRITE])))
+    def test_read_and_write_scopes_can_mint_a_ticket(self):
+        token = self._token([SCOPE_READ, SCOPE_WRITE])
+        r = self.client.post("/api/v1/auth/ws-ticket/", **auth(token))
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
         self.assertIn("ticket", r.data)
+
+    def test_token_without_read_cannot_mint_a_ticket(self):
+        """A ticket opens an event stream, so it needs ``read`` as well (#3348)."""
+        for scopes in (
+            [SCOPE_WRITE],
+            [SCOPE_WRITE, SCOPE_ADMIN],
+            [SCOPE_WRITE, SCOPE_MCP_READ, SCOPE_MCP_WRITE],
+        ):
+            with self.subTest(scopes=scopes):
+                r = self.client.post("/api/v1/auth/ws-ticket/", **auth(self._token(scopes)))
+                self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertNotIn("ticket", r.data)
+
+    def test_login_token_can_mint_a_ticket(self):
+        key = Token.objects.create(user=self.user).key
+        r = self.client.post("/api/v1/auth/ws-ticket/", **auth(key))
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
 
     def test_read_only_token_cannot_mint_a_ticket(self):
         """Minting is a POST, so the path/method baseline requires `write`.

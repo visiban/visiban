@@ -72,7 +72,7 @@ export const CONFIGURATION_FIELD_LABEL: Record<string, string> = {
   policy: "Guidance or definition of done",
   sub_columns: "Sub-columns",
   last_sub_column_is_work: "Time in the last sub-column",
-  tracks: "Tracks",
+  tracks: "Checks",
   not_applicable: "Lane exceptions",
 };
 

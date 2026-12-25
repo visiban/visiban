@@ -6,7 +6,7 @@
 
 Each term the app uses for organizing work has one plain definition here, with what it belongs to, where to find it, and a link to its full section. The app links to these definitions, so a term in a tooltip or a settings panel lands on the entry below.
 
-**Why it matters:** several terms sound alike. A checklist item and a child card both break a card down, and a sub-column and a track both sit inside a column, but each does a different job. To choose between them, see [Breaking work down: which tool?](breaking-work-down.md).
+**Why it matters:** several terms sound alike. A checklist item and a child card both break a card down, and a sub-column and a check can both sit inside a column, but each does a different job. To choose between them, see [Breaking work down: which tool?](breaking-work-down.md).
 
 **How it works:** every entry has the same four lines: what it is, what it belongs to, where to find it, and the section that explains it in full. The anchor of each entry is stable: a heading elsewhere can be renamed without breaking a link to the entry here (see [Anchors](#concept-anchors)).
 
@@ -20,8 +20,10 @@ Each term the app uses for organizing work has one plain definition here, with w
 |---|---|
 | The basics | [board](#concept-board), [card](#concept-card), [swimlane](#concept-swimlane), [movement](#concept-movement), [group](#concept-group), [role](#concept-role) |
 | A card | [checklist item](#concept-checklist-item), [child card](#concept-child-card), [planned child](#concept-planned-child) |
-| A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [track](#concept-track), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
-| A board | [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
+| A board (holding cards) | [child board](#concept-child-board) |
+| A board (a way to look at it) | [Matrix](#concept-matrix) |
+| A column | [stage](#concept-stage), [sub-columns & checks settings](#concept-stage-settings), [sub-column](#concept-sub-column), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
+| A board | [check](#concept-check), [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
 | A board or group | [health status](#concept-health-status) |
 
 ## The basics
@@ -92,41 +94,47 @@ A **role** says what a person can do on a board or group: Admin, Member, Collabo
 
 <a id="concept-stage"></a>
 
-A **stage** is a column. A stage split into sub-columns is a **gated stage**.
+A **stage** is a column: older pages and the API use the word. One split into sub-columns is a **column with sub-columns**.
 
 - **Belongs to:** the board.
 - **Where do I find it?** The board grid. The column's header menu opens its settings.
 - **Full section:** [Lay out the board: Columns](board.md#columns).
 
-### Stage settings
+### Sub-columns & checks settings
 
-<a id="concept-stage-settings"></a>
+<a id="concept-stage-settings"></a><a id="stage-settings"></a>
 
-**Stage settings** is the tab where a board admin sets up a column's sub-columns, tracks and swimlane exceptions, for every card in that column.
+**Sub-columns & checks** is the section of Column settings where a board admin sets up a column's sub-columns, checks and swimlane exceptions, for every card in that column.
 
 - **Belongs to:** the column.
-- **Where do I find it?** The column's **⋮** menu, then **Column settings…**, then **Stage**. On a phone, **Column actions**, then **Stage settings**.
-- **Full section:** [Sub-columns and tracks](sub-columns.md#stage-settings).
+- **Where do I find it?** The column's **⋮** menu, then **Column settings…**, then **Sub-columns & checks**. On a phone, **Column actions**, then **Sub-columns and checks**.
+- **Full section:** [Sub-columns & checks settings](sub-columns.md#stage-settings).
 
 ### Sub-column
 
 <a id="concept-sub-column"></a>
 
-A **sub-column** is one ordered step inside a stage. Every card in the stage passes through the steps from left to right. A stage has no sub-columns or 2 to 4 of them.
+A **sub-column** is one ordered step inside a column. The steps run from left to right; leaving early warns but does not block. A column has no sub-columns or 2 to 4 of them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Stage**, then **Sub-columns, in order**.
-- **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
+- **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Sub-columns & checks**, then **Sub-columns, in order**.
+- **Full section:** [Sub-columns and checks](sub-columns.md#sub-columns-and-tracks).
 
-### Track
+### Check
 
-<a id="concept-track"></a>
+<a id="concept-check"></a><a id="concept-track"></a><a id="concept-dimension"></a>
 
-A **track** is a check every card in a stage needs, which can be finished in any order. Each card shows a chip per track: done, open or not applicable. A track is a dropdown field, and its value is set in the card's **Custom fields**.
+A **check** is something every card needs settled, such as a security review or a legal sign-off. On each card it is **open**, **done** or **not applicable**, and it can have an owner, a next action and a target date. A check with no value yet reads **Not set** and counts as open. For one card's to-dos, use its [checklist](#concept-checklist-item).
 
-- **Belongs to:** the column (its value belongs to each card).
-- **Where do I find it?** The chips on the card. To add one, **Column settings… › Stage**, then **Tracks, any order**, then **Add track**.
-- **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) and [Dimension fields](dimension-fields.md#dimension-fields-13).
+The same check shows in two ways. On a card, it is under **To finish** in the card's details, and it is a chip on the card face if a board admin pins it. A board admin can also show a check in a column: every card in that column then has its chip, pinned or not, until the card leaves.
+
+- **Belongs to:** the board. Its value, owner, next action and target date belong to each card.
+- **Where do I find it?** The chips on the card, and **To finish** in the card's details. If you can edit the card, select the chip to change its value.
+    - To show one in a column, or create one there: **Column settings… › Sub-columns & checks**, then **Checks, any order**.
+    - To edit its values: **Board settings → Card fields**.
+- **Full section:** [Dimension fields](dimension-fields.md#dimension-fields-13) and [Checks in a column](sub-columns.md#sub-columns-and-tracks).
+
+**In the API** the older names stay, so existing integrations keep working: a check is a custom field with `is_dimension: true`, the checks shown in a column are its `tracks`, and done is `satisfied`.
 
 ### Entry criteria
 
@@ -144,7 +152,7 @@ Entry criteria are advisory text. A rule the server enforces on a move, such as 
 
 <a id="concept-entry-requirements"></a>
 
-**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria.
+**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a check done, or a whole field set complete. They are the enforceable form of entry criteria.
 
 Each column chooses a mode:
 
@@ -204,14 +212,24 @@ A **child card** is a card on another board that carries a piece of a parent car
 - **Where do I find it?** The card's **Children** tab, with **Add child**. A board admin turns the feature on in **Board settings → Rules & limits → Child cards** with **Cards on this board can have children**.
 - **Full section:** [Child cards setting](child-cards.md#child-cards).
 
+### Child board
+
+<a id="concept-child-board"></a>
+
+A **child board** is whichever board a child card lives on. It is not a special kind of board: it has its own columns and its own cards, and some of those cards belong to cards on another board.
+
+- **Belongs to:** nothing: it is a board like any other. A parent board can say **Where new child cards go**.
+- **Where do I find it?** Open a parent card's **Children** tab; it names the board each child is on.
+- **Full section:** [Child cards setting](child-cards.md#child-cards).
+
 ### Planned child
 
 <a id="concept-planned-child"></a>
 
-A **planned child** is a child card for work the parent will need at a later stage. It waits in the child board's first column and its due date does not count until the parent reaches the stage it is **Needed** at (or someone pulls it out of To do).
+A **planned child** is a child card for work the parent will need once it reaches a later column. It waits in the child's board's first column and its due date does not count until the parent reaches the column it is **Needed** at (or someone pulls it out of To do).
 
 - **Belongs to:** the parent card.
-- **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later stage".
+- **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later column".
 - **Full section:** [Planned children](planned-children.md#planned-child).
 
 ## Fields
@@ -220,11 +238,21 @@ A **planned child** is a child card for work the parent will need at a later sta
 
 <a id="concept-custom-field"></a>
 
-A **custom field** is a named, typed value that a board admin adds to every card (a **card field**) or every swimlane (a **swimlane field**), such as a budget, a region or a sprint. A track is a custom field with extra rules.
+A **custom field** is a named, typed value that a board admin adds to every card (a **card field**) or every swimlane (a **swimlane field**), such as a budget, a region or a sprint. A [check](#concept-check) is a custom field with extra rules.
 
 - **Belongs to:** the board.
 - **Where do I find it?** **Board settings → Card fields** or **Swimlane fields**. Values show on the card, in its **Custom fields** section, or on the lane band.
 - **Full section:** [Custom Fields](custom-fields.md#custom-fields).
+
+### Matrix
+
+<a id="concept-matrix"></a>
+
+The **Matrix** is a read-only view of the board with one row per card and one column per check.
+
+- **Belongs to:** the board; it appears once the board has a check.
+- **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd> to cycle Cards, Children and Matrix (not on phones).
+- **Full section:** [Matrix view](dimension-matrix.md#dimension-matrix).
 
 ### Field set
 
@@ -280,9 +308,9 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Group | `concepts.md#concept-group` | `groups.md` |
 | Role | `concepts.md#concept-role` | `rbac/roles.md#the-four-board-roles` |
 | Stage | `concepts.md#concept-stage` | `board.md#board-columns` |
-| Stage settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
+| Sub-columns & checks settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
 | Sub-column | `concepts.md#concept-sub-column` | `sub-columns.md#sub-columns-and-tracks` |
-| Track | `concepts.md#concept-track` | `sub-columns.md#sub-columns-and-tracks` |
+| Check | `concepts.md#concept-check` | `dimension-fields.md#dimension-fields-13` |
 | Entry criteria | `concepts.md#concept-entry-criteria` | `column-policies.md#column-policies` |
 | Entry requirements | `concepts.md#concept-entry-requirements` | `entry-requirements.md#entry-requirements` |
 | Column policy | `concepts.md#concept-column-policy` | `column-policies.md#column-policies` |
@@ -290,6 +318,8 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Checklist item | `concepts.md#concept-checklist-item` | `cards.md#checklist` |
 | Child card | `concepts.md#concept-child-card` | `child-cards.md#child-cards` |
 | Planned child | `concepts.md#concept-planned-child` | `child-cards.md#planned-child` |
+| Child board | `concepts.md#concept-child-board` | `child-cards.md#child-cards` |
+| Matrix | `concepts.md#concept-matrix` | `dimension-matrix.md#dimension-matrix` |
 | Custom field | `concepts.md#concept-custom-field` | `custom-fields.md#custom-fields` |
 | Field set | `concepts.md#concept-field-set` | `swimlane-fields.md#field-sets` |
 | Band, Details and Hidden | `concepts.md#concept-field-visibility` | `swimlane-fields.md#field-visibility` |

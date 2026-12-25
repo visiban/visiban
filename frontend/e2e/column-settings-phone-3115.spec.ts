@@ -9,7 +9,7 @@ import { BOARD_FULL, COLUMN_TODO } from './fixtures/board'
 
 const POLICY = { v: 1, entry: ['Has an owner'], done: ['Reviewed'], mode: 'advisory' }
 const BOARD = { ...BOARD_FULL, columns: BOARD_FULL.columns.map((c) => (c.id === COLUMN_TODO.id ? { ...c, policy: POLICY, wip_limit: 4 } : c)) } as unknown as typeof BOARD_FULL
-const SECTIONS = ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Stage']
+const SECTIONS = ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Sub-columns & checks']
 
 // The same WCAG tags a11y.spec.ts scans with, limited to the sheet. The entrance fade is waited out first, since
 // axe would otherwise measure contrast on half-opaque text.

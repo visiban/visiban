@@ -85,7 +85,7 @@ describe('column header', () => {
   })
 })
 
-describe('the choice in the Stage section', () => {
+describe('the choice in the Sub-columns & checks section', () => {
   const renderPanel = (over: Partial<Parameters<typeof StageSettingsPanel>[0]> = {}) => {
     const onLastIsWorkChange = vi.fn()
     render(<StageSettingsPanel boardId={9} column={makeColumn()} swimlanes={[]} definitions={[]} onDraftChange={vi.fn()} onLastIsWorkChange={onLastIsWorkChange} {...over} />)
@@ -135,7 +135,7 @@ describe('Column settings saves it as a column field', () => {
   const open = (over: Partial<React.ComponentProps<typeof ColumnSettingsDialog>> = {}) => render(
     <ColumnSettingsDialog boardId={9} column={makeColumn()} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={[]} customFieldDefinitions={[]} initialSection="stage" {...over} />,
   )
-  const railStage = () => screen.getByRole('tab', { name: /^Stage/ })
+  const railStage = () => screen.getByRole('tab', { name: /^Sub-columns & checks/ })
 
   it('sends only the column field and its base, never the stage', async () => {
     save.mockResolvedValue({ column: makeColumn({ last_sub_column_is_work: true }), remapped: [] })
@@ -152,7 +152,7 @@ describe('Column settings saves it as a column field', () => {
     expect(railStage()).not.toHaveTextContent('Edited')
   })
 
-  it('a 409 names both values and marks Stage not saved', async () => {
+  it('a 409 names both values and marks its section not saved', async () => {
     save.mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: {
       code: 'configuration_conflict', detail: 'x', conflicts: { column: { last_sub_column_is_work: { current: true } } },
     } } }))

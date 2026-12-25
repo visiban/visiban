@@ -1,10 +1,14 @@
-# Gated stages and force overrides
+# Sub-columns and force overrides
 
-Configure column stages and gates, record gate passes on a move, and understand forced limit overrides.
+<a id="gated-stages-and-force-overrides"></a>
 
-**Why it matters:** gates and limits are the board's rules, and each override of a limit is recorded.
+Configure sub-columns and tracks, record sub-column passes (`gates_passed`) on a move, and understand forced limit overrides.
 
-## Gated stages and gate transitions (1.3, #1102)
+**Why it matters:** sub-column progress is recorded but never refuses a move. Limits can, and each override of a limit is recorded.
+
+## Sub-columns and gate transitions (1.3, #1102)
+
+<a id="gated-stages-and-gate-transitions-13-1102"></a>
 
 **Stability:** new in 1.3. The fields below are additive; the `stage` action is a first-release surface and may gain optional keys in a minor release, but no existing key will change meaning.
 
@@ -34,14 +38,14 @@ A non-integer omits `max_gates_passed`. Every gate change bumps the card's `vers
 | `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid` | | Snapshots; readable after the column or sub-column is deleted |
 | `card_uid`, `card_title`, `reason`, `actor`, `created_at`, `imported_from_username` | | |
 
-On an in-stage move the body has no `movement` key. Leaving a stage with gates open is allowed (phase 1 warns and records only).
+On a move within one column the body has no `movement` key. Leaving a column with gates open is allowed (phase 1 warns and records only).
 
 ### New read fields
 
 - Card: `gates_passed` (integer, read-only).
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
-- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
+- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column has no sub-columns). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
 - Movement (#2655): `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/configuration/`
@@ -76,7 +80,7 @@ On an in-stage move the body has no `movement` key. Leaving a stage with gates o
 
 Response `200`: `{"column": <Column>, "remapped": [{"id", "gates_passed", "version", "archived", "moved"}]}`, as on the stage PUT.
 
-Errors (`400`) are keyed by section, every message a list: `{"column": {"name": ["This field may not be blank."]}, "stage": {"sub_columns": ["A stage has no sub-columns or at least two."]}}`.
+Errors (`400`) are keyed by section, every message a list: `{"column": {"name": ["This field may not be blank."]}, "stage": {"sub_columns": ["A column has no sub-columns or at least two."]}}`.
 
 - The sections are `column`, `stage`, `tracks_fields` and `base`; an unknown top-level key is reported under its own name.
 - Column field errors, `sub_columns` errors and undeclared `ref`s are reported together.
@@ -106,8 +110,8 @@ Board admins only (`403` for members, `404` for callers without board access). S
     - A card that is only re-indexed, because a sub-column was inserted or removed ahead of the one it is in, keeps its sub-column, passes no gate and writes no history; it still appears in `remapped` with its new `gates_passed` and bumped `version`.
 - `tracks`: ordered ids of the board's dimension fields. Removing a track keeps the field and every card's value.
     - *(since 1.3)* If no other stage tracks the field, its swimlane not-applicable exceptions are deleted (each affected lane emits `swimlane.updated`), so a `satisfied` entry requirement on the field then applies to those lanes again. Re-adding the track does not restore them.
-    - *(since 1.3)* A stage save, a column delete, and a dimension switch-off on the same field are serialized, so two concurrent removals of a field's last two tracks both clear its exceptions, and a save that adds a track after a concurrent switch-off returns `400` ("Each track must be a dimension field on this board.").
-    - *(since 1.3)* While the board's `dimensions` [card section](boards.md#card-sections-since-13) is off, a track the stage does not already have returns `400` `{"tracks": ["Dimensions is off on this board, so a stage can't track a dimension. Turn Dimensions on in Board settings, Cards first."]}` and nothing is saved; the tracks it already has can still be reordered or removed.
+    - *(since 1.3)* A stage save, a column delete, and a dimension switch-off on the same field are serialized, so two concurrent removals of a field's last two tracks both clear its exceptions, and a save that adds a track after a concurrent switch-off returns `400` ("Each entry must be a check on this board.").
+    - *(since 1.3)* While the board's `dimensions` [card section](boards.md#card-sections-since-13) is off, a track the stage does not already have returns `400` `{"tracks": ["Checks is off on this board, so a column can't show one. Turn Checks on in Board settings, Cards first."]}` and nothing is saved; the tracks it already has can still be reordered or removed.
     - A save that sends `tracks` takes the board row lock first, so it and a concurrent Dimensions switch-off cannot both succeed.
 - `not_applicable`: replaces the lane exceptions for this stage's tracks.
 
@@ -124,7 +128,7 @@ Archived cards in the column are remapped too, since they keep `gates_passed`. T
 
 ### `GET /api/v1/boards/{board_id}/columns/{column_id}/stage-card-counts/`
 
-Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3 (#2368). The Stage settings panel reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
+Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3 (#2368). Column settings reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
 
 ```json
 {"sub_columns": [{"id": 12, "cards": 3, "archived_cards": 1}, {"id": 13, "cards": 0, "archived_cards": 0}]}

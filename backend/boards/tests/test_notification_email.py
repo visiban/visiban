@@ -302,6 +302,14 @@ class EmailDeliveryPerEventTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("is due soon", mail.outbox[0].subject)
 
+    def test_card_moved_with_no_column_name_says_a_new_column(self):
+        self.card.assignee = self.target
+        self.card.save(update_fields=["assignee"])
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            CardMovement.objects.create(card=self.card, moved_by=self.actor)
+        self.assertIn("to a new column", mail.outbox[0].subject)
+
     def test_card_moved_context_carries_the_columns(self):
         """A delivery backend cannot get from/to out of the Notification row."""
         seen = {}

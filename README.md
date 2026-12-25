@@ -57,7 +57,7 @@ Want a populated board to explore? Import any file from [`backend/boards/sample_
 
 ## What makes Visiban different
 
-Most Kanban tools give you a single pipeline. Visiban gives you a **grid** — columns on the x-axis (stages), swimlane rows on the y-axis (customers, accounts or projects). You can see every customer, account, or project and its current stage in one view, without clicking into anything.
+Most Kanban tools give you a single pipeline. Visiban gives you a **grid** — columns on the x-axis (the steps of your process), swimlane rows on the y-axis (customers, accounts or projects). You can see every customer, account, or project and its current column in one view, without clicking into anything.
 
 Every time a card moves to a different column or swimlane, Visiban writes a **movement record**: who moved it, when, and from where. No plugins, no manual logging. The card's **Comments and history** tab shows the comment thread and, under it, the full timeline of moves and field edits. The board's **Full history** (in the Activity drawer) lets you search and filter movements across all cards at once.
 
@@ -71,7 +71,7 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 |---|---|
 | **Swimlane board** | Grid of columns × swimlane rows. Collapse, resize, and reorder with drag-and-drop. [→ Board guide](https://docs.visiban.com/features/board/) |
 | **Movement audit trail** | Every card move is timestamped and attributed. View per-card history or search the board's Full history. [→ Card history](https://docs.visiban.com/features/card-history/) |
-| **Analytics** | Cycle time, throughput, cumulative flow and WIP age charts *(new in 1.3)*, dwell-time heatmap per stage, stalled-card detection, 7/30-day throughput velocity, CSV export. [→ Analytics](https://docs.visiban.com/features/analytics/) |
+| **Analytics** | Cycle time, throughput, cumulative flow and WIP age charts *(new in 1.3)*, dwell-time heatmap per column, stalled-card detection, 7/30-day throughput velocity, CSV export. [→ Analytics](https://docs.visiban.com/features/analytics/) |
 | **Real-time sync** | WebSocket-powered — card moves, edits, and structural changes appear instantly for all connected users. [→ Real-time](https://docs.visiban.com/features/realtime/) |
 | **Groups & RBAC** | Boards live inside nested groups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Four roles — admin, member, collaborator, viewer — plus a moderator entitlement, with automatic group inheritance. [→ Groups](https://docs.visiban.com/features/groups/) |
 | **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Cards](https://docs.visiban.com/features/board/#cards) |

@@ -69,7 +69,6 @@ const ALLOWED: Record<string, number> = {
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card
   'components/Card/ChildBoardPreview.tsx': 2, // the child board is one link away
   'components/Card/CustomFieldValueDisplay.tsx': 1, // card chip: the card's Custom fields name it in full; the lane band's one-line pair swaps `title` for `BandFieldReveal` (focus, hover and tap tooltip) once clipped or its name is hidden (#2943), and only an unclipped pair keeps the title
-  'components/Card/TrackChips.tsx': 1, // card face dimension chip; the card's Custom fields name it
   'components/Card/ChoiceValue.tsx': 1, // `wrap` is the full form
   'components/Card/FieldSetBlocks.tsx': 1, // card title above its own dialog
   'components/Card/MultiSelectChips.tsx': 1, // `fullText` is the full form
@@ -147,7 +146,7 @@ const WRAPPED: Record<string, string[]> = {
   'components/Board/SwimlaneDefaultTeamSection.tsx': ['{name}'],
   'components/Board/flowMetrics/AnalyticsFilterBar.tsx': ['{o.label}'],
   'components/Board/flowMetrics/FlowEmptyStates.tsx': ['{chip.text}', '{term}'],
-  'components/Card/CustomFieldQuickEditPopover.tsx': ['{choice}'],
+  'components/Card/CustomFieldQuickEditPopover.tsx': ['{row.label}'],
   'components/Card/MentionTextarea.tsx': ['{userDisplayName(u)}'],
   'components/Card/RelationCardPicker.tsx': ['{columnName(c.column)}'],
   'components/Group/InviteLinkPanel.tsx': ['{link.name || "Default"}'],
@@ -206,10 +205,9 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/ChildCardPicker.tsx': 2, // heading is app copy; link button (aria-label carries the card title, the picked row is highlighted in the list)
   'components/Card/CustomFieldLink.tsx': 2, // host text; the link opens the URL
-  'components/Card/CustomFieldQuickEditPopover.tsx': 1, // "No value" option, app copy
   'components/Card/CustomFieldValueDisplay.tsx': 2, // card chip; Custom fields names it in full
   'components/Card/ParentCardPicker.tsx': 2, // same as ChildCardPicker
-  'components/Card/TrackChips.tsx': 1, // dimension chip; the card's Custom fields name it
+  'components/Card/TrackChips.tsx': 1, // pinned check chip; the card's To finish section names it in full
   'components/Common/DemoModeBar.tsx': 1, // demo banner, app copy
   'components/Common/HealthStatusPill.tsx': 1, // status label from a fixed set
   'components/Common/MultiSelectDropdown.tsx': 1, // trigger; opening lists the picked options

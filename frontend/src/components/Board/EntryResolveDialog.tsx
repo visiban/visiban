@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import type { Card, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from "../../types";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import HelpLink from "../Common/HelpLink";
@@ -6,6 +6,7 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CustomFieldValueInput from "../Card/CustomFieldValueInput";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
+import { entryNeedLabel } from "../../utils/entryRequirements";
 import { failureReason } from "../../utils/moveFailure";
 import { entryRefusal, unmetRequirementLabel } from "./moveBlockedMessages";
 import { ENTRY_RESOLVE_EDITOR_ESCAPE, requirementHint, unmetEditors } from "./entryResolve";
@@ -22,7 +23,7 @@ interface Props {
    * `warn`: the move went through (Warn column); "Save" only saves.
    */
   mode: "move" | "warn";
-  /** PATCHes the full `custom_field_values` array. Rejects on a refused save. */
+  /** PATCHes only the fields filled in here (#3487). Rejects on a refused save. */
   save: (values: { field_definition: number; value: string }[]) => Promise<unknown>;
   /** Sends the refused move again without force (useBoard.retryMoveCard). Unused in `warn`. */
   retry?: () => Promise<MoveOutcome>;
@@ -44,11 +45,15 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
   const [stillNeeded, setStillNeeded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The fields filled in here. Only these are saved: sending the card's whole list would write back values a
+  // teammate changed while the dialog was open (#3487).
+  const edited = useRef(new Set<number>());
 
   // A new refusal or card starts over.
   useEffect(() => {
     if (!open) return;
     setValues(card.custom_field_values);
+    edited.current.clear();
     setRemaining(unmet);
     setStillNeeded(false);
     setError("");
@@ -65,7 +70,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     setError("");
     try {
       try {
-        await save(values);
+        await save(values.filter((v) => edited.current.has(v.field_definition)));
       } catch (err) {
         setError(`Your values could not be saved: ${failureReason(err)}.`);
         return;
@@ -106,7 +111,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
       open={open}
       onClose={onClose}
       dismissable={!busy}
-      title={mode === "warn" ? `Finish these for ${columnName}` : `Finish these to enter ${columnName}`}
+      title={entryNeedLabel(columnName, mode === "warn")}
       maxWidth="max-w-md"
       restoreFocusTo={cardNode}
       // On a phone the dialog is a bottom sheet (PhoneMove artboard): its body
@@ -130,7 +135,10 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
                   <CustomFieldValueInput
                     definition={field}
                     value={valueOf(field.id)}
-                    onCommit={(v) => setValues((cur) => withCustomFieldValue(cur, field.id, v))}
+                    onCommit={(v) => {
+                      edited.current.add(field.id);
+                      setValues((cur) => withCustomFieldValue(cur, field.id, v));
+                    }}
                     debounceMs={0}
                     escapePriority={ENTRY_RESOLVE_EDITOR_ESCAPE}
                     disabled={busy}

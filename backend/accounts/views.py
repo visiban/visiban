@@ -48,6 +48,7 @@ from .models import (
     PAT_DEFAULT_SCOPES,
     PAT_HARD_MAX_LIFETIME_DAYS,
     PAT_MAX_PER_USER,
+    SCOPE_READ,
     PersonalAccessToken,
     SiteSetting,
     UserNoticeDismissal,
@@ -1591,6 +1592,9 @@ class PersonalAccessTokenListCreateView(APIView):
         validated = scope_serializer.validated_data
         scopes = validated["scopes"] if "scopes" in validated else list(PAT_DEFAULT_SCOPES)
 
+        if credentials.mcp_scopes_require_session(request, scopes):
+            raise PermissionDenied(credentials.MCP_SCOPE_SESSION_REQUIRED_MESSAGE)
+
         # Serialized with credential changes on the user row (#1564); the
         # request credential is re-read under the lock. A concurrent password
         # hash upgrade also yields a retryable 401.
@@ -1762,8 +1766,10 @@ class WSTicketView(APIView):
     # inherits that token's authority on the socket, so the ticket endpoint is
     # the single choke point where a PAT's scope is checked before it reaches
     # the realtime surface — the WS middleware accepts tickets only, never a
-    # PAT. Minting is a POST, so the authenticator's baseline already requires
-    # `write`; no additional required_scopes are declared.
+    # PAT. A ticket opens a stream of board and group events, so it needs
+    # `read` as well as the `write` the authenticator's baseline requires of any
+    # POST (#3348). A token without scopes keeps full REST authority.
+    required_scopes = [SCOPE_READ]
     permission_classes = [
         IsAuthenticated,
         MustNotHavePendingPasswordChange,

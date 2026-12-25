@@ -148,7 +148,7 @@ test.describe('Overflow fades never cover the focused control (#2180)', () => {
     await walkClearOfFades(page, 'Tab', 8, '[role="dialog"]')
   })
 
-  test('Custom-field quick-edit popover: tabbing down the choices', async ({ page }) => {
+  test('Custom-field quick-edit popover: arrowing down the choices', async ({ page }) => {
     const choices = Array.from({ length: 30 }, (_, i) => `Choice ${i + 1}`)
     const def = { ...dropdownField(1), choices, show_on_card: true }
     const board = {
@@ -164,7 +164,7 @@ test.describe('Overflow fades never cover the focused control (#2180)', () => {
     await expect(page.getByTestId('custom-field-quick-edit-popover')).toBeVisible()
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="listbox"]'))).toBe(true)
     // Past the first screenful, so focus has to scroll the list.
-    await walkClearOfFades(page, 'Tab', 28, '[data-testid="custom-field-quick-edit-popover"]')
+    await walkClearOfFades(page, 'ArrowDown', 28, '[data-testid="custom-field-quick-edit-popover"]')
   })
 
   // The collapsed-sidebar Favorites flyout case went with the sidebar (#2473): the

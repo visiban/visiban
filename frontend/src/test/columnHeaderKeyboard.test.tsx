@@ -396,7 +396,7 @@ describe('ColumnHeader — split stage (#2278)', () => {
     expect(await screen.findByRole('menuitem', { name: 'Column settings…' })).toBeInTheDocument()
     expect(screen.queryByText('Stage settings…')).not.toBeInTheDocument()
     await user.click(screen.getByRole('menuitem', { name: 'Column settings…' }))
-    expect(screen.getByRole('tab', { name: /^Stage/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^Sub-columns & checks/ })).toBeInTheDocument()
   })
 
   it('opens the Stage section from Column settings… (#2278, #3115)', async () => {
@@ -408,7 +408,7 @@ describe('ColumnHeader — split stage (#2278)', () => {
     await user.click(trigger)
     await user.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
     expect(screen.queryByTestId('stage-settings-panel')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: /^Stage/ }))
+    await user.click(screen.getByRole('tab', { name: /^Sub-columns & checks/ }))
     expect(await screen.findByTestId('stage-settings-panel')).toBeInTheDocument()
   })
 

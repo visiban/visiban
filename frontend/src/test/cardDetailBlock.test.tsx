@@ -314,7 +314,7 @@ describe('CardDetail planned child (#2549)', () => {
     expect(screen.getByLabelText('Due date')).toHaveAttribute('aria-describedby', help.id)
     const field = screen.getByTestId('card-needed-field')
     expect(field).toHaveTextContent("The parent is on a board you can't open, so Needed can only be set to Now.")
-    expect(screen.getByLabelText('Needed')).toHaveTextContent('Planned for a later stage')
+    expect(screen.getByLabelText('Needed')).toHaveTextContent('Planned for a later column')
   })
 
   it('names the Needed column when the parent is visible, and shows nothing for a card with no parent', () => {

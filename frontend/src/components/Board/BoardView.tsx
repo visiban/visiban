@@ -17,7 +17,8 @@ import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
-import { changedTrackValue, COMPACT_MARKS_TEXT, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
+import { pinnedDimensionStates } from "../../utils/dimensionChips";
+import { changedDimension, changedTrackValue, COMPACT_MARKS_TEXT, movedIntoEntryColumn, useFirstMeetMessage } from "../../hooks/useFirstMeetMessage";
 import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
@@ -218,7 +219,7 @@ import StaleWhyDialog from "../Card/StaleWhyDialog";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
-import { newColumnPositionText } from "../../utils/newColumnPosition";
+import { newColumnPositionText, newSwimlanePositionText } from "../../utils/newColumnPosition";
 import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/parentFilter";
 import { type LaneFieldKey, countUnusableLaneRules, isLaneFilterActive, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
@@ -612,7 +613,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   } = useBoardContext();
   // #2700 — a refetch no socket frame asked for (tab focus, reconnect resync) brings other people's
   // changes: the live lane order holds them, and never applies them over a frozen order.
-  const liveLanesRef = useRef<Pick<LiveLaneOrder, "noteRemote" | "noteFrameApplied" | "noteReload" | "noteBoardOrderChange"> | null>(null);
+  const liveLanesRef = useRef<Pick<LiveLaneOrder, "noteRemote" | "noteFrameApplied" | "noteOwnChange" | "noteReload" | "noteBoardOrderChange"> | null>(null);
   const silentReload = useCallback(() => {
     liveLanesRef.current?.noteReload(silentReloadFromContext());
   }, [silentReloadFromContext]);
@@ -827,8 +828,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Delete and archive both remove the card from local state, but archive also
   // moves it into archived_card_count, which the settings modal's delete gate
   // reads (#1289) — so they are distinct handlers.
-  const onCardDeleted = removeCard;
-  const onCardArchived = archiveCard;
+  // The socket echo can beat the response; the delete or archive then changes nothing here (#3486).
+  // The values re-read consumes the own-change mark, which would otherwise cover a teammate's later read.
+  const onCardDeleted = useCallback((id: number) => {
+    removeCard(id);
+    liveLanesRef.current?.noteOwnChange();
+    refreshValuesRef.current();
+  }, [removeCard]);
+  const onCardArchived = useCallback((id: number) => {
+    archiveCard(id);
+    liveLanesRef.current?.noteOwnChange();
+    refreshValuesRef.current();
+  }, [archiveCard]);
   // #3202 — Preview as… a member. While a preview is on, the board is read-only: every
   // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
   // names who is previewed. The descriptor never carries the subject's content; the board
@@ -1117,7 +1128,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // card detail's own link and unlink ask for the same refetch through the
   // `visiban:card-parent-refetch` window event.
   const parentReadSeqRef = useRef(new Map<number, number>());
-  const refetchCardParents = useCallback((ids: readonly number[]) => {
+  // #3486: a read a frame started lands outside that frame, so it is marked as someone else's when applied,
+  // or the live lane order would re-sort under a typing viewer. A card the viewer's own action asked about
+  // stays theirs, even when the echo frame's later read is the one that answers.
+  const ownParentReadsRef = useRef(new Set<number>());
+  const ownRollupReadsRef = useRef(new Set<number>());
+  const applyRead = useCallback((own: boolean, apply: () => void) => {
+    if (!own) liveLanesRef.current?.noteRemote();
+    apply();
+    if (!own) liveLanesRef.current?.noteFrameApplied();
+  }, []);
+  const applyParentReads = useCallback((parents: ReadonlyMap<number, CardParent | null>, planned?: ReadonlyMap<number, CardPlannedFields>) => {
+    let own = false;
+    for (const id of parents.keys()) if (ownParentReadsRef.current.delete(id)) own = true;
+    applyRead(own, () => {
+      if (planned && planned.size > 0) applyCardParents(parents, planned);
+      else applyCardParents(parents);
+    });
+  }, [applyRead, applyCardParents]);
+  const refetchCardParents = useCallback((ids: readonly number[], own = false) => {
     const boardId = boardRef.current?.id;
     if (boardId === undefined || ids.length === 0) return;
     if (ids.length > PARENT_REFETCH_MAX_CARDS) {
@@ -1128,6 +1157,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // land out of order. Each read takes a per-card sequence number and only
     // the latest one for that card is applied, like silentReload's fetchSeqRef.
     const seqs = parentReadSeqRef.current;
+    if (own) ids.forEach((id) => ownParentReadsRef.current.add(id));
     const issued = ids.map((id) => {
       const n = (seqs.get(id) ?? 0) + 1;
       seqs.set(id, n);
@@ -1139,16 +1169,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const parents = new Map<number, CardParent | null>();
       const planned = new Map<number, CardPlannedFields>();
       results.forEach((r, i) => {
-        if (r.status !== "fulfilled" || seqs.get(ids[i]) !== issued[i]) return;
+        if (seqs.get(ids[i]) !== issued[i]) return;
+        if (r.status !== "fulfilled") { ownParentReadsRef.current.delete(ids[i]); return; }
         const { parent, ...fields } = r.value;
         parents.set(ids[i], parent);
         if (Object.keys(fields).length > 0) planned.set(ids[i], fields);
       });
       if (parents.size === 0) return;
-      if (planned.size > 0) applyCardParents(parents, planned);
-      else applyCardParents(parents);
+      applyParentReads(parents, planned);
     });
-  }, [applyCardParents, silentReload]);
+  }, [applyParentReads, silentReload]);
   // `card.parent_changed {card_ids, siblings: true}` (#2443): a write to one child changed the
   // "N of M siblings done" every other child of the same parent shows. The listed cards share
   // ONE parent, and `parent` is the same object on each of them for this reader (same parent,
@@ -1171,15 +1201,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // Only `parent` is shared; the planned fields are per card and a sibling ping changes none of them.
     void getCardParentState(boardId, first).then(({ parent }) => {
       if (parent === null) {
-        if (seqs.get(first) === issued[0]) applyCardParents(new Map([[first, null]]));
+        if (seqs.get(first) === issued[0]) applyParentReads(new Map([[first, null]]));
         refetchCardParents(rest);
         return;
       }
       const parents = new Map<number, CardParent | null>();
       onBoard.forEach((id, i) => { if (seqs.get(id) === issued[i]) parents.set(id, parent); });
-      if (parents.size > 0) applyCardParents(parents);
+      if (parents.size > 0) applyParentReads(parents);
     }, () => { /* a failed read keeps the last value; the next ping or resync retries */ });
-  }, [applyCardParents, refetchCardParents]);
+  }, [applyParentReads, refetchCardParents]);
   // `card.children_changed {parent_id}` (#2210) carries ids only: the rollup
   // is computed per reader, so the parent card is re-read. Same per-card
   // sequence guard as the parent reads: only the latest read is applied.
@@ -1195,7 +1225,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return next;
     });
   }, []);
-  const refetchChildrenRollup = useCallback((parentId: number) => {
+  const refetchChildrenRollup = useCallback((parentId: number, own = false) => {
     const boardId = boardRef.current?.id;
     if (boardId === undefined) return;
     const hasRollup = boardRef.current?.cards.find((c) => c.id === parentId)?.children_rollup !== undefined;
@@ -1203,18 +1233,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const seqs = rollupReadSeqRef.current;
     const n = (seqs.get(parentId) ?? 0) + 1;
     seqs.set(parentId, n);
+    if (own) ownRollupReadsRef.current.add(parentId);
     void getCardChildrenRollup(boardId, parentId).then((r) => {
       if (seqs.get(parentId) !== n) return;
-      if (r !== undefined) applyCardChildrenRollups(new Map([[parentId, r]]));
+      const mine = ownRollupReadsRef.current.delete(parentId);
+      const apply = (value: typeof r | null) => applyRead(mine, () => applyCardChildrenRollups(new Map([[parentId, value ?? null]])));
+      if (r !== undefined) apply(r);
       // A leftover parent on a flag-off board (#2446) loses its rollup with its last child:
       // the server stops sending one, so drop the stale footer, tab and chip instead of keeping it.
-      else if (hasRollup && boardRef.current?.cards_can_have_children !== true) applyCardChildrenRollups(new Map([[parentId, null]]));
+      else if (hasRollup && boardRef.current?.cards_can_have_children !== true) apply(null);
       setRollupLoading(parentId, false);
     }, () => {
       /* a failed read keeps the last rollup; the next ping or resync retries */
-      if (seqs.get(parentId) === n) setRollupLoading(parentId, false);
+      if (seqs.get(parentId) !== n) return;
+      ownRollupReadsRef.current.delete(parentId);
+      setRollupLoading(parentId, false);
     });
-  }, [applyCardChildrenRollups, setRollupLoading]);
+  }, [applyRead, applyCardChildrenRollups, setRollupLoading]);
   // An unarchived card is appended with no `parent` (frames and write
   // responses never carry it) and applyCardParents skips ids not yet on the
   // board, so read it once the append is queued (#1104).
@@ -1232,15 +1267,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // its frame carries no rollup, so gating on a held rollup would drop its
   // Children tab, footer and Add child until a reload. A plain card there gets
   // no rollup back, so the read changes nothing for it.
-  const onCardUnarchived = useCallback((card: Card) => {
+  const onCardUnarchived = useCallback((card: Card, own = false) => {
     unarchiveCard(card);
-    refetchCardParents([card.id]);
-    refetchChildrenRollup(card.id);
+    // As for archive: the echo may already have restored it (#3486).
+    if (own) {
+      liveLanesRef.current?.noteOwnChange();
+      refreshValuesRef.current();
+    }
+    refetchCardParents([card.id], own);
+    refetchChildrenRollup(card.id, own);
   }, [unarchiveCard, refetchCardParents, refetchChildrenRollup]);
   useEffect(() => {
     const onRefetch = (e: Event) => {
       const ids = (e as CustomEvent<{ cardIds?: number[] }>).detail?.cardIds;
-      if (Array.isArray(ids)) refetchCardParents(ids.filter((id) => typeof id === "number"));
+      if (Array.isArray(ids)) refetchCardParents(ids.filter((id) => typeof id === "number"), true);
     };
     window.addEventListener(CARD_PARENT_REFETCH_EVENT, onRefetch);
     return () => window.removeEventListener(CARD_PARENT_REFETCH_EVENT, onRefetch);
@@ -3870,11 +3910,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSearchParams,
   });
   const laneSortOption = laneSort.sort ? laneSort.options.find((o) => o.key === laneSort.sort?.key) : undefined;
+  // #3486: the column's stale quick filter is the viewer's own but sits outside `valuesFilterCriteria`, so it
+  // re-reads under the same filter key; marking it as their change keeps its re-sort from being held.
+  const laneDataKey = useMemo(() => ({ valuesTrigger, activeStaleColumnId }), [valuesTrigger, activeStaleColumnId]);
   // #2700 — the order on screen: own changes at once, others' held while the viewer is busy.
   const liveLanes = useLiveLaneOrder({
     ordered: laneSort.ordered,
     sortOn: !!laneSort.sort,
     boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
+    valuesReadAt: valueResults.readAt,
+    dataKey: laneDataKey,
     // A lane in hand (dragged, or picked up with Space) is busy too: another admin's order must not move it.
     isBusy: () => activeCard !== null || selectedCard !== null || activeSwimlane !== null || pickedLaneRef.current !== null,
     resetToBoardOrder: () => laneSort.setSort(null),
@@ -4409,7 +4454,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (it draws Expanded faces), so there the note would explain marks that are not on screen, and claiming the visit
   // would retire it on the account before the viewer ever meets Compact on a desktop.
   const compactMarksOnScreen = useMemo(() => {
-    if (isPhone || view !== "board" || cardLayout !== "compact") return false;
+    if (isPhone || view !== "board" || !cardsShown || cardLayout !== "compact") return false;
     const doneIds = new Set(board.columns.filter((c) => c.is_done).map((c) => c.id));
     const now = Date.now();
     return board.cards.some((c) => {
@@ -4420,7 +4465,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const kind = classifyCardUrgency({ due_date: activeDueDate(c), closed: false, is_stale: false, last_moved_at: null }, now)?.kind;
       return c.is_stale || kind === "overdue" || kind === "due-soon";
     });
-  }, [isPhone, view, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
+  }, [isPhone, view, cardsShown, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
+  const cardSections = useResolvedCardSections(board.card_sections);
+  // #3494: the dimensions and child cards tips anchor only under a column whose cards draw the concept: chips need
+  // a pinned dimension outside Compact and Dense (tracks have their own chips and tip), a child count needs the full face.
+  const { dimensionsByColumn, childCardColumnIds } = useMemo(() => {
+    const dimensionsByColumn = new Map<number, string[]>();
+    const childCardColumnIds = new Set<number>();
+    const compact = !isPhone && cardLayout === "compact";
+    if (view !== "board" || compact || effectiveCardDensity === "dense") return { dimensionsByColumn, childCardColumnIds };
+    const columnById = new Map(board.columns.map((c) => [c.id, c]));
+    for (const card of board.cards) {
+      if (card.archived_at || (filteredCardIds !== null && !filteredCardIds.has(card.id))) continue;
+      // A card in a collapsed or hidden swimlane is not drawn, so a tip under its column would point at nothing.
+      if (collapsedSwimlaneIds.has(card.swimlane) || renderHiddenSwimlaneIds.has(card.swimlane)) continue;
+      // The child tip promises a done count and a Children tab list, which a hidden rollup does not give.
+      if (card.children_rollup?.visible && card.children_rollup.total > 0) childCardColumnIds.add(card.column);
+      if (!cardSections.dimensions || dimensionsByColumn.has(card.column)) continue;
+      const tracks = columnById.get(card.column)?.tracks ?? [];
+      const names = pinnedDimensionStates(card, board.custom_field_definitions, tracks.map((t) => ({ id: t.field_id }))).map((d) => d.name);
+      if (names.length > 0) dimensionsByColumn.set(card.column, names);
+    }
+    return { dimensionsByColumn, childCardColumnIds };
+  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds, collapsedSwimlaneIds, renderHiddenSwimlaneIds]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,
@@ -4430,7 +4497,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     hiddenColumnIds,
     collapsedColumnIds,
     onUserUpdated,
-    onlyColumnId: isPhone ? phoneColumnId : undefined,
+    // #3494: tips anchor under Cards view's column headers. Any other view or layout (Children, Matrix) draws
+    // none, so none may claim the visit's one message.
+    onlyColumnId: view !== "board" || !cardsShown ? null : isPhone ? phoneColumnId : undefined,
     // #3127: the "Moved here" notes are first-meet messages too. Board actions ⋮ is drawn in every view; View's note
     // names the Show as modes, so it is a candidate only where View shows them.
     boardActionsOnScreen: true,
@@ -4439,6 +4508,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #3174: the entry tip only where the header draws the entry marker for this viewer.
     columnRulesShown: columnRules.show,
     entryUnmetByColumn,
+    dimensionsByColumn,
+    childCardColumnIds,
   });
   retireNoticeRef.current = firstMeet.retire;
   // #3492: the card sheet's pointer to the child cards switch. Every condition must be positively known, so a
@@ -4466,6 +4537,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onCardDetailUpdated = useCallback((c: Card) => {
     const b = latestBoardRef.current;
     if (b && changedTrackValue(b.cards.find((x) => x.id === c.id), c, b.columns)) retireNoticeRef.current("tip_tracks");
+    if (b && changedDimension(b.cards.find((x) => x.id === c.id), c, b.custom_field_definitions)) retireNoticeRef.current("tip_dimensions");
     onCardUpdated(c);
   }, [onCardUpdated]);
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
@@ -5034,7 +5106,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Memoized on the map (and above the view early returns, hook order): a fresh
   // object each render would change the context value and re-render every
   // CardItem past its memo.
-  const cardSections = useResolvedCardSections(board.card_sections);
   // #2887: cards show weight only while a limit that uses it is enforced (columns already loaded).
   const weightLimitActive = useMemo(
     () => hasActiveWeightLimit(
@@ -5312,7 +5383,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <ArchivedCardsPanel
           board={board}
           onClose={() => setDrawerView(null)}
-          onUnarchived={(card) => { onCardUnarchived(card); }}
+          onUnarchived={(card) => { onCardUnarchived(card, true); }}
           currentUser={currentUser}
           subscribeCardEvents={subscribeCardEvents}
         />
@@ -6315,7 +6386,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       ) : matrixMode ? (
         <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="flex-1 flex flex-col min-h-0 focus:outline-none">
-        <SectionErrorBoundary section="Dimension matrix">
+        <SectionErrorBoundary section="Matrix">
           <DimensionMatrixView
             board={board}
             isAdmin={isAdmin}
@@ -6981,6 +7052,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <AddSwimlaneModal
           boardId={board.id}
           boardColors={boardColors}
+          positionText={newSwimlanePositionText(board.swimlanes, insertSwimlanePosition)}
           onAdded={(swimlane) => { handleSwimlaneAdded(swimlane); setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
           onClose={() => { setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
           restoreFocusTo={() => scrollEl}

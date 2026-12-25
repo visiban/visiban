@@ -66,7 +66,7 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 | `visibleCustomFieldFilterIds` | integer[] | IDs of custom-field filters shown in the filter bar, at most 50 |
 | `laneFilter` | object | Rules that hide swimlanes by swimlane field values: `{items: [...]}` (*Added in 1.3*) |
 | `subColumnIds` | integer[] | Show only cards in these sub-columns (*Added in 1.3*) |
-| `trackStates` | string[] | Show only cards with at least one track on their own stage in one of these states: `done`, `open`, `not_applicable` (*Added in 1.3*) |
+| `trackStates` | string[] | Show only cards with at least one track of their own column in one of these states: `done`, `open`, `not_applicable` (*Added in 1.3*) |
 | `parentFilter` | string \| integer | The Parent filter on a board whose cards have parents: `"any"`, `"none"` or a parent card's id (*Added in 1.3*) |
 | `parentLaneFilter` | integer | The Parent lane filter on a board whose cards have parents: a lane id on a parent board (a positive integer) (*Added in 1.3*) |
 | `plannedFilter` | string | The Planned filter on a board whose cards have parents: `"hide"` (leave planned children out) or `"only"` (only planned children) (*Added in 1.3*) |

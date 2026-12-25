@@ -22,7 +22,7 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 If nothing matches, the box says so. Escape clears the search.
 
-**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, dimensions) on or off for the whole board; see [Card sections](board.md#card-sections).
+**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board.md#card-sections).
 
 **Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
 
@@ -151,7 +151,7 @@ An admin who still administers the board another way (for example as its owner, 
 
 A link turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) has no recorded admin, so it stops working at the upgrade to 1.2. The **Sharing** tab shows sharing as off on such a board.
 
-A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade/1.2.md).
+A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade/1.2-behavior.md).
 
 ### What the public view shows
 
@@ -164,7 +164,7 @@ The public view renders the full board grid (columns, swimlane rows, and cards) 
 - Weight
 - Assignee name
 
-A column split into sub-columns shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The stage's tracks are listed by name under the header. The public view shows track names only, never a card's track state, so a visitor sees which tracks the stage has but not which are done.
+A column split into sub-columns shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The column's checks are listed by name under the header. The public view shows check names only, never a card's state for one, so a visitor sees which checks the column has but not which are done.
 
 Drag-and-drop, card click-to-open, and all editing actions are disabled in the public view.
 

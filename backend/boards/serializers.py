@@ -1685,7 +1685,7 @@ def pin_pool_cap(definition_model, *, is_dimension=False, field_noun="custom fie
     dimension_cap = getattr(definition_model, "MAX_PINNED_DIMENSIONS_PER_BOARD", None)
     if dimension_cap is not None and is_dimension:
         return dimension_cap, (
-            f"Up to {dimension_cap} dimensions show on the card. "
+            f"Up to {dimension_cap} checks can be pinned to the card. "
             "Unpin one to pin another."
         )
     cap = definition_model.MAX_PINNED_PER_BOARD
@@ -2235,7 +2235,7 @@ def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
     if stored_choices is None or new_choices is None:
         refuse("Choice renames need the new choice list in the same request, on an existing field.")
     if not is_dimension:
-        refuse("Choice renames can only be used on a dimension field.")
+        refuse("Choice renames can only be used on a check.")
     if any(old not in stored_choices for old in cleaned):
         refuse("This field's choices have changed. Reload and try again.")
     for new in cleaned.values():
@@ -2277,8 +2277,8 @@ def assert_dimension_can_turn_off(definition):
     if StageTrack.objects.filter(field_definition=definition).exists():
         raise serializers.ValidationError({
             "is_dimension": [
-                "This field is used as a stage track. Remove it from the stage "
-                "settings first, then turn off dimension."
+                "This check is shown in a column. Remove it there first, in Column "
+                "settings, then turn this off."
             ]
         })
     stages = list(dict.fromkeys(
@@ -2289,8 +2289,8 @@ def assert_dimension_can_turn_off(definition):
     if stages:
         raise serializers.ValidationError({
             "is_dimension": [
-                f"Entry requirements on {', '.join(stages)} need this dimension to be "
-                "done. Change them in Rules & limits first, then turn off dimension."
+                f"Entry requirements on {', '.join(stages)} need this check to be "
+                "done. Change them in Rules & limits first, then turn this off."
             ]
         })
 
@@ -2318,7 +2318,7 @@ def validate_dimension(attrs, instance, field_type, renames=None):
     if is_dim and field_type != CustomFieldDefinition.FieldType.DROPDOWN:
         key = "is_dimension" if "is_dimension" in attrs else "field_type"
         raise serializers.ValidationError({
-            key: "Only a dropdown field can be a dimension."
+            key: "Only a dropdown field can be a check."
         })
     if instance is not None and instance.is_dimension and not is_dim:
         assert_dimension_can_turn_off(instance)
@@ -2353,7 +2353,7 @@ def validate_dimension(attrs, instance, field_type, renames=None):
     if not is_dim:
         if submitted and resolutions:
             raise serializers.ValidationError({
-                "choice_resolutions": "Choice resolutions can only be set on a dimension field."
+                "choice_resolutions": "Choice resolutions can only be set on a check (`is_dimension`)."
             })
         attrs["choice_resolutions"] = {}
         return
@@ -4675,7 +4675,7 @@ class ParkedCustomFieldValueListSerializer(serializers.ListSerializer):
 class CardDimensionPlanSerializer(serializers.ModelSerializer):
     """One dimension's plan on a card (#1922): owner, next action, target date.
 
-    Read-only here; written through ``PUT .../cards/{id}/dimension-plans/{field_id}/``
+    Read-only here; written through ``PUT``/``PATCH .../cards/{id}/dimension-plans/{field_id}/``
     (:class:`DimensionPlanWriteSerializer`), which broadcasts ``card.updated``.
     """
 
@@ -4728,10 +4728,11 @@ class ParkedDimensionPlanListSerializer(serializers.ListSerializer):
 
 
 class DimensionPlanWriteSerializer(serializers.Serializer):
-    """Body of ``PUT .../cards/{id}/dimension-plans/{field_id}/`` (#1922).
+    """Body of ``PUT``/``PATCH .../cards/{id}/dimension-plans/{field_id}/`` (#1922).
 
-    A full replace of the plan: an omitted key is cleared. All three empty
-    deletes the row. ``owner_id`` is scoped to the board's assignable members
+    ``PUT`` is a full replace of the plan: an omitted key is cleared. ``PATCH``
+    (``partial=True``, #3479) leaves an omitted key out of ``validated_data``,
+    and the view keeps its stored value. All three empty deletes the row. ``owner_id`` is scoped to the board's assignable members
     (viewers excluded) and is ``none()`` until ``__init__`` sees a board, so a
     caller that forgets the context accepts no user at all (#1075, IDOR).
     """
@@ -4948,6 +4949,44 @@ class MyCardRowSerializer(serializers.Serializer):
 
     def get_is_blocked(self, obj) -> bool:
         return _is_blocked(obj)
+
+
+class MyDimensionPlanFieldSerializer(serializers.Serializer):
+    """The dimension of a ``GET /cards/dimension-plans/mine/`` row (#3497). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class MyDimensionPlanCardSerializer(serializers.Serializer):
+    """The card of a ``GET /cards/dimension-plans/mine/`` row (#3497). Stable since 1.3."""
+
+    id = serializers.IntegerField(read_only=True)
+    uid = serializers.CharField(read_only=True)
+    title = serializers.CharField(read_only=True)
+
+
+class MyDimensionPlanRowSerializer(serializers.Serializer):
+    """One row of ``GET /cards/dimension-plans/mine/`` (#3497): an open check the caller owns.
+
+    Stable since 1.3. Keyed by card and dimension, so there is no plan id. The
+    owner is always the caller and is not repeated; the card's assignee is left
+    out because the row is about the check, not the card. Built over the rows
+    of ``services.owned_dimension_plans.owned_open_checks``, which loads every
+    relation read here and sets ``check_value``.
+    """
+
+    field = MyDimensionPlanFieldSerializer(source="field_definition", read_only=True)
+    value = serializers.CharField(
+        source="check_value", read_only=True, allow_null=True,
+        help_text="The dimension's current value, or null when it is not set.",
+    )
+    next_action = serializers.CharField(read_only=True, help_text="An empty string when there is none.")
+    target_date = serializers.DateField(read_only=True, allow_null=True)
+    card = MyDimensionPlanCardSerializer(read_only=True)
+    board = MyCardBoardSerializer(source="card.board", read_only=True)
+    column = MyCardColumnSerializer(source="card.column", read_only=True)
+
 
 class BoardSettingChangeSerializer(serializers.Serializer):
     """One row of ``GET /boards/{id}/setting-changes/`` (#2913 AC-6). Stable since 1.3.
@@ -5309,7 +5348,7 @@ class _ChildrenViewTotalsSerializer(serializers.Serializer):
     blocked = serializers.IntegerField(help_text="Of `total`, blocked (the #449 predicate), in any column.")
     hidden = serializers.IntegerField(help_text="Live children on boards you can't open: a count only.")
     planned = serializers.IntegerField(
-        help_text="Of `total`, children planned for a later parent stage (#2371): a bucket of their own, never in "
+        help_text="Of `total`, children planned for a later column of the parent's board (#2371): a bucket of their own, never in "
                   "`in_progress`, `todo`, `doing` or `blocked` (#2551). Children you can open only.",
     )
 
@@ -5357,7 +5396,7 @@ class ChildrenViewChildSerializer(serializers.Serializer):
         help_text="Since 1.3 (#1842): the manual block's \"Waiting until\" date; null without one.",
     )
     planned = serializers.BooleanField(
-        help_text="Planned for a later parent stage (#2371); never true for a done or blocked child, which beat planned.",
+        help_text="Planned for a later column of the parent's board (#2371); never true for a done or blocked child, which beat planned.",
     )
 
 
@@ -6575,13 +6614,13 @@ class BoardListSerializer(HealthStatusListSerializer):
 
 
 CARD_SECTIONS_DIMENSIONS_LOCKED_MSG = (
-    "Dimensions cannot be turned off while an entry requirement on this board needs a "
-    "dimension to be done. Change the entry requirements in Rules & limits first."
+    "Checks cannot be turned off while an entry requirement on this board needs a "
+    "check to be done. Change the entry requirements in Rules & limits first."
 )
 
 CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG = (
-    "Dimensions cannot be turned off while a stage on this board tracks a dimension. "
-    "Remove the stage tracks in the stage settings first."
+    "Checks cannot be turned off while a column on this board shows a check. "
+    "Remove it in Column settings first."
 )
 
 

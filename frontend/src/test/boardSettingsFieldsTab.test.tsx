@@ -547,7 +547,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
       return text;
     };
-    expect(await textFor("Security")).toContain("This removes the field and any values and dimension plans stored on cards for it.");
+    expect(await textFor("Security")).toContain("This removes the field and any values and check plans stored on cards for it.");
     expect(await textFor("Notes")).toContain("This removes the field and any values stored on cards for it.");
   });
 
@@ -1316,8 +1316,8 @@ describe("BoardSettingsFieldsTab — track (dimension) fields (#2278)", () => {
     const pin = screen.getByRole("button", { name: "Pin Tech to card face" });
     expect(pin).toHaveAttribute("aria-disabled", "true");
     expect(pin).toHaveAttribute("aria-describedby", "dimension-pin-cap-reason");
-    expect(document.getElementById("dimension-pin-cap-reason")).toHaveTextContent("Up to 3 dimensions show on the card. Unpin one to pin another.");
-    expect(screen.getByText(/3 of 3 dimensions pinned to the card/)).toBeInTheDocument();
+    expect(document.getElementById("dimension-pin-cap-reason")).toHaveTextContent("Up to 3 checks can be pinned to the card. Unpin one to pin another.");
+    expect(screen.getByText(/3 of 3 checks pinned to the card/)).toBeInTheDocument();
     await user.click(pin);
     expect(boardsApi.updateCustomFieldDefinition).not.toHaveBeenCalled();
   });
