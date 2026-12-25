@@ -225,6 +225,7 @@ _IMPORT_EXPORT_TESTS = (
     "test_import_export_mutation_gaps_3277.py",
     # #3283: exact messages, boundaries and constants of the import code; no database.
     "test_import_export_mutation_gaps_3283.py",
+    "test_import_export_mutation_gaps_3283_db.py",
     # #3283: each kills a survivor no file above does (prefetch reader #3443,
     # `last_sub_column_is_work` default #3493).
     "test_export_prefetch_clones_3443.py",

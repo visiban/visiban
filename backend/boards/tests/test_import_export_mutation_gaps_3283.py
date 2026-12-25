@@ -3,6 +3,7 @@
 No database: helpers are called directly, with unsaved model instances.
 """
 
+import hashlib
 import io
 from unittest import mock
 
@@ -416,3 +417,37 @@ class PlanRefusalTests(SimpleTestCase):
             self._detail({"comments": [{"body": "x", "edited_at": "x"}]}),
             "Card at index 0, comment at index 0: invalid 'edited_at': 'x'",
         )
+
+
+class ExportShapeTests(SimpleTestCase):
+    def test_export_named_tuples_have_these_names_and_fields(self):
+        self.assertEqual(ie.ExportSources.__name__, "ExportSources")
+        self.assertEqual(
+            ie.ExportSources._fields,
+            (
+                "cards",
+                "custom_field_definitions",
+                "swimlane_field_definitions",
+                "swimlane_values_by_name",
+                "custom_values_by_name",
+                "dimension_plans_by_name",
+                "custom_values_changed_at_by_name",
+            ),
+        )
+        self.assertEqual(ie.JsonExportDocument.__name__, "JsonExportDocument")
+        self.assertEqual(
+            ie.JsonExportDocument._fields, ("payload", "card_index", "files")
+        )
+
+    def test_prefetched_reads_the_prefetch_cache_first(self):
+        obj = mock.Mock(_prefetched_objects_cache={"labels": ["cached"]})
+        obj.labels.all.return_value = ["queried"]
+        self.assertEqual(ie._prefetched(obj, "labels"), ["cached"])
+
+    def test_a_file_without_a_stored_hash_is_read_in_64_kib_chunks(self):
+        att = mock.MagicMock(content_sha256="", size=2)
+        fh = att.file.open.return_value.__enter__.return_value
+        fh.read.side_effect = [b"ab", b""]
+        entry = ie._attachment_export_entry(att, True, {})
+        self.assertEqual(entry["content_sha256"], hashlib.sha256(b"ab").hexdigest())
+        self.assertEqual(fh.read.call_args_list, [mock.call(65536)] * 2)
