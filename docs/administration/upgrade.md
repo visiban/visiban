@@ -36,6 +36,7 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 **Watch out:** for 1.1.x → 1.2.x, read these `!!!` callouts in [1.2 Helm, Compose and operator steps](upgrade/1.2-deployment.md) (the PAT scopes one is in [1.2 API and behavior changes](upgrade/1.2-behavior.md)):
 
 - Compose `ALLOWED_HOSTS`/`DOMAIN`
+- Compose `staticfiles` volume ownership (can stop the migrate step on backend images up to and including 1.2.0)
 - Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted)
 - Helm `ALLOWED_HOSTS` no longer includes `localhost`
 - Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`)

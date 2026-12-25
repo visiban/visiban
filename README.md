@@ -28,7 +28,7 @@ Comparing options? [Why Visiban](https://docs.visiban.com/getting-started/why-vi
 |---|---|
 | **Source of truth** | [gitlab.com/visiban/visiban](https://gitlab.com/visiban/visiban) — development, CI/CD, and merge requests |
 | **Releases & containers** | [github.com/visiban/visiban](https://github.com/visiban/visiban) — release tags, GitHub Releases, and Docker images on GHCR |
-| **Bug reports & feature requests** | [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues) — opening an issue on GitHub automatically bridges it there |
+| **Bug reports & feature requests** | [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues) — issues opened on GitHub are not copied there |
 | **Documentation** | [docs.visiban.com](https://docs.visiban.com/) |
 | **Sample boards** | [`backend/boards/sample_boards/`](backend/boards/sample_boards/) — ready-to-import boards, including an enterprise sales overlay board ([guide](https://docs.visiban.com/getting-started/sample-boards/)) |
 
@@ -39,6 +39,8 @@ GitHub is a read-only mirror of the GitLab repository. All development happens o
 ## Quick start
 
 New to Visiban? [Move your first card in 10 minutes](docs/getting-started/quickstart.md) goes from install to a moved card and its history.
+
+These commands build the development branch from source and run it as a local development stack, not a stable release.
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git
@@ -51,7 +53,7 @@ Open **http://localhost:5173**. Retrieve the first-boot admin password with `doc
 
 Want a populated board to explore? Import any file from [`backend/boards/sample_boards/`](backend/boards/sample_boards/) via **Dashboard → Import**.
 
-> **Running in production?** See the [installation guide](https://docs.visiban.com/getting-started/installation/) for HTTPS setup, environment variables, and database configuration.
+> **Running in production?** Install a stable release with the [installation guide](https://docs.visiban.com/getting-started/installation/), which covers HTTPS setup, environment variables, and database configuration.
 
 ---
 
@@ -150,7 +152,7 @@ What this does **not** prove: that AI-written tests assert the right things. Cov
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-**Bug reports and feature requests** go to [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues). If you open an issue on GitHub it will be automatically bridged to GitLab — you'll receive a comment with the tracking link.
+**Bug reports and feature requests** go to [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues). Issues opened on GitHub are not copied to GitLab, so please report on GitLab.
 
 **Merge requests** are accepted on GitLab only. GitHub pull requests cannot be merged (GitHub is a mirror).
 
@@ -165,7 +167,9 @@ docker pull ghcr.io/visiban/visiban/backend:latest
 docker pull ghcr.io/visiban/visiban/frontend:latest
 ```
 
-Pin to a specific release for production:
+Pin to a specific release. A tag ending in `-alpha.N`, `-beta.N` or `-rc.N` is a pre-release and not for production, so deploy the [latest stable release](https://github.com/visiban/visiban/releases/latest). The `:latest` tag points at the newest stable release, never a pre-release.
+
+The example below shows the version this branch is at, which may be a pre-release:
 
 ```bash
 docker pull ghcr.io/visiban/visiban/backend:v1.3.0-alpha.3
