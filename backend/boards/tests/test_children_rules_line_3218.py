@@ -28,6 +28,9 @@ HIDDEN_FIELD = "Budget SECRET-H 7319.58"
 
 
 class ChildrenRulesLineTests(_ViewFixture, TestCase):
+    #: What the line reads from a column, on every read that draws it.
+    RULE_KEYS = ("entry_enforcement", "entry_requirements", "effective_staleness_threshold_days")
+
     def setUp(self):
         self._setup_view()
         c = self.cboard
@@ -37,7 +40,8 @@ class ChildrenRulesLineTests(_ViewFixture, TestCase):
         ColumnEntryRequirement.objects.create(column=self.col_doing, field_definition=self.design, operator="filled")
         self.col_doing.staleness_threshold_days = 14
         self.col_doing.wip_limit = 5
-        self.col_doing.save(update_fields=["staleness_threshold_days", "wip_limit"])
+        self.col_doing.entry_enforcement = "block"
+        self.col_doing.save(update_fields=["staleness_threshold_days", "wip_limit", "entry_enforcement"])
         self.col_c.never_stale = True
         self.col_c.save(update_fields=["never_stale"])
         c.staleness_threshold_days = 9
@@ -54,13 +58,13 @@ class ChildrenRulesLineTests(_ViewFixture, TestCase):
         """The child board's own read: what every other Move list draws from."""
         body = self._client(user).get(f"/api/v1/boards/{self.cboard.pk}/full/").json()
         return {
-            col["id"]: (col["entry_requirements"], col["effective_staleness_threshold_days"])
+            col["id"]: tuple(col[key] for key in self.RULE_KEYS)
             for col in body["columns"]
         }
 
     def _assert_matches_board_read(self, board):
         expected = self._board_columns(self.viewer)
-        got = {col["id"]: (col["entry_requirements"], col["effective_staleness_threshold_days"]) for col in board["columns"]}
+        got = {col["id"]: tuple(col[key] for key in self.RULE_KEYS) for col in board["columns"]}
         self.assertEqual(got, expected)
         by_id = {col["id"]: col for col in board["columns"]}
         self.assertEqual(by_id[self.col_doing.pk]["effective_staleness_threshold_days"], 14)
@@ -79,6 +83,20 @@ class ChildrenRulesLineTests(_ViewFixture, TestCase):
         body = self._view(self.viewer)
         (board,) = [b for b in body["child_boards"] if b["id"] == self.cboard.pk]
         self._assert_matches_board_read(board)
+
+    def test_both_reads_say_when_the_requirements_are_off(self):
+        # #3520: a column whose requirements are off keeps the rows, so the rows alone
+        # cannot tell the Move dialog whether the column asks for anything.
+        for mode in ("warn", "block", "hard", None):
+            with self.subTest(mode=mode):
+                self.col_doing.entry_enforcement = mode
+                self.col_doing.save(update_fields=["entry_enforcement"])
+                (view_board,) = [b for b in self._view(self.viewer)["child_boards"] if b["id"] == self.cboard.pk]
+                for board in (self._client(self.viewer).get(self.children_url).json()["board"], view_board):
+                    self._assert_matches_board_read(board)
+                    col = next(c for c in board["columns"] if c["id"] == self.col_doing.pk)
+                    self.assertEqual(col["entry_enforcement"], mode)
+                    self.assertEqual(len(col["entry_requirements"]), 1)
 
     def test_board_default_threshold_is_resolved_on_the_server(self):
         # A column with no days of its own follows the child board's default.

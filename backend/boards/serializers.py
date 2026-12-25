@@ -5432,6 +5432,13 @@ class ChildrenViewColumnSerializer(serializers.Serializer):
     is_done = serializers.BooleanField()
     card_count = serializers.IntegerField(help_text="Live cards in the whole column, not only these children.")
     # Since 1.3 (#3218): what the Move dialog's rules line reads, in the board read's own shapes.
+    entry_enforcement = serializers.ChoiceField(
+        choices=Column.EntryEnforcement.choices, allow_null=True, required=False,
+        help_text=(
+            "How the entry requirements apply, as on the board read. null means they are off: saved, "
+            "never checked. Since 1.3."
+        ),
+    )
     entry_requirements = ColumnEntryRequirementSerializer(
         many=True, required=False,
         help_text="The column's entry requirements, as on the board read. Since 1.3.",

@@ -51,7 +51,7 @@ class ChildrenLensReadTests(_LinkFixture, TestCase):
         self.assertEqual(set(col), {
             "id", "name", "color", "wip_limit", "is_done", "card_count",
             # Since 1.3 (#3218): the Move dialog's rules line.
-            "entry_requirements", "effective_staleness_threshold_days",
+            "entry_enforcement", "entry_requirements", "effective_staleness_threshold_days",
         })
 
     def test_visible_read_carries_the_wip_mode_and_card_anatomy(self):

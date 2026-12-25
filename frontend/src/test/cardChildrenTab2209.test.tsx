@@ -223,6 +223,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
       entry_requirement_fields: [{ uid: 'f1', name: 'Design link' }, { uid: 'f2', name: 'Owner' }, { uid: 'f3', name: 'Size' }],
       columns: columns.map((c) => ({
         ...c,
+        entry_enforcement: c.id === 102 ? 'block' as const : null,
         entry_requirements: c.id === 102
           ? ['f1', 'f2', 'f3'].map((f, i) => ({ uid: `r${i}`, field_uid: f, field_set_uid: null, operator: 'filled' as const, operand: null, position: i }))
           : [],

@@ -1612,6 +1612,9 @@ export interface CardChildrenColumn {
   wip_limit: number | null;
   is_done: boolean;
   card_count: number;
+  /** Since 1.3 (#3520): how the entry requirements apply, as on the board read; null = off (saved, never checked).
+   *  Absent from a server that predates the field, which is not the same as off. */
+  entry_enforcement?: EntryEnforcement | null;
   /** Since 1.3 (#3218): the column's entry requirements, as on the board read, for the Move dialog's rules line. */
   entry_requirements?: ColumnEntryRequirement[];
   /** Since 1.3 (#3218): the stale threshold that applies, as on the board read; null = never stale. */

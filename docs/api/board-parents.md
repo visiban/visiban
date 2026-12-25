@@ -210,6 +210,7 @@ A malformed `lane`, `cursor`, `done` or `counts_only` is `400` with `code: "inva
                                 "wip_limit": 5, "is_done": false,
                                 "card_count": 9,
                                 "effective_staleness_threshold_days": 14,
+                                "entry_enforcement": "block",
                                 "entry_requirements": [{"uid": "er_8f2c", "field_uid": "fd_41ab",
                                                         "field_set_uid": null, "operator": "filled",
                                                         "operand": null, "position": 0}]}],
@@ -243,7 +244,7 @@ The example lists one of row 40's four not-done children, for brevity.
     - `folded` is always `false` on a locked row. `planned_only` means nothing in progress and at least one planned child, so also `folded`; it is always `false` on a locked row.
 - **`child_boards[]`:**
     - Each has `id`, `name`, `role` (your role there: `admin`, `member`, `collaborator`, `viewer` or `site_admin`), `enforce_wip_limits`, `enforce_wip_hard`, `columns[]` and `entry_requirement_fields`.
-    - `columns[]` is `id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`. Since 1.3 also `entry_requirements`, the board read's column shape (`uid`, `field_uid`, `field_set_uid`, `operator`, `operand`, `position`), and `effective_staleness_threshold_days`, an integer or `null` for never stale or a done column, as on the board read.
+    - `columns[]` is `id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`. Since 1.3 also `entry_requirements`, the board read's column shape (`uid`, `field_uid`, `field_set_uid`, `operator`, `operand`, `position`), `entry_enforcement` (`warn`, `block`, `hard`, or `null` when those requirements are turned off: still listed, never checked), and `effective_staleness_threshold_days`, an integer or `null` for never stale or a done column, as on the board read.
     - `entry_requirement_fields` (since 1.3) is `[{uid, name}]`, only the custom fields those requirements name. These feed the Children Move dialog's rules line.
 - **`next_cursor`:**
     - `null` on the last page.
