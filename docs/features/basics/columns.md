@@ -39,4 +39,4 @@ On a phone, tap **Column actions** under the column header for **Column settings
 
 ## Go further
 
-[Board layout and columns](../board.md#columns), [sub-columns and checks](../sub-columns.md), [column policies](../column-policies.md) and [entry requirements](../entry-requirements.md).
+[Board layout and columns](../board-columns.md#columns), [sub-columns and checks](../sub-columns.md), [column policies](../column-policies.md) and [entry requirements](../entry-requirements.md).

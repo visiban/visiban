@@ -407,7 +407,7 @@ class AttachmentSameCardTests(_Base):
 class SignalContextTests(_Base):
     """``comment_body_format`` is a documented key of the extension signal.
 
-    Pinned: docs/architecture/open-core-boundary.md lists it for enterprise
+    Pinned: docs/architecture/open-core-boundary-extension-points.md lists it for enterprise
     delivery backends, so removing or renaming it is a breaking change.
     """
 

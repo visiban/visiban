@@ -18,7 +18,7 @@ Run `cosign verify` against any release image or the Helm chart to confirm Visib
 - **Tag names:** cosign stores them as tags named `sha256-<64 hex>.sig` and `sha256-<64 hex>.att`, one per signed or attested digest.
 - **GHCR** keeps its copies indefinitely.
 - **The GitLab registry's** cleanup policy keep-regex protects exactly that tag shape (`sha256-`, 64 lowercase hex characters, `.sig` or `.att`), so they are kept as long as the image. Other `sha256-*` tags are not protected.
-- **A nightly CI job,** `check-release-attestations`, re-verifies the newest signed releases' signatures and SBOM attestations on both registries (releases cut before image signing shipped are skipped unless backfilled), so a sweep or delete does not go unnoticed. See [CI gate self-tests](../development/ci-gates.md).
+- **A nightly CI job,** `check-release-attestations`, re-verifies the newest signed releases' signatures and SBOM attestations on both registries (releases cut before image signing shipped are skipped unless backfilled), so a sweep or delete does not go unnoticed. See [Self-tested gate scripts](../development/ci-gates-selftests.md).
 - **If one is deleted,** the backfill job can re-attach it, under a [different identity](#older-releases).
 
 **Go deeper:** [Container image retention](container-image-retention.md#signature-and-sbom-attestation-tags).

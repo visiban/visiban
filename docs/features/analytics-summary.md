@@ -33,7 +33,7 @@ One row per swimlane, with:
 - **Finished (7d):** cards that first entered a column marked `is_done = true` in the last 7 days, archived since or not. A card counts once, even if it later moves between done columns or is reopened.
 - **Blocked** *(1.3+)*: how many active cards in the swimlane (not in a done column) are [blocked](blocked-cards.md) right now, manually or by a relation
 
-Mark columns as done in the column's **Column settings… › Completion** section (**Count as completed**). Multiple done columns are supported: a board with both "Done" and "Released" counts the first entry into either as completion. See [Lay out the board: Columns](board.md#columns).
+Mark columns as done in the column's **Column settings… › Completion** section (**Count as completed**). Multiple done columns are supported: a board with both "Done" and "Released" counts the first entry into either as completion. See [Lay out the board: Columns](board-columns.md#columns).
 
 > **Changed in 1.3** — the **Finished (7d)** and **Finished (30d)** columns count cards by first completion, not moves into done columns. `avg_cycle_days` in the API is the mean [cycle time](flow-metrics.md#flow-metric-definitions), so it starts at a card's first move out of its creation column rather than at its creation.
 

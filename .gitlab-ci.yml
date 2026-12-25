@@ -407,6 +407,40 @@ default:
     - pip install --quiet --require-hashes -r scripts/uv-requirements.txt
     - uv --version
 
+# Network fetches that retry three times: one refused connection to gitlab.com
+# failed check-release-images (2026-12-21), and `default: retry:` does not cover
+# script_failure. After the last attempt the job fails with git's own error
+# above the message. `.fetch-tags` is the forced fetch; `.fetch-tags-quiet`
+# keeps docs-build's original quiet, unforced command, so a reused build dir
+# behaves as before. Reference as `- !reference [.fetch-tags, script]`.
+.fetch-tags:
+  script:
+    - |
+      attempt=1
+      until git fetch origin --tags --force; do
+        if [ "$attempt" -ge 3 ]; then
+          echo "ERROR: git fetch of tags failed after $attempt attempts" >&2
+          exit 1
+        fi
+        echo "git fetch of tags failed (attempt $attempt of 3); retrying in 10s" >&2
+        attempt=$((attempt + 1))
+        sleep 10
+      done
+
+.fetch-tags-quiet:
+  script:
+    - |
+      attempt=1
+      until git fetch --quiet --tags origin; do
+        if [ "$attempt" -ge 3 ]; then
+          echo "ERROR: git fetch of tags failed after $attempt attempts" >&2
+          exit 1
+        fi
+        echo "git fetch of tags failed (attempt $attempt of 3); retrying in 10s" >&2
+        attempt=$((attempt + 1))
+        sleep 10
+      done
+
 # Warm the caches on the default branch so feature-branch jobs can pull from
 # them without paying the push cost on every MR pipeline. Only one job per
 # cache key prefix — runs after tests succeed on main.
@@ -2376,7 +2410,7 @@ clients-contract:
 # pipeline emails nobody, after_script files one tracking issue (or comments on
 # the open one) via scripts/fuzz_deep_file_issue.py when a
 # FUZZ_DEEP_API_TOKEN / KAIZEN_API_TOKEN (`api` scope) is configured, and prints
-# what it would have filed otherwise. See docs/development/ci-gates.md.
+# what it would have filed otherwise. See docs/development/ci-gates-schedules.md.
 #
 # Budget: --max-time 2400s inside a 55m job timeout leaves ~15 minutes for pip
 # install, migrate, seed and server boot (the MR job's boot is ~45s). The MR
@@ -4006,7 +4040,7 @@ docs-build:
     - apk add --no-cache git bash python3
     # check:archive and check:version-anchors read docs/ at each archived
     # version's release tag (docs-versions.mjs `tag`).
-    - git fetch --quiet --tags origin
+    - !reference [.fetch-tags-quiet, script]
   script:
     - cd docs-site
     # The release lookup runs first, before dependencies are installed: it needs
@@ -4724,7 +4758,7 @@ suppressions-check:
 # registering with check-pipeline-schedules.sh. Needs GITLAB_API_TOKEN (read_api);
 # without it the lookup is inconclusive and the job just warns. Unit test:
 # scripts/tests/check-stale-mrs.test.sh (run in suppressions-check). See
-# docs/development/ci-gates.md.
+# docs/development/ci-gates-schedules.md.
 stale-mr-report:
   stage: lint
   needs: []
@@ -6537,7 +6571,7 @@ latest-tag-stability-check:
     # Tag pipelines may otherwise clone at the project's default depth, which
     # can miss historical tags — fetch them explicitly so
     # resolve_latest_stable_tag() sees the real newest stable release.
-    - git fetch origin --tags --force
+    - !reference [.fetch-tags, script]
   script:
     - bash scripts/check-latest-tag-stability.sh --self-test
     - bash scripts/check-latest-tag-stability.sh
@@ -6735,7 +6769,7 @@ check-release-images:
     # Scheduled pipelines otherwise clone at the project's default depth,
     # which may not include every historical tag — fetch them explicitly so
     # resolve_latest_release_tag() sees the real newest release.
-    - git fetch origin --tags --force
+    - !reference [.fetch-tags, script]
   script:
     - bash scripts/check-release-images.sh --self-test
     - bash scripts/check-release-images.sh
@@ -6844,9 +6878,18 @@ check-release-attestations:
       # shallow; the shallow-file guard keeps a complete repo from erroring.
       if [ "$(git rev-parse --is-shallow-repository)" != "false" ] \
           && [ -f "$(git rev-parse --git-dir)/shallow" ]; then
-        git fetch --unshallow origin
+        attempt=1
+        until git fetch --unshallow origin; do
+          if [ "$attempt" -ge 3 ]; then
+            echo "ERROR: git fetch --unshallow failed after $attempt attempts" >&2
+            exit 1
+          fi
+          echo "git fetch --unshallow failed (attempt $attempt of 3); retrying in 10s" >&2
+          attempt=$((attempt + 1))
+          sleep 10
+        done
       fi
-    - git fetch origin --tags --force
+    - !reference [.fetch-tags, script]
   script:
     - bash scripts/check-release-attestations.sh --self-test
     - bash scripts/check-release-attestations.sh
@@ -6948,7 +6991,7 @@ github-release:
 # America/New_York, MUTATION_TEST=true): 50 shards are too heavy for the Nightly.
 # nightly-load-test keeps its own 00:00 America/New_York schedule
 # (LOAD_TEST_SCHEDULE=true): its latency budgets are noisy on a busy runner. The full schedule table, and
-# what red means for each job, is in docs/development/ci-gates.md.
+# what red means for each job, is in docs/development/ci-gates-schedules.md.
 #
 # ─── Scheduled branch cleanup ─────────────────────────────────────────────────
 #
@@ -7143,7 +7186,15 @@ nightly-load-test:
   interruptible: false  # scheduled-only latency baseline; a merge must not cancel it (#2421)
   extends: .pip-cache
   stage: test
-  needs: []
+  # Wait for the PG matrix legs: with `needs: []` this job ran beside them on its
+  # own NUC and their load breached latency budgets (2026-12-21, 2026-12-24).
+  # optional: the matrix job exists only in non-Sonar scheduled pipelines, so
+  # elsewhere this job still starts at once. A red leg does not block it
+  # (allow_failure there). Other pipelines can still land on the host (#2494).
+  needs:
+    - job: backend-test-pg-matrix-nightly
+      optional: true
+      artifacts: false
   # Needed only by the exit run (LOAD_TEST_EXIT_RUN=true, #2595): its seed took about 41 minutes on
   # the first run, and its worst case (every measured request near the 90 s read timeout, plus up to
   # five 300 s waits for the analytics slot) runs past the project's 60-minute default, which would
@@ -7204,6 +7255,9 @@ nightly-load-test:
     # the committed budgets were derived on it. The exit run (#2588) adds burst users to the aged
     # board after the seed; see VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR.
     VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE: "/tmp/visiban_load_test_analytics_token"
+    # Fifth token, for loadtest_checks, the only member of the owned-checks boards, used
+    # ONLY by the my_checks scenario (#3503).
+    VISIBAN_LOAD_TEST_CHECKS_TOKEN_FILE: "/tmp/visiban_load_test_checks_token"
     # Archived generations on the aged board, 90 days apart: 4 is about a year of
     # history (about 12k cards, 125k movements) behind 2.4k active cards (#2430).
     LOAD_TEST_AGED_GENERATIONS: "4"
@@ -7267,7 +7321,7 @@ nightly-load-test:
     # A dedicated, larger board — never the normal demo board — so this job's
     # fixture size is independent of and cannot collide with seed-demo-data's
     # manual refresh of "Visiban Demo Board".
-    - python manage.py seed_demo_data --force --scale ${LOAD_TEST_SCALE} --extra-boards ${LOAD_TEST_EXTRA_BOARDS} --with-notifications --aged-generations ${LOAD_TEST_AGED_GENERATIONS} --linked-boards --computed-values-board --share-link-board --move-preview-group --assign-extra-board-cards --dimension-matrix-boards
+    - python manage.py seed_demo_data --force --scale ${LOAD_TEST_SCALE} --extra-boards ${LOAD_TEST_EXTRA_BOARDS} --with-notifications --aged-generations ${LOAD_TEST_AGED_GENERATIONS} --linked-boards --computed-values-board --share-link-board --move-preview-group --assign-extra-board-cards --dimension-matrix-boards --owned-checks-boards
     # --set-random-password: same defense in depth as backend-schema-fuzz
     # (#1607, #1609); the load profile does not change passwords today, but the
     # token must not be revocable by one. Throwaway CI database only.
@@ -7275,6 +7329,7 @@ nightly-load-test:
     - python manage.py provision_fuzz_token --username demo1 --token-file "${VISIBAN_LOAD_TEST_OWNER_TOKEN_FILE}" --set-random-password
     - python manage.py provision_fuzz_token --username demo3 --token-file "${VISIBAN_LOAD_TEST_MULTI_BOARD_TOKEN_FILE}" --set-random-password
     - python manage.py provision_fuzz_token --username loadtest_analytics --token-file "${VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE}" --set-random-password
+    - python manage.py provision_fuzz_token --username loadtest_checks --token-file "${VISIBAN_LOAD_TEST_CHECKS_TOKEN_FILE}" --set-random-password
     # Exit run only (#2588): the burst users. The server's per-user analytics limit (2 in flight,
     # analytics_admission.PER_USER_MAX_IN_FLIGHT) is checked before ANALYTICS_MAX_CONCURRENT, so a
     # burst from one user would be refused by that limit whatever the cap is. One plain member of
@@ -7440,6 +7495,7 @@ nightly-load-test:
         --token-file "${VISIBAN_LOAD_TEST_TOKEN_FILE}" \
         --owner-token-file "${VISIBAN_LOAD_TEST_OWNER_TOKEN_FILE}" \
         --multi-board-token-file "${VISIBAN_LOAD_TEST_MULTI_BOARD_TOKEN_FILE}" \
+        --checks-token-file "${VISIBAN_LOAD_TEST_CHECKS_TOKEN_FILE}" \
         --analytics-token-file "${VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE}" \
         --server-pid-file "${VISIBAN_LOAD_TEST_SERVER_PID_FILE}" \
         --min-multi-boards "$((LOAD_TEST_EXTRA_BOARDS + 1))" \
@@ -7501,7 +7557,7 @@ nightly-load-test:
 # $VAR == "true"` rule in this file actually needs (never hardcoded — same
 # reasoning as gate-selftest-parity) and fails, naming the variable, if no
 # *active* GitLab pipeline schedule sets it. See scripts/check-pipeline-schedules.sh
-# and docs/development/ci-gates.md.
+# and docs/development/ci-gates-schedules.md.
 #
 # Runs on every scheduled pipeline, same slot check-release-images/
 # helm-install/helm-netpol already use, so this needs no new schedule of its

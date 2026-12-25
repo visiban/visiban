@@ -112,7 +112,7 @@ class RequestCharsetMiddleware:
     codecs, ``idna``/``undefined`` (which raise), and non-text codecs (``hex``,
     ``base64``, ``rot13``, ...) are refused. An unknown charset name is ignored,
     as Django does. Must stay in ``MIDDLEWARE``
-    (docs/architecture/open-core-boundary.md).
+    (docs/architecture/open-core-boundary-extension-points.md).
 
     Runs right after Security/CORS (so the 400 carries their headers) and before
     anything has touched ``request.GET``/``POST`` yet. Answers the

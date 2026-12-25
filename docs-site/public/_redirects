@@ -122,8 +122,14 @@
 /development/board-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/board-redesign.md 302
 /v1.2/development/board-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/board-redesign.md 302
 /next/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates.md 302
+/next/development/ci-gates-schedules/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-schedules.md 302
+/next/development/ci-gates-selftests/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-selftests.md 302
 /development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
+/development/ci-gates-schedules/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-schedules.md 302
+/development/ci-gates-selftests/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-selftests.md 302
 /v1.2/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
+/v1.2/development/ci-gates-schedules/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-schedules.md 302
+/v1.2/development/ci-gates-selftests/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-selftests.md 302
 /next/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
 /development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
 /v1.2/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
@@ -220,6 +226,8 @@
 # v1.1 URLs of pages it never had, whose newer copy is unpublished
 /v1.1/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
 /v1.1/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
+/v1.1/development/ci-gates-schedules/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-schedules.md 302
+/v1.1/development/ci-gates-selftests/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-selftests.md 302
 /v1.1/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-yield-watch.md 302
 /v1.1/development/rbac-and-broadcast-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/rbac-and-broadcast-gates.md 302
 /v1.1/development/serializer-ts-parity/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/serializer-ts-parity.md 302

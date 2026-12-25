@@ -71,7 +71,7 @@ Change the column dimension with the **Columns** dropdown in the toolbar on the 
 
 #### Pipeline columns
 
-The pipeline view derives a workflow from what's actually happening in the repository, using a first-match ladder:
+The pipeline view derives a workflow from what's happening in the repository, using a first-match ladder:
 
 | Column | An issue lands here when... |
 |---|---|

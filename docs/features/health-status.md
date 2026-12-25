@@ -6,7 +6,7 @@
 
 A board or group admin can mark a board or a group **On track**, **At risk** or **Off track**. A group's status carries down to its subgroups and boards, so one status on a group covers a whole workstream, and any board or subgroup can set its own instead.
 
-**Why it matters:** cards tell you how each piece of work is going, but not whether the workstream as a whole is in trouble. A health status gives a project manager that answer at a glance, on the dashboard, in the group tree and on every board.
+**Why it matters:** cards tell you how each piece of work is going, but not whether the workstream as a whole is in trouble. A health status gives a project manager that answer on the dashboard, in the group tree and on every board.
 
 **How it works:** a status is set by hand, or, on a board that turns on [automatic health status](#auto-health), calculated each night from its lanes' open cards.
 
@@ -47,7 +47,7 @@ You need to be a board admin to set a board's status, and a group admin to set a
 
 **Confirm a status that is still right.** Open the editor without changing the choice, optionally add a note, and click **Confirm status**. That records that someone checked, refreshes "Set … ago", and adds a "confirmed" line to the history.
 
-**Save** with an unchanged choice just closes the editor; only **Confirm status** records a check. A note is saved only with **Save** or **Confirm status**; Cancel, Escape or clicking elsewhere discards it.
+**Save** with an unchanged choice only closes the editor; only **Confirm status** records a check. A note is saved only with **Save** or **Confirm status**; Cancel, Escape or clicking elsewhere discards it.
 
 To go back to the inherited status, choose **Inherit from** *group name* and save. On a top-level group or a personal board, which has nothing above it, that choice is **No status**, which clears the status.
 
@@ -137,11 +137,11 @@ A board admin can also give a single swimlane its own status. On a board with on
     To change or clear it, choose the lane's status pill; **No status** clears it. Only board admins can set or clear a lane's status.
 - **Where it shows:** beside the lane's name in its header band. On a collapsed lane only the shape shows, next to the name; the word is still read out by screen readers. A lane with no status shows nothing to anyone who is not a board admin.
 - **It is independent of the board's own status:** a lane's status never comes from the board's, and a status set by hand on the board never changes a lane.
-    - A lane with no status means just that, *no status*: unlike a board, whose empty status means "inherit from the group above", a lane never inherits, so its pill is never dashed.
+    - A lane with no status means *no status*: unlike a board, whose empty status means "inherit from the group above", a lane never inherits, so its pill is never dashed.
     - On a board with [automatic health status](#auto-health) on, the board's *calculated* status is the worst of its lanes' statuses.
 - **Who sees it:** everyone who can see the board, and a change reaches everyone with the board open at once. A public share link does not show lane status.
 - **Export and import:** a board's JSON export carries each lane's status, and importing the file restores it.
-- **Note, confirm and history (1.3):** like a board, a lane's status editor has an optional **Note**, **Confirm status** (keep the same status and restart its review clock) and **History**, which answers "when did Acme go red, and who said so".
+- **Note, confirm and history (1.3):** like a board, a lane's status editor has an optional **Note**, **Confirm status** (keep the same status and restart its review clock) and **History**. History answers "when did Acme go red, and who said so".
     - Everyone who can see the board can open a lane's history; only board admins can set or confirm.
     - On a board with [automatic health status](#auto-health), each change of a lane's *calculated* status is in its history too, marked as calculated and with the reason.
     - The history, the note's author and the time are never exported or imported: an imported lane starts with no history.
@@ -185,16 +185,16 @@ On **Home**, a board row (under the status pill) and a *Jump back in* tile (afte
 
 **Recompute now.** Board admins can run the calculation at once with **Recompute now**, in **Board Settings** → **Health status** (next to *Last computed*) and at the bottom of the board's status editor. It is limited to 30 runs per hour per person.
 
-**When the time updates.** A status that changes is pushed to everyone viewing the board at once. A run that changes nothing (the same status and counts as last time) is not pushed, so on another open tab or another person's screen *Computed 3h ago* updates on reload or on the next change; the person who clicked **Recompute now** sees the new time straight away.
+**When the time updates.** A status that changes is pushed to everyone viewing the board at once. A run that changes nothing (the same status and counts as last time) is not pushed, so on another open tab or another person's screen *Computed 3h ago* updates on reload or on the next change. The person who clicked **Recompute now** sees the new time straight away.
 
 **Never computed.** The nightly run is a [scheduled job](../administration/scheduled-jobs.md) (`compute_health_status`, 02:00 by default). Turning automatic health on calculates the board and its lanes at once, and so does creating a board with it turned on, so they show the time of that run (*Computed 3h ago*).
 
 On an install that does not run the scheduler nothing updates them after that: the time keeps aging until someone uses **Recompute now**, so an old calculated value always says how old it is. **Never computed** is shown for a lane added since the last run, and for any board or lane that has no calculation time yet.
 
-**"Overdue" follows the instance time zone.** A due date is a plain date, so "overdue" turns over at midnight in the `INSTANCE_TIMEZONE` setting, which is UTC unless your administrator sets it (see [Instance time zone](../administration/configuration.md#instance-time-zone)).
+**"Overdue" follows the instance time zone.** A due date is a plain date, so "overdue" turns over at midnight in the `INSTANCE_TIMEZONE` setting, which is UTC unless your administrator sets it (see [Instance time zone](../administration/configuration-features.md#instance-time-zone)).
 
 - With the default, a team far from UTC can see a card read as overdue a few hours early or late.
-- The card face uses the same rule and zone (see [Overdue](cards.md#overdue)).
+- The card face uses the same rule and zone (see [Overdue](cards-display.md#overdue)).
 - The count changes as of the next auto run: the scheduled job runs at 02:00 UTC unless your administrator moves it, so a card that turns overdue at local midnight is not counted until then (or until a board admin uses **Recompute now**).
 
 **History.** A calculated change of the board's status is listed in its **History** as **Automatic**, with the reason (for example *Auto: 1 lane off track (Acme)* or *Auto: every lane on track*). A change of a lane's calculated status is listed in that lane's own **History** (see [Lane status](#lane-status)).

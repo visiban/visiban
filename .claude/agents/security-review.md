@@ -91,7 +91,7 @@ Work through each category. For categories with no findings from the scans, stat
 
 #### Security invariants registry
 
-Read the whole of `docs/development/security-invariants.md`; a partial read has missed later rules and the import-scoping section. If the diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
+Read the whole registry: the index `docs/development/security-invariants.md` and every rule page, `docs/development/security-invariants-*.md`. The index only lists the rules; their text and tables are on the rule pages. A partial read has missed later rules and the import-scoping section. If the diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
 
 For design-level trust-boundary questions that precede code, see the `threat-model` skill (`.claude/skills/threat-model/SKILL.md`), which runs upstream of `architect`.
 

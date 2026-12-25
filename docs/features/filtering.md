@@ -8,7 +8,7 @@ Filters, saved filters, overlays, presets, and views change what you see, not th
 
 The toolbar's **Filters** button opens a panel. Its header, search box and footer stay in place; only the list scrolls.
 
-The header shows **Filters**, the number active (for example "2 active") and a **Filter bar** switch that shows or hides the full filter bar (tooltip "Show the filter bar (F)" or "Hide the filter bar (F)"); using it keeps the panel open.
+The header shows **Filters**, the number active (for example "2 active") and a **Filter bar** switch that shows or hides the full filter bar (tooltip "Show the filter bar (F)" or "Hide the filter bar (F)"). Using it keeps the panel open.
 
 Top to bottom the panel has:
 
@@ -78,16 +78,16 @@ The **Lane filters** row closes the panel and opens the lane filter rules.
 - The panel and the filter bar edit the same filters, so a change in one shows in the other and in saved filters. Most also show in the page address, including (1.3+) **Sub-column** and **Column checks** (see [Sub-columns and checks](sub-columns.md#filtering-by-sub-column-and-track-state)).
 - While the filter bar is shown, a chevron at its right end (**Hide filter bar**) closes it and returns focus to **Filters**. Hidden filters keep applying, and the button keeps its count.
 
-<a id="advanced"></a>**Advanced.** Everything not up front sits under an **Advanced** heading at the end of the list (Enter or Space toggles it), in this order: **Match filters with: And / Or** (once two filters are active; by default a card must [match every filter](filter-sharing.md#match-all-or-any)), **Priority**, **Parent** and **Parent lane**, your custom fields, **Entry requirements**, **Sub-column**, **Column checks**, then **Lane filters**. See [when Advanced opens](filter-reference.md#when-advanced-opens).
+<a id="advanced"></a>**Advanced.** Everything not up front sits under an **Advanced** heading at the end of the list (Enter or Space toggles it). The section holds, in this order: **Match filters with: And / Or** (once two filters are active; by default a card must [match every filter](filter-sharing.md#match-all-or-any)), **Priority**, **Parent** and **Parent lane**, your custom fields, **Entry requirements**, **Sub-column**, **Column checks**, then **Lane filters**. See [when Advanced opens](filter-reference.md#when-advanced-opens).
 
 - **Typing a field's name** in the panel search opens Advanced; press **Enter** on the matching field and the search clears, Advanced is open and that field's choices are open with focus on them.
 - The toolbar **Filters** badge and the filter bar count and chip Advanced filters like any other. Page-address parameters and saved filters are unchanged.
 
 ## Quick filters in the board toolbar
 
-The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are described under [Show chips](cards.md#show-chips): turning on more than one (1.3+), the **Showing X of N** count, **Clear** and the `?show=` address. **Stale** means past the stale threshold of the card's own column. They work with the Filters panel (both apply).
+The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are described under [Show chips](cards-display.md#show-chips): turning on more than one (1.3+), the **Showing X of N** count, **Clear** and the `?show=` address. **Stale** means past the stale threshold of the card's own column. They work with the Filters panel (both apply).
 
-- A collapsed lane, and a column that is collapsed or hidden through **View**, still show their cards as squares or a count, so those cards count in X; cards in a lane hidden through **View** or the lane filter do not.
+- A collapsed lane, and a column that is collapsed or hidden through **View**, still show their cards as squares or a count, so those cards count in X. Cards in a lane hidden through **View** or the lane filter do not.
 - The browser may show the comma in `?show=overdue,stale` as `%2C`, and links with a single value keep working.
 - Screen readers hear which are on when you change them, for example "Showing 9 of 114 cards, overdue or stale".
 

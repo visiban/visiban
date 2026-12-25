@@ -78,7 +78,7 @@ This is by decision, for the same reasons as a group join (see [Decision record]
 
 Emitted by the [board invite](boards.md#board-invites) endpoints. Refetch
 signals only: every board subscriber receives them, including non-admins, so
-they carry just the invite id.
+they carry only the invite id.
 
 - Admin clients refetch `GET /boards/{id}/invite-links/` (board admin only) for
   the details.

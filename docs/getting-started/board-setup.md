@@ -27,7 +27,7 @@ Columns are the steps in your pipeline, for example Backlog, In Progress, Review
 - **Rename a column:** click its name in the header. Press Enter to confirm or Escape to cancel.
 - **Everything else:** open the header's **`⋮`** menu and choose **Column settings…**: General, Limits & aging, Entering this column, Completion and Sub-columns & checks.
 
-**Go deeper:** WIP limits, weight limits, and every other column option are in [Lay out the board: Columns](../features/board.md#columns).
+**Go deeper:** WIP limits, weight limits, and every other column option are in [Lay out the board: Columns](../features/board-columns.md#columns).
 
 ## Marking the Done column
 
@@ -47,7 +47,7 @@ Mark every column where work finishes as **done** (for example "Done", "Closed",
 **How it works:** Marking a column done tells Visiban to:
 
 - **Exclude it from the dwell-time heatmap**, so completed work doesn't inflate time-in-column figures for active columns
-- **Count a card's first entry into it as completion**, which powers the **Finished (7d)** and **Finished (30d)** figures in the Summary view and the [flow metric](../features/analytics.md#flow-metrics) charts
+- **Count a card's first entry into it as completion**, which powers the **Finished (7d)** and **Finished (30d)** figures in the Summary view and the [flow metric](../features/analytics-flow-charts.md#flow-metrics) charts
 
 Archived cards use their archive timestamp as the exit time, so they don't accumulate dwell time after archiving.
 

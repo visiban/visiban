@@ -200,7 +200,7 @@ docker compose -f docker-compose.prod.yml up -d
 **Watch out:**
 
 - Check out the release tag, not `main`: `main` can hold compose and nginx changes that the released images don't support yet.
-- Changing `APP_VERSION` is the step that actually upgrades. Without it, `pull` fetches the version you already run.
+- Changing `APP_VERSION` is the step that upgrades. Without it, `pull` fetches the version you already run.
 - `up -d` doesn't update the nginx config. When a release you crossed changed it, [re-render it and recreate nginx](upgrade.md#5-re-render-the-nginx-config).
 
 **How it works:** The `backend-init` service applies the new migrations before the new backend starts, and `frontend-build` copies the new SPA into place. See the [Upgrade guide](upgrade.md) for version-specific notes and rollback. Then check the backend logs:
@@ -274,6 +274,18 @@ docker compose -f docker-compose.prod.yml up -d
     The backend cannot connect to the database between the two steps.
 
 ## When production misbehaves
+
+<a id="first-boot-permission-error"></a>
+
+**First boot: `backend-init` exits with `PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'`.** This affects backend images up to and including 1.2.0, on a fresh install and on the first start after an upgrade from 1.0 or 1.1, because 1.2 added the `staticfiles` volume; 1.3 images create the directories themselves. The command that starts the stack (`./init-prod.sh`, `up -d`, or the migrate step of the [upgrade guide](upgrade.md#standard-upgrade-steps)) stops with `service "backend-init" didn't complete successfully: exit 1`. The `PermissionError` is in the `backend-init` log (`docker compose -f docker-compose.prod.yml logs backend-init`). The older image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them.
+
+Give both volumes to uid 1001 once:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
+```
+
+Then repeat the command that failed.
 
 **`certbot: error: Could not bind to port 80`:** Something else is using port 80. Stop it, then re-run the init script:
 

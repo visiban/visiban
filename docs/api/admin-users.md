@@ -223,7 +223,7 @@ Deactivate a user account and transfer ownership of any boards they own to other
 
 Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2-behavior.md)).
 
-*(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websocket-connecting.md#board-channel) with the new `owner`, recorded in the board's change feed, and a board in a group also receives it on that [group's channel](websocket-group-channel.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
+*(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websocket-connecting.md#board-channel) with the new `owner`, recorded in the board's change feed. A board in a group also receives it on that [group's channel](websocket-group-channel.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
 
 **Permission:** `IsSiteAdmin`. Cannot deactivate your own account. Only a superuser can deactivate a superuser account (`400`).
 
@@ -290,7 +290,7 @@ Clear the target user's per-account login lockout early (#1203). The `login_fail
 
 **Permission:** `IsSiteAdmin`. Only a superuser can clear the lockout of a superuser account (`400` otherwise).
 
-Idempotent — calling it on an account that isn't currently locked out succeeds and changes nothing. Visiban accepts login by username or email, and since 1.2 (#1206) both count against one lockout keyed on the account; this clears that lockout, plus the username- and email-string buckets (used for identifiers that don't resolve to exactly one account, and by lockouts recorded before the upgrade).
+Idempotent — calling it on an account that isn't currently locked out succeeds and changes nothing. Visiban accepts login by username or email, and since 1.2 (#1206) both count against one lockout keyed on the account. The call clears that lockout, plus the username- and email-string buckets (used for identifiers that don't resolve to exactly one account, and by lockouts recorded before the upgrade).
 
 **Request body:** none.
 

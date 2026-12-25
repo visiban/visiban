@@ -175,7 +175,7 @@ def notify_checklist_item_assigned(*, item, card, board, actor, previous_assigne
         return []
     # Notify only current board members. ``create_notifications`` has no
     # membership check of its own, so each producer limits its recipients
-    # (docs/development/security-invariants.md, "Notification producers"); an
+    # (docs/development/security-invariants-accounts.md, "Notification producers"); an
     # assignee on the row is not evidence of current access.
     from ..utils import _get_effective_member_ids
 

@@ -91,7 +91,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
   any blocked write. Keep internal detail (hostnames, ticket links, names) out of it.
 - **Site admins are exempt** and keep full read/write access, whether they're signed in
   through the browser or using a personal access token. Admins still see the notice, so they
-  can tell at a glance that the instance is not in its normal state.
+  can tell that the instance is not in its normal state.
 
 !!! warning "You cannot lock yourself out"
     Signing in, signing out, password reset, the forced password/username change flows, SSO

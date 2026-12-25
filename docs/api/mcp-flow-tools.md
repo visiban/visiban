@@ -10,7 +10,7 @@ Ask how work is flowing on a board, which cards need attention, and what the com
 
 > **Added in 1.3** (#1151)
 
-Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](../features/analytics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
+Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](board-flow-metrics.md) (ADR #1532; both default to 90 days). Cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`. WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
 
 **Yes, but:** WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 
@@ -71,7 +71,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
     - `days` and `total_days` are rounded to 0.1. `top_reasons` is ordered by block count, then by time, and holds at most 10. `reason_count` *(added in 1.3)* is the number of distinct reasons before that cut.
 - **`blocked_summary`:** for the same window, `swimlane_id` and `label_id`, with reasons ranked by blocked time (not block count, as in `blocked`).
 
-**Yes, but:** The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts); use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
+**Yes, but:** The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts). Use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
 
 ## `aging_cards`
 

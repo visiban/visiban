@@ -50,7 +50,7 @@ Returns site-level configuration. This endpoint is public — no authentication 
 | `maintenance_mode` | boolean | `true` / `false` | Whether the instance is in read-only [maintenance mode](admin-settings.md#maintenance-mode). Added in 1.2. |
 | `maintenance_message` | string | text / `""` | The maintenance notice. |
 | `maintenance_window` | object or null | `{"starts_at", "expected_end_at"}` / `null` | The [scheduled maintenance window](admin-settings.md#scheduled-window), upcoming or active. |
-| `instance_timezone` | string | IANA zone, e.g. `"UTC"` | The [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone) setting: the zone whose date decides when a card turns overdue. |
+| `instance_timezone` | string | IANA zone, e.g. `"UTC"` | The [`INSTANCE_TIMEZONE`](../administration/configuration-features.md#instance-time-zone) setting: the zone whose date decides when a card turns overdue. |
 | `docs_base_url` | string or null | `http(s)` URL / `null` | Where the in-app help links point. |
 | `board_import_max_bytes` | integer | bytes, e.g. `26214400` | The largest file [`POST /api/v1/boards/import/`](boards.md#post-apiv1boardsimport) accepts. |
 
@@ -72,7 +72,7 @@ Returns site-level configuration. This endpoint is public — no authentication 
     - It is the **Docs address** a site admin set in [Site admin → General → Help links](../administration/admin-panel.md#help-links), or `null` when unset (the web app then uses its build-time `VITE_DOCS_BASE_URL`, else `docs.visiban.com`).
     - Always `http://` or `https://`, with no user name, password, query or fragment; a client should still check the scheme before using it in a link. Added in 1.3.
 - **`board_import_max_bytes`:**
-    - The larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (see [Import limits](../administration/limits.md#import-limits)). The import dialog checks a file against it before uploading; the endpoint enforces the same value.
+    - The larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (see [Import limits](../administration/limits-import.md#import-limits)). The import dialog checks a file against it before uploading; the endpoint enforces the same value.
     - A deployment size, not caller dependent. Added in 1.3.
 
 Every field describes the instance, not the caller, so anonymous and signed-in requests get the same body. Read `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, and `demo_next_reset_at` here rather than from `/auth/user/` (see [Frozen instance flags](auth-profile.md#frozen-instance-flags-on-authuser)).
@@ -145,7 +145,7 @@ What a registration for an address that another account already uses gets depend
     - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
 - **`optional`** or **`none`** (the default is `optional`) — `400 Bad Request` with `{"email": ["User is already registered with this e-mail address."]}`, as before. In these modes a new registration is signed in immediately and receives a token, which a registration that creates no account cannot match, so the existing response is kept.
 
-"In use" means another active account's email, an address another account has verified, or another account's username, compared ignoring case. Registration is rate-limited per IP address (`register` scope, 10 requests per minute) in every mode. To make registration answer every address the same way, set `EMAIL_VERIFICATION=mandatory` (see [Configuration](../administration/configuration.md)).
+"In use" means another active account's email, an address another account has verified, or another account's username, compared ignoring case. Registration is rate-limited per IP address (`register` scope, 10 requests per minute) in every mode. To make registration answer every address the same way, set `EMAIL_VERIFICATION=mandatory` (see [Configuration](../administration/configuration-env-vars.md#environment-variables)).
 
 #### Invite-only mode
 

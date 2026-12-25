@@ -940,7 +940,7 @@ class SeedDemoSiteTests(TestCase):
         ``--demo-site`` requires DEMO_MODE and the hourly reset empties every
         table including the action log, so a first seed and a re-seed (which
         re-sets the passwords) write no ``user.password_set`` entry. See the "Demo-site
-        seed password" row of docs/development/security-invariants.md.
+        seed password" row of docs/development/security-invariants-revocation.md.
         """
         # No gallery boards (#3169): only the action log is asserted on.
         with _demo_site_without_gallery():

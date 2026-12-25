@@ -17,6 +17,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend
 |---|---|---|
 | Browser cannot connect | Is `nginx` running? Are ports 80 and 443 open? | [Production problems](compose-operations.md#when-production-misbehaves) |
 | `502 Bad Gateway` | Is `backend` healthy yet? Read its log | [Production problems](compose-operations.md#when-production-misbehaves) |
+| `service "backend-init" didn't complete successfully: exit 1` on first boot, or on the first start after upgrading to 1.2 | On an image that is 1.2.0 or older, look for `PermissionError` in the `backend-init` log | [Production problems](compose-operations.md#first-boot-permission-error) |
 | `400 Bad Request` | Is your domain in `ALLOWED_HOSTS`? | [Installation](../getting-started/installation.md#pre-flight-security-checklist) |
 | Certificate warning or certbot error | DNS record, port 80, `TLS_MODE` | [TLS modes](../getting-started/installation.md#tls-modes), [Production problems](compose-operations.md#when-production-misbehaves) |
 | A service exits at startup | Read its log for a missing setting | [Configuration](configuration.md) |
@@ -42,7 +43,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend
 | **Live** dot stays yellow | Backend, Valkey, then the proxy's WebSocket headers | [Production problems](compose-operations.md#when-production-misbehaves) |
 | Others' changes do not appear | Readiness says `degraded` | [Monitoring](monitoring.md#what-to-probe) |
 | Nobody can save changes | Is maintenance mode on? | [Maintenance mode](maintenance-mode.md) |
-| Attachment upload refused | Is **File uploads** off? Is the file over the limit? | [Features](admin-panel.md#features), [limits](limits.md) |
+| Attachment upload refused | Is **File uploads** off? Is the file over the limit? | [Features](admin-panel.md#features), [limits](limits-attachments.md#attachment-limits) |
 | Notification email not arriving | SMTP settings | [Email](email.md) |
 | Stale or due-date notices never arrive | Is the scheduler on? | [Scheduled jobs](scheduled-jobs.md) |
 

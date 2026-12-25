@@ -6,7 +6,7 @@ _HINT = (
     "(subclasses are accepted); a later settings include, such as the "
     "enterprise one, may have overridden it. To opt out deliberately, add "
     '"accounts.E001" to SILENCED_SYSTEM_CHECKS. See '
-    "docs/architecture/open-core-boundary.md."
+    "docs/architecture/open-core-boundary-extension-points.md."
 )
 
 
@@ -220,7 +220,7 @@ def check_pending_action_middleware_installed(app_configs, **kwargs):
     middleware = list(getattr(settings, "MIDDLEWARE", None) or [])
     hint = (
         f'Keep "{_PENDING_ACTION_MIDDLEWARE}" in MIDDLEWARE, after '
-        f'"{_AUTHENTICATION_MIDDLEWARE}". See docs/development/security-invariants.md, Rule 1.'
+        f'"{_AUTHENTICATION_MIDDLEWARE}". See docs/development/security-invariants-accounts.md, Rule 1.'
     )
     gate = _middleware_index(middleware, _PENDING_ACTION_MIDDLEWARE)
     if gate is None:
@@ -276,7 +276,7 @@ def check_operator_changepassword_command(app_configs, **kwargs):
                 f"The {name} command is provided by {provider!r}, not by operator_commands.",
                 hint=(
                     'Keep "operator_commands" in INSTALLED_APPS, before "django.contrib.auth". '
-                    "See docs/development/security-invariants.md, Rule 3."
+                    "See docs/development/security-invariants-revocation.md, Rule 3."
                 ),
                 id=check_id,
             )

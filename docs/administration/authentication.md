@@ -89,7 +89,7 @@ For API details, see [Authentication API — Forgot password](../api/auth-login.
 
 > **Added in 1.2** (#1314)
 
-Visiban never attaches a provider to an existing account just because the emails match, because a provider can report an address it never verified. Instead:
+Visiban never attaches a provider to an existing account only because the emails match, because a provider can report an address it never verified. Instead:
 
 - **Someone signs in with a provider whose email already belongs to an account.** The login page says "You already have a Visiban account" and asks them to sign in the usual way: with their password, or, when the provider verified the email and the account has no password, with the provider the account already uses ("Continue with GitHub"). Once signed in, a one-time **Connect {Provider}?** prompt offers to connect the provider they first tried.
     - The prompt names the provider account that tried (for example its GitHub username), so someone on a shared computer who doesn't recognize it can decline.

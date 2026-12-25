@@ -62,7 +62,7 @@ Return recent successful board exports for audit. Requires board `admin` or `sit
 
 A `member`, `collaborator`, or `viewer` gets `403 Forbidden` with body `{"detail": "Export history is restricted to board admins."}`. Failed exports (permission denied, rate limited) are not logged.
 
-A CSV export is recorded before its first byte is sent (since 1.3, #2585), because a download that is cut off has still delivered data: its `row_count` is the board's card count until the download completes, then the number of rows sent. So an interrupted CSV download appears in this list.
+A CSV export is recorded before its first byte is sent (since 1.3, #2585), because a download that is cut off has still delivered data. The export's `row_count` is the board's card count until the download completes, then the number of rows sent. So an interrupted CSV download appears in this list.
 
 **Query parameters:** `offset` (default `0`) and `page_size` (default `50`, max `200`).
 

@@ -223,10 +223,10 @@ Get board summary. Response includes:
     - Limits only the export action and its file formats. It does not restrict ordinary reads (`/cards/`, `/full/`, `/api/v1/cards/`, timeline, MCP), which follow board membership.
 - **`card_density`:**
     - The default is `"comfortable"` for new boards; existing boards on upgrade are migrated to `"dense"` to preserve their pre-1.1 visual.
-    - Drives how much metadata renders on the card face; see the [Card density](../features/cards.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`.
+    - Drives how much metadata renders on the card face; see the [Card density](../features/cards-display.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`.
 - **`show_wip_at_limit`:**
     - The reading shows once the row's card count exactly equals its `wip_limit`. The expanded column header ignores it, and the collapsed column strip shows a calm `=` cue at the limit.
-    - Purely ambient; it does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board.md#at-limit-wip-indicator) feature doc.
+    - Purely ambient; it does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board-column-limits.md#at-limit-wip-indicator) feature doc.
 - **`always_show_column_rules`:**
     - Column rules are entry requirements and stale thresholds. They show whatever each person's own [`show_column_rules`](authentication.md#get-apiv1authme) says.
     - Display only, because rules are in every payload either way. Admin-only when writing, and every change is audited.
@@ -296,7 +296,7 @@ Get board summary. Response includes:
     - The `uid` of a column of this board that is not a done column, where [cycle time and age](../features/flow-metrics.md#flow-metric-definitions) start. `null` keeps the default definitions: the first move out of the column a card was created in.
     - A done column or another board's column returns `400 Bad Request`; send `null` to clear. Not accepted with a non-null value on create (a new board has no columns yet).
     - Sending the current value back unchanged is accepted even if that column has since been deleted or marked done; such a value reads as unset.
-    - Changing it re-measures the board's history and the `definition` the [metrics endpoints](../features/analytics.md) return for cycle time and age. Every change is recorded in `BoardSettingChange` (since 1.3).
+    - Changing it re-measures the board's history and the `definition` the [metrics endpoints](board-flow-metrics.md) return for cycle time and age. Every change is recorded in `BoardSettingChange` (since 1.3).
     - Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload.
 - **`time_zone`:**
     - An [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), for example `America/Los_Angeles`, used by [flow metrics](../features/flow-metrics.md#flow-metric-definitions). `null` is the rule every board had before.
