@@ -467,6 +467,7 @@ Established by the Trello import wizard (`components/Board/TrelloImportModal.tsx
 - `ImportBoardModal` reads a chosen `.json` once, for `date_anchor` and the `bundle` key, and awaits that read before it submits, so a file is never uploaded twice. Group mode swaps the title, name label and limits, replaces Include and Dates with "In this file", and cannot be dismissed while importing.
 - Never show a server "Board at index N"; use the board's name.
 - An export that can be refused downloads through axios as a blob, never `window.open`.
+- **An export that loses parent/child links says so before the download (#3512)**, in a mounted `role="status"` region just above the buttons, `text-sm text-fg-secondary`: a loss the user may accept, so no warning color. The group dialog gives the count; a single-board export gives none (`BoardExportLinksNote`, shared by the export dialog and Board settings → Export). No notice at zero or when the estimate fails, and the file never mentions it.
 - While a group import runs, the name field is `readOnly` with `aria-disabled`, not `disabled`: Enter in it starts the import, and a disabled field would drop focus out of the dialog.
 
 ## Ordered definition list with a limit (#1851)

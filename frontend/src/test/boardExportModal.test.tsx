@@ -26,7 +26,7 @@ describe('BoardExportModal', () => {
     mockExportBoardCsv.mockImplementation(() => undefined)
     // #2897: no files on the board by default, so the files option stays hidden.
     ;(getBoardExportFilesEstimate as ReturnType<typeof vi.fn>).mockResolvedValue({
-      file_count: 0, file_bytes: 0, max_bytes: 268435456,
+      file_count: 0, file_bytes: 0, max_bytes: 268435456, links_left_out: 0, can_export_group: null,
     })
   })
 
@@ -236,7 +236,7 @@ describe('BoardExportModal', () => {
     const estimate = getBoardExportFilesEstimate as ReturnType<typeof vi.fn>
 
     it('shows the option with the size estimate and downloads a zip when checked', async () => {
-      estimate.mockResolvedValue({ file_count: 3, file_bytes: 2 * 1024 * 1024, max_bytes: 268435456 })
+      estimate.mockResolvedValue({ file_count: 3, file_bytes: 2 * 1024 * 1024, max_bytes: 268435456, links_left_out: 0, can_export_group: null })
       render(<BoardExportModal {...defaultProps} />)
       const box = await screen.findByRole('checkbox', { name: 'Include files (zip)' })
       expect(screen.getByText('About 2.0 MB for 3 files')).toBeInTheDocument()
@@ -247,7 +247,7 @@ describe('BoardExportModal', () => {
     })
 
     it('disables the option when the files are over the cap', async () => {
-      estimate.mockResolvedValue({ file_count: 1, file_bytes: 300, max_bytes: 200 })
+      estimate.mockResolvedValue({ file_count: 1, file_bytes: 300, max_bytes: 200, links_left_out: 0, can_export_group: null })
       render(<BoardExportModal {...defaultProps} />)
       const box = await screen.findByRole('checkbox', { name: 'Include files (zip)' })
       expect(box).toBeDisabled()
@@ -264,11 +264,50 @@ describe('BoardExportModal', () => {
     })
 
     it('hides the option for CSV', async () => {
-      estimate.mockResolvedValue({ file_count: 2, file_bytes: 10, max_bytes: 200 })
+      estimate.mockResolvedValue({ file_count: 2, file_bytes: 10, max_bytes: 200, links_left_out: 0, can_export_group: null })
       render(<BoardExportModal {...defaultProps} />)
       await screen.findByRole('checkbox', { name: 'Include files (zip)' })
       await userEvent.click(screen.getByText('CSV'))
       expect(screen.queryByRole('checkbox', { name: 'Include files (zip)' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Links left out, #3512', () => {
+    const estimate = getBoardExportFilesEstimate as ReturnType<typeof vi.fn>
+    const files = { file_count: 0, file_bytes: 0, max_bytes: 200 }
+
+    it.each([
+      [true, "Not included: parent/child links to cards on other boards. To keep them, use Export group on the group's page. It keeps links between boards directly in the same group."],
+      [null, "Not included: parent/child links to cards on other boards. To keep them, both boards need to be directly in the same group first. Then use Export group on the group's page."],
+      [false, 'Not included: parent/child links to cards on other boards.'],
+    ])('says so for every format when can_export_group is %s', async (can_export_group, text) => {
+      estimate.mockResolvedValue({ ...files, links_left_out: 3, can_export_group })
+      render(<BoardExportModal {...defaultProps} />)
+      // Mounted before its text, so the text is announced.
+      const region = screen.getByRole('status')
+      expect(region).toBeEmptyDOMElement()
+      await screen.findByText(text)
+      expect(region).toHaveTextContent(text)
+      await userEvent.click(screen.getByText('CSV'))
+      expect(region).toHaveTextContent(text)
+      await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+      expect(mockExportBoardCsv).toHaveBeenCalledWith(42)
+    })
+
+    it('says nothing for a board that loses no link', async () => {
+      estimate.mockResolvedValue({ ...files, links_left_out: 0, can_export_group: true })
+      render(<BoardExportModal {...defaultProps} />)
+      await act(async () => {})
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+
+    it('says nothing and still exports when the estimate fails', async () => {
+      estimate.mockRejectedValue(new Error('403'))
+      render(<BoardExportModal {...defaultProps} />)
+      await act(async () => {})
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      await userEvent.click(screen.getByRole('button', { name: 'Export JSON' }))
+      expect(mockExportBoardJson).toHaveBeenCalledWith(42)
     })
   })
 })

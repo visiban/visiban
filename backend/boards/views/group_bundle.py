@@ -78,7 +78,10 @@ def _options():
 
 
 def is_estimate(request):
-    """``?estimate=true``: what an export would include. Reads no board content."""
+    """``?estimate=true``: what an export would include, and how many links it leaves out.
+
+    Names boards only; from the cards it reads nothing but a count of links.
+    """
     return single._query_flag(request, "estimate")
 
 
@@ -168,6 +171,11 @@ def export_group_bundle(request, group):
         return Response({
             "max_boards": MAX_BOARDS,
             "boards": [{"id": b.pk, "name": b.name, "included": ok} for b, _role, ok in visible],
+            # Here only, so the dialog can say it before the download (#3512).
+            # The file never says that something was left out (ADR 0020).
+            "links_left_out": card_links.links_left_out_for_viewer(
+                [b.pk for b, _role, ok in visible if ok], user,
+            ),
         })
     if not visible:
         return _refuse("This group has no boards you can export.", ExportErrorCode.NOTHING_TO_EXPORT)

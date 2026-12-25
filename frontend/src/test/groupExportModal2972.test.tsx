@@ -11,7 +11,7 @@ vi.mock('../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 const get = client.get as unknown as Mock
 
 const row = (id: number, name: string, included = true) => ({ id, name, included })
-const estimate = (boards: ReturnType<typeof row>[], max_boards = 20) => ({ data: { max_boards, boards } })
+const estimate = (boards: ReturnType<typeof row>[], max_boards = 20, links_left_out = 0) => ({ data: { max_boards, boards, links_left_out } })
 const LONG = 'A board name that is far too long to fit on one line of a narrow dialog, so it has to wrap'
 
 const httpError = (status: number, body?: unknown, headers: Record<string, string> = {}) => ({
@@ -80,6 +80,33 @@ describe('GroupExportModal estimate (#2972)', () => {
     expect(screen.getByText(/^Not included: boards in subgroups, files and members\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /exporting a group/ })).toHaveAttribute('href', expect.stringContaining('features/export-import/#export-a-group-of-boards'))
     expect(footer(dialog)).toEqual(['Cancel', 'Export'])
+  })
+
+  it.each([
+    [1, '1 parent/child link to a card on a board outside this file will be left out.'],
+    [12, '12 parent/child links to cards on boards outside this file will be left out.'],
+  ])('says before the download that %i link(s) will be left out, in the live region (#3512)', async (count, text) => {
+    answer(estimate([row(1, 'Initiatives'), row(2, 'Delivery')], 20, count), new Promise(() => {}))
+    const { dialog } = open()
+    const note = await screen.findByText(text)
+    expect(status(dialog)).toContainElement(note)
+    expect(note).not.toHaveClass('sr-only')
+    // It stays while the file is prepared.
+    fireEvent.click(await exportButton())
+    expect(await screen.findByText(/^Preparing the file\./)).toBeInTheDocument()
+    expect(note).toBeInTheDocument()
+  })
+
+  it('says nothing about links when none is left out, or when nothing can be exported (#3512)', async () => {
+    answer(estimate([row(1, 'Initiatives'), row(2, 'Delivery')]))
+    const first = open()
+    await screen.findByText(/^2 boards will be saved/)
+    expect(status(first.dialog)).toBeEmptyDOMElement()
+    first.unmount()
+    answer(estimate([row(1, 'Initiatives', false)], 20, 3))
+    const second = open()
+    await waitFor(() => expect(within(second.dialog).queryByText('Checking boards…')).not.toBeInTheDocument())
+    expect(second.dialog).not.toHaveTextContent('outside this file')
   })
 
   it('lists the boards that are left out last, with the reason', async () => {

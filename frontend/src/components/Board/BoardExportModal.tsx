@@ -7,6 +7,7 @@ import {
   getBoardExportFilesEstimate,
   type BoardExportFilesEstimate,
 } from "../../api/boards";
+import { BoardExportLinksNote } from "./BoardExportLinksNote";
 import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
 import { formatFileSize } from "./trello/trelloImportCopy";
 
@@ -34,7 +35,7 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
         if (!cancelled) setEstimate(e);
       })
       .catch(() => {
-        // No estimate (a demo, a restricted board): the option stays off.
+        // No estimate (a demo, a restricted board): the option stays off, and no links notice.
         if (!cancelled) setEstimate(null);
       });
     return () => {
@@ -131,12 +132,16 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
           </div>
         )}
 
-        <button
-          onClick={handleExport}
-          className="w-full bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        >
-          Export {withFiles ? "ZIP" : exportFormat.toUpperCase()}
-        </button>
+        {/* One flex item, so the empty status region adds no gap. */}
+        <div>
+          <BoardExportLinksNote estimate={estimate} className="mb-3" />
+          <button
+            onClick={handleExport}
+            className="w-full bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            Export {withFiles ? "ZIP" : exportFormat.toUpperCase()}
+          </button>
+        </div>
 
         <p className="text-xs h-4">
           {/* Always-mounted failure slot (#2232). */}

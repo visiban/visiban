@@ -270,6 +270,8 @@ class ExportAccessTests(_Group):
         res = _client(user).get(self._url() + "?estimate=true")
         self.assertEqual(res.json(), {
             "max_boards": 20, "boards": [{"id": self.child_board.pk, "name": "Delivery", "included": True}],
+            # The links to the hidden board are not counted (#3512).
+            "links_left_out": 0,
         })
         self.assertNotIn("Launch", _client(user).get(self._url()).content.decode())
 

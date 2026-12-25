@@ -22,7 +22,7 @@ Download a group as a file and import it again.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `estimate` | boolean | `true` returns which boards the export would include, instead of the file |
+| `estimate` | boolean | `true` returns which boards the export would include and how many links it leaves out, instead of the file |
 
 **Yes, but:**
 
@@ -58,10 +58,18 @@ The file is `<group-name>-<YYYYMMDD-HHMM>.json`:
 With `?estimate=true`:
 
 ```json
-{ "max_boards": 20, "boards": [ { "id": 7, "name": "Delivery", "included": true } ] }
+{ "max_boards": 20, "boards": [ { "id": 7, "name": "Delivery", "included": true } ], "links_left_out": 3 }
 ```
 
 It lists the boards you hold a role on. `included` is `false` for one its export restriction leaves out: the entry still shows that board's `id` and `name`, because you need a role on a board to see its name, and the file itself carries nothing of it.
+
+`links_left_out` *(1.3+, #3512)* is the number of parent/child links the file will not hold: links with one end on an included board and the other on a board that is not in the file. That is a board in another group, in a subgroup or in no group, or one with `included: false`.
+
+**Yes, but:**
+
+- **Links to a board you can't open are not counted**, although they are left out too. The number is therefore a minimum, and `0` does not prove that no link is lost.
+- Links of archived cards and planned children count, because the file would otherwise carry them. A link between two boards that are both left out does not.
+- The number is only in this response. The file never says that something was left out.
 
 The export writes one entry with `export_format` `group` to each exported board's [export history](boards.md#export-import).
 

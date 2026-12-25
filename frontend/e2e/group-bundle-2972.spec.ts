@@ -56,7 +56,7 @@ const viewportWidth = (l: Locator) => l.page().viewportSize()!.width
 async function openExport(page: Page) {
   await mock(page)
   await page.route(/\/api\/v1\/groups\/11\/export\/(\?.*)?$/, (r) => (r.request().url().includes('estimate=true')
-    ? r.fulfill(json({ max_boards: 20, boards: [{ id: 1, name: 'Restricted', included: false }, { id: 2, name: LONG, included: true }, { id: 3, name: UNBROKEN, included: true }] }))
+    ? r.fulfill(json({ max_boards: 20, boards: [{ id: 1, name: 'Restricted', included: false }, { id: 2, name: LONG, included: true }, { id: 3, name: UNBROKEN, included: true }], links_left_out: 3 }))
     : r.fulfill({
       status: 200, contentType: 'application/json', body: JSON.stringify(BUNDLE),
       headers: { 'Content-Disposition': 'attachment; filename="delivery-group-20261221-1930.json"', 'Access-Control-Expose-Headers': 'Content-Disposition' },
@@ -88,6 +88,7 @@ async function openImport(page: Page, answer: Parameters<Page['route']>[1]) {
 test('a viewer exports the group: the list, the download, and focus back on the menu', async ({ page }) => {
   const { trigger, dialog } = await openExport(page)
   await expect(dialog.getByText('2 of 3 boards will be saved in one JSON file, with the parent/child links between them.')).toBeVisible()
+  await expect(dialog.getByText('3 parent/child links to cards on boards outside this file will be left out.')).toBeVisible()
   await expect(dialog.getByRole('listitem').last()).toContainText('RestrictedLeft out: its export restriction does not include your role')
   await expectNoSidewaysOverflow(dialog)
   // A bottom sheet: on the bottom edge, full width.

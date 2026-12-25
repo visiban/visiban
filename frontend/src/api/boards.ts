@@ -380,11 +380,16 @@ export const exportBoardZip = (boardId: number) => {
   window.open(`${client.defaults.baseURL}/api/v1/boards/${boardId}/export/?format=zip`, '_blank');
 };
 
-/** Size of an export with files, shown before the download (#2897). */
+/** What the export dialog says before a download: the size of an export with files
+ *  (#2897), and the parent/child links no single-board export carries (#3512). */
 export interface BoardExportFilesEstimate {
   file_count: number;
   file_bytes: number;
   max_bytes: number;
+  /** Links to cards on boards the viewer can open. Links to other boards are not counted. */
+  links_left_out: number;
+  /** Whether the viewer can export the board's group; null when it is not directly in one. */
+  can_export_group: boolean | null;
 }
 
 export const getBoardExportFilesEstimate = (boardId: number) =>

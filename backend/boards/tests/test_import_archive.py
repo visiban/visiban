@@ -497,6 +497,7 @@ class ExportEstimateTests(ExportWithFilesTests):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.json(), {
             "file_count": 1, "file_bytes": len(PNG) + 256 * 3 + 22, "max_bytes": board_archive.export_files_max_bytes(),
+            "links_left_out": 0, "can_export_group": None,
         })
         self.assertFalse(BoardExportLog.objects.exists())
 
