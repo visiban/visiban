@@ -1149,7 +1149,7 @@ def create_card(
 
     Board import and the seed commands deliberately do not come through here:
     they ``bulk_create`` a board as it was exported or designed, which may
-    legitimately be over its limits (see ``docs/architecture/service-layer-lock-order.md``).
+    legitimately be over its limits (see ``docs/architecture/service-layer.md``).
     """
     role = _resolve_role(actor, board, role)
     _require_mutation_role(role)
