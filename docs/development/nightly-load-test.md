@@ -453,7 +453,7 @@ The job reuses `manage.py provision_fuzz_token` (already used by `backend-schema
 Configure once in GitLab: **CI/CD → Schedules → New schedule**
 
 - Target branch: `main`
-- Cron: `0 0 * * *`, timezone `America/New_York` (daily at midnight Eastern, 04:00 UTC during daylight time and 05:00 UTC in winter; schedule 4463581)
+- Cron: `30 0 * * *`, timezone `America/New_York` (daily at 00:30 Eastern, 04:30 UTC during daylight time and 05:30 UTC in winter; schedule 4463581)
 - Variables: `LOAD_TEST_SCHEDULE=true`
 
 **The job does not start with the pipeline.** It has an optional `needs` on `backend-test-pg-matrix-nightly`, so it starts after all of that job's legs have finished, passed or failed.

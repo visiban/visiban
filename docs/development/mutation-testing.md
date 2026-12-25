@@ -10,7 +10,7 @@ These pages record the manual mutation-testing baseline on the backend modules 1
 !!! note "Baseline is manual; a weekly CI job also runs"
     The [baseline numbers](mutation-testing-baseline.md) are a **manual** baseline on the backend modules that 1.2 changes the most (movement record, RBAC, import/export).
 
-    Since #1384 a CI job, `backend-mutation`, runs every one of these modules on the Weekly mutation testing schedule (Sundays, 06:00 ET), publishes a score artifact and gates the merged score at 90%. Its report job, `backend-mutation-report`, is blocking (`allow_failure: false`, #1384); the shard jobs stay `allow_failure: true` because the report judges them. See [Weekly CI job](mutation-testing-ci-job.md#weekly-ci-job-backend-mutation).
+    Since #1384 a CI job, `backend-mutation`, runs every one of these modules on the Weekly mutation testing schedule (Sundays, 01:45 ET), publishes a score artifact and gates the merged score at 90%. Its report job, `backend-mutation-report`, is blocking (`allow_failure: false`, #1384); the shard jobs stay `allow_failure: true` because the report judges them. See [Weekly CI job](mutation-testing-ci-job.md#weekly-ci-job-backend-mutation).
 
 ## What was measured
 

@@ -8,13 +8,25 @@ This page lists the project's pipeline schedules, what a red run means and how t
 
 **Why it matters:** A scheduled pipeline on `main` runs the **whole** pipeline, not just the schedule-gated jobs: the `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH` rules match a schedule, and `changes:` rules evaluate true on one. Every extra schedule costs a full pipeline (about 48 jobs).
 
-So the project keeps **three** schedules (#1383, #1384), not one per job. All three use the `America/New_York` time zone so their local start times hold across daylight saving. They sit in the 00:00 to 07:00 ET window, at least 90 minutes apart (the weekly mutation run's worst case is now up to 165 minutes per shard, #2111 and #3277, plus the report job, so check the gap before moving a schedule), clear of the TruePPM project's own schedules:
+So the project keeps **three** schedules (#1383, #1384), not one per job. All three use the `America/New_York` time zone so their local start times hold across daylight saving. They sit in the 00:00 to 07:00 ET window, when few other pipelines run, and are slotted so that no two scheduled pipelines overlap, including the TruePPM project's own:
+
+| Start (ET) | Days | Pipeline | Slowest recent run, from the cron time |
+|---|---|---|---|
+| 00:30 | Daily | Visiban load test | 1 h 6 min |
+| 01:45 | Sunday | Visiban weekly mutation testing | 3 h 40 min |
+| 02:00 | Monday to Friday | TruePPM nightly | 1 h 29 min |
+| 02:00 | Saturday | TruePPM weekly mutation testing and nightly suite | about 3 h 20 min (estimate) |
+| 05:45 | Daily | Visiban Nightly | 48 min |
+
+The durations are from the scheduled runs of 2026-12-06 to 2026-12-25. Check them again before moving a schedule: Sunday has the least slack, and a mutation shard may run for up to 165 minutes (#2111, #3277) before the report job starts.
+
+The Visiban schedules:
 
 | Schedule (id) | Cron (`America/New_York`) | Variables | Owner | Jobs it adds | What red means |
 |---|---|---|---|---|---|
-| Nightly (CVE/OSV, Sonar, deep fuzz, kaizen) (4176726) | `0 3 * * *` (03:00 ET) | `CVE_SCAN`, `OSV_SCAN`, `SONAR_SCHEDULED`, `FUZZ_DEEP`, `KAIZEN_YIELD_WATCH` (all `true`) | maintainers (schedule owner: `kellyhair`) | The nightly dependency, security, fuzz and housekeeping jobs (listed below) | **Red** or **Yellow:** see below |
-| Nightly load test (#1082) (4463581) | `0 0 * * *` (00:00 ET) | `LOAD_TEST_SCHEDULE=true` | maintainers (schedule owner: `kellyhair`) | `nightly-load-test` (blocking); `playwright-e2e-real` (`allow_failure: true`, #1422) | A p95 budget was exceeded on the first pass and on its one re-measure (#2726), or a peak-RSS budget was exceeded; see [Nightly load test](nightly-load-test.md). |
-| Weekly mutation testing (#1384) (4485984) | `0 6 * * 0` (Sunday 06:00 ET) | `MUTATION_TEST=true` | maintainers (schedule owner: `kellyhair`) | `backend-mutation` (50 shards) and `backend-mutation-report` (blocking since #1384; the shards are `allow_failure: true`, the report judges them) | **Red `backend-mutation-report`:** see below |
+| Nightly (CVE/OSV, Sonar, deep fuzz, kaizen) (4176726) | `45 5 * * *` (05:45 ET) | `CVE_SCAN`, `OSV_SCAN`, `SONAR_SCHEDULED`, `FUZZ_DEEP`, `KAIZEN_YIELD_WATCH` (all `true`) | maintainers (schedule owner: `kellyhair`) | The nightly dependency, security, fuzz and housekeeping jobs (listed below) | **Red** or **Yellow:** see below |
+| Nightly load test (#1082) (4463581) | `30 0 * * *` (00:30 ET) | `LOAD_TEST_SCHEDULE=true` | maintainers (schedule owner: `kellyhair`) | `nightly-load-test` (blocking); `playwright-e2e-real` (`allow_failure: true`, #1422) | A p95 budget was exceeded on the first pass and on its one re-measure (#2726), or a peak-RSS budget was exceeded; see [Nightly load test](nightly-load-test.md). |
+| Weekly mutation testing (#1384) (4485984) | `45 1 * * 0` (Sunday 01:45 ET) | `MUTATION_TEST=true` | maintainers (schedule owner: `kellyhair`) | `backend-mutation` (50 shards) and `backend-mutation-report` (blocking since #1384; the shards are `allow_failure: true`, the report judges them) | **Red `backend-mutation-report`:** see below |
 
 **Yes, but:**
 

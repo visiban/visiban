@@ -131,7 +131,7 @@ The run costs about 1270 runner-minutes of mutants plus about 220 of setup (44 x
 
 The 44 shards at the old 7 / 33 split therefore no longer fit; #1818 moved to 50 shards and `timeout: 90m`. Expected cost is about 26-29 runner-hours: 1368 mutant-minutes from the table above (91 + 481 + 52 + 744) plus 50 x 5 minutes of setup is ~27 hours, and 50 x ~35 min is ~29 hours. Not yet measured, the next scheduled run will say.
 
-That is too much to share a night with the other scheduled jobs, so mutation testing has its own **Weekly mutation testing** schedule (4485984, `MUTATION_TEST=true`, Sundays 06:00 `America/New_York`) and the Nightly schedule no longer carries the variable.
+That is too much to share a night with the other scheduled jobs, so mutation testing has its own **Weekly mutation testing** schedule (4485984, `MUTATION_TEST=true`, Sundays 01:45 `America/New_York`) and the Nightly schedule no longer carries the variable.
 
 - A scheduled pipeline on `main` runs the whole pipeline, so each weekly run also runs the ordinary `main` jobs. The Nightly jobs (the schedule-gated scans and the deep fuzz) stay on the Nightly schedule.
 - The schedules sit in the 00:00 to 07:00 ET window at least 90 minutes apart, and clear of the TruePPM project's schedules, so the runners they share aren't asked for two heavy runs at once. See [Scheduled CI pipelines](ci-gates-schedules.md) for the full schedule table.
@@ -231,7 +231,7 @@ A run that exits cleanly is checked too: if the cache still lists mutants of thi
 
 The six pipelines of the Weekly mutation testing schedule (4485984) before the report became blocking, read from the `backend-mutation-report` job logs. All six report `source: schedule` on the GitLab API.
 
-Two of them (2026-10-21 and 2026-10-28) ran on a Wednesday, not on the Sunday 06:00 ET cron, so the schedule appears to have been played by hand on those days; the API does not mark that. The evidence is the weekday and the creation times (19:10 and 17:34 UTC, against about 10:07 to 11:07 UTC for the cron runs).
+Two of them (2026-10-21 and 2026-10-28) ran on a Wednesday, not on the Sunday 06:00 ET cron of the time, so the schedule appears to have been played by hand on those days; the API does not mark that. The evidence is the weekday and the creation times (19:10 and 17:34 UTC, against about 10:07 to 11:07 UTC for the cron runs).
 
 | Date | Pipeline / report job | Main | Shards | Result | Merged adjusted (raw) | Survived |
 |---|---|---|---|---|---|---|
@@ -272,7 +272,7 @@ The 2026-10-11 run was on the original 44 shards; the re-shard to 50 (!1498) cam
 
 ### Maintainer steps and what comes next
 
-1. Done: the **Weekly mutation testing** schedule (4485984, Sundays 06:00 ET) carries `MUTATION_TEST=true`, and `MUTATION_TEST` is no longer on the Nightly schedule (4176726) nor in `SCHEDULE_AUDIT_ACCEPTED_GAPS` (the list is empty).
+1. Done: the **Weekly mutation testing** schedule (4485984, Sundays 01:45 ET) carries `MUTATION_TEST=true`, and `MUTATION_TEST` is no longer on the Nightly schedule (4176726) nor in `SCHEDULE_AUDIT_ACCEPTED_GAPS` (the list is empty).
 
     It was first proven by a manual play of the schedule on 2026-10-10: all 44 shards and the report passed, merged adjusted score 96.1%. The Nightly run at 05:06 UTC that day, before the nightly-targets MR had merged, ran `main`'s old 4-shard `permissions.py` pilot, whose report exits 2 (not measured) on the mutmut phantom row described above; that was expected and ended when the MR merged.
 2. Observation (runs recorded in [Observed scores](#observed-scores-1384); the requirement of a week without infrastructure failures was not met): read each scheduled run's `backend-mutation-report` log (per-target lines and the merged score) and the shard durations.

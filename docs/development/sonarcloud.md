@@ -17,7 +17,7 @@
 | `sonar:rules-check` | `.gitlab-ci.yml`, `security` stage | Scheduled pipelines only, when the schedule sets `SONAR_SCHEDULED=true`; advisory (`allow_failure`) |
 | `sonar-open-issues-selftest` (member of `lint-selftests-alpine`) | `.gitlab-ci.yml`, `lint` stage | MRs that touch `scripts/sonar-open-issues.sh` or the CI file; also `main` |
 
-`sonar:scan` runs on the **Nightly** pipeline schedule (03:00 ET), never on MR or push
+`sonar:scan` runs on the **Nightly** pipeline schedule (05:45 ET), never on MR or push
 pipelines, so day-to-day pipeline time is unchanged. It's `allow_failure: true`: a SonarCloud
 or network problem shows as a yellow job in an otherwise green pipeline and doesn't turn the
 nightly red. It doesn't wait for SonarCloud to finish computing the quality gate
@@ -283,7 +283,7 @@ SonarCloud organization `visiban`, project key `visiban_visiban`
 |---|---|
 | Job | `sonar:scan` (`.gitlab-ci.yml`, `security` stage), `allow_failure: true` |
 | Trigger | A scheduled pipeline whose variables include `SONAR_SCHEDULED=true` |
-| Schedule | The **Nightly (CVE/OSV, Sonar, deep fuzz, kaizen)** schedule, cron `0 3 * * *` in `America/New_York` (03:00 ET), target branch `main` |
+| Schedule | The **Nightly (CVE/OSV, Sonar, deep fuzz, kaizen)** schedule, cron `45 5 * * *` in `America/New_York` (05:45 ET), target branch `main` |
 | Schedule variable | `SONAR_SCHEDULED=true` |
 | Credential | `SONAR_TOKEN`, a masked, protected GitLab CI/CD variable |
 | Token owner | **TBD.** Not recorded anywhere in this repository; see [below](#sonar_token) |
@@ -354,7 +354,7 @@ deactivated schedule leaves no commit to review.
 | Field | Value |
 |---|---|
 | Description | `Nightly (CVE/OSV, Sonar, deep fuzz, kaizen)` |
-| Interval pattern | Custom: `0 3 * * *` |
+| Interval pattern | Custom: `45 5 * * *` |
 | Cron timezone | `America/New_York` |
 | Target branch | `main` |
 | Variables (type: Variable) | `CVE_SCAN=true`, `OSV_SCAN=true`, `SONAR_SCHEDULED=true`, `FUZZ_DEEP=true`, `KAIZEN_YIELD_WATCH=true` |
