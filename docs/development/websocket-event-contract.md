@@ -10,7 +10,7 @@ Add a board-channel or group-channel event name freely. Renaming or removing one
 | Place | Where |
 |---|---|
 | **Emitted** | a constant in `backend/boards/broadcast.py` or `backend/groups/broadcast.py`, drawn on by a `broadcast_*_event()` / `record_board_event()` call site |
-| **Documented** | a table row in [`docs/api/websockets.md`](../api/websockets.md) |
+| **Documented** | a table row in a `docs/api/websocket-events-*.md` page or [`websocket-group-channel.md`](../api/websocket-group-channel.md) (indexed from [WebSockets](../api/websockets.md)) |
 | **Handled** | an `event.event === "<name>"` branch in `BoardView.tsx` / `GroupDetail.tsx` (or the matching socket hook) |
 
 The `ws-event-reachability` CI job reconciles all three and fails when a name is missing from any of them. A name present in only two of the three looks complete from every angle you would normally check, which is why a machine has to check it.
@@ -56,7 +56,7 @@ audit-log action name that happens to share the `<subject>.<verb>` shape.
 
     A bare string at an emit site fails the gate. The registry has to be the authoritative list, and a literal is invisible to it, including the ones a grep would miss, like `EVT_MEMBER_ADDED if created else EVT_MEMBER_UPDATED`.
 
-3. **Document it.** Add a row to the right channel's table in `docs/api/websockets.md`, with the real `data` shape.
+3. **Document it.** Add a row to the right channel's table, in the matching `docs/api/websocket-events-*.md` page or `docs/api/websocket-group-channel.md`, with the real `data` shape.
 
 4. **Handle it** in the frontend, or exempt it with a reason (see below).
 
@@ -94,7 +94,7 @@ python scripts/check-ws-event-reachability.py --self-test  # prove the detectors
 bash scripts/tests/check-ws-event-reachability.test.sh     # CLI surface + exit codes
 ```
 
-Exit codes: `0` everything reconciles, `1` findings, `2` the checker couldn't run (a missing file or an unparseable registry). It fails closed on purpose: "I could not look" must never read as "I looked and it was fine".
+Exit codes: `0` everything reconciles, `1` findings, `2` the checker couldn't run (a missing file, an unparseable registry, or a `docs/api/websocket*.md` page that holds event rows but is in no `ChannelSpec`'s `docs`). It fails closed on purpose: "I could not look" must never read as "I looked and it was fine".
 
 CI runs `--self-test` immediately before the real invocation, on the same image. A bespoke gate whose detectors have silently stopped detecting is worse than no gate, because the green tick still reads as a verdict.
 
@@ -138,7 +138,7 @@ Every publish is best-effort (#1462). A lost *data* frame is recoverable, becaus
     `4001`/`4003` refusals accept first so their code does (`refuse_handshake`,
     #2145).
 
-See [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction).
+See [Access re-check and eviction](../api/websocket-delivery.md#access-re-check-and-eviction).
 
 **Watch out:** If you add an event that the consumer acts on, and especially one that revokes something, it needs the same backstop. Make sure the consumer reaches a correct state on its own when the frame never arrives.
 
@@ -153,5 +153,5 @@ See [Access re-check and eviction](../api/websockets.md#access-re-check-and-evic
     neither may be "corrected" to match the other. The mapping table in
     `hooks.py` is the only place that correspondence is written down.
     - Hook handlers run after commit. A raising handler is logged and swallowed and can't veto or roll back the write.
-    - `card.deleted` hooks fire only from `services.cards.delete_card`. Admin card deletes and container cascades fire no hook; consume the [change feed](../api/events.md) to observe them (see [Deleting a container deletes its cards](../api/websockets.md#deleting-a-container-deletes-its-cards)).
+    - `card.deleted` hooks fire only from `services.cards.delete_card`. Admin card deletes and container cascades fire no hook; consume the [change feed](../api/events.md) to observe them (see [Deleting a container deletes its cards](../api/websocket-events-cards.md#deleting-a-container-deletes-its-cards)).
 - **Payload shapes.** The gate checks only names. A docs row whose `data` column lies about the payload still passes, so keep the row honest when you change a serializer.

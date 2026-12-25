@@ -214,6 +214,6 @@ Every result carries `lanes` (one entry per swimlane, whatever the definition's 
 
 **Errors:** `400 Bad Request` if both `cards` and `hidden` are sent (`{"detail": "Send cards or hidden, not both."}`), more than 1000 ids are sent, an entry is not a card id, or `placement` is not a placement; `404` without access to the board.
 
-**WebSocket:** definition changes arrive as `computed_value.*` events ([reference](websockets.md#computed-value-events-since-13)); the numbers do not, so re-read `results/` on card and swimlane events.
+**WebSocket:** definition changes arrive as `computed_value.*` events ([reference](websocket-events-fields.md#computed-value-events-since-13)); the numbers do not, so re-read `results/` on card and swimlane events.
 
 ---

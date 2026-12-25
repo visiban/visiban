@@ -143,7 +143,7 @@ Each entry's `version` *(since #3228)* names the definition content it was compu
 
 ## Live updates
 
-Adding, changing, reordering or removing a definition sends a `computed_value.*` event on the board's WebSocket channel ([event reference](../api/websockets.md#computed-value-events-since-13)). The numbers themselves are not sent: re-read `GET /results/` on the card and swimlane events you already handle.
+Adding, changing, reordering or removing a definition sends a `computed_value.*` event on the board's WebSocket channel ([event reference](../api/websocket-events-fields.md#computed-value-events-since-13)). The numbers themselves are not sent: re-read `GET /results/` on the card and swimlane events you already handle.
 
 ## Design record
 

@@ -26,7 +26,7 @@ Four Git Lens surfaces are part of the frozen 1.x API contract and are **not** c
 
 | Surface | Where it is documented |
 |---|---|
-| `lens_connection.configured` and `lens_connection.removed` WebSocket events (board channel) | [WebSocket events](websockets.md#git-lens-events-since-12) |
+| `lens_connection.configured` and `lens_connection.removed` WebSocket events (board channel) | [WebSocket events](websocket-events-access.md#git-lens-events-since-12) |
 | The `LensConnection` object as carried in the `lens_connection.configured` payload | [LensConnection](#lensconnection) |
 | The `git_lens_enabled` field on the current user (`/auth/user/`) | [User profile](auth-profile.md#user-profile) |
 | The `git_lens_enabled` field on `GET /api/v1/auth/site-config/` (same value, public) | [Site configuration](auth-registration.md#get-apiv1authsite-config) |

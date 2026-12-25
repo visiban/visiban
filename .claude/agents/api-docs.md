@@ -50,7 +50,8 @@ docs/api/
 ├── mcp-errors.md       — MCP error result envelope, notes on codes
 ├── mcp-resources.md    — MCP board:// and card:// resources
 ├── notifications.md    — notification list, mark-read, unread-count
-├── websockets.md       — WS event reference (board channel, group channel, payload shapes)
+├── websockets.md       — WS index and client example
+├── websocket-*.md      — connecting, board/card/field/access events, group channel, delivery
 └── health.md           — liveness, readiness probes
 ```
 
@@ -67,7 +68,7 @@ Map each code change to its doc file:
 - New/modified permission rule → update the "Permissions" note for that endpoint
 - New/modified throttle scope or rate-limit class → document the limit value and the 429 behavior
 - New/modified response header (e.g. `Deprecation`, `Sunset`, `Link` for deprecated routes) → document each header on the affected endpoint
-- New/modified `broadcast_*_event()` call site or new event type → update `websockets.md` with the trigger row, payload shape, and the channel it goes to. **Every** new or renamed `broadcast_board_event(...)`, `broadcast_group_event(...)` is a docs change. Verify the documented payload shape matches what the code actually emits — terminal events use `*_uid` only; renames must remove the old shape.
+- New/modified `broadcast_*_event()` call site or new event type → update the matching `websocket-events-*.md` page (group channel: `websocket-group-channel.md`) with the trigger row, payload shape, and the channel it goes to. **Every** new or renamed `broadcast_board_event(...)`, `broadcast_group_event(...)` is a docs change. Verify the documented payload shape matches what the code actually emits — terminal events use `*_uid` only; renames must remove the old shape.
 - Removed endpoint or field → remove from docs (do not leave stale entries)
 - Renamed serializer field via `source=` → update every example and table entry across `docs/api/`. The DB column name does not need to change in docs (docs document the API, not the schema), but the public field name must update everywhere.
 
@@ -97,7 +98,7 @@ Every documented endpoint must have:
 For every changed serializer or broadcast call site, **read the current code and the current doc side-by-side** before editing. The most common drift class is "the doc still describes the pre-change shape because the code change preceded the doc change." Specifically check:
 
 - `Meta.fields` list in the serializer vs. the field table and the example JSON in the doc — every code field must appear in both, and every doc-field must exist in code
-- The argument list of every `broadcast_*_event(...)` call in the touched view vs. the `data` shape column in `docs/api/websockets.md`
+- The argument list of every `broadcast_*_event(...)` call in the touched view vs. the `data` shape column in `docs/api/websocket-events-*.md` and `websocket-group-channel.md`
 - Every consumer-layer filter (e.g. `BoardConsumer.board_event` stripping `is_moderator` for non-admin recipients) must be reflected as a `!!! note` (rendered as a Starlight aside) on the relevant event entry, not silently omitted
 
 ### 4. Check the enterprise callout

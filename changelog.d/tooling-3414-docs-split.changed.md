@@ -1,0 +1,1 @@
+- The WebSocket event reachability check reads the split WebSocket event pages under `docs/api/` instead of one `websockets.md` (#3414).

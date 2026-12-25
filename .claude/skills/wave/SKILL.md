@@ -675,7 +675,7 @@ Every agent finishes by, in order:
      its Edit/Write calls land, else its `cd` targets, never its brief) is this branch's worktree,
      over that session's own watermark, and never that session's orchestrator, whose spend stays
      with that session's own records (#2155, port of macrodream/blueprint#389,
-     `docs/development/cost-ledger.md` § *Non-overlap*). So keep a worker's edits in its branch's
+     `docs/development/cost-ledger-internals.md` § *Non-overlap*). So keep a worker's edits in its branch's
      worktree. `orchestrator-tokens:` still covers the current session only: when another
      session's orchestrator worked on the branch, add "orchestrator-tokens: current session only"
      under `## Notes`.
@@ -773,7 +773,7 @@ once that task finishes, run in the MR's own worktree. If the MR has no `## Cost
 `mr-cost-hook.log` in the git common dir says why), say so in the Step 7 report; do not run the
 measuring scripts or `cost-table.py` by hand. Exempt: ledger off (`scripts/cost-ledger enabled`
 exits non-zero) or a description with `cost-ledger: off`, where no comment is expected
-(`docs/development/cost-ledger.md` § *Checks that the comment exists*). Optionally validate the
+(`docs/development/cost-ledger-internals.md` § *Checks that the comment exists*). Optionally validate the
 description's cost lines with `python3 scripts/cost_ledger_lines.py --file <description.md>` (the
 file must be under the checkout, the temp dir or the git dir).
 
@@ -788,7 +788,7 @@ orchestrator), and advances the session state; it posts nothing, and says why, w
 missing. A `--round` whose window has no orchestrator usage posts nothing and claims nothing; relay its
 `cost record: none (<reason>)` line (#2601). Do not run the three measuring scripts, `cost-table.py --next-since` or `--ledger`, and
 do not save a window pair: the state lives in `${CLAUDE_CONFIG_DIR:-~/.claude}/mr-cost-state/` (one file per session, shared by every repo it works in) and is written
-only by `post-mr-cost.py` (`docs/development/cost-ledger.md` § *Non-overlap*).
+only by `post-mr-cost.py` (`docs/development/cost-ledger-internals.md` § *Non-overlap*).
 
 An agent that produced no commit costs the same as one that shipped. Re-brief it
 with what was missing, or take the issue over yourself; do not report it as done.

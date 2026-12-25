@@ -23,7 +23,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 - **When it is checked:** the check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) needs only board admin.
 - **Leaving a group** *(1.3+)*: changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access. Board admin alone is refused with `403`, and nothing changes.
 - **Order of checks:** the target group is checked first. A request that fails both checks answers the `400` above, and the `403` applies only when the target is allowed (or `null`).
-- **Events:** since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
+- **Events:** since 1.2, a `group` change made this way sends the same [group-channel events](websocket-group-channel.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
 ### Card sections (since 1.3)
 

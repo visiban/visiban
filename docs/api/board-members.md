@@ -314,7 +314,7 @@ The [site-admin board-invite revoke](admin.md#delete-apiv1adminboard-invite-link
 
 The exception in the invite family is the site invite-link revoke, [`DELETE /api/v1/admin/invite-links/{id}/`](admin.md#delete-apiv1admininvite-linksid), which keeps its 1.1 contract (`200` with the revoked link, `400` on a repeat revoke) for all of 1.x (#1912).
 
-Creating, sending and revoking publish `invite_link.created` / `invite_link.revoked` on the board's [WebSocket channel](websockets.md#invite-events-since-12) with just `{ "id": <int> }`.
+Creating, sending and revoking publish `invite_link.created` / `invite_link.revoked` on the board's [WebSocket channel](websocket-events-access.md#invite-events-since-12) with just `{ "id": <int> }`.
 
 ### `GET /api/v1/boards/join/{token}/`
 Public preview of an invite — no authentication. Returns `{ "board_id", "board_name", "role", "can_register" }`.
@@ -404,7 +404,7 @@ The token and its expiry are cleared when any of these happens:
 - a group is moved or deleted;
 - the account loses all-content access.
 
-A `board.updated` event is then sent, plus *(1.3+)* the admin-only [`share_link.updated`](websockets.md#share-link-events-since-13) event with `active: false`. An account that is still an admin of the board another way keeps the link.
+A `board.updated` event is then sent, plus *(1.3+)* the admin-only [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event with `active: false`. An account that is still an admin of the board another way keeps the link.
 
 Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no enabler and do not resolve from the upgrade on; a `POST` here issues a new link that records the caller. No response body or event payload includes the enabler.
 
@@ -422,7 +422,7 @@ Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-b
 
 *(1.3+)* `share_token_issued_at` is when this link was issued. It is additive.
 
-Besides `board.updated`, a successful call sends the admin-only [`share_link.updated`](websockets.md#share-link-events-since-13) WebSocket event with `active: true`, the new expiry, and `issued_at` set to this same `share_token_issued_at`, so other admin sessions see the change and the caller can tell its own change from a later rotation by someone else. The event never carries the token. `DELETE` below sends it with `active: false`.
+Besides `board.updated`, a successful call sends the admin-only [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) WebSocket event with `active: true`, the new expiry, and `issued_at` set to this same `share_token_issued_at`, so other admin sessions see the change and the caller can tell its own change from a later rotation by someone else. The event never carries the token. `DELETE` below sends it with `active: false`.
 
 The `board.updated` recorded with a share link's enable, rotate, revoke or server-side clear is a system event: `actor_id` and `actor` are `null` on its [change feed](events.md) row, and its payload has no `is_starred`.
 

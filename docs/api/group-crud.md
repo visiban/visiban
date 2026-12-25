@@ -19,7 +19,7 @@ List all groups accessible to the current user: groups they belong to, their sub
 
 **Which memberships count.** *(1.2+)* Only a membership with one of the four roles (`admin`, `member`, `collaborator`, `viewer`) counts.
 
-- A stored membership with any other role value (one no API accepts, written by a direct database edit or an older import) grants no group access, lists no group, and does not admit the user to the [group channel](websockets.md#group-channel-since-11), the same as it grants no board role.
+- A stored membership with any other role value (one no API accepts, written by a direct database edit or an older import) grants no group access, lists no group, and does not admit the user to the [group channel](websocket-group-channel.md#group-channel-since-11), the same as it grants no board role.
 - Owning a group without such a membership does not list it either; every owner holds an `admin` membership, see [Members](group-members.md#members).
 
 **Navigation-only groups.** A group the user has no access to itself (no membership in it or in one of its ancestors) can be returned only so navigation (tree, breadcrumbs) keeps working, typically an ancestor of one of their groups. It is returned navigation-only, with its fields withheld (see [Ancestor groups](#ancestor-groups-navigation-only)). Each such row has:
@@ -345,7 +345,7 @@ After the delete commits:
 
 - `group.deleted` is sent on the group's channel and on each ancestor's channel (parent and higher).
 - `group.deleted` is also sent on each deleted subgroup's own channel with that subgroup's `id`.
-- Each of those boards receives `board.updated` on its [board channel](websockets.md#board-channel) with `group`, `group_name` and `group_detail` cleared, recorded in its change feed.
+- Each of those boards receives `board.updated` on its [board channel](websocket-connecting.md#board-channel) with `group`, `group_name` and `group_detail` cleared, recorded in its change feed.
 
 ## Subgroups
 

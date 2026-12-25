@@ -65,7 +65,7 @@ The receiver is outside the board, so it gets the narrowest view the board offer
 
 You can limit a webhook to some event types. **All events** also includes event types added in later versions; receivers should ignore an `event` they do not recognize.
 
-An event's `data` can also gain fields in a later version, so receivers should ignore keys they do not recognize. For example, since 1.3 a `card.moved` body carries `sibling_positions`, the other cards whose position the move changed (see [Sibling positions on `card.moved`](../api/websockets.md#sibling-positions-on-cardmoved-since-13)).
+An event's `data` can also gain fields in a later version, so receivers should ignore keys they do not recognize. For example, since 1.3 a `card.moved` body carries `sibling_positions`, the other cards whose position the move changed (see [Sibling positions on `card.moved`](../api/websocket-events-cards.md#sibling-positions-on-cardmoved-since-13)).
 
 ## Set up a webhook (board admins)
 
@@ -147,7 +147,7 @@ Since 1.3, an open Webhooks tab follows changes made elsewhere, by another board
 - After a reconnect, a dismissible banner says how many webhooks changed while you were away, for example "3 webhooks changed while you were away". A webhook that is still failing, with only its failure count higher, does not count as changed.
 - If another admin changes the webhook you have open, a dismissible banner on its page says so: "This webhook was changed elsewhere by Maya. It is now turned off."
 
-Each of these is announced to screen readers once. Only board admins receive these updates, and they never carry the address or a secret ([`webhook.changed`](../api/websockets.md#webhook-events-since-13)).
+Each of these is announced to screen readers once. Only board admins receive these updates, and they never carry the address or a secret ([`webhook.changed`](../api/websocket-events-access.md#webhook-events-since-13)).
 
 ## For operators
 

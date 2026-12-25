@@ -336,7 +336,7 @@ Every board's [invites](boards.md#board-invites) — emailed invites and shareab
 
 ### `DELETE /api/v1/admin/board-invite-links/{id}/`
 
-Revoke any board's invite, emailed or shareable. Sets `revoked_at` and `revoked_by` (the caller) and publishes `invite_link.revoked` `{ "id" }` on that board's [WebSocket channel](websockets.md#invite-events-since-12), exactly like the board-scoped revoke. Revoking an expired invite is allowed.
+Revoke any board's invite, emailed or shareable. Sets `revoked_at` and `revoked_by` (the caller) and publishes `invite_link.revoked` `{ "id" }` on that board's [WebSocket channel](websocket-events-access.md#invite-events-since-12), exactly like the board-scoped revoke. Revoking an expired invite is allowed.
 
 **Permission:** `IsSiteAdmin`.
 

@@ -15,11 +15,11 @@ WebSockets (Django Channels + Valkey) push every board change to all connected c
 ## How it works
 
 1. Opening a board connects the browser to `ws://{host}/ws/boards/{board_id}/`.
-2. The browser authenticates with your session cookie. Native, CLI, and agent clients use a [ticket](../api/websockets.md#ticket-authentication-since-12) (1.2+) instead.
+2. The browser authenticates with your session cookie. Native, CLI, and agent clients use a [ticket](../api/websocket-connecting.md#ticket-authentication-since-12) (1.2+) instead.
 3. Any change to a card, column, swimlane, label, member, or board setting is broadcast to everyone viewing the board.
 4. Each open tab applies the change without a page refresh.
 
-A signed-out visitor, a non-member, and an account with a pending password or username change are [refused](../api/websockets.md#how-a-refused-handshake-reaches-the-client).
+A signed-out visitor, a non-member, and an account with a pending password or username change are [refused](../api/websocket-connecting.md#how-a-refused-handshake-reaches-the-client).
 
 ## Connection status
 
@@ -37,8 +37,8 @@ The board header shows **Live** (just before **Activity**; on a phone, in the he
 - `4001` (not signed in) and `4003` (no access) are final: no retry, and the indicator shows **Offline**.
 - Retries also stop when the server closes the connection normally (`1000`) twice in a row with no message in between.
 - If your session has ended (expired, revoked, or logged out elsewhere), you are signed out of the web app, and per-user preferences such as recent boards are cleared. Losing access to one board or group keeps you signed in. (1.3+)
-- After you log out or change your password, that session's open board and group tabs show **Offline** within about 30–40 seconds, including the tab that changed the password. Other sessions' tabs are unaffected. See [Credential revocation](../api/websockets.md#credential-revocation-since-12).
-- A removed member's connection is closed, even if the `member.removed` event is lost. See [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction).
+- After you log out or change your password, that session's open board and group tabs show **Offline** within about 30–40 seconds, including the tab that changed the password. Other sessions' tabs are unaffected. See [Credential revocation](../api/websocket-delivery.md#credential-revocation-since-12).
+- A removed member's connection is closed, even if the `member.removed` event is lost. See [Access re-check and eviction](../api/websocket-delivery.md#access-re-check-and-eviction).
 
 ## Event types
 
@@ -54,7 +54,7 @@ Board events cover:
 <a id="reorder-payloads"></a>
 <a id="cardmoved-payload"></a>
 
-Every event name, trigger, and payload is in the [event reference](../api/websockets.md#event-reference), including the [message envelope](../api/websockets.md#message-format), [`card.moved`](../api/websockets.md#card-events), the [reorder events and their 1.0 names](../api/websockets.md#reorder-payloads), and what a [container delete](../api/websockets.md#deleting-a-container-deletes-its-cards) sends.
+Every event name, trigger, and payload is in the [event reference](../api/websockets.md#event-reference), including the [message envelope](../api/websocket-connecting.md#message-format), [`card.moved`](../api/websocket-events-cards.md#card-events), the [reorder events and their 1.0 names](../api/websocket-events-boards.md#reorder-payloads), and what a [container delete](../api/websocket-events-cards.md#deleting-a-container-deletes-its-cards) sends.
 
 ## Group real-time events
 
@@ -62,7 +62,7 @@ Every event name, trigger, and payload is in the [event reference](../api/websoc
 
 The group page has its own channel, `ws://{host}/ws/groups/{group_id}/`, with the same sign-in and reconnect rules as a board. Non-members and accounts with a pending password or username change get `4003`.
 
-It streams changes to the group's boards, subgroups, labels, members, stars, and invite links, but no card events. See the [group channel reference](../api/websockets.md#group-channel-since-11).
+It streams changes to the group's boards, subgroups, labels, members, stars, and invite links, but no card events. See the [group channel reference](../api/websocket-group-channel.md#group-channel-since-11).
 
 <a id="requirements"></a>
 <a id="docker-compose"></a>
@@ -90,7 +90,7 @@ The group page re-reads the group, its boards, subgroups, and members on the sam
 - A reconnect while you drag a card, column, or swimlane waits until the drag ends.
 - When several refreshes overlap, only the most recently started one updates the page.
 
-[Missed frames](../api/websockets.md#missed-frames) has the exact rules.
+[Missed frames](../api/websocket-delivery.md#missed-frames) has the exact rules.
 
 ## Resuming after a dropped connection
 
