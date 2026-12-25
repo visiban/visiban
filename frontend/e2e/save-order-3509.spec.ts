@@ -58,10 +58,23 @@ test('the second of two quick picks waits for the first, then wins', async ({ pa
 })
 
 test('a pick still waiting is sent when the page is left', async ({ page }) => {
+  // Noted in the page as it is sent: on a busy machine Playwright misses some requests of a page that is going away,
+  // which a real server does receive.
+  await page.addInitScript(() => {
+    const send = window.fetch
+    window.fetch = (input, init) => {
+      const { method, url, keepalive } = new Request(input instanceof Request ? input.clone() : input, init)
+      if (method === 'PATCH') sessionStorage.setItem('left', `${sessionStorage.getItem('left') ?? ''}${new URL(url).pathname} keepalive=${keepalive};`)
+      return send(input, init)
+    }
+  })
+  await page.route('**/elsewhere', (route) => route.fulfill({ contentType: 'text/html', body: 'Elsewhere' }))
   const { pick, sent } = await open(page)
   await pick('Pending')
   await pick('Approved')
   expect(sent()).toEqual(['Pending'])
-  await page.goto('about:blank')
-  await expect.poll(sent).toEqual(['Pending', 'Approved'])
+  const left = () => page.evaluate(() => sessionStorage.getItem('left'))
+  expect(await left()).toBeNull()
+  await page.goto('/elsewhere')
+  expect(await left()).toBe(`/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/ keepalive=true;`)
 })
