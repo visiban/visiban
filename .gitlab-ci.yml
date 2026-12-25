@@ -6948,7 +6948,7 @@ github-release:
 # America/New_York, MUTATION_TEST=true): 50 shards are too heavy for the Nightly.
 # nightly-load-test keeps its own 00:00 America/New_York schedule
 # (LOAD_TEST_SCHEDULE=true): its latency budgets are noisy on a busy runner. The full schedule table, and
-# what red means for each job, is in docs/development/ci-gates.md.
+# what red means for each job, is in docs/development/ci-gates-schedules.md.
 #
 # ─── Scheduled branch cleanup ─────────────────────────────────────────────────
 #
@@ -7501,7 +7501,7 @@ nightly-load-test:
 # $VAR == "true"` rule in this file actually needs (never hardcoded — same
 # reasoning as gate-selftest-parity) and fails, naming the variable, if no
 # *active* GitLab pipeline schedule sets it. See scripts/check-pipeline-schedules.sh
-# and docs/development/ci-gates.md.
+# and docs/development/ci-gates-schedules.md.
 #
 # Runs on every scheduled pipeline, same slot check-release-images/
 # helm-install/helm-netpol already use, so this needs no new schedule of its

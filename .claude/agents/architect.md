@@ -80,7 +80,7 @@ Read `docs/development/new-resource-checklist.md`. List every row its trigger ta
 
 #### Security invariants registry
 
-Read `docs/development/security-invariants.md`. If the design or diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
+Read `docs/development/security-invariants.md`. That page is the index: it lists every rule by name, and each rule's text and table are on a rule page, `docs/development/security-invariants-*.md`. Open the rule page for every rule that may apply, and grep `docs/development/security-invariants*.md` before you conclude that no rule covers something. If the design or diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
 
 When a `threat-model` pass ran upstream (`.claude/skills/threat-model/SKILL.md`), consume its "Top risks" and "Decisions for the architect" sections, and do not start implementation until its high-severity decisions are answered or explicitly deferred.
 

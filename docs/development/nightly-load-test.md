@@ -208,7 +208,7 @@ The other flags shown are the script's defaults. The CI job provisions four toke
 
 ### Re-measure on breach — #2726
 
-The job's NUC runners run other jobs at the same time: all three carry the `nuc` tag, accept untagged jobs and run jobs concurrently, and the load-test schedule runs every ordinary `main` job in the same pipeline ([Scheduled pipelines](ci-gates.md#scheduled-pipelines)). A busy stretch on the host can push a run of consecutive scenarios over budget with no code change, so a single breach is not enough to fail the job.
+The job's NUC runners run other jobs at the same time: all three carry the `nuc` tag, accept untagged jobs and run jobs concurrently, and the load-test schedule runs every ordinary `main` job in the same pipeline ([Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines)). A busy stretch on the host can push a run of consecutive scenarios over budget with no code change, so a single breach is not enough to fail the job.
 
 - **Host load per scenario.** Each result carries `host_load`:
     - `loadavg_1m_before` and `loadavg_1m_after`: the 1-minute load average from `/proc/loadavg` either side of the scenario's warmup and timed requests.
@@ -466,7 +466,7 @@ The job can be run manually at any time, via "Run pipeline" or the job's manual 
 
 The scheduled run is blocking (not `allow_failure`), so a budget violation (a p95 breach on both passes, or a peak-RSS breach) fails the pipeline. GitLab emails every project maintainer who has "Failed pipeline" notifications enabled (**Profile → Notifications → Global notification level → "Watch"**, or per-project under **Project → Notification settings**). The nightly CVE scan (`backend-dep-scan` / `frontend-dep-scan`, on the separate Nightly schedule) relies on the same mechanism.
 
-The load test keeps its own schedule rather than joining that one because its latency budgets are noisy on a busy runner. See [Scheduled pipelines](ci-gates.md#scheduled-pipelines).
+The load test keeps its own schedule rather than joining that one because its latency budgets are noisy on a busy runner. See [Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines).
 
 When every scenario is slower at once, the analytics-free ones included, check the host before the code: see [every scenario slower at once on one NUC](../maintainers/known-ci-failures.md#nightly-load-test-every-scenario-slower-at-once-on-one-nuc-2726) (#2726) for the A/B method and what to check on the runner.
 

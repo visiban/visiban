@@ -38,6 +38,7 @@ export function currentEntry(pathname, target, versions) {
 const splitFrom = (parent, pages) => Object.fromEntries(pages.map((p) => [`${p}/`, [`${parent}/`]]))
 
 export const elsewhere = {
+  ...splitFrom('development/security-invariants', ['accounts', 'revocation', 'roles', 'reads', 'writes'].map((s) => `development/security-invariants-${s}`)),
   ...splitFrom('api/authentication', ['api/auth-tokens', 'api/auth-login', 'api/auth-registration', 'api/auth-profile', 'api/auth-connected-accounts']),
   ...splitFrom('api/boards', [
     'api/board-crud', 'api/board-settings', 'api/board-health-events', 'api/board-templates', 'api/board-analytics',

@@ -44,7 +44,7 @@ Both definition models also carry five display-only threshold columns (#1122, mi
 
 - Like the number format, they live on the definition and never touch a value. The card face and the lane band mark a value that reaches a threshold with a shape and bold weight, never a color.
 - Every rule (direction and values together, strict warn/alert ordering, bounds, the wrong-type 400 and the reset on retype) is enforced in the serializer, not by a database constraint, like the rest of this table. Typed day columns rather than reusing the number pair keep each column's meaning independent of `field_type`.
-- On an `is_admin_only` swimlane field the threshold columns are served to board admins only, like the field's values; the rest of the definition reaches every role. See [Rule 28](../development/security-invariants.md#rule-28-an-admin-only-swimlane-fields-thresholds-reach-board-admins-only).
+- On an `is_admin_only` swimlane field the threshold columns are served to board admins only, like the field's values; the rest of the definition reaches every role. See [Rule 28](../development/security-invariants-reads.md#rule-28-an-admin-only-swimlane-fields-thresholds-reach-board-admins-only).
 
 Both definition models also carry `choice_colors` (`jsonb`, `NOT NULL`, default `'{}'`, #1391, migration `0066`): a `{choice text: palette key or hex}` map giving dropdown and multi-select choices an optional display color.
 
