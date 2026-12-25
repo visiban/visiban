@@ -249,12 +249,16 @@ export const updateChecklistItem = (boardId: number, cardId: number, itemId: num
   return saveInOrder<CardChecklistItem>(
     fields.map((field) => `${cardId}:item:${itemId}:${field}`),
     patchInOrder<CardChecklistItem>(`/api/v1/boards/${boardId}/cards/${cardId}/checklist/${itemId}/`, data),
-    async (saved, _, overtaken, again) => {
+    async (saved, _, overtaken, again, superseded) => {
       const theirs = (await landed<CardChecklistItem>(overtaken)).map((item) => held(item));
       if (theirs.length === 0) return saved;
       const now = (await getChecklist(boardId, cardId)).find((item) => item.id === itemId);
       if (!now || held(now) === held(saved)) return saved;
-      if (!theirs.includes(held(now))) throw new ChangedElsewhereError();
+      if (!theirs.includes(held(now))) {
+        // A later save of ours may be what is stored: it has its own check.
+        if (superseded()) return saved;
+        throw new ChangedElsewhereError();
+      }
       return again();
     },
   );

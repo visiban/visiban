@@ -125,6 +125,24 @@ describe("saves of one checklist item field (#3523)", () => {
     expect(requests).toHaveLength(2);
   });
 
+  describe.each([
+    ["each reply read before the next lands", async (order: number[]) => { for (const i of order) await land(i); }],
+    ["all landed before any reread", (order: number[]) => act(async () => { for (const i of order) requests[i].land(); })],
+  ])("three saves, %s", (_, arrive) => it.each([
+    [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
+  ])("end on the last, with no error, in the order %i %i %i", async (...order) => {
+    const results = [save({ assignee_id: 1 }), save({ assignee_id: 2 }), save({ assignee_id: null })];
+    const outcome = Promise.allSettled(results);
+    await hide();
+    expect(requests).toHaveLength(3);
+    await arrive(order);
+    // Repeats sent by the order checks, in the order they went out.
+    for (let i = 3; i < requests.length; i += 1) await land(i);
+    expect((await outcome).map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
+    expect(server.assignee).toBeNull();
+    expect((await results[2]).assignee).toBeNull();
+  }));
+
   it("does not resend to an item that is gone", async () => {
     const { last } = await overtake();
     gone = true;
@@ -229,5 +247,44 @@ describe("a value put back while another is being saved (#3523)", () => {
     fireEvent.change(input, { target: { value: "2026-12-10" } });
     await unload();
     expect(requests.map((r) => r.config)).toEqual([KEEPALIVE]);
+  });
+});
+
+describe("the newest save stays the one compared with (#3523)", () => {
+  it("assignee: an earlier save landing does not forget the later pick", async () => {
+    render(<Row />);
+    pick("Ben");
+    pick("Ana");
+    await land(0);
+    pick("Ben");
+    await land(1);
+    expect(bodies()).toEqual([{ assignee_id: 1 }, { assignee_id: 2 }, { assignee_id: 1 }]);
+  });
+
+  it("date: an earlier save landing does not forget the later pick", async () => {
+    render(<Row />);
+    pickDate("2026-12-10");
+    pickDate("2026-12-11");
+    await land(0);
+    pickDate("2026-12-25", "2026-12-10");
+    await land(1);
+    expect(bodies()).toEqual([{ due_date: "2026-12-10" }, { due_date: "2026-12-11" }, { due_date: "2026-12-10" }]);
+  });
+
+  it("announces a later change elsewhere to a date that was put back and never moved", async () => {
+    const answers: ((ok: boolean) => void)[] = [];
+    const onSave = () => new Promise<boolean>((resolve) => { answers.push(resolve); });
+    const controls = (due_date: string) => (
+      <ChecklistItemControls item={{ ...server, due_date }} members={members} canEdit today="2026-11-13" onSave={onSave} />
+    );
+    const view = render(controls("2026-12-01"));
+    pickDate("2026-12-10");
+    putDateBack();
+    await act(async () => { answers[0](false); });
+    await act(async () => { answers[1](true); });
+    view.rerender(controls("2026-12-05"));
+    fireEvent.change(openDate(), { target: { value: "2026-12-07" } });
+    view.rerender(controls("2026-12-01"));
+    expect(screen.getByRole("status").textContent).toContain("Changed elsewhere");
   });
 });

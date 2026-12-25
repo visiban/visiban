@@ -130,6 +130,8 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
   // #3466: the date being edited, and the saved date when the edit began. A value changed elsewhere under
   // an edit is announced; leaving the field still saves, the unmount and page-hide flush does not.
   const saved = item.due_date ?? "";
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   // Dates sent and not yet seen back, oldest first: the reply to one is not a change elsewhere.
   const sentDatesRef = useRef<string[]>([]);
   const changedElsewhere =
@@ -150,9 +152,10 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     sendingDateRef.current = mine;
     void Promise.resolve(onSave({ due_date: value || null })).then((ok) => {
       if (sendingDateRef.current === mine) sendingDateRef.current = null;
-      // Refused: it will never come back, so someone else setting the same date is still announced.
+      // Refused, or already the saved date (put back, and `saved` never moved): it will not be seen coming back,
+      // so someone else setting the same date is still announced.
       const at = sentDatesRef.current.indexOf(value);
-      if (ok === false && at >= 0) sentDatesRef.current.splice(at, 1);
+      if ((ok === false || value === savedRef.current) && at >= 0) sentDatesRef.current.splice(at, 1);
     });
   };
   const closeDate = () => {

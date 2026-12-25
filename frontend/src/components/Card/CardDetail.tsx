@@ -70,7 +70,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
-import { fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
+import { ChangedElsewhereError, fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -1890,12 +1890,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         ...("due_date" in patch ? { due_date: updated.due_date } : {}),
       } : i)));
       return true;
-    } catch {
-      setChecklistError(
-        "assignee_id" in patch
-          ? "Failed to assign checklist item. Please try again."
-          : "Failed to set checklist item due date. Please try again.",
-      );
+    } catch (err) {
+      // Deleted, or being deleted, while this save waited its turn: nothing to report about it.
+      if (checklistDeleteInFlight.current.has(item.id) || !checklistRef.current.some((i) => i.id === item.id)) return false;
+      const what = "assignee_id" in patch ? "Failed to assign checklist item." : "Failed to set checklist item due date.";
+      setChecklistError(`${what} ${err instanceof ChangedElsewhereError ? fieldSaveFailureReason(err) : "Please try again."}`);
       return false;
     }
   };

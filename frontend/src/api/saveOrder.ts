@@ -56,8 +56,11 @@ type Run<T> = (outlive: boolean) => Promise<T>;
 /**
  * Checks the order once a save that had earlier ones ahead has landed, and returns what is now stored: `saved`, or the
  * reply to `again`. `ahead`: the earlier saves of the same parts. `overtaken`: those not over when this one went out.
+ * `superseded`: whether a later save of all the same parts is still pending.
  */
-type Check<T> = (saved: T, ahead: PendingSave[], overtaken: PendingSave[], again: () => Promise<T>) => Promise<T>;
+type Check<T> = (
+  saved: T, ahead: PendingSave[], overtaken: PendingSave[], again: () => Promise<T>, superseded: () => boolean,
+) => Promise<T>;
 
 /** Waits for `saves` to be over and returns the replies of those that landed. */
 export async function landed<T>(saves: PendingSave[]): Promise<T[]> {
@@ -93,11 +96,15 @@ export function saveInOrder<T>(parts: readonly string[], run: Run<T>, check: Che
     timer ??= setTimeout(release, MAX_WAIT_MS);
     return run(outlive);
   };
+  const superseded = () => {
+    const all = [...pending];
+    return all.slice(all.indexOf(save) + 1).some((later) => parts.every((part) => later.parts.includes(part)));
+  };
   const sent = ahead.length === 0 ? send(pageLeaving() || parts.some((part) => failed.has(part))) : sendAfter(ahead, send);
   const result = ahead.length === 0 ? sent : sent.then((saved) => {
     // Landed, with only the check of a hanging one left: the next save need not wait for that.
     if (!ahead.every((earlier) => earlier.over)) release();
-    return check(saved, ahead, overtaken!, () => send(true));
+    return check(saved, ahead, overtaken!, () => send(true), superseded);
   });
   save.settled = result
     .then((reply) => { for (const part of parts) failed.delete(part); save.left = reply; }, () => { for (const part of parts) failed.add(part); })
