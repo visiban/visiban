@@ -17,12 +17,12 @@ The entry-criteria confirm is a prompt in the web app only. These never show it:
 - The API and the [MCP server](mcp-server.md)
 - Bulk moves
 - The card detail column (**Review ▾**) button
-- **Move to…** in a card's [actions menu](cards.md#card-actions-menu)
+- **Move to…** in a card's [actions menu](cards-actions.md#card-actions-menu)
 - **Move card to…** in the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette)
 - An admin's **Move anyway (admin override)** after a limit block
 - Board import
 
-Use [WIP limits](board.md) when you need a hard rule.
+Use [WIP limits](board-column-limits.md#hard-wip-enforcement) when you need a hard rule.
 
 ---
 
@@ -71,7 +71,7 @@ In **Ask the mover to confirm** mode, dropping the card opens **Move "…" to Re
 - **Keep in In progress** (named after the card's current column), Escape, or clicking outside cancels the move.
 - Either way, focus returns to the card.
 
-A [WIP or weight limit](board.md) comes first: if the drop would be blocked by a limit, the entry criteria do not open, and the move is refused as usual. If a board admin then uses **Move anyway (admin override)** on the blocked-move notice, the card moves in without the entry-criteria confirm. Moving a card within the same column never asks.
+A [WIP or weight limit](board-column-limits.md#hard-wip-enforcement) comes first: if the drop would be blocked by a limit, the entry criteria do not open, and the move is refused as usual. If a board admin then uses **Move anyway (admin override)** on the blocked-move notice, the card moves in without the entry-criteria confirm. Moving a card within the same column never asks.
 
 ## Export, import and templates
 

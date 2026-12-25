@@ -109,7 +109,7 @@ Create a new invite link.
 
 The response includes a one-time `raw_token` field. **Store or share it immediately — it cannot be retrieved again.** All other fields are identical to the list response.
 
-Note that the [group](groups.md#post-apiv1groupsidinvite-links) and [board](boards.md#post-apiv1boardsidinvite-links) invite-link create responses return the same kind of secret as `token`, not `raw_token`. The names differ across the three endpoints for historical reasons and are frozen by the 1.0 contract; none is renamed before a major version. A consistent alias is planned for the next major version.
+The [group](groups.md#post-apiv1groupsidinvite-links) and [board](boards.md#post-apiv1boardsidinvite-links) invite-link create responses return the same kind of secret as `token`, not `raw_token`. The names differ across the three endpoints for historical reasons and are frozen by the 1.0 contract; none is renamed before a major version. A consistent alias is planned for the next major version.
 
 ```json
 {

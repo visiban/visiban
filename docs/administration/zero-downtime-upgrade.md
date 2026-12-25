@@ -37,7 +37,7 @@ The release contract behind them — never remove a field, never rename an env v
 Work through this before touching the cluster.
 
 1. **Read the changelog for every version between your current release and the target.**
-   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2-deployment.md).
+   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key). `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2-deployment.md).
 
     ```bash
     # From a checkout at the target tag
@@ -53,7 +53,7 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](upgrade/1.3.md).
+3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](upgrade/1.3-migrations.md).
 
 4. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
@@ -141,7 +141,7 @@ retrying the database connection).
 
 **Watch out:** unlike a hook Job, there is no separate "migration step" Helm blocks on before
 touching the Deployment. `helm upgrade` returns once the updated `Deployment` manifest is
-*applied*, not once any pod — let alone the migration inside it — is actually `Ready`. The
+*applied*, not once any pod — let alone the migration inside it — is `Ready`. The
 terminal returning promptly is not itself a signal that migrations finished.
 
 ### Step 3 — Verify a partial rollout before letting it finish
@@ -180,7 +180,7 @@ While the rollout is paused on a 1.2 to 1.3 upgrade, the frontend pods may alrea
 1.3 nginx config before any backend pod has the `analytics` container. Analytics keeps
 working through that window: nginx keeps the main process as a backup for the analytics
 route and serves it from there until a backend pod with the `analytics` container is Ready
-(see the [1.3 upgrade notes](upgrade/1.3.md)). Only the separation is missing until then.
+(see the [1.3 upgrade notes](upgrade/1.3-deployment.md)). Only the separation is missing until then.
 
 If the new pods look healthy, resume the rollout to completion:
 

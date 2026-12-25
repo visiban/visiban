@@ -30,7 +30,7 @@ What follows from that design:
 - **Latency.** Events are sent about 10 to 25 seconds after they happen. The dispatcher waits a few seconds so that events from slow transactions are not skipped.
 - **Retention.** Events stay in the feed for `BOARD_EVENT_RETENTION_DAYS` (30 by default).
     - When history cleanup removes an event a webhook would have sent and has not sent yet, the webhook is turned off with the reason *fell too far behind*, rather than skipping what it missed.
-    - This is exact: `prune_board_events` records the highest event it removed from each board per event type, so it applies even when every missed event was removed and nothing newer has happened, and when the missed event is one whose delivery was failing.
+    - This is exact: `prune_board_events` records the highest event it removed from each board per event type, so it applies even when every missed event was removed and nothing newer has happened. It also applies when the missed event is one whose delivery was failing.
     - A webhook that missed nothing keeps sending, however long it was idle or turned off. So does one when the only events removed were ones it would never have been sent (another person's stars or saved filters, admin-only events, or types it does not subscribe to).
     - The types are the ones it subscribes to now, so adding a type whose removed events are past the webhook's position turns it off the same way. A record with no type detail does not say what was removed, so it counts for every webhook.
     - If you schedule `prune_board_events` from host cron or a separately pinned image, keep it on the same version as the backend: an older pruner removes events without recording them, and a webhook then cannot report the loss.
@@ -114,7 +114,7 @@ Another board admin can **take it over**: that turns it back on with them as the
 
 ### Notices
 
-When a webhook is turned off automatically, every admin of the board, and the person who last set the webhook up if they still administer the board (a site admin who isn't a member, for example), gets an in-app notification and an email.
+When a webhook is turned off automatically, every admin of the board gets an in-app notification and an email. So does the person who last set the webhook up, if they still administer the board (a site admin who isn't a member, for example).
 
 The email is sent whatever your email notification settings are, but only to a verified address.
 
@@ -281,7 +281,7 @@ If your pod, service or node ranges are not in the default deny list, replace `d
 
 ### Limits and tuning
 
-All settings, with their defaults, are in [Limits: Webhooks](../administration/limits.md#webhooks): timeouts, retry and turn-off thresholds, and caps of 10 webhooks per board, 25 per user and 1000 per server.
+All settings, with their defaults, are in [Limits: Webhooks](../administration/limits-webhooks.md#webhooks): timeouts, retry and turn-off thresholds, and caps of 10 webhooks per board, 25 per user and 1000 per server.
 
 Since 1.3 the dispatcher also limits what one receiver gets, however many boards point webhooks at it: at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) in flight at once, per destination host. A webhook whose host is at a limit waits for a later run; it is not a failure, so it neither backs off nor moves toward being turned off.
 
@@ -296,7 +296,7 @@ Since 1.3 the dispatcher also limits what one receiver gets, however many boards
 - Each run starts with the webhooks that have waited longest, and a webhook that the limit stopped before it sent anything keeps its place in that order, so it goes ahead of the webhooks that did send.
 - A turn is not an equal share: one webhook's turn can use a whole minute's budget (up to `WEBHOOK_MAX_EVENTS_PER_RUN` events), and the next waiting webhook goes next.
 
-This matters most for a shared hosted receiver such as Slack or a SaaS automation service, where every board's webhooks to it share one budget. Raise `WEBHOOK_HOST_MAX_PER_MINUTE` for a receiver many boards share (see [Configuration](../administration/configuration.md); on Helm, `backend.settings.webhookHostMaxPerMinute`).
+This matters most for a shared hosted receiver such as Slack or a SaaS automation service, where every board's webhooks to it share one budget. Raise `WEBHOOK_HOST_MAX_PER_MINUTE` for a receiver many boards share (see [Configuration](../administration/limits-webhooks.md#webhooks); on Helm, `backend.settings.webhookHostMaxPerMinute`).
 
 The run log reports how many webhooks waited, never which host. Test events are not counted. Set either to `0` to turn that limit off.
 

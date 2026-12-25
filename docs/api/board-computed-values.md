@@ -161,7 +161,7 @@ Send at most one of the two. Definitions with `filter_mode: "follow"` then count
 
 Ids that are not unarchived cards of this board match nothing. With neither parameter every definition counts every card in scope.
 
-*(since #3228)* Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds; hold that entry back until the definitions catch up, rather than showing the new number under the old label.
+*(since #3228)* Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds. Hold that entry back until the definitions catch up, rather than showing the new number under the old label.
 
 ```json
 [

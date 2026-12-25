@@ -154,7 +154,7 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py purge_or
 **Yes, but:**
 
 - **`MAX_UPLOAD_SIZE_BYTES`:** set it in `settings.py` or override via environment.
-- **Per-card quotas:** see [Attachment limits](limits.md#attachment-limits).
-- **Storage budgets:** see [Storage budgets](limits.md#storage-budgets).
+- **Per-card quotas:** see [Attachment limits](limits-attachments.md#attachment-limits).
+- **Storage budgets:** see [Storage budgets](limits-attachments.md#storage-budgets).
 - **`USE_X_ACCEL_REDIRECT`:** enabled by default in production, disabled in development. See [Authenticated serving](#authenticated-serving-not-a-bare-static-file-mount) above.
 - **`MEDIA_URL`:** requests are authenticated by `ServeMediaView`, not served directly by Nginx (see above).

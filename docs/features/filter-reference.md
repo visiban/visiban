@@ -37,7 +37,7 @@ Other filters are documented with their features: [Blocked](blocked-cards.md#sho
 
 **Using the bar:**
 
-- **+ Filter** picks a filter and reveals its dropdown, which collapses when closed; a badge counts filters with a value. Set values show as removable chips (e.g. `backend ×`); **×** clears just that one. **Clear all** resets everything.
+- **+ Filter** picks a filter and reveals its dropdown, which collapses when closed; a badge counts filters with a value. Set values show as removable chips (e.g. `backend ×`); **×** clears only that one. **Clear all** resets everything.
 - The **Filters** button has an active-count badge, with "24 of 61 cards" beside it whether the bar is shown or hidden.
 - **One line, edit in place, undo (1.3+).** Controls and chips each stay on one line; the bar slides open and closed (instantly with reduced motion).
     - On a narrow window the search box shrinks first, then the controls scroll.
@@ -54,7 +54,7 @@ Other filters are documented with their features: [Blocked](blocked-cards.md#sho
 - **Bar hidden and nothing matches:** the board says how many filters are on ("3 filters on") and offers **Show filter bar** (opens the bar, focuses the first chip) next to **Show all cards**.
     - Hiding the bar announces "Filter bar hidden. 3 filters still on."
     - The button tooltip then reads "Filters (F shows the filter bar)".
-- With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board.md#board-states).
+- With no matching cards, every lane shrinks to a **No matching cards** band and a line names the cause. See [Board states](board-states.md#board-states).
 - The filter row is a search landmark named **Board filters**. A status line shows "2 lanes hidden" when lane rules hide lanes; screen readers also hear "5 cards hidden", while the visible count ("5 of 61 cards") sits beside **Filters**.
 
 ### When Advanced opens

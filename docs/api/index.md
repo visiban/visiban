@@ -360,7 +360,7 @@ A page of the web app loaded during the outage keeps retrying until the cache an
 The Analytics endpoints (`summary`, `analytics` and every `metrics/*` except
 [`metrics/parents`](board-flow-metrics.md#get-apiv1boardsidmetricsparents), see
 [Boards](board-flow-metrics.md#flow-metrics)) are admitted through an operator-configurable
-concurrency limit and size limit ([Analytics limits](../administration/limits.md#analytics-limits)).
+concurrency limit and size limit ([Analytics limits](../administration/limits-analytics.md#analytics-limits)).
 These codes and settings follow the 1.0+ compatibility rules.
 
 A card's [`stage-history/`](card-history.md#get-apiv1boardsboard_idcardsidstage-history) takes no slot, so it

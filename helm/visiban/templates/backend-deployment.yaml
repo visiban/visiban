@@ -319,7 +319,7 @@ spec:
           # process when port 8001 refuses a connection, so nothing needs the
           # pod held back for it. What a probe cannot change: while this
           # container restarts it is not running, so the pod is not Ready for
-          # those seconds either (see docs/administration/configuration.md,
+          # those seconds either (see docs/administration/configuration-network.md,
           # "Analytics process").
           resources:
             {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}

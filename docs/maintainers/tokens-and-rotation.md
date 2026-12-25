@@ -36,7 +36,7 @@ describe where it lives instead.
 - **`GITLAB_API_TOKEN` owner:** has **Maintainer** on `visiban/visiban` (the guard needs Reporter; `schedule-config-check` needs Maintainer to see schedule variables) and is **not** a member of `visiban/visiban-enterprise`.
 - **`GITLAB_API_TOKEN` type:** project access tokens need Premium on GitLab.com and the `visiban` group is on Free.
 - **`GITLAB_API_TOKEN` use:** every `v*` tag pipeline refuses to publish without it. It is also used by:
-    - `schedule-config-check` (reads pipeline schedules; `CI_JOB_TOKEN` cannot; see [Scheduled pipelines](../development/ci-gates.md#scheduled-pipelines)).
+    - `schedule-config-check` (reads pipeline schedules; `CI_JOB_TOKEN` cannot; see [Scheduled pipelines](../development/ci-gates-schedules.md#scheduled-pipelines)).
     - `stale-mr-report` (#2867; lists open MRs, a missing token makes it warn and pass).
     - `suppressions-check` / `kaizen-yield-watch`, as a read fallback.
     - `main-red-tripwire` (#2460), as a fallback when `KAIZEN_API_TOKEN` is unset (its writes are then refused, since this token is `read_api` only, and the tripwire warns and passes).

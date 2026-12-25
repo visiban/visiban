@@ -152,7 +152,7 @@ Adding a user to a group, at any role including `viewer`, gives them access to e
 
 It is more than seeing board names. The user gets their group role on each of those boards, so a `viewer` can read all cards, comments, and movement history, and a `member` can create and move cards.
 
-**Watch out:** a per-board `BoardMembership` row doesn't hide a board from someone who is already in the group. It only changes the role they hold on that one board (for example, a group `member` set to `viewer` on a sensitive board; a group `admin` cannot be set below `admin` on a board), and every other board in the group stays visible to them. To keep a user out of some boards in a group:
+**Watch out:** a per-board `BoardMembership` row doesn't hide a board from someone who is already in the group. It only changes the role they hold on that one board (for example, a group `member` set to `viewer` on a sensitive board; a group `admin` cannot be set below `admin` on a board). Every other board in the group stays visible to them. To keep a user out of some boards in a group:
 
 - Don't add them to the group (or to any parent group). Give them `BoardMembership` rows on only the boards they need.
 - Or move the sensitive boards into a separate group the user isn't in.
@@ -167,7 +167,7 @@ Only board Admins (and site admins) can do this.
 
 1. Open the board and choose **Board settings** in the **Board actions ⋮** menu in the board header (or press ⌘, on macOS, Ctrl+, elsewhere).
 2. Go to the **Members** tab.
-3. To add a member: type their username or email in the invite field, choose a role, and click **Add N member(s) to board**. When you add several people at once, each add is sent independently: people who are added leave the "To be added" list, and any add that is refused stays in the list with the reason shown next to that person so you can fix the role or remove them.
+3. To add a member: type their username or email in the invite field, choose a role, and click **Add N member(s) to board**. When you add several people at once, each add is sent independently: people who are added leave the "To be added" list. Any add that is refused stays in the list with the reason shown next to that person so you can fix the role or remove them.
 4. To change a member's role: click the role badge next to their name and select a new one.
 5. To remove a member: click the trash icon next to their name.
 
@@ -233,8 +233,8 @@ Site admins can't be demoted or removed by anyone but another site admin. A role
 
 The board **Members** settings follow the same rule, for a board admin who is not a site admin:
 
-- A member with `is_site_admin=True` and a membership on the board (a row with a numeric `id`) shows their role as plain text, with no role dropdown and no remove button. When the member also has all-content access, the row instead shows the **Full access** chip (below) with the stored role line and no dropdown, and a visible line, "This membership is managed at the instance level and cannot be removed here", says why there is no **Remove board role** action: the server refuses to change that membership.
-- Members who belong through the board's group, and a board owner without a membership, are editable even when their row carries `is_site_admin=True`, because the server accepts a role change for a user with no membership on the board: the first role change creates a board membership for them.
+- A member with `is_site_admin=True` and a membership on the board (a row with a numeric `id`) shows their role as plain text, with no role dropdown and no remove button. When the member also has all-content access, the row instead shows the **Full access** chip (below) with the stored role line and no dropdown. In that case a visible line, "This membership is managed at the instance level and cannot be removed here", says why there is no **Remove board role** action: the server refuses to change that membership.
+- Members who belong through the board's group, and a board owner without a membership, are editable even when their row carries `is_site_admin=True`. That is because the server accepts a role change for a user with no membership on the board, and the first role change creates a board membership for them.
 - The lock keys on a membership-backed row plus the site-admin flag, so it does not depend on which readers receive the flag.
 - Which readers get the instance-wide roster is unchanged: a reader with `can_access_all_content` already resolves to the `site_admin` board role and gets it, as does a reader with `is_site_admin`.
 - From then on that row carries the member's site-admin flag, and if they are a site admin it is locked for that board admin like any other site-admin membership.
@@ -264,7 +264,7 @@ The panel keeps the row listed until the board is next re-read; a re-read then l
 In the group **Members** settings, a group admin sees a member with all-content access with a **Full access** chip, whether the row is a direct membership, inherited from a parent group, the owner or yourself.
 
 - A direct, owner or self row also has a line under the name showing the stored role. For a Viewer, Collaborator or Member it reads "Group role: Viewer — not in effect while this account has all-content access".
-- On a direct row (owner and self rows have no picker), the role picker is limited to the roles that have an effect: the stored role, which applies again if the access is later revoked, and Admin, so you can promote the member to a group admin from this panel.
+- On a direct row (owner and self rows have no picker), the role picker is limited to the roles that have an effect: the stored role (which applies again if the access is later revoked) and Admin, so you can promote the member to a group admin from this panel.
 - An Admin row reads "Group role: Admin — doesn't limit this account's access, and still counts as a group admin": the role still counts toward the group's admin minimum and ownership transfer, so its role picker stays on a direct row, with all four roles.
 - The **Remove** control stays on a direct membership; removing it does not change the member's full access.
 - *(1.3+)* A group admin who is not a site admin sees a site admin's direct membership locked, as on the board **Members** settings: no role picker and no **Remove**. The line "This membership is managed at the instance level and cannot be removed here" says why, because the server refuses to change that membership.

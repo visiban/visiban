@@ -16,12 +16,12 @@
  *   Analytics        analytics.definitions    features/flow-metrics#flow-metric-definitions (page title)
  *                    analytics.commitment-point features/flow-metrics#commitment-point (Flow metrics hint, commitment popover)
  *                    analytics.known-limits   features/analytics#known-limits-on-old-boards (page footnote)
- *                    analytics.bottleneck     features/analytics#bottleneck               (Bottleneck panel)
- *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics#flow-metrics (one per chart; analytics.flow-metrics kept)
- *                    analytics.how-work-flows features/analytics#how-work-flows           ("How work flows" panel heading)
+ *                    analytics.bottleneck     features/analytics-bottlenecks#bottleneck               (Bottleneck panel)
+ *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics-flow-charts#flow-metrics (one per chart; analytics.flow-metrics kept)
+ *                    analytics.how-work-flows features/analytics-bottlenecks#how-work-flows           ("How work flows" panel heading)
  *                    analytics.work-and-wait  features/flow-metrics#work-and-wait           ("What is wait?" under Where the time goes)
- *                    analytics.blocked        features/analytics#why-cards-get-blocked   (Why cards get blocked)
- *                    analytics.attention      features/analytics#needs-attention          (Needs attention)
+ *                    analytics.blocked        features/analytics-needs-attention#why-cards-get-blocked   (Why cards get blocked)
+ *                    analytics.attention      features/analytics-needs-attention#needs-attention          (Needs attention)
  *   Health status    health.status            features/health-status#the-four-states     (status popover)
  *                    health.review            features/health-status#ask-for-a-review-every-n-days (board and group review settings)
  *   Groups           groups.members/.invites/.defaults/.labels   features/groups#... (.invites: features/group-invites)
@@ -62,7 +62,7 @@ export const HELP_TOPICS = {
     summary: "The Visiban documentation home page.",
   },
   "analytics.bottleneck": {
-    path: "features/analytics/",
+    path: "features/analytics-bottlenecks/",
     anchor: "bottleneck",
     subject: "bottleneck detection",
     summary: "How Analytics picks the bottleneck column.",
@@ -88,37 +88,37 @@ export const HELP_TOPICS = {
     linkText: "Known limits",
   },
   "analytics.cycle-time": {
-    path: "features/analytics/",
+    path: "features/analytics-flow-charts/",
     anchor: "flow-metrics",
     subject: "the cycle time chart",
     summary: "How to read the cycle time scatter.",
   },
   "analytics.throughput": {
-    path: "features/analytics/",
+    path: "features/analytics-flow-charts/",
     anchor: "flow-metrics",
     subject: "the throughput chart",
     summary: "How to read the throughput chart.",
   },
   "analytics.cumulative-flow": {
-    path: "features/analytics/",
+    path: "features/analytics-flow-charts/",
     anchor: "flow-metrics",
     subject: "the cumulative flow chart",
     summary: "How to read the cumulative flow chart.",
   },
   "analytics.wip-age": {
-    path: "features/analytics/",
+    path: "features/analytics-flow-charts/",
     anchor: "flow-metrics",
     subject: "the WIP age chart",
     summary: "How to read the WIP age chart.",
   },
   "analytics.flow-metrics": {
-    path: "features/analytics/",
+    path: "features/analytics-flow-charts/",
     anchor: "flow-metrics",
     subject: "the flow metric charts",
     summary: "How to read cycle time, throughput, cumulative flow and WIP age.",
   },
   "analytics.how-work-flows": {
-    path: "features/analytics/",
+    path: "features/analytics-bottlenecks/",
     anchor: "how-work-flows",
     subject: "how work flows and where the time goes",
     summary: "How the flow row and the time-per-column bar are drawn.",
@@ -130,13 +130,13 @@ export const HELP_TOPICS = {
     summary: "What counts as wait in a column split into sub-columns, and how the split is worked out.",
   },
   "analytics.blocked": {
-    path: "features/analytics/",
+    path: "features/analytics-needs-attention/",
     anchor: "why-cards-get-blocked",
     subject: "block reasons",
     summary: "How block reasons are ranked by time blocked.",
   },
   "analytics.attention": {
-    path: "features/analytics/",
+    path: "features/analytics-needs-attention/",
     anchor: "needs-attention",
     subject: "needs attention",
     summary: "Which cards the Needs attention list picks, and why.",
@@ -232,7 +232,7 @@ export const HELP_TOPICS = {
     summary: "What each Board settings section controls.",
   },
   "board.display": {
-    path: "features/cards/",
+    path: "features/cards-display/",
     anchor: "card-density",
     subject: "card density and display",
     summary: "How card density and board presets change the board.",
@@ -395,7 +395,7 @@ export const HELP_TOPICS = {
     summary: "How a check works and how to set one up.",
   },
   checklist: {
-    path: "features/cards/",
+    path: "features/cards-detail-fields/",
     anchor: "checklist",
     subject: "the checklist",
     summary: "How a card's checklist works.",
@@ -440,7 +440,7 @@ export const HELP_TOPICS = {
     summary: "How column policies and entry criteria work.",
   },
   "wip-limit": {
-    path: "features/board/",
+    path: "features/board-column-limits/",
     anchor: "hard-wip-enforcement",
     subject: "WIP limits",
     summary: "How WIP limits and hard WIP enforcement work.",

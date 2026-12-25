@@ -31,8 +31,8 @@ COMPOSE_TEMPLATES = (REPO_ROOT / "nginx" / "app.conf.template", REPO_ROOT / "ngi
 HELM_CONFIGMAP = REPO_ROOT / "helm" / "visiban" / "templates" / "frontend-configmap.yaml"
 LOAD_TEST_HARNESS = REPO_ROOT / "scripts" / "nightly_load_test.py"
 DOC_PAGES = (
-    REPO_ROOT / "docs" / "administration" / "configuration.md",
-    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md",
+    REPO_ROOT / "docs" / "administration" / "configuration-network.md",
+    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3-deployment.md",
 )
 
 BACKEND_ROOT = REPO_ROOT / "backend"
@@ -260,11 +260,16 @@ class ProxyConfigParityTests(SimpleTestCase):
 
 # Exact phrases the 1.3 docs used while the backend pod was a single container.
 # Each is false once the analytics container is on by default.
+_UPGRADE_13_STALE = (
+    "`requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged",
+    "The backend pod may now use up to 1 GiB.",
+)
 _STALE_PHRASES = {
-    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md": (
-        "`requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged",
-        "The backend pod may now use up to 1 GiB.",
-    ),
+    # The 1.3 upgrade note is four pages; a stale sentence on any of them misleads.
+    **{
+        REPO_ROOT / "docs" / "administration" / "upgrade" / name: _UPGRADE_13_STALE
+        for name in ("1.3.md", "1.3-deployment.md", "1.3-behavior.md", "1.3-migrations.md")
+    },
     REPO_ROOT / "docs" / "administration" / "sizing.md": (
         "means the pod may use up to 1 GiB before it is OOM-killed",
         "Requests and scheduling do not depend on the limit.",
@@ -321,7 +326,7 @@ def backend_image_services_without_ca_hint(compose_text):
     return missing
 
 
-_UPGRADE_13 = REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md"
+_UPGRADE_13 = REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3-deployment.md"
 _COMPOSE_NGINX_REFRESH = (
     "`./init-prod.sh`",
     "`docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`",
@@ -342,9 +347,11 @@ class AnalyticsProcessDocsFreshness2881Tests(SimpleTestCase):
         self.assertEqual(stale_phrases_in(texts), [])
 
     def test_stale_phrase_check_fails_on_a_mutated_copy(self):
-        path = next(iter(_STALE_PHRASES))
-        mutated = {path: path.read_text() + "\n" + _STALE_PHRASES[path][0]}
-        self.assertEqual(stale_phrases_in(mutated), [(path, _STALE_PHRASES[path][0])])
+        for path, phrases in _STALE_PHRASES.items():
+            for phrase in phrases:
+                with self.subTest(page=path.name, phrase=phrase):
+                    mutated = {path: path.read_text() + "\n" + phrase}
+                    self.assertEqual(stale_phrases_in(mutated), [(path, phrase)])
 
     def test_compose_restarts_also_recreate_the_analytics_service(self):
         offenders = []

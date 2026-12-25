@@ -15,7 +15,7 @@ silently drop registrations, the same rule ``boards/hooks.py`` documents
 with the enterprise repository.
 
 The full contract, with examples, is in
-``docs/architecture/open-core-boundary.md`` (OSS extension points).
+``docs/architecture/open-core-boundary-extension-points.md`` (OSS extension points).
 """
 
 # Group move guards.

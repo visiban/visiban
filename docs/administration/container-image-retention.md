@@ -76,7 +76,7 @@ Read it back with the command above, and update the recorded JSON.
 
 ### Signature and SBOM attestation tags
 
-[Verifying release images](image-verification.md) describes the cosign tags the keep-regex protects, and what to do if one is deleted. The nightly `check-release-attestations` job fails when the newest signed releases lose one, on either registry (see the [CI gates runbook](../development/ci-gates.md#self-tested-today)).
+[Verifying release images](image-verification.md) describes the cosign tags the keep-regex protects, and what to do if one is deleted. The nightly `check-release-attestations` job fails when the newest signed releases lose one, on either registry (see the [CI gates runbook](../development/ci-gates-selftests.md#self-tested-today)).
 
 <a id="per-arch-working-tags-1196"></a>
 
@@ -128,7 +128,7 @@ If you add a GHCR retention workflow, record its keep-rule here: whether it prot
 - **Not `allow_failure`:** a documented version that cannot be pulled is a release defect.
 - **Every required architecture:** a manifest that does not cover every entry in `RELEASE_REQUIRED_ARCHES` (default `amd64 arm64`) is reported `ARCH-MISSING` and fails the job.
 - **`ACCEPTED_GAPS`:** an exception for one permanent, documented reference. The CI job sets it per entry with a comment naming the decision; the script never defaults it.
-- **`RELEASE_IMAGE_PROBE`:** stubs the probe for the script's `--self-test` mode (see [CI gate self-tests](../development/ci-gates.md)).
+- **`RELEASE_IMAGE_PROBE`:** stubs the probe for the script's `--self-test` mode (see [Self-tested gate scripts](../development/ci-gates-selftests.md)).
 - **No daemon:** the probe is `crane manifest <ref>`.
 
 **If the job goes red:**

@@ -234,7 +234,7 @@ Events that directly target the user (`card_assigned`, `mentioned`, `board_invit
 
 One-time notices (first-meet tips, the upgrade note) are dismissed as `UserNoticeDismissal` rows rather than one column each on `User` or a JSON list, so the identity payload does not grow per message and two tabs dismissing at once cannot lose an update.
 
-`dismissed_notices` on `/auth/me/` also lists both upgrade-note keys for anyone created at or after `SiteSetting.quiet_defaults_upgraded_at`, and for everyone when that marker is null (a fresh install, or an upgrade time that was not recorded): only people who used the earlier release are shown the note.
+`dismissed_notices` on `/auth/me/` also lists both upgrade-note keys for anyone created at or after `SiteSetting.quiet_defaults_upgraded_at`, and for everyone when that marker is null (a fresh install, or an upgrade time that was not recorded). Only people who used the earlier release are shown the note.
 
 ### PersonalAccessToken
 
@@ -255,20 +255,17 @@ Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a va
     - `maintenance_expected_end_at` is display only.
 - `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`). The sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.
 
-### AdminActionLog
+### Entities on other pages
 
-Append-only record of a fixed set of instance-wide admin actions (#1126):
-
-- maintenance mode toggled, the maintenance notice changed, *(1.3+)* a maintenance window scheduled, changed or canceled
-- registration mode changed, uploads toggled
-- outbound-email configuration changes
-- password events: set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands (source `cli`)
-- card-history purges (`card_history.purged`, written by the `purge_card_history` management command with the `--actor` superuser as actor; #1797)
-- *(1.3+)* grants and revokes of `is_site_admin` and `can_access_all_content`, from the admin API, the Django admin and the `set_site_admin`, `ensure_site_admin` and `createsuperuser` commands (#1830)
-
-`actor_id` and `actor_username` are plain columns, not a foreign key. A FK's `on_delete=SET_NULL` would let deleting a user erase who performed a privileged action, the one thing this table exists to answer.
-
-There is deliberately no retention pruner; volume is a handful of rows a month. See [Open-core boundary § Audit log](open-core-boundary.md#audit-log-split) for why this stays in OSS rather than the enterprise compliance audit log.
+- <a id="adminactionlog"></a>[AdminActionLog](data-model-stages-audit.md#adminactionlog)
+- <a id="cardgatetransition"></a>[CardGateTransition](data-model-stages-audit.md#cardgatetransition)
+- <a id="cardoverride-13"></a>[CardOverride *(1.3+)*](data-model-stages-audit.md#cardoverride-13)
+- <a id="boardsettingchange-13"></a>[BoardSettingChange *(1.3+)*](data-model-stages-audit.md#boardsettingchange-13)
+- <a id="cardmovement"></a>[CardMovement](data-model-stages-audit.md#cardmovement)
+- <a id="cardparentunlink-13"></a>[CardParentUnlink *(1.3+)*](data-model-stages-audit.md#cardparentunlink-13)
+- <a id="boardevent"></a>[BoardEvent](data-model-stages-audit.md#boardevent)
+- <a id="boardexportlog"></a>[BoardExportLog](data-model-stages-audit.md#boardexportlog)
+- <a id="customfielddefinition-customfieldvalue"></a><a id="customfielddefinition--customfieldvalue"></a>[CustomFieldDefinition / CustomFieldValue](data-model-custom-fields.md#customfielddefinition-customfieldvalue)
 
 ### Board
 
@@ -322,141 +319,6 @@ One manual block of a card (#1149, 1.3+), from block to unblock. `unblocked_at` 
 
 Its own table rather than `CardMovement` rows: movements feed the dwell and cycle-time math, and a block is not a change of cell. `column` (with `column_name` / `column_uid` snapshots) is where the card sat when blocked, which is how Analytics sums blocked time per column. Like movements (#1469), a hard-deleted card keeps its blocks (`card` is SET_NULL, `card_uid` / `card_title` keep them identifiable); deleting the board removes them.
 
-### CardGateTransition
-
-One crossing of a gate on a card in a gated stage (1.3+):
-
-- `kind` is `pass` or `reopen`, with the `from_index` / `to_index` of `Card.gates_passed`.
-- `cause` is `move` (the move endpoint), `stage_edited` (a stage save removed the card's own sub-column and it fell back) or `import`.
-- A move that crosses gates links its row to the `CardMovement` through the nullable `movement` FK.
-- Like movements, rows snapshot the card, board, column and sub-column names and UIDs so they survive deletion, and are purged by `purge_card_history`.
-- A stage save that only re-indexes a card writes no row.
-
-### CardOverride *(1.3+)*
-
-One soft limit a card was placed past with `force`: one row per `kind` tripped (`wip`, `weight`; `entry_requirements` and `stage_gates` are reserved).
-
-- `trigger` is `move`, `create`, `restore` or `weight_update`; `actor_basis` is `admin`, `site_admin` or `assignee`.
-- `reason` is free text, `unmet` holds ids and operators, never field values, and `assigned_by` snapshots the assignment that made an `assignee` basis eligible.
-- Rows are append-only, keep the card's uid and title and survive a card delete; `purge_card_history` deletes them.
-
-See [Force overrides](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
-
-### BoardSettingChange *(1.3+)*
-
-One change to an audited board setting. The audited settings are:
-
-- `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`
-- `weight_limits_suspended`
-- `commitment_column_uid`
-- a card section switch (`card_sections.<key>`)
-- a swimlane's `limit_enforcement` (`setting` is `swimlane:<uid>:limit_enforcement`)
-
-**Weight-limits outcomes** (`POST /boards/{id}/weight-limits/`) also write:
-
-- one `weight_limits` row naming the outcome (`weight` → `card_counts`, `card_counts` → `weight` for a restore, `<n>` → `removed`), and
-- one row per column or swimlane limit they change (`column:<uid>:wip_limit`, `swimlane:<uid>:wip_limit`, `column:<uid>:weight_limit`, `swimlane:<uid>:weight_limit`).
-
-**When rows are written.** `old_value` and `new_value` are strings (`true` / `false`, the enum value, a number, or empty for null). A board or swimlane created with a non-default value records it as a change from the default. Rows are written:
-
-- on a change
-- on import or create (a board's starting values)
-- when the commitment column stops counting: deleted, marked done, or moved to another board in the Django admin, each as one row from the old uid to empty on the board it leaves (a column already done writes no second row)
-
-**Column configuration** *(1.3)* is audited too, one row per setting named by the column's uid:
-
-- `column:<uid>:is_done` (`true` / `false`)
-- `column:<uid>:policy`
-- `column:<uid>:last_sub_column_is_work` (`true` / `false`)
-- `column:<uid>:entry_requirements`
-- `column:<uid>:stage`
-
-Values are at most 100 characters, so the list-valued ones are a readable summary plus an 8-character digest of the whole value:
-
-| Setting | Example value |
-|---|---|
-| Policy | `advisory · entry 2 · done 3 · 1a2b3c4d` |
-| Requirements | `warn · 2 requirements · 1a2b3c4d` |
-| Stage | `Doing > Ready · checks: QA · 1 lane exception 1a2b3c4d` |
-
-A stage value lists its sub-columns and tracks in order, then the count and digest of its tracks' lane exceptions. It is empty for a plain column with no tracks. Renaming a track's field is not a stage change; adding or removing a lane exception is.
-
-Marking the commitment column done writes only the `commitment_column_uid` row above, not an `is_done` row beside it.
-
-**Which paths record them.** Every write path does: the column configuration save, the column PATCH, the stage and entry-requirements PUTs, and the Django admin column save. So do the deletes that cascade into a column:
-
-- a dimension field (its stage tracks, lane exceptions and entry requirements)
-- a field set (its set-complete requirements)
-- a swimlane, through the API or the Django admin (its lane exceptions)
-
-Lane exceptions are keyed by swimlane and field, not by column, so editing them on one column writes a stage row for every other column that tracks an affected field. Rows go with the board.
-
-### CardMovement
-
-`CardMovement` also records the gate state of a move (1.3, #1102): `from_gates_passed`, `from_gates_open` and `to_gates_passed`, nullable smallints (null where that end is not a gated stage). `entry_unmet` (1.3, #1923) is the nullable JSON Warn record of an entry into a `warn` column: requirement and field uids, operators, operands and names, never a card's value; every reader serves it through `warn_record_items` (#2655).
-
-`movement_type` distinguishes regular workflow moves from system events:
-
-- `move` — a user moved the card between columns or swimlanes
-- `archived` — the card was archived
-- `unarchived` — the card was restored from the archive
-
-History consumers can filter out system events to focus on workflow transitions.
-
-### CustomFieldDefinition / CustomFieldValue
-
-Per-board typed metadata on cards (#371); a `Label` is an untyped tag. A `CustomFieldDefinition` is the board-scoped schema: a name, a `field_type` of `text` / `number` / `date` / `dropdown` / `checkbox` / `url` / `multi_select`, and for dropdowns and multi-selects a `choices_json` list. A `CustomFieldValue` is one card's value for one definition, unique per `(card, field_definition)`.
-
-Three decisions worth knowing before changing either model:
-
-- **One untyped `value` text column, not a column per type.** Typed columns mean sparse
-  nulls and a schema migration every time a type is added. Casting and validation live at
-  the serializer boundary instead, and every value is normalized to a canonical string
-  (ISO dates, `"true"` / `"false"`) so equality comparisons need not know the type.
-
-    The `url` type is the proof: it added a validation branch, not a column, and so
-  did `multi_select` (#1391), which stores a canonical JSON array *string* (deduplicated,
-  in choice order — `boards/custom_field_types.py`) in the same column. Typed
-  columns are deferred to the enterprise analytics work that would actually need SUM/AVG.
-- **EAV with a cap of 30 definitions per board** (and 2 pinned to the card face). The
-  `/full/` endpoint reads every card and every value, so an uncapped field count is a
-  Cartesian blow-up; 500 cards × 30 fields is 15,000 value rows, which the prefetch loads
-  in one query. Neither cap is expressible as a database constraint — both are counts over
-  a board's rows — so they are enforced in the serializer, under a board row lock on write.
-- **Clearing a field deletes its row** rather than storing `""`, so "unset" has exactly one
-  representation.
-
-`is_required` exists as a column but is **deprecated and never enforced in 1.x** (#1433):
-enforcing it would make previously valid card writes fail. Column entry requirements
-(`ColumnEntryRequirement`, #1923) are the per-column rule. See the
-[decision record](../adr/0032-custom-field-is-required-deprecated.md#custom-field-is-required-is-deprecated-not-enforced).
-
-Both definition models also carry three display-only number-format columns (#1391): `number_prefix` and `number_suffix` (`varchar(10)`, default `""`) and `number_decimals` (`smallint` with a `>= 0` check, nullable; `NULL` = "as typed", the API caps it at 10).
-
-- They live on the *definition*, not the value. The value stays the plain number string, so exports, filtering and the value index are unaffected.
-- They mean something only when `field_type` is `number`. The serializer rejects them on any other type and resets them when a definition is retyped away from `number` (migration `0065`).
-- `number_style` (migration `0163`; `varchar(10)`, `plain` | `percent` | `currency`, default and `db_default` `plain`, no index) records the editor preset that filled the three columns.
-    - It is intent metadata only: renderers read prefix, suffix and decimals, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
-    - The serializer keeps it consistent: `percent` needs prefix `""` and suffix `%`; `currency` needs prefix `$`, suffix `""` and decimals 0 or 2; any other combination is a 400.
-    - Every pre-0163 row, including a legacy `%`-suffix field, is `plain`.
-    - The derived-field engine is the planned reader of `percent` (as `value / 100`).
-
-Both definition models also carry five display-only threshold columns (#1122, migration `0101`; swimlane fields #2217, migration `0185`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
-
-- Like the number format, they live on the definition and never touch a value. The card face and the lane band mark a value that reaches a threshold with a shape and bold weight, never a color.
-- Every rule (direction and values together, strict warn/alert ordering, bounds, the wrong-type 400 and the reset on retype) is enforced in the serializer, not by a database constraint, like the rest of this table. Typed day columns rather than reusing the number pair keep each column's meaning independent of `field_type`.
-- On an `is_admin_only` swimlane field the threshold columns are served to board admins only, like the field's values; the rest of the definition reaches every role. See [Rule 28](../development/security-invariants.md#rule-28-an-admin-only-swimlane-fields-thresholds-reach-board-admins-only).
-
-Both definition models also carry `choice_colors` (`jsonb`, `NOT NULL`, default `'{}'`, #1391, migration `0066`): a `{choice text: palette key or hex}` map giving dropdown and multi-select choices an optional display color.
-
-- It is a separate column rather than objects inside `choices_json`, so `choices` stays the plain string list every client, export and template already reads.
-- Values are palette *keys* (`slate`, `blue`, `green`, `amber`, `red`, `violet`, `pink`, `teal`; `CHOICE_COLOR_KEYS` in `boards/custom_field_types.py`) or, since 1.3 (#2096, superseding #1391's "never hex"), a custom `#RRGGBB` hex stored upper-case. The frontend owns light/dark rendering: a key has a recorded pair, and a hex gets one derived by the contrast helper. Widening the accepted values needed no migration.
-- The serializer prunes keys that are no longer choices on every write (renaming a choice drops its color) and clears the map when a definition is retyped away from a choice type.
-
-The same shape exists for swimlanes: `SwimlaneCustomFieldDefinition` / `SwimlaneCustomFieldValue`, capped at 30 definitions (*raised in 1.3*) and 3 pinned per board. A swimlane typically represents an account or project, so it carries fewer, richer fields than a card.
-
-It is a separate pair of tables rather than a `target_type` discriminator, so existing 1.0 response shapes (`BoardFullSerializer`, the CSV export header, the per-board cap count) never filter for scope. `is_admin_only` (default `true`) restricts a row field's values to board admins, reusing the `SwimlaneSerializer` / `SwimlaneAdminSerializer` split.
-
 ### CardRelation
 
 A typed, directional link between two cards on the same board (#449): `blocks` or `relates_to`.
@@ -473,33 +335,6 @@ A card's one-to-one link to a merge request or pull request on an external forge
 The API shape `external_ref: {provider, ref, url} | null` is a stable public contract from 1.2; the enterprise auto-link integration reads and writes it.
 
 `url` accepts only absolute `http`/`https` URLs with no embedded credentials and no backslashes (browsers treat `\` as `/` while Python's parser does not, which would let one host be stored and a different one rendered).
-
-### CardParentUnlink *(1.3+)*
-
-One row per cross-board parent/child pair (`CardParentLink`) that was unlinked (#2447): `parent`, `child`, `unlinked_at`, unique on the pair. An archived parent gets no new children, but a child it had before may be linked back so an unlink can be undone; the card history stores no reference to the other card, so this table is what answers "was this pair linked before".
-
-- Written when a link is removed and deleted when the same pair is linked again, both under the link write's card locks, so a pair has at most one row and only while it is unlinked.
-- Read only by the link write's archived-parent check and the Link existing picker. It has no API, export, import, event, webhook or MCP surface.
-- Deleting either card removes the row (`CASCADE`).
-
-### BoardEvent
-
-An append-only, cursor-resumable feed of every committed board mutation (#1114), read via `GET /api/v1/boards/{id}/events/`.
-
-- A row is written in the same transaction as its mutation, so a rolled-back write produces no event.
-- `data` is the WebSocket broadcast payload verbatim, so a consumer can switch between polling and holding a socket open without reconciling two representations.
-- `board_id` and `actor_id` are plain columns, not foreign keys, so deleting a board or user cannot rewrite history a consumer is mid-read of. `board.deleted` is itself an event this table must persist.
-- The only rewrite of a stored row is `purge_card_history`'s redaction (since 1.3, #1816). It sets the card content values in a card event's `data` to `null`, keeping every key, and stamps the nullable `redacted_at` column. A redaction keeps the row so it leaves no gap in the id cursor.
-
-This is the delivery source for OSS webhooks — see [Open-core boundary § Outgoing webhooks](open-core-boundary.md#outgoing-webhooks-oss-vs-webhook-operations-enterprise).
-
-### BoardExportLog
-
-Records a successful board export: actor, the role they held at export time, format, and row count.
-
-- Only successful exports are logged, with one exception since 1.3: a streamed CSV download is recorded before its first byte is sent, so one that is interrupted partway is logged too, with the board's card count as `row_count`.
-- A denied attempt never reached the data and is not logged.
-- `actor` is `SET_NULL` so the row survives the user's later deactivation, and `role_at_export` is captured verbatim so a later role change doesn't rewrite history.
 
 ### BoardTemplate
 
@@ -518,7 +353,7 @@ The `board_invite` action type is created only when a board admin adds a user di
 Every notification is created through `boards.services.notifications.create_notifications`. After the transaction commits it delivers OSS email for the five events that support it, then sends the `post_notification_created` signal once per row. It also skips inactive recipients, so no row is created for them.
 
 The funnel exists because three creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have missed half the events. See
-[Open core boundary](open-core-boundary.md#oss-extension-points-implementation-status).
+[Open core boundary](open-core-boundary-extension-points.md#oss-extension-points-implementation-status).
 
 ### InviteLink
 
@@ -620,7 +455,7 @@ A deleted card's activities appear on no per-card surface (the timeline and MCP 
 A movement leaves in two ways:
 
 - Deleting the whole board, the explicit destructive act, removes every movement on it through `board`.
-- The superuser-run `purge_card_history` management command (#1797) deletes matching rows (by default only deleted cards') with a queryset delete and writes a `card_history.purged` `AdminActionLog` entry in the same transaction. Since 1.3 (#1816) the same run and transaction also redact the matching cards' `BoardEvent` rows (see below).
+- The superuser-run `purge_card_history` management command (#1797) deletes matching rows (by default only deleted cards') with a queryset delete and writes a `card_history.purged` `AdminActionLog` entry in the same transaction. Since 1.3 (#1816) the same run and transaction also redact the matching cards' [`BoardEvent`](data-model-stages-audit.md#boardevent) rows.
 
 See [Card History Retention](../administration/card-history-retention.md).
 

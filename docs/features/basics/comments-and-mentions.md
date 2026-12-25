@@ -16,4 +16,4 @@ You need the Collaborator role or higher. Viewers can read comments.
 - **Edit:** choose **Edit** on your own comment.
 - **Delete:** click the trash icon (**Delete comment**), then **Confirm**. Board admins and moderators can delete anyone's comment.
 
-People you mention get a notification: see [@mention notifications](../notifications.md#mention-notifications). Reference: [Rich comments and inline images](../cards.md#rich-comments-and-inline-images).
+People you mention get a notification: see [@mention notifications](../notifications.md#mention-notifications). Reference: [Rich comments and inline images](../cards-comments.md#rich-comments-and-inline-images).

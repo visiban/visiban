@@ -61,7 +61,7 @@ See [CI gate scripts and path containment](ci-gates.md#path-containment-for-cli-
 
 ## Scheduled job
 
-`kaizen-yield-watch` runs only in scheduled pipelines that set `KAIZEN_YIELD_WATCH=true`, which the consolidated Nightly schedule does (#1383; see [Scheduled pipelines](ci-gates.md#scheduled-pipelines)).
+`kaizen-yield-watch` runs only in scheduled pipelines that set `KAIZEN_YIELD_WATCH=true`, which the consolidated Nightly schedule does (#1383; see [Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines)).
 
 - **Why daily:** it's more often than needed, but it's one small job in a pipeline that runs anyway. A separate weekly schedule would spawn a whole extra full pipeline just for this report.
 - **No double counting:** each run folds only MRs past the committed watermark.

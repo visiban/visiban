@@ -247,7 +247,7 @@ Two consequences worth knowing:
   deferred until that transaction commits. A mutation the database refused
   produces neither a row nor a frame.
 - **`board.deleted` is in the feed.** The event outlives the board it describes,
-  so a consumer holding a cursor learns the board is gone rather than simply
+  so a consumer holding a cursor learns the board is gone rather than
   losing access mid-stream. Its own board is of course no longer readable, so
   fetch it from the cursor you already hold, not from a fresh call.
 - **Paging with `after=` never skips an event (since 1.3).** A row's `id` is
@@ -358,11 +358,11 @@ Two consequences worth knowing:
   [Boards](board-crud.md#get-apiv1boardsidfull)).
 - `board.star_changed`, `saved_filter.created` and `saved_filter.deleted` rows
   are returned only to the user named in their `user_id`, matching the
-  WebSocket, which delivers those frames only to that user's own sessions (#1677). Other readers' pages simply do not contain them; a page
+  WebSocket, which delivers those frames only to that user's own sessions (#1677). Other readers' pages do not contain them; a page
   is still filled to `limit` from the remaining rows, and cursors are unaffected.
 - `share_link.updated` rows (since 1.3) are returned to `admin` / `site_admin`
   readers only, matching the WebSocket, which sends that frame to admin
-  sockets only (#1967). As with per-user rows, other readers' pages simply do
+  sockets only (#1967). As with per-user rows, other readers' pages do
   not contain them and are still filled to `limit`. See
   [Share link events](websocket-events-access.md#share-link-events-since-13).
 - `invite` on an invite-redemption `member.added` row is returned to `admin` /
@@ -435,7 +435,7 @@ See [Scheduled Jobs](../administration/scheduled-jobs.md).
 
 **How it works:** Deletion runs in batches (`--batch-size`, default `5000`), so a large cleanup does not hold locks against concurrent writers for the whole run. Each batch also records, per board and event type, the highest event id it deleted, in the same transaction; that record is what decides [when a cursor expires](#errors). `--dry-run` records nothing.
 
-See [Configuration](../administration/configuration.md) for
+See [Configuration](../administration/configuration-env-vars.md#variables-documented-on-other-pages) for
 `BOARD_EVENT_RETENTION_DAYS`.
 
 A [webhook](webhooks.md) that falls further behind than the window, and misses an event it would have been sent, is turned off with `disabled_reason: "cursor_expired"` instead of skipping what was pruned, the webhook counterpart of `410`.

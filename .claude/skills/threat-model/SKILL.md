@@ -31,7 +31,7 @@ Order of operations: `voc` (if user-visible) then **`threat-model`** then `archi
 
 Before reasoning, read the real surfaces the feature touches. Do not model a boundary you have not located in the code. If a named file below no longer exists, say so in the output and find its replacement; a model built on a stale map is worse than none.
 
-Also read `docs/development/security-invariants.md` (rules that must hold on more than one transport) and `docs/development/rbac-and-broadcast-gates.md`. For every invariant the feature touches, list every surface in that rule's table.
+Also read `docs/development/security-invariants.md` (rules that must hold on more than one transport; it is an index, so also read the `security-invariants-*.md` rule pages beside it, and grep them before you conclude that no rule applies) and `docs/development/rbac-and-broadcast-gates.md`. For every invariant the feature touches, list every surface in that rule's table.
 
 ## STRIDE per asset
 
@@ -67,7 +67,7 @@ Mark each boundary the feature crosses. For each, name the authentication, valid
 - **Outbound fetch (SSRF).** Any server-side request built from user-controlled input must validate the input to a strict grammar and pin the host (see `LensConnectionSerializer.validate_repo_slug`, the GitLab host the operator pins with `GIT_LENS_GITLAB_URL`, validated at boot, and the fixed `api.github.com` host). Per-user OAuth tokens may be sent only to the pinned host and must never be logged.
 - **Demo-instance fencing.** If the feature adds a write path, check it against `DEMO_ALLOWED_WRITES` in `backend/visiban/demo.py` and `DemoModeMiddleware` in `backend/visiban/middleware.py`; the fence is deny-by-default and a published demo login must not be able to own anything through the new path. Also check outbound fetches and email sends for abuse amplification on a public demo.
 - **Extension-point inputs.** Enterprise callbacks receive and return data across the OSS boundary; validate their return values before they reach serializers, the database or the channel layer.
-- **Account-state parity.** REST and WebSocket must apply the same pending-password-change, pending-username-change and revoked-credential rules (`accounts/ws_auth.py`; `docs/development/security-invariants.md`).
+- **Account-state parity.** REST and WebSocket must apply the same pending-password-change, pending-username-change and revoked-credential rules (`accounts/ws_auth.py`; `docs/development/security-invariants-accounts.md`, Rule 1).
 
 ## Output
 

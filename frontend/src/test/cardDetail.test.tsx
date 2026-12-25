@@ -5566,7 +5566,7 @@ describe('CardDetail track hint (#2542)', () => {
     render(<CardDetail {...defaultProps()} />)
     await revealChecklist()
     const link = await screen.findByRole('link', { name: 'Learn more about the checklist, opens docs' })
-    expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards/#checklist'))
+    expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards-detail-fields/#checklist'))
     expect(screen.getByRole('button', { name: /^Checklist/ })).not.toContainElement(link)
     // #3305 dropped the empty line; the Which tool? link moved to the hint under the add box.
     const which = await screen.findByRole('link', { name: /Which tool\? about choosing between a checklist, a check and a child card, opens docs/ })

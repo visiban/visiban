@@ -15,7 +15,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 
 *(1.3+, #2894)* Sending `enforce_weight_limits: true` on a board whose weight limits were [switched to card counts](board-columns.md#weight-limits-since-13) also clears `weight_limits_suspended` and turns the `weight` [card section](#card-sections-since-13) back on, in the same write, so no weight limit is enforced while Weight is hidden.
 
-*(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` (and, since #3244, `staleness_threshold_days`) on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children view shows the new name, WIP enforcement and each column's rules line. See [WebSockets](websockets.md).
+*(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` (and, since #3244, `staleness_threshold_days`) on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it. This way Children view shows the new name, WIP enforcement and each column's rules line. See [WebSockets](websockets.md).
 
 **`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it.
 
@@ -164,7 +164,7 @@ Every change to these settings is recorded in `BoardSettingChange` (actor, setti
 - `commitment_column_uid` (since 1.3);
 - (since 1.3) each [card section](#card-sections-since-13) switch, as `card_sections.<key>`.
 
-**Column configuration changes** *(since 1.3)* are recorded there too, as `column:<column uid>:is_done`, `:policy`, `:last_sub_column_is_work`, `:entry_requirements` and `:stage` (value formats in [the data model](../architecture/data-model.md#boardsettingchange-13)).
+**Column configuration changes** *(since 1.3)* are recorded there too, as `column:<column uid>:is_done`, `:policy`, `:last_sub_column_is_work`, `:entry_requirements` and `:stage` (value formats in [the data model](../architecture/data-model-stages-audit.md#boardsettingchange-13)).
 
 - Lane exceptions are part of a column's stage, and the deletes that cascade into a column write its rows too: a dimension field, a field set or a swimlane (through the API or the Django admin).
 - Editing a column's lane exceptions also writes a `:stage` row for every other column that tracks an affected field.

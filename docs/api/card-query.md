@@ -72,7 +72,7 @@ until it is `null`; do not stop on a short page.
     - A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3*).
 - **`?ordering=<field>`:**
     - Allowed values are `updated_at`, `-updated_at`, `created_at` and `-created_at`. The default is `-updated_at`, i.e. most recently updated first.
-    - Every value is a 2-tuple with an `id` tiebreaker under the hood, so cursor pagination stays stable when many cards share the same timestamp.
+    - Every value is a 2-tuple with an `id` tiebreaker, so cursor pagination stays stable when many cards share the same timestamp.
     - An unrecognized value falls back to the default rather than erroring.
     - `due_date` is deliberately not an ordering option. It is nullable, and a nullable cursor field can silently skip or duplicate rows across a page boundary.
 - **`?cursor=<opaque>`:** a cursor that cannot be decoded, or whose position is not a timestamp Postgres can store (not a valid date and time, or a UTC offset of 16 hours or more), returns `400` with `{"detail": "cursor is not a valid page cursor.", "code": "invalid_query_param"}`.

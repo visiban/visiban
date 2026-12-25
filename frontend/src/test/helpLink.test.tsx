@@ -43,7 +43,7 @@ describe('docs version segment matches the published docs versions', () => {
 
 describe('docsUrl', () => {
   it('builds a versioned URL with the anchor', () => {
-    expect(docsUrl('analytics.bottleneck', { version: '1.3.0' })).toBe(`${DEFAULT_DOCS_BASE_URL}/v1.3/features/analytics/#bottleneck`)
+    expect(docsUrl('analytics.bottleneck', { version: '1.3.0' })).toBe(`${DEFAULT_DOCS_BASE_URL}/v1.3/features/analytics-bottlenecks/#bottleneck`)
   })
   it('falls back to latest', () => {
     expect(docsUrl('webhooks', { version: 'dev' })).toBe(`${DEFAULT_DOCS_BASE_URL}/latest/features/webhooks/`)

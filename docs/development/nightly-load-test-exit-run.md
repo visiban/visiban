@@ -65,7 +65,7 @@ The script fires each open as a different one of them, after confirming through 
 <a id="exit-run-two-server-processes"></a>
 ### Two server processes, as a default install runs them
 
-Since 1.3 the bundled proxies send the board analytics routes to a second server process, the [analytics process](../administration/configuration.md#analytics-process). The exit run measures that topology by default (`LOAD_TEST_EXIT_ANALYTICS_PROCESS=true`):
+Since 1.3 the bundled proxies send the board analytics routes to a second server process, the [analytics process](../administration/configuration-network.md#analytics-process). The exit run measures that topology by default (`LOAD_TEST_EXIT_ANALYTICS_PROCESS=true`):
 
 - **The servers:** the job starts a second plain `daphne` on port 8001 with the same per-command variables (`DEBUG=False`, `ANALYTICS_MAX_CONCURRENT`, `MALLOC_ARENA_MAX`, `CORS_ALLOWED_ORIGINS`).
     - Its PID goes in `VISIBAN_LOAD_TEST_ANALYTICS_SERVER_PID_FILE` and its output in the `nightly-load-test-analytics-server.log` artifact.
@@ -224,7 +224,7 @@ That is about 7680 s of the 10200 s the wrapper allows (about 2520 s headroom).
 
 A `timeout` record's detail names the limit that applied and whether it was the connect or the read timeout.
 
-90 s is the longest proxy read timeout Visiban ships: the Compose stack's bundled nginx sets `proxy_read_timeout 90s` for `/api/`, while the Helm chart's frontend nginx sets none for `/api/`, so nginx's own 60 s default applies there (see `GIT_LENS_MAX_PAGES` in [Configuration](../administration/configuration.md)). Measuring up to the longer of the two means a request a 60 s proxy would cut off is still measured, and shows up over its bar, rather than being lost.
+90 s is the longest proxy read timeout Visiban ships: the Compose stack's bundled nginx sets `proxy_read_timeout 90s` for `/api/`, while the Helm chart's frontend nginx sets none for `/api/`, so nginx's own 60 s default applies there (see `GIT_LENS_MAX_PAGES` in [Configuration](../administration/configuration-features.md#lens-page-cap)). Measuring up to the longer of the two means a request a 60 s proxy would cut off is still measured, and shows up over its bar, rather than being lost.
 
 The first run's 30 s cut `analytics/?days=365` off while the server was still allowed to finish it. The idle wait has its own budget and does not depend on this timeout.
 

@@ -405,5 +405,5 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
       against the rolled baseline and delete every entry it reports as stale from
       `scripts/compat-baseline/allowlist.json`; re-run until it prints OK. An entry for a break
       that is still live keeps firing and stays. Update the baseline paths in
-      `docs/development/api-compat-gate.md` and `docs/development/ci-gates.md`, and delete the
+      `docs/development/api-compat-gate.md` and `docs/development/ci-gates-selftests.md`, and delete the
       old `scripts/compat-baseline/<old-tag>/` directory.

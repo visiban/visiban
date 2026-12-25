@@ -22,11 +22,11 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 If nothing matches, the box says so. Escape clears the search.
 
-**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board.md#card-sections).
+**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board-card-sections.md#card-sections).
 
 **Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
 
-**Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board.md#column-stale-threshold)).
+**Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board-column-limits.md#column-stale-threshold)).
 
 ## Stale card thresholds
 
@@ -104,7 +104,7 @@ The share page also shows any swimlane values a board admin set to **Show on pub
 
 The board an anonymous visitor sees, including those values, is cached for up to 15 seconds, which keeps a widely shared link from loading the database on every visit. A change to a card, column, swimlane or label shows on the next visit after it is saved. A change that does not announce itself to the board's live feed, and time-based fields such as a card turning stale, can lag by up to the cache window.
 
-The cache never keeps a link alive: turning sharing off, rotating the link, its expiry, and the enabling admin losing admin standing or being deactivated all take effect on the very next visit. Operators can change the window with the `SHARE_BOARD_CACHE_TTL_SECONDS` environment variable (a whole number of seconds; `0` or a negative value turns the cache off; on Helm set `backend.settings.shareBoardCacheTtlSeconds`; see [Configuration](../administration/configuration.md#variables-documented-on-other-pages)). For a board that is shared widely and read far more often than it changes, leave it on.
+The cache never keeps a link alive: turning sharing off, rotating the link, its expiry, and the enabling admin losing admin standing or being deactivated all take effect on the next visit. Operators can change the window with the `SHARE_BOARD_CACHE_TTL_SECONDS` environment variable (a whole number of seconds; `0` or a negative value turns the cache off; on Helm set `backend.settings.shareBoardCacheTtlSeconds`; see [Configuration](../administration/configuration-env-vars.md#variables-documented-on-other-pages)). For a board that is shared widely and read far more often than it changes, leave it on.
 
 ### Enabling a share link
 
@@ -172,7 +172,7 @@ Drag-and-drop, card click-to-open, and all editing actions are disabled in the p
 
 Toggle **Enable public share link** off to revoke the current token immediately. Any visitor who follows the old URL will see a "This board is no longer shared" page with a link to sign in. Toggling sharing back on generates a new token; the previous link cannot be restored.
 
-Other board admins who have the board open see the change without a reload, including in a **Sharing** tab they already have open: it switches to off when you revoke the link, and to on, with the new expiry, when you enable or rotate it. If you revoke or rotate the link while another admin still has its one-time copy on screen, that copy is removed and the tab says why, because the link no longer works.
+Other board admins who have the board open see the change without a reload, including in a **Sharing** tab they already have open. That tab switches to off when you revoke the link, and to on, with the new expiry, when you enable or rotate it. If you revoke or rotate the link while another admin still has its one-time copy on screen, that copy is removed and the tab says why, because the link no longer works.
 
 ### Rate limiting
 

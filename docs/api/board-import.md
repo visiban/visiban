@@ -117,10 +117,10 @@ Error messages quote only a short, truncated part of any file value. A value tha
 - `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`.
 - Card files are stored through the same checks as an attachment upload.
 - An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image.
-- If it cannot be an inline image, or is past the [limit on inline images per import](../administration/limits.md#import-with-files), it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count. The import does not fail for it.
+- If it cannot be an inline image, or is past the [limit on inline images per import](../administration/limits-import.md#import-with-files), it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count. The import does not fail for it.
 - Every byte is verified against the manifest and its SHA-256 name before anything is written.
 
-Limits and their environment variables are in [Limits](../administration/limits.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
+Limits and their environment variables are in [Limits](../administration/limits-import.md#import-with-files); the archive format is in [Export and import](../features/export-import.md#import).
 
 A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
@@ -136,7 +136,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `archive_checksum_mismatch` | A file's bytes do not match its SHA-256 name or its manifest size. |
 | `archive_invalid` | Not a readable zip, or not a board archive (`manifest.json` or `board.json` missing or invalid). |
 | `archive_file_refused` | A file the attachment upload would refuse (content that does not match its type, per-card quota) |
-| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
+| `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits-attachments.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance is used up |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
 

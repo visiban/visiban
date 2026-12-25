@@ -126,7 +126,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERS
 
 That single command is all a fresh install needs, including the bundled PostgreSQL. The chart creates it and waits for it as part of the same release.
 
-**How it works:** three init containers run in order inside each backend pod, before the application containers start. The pod then runs the `backend` container and, by default since 1.3, a second `analytics` container on port 8001 that serves the board analytics routes (set `backend.analyticsProcess.enabled: false` for a single-container pod; see [Analytics process](../administration/configuration.md#analytics-process)):
+**How it works:** three init containers run in order inside each backend pod, before the application containers start. The pod then runs the `backend` container and, by default since 1.3, a second `analytics` container on port 8001 that serves the board analytics routes (set `backend.analyticsProcess.enabled: false` for a single-container pod; see [Analytics process](../administration/configuration-network.md#analytics-process)):
 
 1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
 
@@ -219,7 +219,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached (added in 1.3) |
 | `backend.settings.dimensionMatrixCacheTtlSeconds` | unset (the backend default of `120`) | `DIMENSION_MATRIX_CACHE_TTL_SECONDS`: cache lifetime, in seconds, for dimension matrix cursor pages (added in 1.3) |
 | `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) (added in 1.3) |
-| `backend.analyticsProcess.enabled` | `true` | Runs the second `analytics` container (port 8001) that serves the board analytics routes; `false` restores the single-container pod (added in 1.3; see [Analytics process](../administration/configuration.md#analytics-process)) |
+| `backend.analyticsProcess.enabled` | `true` | Runs the second `analytics` container (port 8001) that serves the board analytics routes; `false` restores the single-container pod (added in 1.3; see [Analytics process](../administration/configuration-network.md#analytics-process)) |
 | `backend.analyticsProcess.resources` | requests `50m` / `192Mi`, limits `500m` / `1Gi` | CPU and memory for the `analytics` container; the pod's totals are the sum of both containers (added in 1.3; see [Sizing](../administration/sizing.md#the-analytics-process)) |
 | `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend pod; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
 | `backend.preStopSleepSeconds` | unset (no hook) | Sleeps in a preStop hook so the pod leaves the Service endpoints before daphne gets SIGTERM; counts against the grace period (added in 1.3) |
@@ -258,13 +258,13 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
     - A catch-all or loopback entry fails the render unless `backend.settings.allowUnsafeHosts` is `true`. Those are `*`, `localhost`, `localhost.localdomain`, `ip6-localhost`, `127.0.0.1`, `0.0.0.0`, `[::ffff:127.0.0.1]`, the IPv6 loopback or unspecified address in any spelling (`[::1]`, `::1`, `[::]`, `[0:0:0:0:0:0:0:1]`), or a leading-dot form of any of these (`.localhost`).
 - **`backend.settings.allowUnsafeHosts`:** prefer sending the real `Host` header. Refused when `demo.enabled` is true.
 - **`backend.settings.secureHstsSeconds`:** the header is sent on HTTPS requests, with `includeSubDomains`. `0` sends no header.
-- **`backend.settings.gitLensMaxPages`:** unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration.md).
+- **`backend.settings.gitLensMaxPages`:** unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration-features.md#lens-page-cap).
 - **`backend.settings.gitLensGitlabInstanceFetchBudget`:** applies with a GitLab token and takes `0` or more. Unset keeps the backend default of `0` (off).
 - **`backend.settings.gitLensGitlabUrl`:** empty keeps `https://gitlab.com`; see [GitLab rate limits and the instance token](../features/issue-board-lens-operators.md#gitlab-rate-limits-and-the-instance-token).
 - **`secret.gitLensGitlabToken`:** with `secret.existingSecret`, add an optional `git-lens-gitlab-token` key instead. Rendered only when `gitLensEnabled` is on.
 - **`backend.settings.patRefuseLegacyTokens`:**
     - `true` refuses those tokens with `401` on REST, MCP and open WebSockets; `false` keeps them working.
-    - `null` renders nothing, so the backend default applies (off in 1.3, planned to turn on in 1.4.0); see [upgrading to 1.3](../administration/upgrade/1.3.md).
+    - `null` renders nothing, so the backend default applies (off in 1.3, planned to turn on in 1.4.0); see [upgrading to 1.3](../administration/upgrade/1.3-behavior.md).
 - **`backend.settings.webhooksEnabled`:** also enable `webhooks.dispatcher.enabled`, or nothing is delivered. Refused together with `demo.enabled`.
 - **`backend.settings.webhookEgressProxy`:** empty delivers directly. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 - **`backend.settings.webhookHostMaxPerMinute`:** the limit is shared by every board on the instance; raise it for a hosted receiver many boards use. `0` turns the limit off (see [Limits and tuning](../features/webhooks.md#limits-and-tuning)).
@@ -374,7 +374,7 @@ backend:
 
 - Keep `forceInsecureCookies: false` (the default) and set `corsAllowedOrigins` to `https://...` as usual.
 - Make sure `backend.settings.numProxies` matches your proxy chain. The chart renders `2` (this chart's frontend nginx plus the ingress controller) when the ingress is enabled and the frontend Service is `ClusterIP`.
-- Set `numProxies` explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration.md#reverse-proxies-and-the-client-ip).
+- Set `numProxies` explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration-network.md#reverse-proxies-and-the-client-ip).
 
 Since 1.3 the chart's nginx passes the `X-Forwarded-Proto: https` header on, and Django treats the request as secure.
 
