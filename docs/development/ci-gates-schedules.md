@@ -16,9 +16,9 @@ So the project keeps **three** schedules (#1383, #1384), not one per job. All th
 | 01:45 | Sunday | Visiban weekly mutation testing | 3 h 40 min |
 | 02:00 | Monday to Friday | TruePPM nightly | 1 h 29 min |
 | 02:00 | Saturday | TruePPM weekly mutation testing and nightly suite | about 3 h 20 min (estimate) |
-| 05:45 | Daily | Visiban Nightly | 48 min |
+| 05:45 | Daily | Visiban Nightly | 51 min |
 
-The durations are from the scheduled runs of 2026-12-06 to 2026-12-25. Check them again before moving a schedule: Sunday has the least slack, and a mutation shard may run for up to 165 minutes (#2111, #3277) before the report job starts.
+The durations are from the scheduled runs of 2026-12-06 to 2026-12-25; the TruePPM nightly figure counts only runs from 2026-12-21 on, after its mutation jobs left the weekday pipeline. Check them again before moving a schedule: Sunday has the least slack, and a mutation shard may run for up to 165 minutes (#2111, #3277) before the report job starts.
 
 The Visiban schedules:
 
@@ -50,11 +50,11 @@ The load-test and mutation schedules also run every ordinary `main` job. Nightly
 - **`check-release-attestations`** is narrower: it runs only on the schedule that sets `CVE_SCAN` (Nightly), so it needs no schedule of its own.
 - **`renovate`** (#2464) is narrower too: it runs only on the schedule that sets `CVE_SCAN` (Nightly), and only when the `RENOVATE_TOKEN` variable exists. See [Renovate](../maintainers/renovate.md).
 - **`changes:`-gated jobs skip Nightly** (#2471).
-    - `changes:` is always true on a schedule, so every such job starts its `rules:` with `$SONAR_SCHEDULED == "true"` / `when: never`. They run on the load-test schedule three hours earlier.
+    - `changes:` is always true on a schedule, so every such job starts its `rules:` with `$SONAR_SCHEDULED == "true"` / `when: never`. They run on the load-test schedule earlier the same night.
     - The exceptions are the jobs `sonar:scan` takes coverage from: `backend-test`, `backend-test-migrations`, `backend-test-git-lens`, `backend-test-mcp`, `backend-test-coverage` and `frontend-test` (`backend-test-slow`, which also feeds it, is gated on `FUZZ_DEEP`). Jobs on `main` that have no `changes:` rule, including the image pushes and cache warmers, still run.
     - A new `changes:`-gated job needs the same first rule unless `sonar:scan` needs it.
 - **Helm and compose jobs** (`helm-lint`, `helm-template`, `helm-install`, `helm-netpol`, `compose-prod-drill`) skip any schedule that sets `SONAR_SCHEDULED` (#2471), so the Helm drills run on the load-test and weekly mutation schedules, and `helm-lint` and `helm-template` run on those only when their paths changed.
-- **Load test:** it keeps its own schedule, three hours earlier than the Nightly one, because its latency budgets are noisy on a busy runner.
+- **Load test:** it keeps its own schedule, the first of the night, because its latency budgets are noisy on a busy runner.
 - **Mutation testing:** it keeps its own weekly schedule because 50 shards are about 27-29 runner-hours (see [Runner load](mutation-testing.md#runner-load)), which didn't fit alongside the Nightly jobs.
 - **`backend-schema-fuzz`**, the MR job, never runs on a schedule; `backend-schema-fuzz-deep` replaces it there.
 
@@ -97,7 +97,7 @@ MR or push pipeline. It fails the next scheduled pipeline on `main` after the me
 
 ### The README pipeline badge
 
-**Decision (#1383): the README badge keeps tracking the latest `main` pipeline, schedules included.** A red scheduled pipeline turns the badge red, which is deliberate. Both schedules feed it, including the 03:00 load-test pipeline.
+**Decision (#1383): the README badge keeps tracking the latest `main` pipeline, schedules included.** A red scheduled pipeline turns the badge red, which is deliberate. All three schedules feed it, including the 00:30 load-test pipeline.
 
 - **No schedule-free option:** GitLab's pipeline badge can filter by ref and `ignore_skipped` but not by pipeline source, and the shields.io GitLab pipeline badge reads the same latest-pipeline-per-ref data. A schedule-free badge would mean running and maintaining a new endpoint, a service this project doesn't have.
 - **Every red is real:** every reason the badge can go red is a real problem with `main`, not a stochastic or external blip. Visiban is self-hosted, so for someone deciding whether to deploy `main`, that's exactly what a public status badge should show.

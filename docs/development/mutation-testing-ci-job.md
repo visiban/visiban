@@ -134,7 +134,7 @@ The 44 shards at the old 7 / 33 split therefore no longer fit; #1818 moved to 50
 That is too much to share a night with the other scheduled jobs, so mutation testing has its own **Weekly mutation testing** schedule (4485984, `MUTATION_TEST=true`, Sundays 01:45 `America/New_York`) and the Nightly schedule no longer carries the variable.
 
 - A scheduled pipeline on `main` runs the whole pipeline, so each weekly run also runs the ordinary `main` jobs. The Nightly jobs (the schedule-gated scans and the deep fuzz) stay on the Nightly schedule.
-- The schedules sit in the 00:00 to 07:00 ET window at least 90 minutes apart, and clear of the TruePPM project's schedules, so the runners they share aren't asked for two heavy runs at once. See [Scheduled CI pipelines](ci-gates-schedules.md) for the full schedule table.
+- The schedules sit in the 00:00 to 07:00 ET window, slotted so that no two scheduled pipelines overlap, the TruePPM project's included, so the runners they share aren't asked for two heavy runs at once. See [Scheduled CI pipelines](ci-gates-schedules.md) for the full schedule table.
 - The jobs carry no `tags:`. [CI runners](../maintainers/ci-runners.md) has no pin convention for heavy scheduled jobs (`nuc` is reserved for the latency-sensitive load test, and pinning 50 jobs to two NUCs would only lengthen the queue), so like every untagged job they can be picked up by a GitLab SaaS runner if one is available to the project.
 - `schedule-config-check` needs `MUTATION_TEST=true` on whichever schedule runs the job.
 
