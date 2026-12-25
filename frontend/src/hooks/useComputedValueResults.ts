@@ -35,7 +35,7 @@ export { computedValueGroupKey };
 const versionSignature = (definitions: readonly ComputedValueDefinition[] | null) =>
   JSON.stringify((definitions ?? []).map((d) => [d.id, d.version ?? null]));
 
-type Stamped = { key: string; byId: Map<number, ComputedValueResult> };
+type Stamped = { key: string; byId: Map<number, ComputedValueResult>; readAt: number };
 
 export interface ComputedValueResultsState {
   /**
@@ -56,6 +56,11 @@ export interface ComputedValueResultsState {
    * same definition version: a filter change or a definition edit is not a card change.
    */
   changed: ReadonlySet<string>;
+  /**
+   * When the request behind `results` was made (null with no results for this filter). The live lane
+   * order compares it with the viewer's last own change, to tell whose change a re-read carries (#3486).
+   */
+  readAt: number | null;
 }
 
 /**
@@ -133,6 +138,7 @@ export function useComputedValueResults(
       timer.current = null;
       pendingSince.current = null;
       const seq = ++latest.current;
+      const readAt = Date.now();
       const key = filterKey;
       const current = () => seq === latest.current && key === keyRef.current;
       // Each instance reads one placement: a Summary widget never lands on a band, nor a band value on Summary (#2664).
@@ -179,8 +185,8 @@ export function useComputedValueResults(
             // A filter (or board) change: an underline from the previous filter's numbers is not about these.
             setChanged(NO_CHANGES);
           }
-          last.current = { key, byId };
-          setState({ key, byId });
+          last.current = { key, byId, readAt };
+          setState({ key, byId, readAt });
           setFailed(false);
         })
         .catch(() => {
@@ -229,5 +235,6 @@ export function useComputedValueResults(
     retry,
     refresh,
     changed,
+    readAt: results === null ? null : state!.readAt,
   };
 }

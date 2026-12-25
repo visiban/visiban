@@ -502,6 +502,25 @@ describe('EditSwimlaneModal — limits (#1150)', () => {
     expect(screen.getByText('Default: every column not marked done.')).toBeInTheDocument()
   })
 
+  // #3485: a column deleted while the modal is open has no checkbox, and the server refuses its id.
+  it.each([
+    { picked: [11, 12], sent: [12] },
+    { picked: [11], sent: null },
+  ])('leaves out a counted column removed meanwhile ($picked -> $sent)', async ({ picked, sent }) => {
+    mockUpdateSwimlane.mockResolvedValue(makeSwimlane())
+    const modal = (cols: Column[]) => (
+      <EditSwimlaneModal
+        boardId={1} swimlane={makeSwimlane({ limit_column_ids: picked })} cardCount={0}
+        onUpdated={vi.fn()} onDeleted={vi.fn()} onClose={vi.fn()}
+        columns={cols} laneCards={laneCards}
+      />
+    )
+    const { rerender } = render(modal(columns))
+    rerender(modal(columns.filter((c) => c.id !== 11)))
+    await userEvent.setup().click(screen.getByRole('button', { name: /Save/ }))
+    expect(mockUpdateSwimlane).toHaveBeenCalledWith(1, 1, expect.objectContaining({ limit_column_ids: sent }))
+  })
+
   it('saves the limits, the enforcement and null columns when the default is untouched', async () => {
     mockUpdateSwimlane.mockResolvedValue(makeSwimlane())
     const user = userEvent.setup()

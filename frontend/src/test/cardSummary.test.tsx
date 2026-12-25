@@ -953,14 +953,14 @@ describe('CardSummary — editable pinned fields', () => {
     await userEvent.click(screen.getByTestId('summary-edit-11'))
     await userEvent.click(await screen.findByRole('option', { name: 'B' }))
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalledWith(updated))
-    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 11, value: 'B' }]) })
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 11, value: 'B' }] })
   })
 
   it('toggles a checkbox field in place', async () => {
     updateCard.mockResolvedValue(editCard)
     setup({ board: editBoard, card: editCard, onCardUpdated: vi.fn() })
     await userEvent.click(screen.getByTestId('summary-edit-12'))
-    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 12, value: 'true' }]) })
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 12, value: 'true' }] })
   })
 
   it('shows a save failure instead of swallowing it', async () => {

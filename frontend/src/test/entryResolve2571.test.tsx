@@ -245,6 +245,15 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(screen.getByText('Must be more than 50,000')).toBeInTheDocument()
   })
 
+  it('saves only what was filled in here, not the card\'s other fields (#3487)', async () => {
+    const card = makeCard({ custom_field_values: [{ field_definition: 3, value: 'Ana' }] })
+    const props = setup({ card })
+    const user = userEvent.setup()
+    await fill(user, '60000')
+    await user.click(screen.getByRole('button', { name: 'Save and move' }))
+    await waitFor(() => expect(props.save).toHaveBeenCalledWith([{ field_definition: 1, value: '60000' }]))
+  })
+
   it('Save and move saves the values, then sends the move again', async () => {
     const user = userEvent.setup()
     const props = setup()

@@ -4675,7 +4675,7 @@ class ParkedCustomFieldValueListSerializer(serializers.ListSerializer):
 class CardDimensionPlanSerializer(serializers.ModelSerializer):
     """One dimension's plan on a card (#1922): owner, next action, target date.
 
-    Read-only here; written through ``PUT .../cards/{id}/dimension-plans/{field_id}/``
+    Read-only here; written through ``PUT``/``PATCH .../cards/{id}/dimension-plans/{field_id}/``
     (:class:`DimensionPlanWriteSerializer`), which broadcasts ``card.updated``.
     """
 
@@ -4728,10 +4728,11 @@ class ParkedDimensionPlanListSerializer(serializers.ListSerializer):
 
 
 class DimensionPlanWriteSerializer(serializers.Serializer):
-    """Body of ``PUT .../cards/{id}/dimension-plans/{field_id}/`` (#1922).
+    """Body of ``PUT``/``PATCH .../cards/{id}/dimension-plans/{field_id}/`` (#1922).
 
-    A full replace of the plan: an omitted key is cleared. All three empty
-    deletes the row. ``owner_id`` is scoped to the board's assignable members
+    ``PUT`` is a full replace of the plan: an omitted key is cleared. ``PATCH``
+    (``partial=True``, #3479) leaves an omitted key out of ``validated_data``,
+    and the view keeps its stored value. All three empty deletes the row. ``owner_id`` is scoped to the board's assignable members
     (viewers excluded) and is ``none()`` until ``__init__`` sees a board, so a
     caller that forgets the context accepts no user at all (#1075, IDOR).
     """
