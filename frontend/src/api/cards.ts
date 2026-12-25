@@ -1,6 +1,7 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
+import { outliveConfig, saveInOrder } from "./saveOrder";
 
 export interface CardPatch {
   title?: string;
@@ -53,16 +54,33 @@ export const createCard = (boardId: number, data: {
   notify_assignee?: boolean;
 }) => client.post<Card>(`/api/v1/boards/${boardId}/cards/`, data).then((r) => r.data);
 
-export const updateCard = (boardId: number, cardId: number, data: CardPatch) =>
-  client.patch<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`, data).then((r) => r.data);
+const patchCard = (url: string, data: object) => (outlive: boolean) => {
+  const config = outlive ? outliveConfig(data) : undefined;
+  return (config ? client.patch<Card>(url, data, config) : client.patch<Card>(url, data)).then((r) => r.data);
+};
 
-/** Change the named parts of one dimension's plan on a card (#1922, #3479). An omitted part keeps its stored value. */
+/** Two saves of the same field go out in turn, so the last one wins (#3509). A custom field counts as its own field. */
+export const updateCard = (boardId: number, cardId: number, data: CardPatch) => saveInOrder(
+  Object.keys(data).flatMap((field) => (field === "custom_field_values" && data.custom_field_values
+    ? data.custom_field_values.map((v) => `${cardId}:value:${v.field_definition}`) : `${cardId}:${field}`)),
+  patchCard(`/api/v1/boards/${boardId}/cards/${cardId}/`, data),
+  () => getCard(boardId, cardId),
+);
+
+/**
+ * Change the named parts of one dimension's plan on a card (#1922, #3479). An omitted part keeps its stored value.
+ * Two saves of the same part go out in turn, so the last one wins (#3509).
+ */
 export const patchDimensionPlan = (
   boardId: number,
   cardId: number,
   fieldId: number,
   data: { owner_id?: number | null; next_action?: string; target_date?: string | null },
-) => client.patch<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data).then((r) => r.data);
+) => saveInOrder(
+  Object.keys(data).map((part) => `${cardId}:plan:${fieldId}:${part}`),
+  patchCard(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data),
+  () => getCard(boardId, cardId),
+);
 
 export const deleteCard = (boardId: number, cardId: number) =>
   client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/`);

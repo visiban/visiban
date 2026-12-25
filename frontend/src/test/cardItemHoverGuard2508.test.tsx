@@ -29,6 +29,8 @@ vi.mock('../utils/date', () => ({
   formatDueDate: (_date: string, _tz: string, _fmt: string) => ({ label: 'Jan 15', overdue: false }),
   // Used by CardPeekPopover to render the footer timestamp.
   formatRelativeTime: (iso: string) => iso ? '2d ago' : '',
+  // Registered by the card saves (api/saveOrder) when the module loads.
+  onPageHide: () => () => {},
 }))
 
 function makeCard(overrides: Partial<Card> = {}): Card {

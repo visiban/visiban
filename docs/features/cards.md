@@ -274,7 +274,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 
 #### Next action
 
-*Added in 1.3.* The card panel shows a **Next action**: what happens next on this card. Anyone who can edit the card can type one (up to 200 characters); it shows as plain text and every change is in the card's history. It saves on leaving the field or pressing Enter, and also if the card closes or you leave or hide the page first, unless someone else changed it meanwhile.
+*Added in 1.3.* The card panel shows a **Next action**: what happens next on this card. Anyone who can edit the card can type one (up to 200 characters); it shows as plain text and every change is in the card's history. It saves on leaving the field or pressing Enter, and also if the card closes or you leave or hide the page first, unless someone else changed it meanwhile. Two quick changes to it, or to any other card field, are sent one after the other, so the last one wins.
 
 When nobody has typed one, the panel shows, first match wins:
 

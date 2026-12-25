@@ -28,6 +28,8 @@ vi.mock('../utils/date', () => ({
   // Used by checklistToday (#445) to compare checklist due dates against today.
   todayInTimezone: (_tz: string) => '2026-01-10',
   formatDueDate: (_date: string, _tz: string, _fmt: string) => ({ label: 'Jan 15', overdue: false }),
+  // Registered by the card saves (api/saveOrder) when the module loads.
+  onPageHide: () => () => {},
 }))
 
 function makeCard(overrides: Partial<Card> = {}): Card {
