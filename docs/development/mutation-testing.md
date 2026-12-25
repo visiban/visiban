@@ -169,7 +169,7 @@ The 91.5% is not a lower bound. The 12-06 run measured only 3277 mutants, fewer 
 
 Subtracting all 77 gives the pessimistic figure: `import_export` 3753 of 4210 (89.1%), merged 4907 of 5446 = 90.1%, which clears the floor of 4902 by only 5 mutants.
 
-Older code was not re-run, so the floor counts as met only when the weekly run of 2026-12-27 says so (#3283). That run also has to show that the four added suites fit the 140-minute run budget; their cost was not measured.
+Older code was not re-run, so the floor counts as met only when the weekly run of 2026-12-27 says so (#3283). A run played by hand on 2026-12-25 scored 96.1%, 92.3% at worst, but 227 mutants had no verdict, so it did not exit cleanly (see [2026-12-25 run](mutation-testing-history.md#2026-12-25-run-above-the-floor-not-fully-measured)). That run also has to show that the four added suites fit the 140-minute run budget; their cost was not measured.
 
 ### How mutmut 2.5.1 treats `# pragma: no mutate`
 

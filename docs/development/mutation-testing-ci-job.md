@@ -26,7 +26,7 @@ Mutant counts are the `total` and excluded figures from the 2026-10-25 CI mutmut
 | `permissions` | `boards/permissions.py` | 172 | 4 | the RBAC files, plus `test_swimlane_field_thresholds_2217` added by #3276 | 1 (3 until #3277) |
 | `cards` | `boards/services/cards.py` | 374 | 0 | the 13 files of the 2026-10-09 whole-module re-measure (movement suites, view suites, both gap files) and the suites added since, last by #3276 | 11 (16 until #3277, 14 until #3276) |
 | `card_movement` | `CardMovement` in `boards/models.py` only | 67 (70 before the #2517 pragmas) | 44 (41 before #2517) | the six movement-record files of the 2026-10-08 re-measure, plus `test_movement_mutation_gaps_2517` | 1 (2 until #3277) |
-| `import_export` | `boards/views/import_export.py`, whole module | 1826 | 5 | 23 files, plus 38 added by #3277 (61 in all) | 37 (29 until #3277, 34 until #3276) |
+| `import_export` | `boards/views/import_export.py`, whole module | 1826 | 5 | 69 files (23 before #3277; the rest added by #3277 and #3283) | 37 (29 until #3277, 34 until #3276) |
 | **Total** | | **2439** | **53** | | **50** |
 
 **Yes, but:**
@@ -40,6 +40,7 @@ Mutant counts are the `total` and excluded figures from the 2026-10-25 CI mutmut
     - `test_import_entry_requirements_mutation_gaps_2768` covers the field-set and entry-requirement import helpers (#2768).
     - Last, because only a mutant every other file let through reaches them, are `test_import_history_attribution` and `test_import_export_schema_mutation_gaps` (#1930).
     - Also `test_import_export_mutation_gaps_2770` and `test_export_csv_stream_2585` for the #2770 survivors (kept ahead of the two slow schema files in the list).
+    - `test_import_export_mutation_gaps_3283` (no database) and `test_import_export_mutation_gaps_3283_db` cover the survivors of the 2026-12-25 run (#3277, #3283).
 
 **#2514 (JSON-import validators).** The 214 survivors of the weekly run at `d05373ea` are killed by `test_import_validators_mutation_gaps_2514.py`, which calls the helpers directly. They were in the parent-name and lane-tier checks, `_json_skip_counts`, the `_*_error` checkers, `_validate_json_import_values`, `_block_reason_error` and `_imported_card_blocks`.
 

@@ -380,7 +380,7 @@ The weekly run of 2026-12-20 (pipeline 3224438932) scored a merged adjusted 86.4
     How many kills only a no-database test makes was not measured, so this saving is not counted in the estimate above; at about 89 s saved per such kill in CI (19.8 s x the 4.5 CI/SQLite ratio of the old list), about 4 of them per shard bring the slowest shard under 120 minutes.
 - **What is not proven.** The per-mutant CI costs are one shard's averages scaled by local SQLite ratios, and the slowest-shard figure assumes the old kills cost what they did on 12-20. The 2026-12-27 weekly run is the measurement.
 
-    Step (1) below was applied ahead of that run (`RUN_BUDGET_S` is now `140 * 60` and the `backend-mutation` job's `timeout:` is `165m`, with 25 minutes for setup, `mutmut results` and the export, which take under 3 minutes of a job; no project runner caps the job timeout and the SaaS limit is 3 hours), so the budget is 140 minutes.
+    Step (1) below was applied ahead of that run (`RUN_BUDGET_S` was then `140 * 60` and the `backend-mutation` job's `timeout:` `165m`; #3276 raised them to `155 * 60` and `180m` after the 2026-12-25 run, with 25 minutes for setup, `mutmut results` and the export, which take under 3 minutes of a job; no project runner caps the job timeout and the SaaS limit is 3 hours), so the budget is 140 minutes.
 
     If an `import_export` shard on the 2026-12-27 run uses more than about 130 of the 140 minutes, in this order:
 
@@ -443,4 +443,45 @@ The deny path of `without_admin_only_lane_thresholds` with an input missing (no 
 
 Measured locally on SQLite: each survivor was applied alone with mutmut 2.5.1 to a throwaway copy of the repository, and the files above were run with `-x`, after passing unmutated. The whole target was not re-run.
 
-<!-- import_export result: 3277 -->
+### `import_export` survivors and unmeasured mutants (#3277, #3283)
+
+**Method.** Each of the 175 survivors and 227 unmeasured mutants was applied alone (mutmut 2.5.1, the same ids as CI) to a throwaway copy of the repository at `e013dd97b`, on SQLite. The tests run were those in `_IMPORT_EXPORT_TESTS` whose coverage reaches the line, after the two new files. A failure that was an `ERROR` or came from `test_concurrent_imports` did not count: that test was removed and the mutant run again. "New code" is a line added since the 2026-12-06 run.
+
+| Group | Total | Killed | Excluded (pragma) | Left |
+|---|---:|---:|---:|---:|
+| Survivors, new code | 107 | 92 | 5 | 10 |
+| Survivors, old code | 68 | 40 | 0 | 28 |
+| Unmeasured, new code | 118 | 115 | 0 | 3 |
+| Unmeasured, old code | 109 | 97 | 0 | 12 |
+
+The kills come from test files already listed, from files that existed and are now listed, and from the new `test_import_export_mutation_gaps_3283.py` and `test_import_export_mutation_gaps_3283_db.py`.
+
+**Excluded by pragma (5):** four `getattr` setting defaults (attachment count and bytes, reference cap, `DEMO_MODE`), which `settings.py` always defines, and `ROLE_RANK.get(current, 0)`, where `current` is always a key.
+
+**Left in new code (13).** None has a pragma, because the line also holds mutants that a test does kill.
+
+| Function | Mutants (line at `e013dd97b`) | Why no test can tell the difference |
+|---|---|---|
+| `_plan_import_files` | 3616, 3617 (fallback name and type) | neither fallback is an allowed type, so the entry is skipped either way |
+| `_plan_json_import` | 3862 (`schema_version` default) | 0 and 1 are both only compared with the supported version, 2 |
+| `_write_json_board` | 4481 (`added` starts at 1) | `_import_members` always overwrites it |
+| `_write_json_board` | 4532 (priority default) | an invalid priority becomes `medium` |
+| `_write_json_board` | 4613 (`and` to `or` on the attachment id) | the id is validated as an integer or null, never a boolean |
+| `_write_json_board` | 4956, 4993 (`event_type` default) | both defaults are unknown types and are skipped |
+| `_write_json_board` | 4402 (in-memory rollup field) | the next statement writes the column, and the board is fetched again before it is returned (read from the code, not proven) |
+| `import_board` | 5880, 5881 (file name and content type fallbacks) | neither fallback matches a format check, and both variables are assigned again |
+| `_import_archive` | 5927 (`committed = None`) | only its truth value is read |
+| `export` | 6876 (`"row"` tag in a dictionary key) | the tag only keeps the tuple apart from a hash string |
+
+**Left in old code (40), not examined:** 28 earlier survivors and 12 earlier unmeasured mutants. The survivors are in `_import_csv` (8), `export` (7), `_csv_custom_field_cell` (3), `import_trello` (2) and eight other functions with one each. The unmeasured ones are in the OpenAPI declarations of `import_board` (5), `import_trello` (4) and `export_history` (2), and one in `_import_csv`. #3277 and #3283 ask only for new code.
+
+**Projected merged score, not a measured one.** It adds this work and #3276 to the 2026-12-25 counts and assumes that no other mutant changes:
+
+- `import_export`: (4419 - 5 excluded - 53 left) / (4419 - 5) = 4361 / 4414 = 98.8%.
+- Merged: (5724 - 5 - 53) / (5724 - 5) = 5666 / 5719 = 99.1%.
+
+**Not proven.**
+
+- The weekly job was not run. It has to show the scores above, and that no shard runs out of the run budget with the added files.
+- Counts come from several local passes. A kill from a test that fails at random under load would be counted as a kill.
+- A mutant left in old code was run against the tests that reach its line, not against every listed file.
