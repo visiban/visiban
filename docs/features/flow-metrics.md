@@ -144,7 +144,7 @@ Cycle-time samples carry the same two fields: `wait_days` is 0 and `work_days` e
 
 Time a card spends archived inside a cycle counts as work time: only visits are split into work and wait, and archiving closes the visit, so an archived span is never wait. This is a known simplification.
 
-Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the column's last sub-column is wait (work, when the column counts it as work). One earlier is work, as every other measure keeps it.
+Work time here includes blocked time, so `work_days` plus `wait_days` is always the sample's `value_days`. Blocked time is never subtracted: it counts in the sub-column where it happened, so a block while the card sat in the column's last sub-column is wait (work, when the column counts it as work). A block in an earlier sub-column is work, as every other measure keeps it.
 
 It stays its own metric too (**Blocked time** above): each sub-column's `blocked_days` reports it, and the column drawer says, for example, "Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened."
 

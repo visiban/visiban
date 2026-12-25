@@ -125,7 +125,7 @@ On exit, the swimlane collapse state is restored to exactly what it was before f
 Each lane starts with a one-line band: the lane name, health, its Band fields, **Details**, the overdue and stale counts (plus a lane limit when exceeded) and the lane total (`$413k open`) when the board has chosen one.
 
 - The band stays pinned under the column headers while you scroll the lane, and the next lane's band pushes it away.
-- **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded. It stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself).
+- **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded. The panel stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself).
 - **Details** appears only when there is something to show, and not on a collapsed lane.
 - **Collapse all** in the toolbar's **Lanes** menu collapses or expands every lane.
 

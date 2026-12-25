@@ -25,7 +25,7 @@ Matrix view is a third view of the **Board** tab, beside **Cards** view and **Ch
     - An open or not-set cell unchanged for the board's staleness threshold or more is **stale** (clock, amber); this uses the board's number, not the column's, so it can differ from the row health.
     - A lock shows when a later column's [entry requirements](entry-requirements.md) include the check, the cell does not meet them, and that column is set to **Block** or **Hard**. A **Warn** column lets the card in, so it shows no lock.
     - **Hide key** hides the legend.
-- **Headers.** Each check's header names the columns whose entry requirements use it ("Entry to Demo", or "No entry requirement"; requirements that are turned off are not named), a sort button that cycles **Oldest in state**, **State** and off. It also has four counts ("12 open · 20 done · 5 n/a · 3 not set").
+- **Headers.** Each check's header names the columns whose entry requirements use it ("Entry to Demo", or "No entry requirement"; requirements that are turned off are not named), a sort button that cycles **Oldest in state**, **State** and off. Each header also has four counts ("12 open · 20 done · 5 n/a · 3 not set").
     - Counts cover every card matching the filters, not just the loaded page, and ignore the check's own count filter.
     - Selecting a count filters the matrix to that resolution with a toolbar chip (select again to remove); a zero count is disabled.
     - When that check's Filter panel row also picks exact choices or another operator, the matrix can't apply it, so counts are disabled and the header says "Set in Filters with other options".

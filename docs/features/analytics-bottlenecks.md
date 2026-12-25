@@ -42,12 +42,12 @@ Medians here are the nearest-rank 50th percentile: see [how medians are counted]
     - A parent with fewer than 5 finished cards shows "Not enough cards (3 of 5)" and no bar.
     - After the five named parents comes **Other · N** (N parents folded into it), and **No initiative** comes last with a hollow dot (the cycle-time `grouping.excluded_percentiles`).
 
-    The **Bottleneck** panel adds one line when most of the cards waiting in the bottleneck column belong to one parent you can open, for example "3 of the 5 waiting cards belong to Mobile offline mode." It is left out when the largest share is No initiative, Other, or a tie.
+    The **Bottleneck** panel adds one line when most of the cards waiting in the bottleneck column belong to one parent you can open, for example "3 of the 5 waiting cards belong to Mobile offline mode." The line is left out when the largest share is No initiative, Other, or a tie.
 - The [Summary view](analytics-summary.md#summary-view) finished counts and average cycle time, and the [dwell time heatmap](analytics-heatmap.md#dwell-time-heatmap) rows, still use each card's current swimlane, so for a card that changed swimlane they can differ from the breakdown and the Swimlanes view.
 
 ## Bottleneck
 
-The panel names the column the server reports as the bottleneck and states its numbers in one sentence. That is the column that is not done and whose queue grew the most across the period (the hatched band of the cumulative flow chart); the first column that is not done (where new work arrives) is never named. The sentence is one of:
+The panel names the column the server reports as the bottleneck and states its numbers in one sentence. The bottleneck is the column that is not done and whose queue grew the most across the period (the hatched band of the cumulative flow chart); the first column that is not done (where new work arrives) is never named. The sentence is one of:
 
 - **Median time:** the 50th percentile of completed time in that column ([dwell](flow-metrics.md#flow-metric-definitions)), as in "Cards spend 6.2 days here". *Changed in 1.3*: "wait" means only the time in a split column's last sub-column, and nothing in a column that [counts it as work](sub-columns.md#last-sub-column-work) ([Work and wait](flow-metrics.md#work-and-wait)).
 - **Share of the cycle:** the column's median time divided by the median cycle time, in words ("about half of the whole cycle"). It is a ratio of two medians, worked out in the browser from the numbers the server returns, so it is approximate; it is left out when either median is withheld or the median cycle time is 0.

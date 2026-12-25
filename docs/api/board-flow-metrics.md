@@ -46,7 +46,7 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
     - It is ignored elsewhere, whatever its value.
     - See [Capped lists](#flow-metric-limit).
 
-A bad value, or a swimlane or label that is not on this board, returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. A `group_by_field_id` that does not exist, is on another board, or is not a dropdown or checkbox field of the right kind (card field, or swimlane field on `metrics/swimlanes`) gets one and the same `400` (`group_by_field_id: Not a dropdown or checkbox card field on this board.`, or `... swimlane field ...` on `metrics/swimlanes`). The answer says nothing about the field. A board you cannot access returns `404`.
+A bad value, or a swimlane or label that is not on this board, returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. A `group_by_field_id` that does not exist, is on another board, or is not a dropdown or checkbox field of the right kind (card field, or swimlane field on `metrics/swimlanes`) gets one and the same `400` (`group_by_field_id: Not a dropdown or checkbox card field on this board.`, or `... swimlane field ...` on `metrics/swimlanes`). The answer therefore says nothing about the field. A board you cannot access returns `404`.
 
 <a id="flow-metric-parent-filter"></a>
 **Parent filter** (`parent_id`, *added in 1.3*, #2754). A `parent_id` that is a positive integer but not a parent you can filter by always returns one fixed `400`, whether the card does not exist, is on a board you cannot open, is not a parent, or is a parent only of another board's cards. The id is never echoed:

@@ -40,7 +40,7 @@ Each swimlane band shows the values after the existing rollup, as words: "Seats 
 - **While a filter is on** (the Filter panel, a Show chip or search text), a value that follows the filter counts only the cards you can see and reads "of shown".
 
     A whole-swimlane value reads "whole lane". With no filter, neither word shows. The first time you filter in a session, a line beside the Show chips says so.
-- **Very large boards:** when a filter shows more than 1,000 cards and hides more than 1,000, values that follow the filter cannot count only the shown cards. They are not shown while that filter is on, and a notice above the first swimlane says so. Whole-swimlane values still show. Clear the filter, or narrow it so it shows or hides 1,000 cards or fewer, to see them.
+- **Very large boards:** when a filter shows more than 1,000 cards and hides more than 1,000, values that follow the filter cannot count only the shown cards. Those values are therefore not shown while that filter is on, and a notice above the first swimlane says so. Whole-swimlane values still show. Clear the filter, or narrow it so it shows or hides 1,000 cards or fewer, to see them.
 - **While loading,** each label shows with a gray bar in place of its number. The same bar shows after an admin changes what a value counts (its calculation, field, cards or filter mode), and while a search is still finding its cards, so a number never shows beside a label or "of shown" it was not worked out for.
 - **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then.
 

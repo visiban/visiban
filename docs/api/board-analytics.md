@@ -107,7 +107,7 @@ Rendering rules:
 
     Skipped panels log one browser console warning that names the panel id (or its index when the id is missing, empty, not a string, or over 100 characters) and the reason, never the title or data. Panels over the 20-panel cap log a single summary warning.
 
-- The backend also validates each panel before responding: a panel that is not an object, or that contains `NaN`, infinity or a value that cannot be serialized to JSON (including a string with a lone surrogate) is dropped by the API. The server logs a warning that names the callable and the exception type, but never the panel contents or exception text. A bad panel does not fail the summary response. The frontend skips any panel that still breaks the rules above.
+- The backend also validates each panel before responding: a panel that is not an object, or that contains `NaN`, infinity or a value that cannot be serialized to JSON (including a string with a lone surrogate) is dropped by the API. The server logs a warning that names the callable and the exception type, but never the panel contents or exception text. A bad panel therefore does not fail the summary response. The frontend skips any panel that still breaks the rules above.
 - Panels supply text and numbers only. Every string renders as plain text: there is no HTML, Markdown, link, class, color, or style support. A URL in a string is shown as text, not as a link.
 
 Example:

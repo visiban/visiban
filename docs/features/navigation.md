@@ -87,7 +87,7 @@ The board status (On track, At risk, Off track) is still the one auto health cal
 
 - **Jump back in** shows the last three boards you opened *on this device*, with the group (or "Personal"), the status, a column bar, the card count, stale and blocked counts, and when you opened it. Where a status was set by hand or inherited from a group, the tile says so after the counts *(1.3+, #3028)*. It is stored in this browser only, so it is empty on a new device, and the section is hidden when it has nothing to show.
 - **My cards** *(1.3+)* lists the open cards assigned to you on every board you can open, so you can find your work without opening each board. Cards that are archived or in a done column are left out.
-    - Each row shows the card's title, its due date (in red when it is overdue), **Blocked** when it is blocked, and **Overdue** or **Stale** when they apply, and the board and column it is in. An overdue card shows **Overdue** only, even if it is also stale. Select a row to open the card on its board.
+    - Each row shows the card's title, its due date (in red when it is overdue), **Blocked** when it is blocked, **Overdue** or **Stale** when they apply, and the board and column it is in. An overdue card shows **Overdue** only, even if it is also stale. Select a row to open the card on its board.
     - The soonest due cards come first, then cards without a due date, longest in their column first.
     - The list shows five rows (three on a phone or tablet); **Show all N** expands it to at most 50, and the heading counts every open card assigned to you. With none, the section says so.
     - It is not shown on first run, while Home itself could not load, and it does not update live: reload Home to refresh it.
