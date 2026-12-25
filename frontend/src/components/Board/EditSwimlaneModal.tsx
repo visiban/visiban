@@ -101,7 +101,11 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
   const [enforcement, setEnforcement] = useState<EnforcementChoice>(swimlane.limit_enforcement ?? "inherit");
   // null = the default (every column not marked done), shown as those boxes
   // checked; the first change makes the list explicit.
-  const [countedIds, setCountedIds] = useState<number[] | null>(swimlane.limit_column_ids ?? null);
+  const [pickedIds, setCountedIds] = useState<number[] | null>(swimlane.limit_column_ids ?? null);
+  // A picked column deleted meanwhile has no checkbox to clear, and the server refuses its id (#3485). When
+  // none of the picked ones is left the list goes back to the default, as the server does on a column delete.
+  const livePicked = pickedIds?.filter((id) => columns.some((c) => c.id === id)) ?? null;
+  const countedIds = pickedIds?.length && livePicked?.length === 0 ? null : livePicked;
   const [countedError, setCountedError] = useState<string | null>(null);
   const limitsId = useId();
   const firstCountedRef = useRef<HTMLInputElement>(null);

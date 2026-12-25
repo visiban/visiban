@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { BoardUser, CardChecklistItem, CardChildRow, CardChildrenRead } from "../types";
 import {
@@ -336,5 +337,164 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
     expect(screen.getByRole("textbox")).toHaveValue("New and more");
     unmount();
     expect(onSave.mock.calls).toEqual([["New"], ["New and more"]]);
+  });
+
+  describe("typing the saved value back while another is on its way (#3484)", () => {
+    const sendNew = () => {
+      let saved = () => {};
+      let failed = (_: Error) => {};
+      const view = open(vi.fn<(v: string) => Promise<void>>()
+        .mockReturnValueOnce(new Promise((yes, no) => { saved = yes; failed = no; })).mockResolvedValue(undefined));
+      view.type("New");
+      fireEvent.blur(view.input);
+      return { ...view, saved: () => saved(), failed: (e: Error) => failed(e) };
+    };
+
+    it.each(["blur", "page hide", "close"])("sends it on %s", async (how) => {
+      const { type, input, unmount, onSave } = sendNew();
+      type("Old");
+      if (how === "blur") fireEvent.blur(input);
+      else if (how === "page hide") hidePage();
+      else unmount();
+      await act(async () => {});
+      expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
+    });
+
+    it("keeps it when the first save lands before the field is left", async () => {
+      const { type, input, rerender, saved, onSave } = sendNew();
+      type("Old");
+      rerender(panel("New", onSave));
+      await act(async () => saved());
+      expect(input).toHaveValue("Old");
+      expect(screen.queryByRole("button", { name: "Use theirs" })).toBeNull();
+      fireEvent.blur(input);
+      await act(async () => {});
+      expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
+    });
+
+    it("does not send the old value from an editor reopened and left untouched", async () => {
+      const { input, unmount, onSave } = sendNew();
+      fireEvent.keyDown(input, { key: "Escape" });
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      fireEvent.blur(screen.getByRole("textbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      unmount();
+      await act(async () => {});
+      expect(onSave.mock.calls).toEqual([["New"]]);
+    });
+
+    it("follows a change elsewhere that matches an earlier, finished save", async () => {
+      const { type, rerender, saved, onSave } = sendNew();
+      await act(async () => saved());
+      rerender(panel("Theirs", onSave));
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      type("x");
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "Theirs" } });
+      rerender(panel("New", onSave));
+      expect(screen.getByRole("textbox")).toHaveValue("New");
+    });
+
+    it("shows no failure for the save it replaced", async () => {
+      const { type, input, failed } = sendNew();
+      type("Old");
+      fireEvent.blur(input);
+      await act(async () => failed(new Error("offline")));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("two saves from one edit landing in turn", () => {
+    /** A parent that shows a saved value once its request lands, as the card does. */
+    const openStateful = () => {
+      const requests: { land: () => void; refuse: () => void }[] = [];
+      const onSave = vi.fn<(v: string) => Promise<void>>();
+      function Card() {
+        const [typed, setTyped] = useState("Old");
+        onSave.mockImplementation((value) => new Promise((yes, no) => {
+          requests.push({ land: () => { setTyped(value); yes(); }, refuse: () => no(new Error("offline")) });
+        }));
+        return panel(typed, onSave);
+      }
+      const view = render(<Card />);
+      fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+      const input = screen.getByRole("textbox") as HTMLInputElement;
+      for (const value of ["New", "Old"]) {
+        fireEvent.change(input, { target: { value } });
+        fireEvent.blur(input);
+      }
+      return { ...view, input, onSave, requests };
+    };
+
+    it("does not read the first as a change elsewhere, nor send it again on close", async () => {
+      const { input, unmount, onSave, requests } = openStateful();
+      await act(async () => requests[0].land());
+      expect(input).toHaveValue("Old");
+      await act(async () => requests[1].land());
+      unmount();
+      expect(onSave.mock.calls).toEqual([["New"], ["Old"]]);
+    });
+
+    it("keeps the draft of a refused second save when the first lands after it", async () => {
+      const { input, requests } = openStateful();
+      await act(async () => requests[1].refuse());
+      await act(async () => requests[0].land());
+      expect(input).toHaveValue("Old");
+      expect(screen.queryByRole("button", { name: "Use theirs" })).toBeNull();
+    });
+  });
+
+  it("closes on blur once the page-hide save of the same text lands, without sending it again", async () => {
+    let saved = () => {};
+    const { type, input, onSave } = open(vi.fn<(v: string) => Promise<void>>(() => new Promise((yes) => { saved = yes; })));
+    type("New");
+    hidePage();
+    fireEvent.blur(input);
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    await act(async () => saved());
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A sent value counts as our own only until it is accounted for (#3484).
+describe("NextActionPanel: a teammate saves a value this viewer sent earlier", () => {
+  const panel = (onSave: (v: string) => Promise<void>) => (typed: string) => (
+    <NextActionPanel action={{ kind: "typed", text: typed }} typed={typed} canEdit canCheck={() => false} loading={false} onSave={onSave} />
+  );
+  const startEdit = () => fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
+  const type = (v: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value: v } });
+
+  it("is not overwritten on close after both of the viewer's saves landed", async () => {
+    const onSave = vi.fn(async (_v: string) => {});
+    const at = panel(onSave);
+    const view = render(at("Old"));
+    startEdit();
+    for (const v of ["A", "B"]) {
+      type(v);
+      await act(async () => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      view.rerender(at(v));
+    }
+    view.rerender(at("A")); // the teammate
+    view.unmount();
+    expect(onSave.mock.calls).toEqual([["A"], ["B"]]);
+  });
+
+  it("is flagged as a change elsewhere after the viewer's saves were refused", async () => {
+    const onSave = vi.fn(async (_v: string) => {
+      throw new Error("refused");
+    });
+    const at = panel(onSave);
+    const view = render(at("Old"));
+    startEdit();
+    for (const v of ["A", "B"]) {
+      type(v);
+      await act(async () => {
+        fireEvent.blur(screen.getByRole("textbox"));
+      });
+    }
+    view.rerender(at("A"));
+    expect(screen.getByRole("button", { name: "Use theirs" })).toBeInTheDocument();
   });
 });
