@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AxiosError } from 'axios'
+import { ToastProvider } from '../contexts/ToastContext'
 import EditSwimlaneModal from '../components/Board/EditSwimlaneModal'
 import type { Card, Column, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 
@@ -46,6 +48,26 @@ describe('EditSwimlaneModal', () => {
       />
     )
     expect(screen.getByDisplayValue('Sprint Lane')).toBeInTheDocument()
+  })
+
+  // #3508: Escape closes the dialog during a save, and with it the line that would have said the save failed.
+  it.each([
+    ['offline', undefined, 'Check your connection and try again.'],
+    ['deleted meanwhile', 404, 'This swimlane may have been deleted.'],
+    ['not allowed', 403, "You don't have permission to change this swimlane."],
+  ])('says in a toast that a save failed after the dialog closed (%s)', async (_n, status, reason) => {
+    let refuse = () => {}
+    mockUpdateSwimlane.mockImplementation(() => new Promise((_, reject) => {
+      refuse = () => reject(status ? new AxiosError('x', undefined, undefined, undefined, { status, data: {} } as never) : new Error('offline'))
+    }))
+    const { rerender } = render(<ToastProvider><EditSwimlaneModal boardId={1} swimlane={makeSwimlane({ name: 'EMEA' })} cardCount={0} onUpdated={onUpdated} onDeleted={onDeleted} onClose={onClose} /></ToastProvider>)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    rerender(<ToastProvider><div /></ToastProvider>)
+    await act(async () => { refuse() })
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(`Changes not saved on “EMEA” — ${reason}`)
   })
 
   it('calls updateSwimlane with updated name on save', async () => {

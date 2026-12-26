@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useToast } from "../../contexts/useToast";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import { lateSaveFailureToast } from "../../utils/fieldSaveFailure";
 import { blockCard, getCardBlocks, setBlockCategory, setBlockUntil, unblockCard } from "../../api/cards";
 import type { BlockCategory, Card, CardBlock } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
@@ -123,6 +125,7 @@ export default function CardBlockSection({
   const focusBannerNext = useRef(false);
   const fieldId = useId();
   const { notify } = useToast();
+  const mounted = useMountedRef();
   const helperId = `${fieldId}-helper`;
 
   const blocked = card.blocked_at != null;
@@ -237,6 +240,12 @@ export default function CardBlockSection({
       }
       onFormModeChange(null);
     } catch (err) {
+      // The card closed before the answer, and this form with it (#3508).
+      if (!mounted.current) {
+        const what = { block: "Block", "change-date": "Waiting date", unblock: "Unblocking" }[formMode ?? "block"];
+        notify(lateSaveFailureToast(card, what, err));
+        return;
+      }
       focusBannerNext.current = false;
       if (isDateRefusal(err)) {
         setDateError(rangeError);

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AddChildDialog from '../components/Card/AddChildDialog'
+import { ToastProvider } from '../contexts/ToastContext'
 import CardNeededField from '../components/Card/CardNeededField'
 import SelectDropdown from '../components/Common/SelectDropdown'
 import ModalWrapper from '../components/shared/ModalWrapper'
@@ -299,6 +300,22 @@ const child = (over: Partial<Card> = {}): Card => ({
   parent: { hidden: false, id: 5, title: 'Hooli', board_id: 1, board_name: 'Pipeline', column_id: 20, column_name: 'Lead', swimlane_id: 1, swimlane_name: 'Hooli', archived: false, board_parent_name_singular: '' },
   ...over,
 } as Card)
+
+describe('CardNeededField: a change refused after the card closed (#3508)', () => {
+  it('is reported in a toast', async () => {
+    vi.mocked(getColumns).mockResolvedValue([] as never)
+    let refuse = () => {}
+    vi.mocked(setNeeded).mockImplementationOnce(() => new Promise((_, reject) => { refuse = () => reject(new Error('offline')) }))
+    const card = { id: 9, title: 'Kickoff', column: 100, planned: true, needed_at_column: 21, needed_at_column_name: 'Qualify', parent: { id: 5, title: 'Deal', board_id: 1, column_id: 20, hidden: false } } as unknown as Card
+    const { rerender } = render(<ToastProvider><CardNeededField card={card} boardId={3} firstColumnId={100} canEdit onChanged={vi.fn()} /></ToastProvider>)
+    fireEvent.click(screen.getByLabelText('Needed'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Now' }))
+    expect(setNeeded).toHaveBeenCalled()
+    rerender(<ToastProvider><div /></ToastProvider>)
+    await act(async () => { refuse() })
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('Needed not saved on “Kickoff”')
+  })
+})
 
 describe('CardNeededField (#2549)', () => {
   beforeEach(() => {

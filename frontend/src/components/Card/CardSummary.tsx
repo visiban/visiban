@@ -6,13 +6,14 @@ import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { useToast } from "../../contexts/useToast";
 import { useMountedRef } from "../../hooks/useMountedRef";
 import { lateSaveFailureToast } from "../../utils/fieldSaveFailure";
+import { mergeMultiSelect } from "../../utils/customFieldValue";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import SelectDropdown from "../Common/SelectDropdown";
 import { BOARD_SCROLL_SELECTOR, classifyTransition, findBoardCardElement, useCardSheetPlacement, type SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition } from "./cardSheetMotion";
 import CardSheetDockToggle from "./CardSheetDockToggle";
-import type { BoardFull, Card } from "../../types";
+import type { BoardFull, Card, CustomFieldDefinition } from "../../types";
 import { formatDateStr, formatRelativeTime } from "../../utils/date";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { isOverdue } from "../../utils/cardUrgency";
@@ -276,17 +277,19 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   };
   // The popover editor's save. A card that changed under the open editor is not overwritten silently: the typed value
   // stays in the editor, the live value is named, and a second Save replaces it knowingly (#2921).
-  const saveEditor = async (def: { id: number; name: string }, value: string) => {
+  // A multi-select's picks are merged with that change choice by choice instead, so nothing needs replacing (#3508).
+  const saveEditor = async (def: CustomFieldDefinition, value: string) => {
     const base = quickEdit?.base;
     const live = liveValueOf(def.id);
-    if (base && card.version !== base.version && live !== base.value) {
+    const merges = def.field_type === "multi_select";
+    if (base && !merges && card.version !== base.version && live !== base.value) {
       const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${live}"`}. Your entry is kept. Save again to replace it.`;
       setEditNotice(msg);
       setQuickEdit((q) => (q ? { ...q, base: { version: card.version, value: live } } : q));
       return;
     }
     setEditNotice(null);
-    const saved = await commitField(def.id, value, { inEditor: true });
+    const saved = await commitField(def.id, base && merges ? mergeMultiSelect(base.value, value, live, def.choices) : value, { inEditor: true });
     // Closed meanwhile, perhaps with another field's editor open now: that one is not ours to close or to write in.
     if (quickEditRef.current?.fieldId !== def.id) return;
     if (saved) closeEditor();

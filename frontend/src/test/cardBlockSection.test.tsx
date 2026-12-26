@@ -67,6 +67,20 @@ function Harness({ card, canBlock = true, initialMode = null, onUpdated = vi.fn(
   )
 }
 
+describe('CardBlockSection: a save refused after the card closed (#3508)', () => {
+  it('is reported in a toast', async () => {
+    mockBlocks.mockResolvedValue([])
+    let refuse = () => {}
+    mockUnblock.mockImplementationOnce(() => new Promise((_, reject) => { refuse = () => reject(new Error('offline')) }))
+    const { rerender } = render(<ToastProvider><Harness card={blockedCard} initialMode="unblock" /></ToastProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Unblock card' }))
+    expect(mockUnblock).toHaveBeenCalled()
+    rerender(<ToastProvider><div /></ToastProvider>)
+    await act(async () => { refuse() })
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('Unblocking not saved on “Payment flow”')
+  })
+})
+
 describe('CardBlockSection (#1149)', () => {
   beforeEach(() => {
     vi.clearAllMocks()

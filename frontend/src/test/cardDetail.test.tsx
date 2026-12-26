@@ -4766,6 +4766,18 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       await waitFor(() => expect(screen.getAllByRole('checkbox')[0]).toBeChecked())
     })
 
+    it('checklist toggle: a rejection after the card closed is reported in a toast (#3508)', async () => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([item])
+      const d = deferred<unknown>()
+      mockUpdateChecklistItem.mockImplementationOnce(() => d.promise)
+      const view = render(<ToastProvider><CardDetail {...defaultProps()} /></ToastProvider>)
+      await waitFor(() => expect(screen.getByText('Item 1')).toBeInTheDocument())
+      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      view.rerender(<ToastProvider><div /></ToastProvider>)
+      await act(async () => { d.reject(new Error('boom')) })
+      expect(screen.getByText('Checklist not saved on “Test Card”')).toBeInTheDocument()
+    })
+
     it('checklist toggle: a rejection shows an error and leaves the item unchecked', async () => {
       ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([item])
       mockUpdateChecklistItem.mockRejectedValueOnce(new Error('boom'))

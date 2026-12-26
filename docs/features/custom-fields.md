@@ -166,7 +166,7 @@ A URL field holds one web address as a link. Unlike a card's single [pull / merg
 
 A multi-select holds several of a fixed list of choices, such as platforms or regions. Type to narrow the list and check choices.
 
-The whole selection saves once, when the list closes (**Done**, Escape, Tab, a click outside, or closing the card with the list open), or when you leave or hide the page; a failed save restores the previous value. If someone else changes the field while your list is open, both changes are kept: the list shows theirs with your picks applied. Unchecking everything unsets the field.
+The whole selection saves once, when the list closes (**Done**, Escape, Tab, a click outside, or closing the card with the list open), or when you leave or hide the page; a failed save restores the previous value. Where the field is edited behind a **Save** button (the [card summary](cards.md#card-summary), **Fill in**, a swimlane's settings), closing the list, or leaving or hiding the page, only keeps your picks in the form: nothing is saved until you press **Save**. If someone else changes the field while your list is open, both changes are kept: the list shows theirs with your picks applied. Unchecking everything unsets the field.
 
 With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) toggles; the first Escape clears a search, the second closes. Picks are stored in the field's choice order, at most **500 characters** together; a longer selection is refused, not shortened.
 

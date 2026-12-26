@@ -1097,6 +1097,22 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'mine' }] }))
   })
 
+  // #3508: picks are merged choice by choice, so there is nothing to replace and no second Save.
+  it("keeps a choice a teammate added to a multi-select under the open editor, on the first Save", async () => {
+    updateCard.mockResolvedValue(fieldCard)
+    const { props, view } = mounted()
+    await userEvent.click(screen.getByTestId('summary-edit-25'))
+    const pop = await screen.findByTestId('custom-field-quick-edit-popover')
+    fireEvent.click(within(pop).getByRole('button', { name: 'web, Platforms' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'ios' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    const live = { ...fieldCard, version: 5, custom_field_values: [{ field_definition: 25, value: '["web","android"]' }] } as unknown as Card
+    view.rerender(<CardSummary {...props} card={live} />)
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 25, value: '["web","ios","android"]' }] }))
+    expect(screen.queryByTestId('quick-edit-notice')).toBeNull()
+  })
+
   it('saves normally when only another field changed (version bump, same value)', async () => {
     updateCard.mockResolvedValue(fieldCard)
     const { props, view } = mounted()

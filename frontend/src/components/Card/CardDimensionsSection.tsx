@@ -11,6 +11,9 @@ import { isAssignableMember } from "../../utils/assignableMembers";
 import { checkStateLabel } from "../../utils/stages";
 import { checkOptions, trackToneClass } from "../../utils/dimensionChips";
 import { isStaleCard } from "../../utils/cardVersion";
+import { lateSaveFailureToast } from "../../utils/fieldSaveFailure";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import { useToast } from "../../contexts/useToast";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
   FOLD_AT, HISTORY_CAP, NEXT_ACTION_MAX, activityDate, attentionLine, buildDimensionBlocks, collapsedSummary, counterText,
@@ -50,6 +53,7 @@ const REMOTE_NOTE_MS = 10_000;
 type PlanWrite = { owner_id?: number | null; next_action?: string; target_date?: string | null };
 type Part = "owner" | "text" | "date";
 const PARTS: readonly Part[] = ["owner", "text", "date"];
+const PART_NAMES: Readonly<Record<Part, string>> = { owner: "owner", text: "next action", date: "target date" };
 
 /** A failed save of one part. Each part keeps its own, so a second failure never hides the first (#3483). */
 interface SaveError {
@@ -136,6 +140,8 @@ function DimensionBlockView({
   const [errors, setErrors] = useState<SaveErrors>({});
   // #3089: the server refused this person (403). Permanent, so no Retry and no reconnect retry; drafts stay on screen.
   const [forbidden, setForbidden] = useState(false);
+  const mounted = useMountedRef();
+  const { notify } = useToast();
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ownerBusy = useRef(false);
   const ownerQueued = useRef<{ id: number | null } | null>(null);
@@ -260,6 +266,23 @@ function DimensionBlockView({
       onCardUpdated(updated);
       return true;
     } catch (err) {
+      // A newer save of this part landed meanwhile, or one of this very value: nothing failed for the person.
+      const landed = (part: Part) => {
+        const own = lastSaved.current[part];
+        return own !== undefined && own.at > sentAt ? own : null;
+      };
+      const settled = (part: Part) => {
+        const own = landed(part);
+        return own !== null && (own.sentAt > sentAt || own.value === writePart(write, part));
+      };
+      // The card closed before the answer, and the line that would say it went too (#3508). A newer save of the part
+      // that is still on its way has the last word on it.
+      if (!mounted.current) {
+        const newest = (part: Part) => [...inFlight.current].filter((w) => partsOf(w).includes(part)).pop() === write;
+        const lost = parts.filter((part) => newest(part) && !settled(part)).map((part) => PART_NAMES[part]);
+        if (lost.length > 0) notify(lateSaveFailureToast(card, `${def.name} ${lost.join(" and ")}`, err));
+        return false;
+      }
       // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
       const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
       if (res?.status === 403 && !res.data?.code) {
@@ -269,11 +292,9 @@ function DimensionBlockView({
       }
       const failed: SaveErrors = {};
       for (const part of parts) {
-        const own = lastSaved.current[part];
-        const landed = own !== undefined && own.at > sentAt;
-        // A newer save of this part landed meanwhile, or one of this very value: nothing failed for the person.
-        if (landed && (own.sentAt > sentAt || own.value === writePart(write, part))) continue;
-        const base = landed ? own.value : planPart(from, part);
+        if (settled(part)) continue;
+        const own = landed(part);
+        const base = own ? own.value : planPart(from, part);
         failed[part] = part !== "owner" ? { base, sentAt } : {
           base, sentAt, choice: write.owner_id, name: ownerName(write.owner_id ?? null),
           message: `Couldn't change owner to ${ownerName(write.owner_id ?? null)}, so it is back to ${ownerName(base as number | null)}.`,

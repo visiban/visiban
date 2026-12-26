@@ -1776,6 +1776,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const dragDepth = useRef(0);
   const [dropCount, setDropCount] = useState<number | null>(null);
 
+  // Checklist changes save on their own, so closing the card can hide the line that would say one failed (#3508).
+  const reportChecklistFailure = (message: string, err: unknown) => {
+    if (mountedRef.current) setChecklistError(message);
+    else toast.notify(lateSaveFailureToast(card, "Checklist", err));
+  };
+
   const handleAddChecklistItem = async () => {
     if (!newItemText.trim()) return;
     // Ref guard (#1498), shared with handleBulkAdd so the two cannot overlap.
@@ -1795,7 +1801,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       }
     } catch (err) {
       // The card's checklist cap (#2376) says why; show it as sent.
-      setChecklistError(refusalDetail(err) ?? "Could not add item.");
+      reportChecklistFailure(refusalDetail(err) ?? "Could not add item.", err);
     } finally {
       checklistAddInFlight.current = false;
     }
@@ -1828,10 +1834,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setBulkText(remaining.join("\n"));
       // A cap refusal (#2376) is the usual mid-loop stop: say why.
       const reason = refusalDetail(err);
-      setChecklistError(
+      reportChecklistFailure(
         added.length > 0
           ? `Added ${added.length} of ${items.length} items — ${reason ?? "the rest failed."}`
-          : reason ?? "Could not add items."
+          : reason ?? "Could not add items.",
+        err,
       );
     } finally {
       checklistAddInFlight.current = false;
@@ -1864,8 +1871,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // meanwhile must survive, and delta math against localCard.checklist_done would drift. Only the
       // tick is taken from the reply: an assignment of this same item that landed meanwhile stays.
       applyChecklistChange((items) => items.map((i) => (i.id === item.id ? { ...i, is_checked: updated.is_checked } : i)));
-    } catch {
-      setChecklistError("Could not update item.");
+    } catch (err) {
+      reportChecklistFailure("Could not update item.", err);
     } finally {
       checklistToggleInFlight.current.delete(item.id);
     }
@@ -1881,8 +1888,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     try {
       await deleteChecklistItem(board.id, card.id, itemId);
       applyChecklistChange((items) => items.filter((i) => i.id !== itemId));
-    } catch {
-      setChecklistError("Could not delete item.");
+    } catch (err) {
+      reportChecklistFailure("Could not delete item.", err);
     } finally {
       checklistDeleteInFlight.current.delete(itemId);
     }
@@ -1917,7 +1924,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // A newer pick of this field replaced the refused one: its own result is the one to report.
       if (checklistSaveCounts.current.get(field) !== mine) return false;
       const what = "assignee_id" in patch ? "Failed to assign checklist item." : "Failed to set checklist item due date.";
-      setChecklistError(`${what} ${err instanceof ChangedElsewhereError ? fieldSaveFailureReason(err) : "Please try again."}`);
+      reportChecklistFailure(`${what} ${err instanceof ChangedElsewhereError ? fieldSaveFailureReason(err) : "Please try again."}`, err);
       return false;
     }
   };
