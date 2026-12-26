@@ -102,17 +102,19 @@ for (const width of [320, 390, 768]) {
     })
 
     test('the shared board name opens by focus and by tap', async ({ page }) => {
-      await openShare(page, LONG)
+      // Twice the length: at 768px the name has over 400px, and one LONG fits there in CI's narrower font.
+      const long = LONG + LONG
+      await openShare(page, long)
       const header = page.locator('header')
-      const name = page.getByRole('heading', { level: 1, name: LONG })
+      const name = page.getByRole('heading', { level: 1, name: long })
       await expect(name).toHaveAttribute('tabindex', '0')
       const height = (await header.boundingBox())!.height
       await name.focus()
-      await expectRevealed(page, header, LONG, height)
+      await expectRevealed(page, header, long, height)
       await name.evaluate((el) => (el as HTMLElement).blur())
       await expect(page.getByRole('tooltip')).toHaveCount(0)
       await name.tap()
-      await expectRevealed(page, header, LONG, height)
+      await expectRevealed(page, header, long, height)
     })
 
     test('a subgroup board shows its whole path, inside its row', async ({ page }) => {
