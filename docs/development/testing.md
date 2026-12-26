@@ -533,7 +533,7 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
 
 ## CI
 
-- Backend tests run in the `backend-test` job (8 parallel shards) on every MR that touches `backend/**/*` or `requirements*.txt`. The `backend-test-slow` job runs the `slow`-marked tests (see [Slow tests](#slow-tests-2524)). The companion `backend-test-migrations` job (blocking) runs `-m migrations` against a database built by applying the real migration graph; start there when a migration test is red
+- Backend tests run in the `backend-test` job (8 parallel shards) on every MR that touches `backend/**/*` or `requirements*.txt` (`.gitlab-ci.yml` lists the few other files whose change also triggers it, such as the two flow metric definition pages). The `backend-test-slow` job runs the `slow`-marked tests (see [Slow tests](#slow-tests-2524)). The companion `backend-test-migrations` job (blocking) runs `-m migrations` against a database built by applying the real migration graph; start there when a migration test is red
   - Shards are time-balanced by `pytest-split` from the committed `backend/.test_durations` file.
       - `backend-test` uses the `duration_based_chunks` algorithm, so each shard runs one contiguous run of the collected tests and a test class stays on one shard, or two when a chunk boundary falls inside it (#2818).
       - Under `least_duration` the tests of one `setUpTestData` class were spread over up to eight shards, and each shard re-ran the class's setup: a seed-command class paid up to 8 seeds of 20 to 60 s each per pipeline. JUnit times cover setup, so a class's `setUpTestData` cost is recorded on the first of its tests that a shard runs.
