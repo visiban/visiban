@@ -633,7 +633,7 @@ before the body is validated). `400` for a duplicate name, an id in `field_ids` 
 Read any role; write board admin. A set id from another board is a `404`.
 
 **Delete**
-ungroups the set's fields; it never deletes a field or a value. *(1.3+)* On a
+ungroups the set's fields; it never deletes a field or a value. On a
 child board, deleting a set a `set_complete` requirement names sends one
 `card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
 Children Move dialog's rules line shows the changed requirement count. A rename sends
@@ -645,7 +645,7 @@ Requires board admin. **Request** `{ "order": [3, 1, 2] }`.
 Ids on another board are ignored;
 sets not listed keep their relative order after the listed ones. **Response** the full list.
 
-Since 1.3, every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
+Every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
 `1.5`, `true` and `1e999`.
 
 ### `POST /api/v1/boards/{id}/field-sets/copy/`
@@ -679,7 +679,7 @@ the API does (cap, names, one set per field) and returns `400` naming the bad en
 lane-scoped set whose lane list is empty (its last swimlane was deleted) stays
 `scope: "swimlanes"` with no lanes, so a round-trip does not change where it shows.
 
-**Entry requirements (since 1.3).** Each column in the JSON export also carries
+**Entry requirements.** Each column in the JSON export also carries
 `entry_enforcement` (`null`, `"warn"`, `"block"` or `"hard"`) and `entry_requirements`, an
 array in position order of `{field, field_set, operator, operand}`.
 
@@ -692,9 +692,9 @@ it anyway" switch). All three keys are additive: `schema_version` stays `2`, an 
 importer ignores them, and a file without them imports with enforcement off and the switch
 off.
 
-**Last sub-column (since 1.3).** Each column carries [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (`true` or `false`; anything else is a `400`). It is additive: `schema_version` stays `2`, an older importer ignores it, and a file without it imports as `false` (waiting). A group export carries it too.
+**Last sub-column.** Each column carries [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (`true` or `false`; anything else is a `400`). It is additive: `schema_version` stays `2`, an older importer ignores it, and a file without it imports as `false` (waiting). A group export carries it too.
 
-**Staleness (since 1.3).** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`).
+**Staleness.** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`).
 
 **On import:**
 

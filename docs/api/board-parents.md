@@ -136,21 +136,21 @@ cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](board-members.md#public-share-endpoint), which carry none of
 this.
 
-*(1.3+)* Children view refreshes over the socket for most edits. Re-read this endpoint on either of these events:
+Children view refreshes over the socket for most edits. Re-read this endpoint on either of these events:
 
 - `card.children_changed`: a child's title or assignee change.
 - `card.children_bulk_changed` `{ "parent_ids": [] }`: a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered), sent to this board.
 
 The same events also cover:
 
-- *(1.3+)* any change to a child-board column's rules line: its stale rule (the column's or the board default), its entry requirements, or the rename or delete of a custom field, or delete of a field set, a requirement names;
-- *(1.3+)* a child moved to another swimlane or to another position in its column, and a user deletion that clears a child's assignee (`card.children_changed`).
+- any change to a child-board column's rules line: its stale rule (the column's or the board default), its entry requirements, or the rename or delete of a custom field, or delete of a field set, a requirement names;
+- a child moved to another swimlane or to another position in its column, and a user deletion that clears a child's assignee (`card.children_changed`).
 
-**Column card counts** *(1.3+)*: `child_boards[].columns[].card_count` changed by any card created, moved to another column, archived, restored or deleted on the child board sends `card.children_bulk_changed` `{ "parent_ids": [], "recheck_after_s": 10 }`, at most once per child board per 10 seconds.
+**Column card counts**: `child_boards[].columns[].card_count` changed by any card created, moved to another column, archived, restored or deleted on the child board sends `card.children_bulk_changed` `{ "parent_ids": [], "recheck_after_s": 10 }`, at most once per child board per 10 seconds.
 
 Re-read again after `recheck_after_s`, and once more that long after you load or reconnect, because a window already open sends nothing. A client that does both is at most one 10-second window plus its own re-read delay behind (the web app: about 15 seconds). See [WebSockets](websockets.md).
 
-`in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
+`in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned`, and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
 
 **Query parameters** (all optional)
 
@@ -244,8 +244,8 @@ Limits and exceptions:
     - `folded` is always `false` on a locked row. `planned_only` means nothing in progress and at least one planned child, so also `folded`; it is always `false` on a locked row.
 - **`child_boards[]`:**
     - Each has `id`, `name`, `role` (your role there: `admin`, `member`, `collaborator`, `viewer` or `site_admin`), `enforce_wip_limits`, `enforce_wip_hard`, `columns[]` and `entry_requirement_fields`.
-    - `columns[]` is `id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`. Since 1.3 also `entry_requirements`, the board read's column shape (`uid`, `field_uid`, `field_set_uid`, `operator`, `operand`, `position`), `entry_enforcement` (`warn`, `block`, `hard`, or `null` when those requirements are turned off: still listed, never checked), and `effective_staleness_threshold_days`, an integer or `null` for never stale or a done column, as on the board read.
-    - `entry_requirement_fields` (since 1.3) is `[{uid, name}]`, only the custom fields those requirements name. These feed the Children Move dialog's rules line.
+    - `columns[]` is `id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`. Also `entry_requirements`, the board read's column shape (`uid`, `field_uid`, `field_set_uid`, `operator`, `operand`, `position`), `entry_enforcement` (`warn`, `block`, `hard`, or `null` when those requirements are turned off: still listed, never checked), and `effective_staleness_threshold_days`, an integer or `null` for never stale or a done column, as on the board read.
+    - `entry_requirement_fields` is `[{uid, name}]`, only the custom fields those requirements name. These feed the Children Move dialog's rules line.
 - **`next_cursor`:**
     - `null` on the last page.
     - Don't parse it; its format may change.

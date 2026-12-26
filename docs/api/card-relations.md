@@ -168,7 +168,7 @@ one. The rules:
 Link this card (the child) to a parent. Body: `{"parent_id": <int>}`.
 `201` returns `{"parent_id", "child_id"}`.
 
-Returns `404 Not Found` if this card is archived (*since 1.3*); nothing is saved.
+Returns `404 Not Found` if this card is archived; nothing is saved.
 
 Refusals are `400` with a `code`:
 
@@ -180,12 +180,12 @@ Refusals are `400` with a `code`:
 | `already_has_parent` | This card has another parent; unlink it first |
 | `children_on_other_board` | That parent's children are on another board |
 | `children_limit` | That parent has 100 children |
-| `parent_archived` | That parent is archived: restore it first (since 1.3) |
+| `parent_archived` | That parent is archived: restore it first |
 | `child_is_parent` / `parent_is_child` | Would make a third tier: this card has children of its own (for example a leftover parent), or the parent is itself a child |
 
 **Yes, but:**
 
-- **`link_not_allowed`, the parent:** returned when its board is not a parent board and the card is not a leftover parent (a card that still has children on a board whose setting was turned off, since 1.3).
+- **`link_not_allowed`, the parent:** returned when its board is not a parent board and the card is not a leftover parent (a card that still has children on a board whose setting was turned off).
 - **`link_not_allowed`, this card:** also returned when this card's board is a parent board, or the parent is on this card's own board.
 - **`link_not_allowed`, Undo:** a card that was linked to that parent and then unlinked may be linked back (Undo).
 - **`parent_archived`, order:** it is checked after `link_exists`, so re-saving a link the card already has still answers `link_exists`. Archiving or restoring a parent never removes its existing links.
@@ -240,9 +240,9 @@ Children tab. Its `role` is **your** role there (it alone decides whether you
 may move a child), and each column's `card_count` counts the whole column,
 not just this parent's children. A parent with no children has no `board`.
 
-*Also since 1.3:* each row carries the child board's card face: `priority`, `due_date` (or `null`) and `labels` (`[{id, name, color}]`).
+*Also:* each row carries the child board's card face: `priority`, `due_date` (or `null`) and `labels` (`[{id, name, color}]`).
 
-`board` carries that board's WIP mode, `enforce_wip_limits` and `enforce_wip_hard`, so a client can disable exactly the moves the move endpoint would refuse you. Since 1.3 it also carries `allow_assignee_override`, with each row's `assigned_by`, the user id that assigned it or `null`. None of this is sent when `visible` is `false`.
+`board` carries that board's WIP mode, `enforce_wip_limits` and `enforce_wip_hard`, so a client can disable exactly the moves the move endpoint would refuse you. It also carries `allow_assignee_override`, with each row's `assigned_by`, the user id that assigned it or `null`. None of this is sent when `visible` is `false`.
 
 *Since 1.3:* each row also carries `planned` (boolean): `true` while
 the child is planned for a later parent column and not yet released, so its
@@ -298,7 +298,7 @@ and weight limits apply as for any create.
 
     A blank or missing `title` is `400` (keyed `title`). Nothing is created when
     it is refused.
-- **Default team** (since 1.3): the child is assigned the first member,
+- **Default team**: the child is assigned the first member,
   in team order, of the [default team](boards.md) of the lane this card is in.
     - That member must be active, still a listed non-viewer member of this card's board, and
       assignable on the target board. The target board's own lanes are not consulted.
@@ -307,7 +307,7 @@ and weight limits apply as for any create.
       (keyed `apply_default_team`). The default is `true`.
     - The pre-assigned member gets the usual `assigned` notification once, under
       the same rules as `notify_assignee` on `POST .../cards/`.
-- **Expected assignee** (since 1.3): `expected_assignee_id` is the
+- **Expected assignee**: `expected_assignee_id` is the
   person the client showed as pre-assigned (the target board's
   `default_assignee_id` from `child-board-options`), or `null` when it showed
   nobody.
@@ -358,7 +358,7 @@ registered or visible to you. `GET` only.
 | `sections` | At most 10; one per extension, in registration order. |
 | `id` | The extension's id (`^[a-z][a-z0-9_-]{0,63}$`), stamped by the server. |
 | `title` | 1 to 120 characters. |
-| `group` | Since 1.3, always sent: the Card-tab section the record renders in, `about`, `progress` or `connected` |
+| `group` | Always sent: the Card-tab section the record renders in, `about`, `progress` or `connected` |
 | `fields` | 1 to 30, unique `key` (`^[a-z][a-z0-9_]{0,63}$`). |
 | `label` | 1 to 80 characters. |
 | `type` | `text` (string, at most 500 characters), `number` (finite), `date` (`YYYY-MM-DD`) or `choice` (one of `choices`, at most 50 of at most 80 characters). |
@@ -403,7 +403,7 @@ Any role on this card's board.
   creation, by name.
 
     `can_set_default` is true when you administer both boards. At most **100**
-    boards are listed (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3);
+    boards are listed (`CHILD_BOARD_OPTIONS_LIMIT`);
     `boards_total` is how many qualify in all, so a client can say "showing 100
     of N".
 
@@ -411,7 +411,7 @@ Any role on this card's board.
     listed `boards`: when it sorts past the first 100 it takes the last slot, so
     a client can preselect it.
 - `can_set_default` (top level): you administer this card's board.
-- `unavailable` (since 1.3): the boards where you are `member` or higher
+- `unavailable`: the boards where you are `member` or higher
   whose cards cannot have children but that cannot take a child yet, so the
   dialog can show them disabled instead of dropping them.
     - Each is `{"id", "name", "reason"}`, by name, at most **100**.
@@ -424,13 +424,13 @@ Any role on this card's board.
     - Every reason is about creating a card: the link write
       (`POST .../cards/{id}/parent/`, Link existing) checks none of them, so a
       client may offer a `first_column_closed` board for linking.
-- `unavailable_total` (since 1.3): how many boards fail the rule in all.
+- `unavailable_total`: how many boards fail the rule in all.
   `unavailable` holds at most 100 of them; when `unavailable_total` is greater
   than its length the list was cut, so a client can say "Showing 100 of N".
   `0` when unauthenticated.
-- `disabled_reason` (since 1.3): `"parent_archived"` when this card is
+- `disabled_reason`: `"parent_archived"` when this card is
   archived, since Add child refuses an archived parent with that code; else `null`.
-- `default_team` (since 1.3): the default team of this card's lane, as
+- `default_team`: the default team of this card's lane, as
   `{"swimlane": {"id", "name"}, "member_ids": [...]}` (active members still
   listed as non-viewers on this card's board, team order), or `null` when the
   lane has no such member. Each `boards` entry, and a
@@ -439,12 +439,12 @@ Any role on this card's board.
 
 Empty lists and `null`s when this card's board cannot have children.
 
-- **Needed** (since 1.3): `needed_at_column` omitted or `null` is
+- **Needed**: `needed_at_column` omitted or `null` is
   "Needed: Now", as before. A column id plans the child for when this card
   reaches that column: it must be a column on this card's board after the
   one this card is in, else `400` keyed `needed_at_column` (also for a
   non-integer). See [Planned children](#planned-children-since-13).
-- **Due date** (since 1.3): `due_date` omitted or `null` stores no
+- **Due date**: `due_date` omitted or `null` stores no
   date, as before. Otherwise a `YYYY-MM-DD` date (the same rule as a card
   edit's `due_date`), else `400` keyed `due_date` and nothing is created. On a
   planned child the date is stored but inactive until the child is released.
@@ -460,13 +460,13 @@ plans the child again.
 `200` returns
 `{"needed_at_column", "planned", "planned_released_at"}`.
 
-- **Roles:** `member` or higher on this card's board (`403` below that). `404` if this card is archived (*since 1.3*); nothing is saved.
+- **Roles:** `member` or higher on this card's board (`403` below that). `404` if this card is archived; nothing is saved.
 - **A column** also needs `member` or higher on the parent's board (a viewer there may only set Now), must come after the
   parent's current column, and the card must be in its board's first column.
   Every refusal is `400` keyed `needed_at_column` and names no column.
 - A card with no parent, or a missing key, is `400`. The card's due date is
   kept. A change records a `needed_changed` history row; a no-op records none.
-- **Events:** a change sends `card.parent_changed` `{card_ids}` on this card's board and, since 1.3,
+- **Events:** a change sends `card.parent_changed` `{card_ids}` on this card's board and,
   `card.children_changed` `{parent_id}` on the parent's board. A no-op sends neither.
 
 #### Planned children (since 1.3)
@@ -521,12 +521,12 @@ A read-only key on the card object, resolved for the caller:
   "column_name", "swimlane_id", "swimlane_name", "archived"}`. An archived parent
   is shown with `archived: true`.
 
-    Since 1.3 the visible shape also carries `board_parent_name_singular`: what
+    The visible shape also carries `board_parent_name_singular`: what
     the parent's board calls its cards (for example `"Initiative"`), raw. An empty
     string means the board set no name and the client says "Parent". It is never
     on the hidden shape.
 
-    Since 1.3 the visible shape also carries `siblings_total` and
+    The visible shape also carries `siblings_total` and
     `siblings_done`, for "2 of 5 siblings done":
 
     - They count how many live (unarchived) children the parent has **on this
@@ -667,7 +667,7 @@ an unknown board.
 - `link_exists`: already this card's child.
 - `child_is_parent`: the candidate has children of its own, so it would become a third tier (since 1.3, when the candidate board's setting was turned off while its cards had children).
 - `already_has_parent`: another card's child.
-- `parent_archived`: this card is archived (since 1.3); not for a card that was linked to this card and then unlinked, which may be linked back.
+- `parent_archived`: this card is archived; not for a card that was linked to this card and then unlinked, which may be linked back.
 - `children_limit`: this card has 100 children.
 
 The values are an open set: a client shows an unknown value as unavailable.

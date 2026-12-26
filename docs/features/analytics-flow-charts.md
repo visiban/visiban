@@ -50,10 +50,10 @@ They follow the page's [filters](analytics-views.md#filters). All dates are in t
     - *Marks:* One dot per in-progress card, over its column. The shaded zones are the cycle-time percentiles.
     - Dots are gray up to the 50th percentile, orange past it, and red past the 85th percentile.
     - A ringed card is past the 85th percentile, a square is blocked, so color is never the only cue.
-    - <span class="vb-version" title="Added in 1.3">1.3+</span> A dot's label, read on hover and by a screen reader, names the card's blocked days beside its age when it has any, for example "62.0 days in progress, 41.0 days blocked", and "blocked now" when the card is still blocked.
+    - A dot's label, read on hover and by a screen reader, names the card's blocked days beside its age when it has any, for example "62.0 days in progress, 41.0 days blocked", and "blocked now" when the card is still blocked.
     - A key under the chart shows each gray, orange and red tier that has a dot on screen (under a breakdown the dots take group colors, so no tier key appears) and a "Blocked card" entry for the square.
 
-**Measured from.** <span class="vb-version" title="Added in 1.3">1.3+</span> The **Cycle time** and **WIP age** panels end with a line saying where the clock starts, on every board. With a [commitment point](flow-metrics.md#commitment-point) set it reads "Measured from Doing, the commitment point." and carries the start-gate mark. Without a commitment point, or when the chosen column was deleted or marked done, it reads "Measured from a card's first move out of the column it was created in." The Lead time view has no such line, because lead time runs from creation.
+**Measured from.** The **Cycle time** and **WIP age** panels end with a line saying where the clock starts, on every board. With a [commitment point](flow-metrics.md#commitment-point) set it reads "Measured from Doing, the commitment point." and carries the start-gate mark. Without a commitment point, or when the chosen column was deleted or marked done, it reads "Measured from a card's first move out of the column it was created in." The Lead time view has no such line, because lead time runs from creation.
 
 **Lead time.** The Cycle time chart has a **Cycle time | Lead time** switch beside its **Chart | Table** toggle. Lead time runs from when a card is created to Done. Cycle time starts when work starts.
 
@@ -71,7 +71,7 @@ They follow the page's [filters](analytics-views.md#filters). All dates are in t
 - The dwell heatmap's Age mode says how many it left out under the table, for example "2 cards left out for missing or broken history." (`age_excluded_incomplete_history` in the API).
 - The board's Current dwell overlay already counts them in its note ("3 cards with no recorded time in this column left out."), because such a card has no `column_entered_at`, so it needs no new field.
 
-Blocked time is part of cycle time and age, never subtracted, because the wait is real. <span class="vb-version" title="Added in 1.3">1.3+</span> WIP age, the column drawer and Needs attention show a card's blocked days beside its age, so a long age that is mostly blocked reads as such. The age stays the number every percentile, color and ring uses.
+Blocked time is part of cycle time and age, never subtracted, because the wait is real. WIP age, the column drawer and Needs attention show a card's blocked days beside its age, so a long age that is mostly blocked reads as such. The age stays the number every percentile, color and ring uses.
 
 **Sub-columns:** [Work and wait](flow-metrics.md#work-and-wait) says how a column split into sub-columns is measured.
 

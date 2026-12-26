@@ -231,7 +231,7 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 |---|---|---|---|
 | `reason` | string | yes | Trimmed; then 1-500 characters |
 | `category` | string \| `null` | no | *Added in 1.3.* `"internal"`, `"external"` or `null` |
-| `until` | string \| `null` | no | *Added in 1.3.* A [waiting date](#waiting-until-since-13), `YYYY-MM-DD` |
+| `until` | string \| `null` | no | A [waiting date](#waiting-until-since-13), `YYYY-MM-DD` |
 
 **Yes, but:**
 
