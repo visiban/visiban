@@ -188,7 +188,7 @@ function CheckboxDropdownInner<T extends string | number>(
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
         } ${triggerClassName}`}
       >
-        {placeholder !== undefined ? <span className="truncate" title={pickedText || undefined}>{displayLabel}</span> : displayLabel}
+        {placeholder !== undefined ? <span className="truncate" title={pickedText || undefined}>{displayLabel}</span> : <span className="min-w-0 break-words">{displayLabel}</span>}
         {showBadge && " "}
         {showBadge && (
           <span

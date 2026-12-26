@@ -248,25 +248,28 @@ Use this pattern whenever showing a full ancestor chain (e.g. group hierarchies)
   {ancestors.map((ancestor, i) => (
     <span key={ancestor.id} className="flex items-center">
       {i > 0 && <span className="text-fg-faint mx-1.5 select-none" aria-hidden="true">/</span>}
-      <a
-        href={`/groups/${ancestor.id}`}
-        onClick={(e) => { e.preventDefault(); navigate(`/groups/${ancestor.id}`); }}
-        className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate"
-        title={ancestor.name}
-      >
-        {ancestor.name}
-      </a>
+      <ClippedName name={ancestor.name} interactive>
+        <a
+          href={`/groups/${ancestor.id}`}
+          onClick={(e) => { e.preventDefault(); navigate(`/groups/${ancestor.id}`); }}
+          className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate"
+        >
+          {ancestor.name}
+        </a>
+      </ClippedName>
     </span>
   ))}
   <span className="text-fg-faint mx-1.5 select-none" aria-hidden="true">/</span>
-  <span className="text-sm text-fg-secondary max-w-[12rem] truncate" title={current.name}>{current.name}</span>
+  <ClippedName name={current.name}>
+    <span className="text-sm text-fg-secondary max-w-[12rem] truncate">{current.name}</span>
+  </ClippedName>
 </nav>
 ```
 
 - Ancestor links: `text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition`
 - Separator `/`: `text-fg-faint mx-1.5 select-none` with `aria-hidden="true"`
 - Current item (non-linked): `text-sm text-fg-secondary`
-- Per-item max-width: `max-w-[12rem] truncate` with `title` attribute for full name
+- Per-item max-width: `max-w-[12rem] truncate`, wrapped in `ClippedName` (`interactive` on a link), which reveals the full name. No `title` attribute
 - Container: `flex flex-wrap items-center` — wraps on narrow viewports
 - Root-level items with no ancestors render nothing (omit the `<nav>` entirely)
 

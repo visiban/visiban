@@ -527,6 +527,28 @@ describe('clip classes held outside className (#2747)', () => {
 })
 
 /**
+ * The bare expressions a box's child puts in it as its own items: through `?:`, `&&`, `||`, fragments and `.map`
+ * callbacks. An element wraps its own text, so the walk stops there (the scan visits it in turn).
+ */
+function bareLeaves(node: ts.Node): ts.Expression[] {
+  if (ts.isJsxExpression(node)) return node.expression ? bareLeaves(node.expression) : []
+  if (ts.isJsxFragment(node)) return node.children.flatMap((c) => bareLeaves(c))
+  if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxText(node)) return []
+  const expr = node as ts.Expression
+  if (ts.isParenthesizedExpression(expr)) return bareLeaves(expr.expression)
+  if (!/<[A-Za-z>]/.test(expr.getText())) return [expr]
+  if (ts.isConditionalExpression(expr)) return [...bareLeaves(expr.whenTrue), ...bareLeaves(expr.whenFalse)]
+  if (ts.isBinaryExpression(expr)) {
+    const right = bareLeaves(expr.right)
+    return expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ? right : [...bareLeaves(expr.left), ...right]
+  }
+  if (ts.isCallExpression(expr)) {
+    return expr.arguments.flatMap((a) => (ts.isArrowFunction(a) && !ts.isBlock(a.body) ? bareLeaves(a.body) : []))
+  }
+  return []
+}
+
+/**
  * `break-words` does nothing for a bare string inside a flex or grid box: the string is an anonymous item as wide
  * as its longest word, and it runs off screen (#2883). The text needs its own `min-w-0 break-words` element.
  */
@@ -542,10 +564,8 @@ function bareTextInWrappingFlex(): string[] {
         )?.getText() ?? ''
         // `flex-col` items stretch to the box, so their text wraps.
         if (/break-words/.test(cls) && /(^|[\s"`:])(inline-)?(flex|grid)(?![-\w])/.test(cls) && !/flex-col/.test(cls)) {
-          for (const child of node.children) {
-            if (ts.isJsxExpression(child) && child.expression && !/<[A-Za-z]/.test(child.getText())) {
-              found.push(`${path.replace('../', '')} ${child.getText()}`)
-            }
+          for (const leaf of node.children.flatMap((c) => bareLeaves(c))) {
+            found.push(`${path.replace('../', '')} {${leaf.getText()}}`)
           }
         }
       }
@@ -556,14 +576,17 @@ function bareTextInWrappingFlex(): string[] {
   return found
 }
 
+// The card status line: words built from dates and day counts (`utils/cardAttention`), never a user's text.
+const BARE_STATUS_TEXT = ['components/Card/CardItem.tsx {status.shortText}', 'components/Card/CardItem.tsx {status.text}']
+
 describe('a wrapping flex box holds no bare text (#2883)', () => {
   it('gives each name in a flex box its own element', () => {
-    expect(bareTextInWrappingFlex()).toEqual([])
+    expect(bareTextInWrappingFlex()).toEqual(BARE_STATUS_TEXT)
   }, 120_000)
 })
 
 /** What a user-entered name looks like in an expression: `x.name`, `label`, `displayName(u)`, `columnName(c)`. */
-const NAME_LIKE = /\b(name|label|title|username|email)\b|[a-z](Name|Label|Title)\b/
+const NAME_LIKE = /\b(name|label|title|username|email)\b|[a-z](Name|Label|Title)\b|_name\b/
 
 /**
  * A name that is a bare string in a horizontal flex or grid box, whatever the box's classes (#2883): with no
@@ -578,11 +601,13 @@ function bareNamesInFlex(): Record<string, string[]> {
         const cls = node.openingElement.attributes.properties.find(
           (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'className',
         )?.getText() ?? ''
-        if (/(^|[\s"`:])(inline-)?(flex|grid)(?![-\w])/.test(cls) && !/(^|[\s"`])flex-col/.test(cls)) {
-          for (const child of node.children) {
-            if (!ts.isJsxExpression(child) || !child.expression || /<[A-Za-z]/.test(child.getText())) continue
+        // A column that turns into a row at some width is a row there.
+        const column = /(^|[\s"`])flex-col/.test(cls) && !/:flex-row/.test(cls)
+        if (/(^|[\s"`:])(inline-)?(flex|grid)(?![-\w])/.test(cls) && !column) {
+          for (const leaf of node.children.flatMap((c) => bareLeaves(c))) {
+            const text = `{${leaf.getText()}}`
             // Quoted app copy inside the expression is not a name.
-            if (NAME_LIKE.test(child.getText().replace(/"[^"]*"/g, ''))) (found[path.replace('../', '')] ??= []).push(child.getText().replace(/\s+/g, ' '))
+            if (NAME_LIKE.test(text.replace(/"[^"]*"/g, ''))) (found[path.replace('../', '')] ??= []).push(text.replace(/\s+/g, ' '))
           }
         }
       }
@@ -598,6 +623,7 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
   'components/Admin/UsersBulkBar.tsx': ['{a.label}'], // bulk action, app copy
   'components/Board/BoardActivityDrawer.tsx': ['{t.label}', '{w.label}'], // move type and period, app copy
   'components/Board/BoardSettingsFieldsTab.tsx': ['{opt.label}'], // field type, app copy
+  'components/Board/BoardSettingsModal.tsx': ['{sectionLabel(t)}'], // settings section names and counts, app copy
   'components/Board/BoardSettingsSwimlaneFieldsTab.tsx': ['{opt.label}'], // field type, app copy
   'components/Board/BoardView.tsx': ['{label}'], // Children view switches, app copy
   // View menu options and densities, app copy
@@ -605,6 +631,7 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
   'components/Board/CardSectionsSettings.tsx': ['{s.name}'], // card section names, app copy
   // `title` is the parent row's own button element, which wraps its text; the hidden count is app copy
   'components/Board/ChildrenModeView.tsx': ['{title}', '{title}', '{phoneHiddenLabel(lane.hidden)}'],
+  'components/Board/ColumnStaleCountButton.tsx': ['{label}'], // stale card count, app copy
   'components/Board/ComputedValueForm.tsx': ['{m.label}'], // calculation names, app copy
   // Each call returns a date input; the name is its accessible name
   'components/Board/CustomFieldOperatorEditor.tsx': [
@@ -622,13 +649,14 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
   'components/Card/CardChildrenTab.tsx': ['{c.name}'], // phone column buttons in a row that scrolls sideways
   // The label chip fits its face (measured in e2e/bare-names-2883.spec.ts); the due label is a date
   'components/Card/CardItem.tsx': ['{label.name}', '{dueInfo!.label}'],
-  'components/Card/CardSummary.tsx': ['{stage(strip.previous?.name, "previous")}', '{stage(strip.next?.name, "next")}'], // returns its own element
+  'components/Card/CardSummary.tsx': ['{stage(strip.previous?.name, "previous")}', '{stage(strip.current?.name, "current")}', '{stage(strip.next?.name, "next")}'], // returns its own element
   // Toast action buttons, app copy
   'components/Common/ToastRegion.tsx': ['{leadAction.label}', '{pending ? action.pendingLabel ?? `${action.label}…` : action.label}'],
+  // The branch without `wrap`: every such caller passes access words and counts; a group name always passes `wrap`
+  'components/Group/Browser/AccessBadge.tsx': ['{label}'],
   'components/Group/Browser/GroupTree.tsx': ['{rollup.label}'], // health rollup words, app copy
   'components/Group/GroupPageTabs.tsx': ['{t.label}'], // tab names, app copy
   'components/Group/MoveGroupDialog.tsx': ['{title}'], // the two assignment choices, app copy
-  'components/Layout/BoardSwitcher.tsx': ['{s.title}'], // section titles, app copy
   'components/Page/parts.tsx': ['{label ?? STATUS_TONE_LABEL[tone]}', '{label ?? STATUS_TONE_LABEL[tone]}'], // status words, app copy
 }
 

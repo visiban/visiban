@@ -127,10 +127,9 @@ function HistoryRow({ row, parentName, prefs }: {
         {computed
           ? "Automatic"
           : row.changed_by
-            ? healthSetterName(row.changed_by)
+            ? <span className="min-w-0 break-words">{healthSetterName(row.changed_by)}</span>
             : <span title="Removed account">System</span>}
-        {" · "}
-        <TimeAgo iso={row.changed_at} prefs={prefs} />
+        <span className="shrink-0">{" · "}<TimeAgo iso={row.changed_at} prefs={prefs} /></span>
       </p>
       {computed
         ? row.reason && <p className="text-xs text-fg-secondary break-words mt-0.5">{row.reason}</p>
@@ -473,7 +472,7 @@ export default function HealthStatusPopover({
           </p>
           {attributionLine && (
             <p
-              className="text-xs text-fg-tertiary mt-0.5"
+              className="text-xs text-fg-tertiary break-words mt-0.5"
               data-testid="health-set-line"
               title={attributionTime ? formatDateTimeUser(attributionTime, datePrefs) : undefined}
             >
