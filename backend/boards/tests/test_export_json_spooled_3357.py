@@ -9,6 +9,7 @@ Old and new files were byte-identical, plain and with files, for an admin and a
 viewer, on every gallery sample and on a board with every history type.
 """
 import asyncio
+import collections
 import gc
 import io
 import json
@@ -28,7 +29,9 @@ from django.test.utils import CaptureQueriesContext
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardExportLog, BoardMembership, Card, CardActivity, CardAttachment, CardComment, CardMovement, Swimlane,
+    Board, BoardExportLog, BoardMembership, Card, CardActivity, CardAttachment, CardBlock, CardComment, CardExternalRef,
+    CardMovement, Swimlane,
+    SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
 from boards.tests.test_export_relations_history_2413 import _at, _Fixture
 from boards.views import import_export as ie
@@ -128,15 +131,29 @@ class SpooledExportTests(_ResponseFixture):
     def test_a_viewer_gets_no_admin_only_lane_fields_either_way(self):
         viewer = User.objects.create_user(username="viewer-3357", password="pw-3357-x")
         BoardMembership.objects.create(board=self.board, user=viewer, role="viewer")
-        admin = self._get().content
+        field = SwimlaneCustomFieldDefinition.objects.create(
+            board=self.board, name="Hidden field 3357", field_type="text", is_admin_only=True,
+        )
+        SwimlaneCustomFieldValue.objects.create(swimlane=self.lane_a, field_definition=field, value="hidden-value-3357")
+        hidden = (CONTACT.encode(), b"Hidden field 3357", b"hidden-value-3357")
+
+        def documents():
+            whole = self._get().content
+            with _streamed():
+                streamed = self._get().getvalue()
+                archive = zipfile.ZipFile(io.BytesIO(self._get("zip").getvalue()))
+            return whole, streamed, archive.read("board.json")
+
+        for document in documents():
+            for text in hidden:
+                self.assertIn(text, document)
         self.client.force_authenticate(viewer)
-        whole = self._get().content
-        with _streamed():
-            streamed = self._get().getvalue()
-        self.assertIn(CONTACT.encode(), admin)
-        self.assertNotIn(CONTACT.encode(), whole)
+        whole, streamed, archived = documents()
+        for document in (whole, streamed, archived):
+            for text in hidden:
+                self.assertNotIn(text, document)
+            self.assertNotIn("notes", json.loads(document)["swimlanes"][0])
         self.assertEqual(streamed, whole)
-        self.assertNotIn("notes", json.loads(streamed)["swimlanes"][0])
 
     def test_an_error_part_way_is_a_500_and_closes_the_file(self):
         original, recorder = ie._iter_export_cards, _SpoolRecorder()
@@ -298,6 +315,35 @@ class PeakMemoryTests(_Fixture):
     def _whole(self):
         json.dumps(ie._json_export_document(self.board, "admin").payload, indent=2, ensure_ascii=False).encode()
 
+    def test_a_written_card_does_not_wait_for_the_cycle_collector(self):
+        self._fill(30)
+        lane_field = SwimlaneCustomFieldDefinition.objects.create(board=self.board, name="Owner", field_type="text")
+        SwimlaneCustomFieldValue.objects.create(swimlane=self.lane_a, field_definition=lane_field, value="v")
+        for i, card in enumerate(self.board.cards.all()[:5]):
+            self._block(card, 10)
+            CardExternalRef.objects.create(card=card, provider="gitlab", ref=f"!{i}", url="https://example.com/x")
+            CardAttachment.objects.create(
+                card=card, file=ContentFile(b"file %d" % i, name="a.txt"), filename="a.txt", size=6,
+                uploaded_by=self.owner,
+            )
+        del card
+        kinds = (Card, CardComment, CardMovement, CardBlock, CardAttachment, CardExternalRef, SwimlaneCustomFieldValue)
+
+        def alive():
+            return collections.Counter(type(obj).__name__ for obj in gc.get_objects() if isinstance(obj, kinds))
+
+        # Once first: what the export prefetches on the board itself stays on it.
+        ie._write_json_export(self.board, "admin", io.BytesIO())
+        gc.collect()
+        before = alive()
+        gc.disable()
+        self.addCleanup(gc.enable)
+        with tempfile.SpooledTemporaryFile() as out, mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", 7):
+            count, files = ie._write_json_export(self.board, "admin", out, with_files=True)
+        # ``files`` is still held here, as the archive response holds it.
+        self.assertEqual((count, len(files)), (30, 5))
+        self.assertEqual(alive(), before)
+
     def test_peak_is_bounded_by_the_chunk(self):
         with mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", 25):
             self._fill(120)
@@ -306,7 +352,7 @@ class PeakMemoryTests(_Fixture):
             self._fill(360)
             large, whole = self._peak(self._export), self._peak(self._whole)
         # Four times the board: far less than four times the peak.
-        self.assertLess(large, small * 2.5, (small, large, whole))
+        self.assertLess(large, small * 2, (small, large, whole))
         self.assertLess(large, whole / 4, (small, large, whole))
 
 
