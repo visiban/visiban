@@ -85,11 +85,11 @@ Pinned values render as `Field name: value` chips beside labels and checklist pr
 
 ### Quick edit from the card face
 
-Click a checkbox chip to toggle it, or a dropdown chip to pick a value; a dotted underline marks an editable one. Members can do this only on cards they created; admins, the board owner and moderators on any card. Edit other types in the card detail panel.
+Click a checkbox chip to toggle it, or a dropdown chip to pick a value; a dotted underline marks an editable one. Members can do this only on cards they created; admins, the board owner and moderators on any card. Edit other types in the card detail panel. If a save fails, the card keeps its old value and a message says so and offers **Retry** (unless you may not change that card).
 
 ## Custom fields in the card detail panel
 
-A collapsible **Custom fields** section (below Labels, above Weight) lists every field on the board, pinned or not, with an input matching its type. Each autosaves on change: URL and date fields on leaving the field or Enter (**Escape** in a text, number, URL or date field puts the saved value back), multi-selects on closing the list. A text, number, URL or date you typed is also saved if the card closes or you leave or hide the page first, unless it is not valid yet (a year still being typed, an incomplete address) or someone else changed the field meanwhile. If someone else changes a field while you are typing in it, your value is kept and a note says **Changed elsewhere to "…". Saving replaces it.**: leaving the field or pressing Enter saves yours, **Use theirs** takes theirs.
+A collapsible **Custom fields** section (below Labels, above Weight) lists every field on the board, pinned or not, with an input matching its type. Each autosaves on change: URL and date fields on leaving the field or Enter (**Escape** in a text, number, URL or date field puts the saved value back), multi-selects on closing the list. A text, number, URL or date you typed is also saved if the card closes or you leave or hide the page first, unless it is not valid yet (a year still being typed, an incomplete address) or someone else changed the field meanwhile. If someone else changes a field while you are typing in it, your value is kept and a note says **Changed elsewhere to "…". Saving replaces it.**: leaving the field or pressing Enter saves yours, **Use theirs** takes theirs. If a change can't be saved after its field has left the screen, a message still names the field: under the card's header when you switched tab or collapsed the section first (it stays until that field's next save), and in a notification that also names the card when you closed the card first.
 
 The section starts open if any field has a value. A board with no fields has no section; one with [field sets](swimlane-fields.md#field-sets) groups them into blocks.
 
@@ -166,7 +166,7 @@ A URL field holds one web address as a link. Unlike a card's single [pull / merg
 
 A multi-select holds several of a fixed list of choices, such as platforms or regions. Type to narrow the list and check choices.
 
-The whole selection saves once, when the list closes (**Done**, Escape, Tab, a click outside, or closing the card with the list open); a failed save restores the previous value. Unchecking everything unsets the field.
+The whole selection saves once, when the list closes (**Done**, Escape, Tab, a click outside, or closing the card with the list open), or when you leave or hide the page; a failed save restores the previous value. Where the field is edited behind a **Save** button (the [card summary](cards.md#card-summary), **Fill in**, a swimlane's settings), closing the list, or leaving or hiding the page, only keeps your picks in the form: nothing is saved until you press **Save**. If someone else changes the field while your list is open, both changes are kept. In the card detail panel, the open list shows their change right away, with your picks applied. Behind a **Save** button, the list keeps showing your picks, and their change is combined with yours when you press **Save**. Unchecking everything unsets the field.
 
 With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) toggles; the first Escape clears a search, the second closes. Picks are stored in the field's choice order, at most **500 characters** together; a longer selection is refused, not shortened.
 

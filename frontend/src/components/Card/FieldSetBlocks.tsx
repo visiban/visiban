@@ -44,6 +44,8 @@ interface Props {
   userDateFormat: string;
   userTimezone: string;
   onSave: (definitionId: number, value: string) => Promise<void>;
+  /** A save that failed after its row unmounted: the block was collapsed, or the tab switched (#3508). */
+  onLateFailure?: (definitionId: number, err: unknown) => void;
   onOpenBoardSettings?: () => void;
   /** A `field:` deep link: open the owning block (and close Maximize), then call `onRevealed`. */
   reveal?: number | null;
@@ -215,6 +217,7 @@ function FieldGrid({ block, values, props, gridClass, cellClass }: {
             userDateFormat={props.userDateFormat}
             userTimezone={props.userTimezone}
             onSave={(v) => props.onSave(definition.id, v)}
+            onLateFailure={props.onLateFailure && ((err) => props.onLateFailure?.(definition.id, err))}
             fieldSetCell
           />
           {props.requiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={props.requiredFor.label} />}

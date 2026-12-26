@@ -356,3 +356,111 @@ describe("a pick while an earlier one is still being saved (#3509)", () => {
     expect(shown()).not.toContain("beta");
   });
 });
+
+// #3508: one stored value holds every choice, so saving the viewer's copy of the list undid a teammate's change.
+describe("a change made elsewhere while the list is open (#3508)", () => {
+  const onCommit = vi.fn();
+  const field = (selected: string[], options = OPTIONS) => (
+    <MultiSelectDropdown label="Tags" options={options} selected={selected} onCommit={onCommit} escapePriority={39} />
+  );
+  const pick = (name: string) => fireEvent.mouseDown(screen.getByRole("option", { name }));
+  const checked = () => screen.getAllByRole("option", { selected: true }).map((o) => o.textContent);
+  const done = () => fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  beforeEach(() => { onCommit.mockReset(); });
+
+  it("saves the viewer's picks on top of it, and the open list shows both", async () => {
+    const { rerender } = render(field(["alpha", "beta"]));
+    await open();
+    pick("alpha");
+    pick("gamma");
+    rerender(field(["alpha", "beta", "delta"]));
+    expect(checked()).toEqual(["beta", "gamma", "delta"]);
+    done();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(["beta", "delta", "gamma"]);
+  });
+
+  it("does not put back a choice a teammate removed", async () => {
+    const { rerender } = render(field(["alpha", "beta"]));
+    await open();
+    pick("gamma");
+    rerender(field(["beta"]));
+    done();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(["beta", "gamma"]);
+  });
+
+  it("saves nothing when the teammate made the same change", async () => {
+    const { rerender } = render(field([]));
+    await open();
+    pick("gamma");
+    rerender(field(["gamma"]));
+    done();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("lists a value that is no longer a choice when it arrives", async () => {
+    const { rerender } = render(field([]));
+    await open();
+    pick("gamma");
+    rerender(field(["old"]));
+    expect(screen.getByRole("group", { name: "No longer a choice" })).toHaveTextContent("old");
+    done();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(["old", "gamma"]);
+  });
+});
+
+// #3508: no unmount effect runs when the page goes away.
+describe("the page is hidden or unloaded with the list open (#3508)", () => {
+  const hide = () => act(() => { window.dispatchEvent(new Event("pagehide")); });
+  const pick = (name: string) => fireEvent.mouseDown(screen.getByRole("option", { name }));
+  afterEach(() => { Reflect.deleteProperty(document, "visibilityState"); });
+
+  it("saves the picks once, keeps the list open, and later picks save on closing", async () => {
+    const { onCommit } = renderDropdown();
+    await open();
+    pick("beta");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    // Both events, before React can render in between.
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide")); });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(["beta"]);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    hide();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    pick("gamma");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onCommit).toHaveBeenCalledTimes(2);
+    expect(onCommit).toHaveBeenLastCalledWith(["beta", "gamma"]);
+  });
+
+  it("saves nothing with no picks, a closed list, or an add menu", async () => {
+    const first = renderDropdown();
+    hide();
+    await open();
+    hide();
+    expect(first.onCommit).not.toHaveBeenCalled();
+    cleanup();
+    const onCommit = vi.fn();
+    render(<MultiSelectDropdown addOnly placeholder="+ Add" label="Tags" options={OPTIONS} selected={[]} onCommit={onCommit} escapePriority={39} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Add" }));
+    pick("beta");
+    hide();
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(["beta"]);
+  });
+
+  it("keeps the picks of a save that failed in the open list, with a change made elsewhere, and saves them on closing", async () => {
+    const onCommit = vi.fn<(picked: string[]) => Promise<void>>().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+    const field = (selected: string[]) => <MultiSelectDropdown label="Tags" options={OPTIONS} selected={selected} onCommit={onCommit} escapePriority={39} />;
+    const { rerender } = render(field([]));
+    await open();
+    pick("beta");
+    hide();
+    rerender(field(["gamma"]));
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Try again.");
+    expect(screen.getAllByRole("option", { selected: true }).map((o) => o.textContent)).toEqual(["beta", "gamma"]);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); });
+    expect(onCommit).toHaveBeenLastCalledWith(["gamma", "beta"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

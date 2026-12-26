@@ -4,7 +4,7 @@ import { useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane } from '../types'
-import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
+import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, laneFrameSubject, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
 import LaneOrderControl, { LaneSortBandSlot } from '../components/Board/LaneOrderControl'
 import type { LiveLaneOrder } from '../hooks/useLiveLaneOrder'
 import { useLaneSort } from '../hooks/useLaneSort'
@@ -576,5 +576,165 @@ describe('useLiveLaneOrder: an order change from a server value re-read (#3486)'
     act(() => { h.next({ ordered: AFTER, valuesReadAt: at() }) })
     expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
     expect(h.result.current.notice?.actions.map((a) => a.label)).toEqual(['Sort again'])
+  })
+})
+
+describe('laneFrameSubject (#3508)', () => {
+  it.each([
+    [{ event: 'card.updated', data: { id: 12, version: 3 } }, 'card:12@3'],
+    [{ event: 'card.moved', data: { card: { id: 12, version: 4 }, movement: {} } }, 'card:12@4'],
+    [{ event: 'card.updated', data: { id: 12 } }, 'card:12'],
+    [{ event: 'swimlane.created', data: { id: 3 } }, 'swimlane:3'],
+    [{ event: 'column.updated', data: { id: 4 } }, 'column:4'],
+    [{ event: 'card.deleted', data: { card_uid: 'x' } }, 'card.deleted'],
+    [{ event: 'swimlane.deleted', data: { swimlane_uid: 'x' } }, 'swimlane.deleted'],
+    [{ event: 'card.unarchived', data: { id: 12, version: 3 } }, 'card.unarchived'],
+    [{ event: 'card.children_changed', data: { parent_id: 1 } }, undefined],
+    [{ event: 'card.updated', data: {} }, undefined],
+    [{ event: 'card.updated' }, undefined],
+    [{ event: 'label.updated', data: { id: 5 } }, undefined],
+  ])('%j is about %s', (event, subject) => { expect(laneFrameSubject(event)).toBe(subject) })
+})
+
+describe('useLiveLaneOrder: a re-sort that is already held (#3508)', () => {
+  const frame = (h: ReturnType<typeof setup>, ordered: Swimlane[], subject?: string) =>
+    act(() => { h.result.current.noteRemote(subject); h.rerender({ ordered, sortOn: true, busy: true }); h.result.current.noteFrameApplied() })
+
+  it('turning "Keep sorted" off drops the hold, so its timer never applies the order', () => {
+    const h = setup({ ordered: BEFORE, sortOn: true })
+    press()
+    act(() => { h.result.current.noteRemote(); h.rerender({ ordered: AFTER, sortOn: true }); h.result.current.noteFrameApplied() })
+    expect(h.result.current.notice?.text).toMatch(/Lanes will re-sort when you pause/)
+    act(() => { h.result.current.setKeepSorted(false) })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    expect(h.result.current.tags.get(3)).toBe('Would move up 2')
+    expect(h.result.current.notice?.actions.map((a) => a.label)).toEqual(['Sort again'])
+    act(() => { h.result.current.setKeepSorted(true) })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+  })
+
+  it("the viewer's own write releases the hold its echo caused, and only that one", () => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true })
+    frame(h, AFTER, 'card:1')
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { h.result.current.noteOwnChange('card:1'); h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+    expect(h.result.current.notice).toBeNull()
+  })
+
+  it('a frame that changed no order, or one from an earlier hold, does not count as the echo', () => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true })
+    frame(h, BEFORE, 'card:1')
+    frame(h, AFTER, 'card:2')
+    act(() => { h.result.current.noteOwnChange('card:1') })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+    frame(h, BEFORE, 'card:3')
+    act(() => { h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+  })
+})
+
+// Server values are read after the frame that changed them, and an own write asks for a read as well (#3508).
+describe('useLiveLaneOrder: whose hold an own values read releases (#3508)', () => {
+  const at = () => { vi.advanceTimersByTime(10); return Date.now() }
+  const start = () => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true, valuesReadAt: Date.now() })
+    let last: Partial<Props> = { ordered: BEFORE, valuesReadAt: Date.now() }
+    const show = (p: Partial<Props>) => act(() => { last = { ...last, ...p }; h.rerender({ sortOn: true, busy: true, ...last } as Props) })
+    const frame = (subject: string, p: Partial<Props> = {}) => act(() => { h.result.current.noteRemote(subject); show(p); h.result.current.noteFrameApplied() })
+    const own = (subject: string) => act(() => { h.result.current.noteOwnChange(subject) })
+    return { show, frame, own, order: () => names(h.result.current.displayed) }
+  }
+
+  it.each([
+    ['a frame', (h: ReturnType<typeof start>) => h.frame('card:99', { ordered: AFTER })],
+    ["a frame's values read", (h: ReturnType<typeof start>) => { h.frame('card:99'); h.show({ ordered: AFTER, valuesReadAt: at() }) }],
+  ])("%s holds a teammate's re-sort through the read an autosave asks for", (_n, teammate) => {
+    const h = start()
+    teammate(h)
+    at()
+    h.own('card:12')
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+  })
+
+  it('keeps it through the read of an autosave that changed the data itself', () => {
+    const h = start()
+    h.frame('card:99', { ordered: AFTER })
+    at()
+    act(() => { h.own('card:12'); h.show({ dataKey: 1 }) })
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+  })
+
+  it("the viewer's own write releases the read its echo asked for, at once", () => {
+    const h = start()
+    h.frame('card:12')
+    h.show({ ordered: AFTER, valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+    at()
+    h.own('card:12')
+    expect(h.order()).toEqual(names(AFTER))
+  })
+
+  it('and when that read lands after the write, the next read releases it', () => {
+    const h = start()
+    const asked = at()
+    at()
+    h.frame('card:12')
+    at()
+    h.own('card:12')
+    h.show({ ordered: AFTER, valuesReadAt: asked })
+    expect(h.order()).toEqual(names(BEFORE))
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(AFTER))
+  })
+
+  // One read answers several frames, so it is the viewer's only when all of them were.
+  it.each([
+    ["a teammate's frame", 'card:99@1'],
+    ["a teammate's delete", 'card.deleted'],
+    ["a teammate's earlier change to the same card", 'card:12@2'],
+  ])("keeps the hold of a read that %s shares with the viewer's own echo", (_n, theirs) => {
+    const h = start()
+    h.frame(theirs)
+    h.frame('card:12@3')
+    h.show({ ordered: AFTER, valuesReadAt: at() })
+    at()
+    h.own('card:12@3')
+    expect(h.order()).toEqual(names(BEFORE))
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+  })
+
+  it("releases a read of several echoes once each of the viewer's writes has answered", () => {
+    const h = start()
+    h.frame('swimlane:1')
+    h.frame('swimlane:2')
+    h.show({ ordered: AFTER, valuesReadAt: at() })
+    at()
+    h.own('swimlane:1')
+    expect(h.order()).toEqual(names(BEFORE))
+    h.own('swimlane:2')
+    expect(h.order()).toEqual(names(AFTER))
+  })
+
+  it("releases it when one write answered before the read landed", () => {
+    const h = start()
+    const asked = at()
+    h.frame('swimlane:1')
+    h.frame('swimlane:2')
+    at()
+    h.own('swimlane:1')
+    h.show({ ordered: AFTER, valuesReadAt: asked })
+    h.own('swimlane:2')
+    expect(h.order()).toEqual(names(BEFORE))
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(AFTER))
   })
 })

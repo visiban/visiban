@@ -4,6 +4,7 @@ import CustomFieldValueInput from "./CustomFieldValueInput";
 import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
+import { useLateFailure } from "../../hooks/useLateFailure";
 import { urlErrorFromServer } from "../../utils/customFieldValue";
 import { isValueFilled } from "../../utils/fieldSets";
 import ThresholdNote from "./ThresholdNote";
@@ -16,6 +17,8 @@ interface Props {
   /** `!canEdit` — read-only rows render via `CustomFieldValueDisplay`, no save affordance. */
   disabled: boolean;
   onSave: (value: string) => Promise<void>;
+  /** A save that failed after this row unmounted, so neither its indicator nor its editor can say so (#3508). */
+  onLateFailure?: (err: unknown) => void;
   userDateFormat?: string;
   /** The viewer's timezone, for "today" in date thresholds (#1122); blank = UTC. */
   userTimezone?: string;
@@ -32,8 +35,9 @@ interface Props {
  * "extract a component so the hook isn't called in a loop" shape as
  * `CardDetail`'s single Weight field, just repeated per row here.
  */
-export default function CustomFieldEditRow({ definition, value, disabled, onSave, userDateFormat, userTimezone = "", fieldSetCell = false }: Props) {
+export default function CustomFieldEditRow({ definition, value, disabled, onSave: saveValue, onLateFailure, userDateFormat, userTimezone = "", fieldSetCell = false }: Props) {
   const { status, fadingOut, runSave } = useAutosaveStatus();
+  const onSave = useLateFailure(saveValue, onLateFailure);
   // #1390: a URL the server refused (400) gets the editor's inline copy next
   // to the input, not just the row's generic "Failed to save".
   const [urlServerError, setUrlServerError] = useState<string | null>(null);

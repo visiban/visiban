@@ -390,6 +390,22 @@ export function serializeMultiSelect(entries: string[], choices: string[]): stri
   return JSON.stringify(ordered);
 }
 
+/**
+ * `theirs` with the viewer's own picks applied (#3508): what they checked since `base` is added and what they
+ * unchecked is removed, so a choice a teammate changed meanwhile stands. The server stores a multi-select as one
+ * value, so sending the viewer's copy of the whole list would undo the teammate's change.
+ */
+export function mergePicks(base: readonly string[], mine: readonly string[], theirs: readonly string[]): string[] {
+  const dropped = new Set(base.filter((entry) => !mine.includes(entry)));
+  const kept = theirs.filter((entry) => !dropped.has(entry));
+  return [...kept, ...mine.filter((entry) => !base.includes(entry) && !kept.includes(entry))];
+}
+
+/** `mergePicks` for stored values: what a form that held a multi-select draft should send. */
+export function mergeMultiSelect(base: string | undefined, mine: string, theirs: string | undefined, choices: string[]): string {
+  return serializeMultiSelect(mergePicks(parseMultiSelect(base), parseMultiSelect(mine), parseMultiSelect(theirs)), choices);
+}
+
 /** The display-only number-format options of a definition (#1391). */
 export interface NumberFormatOptions {
   prefix?: string;

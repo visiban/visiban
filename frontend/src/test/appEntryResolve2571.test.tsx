@@ -46,7 +46,7 @@ describe('App "Fill in" wiring (#2571)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     retryMoveCard.mockResolvedValue({ ok: true })
-    vi.mocked(updateCard).mockResolvedValue(board.cards[0] as never)
+    vi.mocked(updateCard).mockResolvedValue({ ...board.cards[0], version: 3 } as never)
     vi.mocked(useAuth).mockReturnValue({
       user: { id: 1, username: 'u', email: 'u@example.test', must_change_password: false, must_change_username: false },
       loading: false, sessionUnavailable: false, logout: vi.fn(), updateUser: vi.fn(),
@@ -71,6 +71,8 @@ describe('App "Fill in" wiring (#2571)', () => {
 
   it("inline Fill in takes the toast down, portals the dialog and retries the surface's own target", async () => {
     const user = userEvent.setup()
+    const saved = vi.fn()
+    window.addEventListener('visiban:own-card-saved', saved, { once: true })
     const toast = await open()
     await user.click(screen.getByRole('button', { name: 'inline fill in' }))
 
@@ -83,6 +85,8 @@ describe('App "Fill in" wiring (#2571)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith(TARGET))
     expect(updateCard).toHaveBeenCalledWith(1, 7, { custom_field_values: [] })
+    // The board's lane order has to know the save is the viewer's own (#3508).
+    expect((saved.mock.calls[0][0] as CustomEvent).detail).toEqual({ cardId: 7, version: 3 })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 

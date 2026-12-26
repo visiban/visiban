@@ -831,3 +831,72 @@ describe('BoardView — a re-read that re-sorts lanes waits while the viewer is 
     expect(order()).toEqual(before)
   })
 })
+
+// #3508: the order must not change under the viewer because a read failed, or because the socket came back.
+describe('BoardView — lanes sorted by a server value keep their order (#3508)', () => {
+  afterEach(() => { vi.useRealTimers(); mockSearchParams = new URLSearchParams(); document.body.querySelectorAll('input[data-busy]').forEach((n) => n.remove()) })
+  const counts = (a: number, b: number): ComputedValueResult[] => [{ ...lanes(0)[0], lanes: [a, b].map((value, i) => ({ swimlane_id: 20 + i, value, cards: value, without_number: 0 })) }]
+  const countDef = () => def(1, { aggregate: 'count', field: null, label: 'Cards' })
+  const order = () => screen.getAllByTestId(/^lane-\d+$/).map((el) => el.getAttribute('data-testid'))
+  const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  // The loaded cards alone would put lane 20 first; the server's counts put lane 21 first.
+  const open = async (context: Partial<BoardContextType> = {}) => {
+    vi.clearAllMocks()
+    cv.list.mockResolvedValue([countDef()])
+    cv.results.mockResolvedValue(counts(1, 5))
+    mockSearchParams = new URLSearchParams('lsort=card_count')
+    const lane = makeBoard().swimlanes[0]
+    mockBoardContextValue = makeContext({ ...context, board: makeBoard({ swimlanes: [{ ...lane, id: 20, name: 'A', position: 0 }, { ...lane, id: 21, name: 'B', position: 1 }], cards: [makeCard({ id: 1 })] }) })
+    vi.useFakeTimers()
+    render(<BoardView />)
+    await settle(); await settle()
+    expect(order()).toEqual(['lane-21', 'lane-20'])
+    const input = document.body.appendChild(document.createElement('input'))
+    input.dataset.busy = ''
+    input.focus()
+  }
+
+  it('a failed values re-read keeps sorting by the last good numbers', async () => {
+    await open()
+    cv.results.mockRejectedValue(new Error('500'))
+    act(() => { getOnEvent.dispatch({ event: 'card.parent_changed', data: { card_ids: [] } }) })
+    await settle(); await settle()
+    expect(screen.getByTestId('swimlane-values-failed')).toBeInTheDocument()
+    expect(order()).toEqual(['lane-21', 'lane-20'])
+  })
+
+  it('a failed definitions re-read after a reconnect keeps the order too', async () => {
+    await open()
+    cv.list.mockRejectedValue(new Error('500'))
+    act(() => { getOnEvent.reconnect() })
+    await settle(); await settle()
+    expect(screen.getByTestId('swimlane-values-failed')).toBeInTheDocument()
+    expect(order()).toEqual(['lane-21', 'lane-20'])
+  })
+
+  it('holds the new order when the definitions re-read lands between the board reload and the values read', async () => {
+    let boardLands = () => {}
+    await open({ silentReload: vi.fn(() => new Promise<void>((r) => { boardLands = r })) })
+    let definitionsLand = () => {}
+    cv.list.mockImplementation(() => new Promise((r) => { definitionsLand = () => r([countDef()]) }))
+    cv.results.mockResolvedValue(counts(9, 5))
+    act(() => { getOnEvent.reconnect() })
+    await act(async () => { boardLands() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    const reads = cv.results.mock.calls.length
+    await act(async () => { definitionsLand() })
+    await settle(); await settle()
+    expect(cv.results.mock.calls.length).toBeGreaterThan(reads)
+    expect(order()).toEqual(['lane-21', 'lane-20'])
+  })
+
+  // During a drag the board reload waits (`useDeferredResync`), so nothing else marks the reconnect as someone else's.
+  it('holds the new order when the reconnect starts no board reload yet', async () => {
+    await open()
+    cv.list.mockImplementation(() => new Promise(() => {}))
+    cv.results.mockResolvedValue(counts(9, 5))
+    act(() => { getOnEvent.reconnect() })
+    await settle(); await settle()
+    expect(order()).toEqual(['lane-21', 'lane-20'])
+  })
+})

@@ -44,11 +44,16 @@ export function useComputedValueDefinitions(
   boardId: number,
   enabled: boolean,
   reloadSignal = 0,
+  /** Runs the state update of a re-read (never the first read), so the caller can say whose change it is (#3508). */
+  applyReread: (update: () => void) => void = (update) => update(),
 ): ComputedValueDefinitionsState {
   const [state, setState] = useState<{ boardId: number; definitions: ComputedValueDefinition[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const pending = useRef<Updater[] | null>(null);
+  const applyRereadRef = useRef(applyReread);
+  applyRereadRef.current = applyReread;
+  const readBoardId = useRef<number | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -60,7 +65,10 @@ export function useComputedValueDefinitions(
       .then((list) => {
         if (stale) return;
         pending.current = null;
-        setState({ boardId, definitions: byBandOrder(queue.reduce((acc, u) => u(acc), list)) });
+        const update = () => setState({ boardId, definitions: byBandOrder(queue.reduce((acc, u) => u(acc), list)) });
+        const reread = readBoardId.current === boardId;
+        readBoardId.current = boardId;
+        if (reread) applyRereadRef.current(update); else update();
       })
       .catch(() => {
         if (stale) return;

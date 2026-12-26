@@ -43,6 +43,7 @@ import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
 const INLINE_PASTE_TARGETS: ReadonlySet<PasteTarget> = new Set<PasteTarget>(["description", "comment"]);
 import type { PasteAction } from "./cardPaste";
 import { useToast } from "../../contexts/useToast";
+import { useMountedRef } from "../../hooks/useMountedRef";
 import { hiddenAttachmentIds, useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadOptions } from "../../api/cards";
@@ -70,7 +71,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
-import { ChangedElsewhereError, fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
+import { ChangedElsewhereError, fieldSaveFailureReason, lateSaveFailureToast } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -131,6 +132,12 @@ import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastFullLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { ChevronDownIcon } from "../Layout/shellIcons";
 
+/** How a save that fails after the sheet closed names its field (#3508). A custom field uses its own name. */
+const PATCH_FIELD_LABELS: Readonly<Record<string, string | undefined>> = {
+  title: "Title", description: "Description", next_action: "Next action", assignee_id: "Assignee", priority: "Priority",
+  due_date: "Due date", weight: "Weight", label_ids: "Labels", external_ref: "Pull request link",
+};
+
 /** The #445 card-face fields, recomputed from the detail sheet's checklist so
  *  the face suffix updates at once after a local edit. Mirrors the server's
  *  _checklist_open_due_dates / _checklist_open_assignee_ids. */
@@ -172,7 +179,8 @@ interface Props {
   board: BoardFull;
   onClose: () => void;
   onDeleted: (id: number) => void;
-  onUpdated: (card: Card) => void;
+  /** `patched`: not a saved card from the server but the live one with a new count, so its version is not this write's (#3508). */
+  onUpdated: (card: Card, opts?: { patched?: boolean }) => void;
   onArchived: (cardId: number) => void;
   /** `gatesPassed` only for a chosen sub-column stop of a split stage (#1102); omitted is the server default. */
   onMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<MoveOutcome | void>;
@@ -1234,6 +1242,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // Custom field saves send only the field that changed: the whole list would put back the old value of another
   // field whose save is still in flight (#3491).
+  const toast = useToast();
+  const mountedRef = useMountedRef();
   const save = async (patch: CardPatch) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
@@ -1246,16 +1256,50 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     } catch (err) {
       forgetSent();
       rollback(prev, patch);
+      // The sheet closed before the answer, so its own alert is gone (#3508).
+      if (!mountedRef.current) {
+        const fieldId = patch.custom_field_values?.[0]?.field_definition;
+        const name = board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? PATCH_FIELD_LABELS[Object.keys(patch)[0]];
+        toast.notify(lateSaveFailureToast(card, name ?? "Change", err)); // `card`: the saved title, not one typed here.
+      }
       throw err;
     } finally {
       ownSavesRef.current = ownSavesRef.current.filter((sent) => sent !== patch);
     }
   };
 
-  const reportFieldSaveFailure = (what: string, err: unknown) => {
-    setFieldSaveError(`Couldn't save the ${what}. ${fieldSaveFailureReason(err)}`);
+  // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
+  const lateFailureOf = useRef<string | null>(null);
+  const showFieldSaveError = (subject: string, err: unknown) => {
+    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err)}`);
     setFieldSaveFailures((n) => n + 1);
   };
+  const reportFieldSaveFailure = (what: string, err: unknown) => {
+    lateFailureOf.current = null;
+    showFieldSaveError(`the ${what}`, err);
+  };
+  /**
+   * For an editor that shows its own error: a custom field row, Next action, the pull request link. A tab switch or
+   * a collapsed section unmounts it while the sheet stays open, and a save that fails after that has only the header
+   * alert left to say so (#3508). With the sheet closed too, `save` has already raised a toast. `key` names the
+   * field, so that only this field's next save clears the alert.
+   */
+  const reportLateFailure = (key: string, subject: string, err: unknown) => {
+    if (!mountedRef.current) return;
+    showFieldSaveError(subject, err);
+    lateFailureOf.current = key;
+  };
+  const reportLateCustomField = (definitionId: number, err: unknown) =>
+    reportLateFailure(`field:${definitionId}`, board.custom_field_definitions?.find((d) => d.id === definitionId)?.name ?? "the field", err);
+  /**
+   * The save for such an editor. Once it settles, an older header alert about the same field goes: the save landed,
+   * or it failed and the open editor (or a new alert, raised after this) says so.
+   */
+  const saveWithOwnError = (key: string, patch: CardPatch) => save(patch).finally(() => {
+    if (lateFailureOf.current !== key) return;
+    lateFailureOf.current = null;
+    setFieldSaveError(null);
+  });
   /**
    * A field save that says why it failed (#3364). `save` has already rolled the value back; without
    * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
@@ -1266,7 +1310,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Only the edited field: the server leaves fields a PATCH does not name alone. Sending the whole list let two
   // fields flushed together as the sheet closes undo each other, or one refused value take the other with it (#3478).
   const saveCustomField = (definitionId: number, value: string) =>
-    save({ custom_field_values: [{ field_definition: definitionId, value }] });
+    saveWithOwnError(`field:${definitionId}`, { custom_field_values: [{ field_definition: definitionId, value }] });
 
   /**
    * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button
@@ -1671,7 +1715,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     // Replace file deletes right after this; it must count from the card just
     // handed to the board, not the prop that has not re-rendered yet.
     liveCardRef.current = next;
-    onUpdated(next);
+    onUpdated(next, { patched: true });
     return attachment;
   };
 
@@ -1735,7 +1779,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setLocalCard((c) => ({ ...c, attachment_count: Math.max(0, c.attachment_count - 1) }));
       {
         const base = liveCardBase();
-        onUpdated({ ...base, attachment_count: Math.max(0, base.attachment_count - 1) });
+        onUpdated({ ...base, attachment_count: Math.max(0, base.attachment_count - 1) }, { patched: true });
       }
     } finally {
       // No catch (#2890): a rejection reaches LinksAndFiles, which reports it
@@ -1755,11 +1799,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     remove: handleDeleteAttachment,
     defaultName: () => screenshotName(formatDateTimeUser(new Date(), currentUser)),
   });
-  const toast = useToast();
   const [linksCommand, setLinksCommand] = useState<LinksCommand | null>(null);
   const linksSeq = useRef(0);
   const dragDepth = useRef(0);
   const [dropCount, setDropCount] = useState<number | null>(null);
+
+  // Checklist changes save on their own, so closing the card can hide the line that would say one failed (#3508).
+  const reportChecklistFailure = (message: string, err: unknown) => {
+    if (mountedRef.current) setChecklistError(message);
+    else toast.notify(lateSaveFailureToast(card, "Checklist", err));
+  };
 
   const handleAddChecklistItem = async () => {
     if (!newItemText.trim()) return;
@@ -1776,11 +1825,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setNewItemText("");
       {
         const base = liveCardBase();
-        onUpdated({ ...base, checklist_total: base.checklist_total + 1 });
+        onUpdated({ ...base, checklist_total: base.checklist_total + 1 }, { patched: true });
       }
     } catch (err) {
       // The card's checklist cap (#2376) says why; show it as sent.
-      setChecklistError(refusalDetail(err) ?? "Could not add item.");
+      reportChecklistFailure(refusalDetail(err) ?? "Could not add item.", err);
     } finally {
       checklistAddInFlight.current = false;
     }
@@ -1813,10 +1862,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setBulkText(remaining.join("\n"));
       // A cap refusal (#2376) is the usual mid-loop stop: say why.
       const reason = refusalDetail(err);
-      setChecklistError(
+      reportChecklistFailure(
         added.length > 0
           ? `Added ${added.length} of ${items.length} items — ${reason ?? "the rest failed."}`
-          : reason ?? "Could not add items."
+          : reason ?? "Could not add items.",
+        err,
       );
     } finally {
       checklistAddInFlight.current = false;
@@ -1824,7 +1874,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         setChecklist((prev) => [...prev, ...added]);
         {
           const base = liveCardBase();
-          onUpdated({ ...base, checklist_total: base.checklist_total + added.length });
+          onUpdated({ ...base, checklist_total: base.checklist_total + added.length }, { patched: true });
         }
       }
     }
@@ -1836,7 +1886,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     checklistRef.current = newChecklist;
     setChecklist((prev) => change(prev));
     const done = newChecklist.filter((i) => i.is_checked).length;
-    onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) });
+    onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) }, { patched: true });
   };
 
   const handleToggleChecklistItem = async (item: CardChecklistItem) => {
@@ -1849,8 +1899,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // meanwhile must survive, and delta math against localCard.checklist_done would drift. Only the
       // tick is taken from the reply: an assignment of this same item that landed meanwhile stays.
       applyChecklistChange((items) => items.map((i) => (i.id === item.id ? { ...i, is_checked: updated.is_checked } : i)));
-    } catch {
-      setChecklistError("Could not update item.");
+    } catch (err) {
+      reportChecklistFailure("Could not update item.", err);
     } finally {
       checklistToggleInFlight.current.delete(item.id);
     }
@@ -1866,8 +1916,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     try {
       await deleteChecklistItem(board.id, card.id, itemId);
       applyChecklistChange((items) => items.filter((i) => i.id !== itemId));
-    } catch {
-      setChecklistError("Could not delete item.");
+    } catch (err) {
+      reportChecklistFailure("Could not delete item.", err);
     } finally {
       checklistDeleteInFlight.current.delete(itemId);
     }
@@ -1902,7 +1952,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // A newer pick of this field replaced the refused one: its own result is the one to report.
       if (checklistSaveCounts.current.get(field) !== mine) return false;
       const what = "assignee_id" in patch ? "Failed to assign checklist item." : "Failed to set checklist item due date.";
-      setChecklistError(`${what} ${err instanceof ChangedElsewhereError ? fieldSaveFailureReason(err) : "Please try again."}`);
+      reportChecklistFailure(`${what} ${err instanceof ChangedElsewhereError ? fieldSaveFailureReason(err) : "Please try again."}`, err);
       return false;
     }
   };
@@ -3228,7 +3278,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 failed={childrenState.error}
                 withChildren={canHaveChildren}
                 onRetry={childrenState.reload}
-                onSave={(value) => save({ next_action: value })}
+                onSave={(value) => saveWithOwnError("next_action", { next_action: value })}
+                onLateFailure={(err) => reportLateFailure("next_action", "the next action", err)}
                 onCheckItem={canEdit ? (id) => {
                   const item = checklist.find((i) => i.id === id);
                   if (item) void handleToggleChecklistItem(item);
@@ -3582,6 +3633,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     onSave={saveCustomField}
+                    onLateFailure={reportLateCustomField}
                   />
                 </>
               )}
@@ -3621,6 +3673,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
                                   onSave={(v) => saveCustomField(definition.id, v)}
+                                  onLateFailure={(err) => reportLateCustomField(definition.id, err)}
                                 />
                                 {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={entryRequiredFor.label} />}
                               </div>
@@ -3969,7 +4022,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 externalRef={localCard.external_ref}
                 canEdit={canEditContent}
                 demoReason={demoMode ? DEMO_EXTERNAL_REF_REASON : undefined}
-                onSave={(next) => save({ external_ref: next })}
+                onSave={(next) => saveWithOwnError("external_ref", { external_ref: next })}
+                onLateFailure={(err) => reportLateFailure("external_ref", "the pull request link", err)}
               />}
 
               {/* Links and files (#2890): links, files and the PR/MR reference in one list. */}

@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { ToastInput } from "./toastQueue";
 
 /** The first readable reason in a refused write's body: DRF's `detail`, or a field's first error. */
 function serverReason(data: unknown): string | null {
@@ -19,15 +20,30 @@ export class ChangedElsewhereError extends Error {}
  * Why a card field save failed, as a sentence for the card sheet's alert (#3364). Offline, a 403 or a
  * 429 used to flip the value back with no word; the server's own reason is shown when it gave one.
  */
-export function fieldSaveFailureReason(err: unknown): string {
+export function fieldSaveFailureReason(err: unknown, thing: "card" | "swimlane" = "card"): string {
   if (err instanceof ChangedElsewhereError) return "Someone else changed it at the same time.";
   if (!axios.isAxiosError(err) || !err.response) return "Check your connection and try again.";
   // A 404's "Not found." and a server error's body say nothing a person can act on.
-  if (err.response.status === 404) return "This card may have been deleted or moved to a board you can't see.";
+  if (err.response.status === 404) {
+    return thing === "card" ? "This card may have been deleted or moved to a board you can't see." : "This swimlane may have been deleted.";
+  }
   if (err.response.status >= 500) return "Something went wrong on the server. Please try again.";
   const reason = serverReason(err.response.data);
   if (reason) return /[.!?]$/.test(reason) ? reason : `${reason}.`;
-  if (err.response.status === 403) return "You don't have permission to change this card.";
+  if (err.response.status === 403) return `You don't have permission to change this ${thing}.`;
   if (err.response.status === 429) return "Too many changes at once. Wait a moment and try again.";
   return "Please try again.";
 }
+
+/**
+ * The toast for a card save that fails once the surface that would have shown it is gone (#3508): a list or field
+ * saved by closing the card, then refused. It names the card, since the viewer has moved on. `what`: the field.
+ */
+export const lateSaveFailureToast = (card: { id: number; title: string }, what: string, err: unknown): ToastInput => ({
+  key: `late-save:${card.id}:${what}`, variant: "danger", title: `${what} not saved on “${card.title}”`, message: fieldSaveFailureReason(err),
+});
+
+/** The same for a swimlane's settings, which are saved all at once (#3508). */
+export const lateLaneSaveFailureToast = (lane: { id: number; name: string }, err: unknown): ToastInput => ({
+  key: `late-lane-save:${lane.id}`, variant: "danger", title: `Changes not saved on “${lane.name}”`, message: fieldSaveFailureReason(err, "swimlane"),
+});

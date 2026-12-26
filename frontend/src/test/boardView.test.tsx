@@ -15,6 +15,7 @@ import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import * as dndCore from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import { applyHealthRecompute } from '../utils/healthStatus'
 
 // Controllable search params — initial params can be set before render; the stateful mock
 // updates them on setSearchParams calls so the component re-renders with the new params.
@@ -179,8 +180,11 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // data-can-edit surfaces the canEdit prop (#783 — maintenance mode folds into the
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
+// The card callbacks BoardView hands its rows, for the viewer's own create or quick edit (#3508).
+const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined }))
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onInsertColumn?: (colId: number) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ onCardAdded, onCardUpdated, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; onInsertColumn?: (colId: number) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+    Object.assign(rowCardProps, { onCardAdded, onCardUpdated })
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
@@ -210,10 +214,12 @@ vi.mock('../components/Card/CardItem', () => ({
 // #2278: the sub-column Move tests hand BoardView's props to the REAL CardDetail.
 const crash = vi.hoisted(() => ({ card: false, settings: false })) // #3370: make a lazy dialog throw on render
 const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/cards's factory reads it during import
+const cardDetailUpdated = vi.hoisted(() => ({ current: undefined as undefined | ((card: unknown, opts?: { patched?: boolean }) => void) }))
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number; onUpdated?: (card: unknown, opts?: { patched?: boolean }) => void }) => {
+      cardDetailUpdated.current = props.onUpdated
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (crash.card) throw new Error('card sheet blew up')
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
@@ -7061,6 +7067,118 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
           expect(lanesNow()).toEqual(['20', '22', '21'])
           await act(async () => { respond(); await vi.advanceTimersByTimeAsync(80) })
           expect(lanesNow()).toEqual(['22', '20', '21'])
+        })
+
+        // #3508 — a create or an edit answered after its echo changes nothing itself, so it has to release the hold.
+        describe("the viewer's own create or edit whose echo came first (#3508)", () => {
+          const before = [laneCard(1, 20), laneCard(4, 20), laneCard(2, 22), laneCard(3, 22)]
+          const created = laneCard(5, 22)
+          const edited = { ...laneCard(1, 22), version: 2 }
+          const start = () => {
+            let show: (next: typeof before) => void = () => {}
+            show = sortedByCount({
+              addCard: vi.fn(() => show([...before, created])),
+              updateCard: vi.fn((c: { id: number }) => { if (c.id === 1) show([edited, ...before.slice(1)]) }),
+            } as never, before)
+            vi.useFakeTimers()
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+            fireEvent.keyDown(window, { key: 'a' })
+          }
+
+          it.each([
+            ['create', 'card.created', created, () => rowCardProps.onCardAdded!(created)],
+            ['quick edit', 'card.updated', edited, () => rowCardProps.onCardUpdated!(edited)],
+            ['"Fill in" save, which App hosts,', 'card.updated', edited, () => window.dispatchEvent(new CustomEvent('visiban:own-card-saved', { detail: { cardId: 1, version: 2 } }))],
+          ])('%s re-sorts at once', (_n, event, data, respond) => {
+            start()
+            act(() => { capturedSocketEvent!({ event, data }) })
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+            act(() => { respond() })
+            expect(lanesNow()).toEqual(['22', '20', '21'])
+          })
+
+          it("an edit of another card leaves a teammate's re-sort held", () => {
+            start()
+            act(() => { capturedSocketEvent!({ event: 'card.created', data: created }) })
+            act(() => { capturedSocketEvent!({ event: 'card.updated', data: { ...laneCard(2, 22), version: 2 } }) })
+            act(() => { rowCardProps.onCardUpdated!({ ...laneCard(2, 22), version: 2 }) })
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+          })
+
+          // The frame and the response are about the same card, so only the version says whose write the frame carried.
+          it.each([
+            ['an autosave of the same card', () => rowCardProps.onCardUpdated!({ ...edited, version: 3 })],
+            ['a "Fill in" save of the same card', () => window.dispatchEvent(new CustomEvent('visiban:own-card-saved', { detail: { cardId: 1, version: 3 } }))],
+          ])("%s leaves a teammate's re-sort held", (_n, respond) => {
+            start()
+            act(() => { capturedSocketEvent!({ event: 'card.updated', data: edited }) })
+            act(() => { respond() })
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+          })
+
+          // A checklist or attachment change is patched onto the live card, which carries the teammate's version.
+          it("a count the open card patched in leaves a teammate's re-sort held", () => {
+            start()
+            fireEvent.click(screen.getByTestId('card-click-1'))
+            act(() => { capturedSocketEvent!({ event: 'card.updated', data: edited }) })
+            act(() => { cardDetailUpdated.current!({ ...edited, checklist_total: 1 }, { patched: true }) })
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+          })
+
+          it('"Recompute now" re-sorts at once when the lane frames came first', () => {
+            mockSearchParams = new URLSearchParams('lsort=name')
+            let rerenderBoard = () => {}
+            const updateSwimlane = vi.fn(() => {
+              mockBoardContextValue = defaultContext({ board: renamed('Aaa'), updateSwimlane })
+              rerenderBoard()
+            })
+            mockBoardContextValue = defaultContext({ board: renamed('Zed'), updateSwimlane })
+            const { rerender } = render(<BoardView {...defaultProps()} />)
+            rerenderBoard = () => rerender(<BoardView {...defaultProps()} />)
+            vi.useFakeTimers()
+            fireEvent.keyDown(window, { key: 'a' })
+            act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }) })
+            expect(lanesNow()).toEqual(['21', '22', '20'])
+            act(() => { applyHealthRecompute({ board: makeBoard() as never, swimlanes: [{ id: 21 }, { id: 20 }] as never }, vi.fn(), vi.fn()) })
+            expect(lanesNow()).toEqual(['20', '21', '22'])
+          })
+
+          it('a lane edit re-sorts at once', () => {
+            mockSearchParams = new URLSearchParams('lsort=name')
+            let rerenderBoard = () => {}
+            const updateSwimlane = vi.fn(() => {
+              mockBoardContextValue = defaultContext({ board: renamed('Aaa'), updateSwimlane })
+              rerenderBoard()
+            })
+            mockBoardContextValue = defaultContext({ board: renamed('Zed'), updateSwimlane })
+            const { rerender } = render(<BoardView {...defaultProps()} />)
+            rerenderBoard = () => rerender(<BoardView {...defaultProps()} />)
+            vi.useFakeTimers()
+            fireEvent.keyDown(window, { key: 'a' })
+            act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }) })
+            expect(lanesNow()).toEqual(['21', '22', '20'])
+            fireEvent.click(screen.getByTestId('lane-updated-20'))
+            expect(lanesNow()).toEqual(['20', '21', '22'])
+          })
+        })
+
+        // A board re-read brings everyone's changes, so it is held whoever asked. No control asks for more than one card.
+        it("holds an own parent refresh too large to read card by card, which re-reads the board", async () => {
+          mockSearchParams = new URLSearchParams('lsort=card_count&f_parent=5')
+          let land = () => {}
+          const silentReload = vi.fn(() => new Promise<void>((r) => { land = r }))
+          const board = (cards: ReturnType<typeof laneCard>[]) => defaultContext({ board: makeBoard({ swimlanes: lanes, cards }), silentReload })
+          mockBoardContextValue = board([laneCard(1, 20, 5), laneCard(2, 22), laneCard(3, 22)])
+          const { rerender } = render(<BoardView {...defaultProps()} />)
+          fireEvent.keyDown(window, { key: 'a' })
+          act(() => { window.dispatchEvent(new CustomEvent('visiban:card-parent-refetch', { detail: { cardIds: Array.from({ length: 21 }, (_, i) => i + 1) } })) })
+          expect(silentReload).toHaveBeenCalled()
+          await act(async () => {
+            mockBoardContextValue = board([laneCard(1, 20, 5), laneCard(2, 22, 5), laneCard(3, 22, 5)])
+            rerender(<BoardView {...defaultProps()} />)
+            land()
+          })
+          expect(lanesNow()).toEqual(['20', '21', '22'])
         })
 
         // The rollup apply stands in for any change a rollup read brings that reorders the lanes.

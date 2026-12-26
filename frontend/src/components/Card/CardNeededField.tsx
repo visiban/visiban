@@ -2,6 +2,9 @@ import { useEffect, useId, useState } from "react";
 import { getColumns } from "../../api/boards";
 import { setNeeded } from "../../api/cards";
 import type { Card } from "../../types";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import { useToast } from "../../contexts/useToast";
+import { lateSaveFailureToast } from "../../utils/fieldSaveFailure";
 import SelectDropdown from "../Common/SelectDropdown";
 
 type NeededFields = Pick<Card, "needed_at_column" | "planned" | "planned_released_at">;
@@ -36,6 +39,8 @@ export default function CardNeededField({ card, boardId, firstColumnId, canEdit,
   const [later, setLater] = useState<{ id: number; name: string }[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useMountedRef();
+  const { notify } = useToast();
 
   const parentBoardId = visibleParent?.board_id ?? null;
   const parentColumnId = visibleParent?.column_id ?? null;
@@ -77,6 +82,8 @@ export default function CardNeededField({ card, boardId, firstColumnId, canEdit,
       const fields = await setNeeded(boardId, card.id, value === "now" ? null : Number(value));
       onChanged(fields);
     } catch (e) {
+      // The card closed before the answer (#3508).
+      if (!mounted.current) { notify(lateSaveFailureToast(card, "Needed", e)); return; }
       // The server needs Member on the parent's board; the parent payload carries no role, so a viewer of it is
       // offered the columns and told why the write was refused.
       const denied = (e as { response?: { status?: number } })?.response?.status === 403;

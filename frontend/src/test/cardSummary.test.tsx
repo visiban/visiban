@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within, act, fireEvent } from '@testi
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { isCardSheetKey } from '../utils/keyboard'
+import { ToastProvider } from '../contexts/ToastContext'
 import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card } from '../types'
 import { findFilledAlert } from './findAlert'
@@ -1096,6 +1097,22 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'mine' }] }))
   })
 
+  // #3508: picks are merged choice by choice, so there is nothing to replace and no second Save.
+  it("keeps a choice a teammate added to a multi-select under the open editor, on the first Save", async () => {
+    updateCard.mockResolvedValue(fieldCard)
+    const { props, view } = mounted()
+    await userEvent.click(screen.getByTestId('summary-edit-25'))
+    const pop = await screen.findByTestId('custom-field-quick-edit-popover')
+    fireEvent.click(within(pop).getByRole('button', { name: 'web, Platforms' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'ios' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    const live = { ...fieldCard, version: 5, custom_field_values: [{ field_definition: 25, value: '["web","android"]' }] } as unknown as Card
+    view.rerender(<CardSummary {...props} card={live} />)
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 25, value: '["web","ios","android"]' }] }))
+    expect(screen.queryByTestId('quick-edit-notice')).toBeNull()
+  })
+
   it('saves normally when only another field changed (version bump, same value)', async () => {
     updateCard.mockResolvedValue(fieldCard)
     const { props, view } = mounted()
@@ -1105,6 +1122,37 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(updateCard).toHaveBeenCalled())
     expect(screen.queryByTestId('quick-edit-notice')).toBeNull()
+  })
+
+  // #3508: the answer can come after the editor, or the whole preview, has closed.
+  describe('a save that fails after its editor closed (#3508)', () => {
+    let refuse: () => void
+    const saving = async () => {
+      updateCard.mockImplementation(() => new Promise((_, reject) => { refuse = () => reject(new Error('boom')) }))
+      const props = { card: fieldCard, board: fieldBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn(), onCardUpdated: vi.fn() }
+      const view = render(<ToastProvider><CardSummary {...props} /></ToastProvider>)
+      await userEvent.click(screen.getByTestId('summary-edit-21'))
+      await userEvent.type(await screen.findByDisplayValue('old'), '!')
+      await userEvent.click(screen.getByTestId('quick-edit-save'))
+      return view
+    }
+
+    it('says so in the preview, and leaves another field opened meanwhile alone', async () => {
+      await saving()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await userEvent.click(screen.getByTestId('summary-edit-22'))
+      await act(async () => { refuse() })
+      expect(screen.getByText('Could not save: a network error occurred.')).toBeInTheDocument()
+      expect(screen.queryByTestId('quick-edit-notice')).toBeNull()
+      expect(screen.getByRole('group', { name: 'Edit Points' })).toBeInTheDocument()
+    })
+
+    it('says so in a toast once the preview is gone', async () => {
+      const view = await saving()
+      view.rerender(<ToastProvider><div /></ToastProvider>)
+      await act(async () => { refuse() })
+      expect(screen.getByText(`Notes not saved on “${fieldCard.title}”`)).toBeInTheDocument()
+    })
   })
 
   it('keeps the editor and the typed value when the save fails', async () => {

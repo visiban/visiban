@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
+import { mergePicks } from "../../utils/customFieldValue";
+import { onPageHide } from "../../utils/date";
 
 export interface MultiSelectDropdownProps {
   /** Field name: the trigger's and listbox's accessible name, and the search label. */
@@ -14,7 +16,7 @@ export interface MultiSelectDropdownProps {
   selected: string[];
   /**
    * Called once when the menu closes (or unmounts while open) with a changed selection (compared as a
-   * set — order is the caller's to canonicalize). Return the save promise to
+   * set — order is the caller's to canonicalize), and when the page is hidden or unloaded with changed picks. Return the save promise to
    * get revert-on-failure plus `saveErrorMessage`; a form surface that only
    * updates local state may return nothing.
    */
@@ -82,7 +84,9 @@ type Anchor = { left: number; minWidth: number; top: number; bottom: number };
  * for a *value editor* where one change is usually several clicks and a save
  * (request, broadcast, change signal) per click would be noise. Closing —
  * Done, Escape, Tab, a click outside, or a scroll/resize of the page — commits
- * the whole set once, and only when it changed.
+ * the whole set once, and only when it changed. Hiding or unloading the page
+ * commits too, and leaves the list open. A change to `selected` while the list
+ * is open is merged into the picks, choice by choice (#3508).
  *
  * Selected entries missing from `options` ("orphans", e.g. a renamed choice)
  * are listed under `orphanLabel`, checked, so they can be kept or dropped but
@@ -115,8 +119,10 @@ export default function MultiSelectDropdown({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const openRef = useRef(false);
-  // The selection when the list opened: a draft still equal to it holds no picks of the viewer's.
-  const openedRef = useRef<string[]>([]);
+  // The selection the draft started from: what differs from it is the viewer's own picks.
+  const [base, setBase] = useState<string[]>([]);
+  // The draft last handed to onCommit. Hiding the page fires two events before a render, and may be followed by an unmount.
+  const handedRef = useRef<string[] | null>(null);
   // The last selection handed to onCommit, shown until `selected` catches up
   // (or the save fails), so the trigger does not flash the old selection.
   const [pending, setPending] = useState<string[] | null>(null);
@@ -142,6 +148,15 @@ export default function MultiSelectDropdown({
 
   const current = pending ?? selected;
 
+  // Changed elsewhere while the list is open (#3508): the list shows the change with the viewer's picks still
+  // applied, so closing it neither undoes the change nor saves something the viewer did not see.
+  if (open && !sameSet(base, current)) {
+    const merged = mergePicks(base, draft, current);
+    setBase(current);
+    setDraft(merged);
+    setOrphans((shown) => [...shown, ...merged.filter((entry) => !options.includes(entry) && !shown.includes(entry))]);
+  }
+
   const q = query.trim().toLowerCase();
   const matches = (entry: string) => q === "" || entry.toLowerCase().includes(q);
   const visibleOptions = options.filter((option) => matches(option));
@@ -163,21 +178,22 @@ export default function MultiSelectDropdown({
     setActive(0);
     setError(null);
     openRef.current = true;
-    openedRef.current = current;
+    setBase(current);
     setOpen(true);
   };
 
-  const closeMenu = () => {
-    openRef.current = false;
-    setOpen(false);
-    setAnchor(null);
+  const commitDraft = () => {
+    // The list can still be open after a failed save (the page was hidden): this attempt's outcome replaces that one.
+    setError(null);
     // Untouched, or already what is stored: writing it could only undo a change that arrived while open (#3487).
-    if (sameSet(draft, openedRef.current) || sameSet(draft, current)) return;
+    if (sameSet(draft, current) || handedRef.current === draft) return;
+    handedRef.current = draft;
     if (!addOnly) setPending(draft);
     const result = onCommit(draft);
     if (result && typeof (result as Promise<void>).then === "function") {
       const saving = {};
       const before = selectedKey;
+      const storedBefore = selected;
       savingRef.current = saving;
       // Only the last commit's outcome counts: it holds what the ones before it picked.
       const settle = (apply: () => void) => () => {
@@ -187,9 +203,22 @@ export default function MultiSelectDropdown({
       };
       (result as Promise<void>).then(
         settle(() => { if (selectedKeyRef.current !== before) setPending(null); }),
-        settle(() => { setPending(null); setError(saveErrorMessage); }),
+        settle(() => {
+          handedRef.current = null;
+          // An open list keeps the picks that were not saved: they count from what was stored before them.
+          setBase(storedBefore);
+          setPending(null);
+          setError(saveErrorMessage);
+        }),
       );
     }
+  };
+
+  const closeMenu = () => {
+    openRef.current = false;
+    setOpen(false);
+    setAnchor(null);
+    commitDraft();
   };
 
   // Listeners below always call this render's closeMenu (it reads `draft`).
@@ -199,6 +228,11 @@ export default function MultiSelectDropdown({
   // Unmounting with the list open (the card or dialog goes away) is a close too, or the picks are lost (#3487).
   // A ref rather than `open`: a close and an unmount in one batch must not commit twice.
   useEffect(() => () => { if (openRef.current) closeRef.current(); }, []);
+  // Hiding or unloading the page runs no unmount effect, so the picks are saved here (#3508). The list stays open for
+  // a viewer who comes back. An "add" menu saves nothing by itself, and would add its picks again on closing.
+  const hideRef = useRef(() => {});
+  hideRef.current = () => { if (openRef.current && !addOnly) commitDraft(); };
+  useEffect(() => onPageHide(() => hideRef.current()), []);
   // The side chosen at open is kept while filtering shrinks the list (#1457).
   const top = useAnchoredPlacement(menuRef, {
     anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,

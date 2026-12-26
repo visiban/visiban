@@ -21,7 +21,7 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
     - When the board has a [swimlane value](computed-values.md) that is a Sum of that field or a plain Card count, **Card count** and **Sum** sort by the number the band shows for it. That is the server's number, so a whole-lane value or a card that is not loaded counts.
     - The first such value in band order is used, even when it sits behind the band's **+N**.
     - With a card filter on, the sort uses the "of shown" number for a follow-mode value and the whole-lane number for a whole-lane value.
-    - The sort uses the cards loaded in the browser while that number loads, when the read fails, or when a filtered read is too large to send.
+    - The sort uses the cards loaded in the browser until that number has loaded once for the current filter, or when a filtered read is too large to send.
     - While lanes are sorted by Card count or a Sum, each band shows that value ("11 cards", or "4 cards shown" with a filter on; a whole-lane value's number is not "shown"), unless the expanded band already shows the same count or sum as a swimlane value. A collapsed band folds those away, so it shows the sorted value.
     - A Health sort names the status ("Health: At risk") on a collapsed band, which draws the shape only.
 - **On a phone** (below 600 px) the **Lanes** control is a full-width row, and the Lane order popover is a bottom sheet with the same controls in the same order. It dims the board, keeps **Done** pinned at the bottom, and returns focus to the Lanes control when you close it with **Done**, **Escape**, a tap outside, or by swiping down on the sheet's title. **Clear sort** in the [Your view](filter-reference.md#your-view) line is shortened to **Clear** (its accessible name stays "Clear sort").
@@ -58,8 +58,8 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
         - "Lanes re-sorted: Partner API moved up 2." (or "3 lanes moved.") is announced once per batch, and each moved lane carries a **Moved up 3** tag and an outline for 6 seconds.
         - The message waits while you hover or focus it, and **Dismiss** clears it.
         - Your own changes apply at once.
-        - A sort by a number the server calculates, such as Card count, follows the same rules: a teammate's change is held when the new number arrives, a moment after the change itself.
-    - Turn the toggle off to freeze the order: the control shows the time ("Sorted by Card count ↓ · 10:42 AM"), lanes that would move are tagged **Would move up 2**, and "1 lane has changed since 10:42 AM." offers **Sort again**.
+        - A sort by a number the server calculates, such as Card count, follows the same rules: a teammate's change is held when the new number arrives, a moment after the change itself. If the numbers can't be read again, lanes keep the order of the last ones that loaded.
+    - Turn the toggle off to freeze the order: the control shows the time ("Sorted by Card count ↓ · 10:42 AM"), lanes that would move are tagged **Would move up 2**, and "1 lane has changed since 10:42 AM." offers **Sort again**. A re-sort that was waiting when you turned it off does not happen.
     - When a teammate changes the board order while your sort is on, your sort stays: "Dana Okafor changed the board order. Your sort is still on." with **Reset to board order** and **Dismiss**.
         - With no sort on, the new board order arrives under the same hold and glide, with "Dana Okafor changed the board order: 2 lanes moved."
         - When the change does not name its author (a lane dragged by hand), the message reads "The board order was changed."

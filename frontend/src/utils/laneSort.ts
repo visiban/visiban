@@ -165,7 +165,8 @@ export interface LaneSortContext {
   shownCardIds: ReadonlySet<number> | null;
   /**
    * The server's number for a sort key a swimlane value draws (#3225): sort key to lane id to value
-   * (null = a dash). Absent while the read loads or has failed, so the shown cards stand in.
+   * (null = a dash). Absent until a read for the current filter lands, so the shown cards stand in; a failed
+   * re-read keeps the last good numbers (#3508).
    */
   serverValues?: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
   /** Sort keys whose server number comes from a whole-lane value, so it is not "of shown" under a card filter. */

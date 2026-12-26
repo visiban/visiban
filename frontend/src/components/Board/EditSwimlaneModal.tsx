@@ -10,8 +10,11 @@ import { COLUMN_COLORS } from "../../constants/colors";
 import ColorSwatchPicker from "../Common/ColorSwatchPicker";
 import ModalWrapper from "../shared/ModalWrapper";
 import SwimlaneFieldEditRow from "./SwimlaneFieldEditRow";
-import { urlErrorFromServer } from "../../utils/customFieldValue";
+import { mergeMultiSelect, urlErrorFromServer } from "../../utils/customFieldValue";
 import { isImeComposing } from "../../utils/imeComposition";
+import { lateLaneSaveFailureToast } from "../../utils/fieldSaveFailure";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import { useToast } from "../../contexts/useToast";
 
 interface Props {
   boardId: number;
@@ -128,6 +131,8 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
     return () => { live = false; };
   }, [boardId, swimlane.id, hasMembers, initialTeam.length]);
   const [saving, setSaving] = useState(false);
+  const mounted = useMountedRef();
+  const { notify } = useToast();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -199,7 +204,12 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
       // silently cleared. A cleared field is sent as "" and deletes its row.
       const changed = defs
         .filter((d) => (fieldValues[d.id] ?? "") !== (initialValues[d.id] ?? ""))
-        .map((d) => ({ field_definition: d.id, value: fieldValues[d.id] ?? "" }));
+        .map((d) => {
+          const mine = fieldValues[d.id] ?? "";
+          // A multi-select keeps the choices a teammate changed while this was open (#3508).
+          const live = swimlane.custom_field_values?.find((v) => v.field_definition === d.id)?.value;
+          return { field_definition: d.id, value: d.field_type === "multi_select" ? mergeMultiSelect(initialValues[d.id], mine, live, d.choices) : mine };
+        });
 
       const updated = await updateSwimlane(boardId, swimlane.id, {
         name: name.trim(),
@@ -216,6 +226,11 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
       onUpdated(updated);
       onClose();
     } catch (err) {
+      // Closed (Escape) while saving: nothing here can say it any more (#3508).
+      if (!mounted.current) {
+        notify(lateLaneSaveFailureToast(swimlane, err));
+        return;
+      }
       // The value serializer prefixes each message with the field's name, so
       // a refused URL can be pinned to its input; anything else keeps the
       // generic message.

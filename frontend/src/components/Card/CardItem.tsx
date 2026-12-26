@@ -39,6 +39,7 @@ import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { getCard, updateCard } from "../../api/cards";
 import { useToast } from "../../contexts/useToast";
+import { useMountedRef } from "../../hooks/useMountedRef";
 import { PROVIDER_LABELS, isHttpUrl } from "../../utils/externalRef";
 import ExternalRefGlyph from "./ExternalRefGlyph";
 import type { CardMenuAnchor } from "./CardContextMenu";
@@ -828,12 +829,15 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
 
   const latestCard = useRef(card);
   latestCard.current = card;
-  const mounted = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const mounted = useMountedRef();
   const checkValue = (c: Card, fieldId: number) => c.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
   const checkToastKey = (fieldId: number) => `check-save-${card.id}-${fieldId}`;
-  /** Saves a check picked from its chip (#3491): only that field is sent, so a teammate's change to another one stands. */
-  const saveCheck = async (def: CustomFieldDefinition, value: string): Promise<void> => {
+  /**
+   * Saves a field picked or toggled on the card face (#371, #3491). Only that field is sent, so a teammate's change to
+   * another one stands, and so does a second quick edit made before this one answers (#3487). The list has closed by
+   * the time a save fails, so the failure is a toast (#3508); the card itself was never changed.
+   */
+  const saveField = async (def: CustomFieldDefinition, value: string): Promise<void> => {
     if (boardId === undefined || !onCardUpdated) return;
     const key = checkToastKey(def.id);
     // Read before sending: a teammate's change that lands meanwhile must stop a Retry, not become its base.
@@ -850,34 +854,18 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
         notify({ key, variant: "danger", title: `Only the card's creator or an admin can change ${def.name}.` });
       } else {
         notify({
-          key, variant: "danger", title: `Couldn't change ${def.name} to ${value || "Not set"}.`,
+          key, variant: "danger", title: `Couldn't change ${def.name} to ${value ? formatCustomFieldValue(def, value, userDateFormat) : "Not set"}.`,
           action: { label: "Retry", pendingLabel: "Retrying…", onAction: async () => {
             // The card may have moved since, which remounts its face: then only the server knows the live value.
             const live = mounted.current ? latestCard.current : await getCard(boardId, card.id).catch(() => null);
             if (live === null) return;
             if (checkValue(live, def.id) !== base) { dismiss(key); return; }
-            await saveCheck(def, value);
+            await saveField(def, value);
           } },
         });
       }
     } finally {
       setPendingChecks(({ [def.id]: _saved, ...rest }) => rest);
-    }
-  };
-
-  const commitCustomFieldValue = async (fieldId: number, value: string) => {
-    if (boardId === undefined || !onCardUpdated) return;
-    try {
-      // Only the edited field: the server leaves unnamed fields alone, so a second quick edit made before this one
-      // answers cannot write the first field's old value back (#3487).
-      const updated = await updateCard(boardId, card.id, { custom_field_values: [{ field_definition: fieldId, value }] });
-      onCardUpdated(updated);
-    } catch {
-      // Silent rollback — matches the existing label/priority quick-toggle
-      // precedent in CardDetail: the card simply stays at its last-known-good
-      // server state since we never optimistically mutated `card` itself here
-      // (only local UI state). A failure toast through the shared region
-      // (frontend/CLAUDE.md § Toasts) would be a design change, not done here.
     }
   };
 
@@ -1141,14 +1129,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                         tabIndex={interactive ? 0 : undefined}
                         onClick={interactive ? (e) => {
                           e.stopPropagation();
-                          if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
+                          if (def.field_type === "checkbox") { void saveField(def, "true"); return; }
                           openQuickEdit(def.id, e.currentTarget);
                         } : undefined}
                         onKeyDown={interactive ? (e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             e.stopPropagation();
-                            if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
+                            if (def.field_type === "checkbox") { void saveField(def, "true"); return; }
                             openQuickEdit(def.id, e.currentTarget);
                           }
                         } : undefined}
@@ -1202,14 +1190,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                       tabIndex={interactive ? 0 : undefined}
                       onClick={interactive ? (e) => {
                         e.stopPropagation();
-                        if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
+                        if (def.field_type === "checkbox") { void saveField(def, value === "true" ? "false" : "true"); return; }
                         openQuickEdit(def.id, e.currentTarget);
                       } : undefined}
                       onKeyDown={interactive ? (e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           e.stopPropagation();
-                          if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
+                          if (def.field_type === "checkbox") { void saveField(def, value === "true" ? "false" : "true"); return; }
                           openQuickEdit(def.id, e.currentTarget);
                         }
                       } : undefined}
@@ -1978,7 +1966,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           label={isCheck ? `Value of ${def.name}` : undefined}
           checks={isCheck ? checkOptions(def, selected) : undefined}
           selected={selected}
-          onSelect={(v) => { if (!isCheck) void commitCustomFieldValue(def.id, v); else if (v !== selected) { dismiss(checkToastKey(def.id)); void saveCheck(def, v); } }}
+          onSelect={(v) => { if (isCheck && v === selected) return; dismiss(checkToastKey(def.id)); void saveField(def, v); }}
           onDismiss={closeQuickEdit}
           returnFocusTo={quickEditTriggerEl}
         />,

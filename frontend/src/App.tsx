@@ -25,7 +25,7 @@ import InlineBoardName from "./components/Board/InlineBoardName";
 import SectionErrorBoundary from "./components/SectionErrorBoundary";
 import { lazyChunk } from "./components/Common/lazyChunk";
 import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
-import type { EntryFillTarget } from "./components/Board/entryResolve";
+import { announceOwnCardSaved, type EntryFillTarget } from "./components/Board/entryResolve";
 import EntryWarnToast from "./components/Board/EntryWarnToast";
 import { canEditCardContent, canModifyOthersContentInDemo } from "./utils/cardContentAccess";
 import EntryResolveDialog from "./components/Board/EntryResolveDialog";
@@ -681,7 +681,11 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             definitions={board.custom_field_definitions}
             sets={board.custom_field_sets}
             mode={entryResolve.mode}
-            save={async (values) => applyCard(await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values }))}
+            save={async (values) => {
+              const saved = await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values });
+              applyCard(saved);
+              announceOwnCardSaved(saved);
+            }}
             retry={entryResolve.target && retryMoveCard ? () => retryMoveCard(entryResolve.target) : retryMoveCard}
             onSurfaced={() => setValuesSaved(true)}
             onClose={() => setEntryResolve(null)}

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AxiosError } from 'axios'
+import { ToastProvider } from '../contexts/ToastContext'
 import EditSwimlaneModal from '../components/Board/EditSwimlaneModal'
 import type { Card, Column, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 
@@ -46,6 +48,26 @@ describe('EditSwimlaneModal', () => {
       />
     )
     expect(screen.getByDisplayValue('Sprint Lane')).toBeInTheDocument()
+  })
+
+  // #3508: Escape closes the dialog during a save, and with it the line that would have said the save failed.
+  it.each([
+    ['offline', undefined, 'Check your connection and try again.'],
+    ['deleted meanwhile', 404, 'This swimlane may have been deleted.'],
+    ['not allowed', 403, "You don't have permission to change this swimlane."],
+  ])('says in a toast that a save failed after the dialog closed (%s)', async (_n, status, reason) => {
+    let refuse = () => {}
+    mockUpdateSwimlane.mockImplementation(() => new Promise((_, reject) => {
+      refuse = () => reject(status ? new AxiosError('x', undefined, undefined, undefined, { status, data: {} } as never) : new Error('offline'))
+    }))
+    const { rerender } = render(<ToastProvider><EditSwimlaneModal boardId={1} swimlane={makeSwimlane({ name: 'EMEA' })} cardCount={0} onUpdated={onUpdated} onDeleted={onDeleted} onClose={onClose} /></ToastProvider>)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    rerender(<ToastProvider><div /></ToastProvider>)
+    await act(async () => { refuse() })
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(`Changes not saved on “EMEA” — ${reason}`)
   })
 
   it('calls updateSwimlane with updated name on save', async () => {
@@ -391,6 +413,29 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     expect(onClose).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a multi-select choice a teammate added while the dialog was open (#3508)', async () => {
+    mockUpdateSwimlane.mockResolvedValue(makeSwimlane())
+    const modal = (value: string) => (
+      <EditSwimlaneModal
+        boardId={1} cardCount={0} onUpdated={vi.fn()} onDeleted={vi.fn()} onClose={vi.fn()}
+        swimlane={makeSwimlane({ custom_field_values: [{ field_definition: 3, value }] })}
+        swimlaneFieldDefinitions={[{
+          id: 3, uid: 'sfuid0000003', name: 'Markets', field_type: 'multi_select',
+          choices: ['EMEA', 'APAC', 'LATAM'], position: 0, show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false,
+          is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
+        }]}
+      />
+    )
+    const { rerender } = render(modal('["EMEA"]'))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'EMEA, Markets' }))
+    await user.click(screen.getByRole('option', { name: 'LATAM' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    rerender(modal('["EMEA","APAC"]'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mockUpdateSwimlane).toHaveBeenCalledWith(1, 1, expect.objectContaining({ custom_field_values: [{ field_definition: 3, value: '["EMEA","APAC","LATAM"]' }] }))
   })
 
   // #1478 — a dropdown field's menu used to render inside the field list's

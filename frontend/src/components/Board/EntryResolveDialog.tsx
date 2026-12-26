@@ -5,7 +5,10 @@ import HelpLink from "../Common/HelpLink";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CustomFieldValueInput from "../Card/CustomFieldValueInput";
-import { withCustomFieldValue } from "../../utils/customFieldValue";
+import { mergeMultiSelect, withCustomFieldValue } from "../../utils/customFieldValue";
+import { lateSaveFailureToast } from "../../utils/fieldSaveFailure";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import { useToast } from "../../contexts/useToast";
 import { entryNeedLabel } from "../../utils/entryRequirements";
 import { failureReason } from "../../utils/moveFailure";
 import { entryRefusal, unmetRequirementLabel } from "./moveBlockedMessages";
@@ -48,11 +51,16 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
   // The fields filled in here. Only these are saved: sending the card's whole list would write back values a
   // teammate changed while the dialog was open (#3487).
   const edited = useRef(new Set<number>());
+  // The card's values the edits started from, to tell the viewer's own multi-select picks from a teammate's (#3508).
+  const base = useRef(card.custom_field_values);
+  const mounted = useMountedRef();
+  const { notify } = useToast();
 
   // A new refusal or card starts over.
   useEffect(() => {
     if (!open) return;
     setValues(card.custom_field_values);
+    base.current = card.custom_field_values;
     edited.current.clear();
     setRemaining(unmet);
     setStillNeeded(false);
@@ -69,9 +77,24 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     setBusy(true);
     setError("");
     try {
+      const sent = values.filter((v) => edited.current.has(v.field_definition)).map((v) => {
+        const def = definitions.find((d) => d.id === v.field_definition);
+        const stored = (list: typeof values) => list.find((x) => x.field_definition === v.field_definition)?.value;
+        return def?.field_type === "multi_select"
+          ? { ...v, value: mergeMultiSelect(stored(base.current), v.value, stored(card.custom_field_values), def.choices) }
+          : v;
+      });
       try {
-        await save(values.filter((v) => edited.current.has(v.field_definition)));
+        await save(sent);
+        const withSent = (list: typeof values) => sent.reduce((acc, v) => withCustomFieldValue(acc, v.field_definition, v.value), list);
+        base.current = withSent(base.current);
+        setValues(withSent);
       } catch (err) {
+        // The card or board went away with the dialog: nothing here can say it any more (#3508).
+        if (!mounted.current) {
+          notify(lateSaveFailureToast(card, sent.length === 1 ? definitions.find((d) => d.id === sent[0].field_definition)?.name ?? "Change" : "Changes", err));
+          return;
+        }
         setError(`Your values could not be saved: ${failureReason(err)}.`);
         return;
       }

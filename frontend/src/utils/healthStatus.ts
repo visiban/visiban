@@ -439,10 +439,17 @@ export function healthStatusAnnouncement(
 }
 
 /**
+ * Window event telling BoardView which lanes a write made outside it changed, so that the lane order knows their
+ * socket frames are the viewer's own (#3508). `detail: { swimlaneIds: number[] }`; fire it after applying the lanes.
+ */
+export const OWN_LANES_SAVED_EVENT = "visiban:own-lanes-saved";
+
+/**
  * Merge a Recompute now response (#2245) into board state: the board's health
  * fields, and each lane's by id. Shared by the board header and Settings.
  * Lanes whose status did not change get no broadcast, so their new computed
- * time comes only from this response.
+ * time comes only from this response. The others' frames can arrive first, so
+ * the lanes are also announced as the viewer's own change (#3508).
  */
 export function applyHealthRecompute(
   result: { board: Board; swimlanes: Swimlane[] },
@@ -456,4 +463,5 @@ export function applyHealthRecompute(
       return prior ? { ...prior, ...pickLaneHealth(lane) } : lane;
     });
   }
+  window.dispatchEvent(new CustomEvent(OWN_LANES_SAVED_EVENT, { detail: { swimlaneIds: result.swimlanes.map((l) => l.id) } }));
 }

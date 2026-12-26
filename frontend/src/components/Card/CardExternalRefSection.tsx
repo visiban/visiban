@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useLateFailure } from "../../hooks/useLateFailure";
 import type { CardExternalRef, ExternalRefProvider } from "../../types";
 import {
   EXTERNAL_REF_REF_MAX,
@@ -24,6 +25,8 @@ interface Props {
   demoReason?: string;
   /** Rejects on failure; the section surfaces the error and stays in place. */
   onSave: (next: CardExternalRef | null) => Promise<void>;
+  /** A save or removal that failed after the section unmounted, so its own error line cannot say so (#3508). */
+  onLateFailure?: (err: unknown) => void;
 }
 
 const PROVIDERS: ExternalRefProvider[] = ["github", "gitlab", "other"];
@@ -35,7 +38,8 @@ const PROVIDERS: ExternalRefProvider[] = ["github", "gitlab", "other"];
  * write half-edited links. Save is pessimistic (no optimistic update) because
  * the server's URL validation is authoritative.
  */
-export default function CardExternalRefSection({ externalRef, canEdit, demoReason, onSave }: Props) {
+export default function CardExternalRefSection({ externalRef, canEdit, demoReason, onSave: saveRef, onLateFailure }: Props) {
+  const onSave = useLateFailure(saveRef, onLateFailure);
   const current = externalRef ?? null;
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState("");

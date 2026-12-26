@@ -129,3 +129,37 @@ describe('Next action and title flush together (#3472, #3478)', () => {
     expect(sent).toEqual(expect.arrayContaining([{ title: 'Typed' }, { next_action: 'Call Ann' }]))
   })
 })
+
+// #3508: the panel and its own error line unmount with the Details tab, while the card stays open.
+describe('Next action refused after the tab was switched (#3508)', () => {
+  const open = async () => {
+    ;(getCardChildren as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0, visible: true, offset: 0, limit: 50, results: [] })
+    let refuse = () => {}
+    ;(updateCard as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((_, reject) => { refuse = () => reject(new Error('offline')) }))
+    render(<CardDetail card={card} board={board} onClose={vi.fn()} onDeleted={vi.fn()} onUpdated={vi.fn()} onArchived={vi.fn()} />)
+    await screen.findByText('Not set')
+    fireEvent.click(screen.getByRole('button', { name: 'Add next action' }))
+    const input = screen.getByRole('textbox', { name: 'Next action' })
+    fireEvent.change(input, { target: { value: 'Call Ann' } })
+    fireEvent.blur(input)
+    expect(updateCard).toHaveBeenCalledWith(1, 1, { next_action: 'Call Ann' })
+    return () => act(async () => { refuse() })
+  }
+  const failureLines = () => (document.body.textContent ?? '').match(/Couldn't save|not saved/g) ?? []
+
+  it('is reported in the card header, once', async () => {
+    const refuse = await open()
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    await refuse()
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the next action. Check your connection and try again.")
+    expect(failureLines()).toHaveLength(1)
+  })
+
+  it('stays on the panel\'s own line while the panel is open', async () => {
+    const refuse = await open()
+    await refuse()
+    expect(screen.getByText("Couldn't save the next action. Please try again.")).toBeInTheDocument()
+    expect(screen.queryByTestId('card-field-save-error')).toBeNull()
+    expect(failureLines()).toHaveLength(1)
+  })
+})

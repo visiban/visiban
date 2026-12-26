@@ -60,16 +60,24 @@ export interface LiveLaneOrder {
   orderNotice: LiveNotice | null;
   /** The latest polite announcement (one per batch) for an always-mounted live region. */
   announcement: string;
-  /** Call for every socket frame, before it is applied and `noteFrameApplied`: the change it makes to the wanted order came from someone else. */
-  noteRemote: () => void;
+  /**
+   * Call for every socket frame, before it is applied and `noteFrameApplied`: the change it makes to the wanted order
+   * came from someone else. `subject` names what the frame is about (`laneFrameSubject`), so that the viewer's own write of it
+   * can release the hold if the frame turns out to be its echo (`noteOwnChange`).
+   */
+  noteRemote: (subject?: string) => void;
   /**
    * Call once that frame has been applied, in the same tick: the render this causes is the frame's, and only that
    * one. Many frames change nothing else that renders (a `card.updated` older than the copy on screen, an ids-only
    * ping, an unknown event), and must not hold the viewer's own next sort as a teammate's (#3474).
    */
   noteFrameApplied: () => void;
-  /** The viewer's own write whose echo frame may have applied it first, so its response changes nothing: release a held re-sort. */
-  noteOwnChange: () => void;
+  /**
+   * The viewer's own write whose echo frame may have applied it first, so its response changes nothing: release a held
+   * re-sort. With `subject`, only one that a frame about the same thing caused, or a values read that answers no frame
+   * but the viewer's (#3508): an autosave in the open card must not let a teammate's held re-sort through.
+   */
+  noteOwnChange: (subject?: string) => void;
   /**
    * Call when a board refetch starts that no socket frame asked for (tab focus, reconnect resync),
    * with its promise: until it settles, the changes it brings are someone else's, so they are held
@@ -152,6 +160,32 @@ export function laneFrameOrigin(
   return { remote: true, boardOrderAuthor: bo?.actor_name || null };
 }
 
+/**
+ * One write of a card ("card:12@3"). Every field write bumps the version, and its frame and its response are the same
+ * payload, so the version tells the viewer's own echo from a teammate's change to the same card (#3508).
+ */
+export const cardWriteSubject = (card: { id: number; version?: number }): string =>
+  typeof card.version === "number" ? `card:${card.id}@${card.version}` : `card:${card.id}`;
+
+/**
+ * What a card, swimlane or column frame is about, or undefined. A move carries its card inside (#3508).
+ *
+ * Known limit: a swimlane or column has no version, and its frame names no author, so its subject is the id alone. A
+ * teammate's held change to a lane is released by the viewer's own write to that same lane.
+ *
+ * A frame that removes or restores something is named by its event: no write of the viewer's claims it by name (an own
+ * delete, archive or restore releases any hold), so a values read that also answers a teammate's delete stays held.
+ */
+export function laneFrameSubject(event: { event: string; data?: unknown }): string | undefined {
+  if (/^(card|swimlane|column)\.(deleted|archived|unarchived)$/.test(event.event)) return event.event;
+  const kind = /^(card|swimlane|column)\.(created|updated|moved)$/.exec(event.event)?.[1];
+  type Ref = { id?: unknown; version?: number };
+  const data = event.data as (Ref & { card?: Ref }) | null | undefined;
+  const about = data?.id === undefined ? data?.card : data;
+  if (!kind || typeof about?.id !== "number") return undefined;
+  return kind === "card" ? cardWriteSubject({ id: about.id, version: about.version }) : `${kind}:${about.id}`;
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const upDown = (shift: number) => (shift > 0 ? `up ${shift}` : `down ${-shift}`);
 export const formatFrozenTime = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -211,6 +245,18 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // The author named by the frame being handled now, and by the batch waiting to apply.
   const frameAuthor = useRef<{ author: string | null } | undefined>(undefined);
   const batchAuthor = useRef<{ author: string | null } | undefined>(undefined);
+  // What the frames being handled now are about, and what the frames that made the held re-sort were about (#3508).
+  const frameSubjects = useRef(new Set<string>());
+  const heldSubjects = useRef(new Set<string>());
+  // What the held values reads answer and the viewer has not claimed yet. One read covers several frames, so an own
+  // write releases it only once nothing of anyone else's is left in it.
+  const heldReadSubjects = useRef(new Set<string>());
+  // The same for server values, which are read after the frame that changed them: when each frame about a subject came,
+  // until a read asked for later lands, and the subjects behind the re-read in this render.
+  const unreadSubjects = useRef(new Map<string, number>());
+  const readSubjects = useRef<string[]>([]);
+  // The viewer's writes noted since the effect below last ran; undefined releases any hold.
+  const ownSubjects = useRef<(string | undefined)[]>([]);
   const lastInput = useRef(Number.NEGATIVE_INFINITY);
   const anchorLane = useRef<number | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -245,12 +291,24 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     return () => { for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "focusin"]) window.removeEventListener(type, onInput, opts); };
   }, [now]);
 
+  const forgetHeld = () => { heldSubjects.current.clear(); heldReadSubjects.current.clear(); };
+  /** Whether the viewer's own writes account for the held re-sort. Claims their part of the held reads. */
+  const releasedBy = (own: Iterable<string>) => {
+    let frame = false;
+    let read = false;
+    for (const s of own) {
+      if (heldSubjects.current.has(s)) frame = true;
+      if (heldReadSubjects.current.delete(s)) read = true;
+    }
+    return frame || (read && heldReadSubjects.current.size === 0);
+  };
   const clearHold = () => { if (holdTimer.current) { clearTimeout(holdTimer.current); holdTimer.current = null; } };
 
   /** Move to `next`, gliding, with the moved tags and one message when `say` is set. */
   const applyOrder = useCallback((next: number[], say: boolean) => {
     clearHold();
     setHeld(false);
+    forgetHeld();
     // Only a change from someone else glides and anchors; an own change is where the viewer put it.
     if (say && typeof document !== "undefined") {
       const tops = new Map<number, number>();
@@ -299,7 +357,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   const tryApply = useCallback(() => {
     holdTimer.current = null;
-    if (sameIds(displayedIdsRef.current, targetRef.current)) { setHeld(false); return; }
+    if (sameIds(displayedIdsRef.current, targetRef.current)) { setHeld(false); forgetHeld(); return; }
     const sinceInput = now() - lastInput.current;
     const busy = domBusy() || !!busyRef.current?.();
     if (busy || sinceInput < LIVE_HOLD_MS) {
@@ -316,10 +374,15 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const ownChangeAt = useRef<number | null>(null);
   const lastReadAt = useRef<number | null>(null);
   const remoteRead = useRef(false);
+  // The viewer's changes the next own read answers: named ones, and whether there was one without a name.
+  const ownUnread = useRef(new Set<string>());
+  const ownUnnamed = useRef(false);
   // A data change that no frame or refetch brought is the viewer's own.
   useEffect(() => {
     if (applied > handled.current || reloads.current > 0) return;
     ownChangeAt.current = now();
+    // A write noted in this same render names the change.
+    if (ownSubjects.current.length === 0) ownUnnamed.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the data changes; `applied` changing is a frame, not a data change
   }, [dataKey]);
   useEffect(() => {
@@ -328,11 +391,20 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     lastReadAt.current = valuesReadAt;
     if (valuesReadAt === null) return;
     const own = ownChangeAt.current !== null && valuesReadAt >= ownChangeAt.current;
-    if (own) ownChangeAt.current = null;
     remoteRead.current = reread && !own;
+    // A frame that came after the read was asked for may or may not be in it, so it stays for the next one too.
+    readSubjects.current = [...unreadSubjects.current.keys()];
+    for (const [s, at] of unreadSubjects.current) if (at <= valuesReadAt) unreadSubjects.current.delete(s);
+    if (!own) return;
+    ownChangeAt.current = null;
+    const claimed = releasedBy(ownUnread.current);
+    const release = ownUnnamed.current || claimed;
+    ownUnnamed.current = false;
+    ownUnread.current.clear();
     // The echo's own re-read, requested before the write was confirmed, may be held already. The read
     // that carries the viewer's change often has the same order, so no order change would release it.
-    if (own && holdTimer.current) applyOrder(targetRef.current, false);
+    // A teammate's hold stays: an autosave from the open card asks for a read too (#3508).
+    if (release && holdTimer.current) applyOrder(targetRef.current, false);
   }, [valuesReadAt, applyOrder]);
 
   // A new wanted order: apply an own change at once, hold a remote one.
@@ -345,6 +417,8 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
       return;
     }
     if (frameAuthor.current) batchAuthor.current = frameAuthor.current;
+    for (const s of frameSubjects.current) heldSubjects.current.add(s);
+    if (remoteRead.current) for (const s of readSubjects.current) heldReadSubjects.current.add(s);
     if (keep && !holdTimer.current) tryApply();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
   }, [targetKey]);
@@ -355,7 +429,11 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   useEffect(() => {
     if (ownNoted === 0) return;
     ownChangeAt.current = now();
-    if (holdTimer.current) applyOrder(targetRef.current, false);
+    const noted = ownSubjects.current;
+    ownSubjects.current = [];
+    for (const s of noted) { if (s === undefined) ownUnnamed.current = true; else ownUnread.current.add(s); }
+    const claimed = releasedBy(noted.filter((s) => s !== undefined));
+    if (holdTimer.current && (claimed || noted.includes(undefined))) applyOrder(targetRef.current, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per noted change
   }, [ownNoted]);
 
@@ -379,7 +457,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   useEffect(() => {
     handled.current = applied;
     remoteRead.current = false;
-    if (applied === frames.current) frameAuthor.current = undefined;
+    if (applied === frames.current) { frameAuthor.current = undefined; frameSubjects.current.clear(); }
   });
 
   // Glide and scroll anchoring, after the new order is in the DOM and before paint.
@@ -403,11 +481,17 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   useEffect(() => () => { clearHold(); if (tagTimer.current) clearTimeout(tagTimer.current); }, []);
 
-  const noteRemote = useCallback(() => { frames.current += 1; }, []);
+  const noteRemote = useCallback((subject?: string) => {
+    frames.current += 1;
+    if (subject !== undefined) { frameSubjects.current.add(subject); unreadSubjects.current.set(subject, now()); }
+  }, [now]);
   // React batches this with the frame's own updates: one render, whose changes are the frame's, whether or not
   // it changed anything.
   const noteFrameApplied = useCallback(() => { setApplied(frames.current); }, []);
-  const noteOwnChange = useCallback(() => { setOwnNoted((n) => n + 1); }, []);
+  const noteOwnChange = useCallback((subject?: string) => {
+    ownSubjects.current.push(subject);
+    setOwnNoted((n) => n + 1);
+  }, []);
   const noteReload = useCallback((done: unknown) => {
     if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
     reloads.current += 1;
@@ -424,7 +508,12 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   }, []);
   const setKeepSorted = useCallback((on: boolean) => {
     setKeepSortedState(on);
-    if (on) { setFrozenAt(null); applyOrder(targetRef.current, false); } else setFrozenAt(new Date(now()));
+    if (on) { setFrozenAt(null); applyOrder(targetRef.current, false); return; }
+    // A re-sort already held is frozen with the rest: its timer would still apply it (#3508).
+    clearHold();
+    setHeld(false);
+    forgetHeld();
+    setFrozenAt(new Date(now()));
   }, [applyOrder, now]);
   // The pressed button unmounts with its message, so neither a mouse leave nor a blur may arrive:
   // an action on the message releases the hold itself, or the next message would never expire.

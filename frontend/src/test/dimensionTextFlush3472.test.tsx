@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
+import { ToastProvider } from "../contexts/ToastContext";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import type { BoardFull, Card, CustomFieldDefinition } from "../types";
 
@@ -288,5 +289,54 @@ describe("dimension Next action (#3472)", () => {
       view.rerender(section(card("Call", "t1")));
       expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     });
+  });
+});
+
+// #3508: closing the card sends the draft, and closes the line that would have said it was refused.
+describe("a plan save that fails after the card closed (#3508)", () => {
+  const gone = <ToastProvider><div /></ToastProvider>;
+  const open = () => render(<ToastProvider>{section({ ...card(), title: "Deal" } as Card)}</ToastProvider>);
+  const pending = () => {
+    const at: { fail: () => void; save: (c: Card) => void }[] = [];
+    putPlan.mockImplementation(() => new Promise((yes, no) => { at.push({ save: yes, fail: () => no(new Error("offline")) }); }));
+    return at;
+  };
+  const toasts = () => screen.queryByRole("region", { name: "Notifications" })?.textContent ?? "";
+
+  it("is reported in a toast that names the check, the parts and the card", async () => {
+    const saves = pending();
+    const view = open();
+    type("Call Ana");
+    pick("2027-01-05");
+    view.rerender(gone);
+    await act(async () => saves[0].fail());
+    expect(toasts()).toContain("Legal review next action and target date not saved on “Deal”");
+    expect(toasts()).toContain("Check your connection and try again.");
+  });
+
+  it("says nothing about a save that a newer one of the same part replaced", async () => {
+    const saves = pending();
+    const view = open();
+    type("Call");
+    hidePage();
+    type("Call Ana");
+    view.rerender(gone);
+    expect(sent()).toEqual([{ next_action: "Call" }, { next_action: "Call Ana" }]);
+    await act(async () => saves[0].fail());
+    expect(toasts()).not.toContain("not saved");
+    await act(async () => saves[1].fail());
+    expect(toasts()).toContain("Legal review next action not saved on “Deal”");
+  });
+
+  it("nor about one that fails after the newer one was saved", async () => {
+    const saves = pending();
+    const view = open();
+    type("Call");
+    hidePage();
+    type("Call Ana");
+    view.rerender(gone);
+    await act(async () => saves[1].save(card("Call Ana", "t2")));
+    await act(async () => saves[0].fail());
+    expect(toasts()).not.toContain("not saved");
   });
 });
