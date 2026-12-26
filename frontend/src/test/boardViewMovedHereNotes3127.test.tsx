@@ -3,6 +3,7 @@
  * `useFirstMeetMessage`: what opening Board actions or View spends, that a note is never spent unseen, Esc order,
  * the tour hold-back, the phone flag on the View note, and that a column tip never shows with a note.
  */
+import { useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockDismiss = vi.hoisted(() => vi.fn())
@@ -512,6 +513,32 @@ describe('Board actions › Show column rules on a phone (#3233)', () => {
     asMember()
     render(<BoardView currentUser={seenAll} />)
     await userEvent.click(boardActionsButton())
+    expect(item()).toBeNull()
+  })
+
+  // #3534: the switch only changes the Board tab's column headers, so other tabs do not offer it. The test harness
+  // draws no header slot on a phone's Summary or Analytics, so the ⌘K store (same gate as the menu item) is the probe.
+  const Probe = () => <span data-testid="rules-probe">{useColumnRulesSwitchSnapshot() ? 'published' : 'none'}</span>
+  it('publishes the switch to the palette on the Board tab', async () => {
+    asMember()
+    render(<><BoardView currentUser={seenAll} /><Probe /></>)
+    await waitFor(() => expect(screen.getByTestId('rules-probe')).toHaveTextContent('published'))
+  })
+
+  it.each(['summary', 'analytics'])('does not publish the switch to the palette on the %s tab', async (tab) => {
+    asMember()
+    mockSearchParams = new URLSearchParams(`view=${tab}`)
+    render(<><BoardView currentUser={seenAll} /><Probe /></>)
+    await screen.findByTestId('view-tab-strip')
+    expect(screen.getByTestId('rules-probe')).toHaveTextContent('none')
+  })
+
+  it('is not in the board menu in Matrix mode, which draws no column headers', async () => {
+    asMember({ cards_can_have_children: true })
+    mockSearchParams = new URLSearchParams('layout=matrix')
+    render(<BoardView currentUser={seenAll} />)
+    await userEvent.click(boardActionsButton())
+    expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0)
     expect(item()).toBeNull()
   })
 })

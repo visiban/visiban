@@ -89,5 +89,19 @@ test.describe('a member on a phone turns column rules on from the board menu (#3
     await item.click()
     await expect(page.getByTestId('column-stale-pill').first()).toBeVisible()
   })
-})
 
+  // #3534: the item only changes the Board tab's column headers, so Summary and Analytics do not offer it.
+  test('Board actions lists Show column rules on the Board tab and not on Summary (#3534)', async ({ page }) => {
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/`, (route) => route.fulfill({ json: { swimlanes: [], extension_panels: [] } }))
+    await open(page, 'member')
+    await page.getByRole('button', { name: /Board actions/ }).click()
+    const items = page.getByRole('menuitemcheckbox', { name: 'Show column rules' })
+    await expect(items).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('board-toolbar').getByRole('button', { name: /Summary/ }).click()
+    await expect(page).toHaveURL(/view=summary/)
+    await page.getByRole('button', { name: /Board actions/ }).click()
+    await expect(page.getByRole('menuitem').first()).toBeVisible()
+    await expect(items).toHaveCount(0)
+  })
+})

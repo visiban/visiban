@@ -4134,10 +4134,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, []);
   // #3174 — ⌘K: the viewer's Show column rules switch (published for the palette; null for admins, who get
   // no switch), and "Open Advanced filters", which opens Filters on Advanced as the "Matching any" chip does.
+  // #3534: only where the rule pills are drawn (the Board tab's column grid; Children and Matrix mode draw none). Off
+  // it the switch does nothing visible, so neither Board actions nor the palette offer it. The saved choice is kept.
+  const columnRulesDrawn = view === "board" && !childrenMode && !matrixMode;
   const columnRulesSwitch = columnRules.switchProps;
+  const columnRulesSwitchOffered = columnRulesDrawn ? columnRulesSwitch : undefined;
   useEffect(() => {
-    publishColumnRulesSwitch(columnRulesSwitch ? { boardId: board.id, checked: columnRulesSwitch.checked, locked: columnRulesSwitch.locked } : null);
-  }, [board.id, columnRulesSwitch?.checked, columnRulesSwitch?.locked, columnRulesSwitch]);
+    publishColumnRulesSwitch(columnRulesSwitchOffered ? { boardId: board.id, checked: columnRulesSwitchOffered.checked, locked: columnRulesSwitchOffered.locked } : null);
+  }, [board.id, columnRulesSwitchOffered?.checked, columnRulesSwitchOffered?.locked, columnRulesSwitchOffered]);
   useEffect(() => () => publishColumnRulesSwitch(null), []);
   const columnRulesSwitchRef = useRef(columnRulesSwitch);
   columnRulesSwitchRef.current = columnRulesSwitch;
@@ -5151,7 +5155,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [board.enforce_wip_limits, board.enforce_wip_hard, board.enforce_weight_limits, board.columns, board.swimlanes],
   );
   // #3233: on a phone the board menu (Board actions) carries View › Show column rules too, as the #3174 spec puts it at
-  // 390. Non-admins only, like the View item (admins always see the rules, so they get no switch).
+  // 390. Non-admins only, like the View item (admins always see the rules, so they get no switch). #3534: and only
+  // where the pills are drawn (`columnRulesDrawn`: Board tab, Cards mode); on Summary or Analytics it changed nothing.
   // Read as primitives (switchProps is a new object each render) so the memo below holds.
   const rulesSwitchOn = columnRules.switchProps ? columnRules.switchProps.checked : null;
   const rulesSwitchLocked = columnRules.switchProps?.locked === true;
@@ -5171,7 +5176,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [canAddStructure, openAddColumn]);
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
-    if (isPhone && rulesSwitchOn !== null && rulesSwitchChange) {
+    if (isPhone && columnRulesDrawn && rulesSwitchOn !== null && rulesSwitchChange) {
       items.push({
         id: "show-column-rules",
         label: "Show column rules",
@@ -5255,7 +5260,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, columnRulesDrawn, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
