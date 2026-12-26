@@ -271,6 +271,18 @@ The pods are replaced because their environment changed. The chart has no value 
 
 ---
 
+## METRICS_TOKEN
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Used only when [operational metrics](monitoring.md#operational-metrics) are on. It lets a caller read the metrics and nothing else. It never expires, so rotating it is the only way to revoke it.
+
+1. Generate a new value: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Set `METRICS_TOKEN` in `.env`, then run `docker compose -f docker-compose.prod.yml up -d`. A `restart` does not re-read `.env`.
+3. Give Prometheus the new token. Scrapes fail with `401` until you do.
+
+---
+
 ## Admin interface access
 
 Since v1.0 the Django admin interface (`/admin/` — not the site-admin panel at

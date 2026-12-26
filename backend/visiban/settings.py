@@ -7,6 +7,7 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
+from visiban import metrics_listener as _metrics_listener
 from visiban.log_format import apply_log_format, validate_log_format
 from visiban.utils import normalize_app_version
 
@@ -350,6 +351,15 @@ MCP_SERVER_ENABLED = env.bool("MCP_SERVER_ENABLED", default=False)
 # planned to flip to on in 1.4.0, and setting it to false will keep the old
 # behavior until 2.0. See docs/features/personal-access-tokens.md.
 PAT_REFUSE_LEGACY_TOKENS = env.bool("PAT_REFUSE_LEGACY_TOKENS", default=False)
+
+# Operational metrics for Prometheus (#1467), served by visiban/metrics_listener.py
+# on a port of their own. Off by default: no listener, and prometheus_client is
+# never imported. On without a usable token refuses to start. The autostart flag
+# is not an env var: tests import visiban.asgi and must never bind a port.
+METRICS_ENABLED = _metrics_listener.parse_enabled(env.str("METRICS_ENABLED", default="false"))
+METRICS_TOKEN = _metrics_listener.validate_token(_secret_env("METRICS_TOKEN", default=""), METRICS_ENABLED)
+METRICS_PORT = _metrics_listener.parse_port(env.str("METRICS_PORT", default="9464"))
+METRICS_LISTENER_AUTOSTART = not _TESTING
 
 # gc.freeze() after startup in visiban/asgi.py and visiban/wsgi.py (#3008): moves
 # the ~190,000 objects created at import out of every full garbage collection, the

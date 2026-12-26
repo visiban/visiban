@@ -32,6 +32,10 @@ requests==2.33.0
 # urllib3.HTTPSConnectionPool (DNS-rebinding defense); requests cannot do this.
 # Already locked via requests (urllib3<3,>=1.26), so the lock is unchanged.
 urllib3>=2.8.0,<3
+# Operational metrics (#1467): text format, histograms and process stats for the
+# optional metrics listener (visiban/metrics.py). Apache-2.0, no dependencies of
+# its own, imported only when METRICS_ENABLED is on.
+prometheus-client==0.27.0
 # Pin transitive dep (via requests) to clear GHSA-65pc-fj4g-8rjx; within requests' idna<4 range.
 idna==3.18
 # Floor at 2.15.0 to clear GHSA-42vr-xj54-vc7v (RecursionError on deeply nested

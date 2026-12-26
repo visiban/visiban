@@ -79,6 +79,68 @@ Set `LOG_FORMAT=json` to write each application log record as one JSON object pe
 - **Accept lines that are not JSON.** These are not converted: the server's access log, output that management commands print, anything written before logging is configured at startup, and nginx, PostgreSQL and Valkey output.
 - **Tracebacks are not scrubbed.** They contain the exception's own text, so give log storage the same access rules as the database.
 
+## Operational metrics
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Visiban can serve request, WebSocket and live-update counts to Prometheus. It is off by default. The metrics describe the instance only: they never name a board, user or card. (For flow and cycle-time charts, see [Analytics](../features/analytics.md).)
+
+### Turn metrics on
+
+1. Generate a token: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. In `.env`, set `METRICS_ENABLED=true` and `METRICS_TOKEN=<the token>`.
+3. Run `docker compose -f docker-compose.prod.yml up -d`.
+4. Attach Prometheus to the Compose project's network, and scrape both server processes:
+
+```yaml
+scrape_configs:
+  - job_name: visiban
+    authorization:
+      credentials_file: /etc/prometheus/visiban-token
+    static_configs:
+      - targets: ["backend:9464", "backend-analytics:9464"]
+```
+
+- **A separate port:** the metrics are at `/metrics` on port 9464 (`METRICS_PORT`), not on the application's port. nginx does not forward to it and Compose does not publish it. Keep it that way.
+- **The token is required.** With metrics on, a missing token, one shorter than 32 characters, or one with spaces stops startup. A port that is already in use does too.
+- **Not encrypted:** the listener speaks plain HTTP, so keep the scrape on a private network.
+- **Scrape every process.** Each one keeps its own counts from its own start, so add them up in the query. Turned the [analytics process](analytics-process.md) off? Leave that target out.
+
+### What is measured
+
+| Metric | Type | Labels |
+|---|---|---|
+| `visiban_http_requests_total` | counter | `method`, `route`, `code` |
+| `visiban_http_request_duration_seconds` | histogram | `method`, `route` |
+| `visiban_websocket_connections` | gauge | none |
+| `visiban_websocket_handshakes_total` | counter | `result`: `accepted`, `refused` |
+| `visiban_websocket_errors_total` | counter | none |
+| `visiban_channel_layer_send_failures_total` | counter | `kind`: `board`, `group`, `recheck` |
+| `process_*` | mixed | none. Memory, CPU, open files and start time of the process |
+
+- **`route`** is the URL pattern, such as `api/share/<str:token>/`, never the address that was requested. A request that matched nothing is `unresolved`, and every MCP request is `/mcp`.
+- **`method`** is `OTHER` for anything that is not a standard method.
+- **`code`** is `500` when the application failed before it answered and `499` when the client left first.
+- **Duration** stops when the response starts, so a long download does not count as slow.
+- **`accepted` includes refusals that need a reason code.** A signed-out user or a non-member is accepted and closed at once, so the browser can read why. `refused` is every handshake that ended without an accept.
+- **Not covered:** scheduled jobs, the webhook dispatcher and one-off commands. Watch their [logs](#log-lines-worth-an-alert) and [job results](#jobs-that-fail-quietly).
+
+Metric names, labels and the `METRICS_*` settings follow the same 1.x compatibility rules as the API: new ones may be added, existing ones are not renamed or removed.
+
+### Suggested alerts
+
+Starting points. Adjust the numbers to your own traffic.
+
+| Alert when | Expression |
+|---|---|
+| A process stopped answering | `up{job="visiban"} == 0` for 2 minutes |
+| More than 5% of requests fail | `sum(rate(visiban_http_requests_total{code=~"5.."}[5m])) / sum(rate(visiban_http_requests_total[5m])) > 0.05` for 10 minutes |
+| The slowest 5% of requests take over 2.5 s | `histogram_quantile(0.95, sum by (le) (rate(visiban_http_request_duration_seconds_bucket[5m]))) > 2.5` for 10 minutes |
+| Live updates are being lost | `sum(increase(visiban_channel_layer_send_failures_total[5m])) > 0` |
+| Live connections fail | `sum(rate(visiban_websocket_errors_total[5m])) > 0` for 10 minutes |
+| Live connections dropped to none | `sum(visiban_websocket_connections) == 0` for 15 minutes in working hours |
+| Memory keeps growing | `process_resident_memory_bytes` close to the container's limit |
+
 ## Log lines worth an alert
 
 | Line contains | It means |
