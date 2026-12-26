@@ -4615,15 +4615,6 @@ def _run_measurements(args, cleanups):
         measure(name, lambda url=url: _time_requests(checks_session, url, args.iterations, args.warmup),
                 args.iterations, args.warmup)
 
-    # #2008: WebSocket fan-out under the access re-check, sockets as the plain member and the
-    # write as the owner. After everything
-    # else: it rewrites one card's title and its sockets grow the server heap.
-    fixture["ws_sockets"] = WS_SOCKETS
-    for name in _WS_SCENARIOS:
-        measure(name, lambda: _time_ws_fanout(session, sessions["board_list"], base_url, board_id, sample_card_id,
-                                        args.iterations, args.warmup),
-                args.iterations, args.warmup)
-
     def write_output(remeasure_record):
         output = {
             "measured_at": datetime.now(timezone.utc).isoformat(),
@@ -4638,6 +4629,18 @@ def _run_measurements(args, cleanups):
             with open(out_path, "w", encoding="utf-8") as fh:
                 json.dump(output, fh, indent=2)
             print(f"Wrote results to {out_path}")
+
+    # #2008: WebSocket fan-out under the access re-check, sockets as the plain member and the
+    # write as the owner. Last of the first pass: its sockets grow the server heap. It rewrites
+    # a card title, so not the timeline scenarios' card, whose history a re-measure reads again.
+    # The artifact is written first, so a socket failure here still leaves every HTTP figure.
+    write_output({**_remeasure_summary([], []), "breached_both": [], "complete": False})
+    ws_card_id = next(c["id"] for c in cards if c["id"] != sample_card_id)
+    fixture["ws_sockets"] = WS_SOCKETS
+    for name in _WS_SCENARIOS:
+        measure(name, lambda: _time_ws_fanout(session, sessions["board_list"], base_url, board_id, ws_card_id,
+                                              args.iterations, args.warmup),
+                args.iterations, args.warmup)
 
     # Second pass (#2726): only after the whole first pass, so the re-measure is minutes
     # away from whatever contended the first; once per p95 breach, never for memory.
