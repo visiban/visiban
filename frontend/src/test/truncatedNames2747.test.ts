@@ -266,9 +266,9 @@ describe('truncated names are not title-only (#2747)', () => {
   }, 120_000)
 
   it('keeps every header name behind ClippedName, with no title of its own', () => {
-    const headers: Record<string, number> = { 'Layout/Navbar.tsx': 2, 'Board/InlineBoardName.tsx': 2, 'Board/ShareBoardHeader.tsx': 1 }
+    const headers: Record<string, number> = { 'Layout/Navbar.tsx': 2, 'Board/InlineBoardName.tsx': 2, 'Board/ShareBoardHeader.tsx': 1, 'Layout/BoardSwitcher.tsx': 1 }
     for (const [path, n] of Object.entries(headers)) {
-      const wrapped = sources[`../components/${path}`].match(/<ClippedName [^>]*>\s*<\w+[^<]*?\btruncate\b[^<]*/g) ?? []
+      const wrapped = (sources[`../components/${path}`].match(/<ClippedName [\s\S]*?<\/ClippedName>/g) ?? []).filter((w) => /\btruncate\b/.test(w))
       expect(wrapped, path).toHaveLength(n)
       expect(wrapped.filter((w) => /\btitle=/.test(w)), path).toEqual([])
     }
@@ -647,7 +647,8 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
   'components/Board/ThresholdFields.tsx': ['{d.label}'], // threshold directions, app copy
   'components/Board/webhooks/WebhookStatusPill.tsx': ['{style.label}'], // status words, app copy
   'components/Card/CardChildrenTab.tsx': ['{c.name}'], // phone column buttons in a row that scrolls sideways
-  // The label chip fits its face (measured in e2e/bare-names-2883.spec.ts); the due label is a date
+  // The bare label is the Compact chip (Expanded gives the name its own element). It fits its face at 768 and 1280px
+  // with two columns (measured in e2e/bare-names-2883.spec.ts) but not with eight: still open. The due label is a date
   'components/Card/CardItem.tsx': ['{label.name}', '{dueInfo!.label}'],
   'components/Card/CardSummary.tsx': ['{stage(strip.previous?.name, "previous")}', '{stage(strip.current?.name, "current")}', '{stage(strip.next?.name, "next")}'], // returns its own element
   // Toast action buttons, app copy
