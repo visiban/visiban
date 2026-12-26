@@ -3075,9 +3075,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             with room beside Move instead of fighting three 44px controls. #2410: the title block is
             rendered after Close on a phone (`fullscreen`) and before Block… elsewhere, so the DOM and tab
             order equal the paint order in both layouts, with no `order-*` class (WCAG 2.4.3). */}
-        {/* #3530: below 640px the header's padding and row gap tighten (16px to 8px, 12px to 4px); every control
-            keeps its 44px box, and the back row's -my-2 hit areas still fit inside the 8px padding. */}
-        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-1 max-sm:pb-2 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
+        {/* #3530: below 640px the header's padding and row gap tighten (16px to 8px, 12px to 8px); every control
+            keeps its 44px box, and the -my-2 hit areas (Back, Close, Block…) reach 8px past a 28px row, so the 8px row gap
+            keeps the title input from painting over them. */}
+        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-2 max-sm:pb-2 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
           {/* #3213: the first row never wraps. On a phone the header wraps only to put the title block on its own line:
               a wrapping row breaks lines by each item's unshrunk width, so the back link and the controls share this
               non-wrapping row, where the link shrinks and wraps its own text instead of pushing Close down. */}
@@ -4382,8 +4383,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           ) : null}
           {footerInBody && sheetFooter}
           </div>
-          {/* Scroll shadows (frame 5): the header and footer stay put while
-              the body scrolls; each fade shows only while there is more
+          {/* Scroll shadows (frame 5): the header stays put while
+              the body scrolls (and the footer too, except on the phone sheet's Card and Children tabs, where it ends the body); each fade shows only while there is more
               content on its side. */}
           {bodyShadows.above && (
             <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-top" />
@@ -4394,14 +4395,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           )}
         </div>
 
-        {/* The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
+        {/* On the phone sheet the CardPhoneBar below this box owns the home-indicator inset (it renders whenever this
+            composer does: canComment gives it Comment), so the box pads a 4px floor only; padding both doubled the inset (#3530).
+            The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
             draft as Comments and history. R focuses it. While the on-screen keyboard is up the chip row and
             the echo line hide; the phone bar stays under it and the key facts stay in the scrolling body. */}
         {tab === "details" && canComment && (
-          <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
+          <div className={`shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 ${phoneSheet ? "max-sm:pt-1 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`} data-testid="card-tab-composer">
             <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
             {!keyboardUp && (justPosted || latestComment) && (
-              <p className="mb-1.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
+              <p className="mb-1.5 max-sm:mb-0.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
                 {justPosted ? (
                   <>
                     <span className="shrink-0">Posted · You, just now:</span>

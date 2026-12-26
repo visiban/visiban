@@ -57,9 +57,10 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
       await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
       const header = sheet.locator('div.border-b').first()
       expect(await header.evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBeGreaterThanOrEqual(TOP)
-      // max-sm:pb-[calc(0.5rem+inset)]: the composer's own 8px plus the home-indicator inset.
+      // #3530: the phone bar under the Card tab's composer owns the inset (max(8px, inset)); the composer pads its 4px floor only.
       await expect(page.getByTestId('card-tab-composer')).toBeVisible()
-      expect(await pad(page, 'card-tab-composer', 'Bottom')).toBeGreaterThanOrEqual(8 + BOTTOM)
+      expect(await pad(page, 'card-phone-bar', 'Bottom')).toBeGreaterThanOrEqual(BOTTOM)
+      expect(await pad(page, 'card-tab-composer', 'Bottom')).toBeLessThan(BOTTOM)
     })
 
     test(`the Column settings full-screen sheet keeps its footer padding and adds the bottom inset at ${w}x${h}`, async ({ page }) => {
@@ -133,11 +134,11 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     // The landscape side inset on #root (#3254) is 0 too, so the banner still spans the screen.
     expect((await page.getByRole('banner').boundingBox())!.x).toBe(0)
 
-    // The max-sm floors alone: the card sheet's composer keeps its 8px, and its header its 8px (16px before #3530 tightened the phone header).
+    // The max-sm floors alone: the card sheet's composer keeps its 4px (the bar below owns the inset), and its header its 8px (16px before #3530 tightened the phone header).
     await page.getByText(CARD.title).first().click()
     const sheet = page.getByTestId('card-detail-dialog')
     await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
-    expect(await pad(page, 'card-tab-composer', 'Bottom')).toBe(8)
+    expect(await pad(page, 'card-tab-composer', 'Bottom')).toBe(4)
     expect(await sheet.locator('div.border-b').first().evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBe(8)
     await page.keyboard.press('Escape')
 

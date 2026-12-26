@@ -6,8 +6,20 @@ import { BOARD_FULL, CARD, SITE_CONFIG } from './fixtures/board'
 // key facts as 48px rows, and the Move / Add / Comment bar under the scrolling body. The bar is a
 // full-screen-sheet control (<= 640px); at 768 the sheet is not full screen and has no bar.
 
-async function openCard(page: Page, demo = false) {
+async function openCard(page: Page, demo = false, opts: { comment?: boolean; notch?: boolean } = {}) {
+  if (opts.notch) {
+    // A notched phone: CDP sets env(safe-area-inset-*), as in safe-area-insets-3217.spec.ts.
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, left: 0, bottom: 34, right: 0 } })
+  }
   await routeAuth(page)
+  if (opts.comment) {
+    await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/comments/(\\?.*)?$`), (route) =>
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify([{ id: 801, body: 'Ship it once QA signs off', body_format: 'plain', author: BOARD_FULL.owner, created_at: '2026-12-20T00:00:00Z', updated_at: '2026-12-20T00:00:00Z', imported_from_username: null }]),
+      }))
+  }
   if (demo) {
     await page.route('**/api/v1/auth/site-config/', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...SITE_CONFIG, demo_mode: true }) }))
@@ -146,14 +158,16 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, heig
     test.describe(`phone card sheet space at ${width}x${height}${demo ? ', shared demo' : ''} (#3530)`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
 
-      test('the Card tab scroll body is at least 55% of the sheet', async ({ page }) => {
-        const dialog = await openCard(page, demo)
+      for (const variant of [{ name: 'no comments', comment: false }, { name: 'one comment (echo line shown)', comment: true }]) {
+      test(`the Card tab scroll body is at least 55% of the sheet, ${variant.name}`, async ({ page }) => {
+        const dialog = await openCard(page, demo, { comment: variant.comment })
         await expect(dialog.getByTestId('card-tab-composer')).toBeVisible()
+        if (variant.comment) await expect(dialog.getByTestId('card-tab-composer-echo')).toBeVisible()
         await expect(dialog.getByTestId('card-phone-bar')).toBeVisible()
         // Wait for the sheet to slide in and the card read to settle before measuring.
         await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
         await expect.poll(() => bodyShare(dialog)).toBeGreaterThanOrEqual(0.55)
-        console.log(`#3530 body share ${width}x${height} demo=${demo}: ${(await bodyShare(dialog)).toFixed(3)}`)
+        console.log(`#3530 body share ${width}x${height} demo=${demo} ${variant.name}: ${(await bodyShare(dialog)).toFixed(3)}`)
         if (demo) {
           // The composer's demo note takes no row while the box is empty, and shows once it has focus.
           const composer = dialog.getByTestId('comment-composer-pinned')
@@ -164,26 +178,61 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, heig
           await expect(note).toBeInViewport()
         }
       })
+      }
 
-      test('header and bottom-stack controls stay 44px', async ({ page }) => {
+      test('header and bottom-stack controls stay 44px and are not covered by a neighbor', async ({ page }) => {
         const dialog = await openCard(page, demo)
         await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
-        const targets = [
-          dialog.getByRole('button', { name: 'Back to board' }),
-          dialog.getByRole('button', { name: 'Close' }),
-          dialog.getByRole('tab').first(),
-          dialog.getByTestId('card-tab-composer').getByRole('button', { name: 'Post' }),
-          ...['Move', 'Add', 'Comment'].map((name) => dialog.getByTestId('card-phone-bar').getByRole('button', { name, exact: true })),
+        const bar = dialog.getByTestId('card-phone-bar')
+        const targets: [string, Locator][] = [
+          ['Back to board', dialog.getByRole('button', { name: 'Back to board' })],
+          ['Close', dialog.getByRole('button', { name: 'Close' })],
+          // The shared demo offers no Block… (nothing there writes), so it is a target everywhere else.
+          ...(demo ? [] : [['Block…', dialog.getByRole('button', { name: /^Block/ })] as [string, Locator]]),
+          ['first tab', dialog.getByRole('tab').first()],
+          ['Post', dialog.getByTestId('card-tab-composer').getByRole('button', { name: 'Post' })],
+          ...['Move', 'Add', 'Comment'].map((name): [string, Locator] => [name, bar.getByRole('button', { name, exact: true })]),
         ]
-        for (const target of targets) {
-          if (!(await target.count())) continue
-          const b = (await target.boundingBox())!
-          expect(b.height).toBeGreaterThanOrEqual(44)
+        // The breadcrumb buttons, when the card has any (a card with a parent or a board trail).
+        const crumbs = dialog.getByRole('navigation').getByRole('button')
+        for (let i = 0; i < (await crumbs.count()); i++) targets.push([`breadcrumb ${i}`, crumbs.nth(i)])
+        for (const [name, target] of targets) {
+          expect(await target.count(), `${name} is present`).toBeGreaterThan(0)
+          const b = (await target.first().boundingBox())!
+          expect(b.height, `${name} height`).toBeGreaterThanOrEqual(44)
+          // Hit-test the top and bottom 2px: a later-painting neighbor (the title input) must not take them.
+          for (const y of [b.y + 2, b.y + b.height - 2]) {
+            const hit = await target.first().evaluate((el, pt) => {
+              const r = el.getBoundingClientRect()
+              const top = document.elementFromPoint(r.left + r.width / 2, pt)
+              return !!top && (top === el || el.contains(top))
+            }, y)
+            expect(hit, `${name} owns its pixel at y=${Math.round(y)}`).toBe(true)
+          }
         }
       })
     })
   }
 }
+
+// #3530: on a notched phone the home-indicator inset is padded once, by the bar; a second pad in the composer
+// above it took the body under 55% of the sheet.
+test.describe('phone card sheet with a home-indicator inset (#3530)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  for (const demo of [false, true]) {
+    test(`the Card tab body is at least 55% of the sheet and the inset is padded once${demo ? ', shared demo' : ''}`, async ({ page }) => {
+      const dialog = await openCard(page, demo, { notch: true })
+      await expect(dialog.getByTestId('card-tab-composer')).toBeVisible()
+      await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
+      await expect.poll(() => bodyShare(dialog)).toBeGreaterThanOrEqual(0.55)
+      console.log(`#3530 body share notched 390x844 demo=${demo}: ${(await bodyShare(dialog)).toFixed(3)}`)
+      const composerPad = await dialog.getByTestId('card-tab-composer').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))
+      const barPad = await dialog.getByTestId('card-phone-bar').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))
+      expect(composerPad).toBeLessThan(34)
+      expect(barPad).toBeGreaterThanOrEqual(34)
+    })
+  }
+})
 
 test.describe('tablet card sheet at 768px (#2905)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })

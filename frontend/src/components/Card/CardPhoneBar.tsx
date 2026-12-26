@@ -46,7 +46,7 @@ export default function CardPhoneBar({ onMove, addActions, onAdd, onComment }: P
   if (!onMove && !canAdd && !onComment) return null;
   const btn = "flex-1 min-h-11 rounded border border-line-strong text-sm font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
   return (
-    <div ref={rootRef} className="shrink-0 relative border-t border-line bg-surface px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-phone-bar">
+    <div ref={rootRef} className="shrink-0 relative border-t border-line bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="card-phone-bar">
       <div className="flex gap-2" role="group" aria-label="Card actions">
         {onMove && <button type="button" onClick={onMove} className={btn}>Move</button>}
         {canAdd && (
