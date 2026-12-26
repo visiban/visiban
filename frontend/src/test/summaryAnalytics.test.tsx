@@ -101,7 +101,9 @@ describe('SummaryView', () => {
     const region = screen.getByRole('group', { name: 'Swimlane summary table' })
     expect(region).toHaveAttribute('tabindex', '0')
     expect(region).toHaveClass('overflow-x-auto', 'p-0.5')
-    expect(within(region).getByRole('columnheader', { name: 'Swimlane' })).toHaveClass('sticky', 'left-0', 'bg-sunken')
+    expect(within(region).getByRole('columnheader', { name: 'Swimlane' })).toHaveClass('sticky', 'left-0', 'z-10', 'bg-sunken')
+    // #3533: the body cell too, or the opacity-bearing distribution segments paint over it on scroll.
+    expect(screen.getByText(name).closest('td')).toHaveClass('sticky', 'left-0', 'z-10', 'bg-sunken')
   })
 
   describe('extension panels (#1770)', () => {
