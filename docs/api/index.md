@@ -30,6 +30,7 @@ Visiban exposes a REST JSON API. All endpoints require an authenticated session 
 | [Health Checks](health.md) | Liveness and readiness probes for K8s / uptime monitoring |
 | [Version API](version.md) | Running server version string |
 | [OpenAPI Spec](openapi.md) | Machine-readable OpenAPI 3.0 spec, Swagger UI, and ReDoc |
+| [API changes by release](changelog.md) | What each release added, changed and deprecated |
 
 ## WebSocket API
 
