@@ -53,7 +53,7 @@ The seven other boards each also show off (#1363):
 **Analytics history** ([#2759](https://gitlab.com/visiban/visiban/-/issues/2759)). Every showcase board also carries about 180 days of finished work behind the cards it shows, so the Analytics **Swimlanes** tab has something to say on its default 90-day view:
 
 - **Lane verdicts:** on boards with three or more lanes, one lane slower than the board and one faster; the one-lane board, Simple Kanban, gets a verdict and a trend.
-- **Trends:** boards with four or more lanes show trends in both directions; of the three-lane boards, Property Management and Construction show trends both ways, while Software Team and Content Moderation show steady and faster lanes but no slower one.
+- **Trends:** boards with four or more lanes show trends in both directions; of the three-lane boards, Software Team, Property Management and Construction show trends both ways, while Content Moderation and Deal Desk show steady and faster lanes but no slower one.
 - Blocked time in most lanes.
 
 **Gated stages:** In a stage with sub-columns, the demo boards' gated stages also carry work and wait data in the dwell API ([#2360](https://gitlab.com/visiban/visiban/-/issues/2360)), which the Analytics page will display once [#2750](https://gitlab.com/visiban/visiban/-/issues/2750) lands.
