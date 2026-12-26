@@ -2907,7 +2907,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             {/* Breadcrumb row — swimlane and column names close the panel so the user
                 lands back on the board at that location. The move icon sits immediately
                 after the column name so it reads as part of the same affordance. */}
-            <div className="flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0">
+            <div className={`flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0 ${fullscreen ? "max-sm:mt-0" : ""}`}>
               {/* The separator shares a wrapper with the lane name so a wrapped row never starts with a lone ›. */}
               <span className="inline-flex items-center max-w-full">
               <button
@@ -2968,6 +2968,39 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // In the scroll body the rows cost no fixed height, and removing them above a focused field would make it jump.
   const keyFactsRow = (keyFactsInBody || !keyboardUp) && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={keyFactsInBody} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />;
+
+  // #3530: on the phone sheet's Card and Children tabs (the ones with the phone bar) the footer ends the scrolling
+  // body instead of pinning one more row under the bar, which left the Card tab's body under half the sheet. Comments
+  // and history has no bar and its composer sticks to the body's foot, so its footer stays pinned.
+  const footerInBody = phoneSheet && tab !== "comments";
+  const footerFrame = footerInBody ? "-mx-5 mt-6 px-5 pt-3 border-t border-line" : "px-5 py-3 border-t border-line";
+  const sheetFooter = demoMode ? (
+    // Shared demo (frame 7): no destructive or removing action here.
+    <div className={footerFrame}>
+      <p className="text-xs text-fg-muted" data-testid="card-demo-footer">{DEMO_CARD_FOOTER_NOTE}</p>
+    </div>
+  ) : (canArchive || canDelete) && (
+    <div className={`${footerFrame} flex items-center justify-between`} data-testid="card-sheet-footer">
+      {canArchive ? (
+        <button
+          onClick={handleArchive}
+          aria-disabled={loading || undefined}
+          title={loading ? "Available once the card has loaded" : undefined}
+          className={`max-sm:min-h-11 text-xs text-fg-muted transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis rounded ${loading ? "opacity-40 cursor-not-allowed" : "hover:text-warning"}`}
+        >
+          Archive card
+        </button>
+      ) : <span />}
+      {canDelete && (
+        <button
+          onClick={handleDelete}
+          className="max-sm:min-h-11 text-xs text-fg-muted hover:text-danger transition focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+        >
+          Delete card
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <InlineRenameContext.Provider value={inlineRename}>
@@ -3042,7 +3075,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             with room beside Move instead of fighting three 44px controls. #2410: the title block is
             rendered after Close on a phone (`fullscreen`) and before Block… elsewhere, so the DOM and tab
             order equal the paint order in both layouts, with no `order-*` class (WCAG 2.4.3). */}
-        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))]" : ""}`}>
+        {/* #3530: below 640px the header's padding and row gap tighten (16px to 8px, 12px to 8px); every control
+            keeps its 44px box, and the -my-2 hit areas (Back, Close, Block…) reach 8px past a 28px row, so the 8px row gap
+            keeps the title input from painting over them. */}
+        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-2 max-sm:pb-2 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
           {/* #3213: the first row never wraps. On a phone the header wraps only to put the title block on its own line:
               a wrapping row breaks lines by each item's unshrunk width, so the back link and the controls share this
               non-wrapping row, where the link shrinks and wraps its own text instead of pushing Close down. */}
@@ -3146,7 +3182,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
             unknown, never shown as 0. */}
-        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-2 text-sm" : "flex border-b border-line text-sm"}>
+        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-1 text-sm" : "flex border-b border-line text-sm"}>
           {visibleTabs.map((t) => {
             const count = t === "comments" ? commentsAndHistoryCount : t === "children" ? childrenCount(childrenState.data) : undefined;
             return (
@@ -4345,9 +4381,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 )}
               </div>
           ) : null}
+          {footerInBody && sheetFooter}
           </div>
-          {/* Scroll shadows (frame 5): the header and footer stay put while
-              the body scrolls; each fade shows only while there is more
+          {/* Scroll shadows (frame 5): the header stays put while
+              the body scrolls (and the footer too, except on the phone sheet's Card and Children tabs, where it ends the body); each fade shows only while there is more
               content on its side. */}
           {bodyShadows.above && (
             <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-top" />
@@ -4358,20 +4395,22 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           )}
         </div>
 
-        {/* The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
+        {/* On the phone sheet the CardPhoneBar below this box owns the home-indicator inset (it renders whenever this
+            composer does: canComment gives it Comment), so the box pads a 4px floor only; padding both doubled the inset (#3530).
+            The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
             draft as Comments and history. R focuses it. While the on-screen keyboard is up the chip row and
             the echo line hide; the phone bar stays under it and the key facts stay in the scrolling body. */}
         {tab === "details" && canComment && (
-          <div className="shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]" data-testid="card-tab-composer">
+          <div className={`shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 ${phoneSheet ? "max-sm:pt-1 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`} data-testid="card-tab-composer">
             <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
             {!keyboardUp && (justPosted || latestComment) && (
-              <p className="mb-1.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
+              <p className="mb-1.5 max-sm:mb-0.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
                 {justPosted ? (
                   <>
                     <span className="shrink-0">Posted · You, just now:</span>
                     <span className="min-w-0 truncate">{justPosted.body}</span>
                     <span className="shrink-0" aria-hidden="true">·</span>
-                    <button type="button" onClick={() => { if (selectTab("comments")) showHistoryType("comment"); }} className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                    <button type="button" onClick={() => { if (selectTab("comments")) showHistoryType("comment"); }} className={`shrink-0 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${phoneSheet ? "max-sm:relative max-sm:z-10 max-sm:h-11 max-sm:-my-3.5 max-sm:inline-flex max-sm:items-center" : "max-sm:min-h-11"} [@media(pointer:coarse)]:min-h-11`}>
                       {commentCount === undefined ? "All comments" : `All ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
                     </button>
                   </>
@@ -4386,6 +4425,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             <CardCommentComposer
               idSuffix="pinned"
               compact
+              phoneSheet={phoneSheet}
               value={commentBody}
               onChange={changeComposer}
               onSubmit={handleComment}
@@ -4413,34 +4453,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           />
         )}
 
-        {/* Footer */}
-        {demoMode ? (
-          // Shared demo (frame 7): no destructive or removing action here.
-          <div className="px-5 py-3 border-t border-line">
-            <p className="text-xs text-fg-muted" data-testid="card-demo-footer">{DEMO_CARD_FOOTER_NOTE}</p>
-          </div>
-        ) : (canArchive || canDelete) && (
-          <div className="px-5 py-3 border-t border-line flex items-center justify-between">
-            {canArchive ? (
-              <button
-                onClick={handleArchive}
-                aria-disabled={loading || undefined}
-                title={loading ? "Available once the card has loaded" : undefined}
-                className={`max-sm:min-h-11 text-xs text-fg-muted transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis rounded ${loading ? "opacity-40 cursor-not-allowed" : "hover:text-warning"}`}
-              >
-                Archive card
-              </button>
-            ) : <span />}
-            {canDelete && (
-              <button
-                onClick={handleDelete}
-                className="max-sm:min-h-11 text-xs text-fg-muted hover:text-danger transition focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
-              >
-                Delete card
-              </button>
-            )}
-          </div>
-        )}
+        {/* Footer: pinned, except on the phone sheet's Card and Children tabs, where it ends the scrolling body (#3530). */}
+        {!footerInBody && sheetFooter}
 
         {/* Move popover — position:fixed so the body's overflow-hidden scroll region doesn't clip it; inside panelRef so the focus trap includes it (#1732) */}
         {showMovePopover && !movesPaused && movePopoverAnchor && (

@@ -5,6 +5,8 @@ import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull } from '../types'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { getCardComments, getCardTimeline } from '../api/cards'
+import { flagsWrapper } from './instanceFlagsWrapper'
+import { DEMO_CARD_FOOTER_NOTE, DEMO_COMMENT_REASON } from '../constants/demoCopy'
 
 // #2905 W3: the phone card sheet (chip row, 48px key facts, bottom bar), the View only line and the
 // History toggles, rendered in the real CardDetail.
@@ -83,8 +85,8 @@ const goPhone = () => {
 }
 
 const withRole = (role: string) => ({ ...board, current_user_role: role }) as unknown as BoardFull
-const renderCard = async (props: Record<string, unknown> = {}) => {
-  render(<CardDetail card={card} board={board} currentUser={user as never} onClose={vi.fn()} onDeleted={vi.fn()} onUpdated={vi.fn()} onArchived={vi.fn()} onMoveCard={vi.fn()} {...props} />)
+const renderCard = async (props: Record<string, unknown> = {}, demo = false) => {
+  render(<CardDetail card={card} board={board} currentUser={user as never} onClose={vi.fn()} onDeleted={vi.fn()} onUpdated={vi.fn()} onArchived={vi.fn()} onMoveCard={vi.fn()} {...props} />, demo ? { wrapper: flagsWrapper({ demo_mode: true }) } : undefined)
   await act(async () => {})
   await act(async () => {})
 }
@@ -229,5 +231,84 @@ describe('Phone card sheet (#2905)', () => {
     goPhone()
     await renderCard({ board: withRole('viewer') })
     expect(screen.queryByTestId('card-phone-bar')).not.toBeInTheDocument()
+  })
+})
+
+// #3530: the phone sheet gives its body most of the screen. The footer ends the body on the tabs with the phone
+// bar, and the pinned composer's demo note and empty status line take no height while the box is empty.
+describe('Phone card sheet space (#3530)', () => {
+  // The composer's own status line (the rich editor has a live region of its own).
+  const pinnedStatus = () => Array.from(screen.getByTestId('comment-composer-pinned').children).find((el) => el.getAttribute('role') === 'status') as HTMLElement
+
+  it('phone: Archive and Delete end the Card tab scroll body, not a pinned row', async () => {
+    goPhone()
+    await renderCard()
+    const footer = screen.getByTestId('card-sheet-footer')
+    expect(screen.getByRole('tabpanel')).toContainElement(footer)
+    expect(within(footer).getByRole('button', { name: 'Archive card' })).toBeInTheDocument()
+    expect(within(footer).getByRole('button', { name: 'Delete card' })).toBeInTheDocument()
+  })
+
+  it('phone: Archive and Delete end the Children tab scroll body too, for a card that has children', async () => {
+    goPhone()
+    rememberCardDetailTab('children')
+    await renderCard({ card: { ...card, child_count: 2 } })
+    expect(screen.getByRole('tab', { name: /^Children/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('card-sheet-footer'))
+    expect(screen.getByTestId('card-phone-bar')).toBeInTheDocument()
+  })
+
+  it('phone: the footer stays pinned on Comments and history, whose composer sticks to the body foot', async () => {
+    goPhone()
+    rememberCardDetailTab('comments')
+    await renderCard()
+    expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByTestId('card-sheet-footer'))
+  })
+
+  it('desktop: the footer stays pinned under the body', async () => {
+    await renderCard()
+    expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByTestId('card-sheet-footer'))
+    expect(pinnedStatus().className).not.toContain('empty:-mt-2')
+  })
+
+  it('phone demo: the footer note ends the body; the composer note is screen-reader only until the box is used', async () => {
+    goPhone()
+    await renderCard({}, true)
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('card-demo-footer'))
+    expect(screen.getByTestId('card-demo-footer')).toHaveTextContent(DEMO_CARD_FOOTER_NOTE)
+    const pinned = screen.getByTestId('comment-composer-pinned')
+    const note = within(pinned).getByText(DEMO_COMMENT_REASON)
+    expect(note).toHaveClass('sr-only', 'group-focus-within/composer:not-sr-only')
+    // Post still names why it is off.
+    expect(within(pinned).getByRole('button', { name: 'Post' })).toHaveAccessibleDescription(DEMO_COMMENT_REASON)
+    expect(pinnedStatus()).toHaveClass('empty:-mt-2')
+  })
+
+  it('phone demo: the composer note shows once the box has text', async () => {
+    goPhone()
+    await renderCard({}, true)
+    const pinned = screen.getByTestId('comment-composer-pinned')
+    const editable = pinned.querySelector('[contenteditable="true"]') as HTMLElement
+    await userEvent.click(editable)
+    await userEvent.keyboard('hello')
+    expect(within(pinned).getByText(DEMO_COMMENT_REASON)).not.toHaveClass('sr-only')
+  })
+
+  it('phone demo: a tap on the empty Post shows why it is off', async () => {
+    // The previous test's typed draft is kept per card; start from an empty box.
+    localStorage.clear()
+    sessionStorage.clear()
+    goPhone()
+    await renderCard({}, true)
+    const pinned = screen.getByTestId('comment-composer-pinned')
+    expect(within(pinned).getByText(DEMO_COMMENT_REASON)).toHaveClass('sr-only')
+    await userEvent.click(within(pinned).getByRole('button', { name: 'Post' }))
+    expect(within(pinned).getByText(DEMO_COMMENT_REASON)).not.toHaveClass('sr-only')
+  })
+
+  it('desktop demo: the footer note stays pinned and the composer note is always shown', async () => {
+    await renderCard({}, true)
+    expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByTestId('card-demo-footer'))
+    expect(within(screen.getByTestId('comment-composer-pinned')).getByText(DEMO_COMMENT_REASON)).not.toHaveClass('sr-only')
   })
 })

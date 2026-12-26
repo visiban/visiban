@@ -25,6 +25,12 @@ interface Props {
   className?: string;
   /** The Card tab's pinned form: Post beside the box and no reserved error line, so it takes little of a short sheet. */
   compact?: boolean;
+  /**
+   * The phone sheet's pinned form (#3530): while the box is empty and unfocused the demo note is screen-reader
+   * only (Post still names it through aria-describedby), and the empty status line takes no gap, so the pinned
+   * stack stays one row tall. The note shows once the box has focus or text, or Post is tapped.
+   */
+  phoneSheet?: boolean;
   tourStep?: string;
   /**
    * Set while the sheet asks "Discard the draft and its N images?" (#3268): N inline images were
@@ -40,7 +46,7 @@ interface Props {
  * renders it on the Card tab (pinned) and on Comments and history, both over the same `value`, so
  * text typed in one shows in the other and a post clears both.
  */
-export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing }: Props) {
+export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, phoneSheet = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing }: Props) {
   const reasonId = `card-comment-demo-reason-${idSuffix}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const confirming = discardImageCount !== undefined;
@@ -59,6 +65,8 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // image into the next draft, so it waits and says why.
   const [uploading, setUploading] = useState(0);
   const [waitNotice, setWaitNotice] = useState<null | "wait" | "ready">(null);
+  // The phone sheet's quiet demo note (#3530), once a tap on Post has asked why it is off.
+  const [demoRevealed, setDemoRevealed] = useState(false);
   // The wait line turns into "ready" when the upload lands, so it never clears without a word.
   useEffect(() => { if (uploading === 0) setWaitNotice((n) => (n === "wait" ? "ready" : n)); }, [uploading]);
   const submit = () => {
@@ -69,7 +77,9 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   const button = (
     <button
       type="button"
-      onClick={submit}
+      // A tap on the refused Post shows the demo reason (#3530 ux-review): touch browsers such as iOS Safari do not
+      // focus a button on tap, so focus-within alone would leave the refusal unexplained.
+      onClick={() => { if (demoMode) setDemoRevealed(true); submit(); }}
       aria-disabled={demoMode ? true : undefined}
       aria-describedby={demoMode ? reasonId : undefined}
       className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${demoMode ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"}`}
@@ -96,10 +106,11 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
     />
   );
-  const demo = demoMode && <p id={reasonId} className="text-xs text-fg-muted">{demoReason}</p>;
+  const quietDemo = phoneSheet && value.trim() === "" && !demoRevealed;
+  const demo = demoMode && <p id={reasonId} className={`text-xs text-fg-muted ${quietDemo ? "sr-only group-focus-within/composer:not-sr-only" : ""}`}>{demoReason}</p>;
   // The live region stays mounted so a failure is announced; compact reserves no height for it until there is one.
   const status = (
-    <p role="status" aria-live="polite" aria-atomic="true" className={compact ? "text-xs" : "text-xs min-h-4"}>
+    <p role="status" aria-live="polite" aria-atomic="true" className={compact ? `text-xs ${phoneSheet ? "empty:-mt-2" : ""}` : "text-xs min-h-4"}>
       {error ? <span className="text-danger">{error}</span> : waitNotice && <span className="text-fg-secondary">{waitNotice === "wait" ? "Wait for the image to finish uploading, then post." : "Image added. You can post now."}</span>}
     </p>
   );
@@ -109,7 +120,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       data-tour-step={tourStep}
       data-paste-target="comment"
       data-testid={`comment-composer-${idSuffix}`}
-      className={`flex flex-col gap-2 ${className}`}
+      className={`group/composer flex flex-col gap-2 ${className}`}
       onKeyDown={(e) => {
         // Escape in the discard question means "Keep editing": it never discards or closes the sheet.
         if (confirming && e.key === "Escape") {
