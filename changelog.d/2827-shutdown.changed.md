@@ -1,1 +1,0 @@
-The Ubuntu 26.04 AppArmor troubleshooting section now records a restart check of the backend, frontend and Valkey containers. The kernel log showed no signal denial for them; so far only the bundled PostgreSQL has shown the problem.

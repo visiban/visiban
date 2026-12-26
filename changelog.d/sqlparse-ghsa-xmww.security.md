@@ -1,1 +1,0 @@
-Upgraded `sqlparse` from 0.6.0 to 0.6.1 to clear CVE-2026-112307 (GHSA-xmww-55xg-h3vc, moderate): generated PHP snippets did not escape `$`. Visiban does not generate PHP snippets, so the affected code was not in use.

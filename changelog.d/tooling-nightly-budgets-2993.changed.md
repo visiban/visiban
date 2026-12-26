@@ -1,1 +1,0 @@
-The nightly load test now gates the nine filtered, grouped and ranged read scenarios (#2993) and the refreshed public share-link budget (#3237), and records the fixture movement depth (#2039). Home attention counts gained a peak-memory budget (#3187).

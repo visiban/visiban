@@ -1,1 +1,0 @@
-Added the API storage for quieter board defaults: `show_column_rules` and `advanced_filters_open` on `/auth/me/` (writable with `PATCH`), a read-only `dismissed_notices` list with `POST /api/v1/auth/me/notices/{key}/dismiss/` to dismiss a one-time notice, and the board-admin `always_show_column_rules` setting, which is audited and carried by JSON export and import. (#3174)
