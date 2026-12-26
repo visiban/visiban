@@ -497,7 +497,7 @@ These writes add [activity](card-history.md#get-apiv1boardsboard_idcardsidactivi
 
 `<part>` is `title`, `description`, `url` (links only) or `pinned` (values `yes` / `no`).
 
-After a link's URL changes, the previous URL stays in the `reference_changed` entry's `from_value`, readable by anyone who can read the card's history. Editing or removing the link does not erase it. `attachment_added` and `attachment_deleted` are written by this API since 1.3.
+After a link's URL changes, the previous URL stays in the `reference_changed` entry's `from_value`, readable by anyone who can read the card's history. Editing or removing the link does not erase it. `attachment_added` and `attachment_deleted` are written by this API.
 
 ### Links and files on the public demo
 

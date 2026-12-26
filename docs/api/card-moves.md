@@ -230,7 +230,7 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `reason` | string | yes | Trimmed; then 1-500 characters |
-| `category` | string \| `null` | no | *Added in 1.3.* `"internal"`, `"external"` or `null` |
+| `category` | string \| `null` | no | `"internal"`, `"external"` or `null` |
 | `until` | string \| `null` | no | A [waiting date](#waiting-until-since-13), `YYYY-MM-DD` |
 
 **Yes, but:**
@@ -252,7 +252,7 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/block/category/`
 
-*Added in 1.3.* Sets or clears the category of the card's open block, so a block can be recategorized without unblocking. Same roles as block: minimum Member, and a member only on cards they created unless a moderator or board admin.
+Sets or clears the category of the card's open block, so a block can be recategorized without unblocking. Same roles as block: minimum Member, and a member only on cards they created unless a moderator or board admin.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -276,7 +276,7 @@ Sending the category the block already has is a no-op `200`: no activity, no ver
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/block/until/`
 <a id="waiting-until-since-13"></a>
 
-*Added in 1.3.* Sets, changes or clears the "Waiting until" date of the card's open block. Same roles as block.
+Sets, changes or clears the "Waiting until" date of the card's open block. Same roles as block.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -346,7 +346,7 @@ Every manual block of the card, newest first, open or closed. Readable by every 
 | `column_uid` | string | That column's [stable UID](stable-uids.md) |
 | `duration_seconds` | integer | Measured to `unblocked_at`, or to now while open |
 | `imported_from_username` | string \| `null` | As on activities: set only on blocks created by a board import |
-| `category` | string \| `null` | *Added in 1.3.* `"internal"`, `"external"` or `null` (uncategorized) |
+| `category` | string \| `null` | `"internal"`, `"external"` or `null` (uncategorized) |
 
 ```json
 [

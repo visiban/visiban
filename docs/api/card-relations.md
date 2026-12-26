@@ -227,7 +227,7 @@ Query: `offset` (pages of 50).
 When you cannot open the child board, `visible` is `false`, `results` is empty
 and only `count` is given: no title, board, column or id, and no `board` key.
 
-*Since 1.3:* each row also carries:
+Each row also carries:
 
 - `position`.
 - `assignee` (or `null`).
@@ -244,7 +244,7 @@ not just this parent's children. A parent with no children has no `board`.
 
 `board` carries that board's WIP mode, `enforce_wip_limits` and `enforce_wip_hard`, so a client can disable exactly the moves the move endpoint would refuse you. It also carries `allow_assignee_override`, with each row's `assigned_by`, the user id that assigned it or `null`. None of this is sent when `visible` is `false`.
 
-*Since 1.3:* each row also carries `planned` (boolean): `true` while
+Each row also carries `planned` (boolean): `true` while
 the child is planned for a later parent column and not yet released, so its
 `due_date` is inactive and it is neither Overdue nor Due soon. It is the
 child's own state, the same value as the card read's `planned`; the Needed
@@ -324,7 +324,7 @@ and weight limits apply as for any create.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/extensions/`
 
-Since 1.3, **experimental**: the shape may change before it is declared stable
+**Experimental**: the shape may change before it is declared stable
 (planned once the first real extension ships). Read-only.
 
 These are the card-detail extension sections for this card: records an in-process extension

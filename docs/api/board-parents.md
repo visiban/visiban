@@ -159,7 +159,7 @@ Re-read again after `recheck_after_s`, and once more that long after you load or
 | `lane` | A lane id of this board |
 | `cursor` | The previous page's `next_cursor`. |
 | `done` | `true` (or `1`) also lists done children in `rows[].children` |
-| `counts_only` | `true` (or `1`) returns only the counts (Since 1.3) |
+| `counts_only` | `true` (or `1`) returns only the counts |
 
 **Yes, but:**
 

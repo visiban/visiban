@@ -19,11 +19,11 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
 | `to_date` | date | Today in the board's time zone | Last day, inclusive, in the board's time zone |
 | `swimlane_id` | integer | none | Cards now in this swimlane of this board. |
 | `label_id` | integer | none | Cards now carrying this label of this board. |
-| `parent_id` | integer | none | Only cards whose current parent is this card (*Added in 1.3*) |
-| `group_by` | `swimlane`, `label`, `custom_field` or `parent` (`parent` *added in 1.3*) | none | Break the numbers down (see [Breakdowns](#flow-metric-breakdowns)) |
+| `parent_id` | integer | none | Only cards whose current parent is this card |
+| `group_by` | `swimlane`, `label`, `custom_field` or `parent` | none | Break the numbers down (see [Breakdowns](#flow-metric-breakdowns)) |
 | `group_by_field_id` | integer | none | A dropdown or checkbox custom field of this board |
-| `exclude_external_blocks` | boolean | `false` | `true` leaves blocks categorized `external` out of the blocked figures (*Added in 1.3*) |
-| `limit` | integer or `all` | `all` | Cap each per-card list at this many entries, `1` or more (*Added in 1.3*) |
+| `exclude_external_blocks` | boolean | `false` | `true` leaves blocks categorized `external` out of the blocked figures |
+| `limit` | integer or `all` | `all` | Cap each per-card list at this many entries, `1` or more |
 
 **Yes, but:**
 
@@ -89,7 +89,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 
 Limits and exceptions:
 
-- **`overview`, WIP samples:** when an integer `limit` is sent, `wip_age.samples` is cut to at most 170 (*changed in 1.3*: with the per-card split a full list of 300 would pass 1 MiB on the test fixture), so with more samples than that `limit=300` returns at most 170 and `sampled: true`.
+- **`overview`, WIP samples:** when an integer `limit` is sent, `wip_age.samples` is cut to at most 170 (with the per-card split a full list of 300 would pass 1 MiB on the test fixture), so with more samples than that `limit=300` returns at most 170 and `sampled: true`.
 - **`overview`, card lists:** with an integer `limit`, the four card lists (`wip_age.samples`, `cycle_time.samples` with `cycle_time.lead_time.samples`, each `throughput` period's `card_uids` and `by_group[].card_uids`, and `attention.items`) are cut further, each to a byte budget, so the whole response stays under 1 MiB, except a board whose columns alone fill it. See the size budget.
 - **`overview`, flow days:** *changed in 1.3*: `cumulative_flow.days` is thinned too, see the size budget below.
 - **`overview`, no cap:** without `limit`, or with `limit=all`, nothing is cut. Use each section's own endpoint for more.
@@ -116,14 +116,14 @@ Without `group_by` every response is exactly what it was before this parameter e
 - a top-level `grouping`: `{by, field_id, excluded, overlapping, groups}`.
     - `overlapping` is `true` when at least one of the board's cards in the range counts in two or more groups, which only label grouping can do, so the group sizes can add up to more than an endpoint's ungrouped total; `false` otherwise.
     - The `overlapping` flag reflects label overlap across the cards active in the range, not only the ones that endpoint counts; a card finished before the range does not set it.
-    - Each group is `{key, name, member_keys, ...}` with the endpoint's own aggregates: cycle-time `{sample_size, percentiles, lead_time: {sample_size, percentiles}}` (`lead_time` *added in 1.3*), throughput `{total, median}`, wip-age `{sample_size}`, dwell `{sample_size, columns}` (the same per-column shape and order as the top-level `columns`);
+    - Each group is `{key, name, member_keys, ...}` with the endpoint's own aggregates: cycle-time `{sample_size, percentiles, lead_time: {sample_size, percentiles}}` (with `lead_time`), throughput `{total, median}`, wip-age `{sample_size}`, dwell `{sample_size, columns}` (the same per-column shape and order as the top-level `columns`);
 - on each cycle-time and wip-age sample, `group_keys`: the card's keys, `[]` when it has none; on each throughput sample, `by_group`: one `{key, count, card_uids}` per entry of `grouping.groups`, in the same order, zeros included. Throughput's `started` and wip-age's `cycle_time_percentiles` stay board-level. Dwell has no samples.
 
 Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"`/`"false"` for a checkbox. `name` is the swimlane, label or choice text, and `null` for a checkbox value. Label and custom-field groups use each card's **current** labels and field value, as the filters do.
 
 **Parent groups** use each card's current parent: the key is the parent card id as a string, `name` is its title, `field_id` is `null`, `group_by_field_id` is refused, and ties in the ranking go by title, then id.
 
-**Swimlane groups** are dated by the sample (*changed in 1.3*):
+**Swimlane groups** are dated by the sample:
 
 - cycle-time samples and throughput completions count under the swimlane the card was in at its first completion;
 - a dwell visit counts under the swimlane the card was in when it left the column (the one in effect just before the move that ended the visit, even when that move also changed swimlane);
@@ -147,7 +147,7 @@ For parent groups, `excluded` holds the cards with no parent together with the c
 
 For swimlane, parent and custom-field groups, the group sizes plus `excluded` equal the ungrouped number. For labels a card counts once in each named label group it carries, and at most once in Other, so the group sizes sum to the ungrouped number, minus `excluded`, plus, for each sample that has a group, the number of distinct groups its card lands in minus one.
 
-**How a range applies.** A duration sample belongs to the range its completion falls in. Bucketed outputs (throughput, cumulative flow) report only whole days and whole ISO weeks, dated in the board's `time_zone` (UTC when it is `null`, 1.3+), and today, which is still running, is never a bucket. WIP age is a snapshot: the range moves only its `cycle_time_percentiles`.
+**How a range applies.** A duration sample belongs to the range its completion falls in. Bucketed outputs (throughput, cumulative flow) report only whole days and whole ISO weeks, dated in the board's `time_zone` (UTC when it is `null`), and today, which is still running, is never a bucket. WIP age is a snapshot: the range moves only its `cycle_time_percentiles`.
 
 **Percentiles** are nearest-rank, in days at full precision (round for display). A percentile is `null` when its sample is too small: `p50` needs 5 values, `p85` needs 7 and `p95` needs 20. Clients draw nothing for a `null`, and never recompute it.
 
@@ -187,7 +187,7 @@ For swimlane, parent and custom-field groups, the group sizes plus `excluded` eq
 
 `excluded_incomplete_history` counts the cards left out only because their history is missing, broken or misdated. `reopened` is `true` when the card was reopened after this completion; its number does not change.
 
-*Added in 1.3* (additive): the response, and the `cycle_time` block of `metrics/overview/`, says how much of a typical cycle is waiting. Each sample's `wait_days` is its time in the last sub-column of stages that have sub-columns, except in columns that count that time as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)), and `work_days` is `value_days` minus `wait_days`. `lead_time` and the `grouping` groups do not carry `wait_share` or `wait_part_days`.
+The response, and the `cycle_time` block of `metrics/overview/`, says how much of a typical cycle is waiting. Each sample's `wait_days` is its time in the last sub-column of stages that have sub-columns, except in columns that count that time as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)), and `work_days` is `value_days` minus `wait_days`. `lead_time` and the `grouping` groups do not carry `wait_share` or `wait_part_days`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -200,7 +200,7 @@ For swimlane, parent and custom-field groups, the group sizes plus `excluded` eq
 
 Both are `null` on a board with no sub-columns, when the request selected no cards, while `percentiles.p50` is withheld, with fewer than 5 samples in the share (the percentile floor), and when their total time is zero. A cycle that spent time in a column with sub-columns with no sub-column record is left out of the share; its `wait_days` still counts that time as 0.
 
-*Added in 1.3*. The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
+The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
 
 ```json
 {
@@ -220,7 +220,7 @@ Both are `null` on a board with no sub-columns, when the request selected no car
 
 `cards` also names cards that appear only in `lead_time.samples`. With `group_by`, each `grouping.groups[]` entry gains `lead_time: {sample_size, percentiles}`. Top-level `sampled` and `samples_total` describe `samples` only; `lead_time.sampled` and `lead_time.samples_total` describe `lead_time.samples`.
 
-*Added in 1.3*. A [planned child](../features/child-cards.md#planned-children) does not count its planned time: dwell (Current and In period), WIP age samples and `past_p85` leave it out, and a released child is measured from its release.
+A [planned child](../features/child-cards.md#planned-children) does not count its planned time: dwell (Current and In period), WIP age samples and `past_p85` leave it out, and a released child is measured from its release.
 
 WIP counts are unchanged. The deprecated heatmap fields on `analytics/` (`avg_days_per_column`, `is_outlier`, `board_medians`) are frozen and still count a planned child's time; only their stalled cards follow the rule. A blocked planned child is still listed under Needs attention as `blocked`, never as stalled or past p85.
 
@@ -272,7 +272,7 @@ It takes `days`, `from_date`, `to_date`, `label_id` and `parent_id` as above and
     - An admin-only field is accepted only for board admins.
     - Any other id is a 400 (`invalid_query_param`).
 
-Response (cycle time is the same measure as `metrics/cycle-time/`; every number is computed on the server). A card counts under the swimlane it was in at the time (*changed in 1.3*):
+Response (cycle time is the same measure as `metrics/cycle-time/`; every number is computed on the server). A card counts under the swimlane it was in at the time:
 
 - `finished`, `median_days`, `p85_days` and `rolling_median` use the swimlane at the card's first completion;
 - `in_progress` uses its current swimlane;
@@ -283,9 +283,9 @@ Counts follow the swimlane at their moment and `blocked_share` the swimlane the 
 - `definition`, `board` `{finished, median_days, p85_days, split_work_days, split_wait_days, split_finished}`, and the two thresholds `status_threshold_pct` (20) and `status_min_finished` (10).
 - `swimlanes`: every swimlane in position order, empty ones included, each `{id, name, position, group, finished, in_progress, median_days, p85_days, blocked_share, rolling_median, status, trend, split_work_days, split_wait_days, split_finished}`.
     - `median_days` is `null` below 5 finished cards; `p85_days` is `null` below 7.
-    - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now). Blocked share therefore covers the same in-progress time as age and `in_progress` (*changed in 1.3*; before, the window ended at the first completion), and time a block spent in a done column never counts. `blocked_share` is `null` when no card was in progress.
+    - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now). Blocked share therefore covers the same in-progress time as age and `in_progress`, and time a block spent in a done column never counts. `blocked_share` is `null` when no card was in progress.
     - `rolling_median` has eight `{at, median_days, sample_size}` points. Each is the median of the cards finished in a window half as long as the period, ending at `at`; the first window ends at the middle of the period and the last at its end, or at now when the period ends later (a `to_date` of today ends at tomorrow's midnight). A window with fewer than 5 cards has `median_days: null`.
-    - `split_work_days`, `split_wait_days`, `split_finished` (*added in 1.3*; also on `board`): the work/wait split of In-period visits to columns with sub-columns, each attributed to the swimlane the card left the column from. Wait is time in last sub-columns, except in columns that count it as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)). `split_work_days` and `split_wait_days` are floats, `null` on a board with no column that has sub-columns, with no card in the range, or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no sub-columns or no card in the range.
+    - `split_work_days`, `split_wait_days`, `split_finished` (also on `board`): the work/wait split of In-period visits to columns with sub-columns, each attributed to the swimlane the card left the column from. Wait is time in last sub-columns, except in columns that count it as work ([`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)). `split_work_days` and `split_wait_days` are floats, `null` on a board with no column that has sub-columns, with no card in the range, or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no sub-columns or no card in the range.
     - `status` is `slower`, `in_line` or `faster` against the board median: more than 20% above or below, and only with at least 10 finished cards. Otherwise `null`.
     - `trend` is `{direction, first_days, last_days}` comparing the first and last rolling medians with the same 20% rule (`slower`, `steady`, `faster`). `null` with fewer than 5 finished cards or when either end point is withheld.
 - `grouping`: `null`, or with `group_by_field_id`, `{field_id, field_name, field_type, groups: [{key, name}]}` in the field's order; each swimlane's `group` is its value, `null` when it has none.
@@ -475,7 +475,7 @@ The mean wait time in a column's last sub-column (`0` when the column counts it 
 
 ### `GET /api/v1/boards/{id}/metrics/dwell/`
 
-*Added in 1.3.* Completed dwell time per column: the visits that closed in the range, each at its full length.
+Completed dwell time per column: the visits that closed in the range, each at its full length.
 
 ```json
 {
@@ -499,9 +499,9 @@ The mean wait time in a column's last sub-column (`0` when the column counts it 
 
 `columns` lists the columns that are not done, in position order, each with its own sample size and percentiles under the same sample-size rule. The individual visits are not returned.
 
-*Added in 1.3*: each column also carries `work_percentiles` and `wait_percentiles`, the same percentiles for the time before and in the stage's last sub-column. In a column with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13), `work_percentiles` covers all the recorded time and `wait_percentiles` is zeros. Both are `null` for a stage with no sub-columns. They are also `null` for every stage when the request selected no cards (for example a swimlane filter that matches nothing), because the stage's gates are not read in that case.
+Each column also carries `work_percentiles` and `wait_percentiles`, the same percentiles for the time before and in the stage's last sub-column. In a column with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13), `work_percentiles` covers all the recorded time and `wait_percentiles` is zeros. Both are `null` for a stage with no sub-columns. They are also `null` for every stage when the request selected no cards (for example a swimlane filter that matches nothing), because the stage's gates are not read in that case.
 
-*Added in 1.3* (additive): each column also splits its median into a work part and a wait part. Unlike the medians in `work_percentiles` and `wait_percentiles`, the two parts add up to `percentiles.p50` (within rounding).
+Each column also splits its median into a work part and a wait part. Unlike the medians in `work_percentiles` and `wait_percentiles`, the two parts add up to `percentiles.p50` (within rounding).
 
 | Field | Type | Description |
 |---|---|---|
@@ -516,7 +516,7 @@ The mean wait time in a column's last sub-column (`0` when the column counts it 
 
 All four are `null` for a stage with no sub-columns, and for every stage when the request selected no cards. The first three are also `null` while `percentiles.p50` is withheld, when fewer than 5 visits have a sub-column record (`split_sample_size` < 5, the same floor as the percentiles), and when the recorded visits have no time to split.
 
-*Added in 1.3* (additive): each column that has sub-columns also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a column with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
+Each column that has sub-columns also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a column with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
 
 ```json
 {
@@ -547,7 +547,7 @@ All four are `null` for a stage with no sub-columns, and for every stage when th
 | `end_count` | integer or null | Cards here at the end of the range's last day, never past now; `null` as for `start_count` |
 | `sample_size` | integer | Closed visits in the range that spent time in this sub-column |
 | `percentiles` | object | `{p50, p85, p95}` of the time those visits spent in this sub-column, in days, under the same sample-size rule; each is `null` when the sample is too small |
-| `blocked_days` | number | Blocked time in this sub-column inside the range, in days, unrounded (*Added in 1.3*) |
+| `blocked_days` | number | Blocked time in this sub-column inside the range, in days, unrounded |
 
 Limits and exceptions:
 
@@ -571,7 +571,7 @@ Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-c
 
 ### `GET /api/v1/boards/{id}/metrics/blocked/`
 
-*Added in 1.3.* Blocked time inside the range, under the same filters as every other metric.
+Blocked time inside the range, under the same filters as every other metric.
 
 ```json
 {
@@ -598,7 +598,7 @@ The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](board-analytics.m
 
 ### `GET /api/v1/boards/{id}/metrics/attention/`
 
-*Added in 1.3.* The cards that need attention now. The range moves only `cycle_time_percentiles`, as on `wip-age`.
+The cards that need attention now. The range moves only `cycle_time_percentiles`, as on `wip-age`.
 
 ```json
 {
@@ -620,7 +620,7 @@ The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](board-analytics.m
 - Each card not archived and not in a done column appears once, with every reason that applies, in this order:
     - `blocked`: manually or by a relation.
     - `past_p85`: in progress, and its age is greater than `cycle_time_percentiles.p85`; never when that is `null`.
-    - `stalled` (*1.3+*): it entered its current column more than that column's stale threshold ago, so swimlane moves and reorders do not reset it.
+    - `stalled`: it entered its current column more than that column's stale threshold ago, so swimlane moves and reorders do not reset it.
     - A [planned child](../features/child-cards.md#planned-children) is never `stalled`, and a released one counts from the later of its column entry and its release.
 - `waiting_excluded` is how many cards were left out because they are [waiting until a date](cards.md#waiting-until-since-13) that has not come. A waiting card that an active relation also blocks is listed, as `blocked`, with a `null` `block_reason`.
 - `block_reason` is the text of the card's manual block, trimmed of surrounding whitespace, when `reasons` includes `blocked`. It is `null` when the card is not blocked, when it is blocked only by a relation (which has no text), and when its block has no reason or only whitespace; it is never an empty string. It is free text a board member wrote, so render it as text, never as HTML.
@@ -637,7 +637,7 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 
 ### `GET /api/v1/boards/{id}/metrics/overview/`
 
-*Added in 1.3.* Every chart of the Analytics overview in one response, computed from **one** load of the board's history.
+Every chart of the Analytics overview in one response, computed from **one** load of the board's history.
 
 Calling `cycle-time`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked` and `attention` separately loads and replays that history seven times, which on a board with years of archived work holds several copies of it in the server process at once. The Analytics page uses this endpoint instead. The single-metric endpoints are unchanged and still answer on their own.
 
@@ -648,7 +648,7 @@ Calling `cycle-time`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `bloc
 - `period` (`day` or `week`, default `week`) as on `throughput`;
 - `limit` (see [Capped lists](#flow-metric-limit)), which caps each section's lists as its own endpoint does.
 
-With an integer `limit`, `wip_age.samples` is also cut to at most 170 (*changed in 1.3*) and each section's card list is cut to a byte budget (*changed in 1.3*, below). Without `limit`, or with `limit=all`, nothing is cut.
+With an integer `limit`, `wip_age.samples` is also cut to at most 170 and each section's card list is cut to a byte budget (below). Without `limit`, or with `limit=all`, nothing is cut.
 
 A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoints. The cumulative-flow `date` drill-down is not taken here; use `metrics/cumulative-flow/?date=` for it.
 
@@ -669,13 +669,13 @@ A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoi
 - `metrics/swimlanes` is not included; the Swimlanes view calls it on its own.
 
 <a id="flow-metric-overview-budget"></a>
-**Size budget** (*changed in 1.3*). With an integer `limit`, the Overview cuts its card lists so that long card titles, swimlane names and user names cannot take it past 1 MiB (see the known limit below).
+**Size budget**. With an integer `limit`, the Overview cuts its card lists so that long card titles, swimlane names and user names cannot take it past 1 MiB (see the known limit below).
 
 **Why a row count is not enough:** with 500-character emoji card titles, a 255-character emoji swimlane name and the longest user fields, one card's row in a `cards` list is about 4.2 KB. Each of the four sections that list cards passed 1 MiB on its own at `limit=300` (with 170 WIP-age samples and the other card lists nearly empty, the whole response was 1,455,667 B).
 
 **What is measured:** the server measures the JSON response as it will send it, including an indented one (`Accept: application/json; indent=4`). The browsable API's HTML page is not held to the budget.
 
-**Cumulative-flow days are thinned first** (*changed in 1.3*). The three sections with no per-card list (`cumulative_flow`, `dwell`, `blocked`) hold no card content, but `cumulative_flow.days` grows with columns times days (one count per column per day, up to 366 days). When the response does not fit:
+**Cumulative-flow days are thinned first**. The three sections with no per-card list (`cumulative_flow`, `dwell`, `blocked`) hold no card content, but `cumulative_flow.days` grows with columns times days (one count per column per day, up to 366 days). When the response does not fit:
 
 - The Overview first keeps fewer, evenly spaced `cumulative_flow.days`. The first and last day always stay, and at least two, so the chart's start and end are unchanged.
 - The section gains `sampled: true` and `days_total` (the days before the thinning), present only when it thinned.
@@ -694,7 +694,7 @@ A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoi
 
 **By the numbers:** on the worst-case test fixture the response is 1,017,885 B and keeps 47 WIP-age samples, 56 cycle-time and lead-time samples, 46 throughput cards and 27 attention items. With ordinary titles nothing is cut.
 
-**Known limit** (*accepted in 1.3*): the budget is held by cutting card lists and cumulative-flow days, never by dropping a column, a column's counts or a field.
+**Known limit**: the budget is held by cutting card lists and cumulative-flow days, never by dropping a column, a column's counts or a field.
 
 - A board still passes 1 MiB when its columns, with `cumulative_flow.days` thinned to two, reach the budget (1 MiB less the 16 KiB margin).
 - That is about 0.6 KB per column across the per-column sections `cumulative_flow.columns`, `dwell.columns`, `blocked.columns` and `wip_age.columns` and two days of counts with short column names, more with long ones, so roughly a thousand to two thousand columns. The four card-list sections count at their emptied size.
