@@ -180,6 +180,38 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, heig
       })
       }
 
+      if (!demo) {
+      // The echo line's "All N comments" button stays a 44px hit area without growing the pinned row.
+      test('the Card tab scroll body is at least 55% of the sheet right after posting a comment, and "All N comments" is a clear 44px target', async ({ page }) => {
+        const dialog = await openCard(page, false)
+        await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/comments/(\\?.*)?$`), (route) =>
+          route.request().method() === 'POST'
+            ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 802, body: 'Looks good', body_format: 'plain', author: BOARD_FULL.owner, created_at: '2026-12-21T00:00:00Z', updated_at: '2026-12-21T00:00:00Z', imported_from_username: null }) })
+            : route.fallback())
+        await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
+        const composer = dialog.getByTestId('comment-composer-pinned')
+        await composer.locator('[contenteditable="true"]').click()
+        await page.keyboard.type('Looks good')
+        await dialog.getByTestId('card-tab-composer').getByRole('button', { name: 'Post' }).click()
+        const echo = dialog.getByTestId('card-tab-composer-echo')
+        await expect(echo).toContainText('Posted')
+        const all = echo.getByRole('button', { name: /^All \d+ comments?$|^All comments$/ })
+        await expect(all).toBeVisible()
+        await expect.poll(() => bodyShare(dialog)).toBeGreaterThanOrEqual(0.55)
+        console.log(`#3530 body share ${width}x${height} just posted: ${(await bodyShare(dialog)).toFixed(3)}`)
+        const b = (await all.boundingBox())!
+        expect(b.height, 'All N comments height').toBeGreaterThanOrEqual(44)
+        for (const y of [b.y + 2, b.y + b.height - 2]) {
+          const hit = await all.evaluate((el, pt) => {
+            const r = el.getBoundingClientRect()
+            const top = document.elementFromPoint(r.left + r.width / 2, pt)
+            return !!top && (top === el || el.contains(top))
+          }, y)
+          expect(hit, `All N comments owns its pixel at y=${Math.round(y)}`).toBe(true)
+        }
+      })
+      }
+
       test('header and bottom-stack controls stay 44px and are not covered by a neighbor', async ({ page }) => {
         const dialog = await openCard(page, demo)
         await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
@@ -194,8 +226,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, heig
           ...['Move', 'Add', 'Comment'].map((name): [string, Locator] => [name, bar.getByRole('button', { name, exact: true })]),
         ]
         // The breadcrumb buttons, when the card has any (a card with a parent or a board trail).
-        const crumbs = dialog.getByRole('navigation').getByRole('button')
-        for (let i = 0; i < (await crumbs.count()); i++) targets.push([`breadcrumb ${i}`, crumbs.nth(i)])
+        // The breadcrumb row is a plain div (no navigation landmark): find its two buttons by the fixture's names.
+        const crumbs = dialog.getByRole('button', { name: new RegExp(`^(${BOARD_FULL.swimlanes[0].name}|${BOARD_FULL.columns.find((c) => c.id === CARD.column)!.name})$`) })
+        expect(await crumbs.count(), 'swimlane and column breadcrumb buttons').toBe(2)
+        for (let i = 0; i < 2; i++) targets.push([`breadcrumb ${i}`, crumbs.nth(i)])
         for (const [name, target] of targets) {
           expect(await target.count(), `${name} is present`).toBeGreaterThan(0)
           const b = (await target.first().boundingBox())!

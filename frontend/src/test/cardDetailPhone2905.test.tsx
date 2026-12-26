@@ -249,6 +249,15 @@ describe('Phone card sheet space (#3530)', () => {
     expect(within(footer).getByRole('button', { name: 'Delete card' })).toBeInTheDocument()
   })
 
+  it('phone: Archive and Delete end the Children tab scroll body too, for a card that has children', async () => {
+    goPhone()
+    rememberCardDetailTab('children')
+    await renderCard({ card: { ...card, child_count: 2 } })
+    expect(screen.getByRole('tab', { name: /^Children/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('card-sheet-footer'))
+    expect(screen.getByTestId('card-phone-bar')).toBeInTheDocument()
+  })
+
   it('phone: the footer stays pinned on Comments and history, whose composer sticks to the body foot', async () => {
     goPhone()
     rememberCardDetailTab('comments')

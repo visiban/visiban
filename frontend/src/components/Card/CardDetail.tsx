@@ -4410,7 +4410,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     <span className="shrink-0">Posted · You, just now:</span>
                     <span className="min-w-0 truncate">{justPosted.body}</span>
                     <span className="shrink-0" aria-hidden="true">·</span>
-                    <button type="button" onClick={() => { if (selectTab("comments")) showHistoryType("comment"); }} className="shrink-0 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                    <button type="button" onClick={() => { if (selectTab("comments")) showHistoryType("comment"); }} className={`shrink-0 underline text-info rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${phoneSheet ? "max-sm:relative max-sm:h-11 max-sm:-my-3.5 max-sm:inline-flex max-sm:items-center" : "max-sm:min-h-11"} [@media(pointer:coarse)]:min-h-11`}>
                       {commentCount === undefined ? "All comments" : `All ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
                     </button>
                   </>
