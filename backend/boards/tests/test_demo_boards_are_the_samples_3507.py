@@ -548,6 +548,11 @@ class LinkedCardsAgreeTests(SimpleTestCase):
                         self.assertEqual(parent["column"], {"Sales Pipeline": "Closed Won"}.get(parent_board, "Won"))
                         self.assertIn(child["column"], done[child_board])
                         self.assertLess(max(started), reached(parent, parent["column"]))
+                    elif order[parent_board][at + 1] in done[parent_board]:
+                        # About to close: what it still needs is picked up, or planned for after the close.
+                        self.assertFalse(untouched)
+                    elif at == 0:
+                        self.assertNotIn(child["column"], done[child_board])
                 elif parent["column"] in done[parent_board]:
                     self.assertIn(child["column"], done[child_board])
                     self.assertLessEqual(max(started), reached(parent, parent["column"]))
