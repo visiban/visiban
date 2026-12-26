@@ -71,7 +71,7 @@ Set `LOG_FORMAT=json` to write each application log record as one JSON object pe
 | Key | Present |
 |---|---|
 | `timestamp`, `level`, `logger`, `message`, `process` | Always. `timestamp` is UTC |
-| `status_code`, `method`, `route` | On records about a request. `route` is the URL pattern, such as `api/v1/boards/<board_pk>/cards/`, or `unresolved` |
+| `status_code`, `method`, `route` | On records about a request. `route` is the URL pattern, such as `api/v1/boards/(?P<board_pk>\d+)/cards/$`, or `unresolved` when the request matched nothing or was answered before routing (such as a CORS preflight) |
 | `exc_type`, `traceback` | When an exception was logged |
 
 - **Compose:** add `LOG_FORMAT=json` to `.env`, then run `docker compose -f docker-compose.prod.yml up -d`.
@@ -129,7 +129,7 @@ metrics:
 - **Ports:** the `backend` container serves port 9464 and the `analytics` container port 9465. No Service or Ingress carries them.
 - **Your own Secret:** set `metrics.existingSecret`, and `metrics.existingSecretKey` if the key is not `metrics-token`. You need this when `secret.existingSecret` is set, and it may be the same Secret. Without a usable token source the chart refuses to render.
 - **Why a `PodMonitor` and not a `ServiceMonitor`:** each process keeps its own counts, so Prometheus has to scrape every container of every replica. A `ServiceMonitor` would also need the metrics ports on a Service.
-- **The operator's labels:** it adds `pod` and `container`, which tell the replicas and the two processes apart, and sets `job` to `<namespace>/<release name>`. Use that in the first alert below.
+- **The operator's labels:** it adds `pod` and `container`, which tell the replicas and the two processes apart, and sets `job` to `<namespace>/<PodMonitor name>`. The `PodMonitor` takes the chart's full name, so release `kanban` in namespace `visiban` gives `visiban/kanban-visiban`. Use your value in the first alert below.
 - **Without the operator:** leave `podMonitor` off and point your own pod discovery at the two container ports, `metrics` and `an-metrics`.
 - **Network policies:** with `networkPolicy.enabled` and an empty `metrics.networkPolicy.from`, nobody can scrape. Never open port 8000 to Prometheus instead: that lets it reach the whole application without passing nginx.
 
@@ -145,10 +145,10 @@ metrics:
 | `visiban_channel_layer_send_failures_total` | counter | `kind`: `board`, `group`, `recheck` |
 | `process_*` | mixed | none. Memory, CPU, open files and start time of the process |
 
-- **`route`** is the URL pattern, such as `api/share/<str:token>/`, never the address that was requested. A request that matched nothing is `unresolved`, and every MCP request is `/mcp`.
+- **`route`** is the URL pattern, such as `api/v1/boards/(?P<board_pk>\d+)/cards/$`, never the address that was requested. Router patterns are regular expressions, so escape their backslashes in PromQL: `route="api/v1/boards/(?P<board_pk>\\d+)/cards/$"`. A request is `unresolved` when it matched nothing or was answered before routing (such as a CORS preflight), and every MCP request is `/mcp`.
 - **`method`** is `OTHER` for anything that is not a standard method.
 - **`code`** is `500` when the application failed before it answered and `499` when the client left first.
-- **Size is bounded.** Series come only from Visiban's own URL patterns and the standard methods. A scrape is usually around 1 MB, and at most about 7 MB per process if someone tries every method on every URL.
+- **Size is bounded.** Series come only from Visiban's own URL patterns and the standard methods. A scrape is usually around 1 MB. If someone tries every method on every URL, it grows to about 7 MB per process, plus a little for each extra status code.
 - **Duration** stops when the response starts, so a long download does not count as slow.
 - **`accepted` includes refusals that need a reason code.** A signed-out user or a non-member is accepted and closed at once, so the browser can read why. `refused` is every handshake that ended without an accept.
 - **Send failures** are messages Valkey did not accept, as in an outage. A message dropped because one connection's queue was full is not counted.
@@ -162,7 +162,7 @@ Starting points. Adjust the numbers to your own traffic.
 
 | Alert when | Expression |
 |---|---|
-| A process stopped answering | `up{job="visiban"} == 0` for 2 minutes |
+| A process stopped answering | `up{job="visiban"} == 0` for 2 minutes. With the Prometheus Operator, match its `job` value, such as `up{job="visiban/kanban-visiban"} == 0` |
 | More than 5% of requests fail | `sum(rate(visiban_http_requests_total{code=~"5.."}[5m])) / sum(rate(visiban_http_requests_total[5m])) > 0.05` for 10 minutes |
 | The slowest 5% of requests take over 2.5 s | `histogram_quantile(0.95, sum by (le) (rate(visiban_http_request_duration_seconds_bucket[5m]))) > 2.5` for 10 minutes |
 | Live updates are being lost | `sum(increase(visiban_channel_layer_send_failures_total[5m])) > 0` |
