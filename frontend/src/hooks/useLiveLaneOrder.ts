@@ -449,7 +449,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const noteRemote = useCallback((subject?: string) => {
     frames.current += 1;
     if (subject !== undefined) { frameSubjects.current.add(subject); unreadSubjects.current.set(subject, now()); }
-  }, []);
+  }, [now]);
   // React batches this with the frame's own updates: one render, whose changes are the frame's, whether or not
   // it changed anything.
   const noteFrameApplied = useCallback(() => { setApplied(frames.current); }, []);
