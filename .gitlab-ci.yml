@@ -1086,6 +1086,10 @@ backend-test:
         - docs/architecture/open-core-boundary-extension-points.md
         - requirements*.txt
         - .gitlab-ci.yml
+        # test_flow_metrics.py reads both, so every job backend-test-coverage
+        # needs must list them too, or the pipeline cannot be created.
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services: &backend-test-services
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
@@ -1173,6 +1177,8 @@ backend-test-migrations:
         - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services: *backend-test-services
   variables: *backend-test-variables
@@ -1382,6 +1388,8 @@ backend-test-coverage:
         - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
     - !reference [.pip-floor, script]
@@ -2756,6 +2764,8 @@ backend-test-git-lens:
         - backend/**/*
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
@@ -2827,6 +2837,8 @@ backend-test-mcp:
         - backend/**/*
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
         - docs/api/mcp.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services:
@@ -4001,15 +4013,15 @@ docs-site-test:
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm test
 
-# External links in docs/ (#3428). Scheduled pipelines only, and allow_failure:
-# another site going down must never block a merge request. Fails (orange) on a
+# External links in docs/ (#3428). Nightly schedule only (CVE_SCAN), and
+# allow_failure: another site going down must never block a merge request. Fails (orange) on a
 # 404, a 410 or a host that does not resolve.
 docs-external-links:
   stage: test
   needs: []
   image: ${DOCKERHUB_MIRROR}/node:24-alpine
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CVE_SCAN == "true"'
       allow_failure: true
   script:
     - node docs-site/scripts/check-external-links.mjs

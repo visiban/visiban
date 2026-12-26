@@ -97,6 +97,7 @@ export const elsewhere = {
   'administration/limits-webhooks/': ['administration/configuration/'],
   'architecture/open-core-boundary-extension-points/': ['architecture/open-core-boundary/'],
   'api/stable-uids/': ['features/stable-uids/'],
+  'features/stable-uids/': ['api/stable-uids/'], // and back: releases still have the old path
   'architecture/data-model-stages-audit/': ['architecture/data-model/'],
   'architecture/data-model-custom-fields/': ['architecture/data-model/'],
   'administration/sizing/': ['getting-started/installation/'],
