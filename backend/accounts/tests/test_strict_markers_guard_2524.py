@@ -71,7 +71,7 @@ def test_ci_slow_job_is_split_into_four_shards_with_distinct_outputs():
         "--splits $CI_NODE_TOTAL",
         '-m "slow and not migrations"',
         "--strict-markers --nomigrations",
-        "-o faulthandler_timeout=300",
+        "-o faulthandler_timeout=900",
         "--data-file=.coverage.slow-${CI_NODE_INDEX} ",
         "--junitxml=test-results/junit-slow-${CI_NODE_INDEX}.xml",
         "junit: backend/test-results/junit-slow-*.xml",

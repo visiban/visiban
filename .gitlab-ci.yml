@@ -1073,6 +1073,17 @@ backend-test:
         - backend/**/*
         # test_entry_requirements_1923.py reads it (the frontend suite shares it).
         - frontend/src/test/fixtures/entry-requirements-cases.json
+        # test_flow_metrics.py requires both pages to quote every definition verbatim.
+        - docs/features/flow-metrics.md
+        - docs/adr/0014-flow-metric-definitions.md
+        # test_management_commands.py runs its recovery snippets.
+        - docs/getting-started/first-boot.md
+        # webhooks/tests/test_dispatch.py checks its Event coverage section.
+        - docs/api/events.md
+        # test_card_extension_group_2905.py requires all three to name every group.
+        - docs/api/card-relations.md
+        - docs/development/card-detail-extensions.md
+        - docs/architecture/open-core-boundary-extension-points.md
         - requirements*.txt
         - .gitlab-ci.yml
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -1151,7 +1162,8 @@ backend-test-migrations:
   stage: test
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  # Same rules as backend-test, spelled out rather than `*backend-test-rules`:
+  # Same rules as backend-test, minus the docs pages its tests read (no migration
+  # test reads them), spelled out rather than `*backend-test-rules`:
   # scripts/wait-for-main-pipeline.py --check-ci-file reads rules as text and
   # fails closed on an aliased rules value (it cannot rule out `manual` on main).
   rules:
@@ -1225,8 +1237,8 @@ backend-test-slow:
         # SampleBoardDriftTests is marked slow so it runs in this job, whose list
         # holds them all: the demo specs and the exporter are under _*.py below,
         # the committed samples and CSVs under sample_boards/ and sample-boards/
-        # (README.md included), the docs table here. backend-test fires on
-        # backend/** only, so it would miss a docs-only or README-only edit.
+        # (README.md included), the docs table here. backend-test's list has neither
+        # that table nor sample-boards/, so it would miss an edit to only those.
         - backend/boards/tests/test_sample_export_2774.py
         - backend/boards/tests/test_demo_boards_are_the_samples_3507.py
         # Importing a sample with its child board (#3507): all four pairs run here.
@@ -1274,6 +1286,10 @@ backend-test-slow:
     - cd backend
     # --nomigrations like the shards. Four pytest-split shards (#2816, #3157, #3307) because
     # this job was usually the last input backend-test-coverage waited on.
+    # faulthandler_timeout is 900, not backend-test's 300 (#3541): the slowest slow test
+    # runs 125 s and a loaded runner doubled it past 300 s, and the stack dump then
+    # segfaulted the whole shard (exit 139) under `coverage run`. The dump is only a
+    # hang diagnostic, so it must fire well past any test that is slow but finishing.
     # Split from the same .test_durations and algorithm as backend-test (a class's
     # seed is paid on every shard it lands on, #3307); pytest-split
     # balances only what -m leaves selected. The `slow-` prefix keeps these
@@ -1286,7 +1302,7 @@ backend-test-slow:
         -m "slow and not migrations"
         --strict-markers --nomigrations
         --junitxml=test-results/junit-slow-${CI_NODE_INDEX}.xml
-        -o faulthandler_timeout=300
+        -o faulthandler_timeout=900
         -v
   allow_failure: false
   artifacts:

@@ -222,7 +222,7 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
     # Not named ``test_a_...`` (#3312): pytest runs a TestCase's tests in name
     # order and the first one also pays the class seed in its setup, so that
     # name put the class seed and this reseed in one test, against the 300 s
-    # faulthandler_timeout of backend-test-slow.
+    # faulthandler_timeout backend-test-slow had then (900 s since #3541).
     def test_same_day_reseed_writes_the_same_history(self):
         history = Card.objects.filter(title__contains=HISTORY_TITLE_MARK)
 
