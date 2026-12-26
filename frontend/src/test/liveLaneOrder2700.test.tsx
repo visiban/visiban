@@ -634,3 +634,60 @@ describe('useLiveLaneOrder: a re-sort that is already held (#3508)', () => {
     expect(names(h.result.current.displayed)).toEqual(names(AFTER))
   })
 })
+
+// Server values are read after the frame that changed them, and an own write asks for a read as well (#3508).
+describe('useLiveLaneOrder: whose hold an own values read releases (#3508)', () => {
+  const at = () => { vi.advanceTimersByTime(10); return Date.now() }
+  const start = () => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true, valuesReadAt: Date.now() })
+    let last: Partial<Props> = { ordered: BEFORE, valuesReadAt: Date.now() }
+    const show = (p: Partial<Props>) => act(() => { last = { ...last, ...p }; h.rerender({ sortOn: true, busy: true, ...last } as Props) })
+    const frame = (subject: string, p: Partial<Props> = {}) => act(() => { h.result.current.noteRemote(subject); show(p); h.result.current.noteFrameApplied() })
+    const own = (subject: string) => act(() => { h.result.current.noteOwnChange(subject) })
+    return { show, frame, own, order: () => names(h.result.current.displayed) }
+  }
+
+  it.each([
+    ['a frame', (h: ReturnType<typeof start>) => h.frame('card:99', { ordered: AFTER })],
+    ["a frame's values read", (h: ReturnType<typeof start>) => { h.frame('card:99'); h.show({ ordered: AFTER, valuesReadAt: at() }) }],
+  ])("%s holds a teammate's re-sort through the read an autosave asks for", (_n, teammate) => {
+    const h = start()
+    teammate(h)
+    at()
+    h.own('card:12')
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+  })
+
+  it('keeps it through the read of an autosave that changed the data itself', () => {
+    const h = start()
+    h.frame('card:99', { ordered: AFTER })
+    at()
+    act(() => { h.own('card:12'); h.show({ dataKey: 1 }) })
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+  })
+
+  it("the viewer's own write releases the read its echo asked for, at once", () => {
+    const h = start()
+    h.frame('card:12')
+    h.show({ ordered: AFTER, valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+    at()
+    h.own('card:12')
+    expect(h.order()).toEqual(names(AFTER))
+  })
+
+  it('and when that read lands after the write, the next read releases it', () => {
+    const h = start()
+    const asked = at()
+    at()
+    h.frame('card:12')
+    at()
+    h.own('card:12')
+    h.show({ ordered: AFTER, valuesReadAt: asked })
+    expect(h.order()).toEqual(names(BEFORE))
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(AFTER))
+  })
+})

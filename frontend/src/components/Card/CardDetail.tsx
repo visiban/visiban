@@ -132,6 +132,12 @@ import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastFullLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { ChevronDownIcon } from "../Layout/shellIcons";
 
+/** How a save that fails after the sheet closed names its field (#3508). A custom field uses its own name. */
+const PATCH_FIELD_LABELS: Readonly<Record<string, string | undefined>> = {
+  title: "Title", description: "Description", next_action: "Next action", assignee_id: "Assignee", priority: "Priority",
+  due_date: "Due date", weight: "Weight", label_ids: "Labels", external_ref: "Pull request link",
+};
+
 /** The #445 card-face fields, recomputed from the detail sheet's checklist so
  *  the face suffix updates at once after a local edit. Mirrors the server's
  *  _checklist_open_due_dates / _checklist_open_assignee_ids. */
@@ -1252,7 +1258,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // The sheet closed before the answer, so its own alert is gone (#3508).
       if (!mountedRef.current) {
         const fieldId = patch.custom_field_values?.[0]?.field_definition;
-        toast.notify(lateSaveFailureToast(prev, board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? "Change", err));
+        const name = board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? PATCH_FIELD_LABELS[Object.keys(patch)[0]];
+        toast.notify(lateSaveFailureToast(card, name ?? "Change", err)); // `card`: the saved title, not one typed here.
       }
       throw err;
     } finally {

@@ -64,3 +64,12 @@ export function unmetEditors(
   });
 }
 
+/**
+ * Window event telling BoardView that the viewer saved a card outside it: App hosts "Fill in" (#2571), and the lane
+ * order has to know the save is the viewer's own (#3508). `detail: { cardId: number }`; fire it after applying the card.
+ */
+export const OWN_CARD_SAVED_EVENT = "visiban:own-card-saved";
+
+export function announceOwnCardSaved(cardId: number): void {
+  window.dispatchEvent(new CustomEvent(OWN_CARD_SAVED_EVENT, { detail: { cardId } }));
+}

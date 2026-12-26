@@ -85,7 +85,7 @@ Pinned values render as `Field name: value` chips beside labels and checklist pr
 
 ### Quick edit from the card face
 
-Click a checkbox chip to toggle it, or a dropdown chip to pick a value; a dotted underline marks an editable one. Members can do this only on cards they created; admins, the board owner and moderators on any card. Edit other types in the card detail panel. If a save fails, the card keeps its old value and a message offers **Retry**.
+Click a checkbox chip to toggle it, or a dropdown chip to pick a value; a dotted underline marks an editable one. Members can do this only on cards they created; admins, the board owner and moderators on any card. Edit other types in the card detail panel. If a save fails, the card keeps its old value and a message says so and offers **Retry** (unless you may not change that card).
 
 ## Custom fields in the card detail panel
 

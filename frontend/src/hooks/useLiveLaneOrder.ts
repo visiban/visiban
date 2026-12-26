@@ -230,6 +230,12 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // What the frames being handled now are about, and what the frames that made the held re-sort were about (#3508).
   const frameSubjects = useRef(new Set<string>());
   const heldSubjects = useRef(new Set<string>());
+  // The same for server values, which are read after the frame that changed them: when each frame about a subject came,
+  // until a read asked for later lands, and the subjects behind the re-read in this render.
+  const unreadSubjects = useRef(new Map<string, number>());
+  const readSubjects = useRef<string[]>([]);
+  // The viewer's writes noted since the effect below last ran; undefined releases any hold.
+  const ownSubjects = useRef<(string | undefined)[]>([]);
   const lastInput = useRef(Number.NEGATIVE_INFINITY);
   const anchorLane = useRef<number | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -336,10 +342,15 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const ownChangeAt = useRef<number | null>(null);
   const lastReadAt = useRef<number | null>(null);
   const remoteRead = useRef(false);
+  // The viewer's changes the next own read answers: named ones, and whether there was one without a name.
+  const ownUnread = useRef(new Set<string>());
+  const ownUnnamed = useRef(false);
   // A data change that no frame or refetch brought is the viewer's own.
   useEffect(() => {
     if (applied > handled.current || reloads.current > 0) return;
     ownChangeAt.current = now();
+    // A write noted in this same render names the change.
+    if (ownSubjects.current.length === 0) ownUnnamed.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the data changes; `applied` changing is a frame, not a data change
   }, [dataKey]);
   useEffect(() => {
@@ -348,11 +359,19 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     lastReadAt.current = valuesReadAt;
     if (valuesReadAt === null) return;
     const own = ownChangeAt.current !== null && valuesReadAt >= ownChangeAt.current;
-    if (own) ownChangeAt.current = null;
     remoteRead.current = reread && !own;
+    // A frame that came after the read was asked for may or may not be in it, so it stays for the next one too.
+    readSubjects.current = [...unreadSubjects.current.keys()];
+    for (const [s, at] of unreadSubjects.current) if (at <= valuesReadAt) unreadSubjects.current.delete(s);
+    if (!own) return;
+    ownChangeAt.current = null;
+    const release = ownUnnamed.current || [...ownUnread.current].some((s) => heldSubjects.current.has(s));
+    ownUnnamed.current = false;
+    ownUnread.current.clear();
     // The echo's own re-read, requested before the write was confirmed, may be held already. The read
     // that carries the viewer's change often has the same order, so no order change would release it.
-    if (own && holdTimer.current) applyOrder(targetRef.current, false);
+    // A teammate's hold stays: an autosave from the open card asks for a read too (#3508).
+    if (release && holdTimer.current) applyOrder(targetRef.current, false);
   }, [valuesReadAt, applyOrder]);
 
   // A new wanted order: apply an own change at once, hold a remote one.
@@ -365,7 +384,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
       return;
     }
     if (frameAuthor.current) batchAuthor.current = frameAuthor.current;
-    for (const s of frameSubjects.current) heldSubjects.current.add(s);
+    for (const s of [...frameSubjects.current, ...(remoteRead.current ? readSubjects.current : [])]) heldSubjects.current.add(s);
     if (keep && !holdTimer.current) tryApply();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
   }, [targetKey]);
@@ -373,13 +392,12 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // The viewer's own write, confirmed after its echo was already held (#3486). Only a held order moves: with
   // "Keep sorted" off there is no hold, and a write that changed no order must not thaw the frozen one.
   const [ownNoted, setOwnNoted] = useState(0);
-  // The writes noted since the effect last ran; undefined releases any hold.
-  const ownSubjects = useRef<(string | undefined)[]>([]);
   useEffect(() => {
     if (ownNoted === 0) return;
     ownChangeAt.current = now();
     const noted = ownSubjects.current;
     ownSubjects.current = [];
+    for (const s of noted) { if (s === undefined) ownUnnamed.current = true; else ownUnread.current.add(s); }
     if (holdTimer.current && noted.some((s) => s === undefined || heldSubjects.current.has(s))) applyOrder(targetRef.current, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per noted change
   }, [ownNoted]);
@@ -430,7 +448,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   const noteRemote = useCallback((subject?: string) => {
     frames.current += 1;
-    if (subject !== undefined) frameSubjects.current.add(subject);
+    if (subject !== undefined) { frameSubjects.current.add(subject); unreadSubjects.current.set(subject, now()); }
   }, []);
   // React batches this with the frame's own updates: one render, whose changes are the frame's, whether or not
   // it changed anything.

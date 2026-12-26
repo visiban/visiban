@@ -461,5 +461,6 @@ describe("the page is hidden or unloaded with the list open (#3508)", () => {
     expect(screen.getAllByRole("option", { selected: true }).map((o) => o.textContent)).toEqual(["beta", "gamma"]);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); });
     expect(onCommit).toHaveBeenLastCalledWith(["gamma", "beta"]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

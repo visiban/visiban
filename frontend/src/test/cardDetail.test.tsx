@@ -1976,6 +1976,15 @@ describe('CardDetail', () => {
     await act(async () => { view.rerender(<ToastProvider><div /></ToastProvider>) })
     expect(mockUpdateCard).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { custom_field_values: [{ field_definition: 5, value: '["web","ios"]' }] })
     expect(await screen.findByText('Platforms not saved on “Test Card”')).toBeInTheDocument()
+    view.unmount()
+    // A built-in field is named too, so two that fail are two messages.
+    const again = render(<ToastProvider><CardDetail {...defaultProps()} /></ToastProvider>)
+    mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+    const title = screen.getByDisplayValue('Test Card')
+    fireEvent.change(title, { target: { value: 'New name' } })
+    fireEvent.blur(title)
+    again.rerender(<ToastProvider><div /></ToastProvider>)
+    expect(await screen.findByText('Title not saved on “Test Card”')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('Check your connection and try again.')
   })
 

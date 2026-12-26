@@ -7085,6 +7085,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
           it.each([
             ['create', 'card.created', created, () => rowCardProps.onCardAdded!(created)],
             ['quick edit', 'card.updated', edited, () => rowCardProps.onCardUpdated!(edited)],
+            ['"Fill in" save, which App hosts,', 'card.updated', edited, () => window.dispatchEvent(new CustomEvent('visiban:own-card-saved', { detail: { cardId: 1 } }))],
           ])('%s re-sorts at once', (_n, event, data, respond) => {
             start()
             act(() => { capturedSocketEvent!({ event, data }) })

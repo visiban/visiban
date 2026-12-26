@@ -71,6 +71,8 @@ describe('App "Fill in" wiring (#2571)', () => {
 
   it("inline Fill in takes the toast down, portals the dialog and retries the surface's own target", async () => {
     const user = userEvent.setup()
+    const saved = vi.fn()
+    window.addEventListener('visiban:own-card-saved', saved, { once: true })
     const toast = await open()
     await user.click(screen.getByRole('button', { name: 'inline fill in' }))
 
@@ -83,6 +85,8 @@ describe('App "Fill in" wiring (#2571)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith(TARGET))
     expect(updateCard).toHaveBeenCalledWith(1, 7, { custom_field_values: [] })
+    // The board's lane order has to know the save is the viewer's own (#3508).
+    expect((saved.mock.calls[0][0] as CustomEvent).detail).toEqual({ cardId: 7 })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 

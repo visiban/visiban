@@ -15,6 +15,7 @@ import { getCardChildrenRollup, getCardParentState, getCardStatus } from "../../
 import { activeDueDate, plannedStateMovesWithCard, type CardPlannedFields } from "../../utils/plannedFields";
 import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
+import { OWN_CARD_SAVED_EVENT } from "./entryResolve";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
 import { pinnedDimensionStates } from "../../utils/dimensionChips";
@@ -843,6 +844,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     liveLanesRef.current?.noteOwnChange(subject);
     refreshValuesRef.current();
   }, []);
+  useEffect(() => {
+    const onSaved = (e: Event) => {
+      const id = (e as CustomEvent<{ cardId?: number }>).detail?.cardId;
+      if (typeof id === "number") noteOwnWrite(`card:${id}`);
+    };
+    window.addEventListener(OWN_CARD_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(OWN_CARD_SAVED_EVENT, onSaved);
+  }, [noteOwnWrite]);
   const onOwnCardAdded = useCallback((card: Card) => { onCardAdded(card); noteOwnWrite(`card:${card.id}`); }, [onCardAdded, noteOwnWrite]);
   const onOwnCardUpdated = useCallback((card: Card) => { onCardUpdated(card); noteOwnWrite(`card:${card.id}`); }, [onCardUpdated, noteOwnWrite]);
   // #3202 — Preview as… a member. While a preview is on, the board is read-only: every

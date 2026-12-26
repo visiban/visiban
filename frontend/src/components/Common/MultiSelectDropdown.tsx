@@ -183,6 +183,8 @@ export default function MultiSelectDropdown({
   };
 
   const commitDraft = () => {
+    // The list can still be open after a failed save (the page was hidden): this attempt's outcome replaces that one.
+    setError(null);
     // Untouched, or already what is stored: writing it could only undo a change that arrived while open (#3487).
     if (sameSet(draft, current) || handedRef.current === draft) return;
     handedRef.current = draft;
