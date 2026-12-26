@@ -148,20 +148,52 @@ describe('AddColumnModal', () => {
   })
 })
 
-// #3477 — where the new column will go.
-describe('AddColumnModal position line (#3477)', () => {
-  it('shows the line above Name and describes Name with it', () => {
-    setup({ positionText: 'Goes at the end, after “Done”.' })
+// #3527 — choosing where the new column goes.
+describe('AddColumnModal Position field (#3527)', () => {
+  const positionOptions = [
+    { value: 'start', label: 'At the start' },
+    { value: '1', label: 'After “To Do”' },
+    { value: '2', label: 'At the end, after “Done”' },
+  ]
+
+  it('shows a labeled select between Name and the limits, and describes Name with the choice', () => {
+    setup({ positionOptions, position: '1' })
     const name = screen.getByLabelText('Name *')
-    expect(name).toHaveAccessibleDescription('Goes at the end, after “Done”.')
-    const line = screen.getByText('Goes at the end, after “Done”.')
-    expect(line.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(line).toHaveClass('break-words')
+    const select = screen.getByRole('combobox', { name: 'Position' })
+    expect(select).toHaveValue('1')
+    expect(name).toHaveFocus()
+    expect(name).toHaveAccessibleDescription('Position: After “To Do”.')
+    expect(name.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(select.compareDocumentPosition(screen.getByLabelText('WIP limit (optional)')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual(positionOptions.map((o) => o.label))
+    expect(select).not.toHaveAttribute('aria-describedby')
   })
 
-  it('draws no line and no description without one', () => {
-    setup({ positionText: null })
+  it('reports a change, and is described by the intake note while it shows', async () => {
+    const onPositionChange = vi.fn()
+    setup({ positionOptions, position: 'start', onPositionChange, willBecomeIntake: true })
+    const select = screen.getByRole('combobox', { name: 'Position' })
+    expect(select).toHaveAccessibleDescription(/intake column/)
+    await userEvent.setup().selectOptions(select, '2')
+    expect(onPositionChange).toHaveBeenCalledWith('2')
+  })
+
+  it('is disabled while saving, and a failed create keeps it and the typed name', async () => {
+    let fail: (e: Error) => void = () => {}
+    vi.mocked(createColumn).mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+    setup({ positionOptions, position: '1' })
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Name *'), 'QA{Enter}')
+    expect(screen.getByRole('combobox', { name: 'Position' })).toBeDisabled()
+    await act(async () => { fail(new Error('no')) })
+    expect(screen.getByRole('combobox', { name: 'Position' })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'Position' })).toHaveValue('1')
+    expect(screen.getByLabelText('Name *')).toHaveValue('QA')
+  })
+
+  it('draws no field and no description on a board with no columns', () => {
+    setup({ positionOptions: [] })
+    expect(screen.queryByRole('combobox', { name: 'Position' })).toBeNull()
     expect(screen.getByLabelText('Name *')).not.toHaveAttribute('aria-describedby')
-    expect(screen.queryByText(/^Goes /)).toBeNull()
   })
 })

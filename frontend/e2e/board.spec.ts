@@ -75,7 +75,7 @@ test.describe('board view', () => {
     await page.route(`**/api/v1/boards/${one.id}/columns/`, async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const name = JSON.parse(route.request().postData() ?? '{}').name as string
-      const col = { ...COLUMN_TODO, id: nextId, uid: `col00000${nextId}x`, name, position: server.length, wip_limit: null }
+      const col = { ...COLUMN_TODO, id: nextId, uid: `col00000${nextId}x`, name, position: server.length, wip_limit: null, is_done: name === 'Done' }
       nextId += 1
       server = [...server, col]
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(col) })
@@ -108,12 +108,13 @@ test.describe('board view', () => {
     await page.getByRole('button', { name: '+ Add column' }).focus()
     await page.keyboard.press('Enter')
     await expect(note).toBeVisible()
-    const where = dialog.locator('#add-column-position')
-    // No columns, no line.
-    await expect(where).toHaveCount(0)
+    const position = dialog.getByRole('combobox', { name: 'Position' })
+    const where = position.locator('option:checked')
+    // No columns, no field.
+    await expect(position).toHaveCount(0)
     await addAnother('Backlog')
-    await expect(where).toHaveText('Goes at the end, after “Backlog”.')
-    await expect(name).toHaveAccessibleDescription('Goes at the end, after “Backlog”.')
+    await expect(where).toHaveText('At the end, after “Backlog”')
+    await expect(name).toHaveAccessibleDescription('Position: At the end, after “Backlog”.')
     // A not-done column exists now, so the next one is not the intake.
     await expect(note).toHaveCount(0)
     await addAnother('Doing')
@@ -124,14 +125,18 @@ test.describe('board view', () => {
     // The empty-state button that opened it is gone: focus goes to the board, not <body>.
     await expect(page.getByRole('region', { name: 'Board', exact: true })).toBeFocused()
 
-    // No toolbar button (#3336); Board actions appends.
+    // No toolbar button (#3336); Board actions defaults to before Done (#3527).
     await expect(page.getByTestId('toolbar-add-column')).toHaveCount(0)
     const actions = page.getByRole('banner').getByRole('button', { name: 'Board actions', exact: true })
     await actions.focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Add column…' }).focus()
     await page.keyboard.press('Enter')
-    await expect(where).toHaveText('Goes at the end, after “Done”.')
+    await expect(where).toHaveText('After “Doing”')
+    // Choose the end by keyboard, then type the name and press Enter.
+    await position.focus()
+    await page.keyboard.type('At the end')
+    await expect(where).toHaveText('At the end, after “Done”')
     await name.fill('Released')
     await page.keyboard.press('Enter')
     await expect(dialog).toBeHidden()
@@ -143,11 +148,11 @@ test.describe('board view', () => {
     await page.getByRole('button', { name: 'Actions for column "Backlog"' }).focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Insert column right' }).click()
-    await expect(where).toHaveText('Goes between “Backlog” and “Doing”.')
+    await expect(where).toHaveText('After “Backlog”')
     await addAnother('Ready')
-    await expect(where).toHaveText('Goes between “Ready” and “Doing”.')
+    await expect(where).toHaveText('After “Ready”')
     await addAnother('Review')
-    await expect(where).toHaveText('Goes between “Review” and “Doing”.')
+    await expect(where).toHaveText('After “Review”')
     await dialog.getByRole('button', { name: 'Done', exact: true }).click()
     await expect.poll(names).toEqual(['Backlog', 'Ready', 'Review', 'Doing', 'Done', 'Released'])
 
@@ -160,7 +165,7 @@ test.describe('board view', () => {
     }
     await runCommand('Add column')
     await expect(name).toBeFocused()
-    await expect(name).toHaveAccessibleDescription('Goes at the end, after “Released”.')
+    await expect(name).toHaveAccessibleDescription('Position: At the end, after “Released”.')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)

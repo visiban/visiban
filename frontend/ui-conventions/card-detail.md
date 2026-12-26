@@ -199,6 +199,7 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
   | `GroupAccessTab` inline Role | Migrated (#3463) |
   | `CopyFieldSetDialog` board, set | Migrated (#3463) |
   | `StageSettingsPanel` track field, exception lane, exception track | Migrated (#3463) |
+  | `AddColumnModal` Position | Kept: inside a bottom sheet (#3527) |
 
 - **The phone sheet has no visible title (#3458, decided).** It is a named `role="dialog"` (`sheetLabel ?? ariaLabel`), so a screen reader hears what it is for; sighted users have the field's own visible label on the trigger directly above the scrim and the 44px Close row. A visible title would duplicate that label and cost a row of height on a short phone. Do not add one unless the trigger shows neither the field's label nor its current value. The Board settings Section picker's label is screen-reader-only, but its trigger shows the current section name, which is enough context.
 - **Never toggle `disabled` on a control during its own async save.** A disabled button drops the focus `SelectDropdown` just returned to it; ignore re-entry while saving instead (`CardNeededField`).

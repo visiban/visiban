@@ -58,13 +58,13 @@ Both highlight in blue across their full length on hover. Separators are mouse-o
 
 To add a column:
 
-- **Add column…** in **Board actions ⋮** (desktop menu and phone sheet) <span class="vb-version" title="Added in 1.3">1.3+</span>: it appends a column at the end.
-- **Add column…** in the [command palette](keyboard-shortcuts.md) (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) <span class="vb-version" title="Added in 1.3">1.3+</span>, which also appends.
+- **Add column…** in **Board actions ⋮** (desktop menu and phone sheet) <span class="vb-version" title="Added in 1.3">1.3+</span>.
+- **Add column…** in the [command palette](keyboard-shortcuts.md) (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>) <span class="vb-version" title="Added in 1.3">1.3+</span>.
 - **Insert column left / Insert column right** in a column's `⋮` kebab menu insert a column on that side of it.
 
-The **Add Column** dialog has two ways to finish <span class="vb-version" title="Added in 1.3">1.3+</span>: **Add Column** (or <kbd>Enter</kbd>) creates the column and closes the dialog; **Add and add another** creates it, clears the fields and leaves the dialog open with the cursor in **Name**, so you can set up a board's columns in one pass. Columns added that way after **Insert column left / right** land side by side in the order you enter them. Once one has been added, **Cancel** reads **Done**, since closing does not remove it.
+The **Add Column** dialog has two ways to finish <span class="vb-version" title="Added in 1.3">1.3+</span>: **Add Column** (or <kbd>Enter</kbd>) creates the column and closes the dialog; **Add and add another** creates it, clears the fields and leaves the dialog open with the cursor in **Name**, so you can set up a board's columns in one pass. After each add, **Position** moves to right after the column you just added, so columns land in the order you enter them. Once one has been added, **Cancel** reads **Done**, since closing does not remove it.
 
-A line above **Name** says where the column will go, for example *Goes at the end, after “Done”.* or *Goes between “Backlog” and “In Progress”.* <span class="vb-version" title="Added in 1.3">1.3+</span> It follows changes other people make to the columns while the dialog is open. A board with no columns shows no line.
+**Position** in the dialog says where the new column goes, and lets you change it: *At the start*, or after any column, hidden and collapsed ones included <span class="vb-version" title="Added in 1.3">1.3+</span>. **Add column…** in Board actions or the command palette (and **+ Add column** on a phone) starts just before the done columns at the end of the board, or at the end if the last column is not a done column. **Insert column left / right** and the **+** separators start at the spot you chose. If other people change the columns while the dialog is open, your choice stays after the same column; if that column is deleted, it moves to the nearest column before it. A board with no columns shows no field.
 
 **Add column…** in Board actions and the command palette's **Add column…** / **Add swimlane…** are for board admins on the Board tab in Cards view, and are not offered while the site is in maintenance mode (except to site admins).
 

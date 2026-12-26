@@ -223,14 +223,22 @@ vi.mock('../components/Card/CardDetail', async () => {
 })
 // Id the stubbed dialog's next "Confirm Add" creates; tests adding two distinct columns change it.
 let stubAddedColumnId = 99
+// The onAdded the dialog held when a create started: the real one calls it after the request (#3527).
+let retainedOnAdded: ((col: never) => unknown) | null = null
 vi.mock('../components/Board/AddColumnModal', async () => {
   const { default: RealAddColumnModal } = await vi.importActual<typeof import('../components/Board/AddColumnModal')>('../components/Board/AddColumnModal')
   return {
-    default: (props: { positionText?: string | null; onAdded: (col: { id: number; name: string; position: number; color: string; wip_limit: null; weight_limit: null; allow_card_creation: true; is_done: false }) => void }) => {
+    default: (props: { position?: string; positionOptions?: { value: string; label: string }[]; onPositionChange?: (v: string) => void; willBecomeIntake?: boolean; onClose: () => void; onAdded: (col: { id: number; name: string; position: number; color: string; wip_limit: null; weight_limit: null; allow_card_creation: true; is_done: false }) => void }) => {
       if (renderRealColumnModals) return <RealAddColumnModal {...(props as unknown as React.ComponentProps<typeof RealAddColumnModal>)} />
       return (
         <div data-testid="add-column-modal">
-          <p data-testid="add-column-position">{props.positionText}</p>
+          <p data-testid="add-column-position">{props.positionOptions?.find((o) => o.value === props.position)?.label}</p>
+          <p data-testid="add-column-intake">{String(!!props.willBecomeIntake)}</p>
+          <select data-testid="add-column-select" value={props.position} onChange={(e) => props.onPositionChange?.(e.target.value)}>
+            {props.positionOptions?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <button onClick={() => { retainedOnAdded = props.onAdded }}>Start Add</button>
+          <button onClick={props.onClose}>Close Add</button>
           <button onClick={() => props.onAdded({ id: stubAddedColumnId, name: 'New Column', position: 2, color: '#000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false })}>
             Confirm Add
           </button>
@@ -2752,15 +2760,18 @@ describe('BoardView', () => {
     })
 
     it('consecutive inserts advance the position, so columns land in the order entered (#3336)', async () => {
-      const ctx = setup()
-      const first = makeBoard().columns[0]
-      render(<BoardView {...defaultProps()} />)
+      const [first, last] = makeBoard().columns
+      let ctx = setup({ columns: [first, last] })
+      const view = render(<BoardView {...defaultProps()} />)
       await act(async () => {})
       await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${first.name}` }))
-      expect((await confirm(ctx)).indexOf(99)).toBe(0)
+      stubAddedColumnId = 98
+      expect(await confirm(ctx)).toEqual([98, first.id, last.id])
       // The dialog stays open ("Add and add another"): the next one goes after the one just added.
-      expect((await confirm(ctx)).indexOf(99)).toBe(1)
-      expect((await confirm(ctx)).filter((id) => id === 99)).toHaveLength(1)
+      ctx = setup({ columns: [{ ...first, id: 98, name: 'A' }, first, last] })
+      view.rerender(<BoardView {...defaultProps()} />)
+      stubAddedColumnId = 99
+      expect(await confirm(ctx)).toEqual([98, 99, first.id, last.id])
     })
 
     // The context's board is static, so column 98 staying last is what a failed order save leaves behind.
@@ -2775,7 +2786,10 @@ describe('BoardView', () => {
       stubAddedColumnId = 98
       expect((await confirm(ctx))[0]).toBe(98)
       stubAddedColumnId = 99
-      expect(await confirm(ctx)).toEqual([x.id, y.id, 98, 99])
+      // It follows 98 where the failed save left it, which is where the create already put it: no order call.
+      vi.mocked(ctx.reorderColumns).mockClear()
+      await userEvent.setup().click(screen.getByText('Confirm Add'))
+      expect(ctx.reorderColumns).not.toHaveBeenCalled()
     })
 
     it('the next insert follows the last one added after someone else adds a column (#3336)', async () => {
@@ -2841,8 +2855,8 @@ describe('BoardView', () => {
     })
 
     it('the second column inserts at 1 (left) and 2 (right): each header gets its own index', async () => {
-      const ctx = setup()
-      const second = makeBoard().columns[1]
+      const [x, second] = makeBoard().columns
+      const ctx = setup({ columns: [x, second, { ...second, id: 12, name: 'QA', position: 2 }] })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
       await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${second.name}` }))
@@ -2851,36 +2865,42 @@ describe('BoardView', () => {
       expect((await confirm(ctx)).indexOf(99)).toBe(2)
     })
 
-    // #3477 — the dialog says where the column goes, from the same index the insert uses.
-    describe('position line (#3477)', () => {
+    // #3527 — the Position select, the intake note and the insert read one index.
+    describe('Add Column position (#3527)', () => {
       const line = () => screen.getByTestId('add-column-position').textContent
-      const end = 'Goes at the end, after “Done”.'
-      const start = 'Goes at the start, before “To Do”.'
-      const between = 'Goes between “To Do” and “Done”.'
+      // The default on To Do, Done (done): just before Done.
+      const start = 'At the start'
+      const between = 'After “To Do”'
+      const end = 'At the end, after “Done”'
       const column = (id: number, name: string) => ({ ...makeBoard().columns[0], id, name })
+      const doneBoard = () => {
+        const [todo, done] = makeBoard().columns
+        return [todo, { ...done, is_done: true }]
+      }
       async function renderBoard() {
-        mockBoardContextValue = defaultContext()
+        mockBoardContextValue = defaultContext({ board: makeBoard({ columns: doneBoard() }) })
         const view = render(<BoardView {...defaultProps()} />)
         await act(async () => {})
         return view
       }
       const setColumns = async (view: ReturnType<typeof render>, columns: BoardFull['columns']) => {
-        mockBoardContextValue = defaultContext({ board: makeBoard({ columns }) })
+        // useBoard's reorderColumns is stable; the dialog may call the one it captured before this change.
+        mockBoardContextValue = defaultContext({ board: makeBoard({ columns }), reorderColumns: mockBoardContextValue.reorderColumns })
         view.rerender(<BoardView {...defaultProps()} />)
         await act(async () => {})
       }
       const click = (name: string) => userEvent.setup().click(screen.getByRole('button', { name }))
 
-      it('says the end for Board actions and ⌘K', async () => {
+      it('defaults to before Done for Board actions and ⌘K', async () => {
         await renderBoard()
         await openBoardActions()
         await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Add column…' }))
-        expect(line()).toBe(end)
+        expect(line()).toBe(between)
         act(() => { getPageActions()[0].run() })
-        expect(line()).toBe(end)
+        expect(line()).toBe(between)
       })
 
-      it('says the end for the phone board\'s "+ Add column"', async () => {
+      it('defaults to before Done for the phone board\'s "+ Add column"', async () => {
         const original = window.matchMedia
         Object.defineProperty(window, 'matchMedia', {
           configurable: true,
@@ -2890,13 +2910,13 @@ describe('BoardView', () => {
         try {
           await renderBoard()
           await click('+ Add column')
-          expect(line()).toBe(end)
+          expect(line()).toBe(between)
         } finally {
           Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: original })
         }
       })
 
-      it('names the neighbors for the column menu, the header separators and a lane separator', async () => {
+      it('prefills the chosen spot for the column menu, the header separators and a lane separator', async () => {
         const { container } = await renderBoard()
         await click('Add left of To Do')
         expect(line()).toBe(start)
@@ -2914,53 +2934,140 @@ describe('BoardView', () => {
         expect(line()).toBe(between)
       })
 
-      it('moves on after each add, for an append and for an insert', async () => {
-        const [todo, done] = makeBoard().columns
-        const added = column(99, 'New Column')
-        const view = await renderBoard()
-        act(() => { getPageActions()[0].run() })
-        await click('Confirm Add')
-        await setColumns(view, [todo, done, added])
-        expect(line()).toBe('Goes at the end, after “New Column”.')
+      const reorder = () => vi.mocked(mockBoardContextValue.reorderColumns)
+      const openPalette = () => act(() => { getPageActions()[0].run() })
+      const pick = (value: string) => userEvent.setup().selectOptions(screen.getByTestId('add-column-select'), value)
+      // The create request is in flight: what the dialog calls afterward is what it held now.
+      const startAdd = () => click('Start Add')
+      const finishAdd = (id: number) => act(async () => { void retainedOnAdded?.(column(id, 'New Column') as never) })
+      const [todo, done] = doneBoard()
+      const qa = column(12, 'QA')
 
-        await setColumns(view, [todo, done])
-        await click('Add right of To Do')
-        await click('Confirm Add')
-        await setColumns(view, [todo, added, done])
-        expect(line()).toBe('Goes between “New Column” and “Done”.')
+      it('defaults again from the columns there when the palette is used after they changed', async () => {
+        const view = await renderBoard()
+        await setColumns(view, [todo, qa, done])
+        openPalette()
+        expect(line()).toBe('After “QA”')
       })
 
-      it('follows another user\'s add, rename, reorder and delete while open, and matches where the column lands', async () => {
-        const [todo, done] = makeBoard().columns
-        const qa = column(12, 'QA')
+      it('inserts where the select says, for the start, the middle and the end', async () => {
+        await renderBoard()
+        openPalette()
+        for (const [value, order] of [['start', [99, todo.id, done.id]], [String(todo.id), [todo.id, 99, done.id]]] as const) {
+          openPalette()
+          await pick(value)
+          await click('Confirm Add')
+          expect(reorder().mock.calls.at(-1)![0]).toEqual(order)
+        }
+        reorder().mockClear()
+        openPalette()
+        await pick(String(done.id))
+        await click('Confirm Add')
+        // Appending needs no order call.
+        expect(reorder()).not.toHaveBeenCalled()
+      })
+
+      it('keeps the intake note in step with the select', async () => {
+        await renderBoard()
+        openPalette()
+        expect(screen.getByTestId('add-column-intake')).toHaveTextContent('false')
+        await pick('start')
+        expect(screen.getByTestId('add-column-intake')).toHaveTextContent('true')
+      })
+
+      it.each([
+        ['added', [todo, qa, done], [todo.id, 99, qa.id, done.id]],
+        ['deleted', [done], [99, done.id]],
+        ['reordered', [done, todo], [done.id, todo.id, 99]],
+      ] as const)('orders the columns as they are after one was %s during the create', async (_what, columns, order) => {
+        const view = await renderBoard()
+        openPalette()
+        await startAdd()
+        await setColumns(view, [...columns])
+        await finishAdd(99)
+        if (order.at(-1) === 99) expect(reorder()).not.toHaveBeenCalled()
+        else expect(reorder().mock.calls.at(-1)![0]).toEqual(order)
+      })
+
+      it('lands before Done when the socket echo arrives before the response', async () => {
+        const view = await renderBoard()
+        openPalette()
+        await startAdd()
+        await setColumns(view, [todo, done, column(99, 'New Column')])
+        await finishAdd(99)
+        expect(reorder().mock.calls.at(-1)![0]).toEqual([todo.id, 99, done.id])
+      })
+
+      it('moves right of each added column, and lets the choice change between adds', async () => {
+        const view = await renderBoard()
+        openPalette()
+        await click('Confirm Add')
+        const first = column(99, 'First')
+        await setColumns(view, [todo, first, done])
+        expect(line()).toBe('After “First”')
+        stubAddedColumnId = 100
+        await click('Confirm Add')
+        expect(reorder().mock.calls.at(-1)![0]).toEqual([todo.id, 99, 100, done.id])
+        await setColumns(view, [todo, first, column(100, 'Second'), done])
+        expect(line()).toBe('After “Second”')
+        await pick('start')
+        stubAddedColumnId = 101
+        await click('Confirm Add')
+        expect(reorder().mock.calls.at(-1)![0]).toEqual([101, todo.id, 99, 100, done.id])
+        stubAddedColumnId = 99
+      })
+
+      it('defaults after a column the failed order save left last', async () => {
+        const view = await renderBoard()
+        openPalette()
+        await click('Confirm Add')
+        await setColumns(view, [todo, done, column(99, 'New Column')])
+        expect(line()).toBe('At the end, after “New Column”')
+      })
+
+      it('adds in the order entered on a blank board, with no order call', async () => {
+        mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [] }) })
+        const view = render(<BoardView {...defaultProps()} />)
+        await act(async () => {})
+        openPalette()
+        await click('Confirm Add')
+        const first = column(99, 'First')
+        await setColumns(view, [first])
+        expect(line()).toBe('At the end, after “First”')
+        stubAddedColumnId = 100
+        await click('Confirm Add')
+        stubAddedColumnId = 99
+        expect(reorder()).not.toHaveBeenCalled()
+      })
+
+      it('does not let a save that outlives Cancel overwrite the reopened dialog', async () => {
+        await renderBoard()
+        openPalette()
+        await startAdd()
+        await click('Close Add')
+        openPalette()
+        await pick('start')
+        await finishAdd(99)
+        expect(line()).toBe(start)
+      })
+
+      it('follows its neighbor through another user\'s add, rename, reorder and delete', async () => {
         const view = await renderBoard()
         await click('Add right of To Do')
         await setColumns(view, [todo, qa, done])
-        expect(line()).toBe('Goes between “To Do” and “QA”.')
-        await setColumns(view, [todo, { ...qa, name: 'Testing' }, done])
-        expect(line()).toBe('Goes between “To Do” and “Testing”.')
-        await setColumns(view, [done, todo, qa])
-        expect(line()).toBe('Goes between “Done” and “To Do”.')
-        await setColumns(view, [qa])
-        expect(line()).toBe('Goes at the end, after “QA”.')
+        expect(line()).toBe(between)
+        await setColumns(view, [todo, done])
+        await setColumns(view, [{ ...todo, name: 'Ideas' }, done])
+        expect(line()).toBe('After “Ideas”')
         await setColumns(view, [done, todo])
-        expect(line()).toBe('Goes between “Done” and “To Do”.')
+        expect(line()).toBe('At the end, after “To Do”')
+        await setColumns(view, [done, qa])
+        expect(line()).toBe(start)
         await click('Confirm Add')
-        expect(vi.mocked(mockBoardContextValue.reorderColumns).mock.calls.at(-1)![0]).toEqual([done.id, 99, todo.id])
+        expect(reorder().mock.calls.at(-1)![0]).toEqual([99, done.id, qa.id])
       })
 
-      it('stays right of the just-added column when another user adds one at the start', async () => {
-        const [todo, done] = makeBoard().columns
-        const added = column(99, 'New Column')
-        const view = await renderBoard()
-        await click('Add right of To Do')
-        await click('Confirm Add')
-        await setColumns(view, [todo, added, done])
-        await setColumns(view, [column(12, 'QA'), todo, added, done])
-        expect(line()).toBe('Goes between “New Column” and “Done”.')
-      })
-
-      it('draws no line on a board with no columns', async () => {
+      it('offers no position on a board with no columns', async () => {
         const view = await renderBoard()
         act(() => { getPageActions()[0].run() })
         await setColumns(view, [])

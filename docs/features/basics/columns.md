@@ -9,7 +9,7 @@ You need the Admin role on the board.
 ## Add a column
 
 1. Open the board's **⋮** menu (**Board actions**) and choose **Add column…**. On a board with no columns, click **+ Add column**.
-2. Enter a **Name**. Names are unique on a board. **WIP limit**, **Weight limit** and **Color** are optional.
+2. Enter a **Name**. Names are unique on a board. **WIP limit**, **Weight limit** and **Color** are optional. **Position** says where the column goes; it starts just before your done columns (at the end if the last column is not a done column), and you can change it.
 3. Click **Add Column**, or **Add and add another** to keep going.
 
 A new column takes no new cards until you turn on **Allow card creation** in its [Column settings](#change-a-column).
