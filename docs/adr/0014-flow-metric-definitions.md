@@ -6,7 +6,7 @@
 | **Date** | 2026-11-01 |
 | **Issues** | #1532, #448, #458, #459, #1100, #1151 |
 
-Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
+Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; that migration changed only the links.
 
 **Decision:** every flow metric is computed from `CardMovement` by one service module (`boards/services/flow_metrics.py`, built by #448), using the [flow metric definitions](../development/flow-metric-definitions.md). REST, MCP and the Summary and Analytics views call that service. There is one exception: #459's live overlay (see [Bottleneck overlay](../development/flow-metric-definitions.md#bottleneck-overlay-459)) computes its medians in the browser, from a value the server derives by these rules. A card's time in its current column is not its lead time, and without one written definition the charts would disagree with each other.
 
@@ -47,3 +47,5 @@ The full specification is [Flow metric definitions](../development/flow-metric-d
 - <a id="swimlane-comparison-2266"></a>[Swimlane comparison (#2266)](../development/flow-metric-definitions.md#swimlane-comparison-2266)
 - <a id="where-current-code-disagrees"></a>[Where current code disagrees](../development/flow-metric-definitions.md#where-current-code-disagrees)
 - <a id="changes-handed-to-448"></a>[Changes handed to #448](../development/flow-metric-definitions.md#changes-handed-to-448)
+
+Note (2026-12-26, #3405): the specification moved to [Flow metric definitions](../development/flow-metric-definitions.md); this record is now a summary. Later options: #2050 (opt-in commitment point), #2051 (board time zone).

@@ -30,6 +30,8 @@ runInNewContext(source, {
   },
 })
 const [, wide, narrow] = nodes
+// The box keeps its size when only the table inside it grows, so both are watched.
+assert.deepEqual(observed, [wide.box, wide, narrow.box, narrow])
 Object.assign(wide.box, { scrollWidth: 900, clientWidth: 300 })
 Object.assign(narrow.box, { scrollWidth: 300, clientWidth: 300 })
 notify(observed.map((target) => ({ target })))

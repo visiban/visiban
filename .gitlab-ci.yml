@@ -2766,6 +2766,8 @@ backend-test-git-lens:
         - .gitlab-ci.yml
         - docs/development/flow-metric-definitions.md
         - docs/features/flow-metrics.md
+        # backend-test-coverage runs on it and needs this job.
+        - frontend/src/test/fixtures/entry-requirements-cases.json
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
@@ -2840,6 +2842,8 @@ backend-test-mcp:
         - docs/development/flow-metric-definitions.md
         - docs/features/flow-metrics.md
         - docs/api/mcp.md
+        # backend-test-coverage runs on it and needs this job.
+        - frontend/src/test/fixtures/entry-requirements-cases.json
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine

@@ -49,7 +49,7 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 
 1. Take the next number. Run `ls docs/adr/` and use the highest number plus one. Numbers are never reused or renumbered, even when a record is superseded or withdrawn. If two branches pick the same number, the one that merges second renumbers its file and fixes its links.
 2. Copy [0000-template.md](0000-template.md) to `docs/adr/NNNN-short-title.md`. The title is lowercase words joined by hyphens, a few words long, and names the subject rather than the outcome (`websocket-access-recheck-cost`, not `keep-the-window`).
-3. Fill in the **Status**, **Date** and **Issues** table, then the sections the template lists. Keep a record to the decision and its reasons: a measured table or a spec the code must match belongs in it, but a feature guide belongs in `docs/features/`.
+3. Fill in the **Status**, **Date** and **Issues** table, then the sections the template lists. Keep a record to the decision and its reasons: a measured table or a short spec the code must match belongs in it. A long spec goes in `docs/development/`, linked from the record, and a feature guide belongs in `docs/features/`.
 4. Add the record to the table above, and to the "Decision records" group in `docs-site/sidebar.mjs` (`npm run check:sidebar` fails on a page the sidebar does not list).
 5. Link to the record from the code or docs that depend on it, with its file name: `docs/adr/0014-flow-metric-definitions.md`. A link that names only a heading in a long page rots.
 

@@ -3001,8 +3001,9 @@ class SwimlaneComparisonTests(EndpointFixture):
         self.assertEqual(self.client.get(self.url("swimlanes")).status_code, 403)
 
     def test_a_reopened_cards_time_after_the_reopen_counts_toward_blocked_share(self):
-        # Pins the rule in ADR 0014 (#2297): blocked share counts every round
-        # of work, the one after a reopen included, as age and in_progress do.
+        # Pins the rule in docs/development/flow-metric-definitions.md (#2297):
+        # blocked share counts every round of work, the one after a reopen
+        # included, as age and in_progress do.
         card = self.path(self.backlog, 30, self.doing, 15, self.done, 10, self.review, 5, lane=self.lane)
         block = lambda begin, end: CardBlock.objects.create(  # noqa: E731
             card=card, board=self.board, reason="r", blocked_at=self.ago(begin), unblocked_at=self.ago(end),

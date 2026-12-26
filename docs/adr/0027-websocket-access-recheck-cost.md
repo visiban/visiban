@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Status** | Accepted 2026-12-26 (owner sign-off, #2008); implemented as recommended on 2026-12-12. The owner's ruling is recorded as a dated note under this record. |
-| **Date** | 2026-12-12 |
+| **Date** | 2026-12-26 |
 | **Issues** | #2008 |
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.

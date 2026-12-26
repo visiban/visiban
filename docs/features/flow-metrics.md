@@ -17,7 +17,7 @@ Mark your done columns first, then read every flow number against the definition
 
 ## Flow metric definitions
 
-Every chart, API response and MCP tool uses these. The [flow metric definitions](../development/flow-metric-definitions.md) decision record has the full rules, including reopened cards, missing history, percentiles and time zones.
+Every chart, API response and MCP tool uses these. The [flow metric definitions](../development/flow-metric-definitions.md) specification has the full rules, including reopened cards, missing history, percentiles and time zones.
 
 | Metric | Definition |
 |---|---|
