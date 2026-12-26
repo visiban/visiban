@@ -37,6 +37,7 @@ A missing index, a data-volume change, or a query-plan flip can leave the query 
 | Home's My cards | `GET /api/v1/cards/mine/` as `demo3` (`my_cards`) | Home's "My cards" list ([#3138](https://gitlab.com/visiban/visiban/-/issues/3138), scenario added in [#3192](https://gitlab.com/visiban/visiban/-/issues/3192), 2026-12-19) |
 | Home's My checks | `GET /api/v1/cards/dimension-plans/mine/` as `loadtest_checks` (`my_checks`) | Home's "My checks" list ([#3497](https://gitlab.com/visiban/visiban/-/issues/3497), scenario added in [#3503](https://gitlab.com/visiban/visiban/-/issues/3503)) |
 | Group move preview | `GET /api/v1/groups/{id}/move-preview/?parent=` (`move_preview`) | 4 boards of 2,500 cards under a group and its subgroup, half assigned to members who lose access under the move ([#3148](https://gitlab.com/visiban/visiban/-/issues/3148)). |
+| WebSocket access re-check | `PATCH` a card until the last of 100 sockets on its board has the `card.updated` frame (`ws_access_recheck`) | 100 sockets of one plain member on the load-test board, the owner writing once per 0.5 s ([#2008](https://gitlab.com/visiban/visiban/-/issues/2008)) |
 | Children view | `GET /api/v1/boards/{id}/children-view/` on the parent board (`children_view`) | Children mode's first page ([#2370](https://gitlab.com/visiban/visiban/-/issues/2370)) |
 | Scale-100 summary probe | `GET /api/v1/boards/{id}/summary/` on the exit-run fixture (`summary_scale100_p95_ms`) | An opt-in probe of the 1,000-swimlane, 12k-card shape |
 | Linked child board | `GET /api/v1/boards/{id}/full/` and `GET /api/v1/boards/{id}/cards/` on the linked board (`linked_board_full`, `linked_card_list`) | 500 cards, every one linked to a parent on one of 5 parent boards ([#2424](https://gitlab.com/visiban/visiban/-/issues/2424)) |
@@ -130,6 +131,10 @@ A missing index, a data-volume change, or a query-plan flip can leave the query 
 - **Public share link token:** it is revoked after the second pass, because the #2726 re-measure re-runs the same sampler against it.
 - **Public share link budget:** 180 ms, set from the 2026-12-19 scheduled run (job 19141221967, p95 127.5 ms).
 - **Dimension matrix:** page 1 is linear in cards x dimensions; the cursor page is served from page 1's snapshot. See [Dimension matrix](#dimension-matrix-2745).
+- **WebSocket re-check cost:** each socket re-checks its user's access at most once per window (about 7 s with jitter), on the one thread per process that runs Channels' database work, so frames queue behind the re-checks of every other socket. Query-count tests cannot see this.
+- **WebSocket re-check sample:** wall time from sending the `PATCH` until the last socket has the frame. 45 writes 0.5 s apart span several windows.
+- **WebSocket client:** the script speaks the protocol with the standard library (no client package is a backend dependency), plain `ws` only, with tickets from `POST /api/v1/auth/ws-ticket/`.
+- **WebSocket re-check budget:** pending ([#2008](https://gitlab.com/visiban/visiban/-/issues/2008)); not memory-gated. A laptop run (2026-12-26, in-memory channel layer, load1 about 12, not a NUC figure) read 293 ms p95 with 100 sockets and 120 ms with one.
 
 This job is additive. `perf-check` and `perf-bench` are unchanged and still run where they already did. `perf-check`'s own description ([`.claude/agents/perf-check.md`](https://gitlab.com/visiban/visiban/-/blob/main/.claude/agents/perf-check.md)) now states the division of labor: a query-count guard doesn't satisfy a latency budget.
 
@@ -309,10 +314,11 @@ It isn't a silent default. The self-test fails a scenario whose budget is null w
         - p95 with the index: 75.7 and 74.1 ms. Without it: 75.1 and 71.9 ms. p50 62.8 to 64.9 ms in every arm.
         - The planner used the index (an index-only scan for the distinct board and assignee read). Most of the table is under the moved group here, so a board-id scan reads little extra; an install with much archived or unassigned history under the group may differ.
 - `my_cards` ([#3192](https://gitlab.com/visiban/visiban/-/issues/3192)) is pending against [#3267](https://gitlab.com/visiban/visiban/-/issues/3267). NUC runs since 2026-12-20 have recorded it; the local EXPLAIN is in [the `my_cards` EXPLAIN note](#the-my_cards-explain-3192).
-- `my_checks` ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503), the read of [#3497](https://gitlab.com/visiban/visiban/-/issues/3497)) is committed at 100 ms p95, from job 19320913525 (2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC, load1 about 1): 68.5 ms. It is measured after every other scenario.
+- `my_checks` ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503), the read of [#3497](https://gitlab.com/visiban/visiban/-/issues/3497)) is committed at 100 ms p95, from job 19320913525 (2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC, load1 about 1): 68.5 ms. Only `ws_access_recheck` is measured after it.
+- `ws_access_recheck` ([#2008](https://gitlab.com/visiban/visiban/-/issues/2008)) is pending against #2008 until a NUC run records it. It is measured last: it rewrites one card's title.
 - `dimension_matrix`, `dimension_matrix_next_page` and `dimension_matrix_500` ([#2745](https://gitlab.com/visiban/visiban/-/issues/2745), the matrix read of #2652) are committed at 260, 85 and 120 ms p95, from the same job: 183.6, 58.4 and 82.2 ms.
     - The earlier run with them (job 19169379243, 2026-12-21) ran on a loaded host (load1 about 18, 90% of CPU busy), so no budget was taken from it. See [Dimension matrix](#dimension-matrix-2745).
-    - `my_cards` is the one scenario named here that is still pending; every other scenario in this list is committed.
+    - `my_cards` ([#3267](https://gitlab.com/visiban/visiban/-/issues/3267)) and `ws_access_recheck` are the only pending scenarios; every other one is committed.
     - In job 19320913525, `card_search` breached on its first pass (103.3 ms against 100 ms) and recovered on the re-measure (84.3 ms). Its budget is unchanged.
 - The whole file was re-derived on 2026-11-25 from NUC job 18346366386 (scheduled run, pipeline 3111903584, `main` at `f22f8d19a`, `gitlab-runner-nuc-3-visiban`).
     - All 42 scenarios were in the artifact and the job passed `--server-pid-file`, so every scenario has a committed p95 budget and, for the 27 then in `_MEMORY_GATED`, a committed `budget_peak_rss_mb`.

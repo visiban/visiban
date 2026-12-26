@@ -49,6 +49,7 @@ cursor page, as a one-board user (#1805).
   - dimension_matrix        GET  .../{dimension matrix board}/dimension-matrix/?group=column&sort=<first field>:age  (#2745, 2,000 cards x 12 dimensions, page 1)
   - dimension_matrix_next_page  the same read with page 1's next_cursor ("Show 50 more", served from the page-1 snapshot)
   - dimension_matrix_500    the page-1 read on the 500-card board (the #2652 acceptance size)
+  - ws_access_recheck       PATCH a card until the last of 100 sockets on its board has the frame (#2008)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -109,6 +110,10 @@ import os
 import re
 import statistics
 import sys
+import base64
+import selectors
+import socket
+import struct
 import threading
 import time
 import urllib.parse
@@ -557,10 +562,18 @@ _MY_CARDS_SCENARIOS = ("my_cards",)
 # room for a smaller --extra-boards while still refusing an unassigned fixture.
 MY_CARDS_MIN_COUNT = 1000
 # #3503: Home's "My checks" list, as loadtest_checks (seeded by --owned-checks-boards, its own
-# boards). Measured LAST, so no earlier scenario's server heap changes.
+# boards). Measured after every HTTP scenario but ws_access_recheck, so no earlier one's server
+# heap changes.
 _MY_CHECKS_SCENARIOS = ("my_checks",)
 # The fixture leaves about 4,900 open checks of 12,000 owned; an unseeded or mostly-resolved one is refused.
 MY_CHECKS_MIN_COUNT = 3000
+# #2008: the cost of the per-socket access re-check (boards/consumers.py ACCESS_RECHECK_SECONDS,
+# about 7 s with jitter). Every socket's re-check runs on one thread per server process, so
+# frames queue behind them. The writes are paced so the timed ones span several windows.
+_WS_SCENARIOS = ("ws_access_recheck",)
+WS_SOCKETS = 100
+WS_WRITE_INTERVAL_SECONDS = 0.5
+WS_DELIVERY_TIMEOUT_SECONDS = 30
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
 # the movements pages are plain paged queries.
@@ -1264,7 +1277,7 @@ def _self_test():
             if _ok:
                 failures.append(f"_check_my_checks_body refused {_body!r} (#3503)")
     for name in (list(eps) + list(_HOME_COUNTS_SCENARIOS) + list(_MY_CARDS_SCENARIOS)
-                 + list(_MY_CHECKS_SCENARIOS)):
+                 + list(_MY_CHECKS_SCENARIOS) + list(_WS_SCENARIOS)):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -1272,6 +1285,17 @@ def _self_test():
                 f"scenario {name!r} has no budget_p95_ms in nightly-load-test-baseline.json "
                 "and no explicit pending_budget issue reference (#1810)"
             )
+    # #2008: the hand-written WebSocket client. Frames split across reads, both length forms.
+    if _ws_url("http://x:8000", 3, "a b") != "ws://x:8000/ws/boards/3/?ticket=a%20b":
+        failures.append("_ws_url must name the board socket with the quoted ticket (#2008)")
+    _long = b"z" * 300
+    _wire = b"\x81\x02hi" + b"\x81\x7e\x01\x2c" + _long
+    if _ws_parse_frames(_wire) != ([(1, b"hi"), (1, _long)], b"") \
+            or _ws_parse_frames(_wire[:-1]) != ([(1, b"hi")], _wire[4:-1]) \
+            or _ws_parse_frames(_wire[:6]) != ([(1, b"hi")], _wire[4:6]):
+        failures.append("_ws_parse_frames must split whole frames and keep a partial one (#2008)")
+    if _ws_client_frame(0xA, b"ab", b"\x00\x00\x00\x00") != b"\x8a\x82\x00\x00\x00\x00ab":
+        failures.append("_ws_client_frame must build a masked pong (#2008)")
     # run()'s budget branch: no baseline entry => measure-only, never a violation,
     # even at an absurd p95; an entry over budget is still flagged.
     if _evaluate_budget("board_list", 10**9, {"board_full": {"budget_p95_ms": 1}}) != (None, None, None):
@@ -3031,6 +3055,125 @@ def _time_requests(session, url, iterations, warmup, timeout=30):
     return samples_ms
 
 
+def _ws_url(base_url, board_id, ticket):
+    parts = urllib.parse.urlsplit(base_url)
+    scheme = "wss" if parts.scheme == "https" else "ws"
+    return f"{scheme}://{parts.netloc}/ws/boards/{board_id}/?ticket={urllib.parse.quote(ticket)}"
+
+
+def _ws_client_frame(opcode, payload, mask):
+    """One masked client frame (RFC 6455) with a payload under 126 bytes (control frames only)."""
+    if len(payload) > 125:
+        raise ValueError("control frame payload too long")
+    return bytes([0x80 | opcode, 0x80 | len(payload)]) + mask + bytes(
+        b ^ mask[i % 4] for i, b in enumerate(payload))
+
+
+def _ws_parse_frames(buffer):
+    """Split *buffer* (bytes from the server) into ``([(opcode, payload)], rest)``.
+
+    Server frames are unmasked. Daphne sends each event in one unfragmented frame and no
+    compression is offered in the handshake, so neither continuation nor deflate is handled.
+    """
+    frames = []
+    while len(buffer) >= 2:
+        opcode, length, offset = buffer[0] & 0x0F, buffer[1] & 0x7F, 2
+        if length == 126:
+            offset, fmt = 4, ">H"
+        elif length == 127:
+            offset, fmt = 10, ">Q"
+        if offset > 2:
+            if len(buffer) < offset:
+                break
+            length = struct.unpack(fmt, buffer[2:offset])[0]
+        if len(buffer) < offset + length:
+            break
+        frames.append((opcode, bytes(buffer[offset:offset + length])))
+        buffer = buffer[offset + length:]
+    return frames, buffer
+
+
+def _ws_connect(url):
+    """Open one WebSocket with the standard library; no client package is a backend dependency."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "ws":
+        raise RuntimeError("ws_access_recheck speaks plain ws only (the job's server is local).")
+    sock = socket.create_connection((parts.hostname, parts.port or 80), timeout=WS_DELIVERY_TIMEOUT_SECONDS)
+    key = base64.b64encode(os.urandom(16)).decode()
+    sock.sendall((
+        f"GET {parts.path}?{parts.query} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\n"
+        f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    ).encode())
+    response = b""
+    while b"\r\n\r\n" not in response:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        response += chunk
+    head, _, rest = response.partition(b"\r\n\r\n")
+    if not head.startswith(b"HTTP/1.1 101"):
+        sock.close()
+        raise RuntimeError(f"WebSocket handshake refused: {head[:80]!r}")
+    return sock, rest
+
+
+def _ws_wait_for(selector, marker):
+    """Read every socket until each has received a frame containing *marker*."""
+    waiting = {key.fileobj for key in selector.get_map().values()}
+    deadline = time.perf_counter() + WS_DELIVERY_TIMEOUT_SECONDS
+    while waiting:
+        ready = selector.select(timeout=max(0, deadline - time.perf_counter()))
+        if not ready:
+            raise RuntimeError(f"{len(waiting)} sockets did not receive the card.updated frame (#2008).")
+        for key, _ in ready:
+            chunk = key.fileobj.recv(65536)
+            if not chunk:
+                raise RuntimeError("The server closed a WebSocket during ws_access_recheck (#2008).")
+            frames, key.data["buffer"] = _ws_parse_frames(key.data["buffer"] + chunk)
+            for opcode, payload in frames:
+                if opcode == 0x8:
+                    raise RuntimeError(f"WebSocket closed by the server: {payload!r} (#2008).")
+                if opcode == 0x9:
+                    key.fileobj.sendall(_ws_client_frame(0xA, payload, os.urandom(4)))
+                elif marker in payload:
+                    waiting.discard(key.fileobj)
+
+
+def _time_ws_fanout(session, writer, base_url, board_id, card_id, iterations, warmup):
+    """Time each card PATCH until the last of WS_SOCKETS sockets has its frame (ms).
+
+    The sockets are *session*'s (a plain member); *writer* sends the PATCH.
+
+    The sockets are opened fresh on every call, so the #2726 re-measure starts the same way
+    as the first pass.
+    """
+    selector = selectors.DefaultSelector()
+    sockets = []
+    try:
+        for _ in range(WS_SOCKETS):
+            r = session.post(f"{base_url}/api/v1/auth/ws-ticket/", timeout=30)
+            r.raise_for_status()
+            sock, rest = _ws_connect(_ws_url(base_url, board_id, r.json()["ticket"]))
+            sockets.append(sock)
+            selector.register(sock, selectors.EVENT_READ, {"buffer": rest})
+        run = os.urandom(4).hex()
+        samples_ms = []
+        for i in range(warmup + iterations):
+            marker = f"ws-recheck-{run}-{i}"
+            start = time.perf_counter()
+            r = writer.patch(f"{base_url}/api/v1/boards/{board_id}/cards/{card_id}/", json={"title": marker}, timeout=30)
+            r.raise_for_status()
+            _ws_wait_for(selector, marker.encode())
+            elapsed = time.perf_counter() - start
+            if i >= warmup:
+                samples_ms.append(elapsed * 1000)
+            time.sleep(max(0, WS_WRITE_INTERVAL_SECONDS - elapsed))
+        return samples_ms
+    finally:
+        selector.close()
+        for sock in sockets:
+            sock.close()
+
 # ─── Exit run (#2588) ─────────────────────────────────────────────────────────
 # A one-off, manual stress run for the Analytics beta exit. It checks ABSOLUTE bars, not the
 # ratio-to-baseline budgets above (decision on #2559: no stored placements; the 1.5x ratio is
@@ -4462,7 +4605,7 @@ def _run_measurements(args, cleanups):
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
 
-    # #3503: Home's My checks, as its own account. After everything else (the #2884 rule).
+    # #3503: Home's My checks, as its own account. After the other HTTP reads (the #2884 rule).
     checks_urls = _my_checks_endpoints(base_url)
     checks_probe = checks_session.get(checks_urls["my_checks"], timeout=60)
     checks_probe.raise_for_status()
@@ -4470,6 +4613,15 @@ def _run_measurements(args, cleanups):
     fixture["my_checks_count"] = checks_probe.json()["count"]
     for name, url in checks_urls.items():
         measure(name, lambda url=url: _time_requests(checks_session, url, args.iterations, args.warmup),
+                args.iterations, args.warmup)
+
+    # #2008: WebSocket fan-out under the access re-check, sockets as the plain member and the
+    # write as the owner. After everything
+    # else: it rewrites one card's title and its sockets grow the server heap.
+    fixture["ws_sockets"] = WS_SOCKETS
+    for name in _WS_SCENARIOS:
+        measure(name, lambda: _time_ws_fanout(session, sessions["board_list"], base_url, board_id, sample_card_id,
+                                        args.iterations, args.warmup),
                 args.iterations, args.warmup)
 
     def write_output(remeasure_record):

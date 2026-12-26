@@ -1,1 +1,2 @@
 - The nightly load test now gates p95 latency for Home's live counts, My checks, the group move preview and the three dimension matrix reads.
+- The nightly load test now also times a card write reaching 100 WebSocket subscribers of one board (not yet gated).

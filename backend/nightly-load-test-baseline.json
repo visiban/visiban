@@ -578,6 +578,15 @@
       "pending_budget": "#3267",
       "note": "Home's My cards list (#3138), as demo3: about 1,600 open cards assigned to them across 199 extra boards (--assign-extra-board-cards, #3192), half with a due date. The filter is served by card_board_open_assignee_idx; the order (due_date, _column_entered_at, id) cannot use an index, so the column-entry subquery runs for every assigned open card before LIMIT 50. Not memory-gated: it reads at most 50 rows. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
     },
+    "ws_access_recheck": {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{id}/cards/{card}/ -> ws/boards/{id}/ on 100 sockets",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2008",
+      "note": "The WebSocket access re-check load (#2008, ADR 0027): 100 sockets of one plain member (demo2) on the load-test board; each sample is a card title PATCH by the board owner until the last socket has its card.updated frame, one write per 0.5 s so the timed writes span several re-check windows (about 7 s each). Every socket's re-check runs on the server's one thread-sensitive executor. Not memory-gated. No NUC measurement exists yet; SUPPRESSED-UNTIL(#2008) assigns a budget from the first scheduled nightly-load-test run after this scenario merges."
+    },
     "my_checks": {
       "method": "GET",
       "path": "/api/v1/cards/dimension-plans/mine/",
