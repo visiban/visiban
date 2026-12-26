@@ -496,7 +496,9 @@ def _ws_pass(measure, samples, iterations, warmup, budgets, p95_violations, samp
     for name, sample in samples.items():
         try:
             measure(name, sample, iterations, warmup)
-        except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
+        # Anything, not a list of types: a ticket response with no `ticket` (KeyError) or an
+        # oversized server ping (ValueError) must not cost the HTTP verdict while pending.
+        except Exception as exc:
             results[name] = {"error": str(exc)}
             pending_ref = _pending_budget(name, budgets)
             if pending_ref:
@@ -2767,6 +2769,18 @@ def _self_test():
     _out, _res, _recs, _err = _ws_case({"budget_p95_ms": 600}, lambda: [900.0] * 5)
     if len(_out) != 1 or _recs[-1].get("breached_both") != ["ws"] or _recs[-1].get("remeasured") != ["ws"]:
         failures.append(f"a budgeted WebSocket breach must be re-measured and fail the job: {_out}, {_recs}")
+    _passes = iter([[900.0] * 5, [100.0] * 5])
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": 600}, lambda: next(_passes))
+    if _out or _recs[-1].get("recovered") != ["ws"] or _recs[-1].get("breached_both") != [] \
+            or _recs[-1].get("remeasured") != ["ws"]:
+        failures.append(f"a WebSocket breach then pass must be recovered only, not fail: {_out}, {_recs}")
+
+    def _ws_no_ticket():
+        raise KeyError("ticket")
+
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": None, "pending_budget": "#2008"}, _ws_no_ticket)
+    if _out or _res != {"error": "'ticket'", "budget_pending": "#2008"} or "WARNING" not in _err:
+        failures.append(f"a pending WebSocket KeyError must warn, not escape: {_out}, {_res}, {_err!r}")
 
     # run() itself needs a live server, so its wiring is checked on its syntax tree.
     _nodes = list(ast.walk(ast.parse(inspect.getsource(_run_measurements))))
@@ -2788,6 +2802,8 @@ def _self_test():
                  and n.args and n.args[0] in _calls_to("_ws_pass")]
     if len(_ws_calls) != 1 or not _decisions or _ws_calls[0].lineno <= _decisions[0].lineno:
         failures.append("run() must extend violations with _ws_pass after _second_pass (#2008)")
+    if [ast.unparse(c.args[1]) for c in _calls_to("_recovered_warning_lines")] != ["ws_record['recovered']"]:
+        failures.append("run() must warn from ws_record['recovered'], which holds the WebSocket recoveries (#2008)")
     _stores = [n.id for n in _nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
     if any(_stores.count(name) != 1 for name in _state + ["violations"]):
         failures.append(f"run() must bind each of {_state} and violations exactly once")
@@ -4727,7 +4743,8 @@ def _run_measurements(args, cleanups):
         print(f"\nWARNING: PENDING BUDGET — {name} {what} is not gated; "
               f"{ref} assigns the budget.", file=sys.stderr)
 
-    for line in _recovered_warning_lines(results, recovered):
+    # ws_record's list, not `recovered`: it holds the HTTP recoveries plus the WebSocket ones.
+    for line in _recovered_warning_lines(results, ws_record["recovered"]):
         print(line, file=sys.stderr)
 
     if violations:
