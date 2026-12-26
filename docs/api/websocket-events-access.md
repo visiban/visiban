@@ -15,7 +15,7 @@ Limits and exceptions:
 - **`member.added`, invites:** When the member joined through an invite it also carries `"invite": { "id": <int>, "created_by_id": <int or null> }` (additive, since 1.2), for `admin` / `site_admin` subscribers only (see the note below).
 
 !!! note "`is_moderator` is filtered per-recipient"
-    On `member.added` and `member.updated`, the `is_moderator` field is stripped from the broadcast payload for non-`admin` / non-`site_admin` subscribers (consistent with the REST response filtering) — **except on the row that is the subscriber's own membership**, which always carries the field so a member promoted to moderator sees their own entitlement over the socket (mirroring the `/full/` self-row exception from #1173). Every other row stays stripped for a non-admin subscriber.
+    On `member.added` and `member.updated`, the `is_moderator` field is stripped from the broadcast payload for non-`admin` / non-`site_admin` subscribers (consistent with the REST response filtering) — **except on the row that is the subscriber's own membership**, which always carries the field so a member promoted to moderator sees their own entitlement over the socket (mirroring the `/full/` self-row exception). Every other row stays stripped for a non-admin subscriber.
 
     `is_site_admin` (since 1.2) is sent only to `admin` / `site_admin` subscribers, with no self-row exception — see [Members](boards.md#members).
 

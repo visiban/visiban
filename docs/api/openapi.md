@@ -74,7 +74,7 @@ The schema is generated live from the deployed code, so `GET /api/schema/` alway
 
 The schema's `info.version` is derived from the running instance's `APP_VERSION` (the same value `GET /api/v1/version/` returns, bare semver for a release tag), so it never drifts from the deployed release. An instance with no `APP_VERSION` set (or an empty one) reports `dev`.
 
-**Yes, but:** There is currently **no separately downloadable, per-release schema artifact** (e.g. attached to a GitLab release or tagged build). External consumers that generate a typed client (the MCP server's REST-client package is one) must fetch `/api/schema/` from a running instance of the version they target, not pin a static file. A versioned artifact on tags was proposal item 3 of #1108 and is deferred to a follow-up; it is release-tooling work (`scripts/release.sh`), not a schema-accuracy fix.
+**Yes, but:** There is currently **no separately downloadable, per-release schema artifact** (e.g. attached to a GitLab release or tagged build). External consumers that generate a typed client (the MCP server's REST-client package is one) must fetch `/api/schema/` from a running instance of the version they target, not pin a static file. A versioned artifact on tags is deferred to a follow-up; it is release-tooling work (`scripts/release.sh`), not a schema-accuracy fix.
 
 ## Adding annotations
 
@@ -107,7 +107,7 @@ def comments(self, request, ...):
     ...
 ```
 
-A `SerializerMethodField` that can return `None`, or a manually-declared nested serializer field on a nullable FK (e.g. `BoardUserSerializer(read_only=True)` on a `null=True` relation), must say so explicitly — add a `-> SomeType | None` return type hint to the `get_*` method, or pass `allow_null=True` to the nested field — otherwise drf-spectacular documents it as always-present and a generated client will reject the very responses the API actually sends (#1108; see `CardSerializer.get_last_moved_at`, `.assignee`, and `CardMovementSerializer.moved_by` in `backend/boards/serializers.py`).
+A `SerializerMethodField` that can return `None`, or a manually-declared nested serializer field on a nullable FK (e.g. `BoardUserSerializer(read_only=True)` on a `null=True` relation), must say so explicitly — add a `-> SomeType | None` return type hint to the `get_*` method, or pass `allow_null=True` to the nested field — otherwise drf-spectacular documents it as always-present and a generated client will reject the very responses the API actually sends (see `CardSerializer.get_last_moved_at`, `.assignee`, and `CardMovementSerializer.moved_by` in `backend/boards/serializers.py`).
 
 A `@action` that returns a bare list (`responses=SomeSerializer(many=True)`) on a viewset that paginates by default must pass `pagination_class=None` to `@action`. Without it, drf-spectacular treats any `many=True` response as a list view and wraps it in the viewset's paginated envelope.
 
