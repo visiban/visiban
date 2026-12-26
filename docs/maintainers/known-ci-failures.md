@@ -787,7 +787,8 @@ job timeout.
 out blind.
 
 - **faulthandler dump** (#2534): pytest runs with `-v` and `-o faulthandler_timeout=300`.
-    - A single test over 300 seconds dumps every thread's stack to stderr and names the test.
+    - A single test over 300 seconds dumps every thread's stack to stderr and names the test. `backend-test-slow` uses 900 seconds (#3541): its tests run up to about 125 s, and a 300 s dump taken on a loaded runner segfaulted the shard (exit 139) under `coverage run`.
+    - A `backend-test-slow` shard that exits 139 right after a `Timeout (0:05:00)!` line is that crash, not a test failure; a repeat means a test really ran past the limit.
     - A thread parked in psycopg `connection.wait` means the client is waiting on the server.
 - **`[pg-activity-watch]` lines** (#2536): `scripts/pg-activity-watch.py` checks
   `pg_stat_activity` every 30 seconds.
