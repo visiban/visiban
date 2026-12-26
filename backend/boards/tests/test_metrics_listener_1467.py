@@ -146,6 +146,23 @@ class ListenerTests(SimpleTestCase):
                 threading.Event().wait(0.02)
         self.fail("the listener did not recover its connection slots")
 
+    def test_a_trickling_peer_is_cut_at_the_deadline(self):
+        # Each byte restarts the socket timeout, so only the deadline can end this.
+        with patch.object(metrics_listener, "CONNECTION_DEADLINE_SECONDS", 0.3):
+            peer = socket.create_connection(self.server.server_address, timeout=5)
+            self.addCleanup(peer.close)
+            peer.settimeout(0.05)
+            for _ in range(100):
+                try:
+                    peer.sendall(b"G")
+                    if peer.recv(1024) == b"":
+                        return
+                except TimeoutError:
+                    continue
+                except OSError:
+                    return  # reset by the server
+        self.fail("a peer that keeps sending bytes held its connection past the deadline")
+
 
 class StartTests(SimpleTestCase):
     databases = []

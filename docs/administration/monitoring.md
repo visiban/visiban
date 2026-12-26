@@ -91,7 +91,7 @@ Visiban can serve request, WebSocket and live-update counts to Prometheus. It is
 1. Generate a token: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
 2. In `.env`, set `METRICS_ENABLED=true` and `METRICS_TOKEN=<the token>`.
 3. Run `docker compose -f docker-compose.prod.yml up -d`.
-4. Attach Prometheus to the Compose project's network, and scrape both server processes:
+4. Attach a Prometheus you trust to the Compose project's network, and scrape both server processes. Anything on that network can also reach the application, PostgreSQL and Valkey directly, without nginx in front:
 
 ```yaml
 scrape_configs:
@@ -150,6 +150,7 @@ metrics:
 - **`code`** is `500` when the application failed before it answered and `499` when the client left first.
 - **Duration** stops when the response starts, so a long download does not count as slow.
 - **`accepted` includes refusals that need a reason code.** A signed-out user or a non-member is accepted and closed at once, so the browser can read why. `refused` is every handshake that ended without an accept.
+- **Send failures** are messages Valkey did not accept, as in an outage. A message dropped because one connection's queue was full is not counted.
 - **Not covered:** scheduled jobs, the webhook dispatcher and one-off commands. Watch their [logs](#log-lines-worth-an-alert) and [job results](#jobs-that-fail-quietly).
 
 Metric names, labels and the `METRICS_*` settings follow the same 1.x compatibility rules as the API: new ones may be added, existing ones are not renamed or removed.

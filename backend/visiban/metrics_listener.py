@@ -11,6 +11,7 @@ This module does not import ``prometheus_client``: settings use its validators.
 """
 import hmac
 import logging
+import socket
 import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +26,10 @@ TOKEN_MIN_LENGTH = 32
 # Prometheus's text format 0.0.4: every Prometheus version reads it.
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 SOCKET_TIMEOUT_SECONDS = 5
+# The timeout above restarts with every byte received, so a peer that trickles
+# bytes could hold a slot for hours, before it has shown a token. This one is
+# for the whole connection.
+CONNECTION_DEADLINE_SECONDS = 10
 # A scrape is short. The cap stops idle connections from piling up threads in
 # the process that serves the application.
 MAX_CONNECTIONS = 8
@@ -129,6 +134,14 @@ class _Handler(BaseHTTPRequestHandler):
         self._reply(200, body, content_type=CONTENT_TYPE)
 
 
+def _cut(connection):
+    """End a connection that outlived its deadline; its blocked read then returns."""
+    try:
+        connection.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass  # it ended by itself first
+
+
 class MetricsServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -152,9 +165,13 @@ class MetricsServer(ThreadingHTTPServer):
             raise
 
     def process_request_thread(self, request, client_address):
+        deadline = threading.Timer(CONNECTION_DEADLINE_SECONDS, _cut, (request,))
+        deadline.daemon = True
         try:
+            deadline.start()
             super().process_request_thread(request, client_address)
         finally:
+            deadline.cancel()
             self._slots.release()
 
     def handle_error(self, request, client_address):
