@@ -23,7 +23,7 @@ from django.contrib.admindocs.utils import replace_named_groups
 from django.core.servers.basehttp import WSGIRequestHandler
 from django.http import HttpResponse
 from django.middleware.csrf import CsrfViewMiddleware
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import URLResolver, get_resolver
 
 import visiban.asgi
@@ -127,10 +127,24 @@ class RouteShapeTests(SimpleTestCase):
             f"GET /api/share/{PLANTED}/?a=1 HTTP/1.1": "GET /api/share/*/ HTTP/1.1",
             f"from https://app.example:8443/join/{PLANTED}?x={PLANTED} here": "from https://app.example:8443/join/* here",
             f"https://app.example?x={PLANTED}": "https://app.example-",
+            f"https://user:{PLANTED}@app.example/": "https://app.example/",
+            f"HTTP/{PLANTED}": "HTTP/*",
+            'File "/usr/lib/python3/x.py", line 5': 'File "/usr/lib/python3/x.py", line 5',
             "no path here": "no path here",
         }.items():
             with self.subTest(text=text):
                 self.assertEqual(shape_text(text), expected)
+
+
+    def test_a_long_header_value_is_scanned_in_linear_time(self):
+        # Backtracking over 200,000 letters would take minutes.
+        started = time.monotonic()
+        shape_text("a" * 200_000)
+        self.assertLess(time.monotonic() - started, 5)
+
+    @override_settings(ROOT_URLCONF="groups.urls")
+    def test_the_known_words_follow_the_urlconf(self):
+        self.assertEqual(route_shape("/api/health/liveness/"), "/*/*/*/")
 
 
 class RequestPathFilterTests(SimpleTestCase):
@@ -141,6 +155,29 @@ class RequestPathFilterTests(SimpleTestCase):
         record = self._record("%s: %s", "Not Found", f"/api/share/a {PLANTED}/")
         self.assertTrue(RequestPathFilter().filter(record))
         self.assertEqual(record.getMessage(), "Not Found: /api/share/*/")
+
+    def test_a_named_argument_is_masked_whole(self):
+        record = self._record("%(path)s", {"path": f"/api/share/a {PLANTED}/"})
+        RequestPathFilter().filter(record)
+        self.assertEqual(record.getMessage(), "/api/share/*/")
+
+    def test_a_traceback_keeps_its_files_and_shapes_the_rest(self):
+        record = self._record("%s: %s", "Internal Server Error", f"/api/share/{PLANTED}/")
+        try:
+            raise ValueError("url: /api/share/" + PLANTED + "?t=" + PLANTED)
+        except ValueError:
+            record.exc_info = sys.exc_info()
+        RequestPathFilter().filter(record)
+        text = logging.Formatter().format(record)
+        self.assertNotIn(PLANTED, text)
+        self.assertIn("ValueError: url: /api/share/*", text)
+        self.assertIn(f'File "{__file__}", line ', text)
+
+    def test_a_traceback_that_cannot_be_rendered(self):
+        record = self._record("x")
+        record.exc_info = ("not", "a", "traceback")
+        self.assertTrue(RequestPathFilter().filter(record))
+        self.assertEqual(record.exc_text, "Traceback unavailable")
 
     def test_a_record_that_cannot_be_formatted_is_kept_without_its_text(self):
         record = self._record("%s %s", f"/api/share/{PLANTED}/")

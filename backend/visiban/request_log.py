@@ -22,6 +22,7 @@ import re
 import sys
 from functools import lru_cache, wraps
 
+from django.conf import settings
 from django.contrib.admindocs.utils import (
     remove_non_capturing_groups,
     replace_metacharacters,
@@ -58,9 +59,11 @@ REQUEST_LOGGERS = (
 
 _LITERAL_SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
 _PATH_OR_URL = re.compile(
-    r"""(?P<origin>[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#"'<>]*)(?P<rest>[/?#][^\s"'<>]*)?"""
-    # Not the slash of "HTTP/1.1".
-    r"""|(?<!HTTP)(?P<path>/[^\s"'<>]*)"""
+    # Kept as they are: a traceback's source file, and the slash of "HTTP/1.1".
+    r"""(?P<keep>File "[^"\n]*", line \d+|HTTP/\d(?:\.\d)?(?![\w.-]))"""
+    # The scheme is bounded so that a long run of letters is scanned once.
+    r"""|(?P<scheme>[A-Za-z][A-Za-z0-9+.-]{0,15}://)(?P<host>[^\s/?#"'<>]*)(?P<rest>[/?#][^\s"'<>]*)?"""
+    r"""|(?P<path>/[^\s"'<>]*)"""
 )
 
 
@@ -82,10 +85,10 @@ def _walk(patterns):
 
 
 @lru_cache(maxsize=4)
-def _known_segments(asgi_module):
+def _known_segments(urlconf, asgi_module):
     websocket_patterns = getattr(asgi_module, "websocket_urlpatterns", ())
     return frozenset(
-        UNROUTED_SEGMENTS | _walk(get_resolver().url_patterns) | _walk(websocket_patterns)
+        UNROUTED_SEGMENTS | _walk(get_resolver(urlconf).url_patterns) | _walk(websocket_patterns)
     )
 
 
@@ -96,7 +99,7 @@ def known_segments():
     ``visiban.asgi`` is looked up and never imported, because importing it
     starts server-only work; without it the WebSocket words are masked.
     """
-    return _known_segments(sys.modules.get("visiban.asgi"))
+    return _known_segments(settings.ROOT_URLCONF, sys.modules.get("visiban.asgi"))
 
 
 def _shape_segment(segment, known):
@@ -133,30 +136,46 @@ def shape_text(text):
     """``text`` with every path and URL in it reduced to its route shape."""
 
     def replace(match):
+        if match["keep"]:
+            return match["keep"]
         if match["path"]:
             return route_shape(match["path"])
-        return match["origin"] + (route_shape(match["rest"]) if match["rest"] else "")
+        host = match["host"].rpartition("@")[2]
+        return match["scheme"] + host + (route_shape(match["rest"]) if match["rest"] else "")
 
     return _PATH_OR_URL.sub(replace, text)
 
 
+def _shape_argument(value):
+    # A decoded path can hold spaces, so shape a path argument whole before it is
+    # formatted into the surrounding text.
+    return route_shape(value) if isinstance(value, str) and value.startswith("/") else value
+
+
 class RequestPathFilter(logging.Filter):
-    """Rewrite a record's message so that each path in it is route-shaped."""
+    """Rewrite a record's message so that each path in it is route-shaped.
+
+    The traceback text gets the same treatment. ``logging.Formatter`` writes
+    ``exc_text`` when it is set; a formatter that renders ``exc_info`` itself
+    calls ``shape_text`` on the result.
+    """
 
     def filter(self, record):
         try:
             if isinstance(record.args, tuple):
-                # A decoded path can hold spaces, so shape a path argument whole
-                # before it is formatted into the surrounding text.
-                record.args = tuple(
-                    route_shape(arg) if isinstance(arg, str) and arg.startswith("/") else arg
-                    for arg in record.args
-                )
+                record.args = tuple(_shape_argument(arg) for arg in record.args)
+            elif isinstance(record.args, dict):
+                record.args = {key: _shape_argument(arg) for key, arg in record.args.items()}
             message = shape_text(record.getMessage())
         except Exception:
             message = "Request log message unavailable"
         record.msg = message
         record.args = ()
+        if record.exc_info:
+            try:
+                record.exc_text = shape_text(logging.Formatter().formatException(record.exc_info))
+            except Exception:
+                record.exc_text = "Traceback unavailable"
         return True
 
 

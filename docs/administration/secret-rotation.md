@@ -293,7 +293,7 @@ restricted to loopback addresses at both the Nginx layer and via
 `AdminIPRestrictionMiddleware`. External requests return 403.
 
 !!! warning "On Docker Compose the SSH tunnel below normally ends in a 403"
-    nginx runs in a container, so it sees a connection made to the host's loopback address as coming from the Docker network's gateway (for example `172.18.0.1`), which the `/admin/` allowlist doesn't include. To check, look for `access forbidden by rule, client: <address>` in `docker compose -f docker-compose.prod.yml logs nginx`.
+    nginx runs in a container, so it sees a connection made to the host's loopback address as coming from the Docker network's gateway (for example `172.18.0.1`), which the `/admin/` allowlist doesn't include. To check, look for `"GET /admin/* HTTP/1.1" 403` in `docker compose -f docker-compose.prod.yml logs nginx`: the line starts with the client address, and its last field, the backend's status, is `"-"` when nginx itself refused the request.
 
     Django also checks the hostname: `https://localhost:8080` sends `localhost`, which it rejects with a `400` unless `ALLOWED_HOSTS` lists it, and a production install usually doesn't.
 
