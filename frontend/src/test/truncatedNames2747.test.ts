@@ -48,6 +48,7 @@ function clippedWithTitle(): Record<string, number> {
 // The sites that may keep clipping. Each count is exact: a new clipped element with a `title` fails
 // here until it wraps, reveals on focus (#2646), or gets an entry that says where else it is read.
 const ALLOWED: Record<string, number> = {
+  'components/Board/AddColumnModal.tsx': 1, // Position select; opening it lists every option in full
   // Another control or surface gives the full text, on activation or elsewhere on screen.
   'components/Admin/EmailSettingsSection.tsx': 1, // saved SMTP values, also in the form fields
   'components/Admin/UsersBulkBar.tsx': 1, // result/refusal slot clamps to two lines by the bulk-operations rule (cards.md); the Users table row and the run summary carry the detail

@@ -219,7 +219,7 @@ import StaleWhyDialog from "../Card/StaleWhyDialog";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
-import { newColumnPositionText, newSwimlanePositionText } from "../../utils/newColumnPosition";
+import { columnPositionOptions, defaultColumnIndex, newSwimlanePositionText, placementIndex } from "../../utils/newColumnPosition";
 import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/parentFilter";
 import { type LaneFieldKey, countUnusableLaneRules, isLaneFilterActive, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
@@ -500,17 +500,6 @@ const FIRST_OPEN_RESYNC_MS = 1000;
  * columns changing here are the rest. Not `card.updated`: it fires on every comment and changes no count; a
  * parent's title or assignee edit is caught on its own (`parentRowChanged`).
  */
-/**
- * Where the next column of an "Insert column left / right" dialog session goes (#3336): right after the one added
- * last. Anchored to its id, not a counted index, because a failed order save leaves that column last
- * (useBoard.reorderColumns) and another user can add or delete columns mid-session. Falls back to the index when
- * there is no anchor or it is gone.
- */
-function columnInsertIndex(ids: number[], anchorId: number | null, fallback: number): number {
-  const anchor = anchorId === null ? -1 : ids.indexOf(anchorId);
-  return anchor === -1 ? fallback : anchor + 1;
-}
-
 const CHILDREN_VIEW_EVENTS = new Set([
   // Not `card.created`: a new card has no children yet, so it changes no count (#2370 fix A12). `card.moved`
   // counts only for a card with children (it can change lanes); see `movesChildrenCount`.
@@ -1106,7 +1095,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => !!boardRef.current?.cards.some((c) => c.parent),
     [],
   );
-  const handleAddColumnAt = useCallback((pos: number) => { setInsertPosition(pos); setShowAddColumn(true); }, []);
+  // Every Add Column entry point. An entry with no spot of its own gets the default, frozen as of now: resolved
+  // live, the new column's own socket echo would change it (#3527).
+  const openAddColumn = useCallback((index?: number) => {
+    const columns = boardRef.current.columns;
+    setPlacement(columns.length === 0 ? null : columns.slice(0, index ?? defaultColumnIndex(columns)).map((c) => c.id));
+    setShowAddColumn(true);
+  }, []);
   const handleColumnUpdated = useCallback((column: Column) => {
     const wasDone = boardRef.current?.columns.find((c) => c.id === column.id)?.is_done;
     onColumnUpdated(column);
@@ -2078,10 +2073,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
   }, [board.cards, board.id, isRouteBoard, searchParams, setSearchParams, showCardNotFound]);
   const [showAddColumn, setShowAddColumn] = useState(false);
-  // When non-null, new column is inserted at this index (0 = first)
-  const [insertPosition, setInsertPosition] = useState<number | null>(null);
-  // The column "Add and add another" created last in this dialog session (#3336).
-  const [lastAddedColumnId, setLastAddedColumnId] = useState<number | null>(null);
+  // Where the dialog's new column goes: the ids left of the chosen spot ([] = start); see utils/newColumnPosition.
+  // Null when the board had no columns at open, so the default rule applies.
+  const [placement, setPlacement] = useState<number[] | null>(null);
   const [showAddSwimlane, setShowAddSwimlane] = useState(false);
   // When non-null, new swimlane is inserted at this index (0 = first)
   const [insertSwimlanePosition, setInsertSwimlanePosition] = useState<number | null>(null);
@@ -4242,33 +4236,30 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The intake column (#2298) comes from the full column list in array order, never a view-filtered one.
   const intakeColumnId = useMemo(() => firstNotDoneColumn(board.columns)?.id ?? null, [board.columns]);
 
-  // Where the Add Column dialog's next column goes (null appends). The position line (#3477) and the intake
-  // note both read it, resolved the way handleColumnAdded resolves the insert, so the three agree.
-  const nextColumnIndex = insertPosition === null
-    ? null
-    : columnInsertIndex(board.columns.map((c) => c.id), lastAddedColumnId, insertPosition);
+  // The one index the Position select, the intake note (#2298) and the insert all read, so they agree (#3527).
+  const newColumnIndex = placement === null ? defaultColumnIndex(board.columns) : placementIndex(board.columns, placement);
 
   const handleColumnAdded = useCallback((col: Column) => {
     onColumnAdded(col);
-    if (insertPosition !== null) {
-      // The WS `column.created` event can land before the API response, so board.columns may already
-      // hold the new column; leave it out before splicing it in, or the order names it twice (#2964,
-      // the same guard handleSwimlaneAdded has).
-      const currentIds = board.columns.filter((c) => c.id !== col.id).map((c) => c.id);
-      const at = columnInsertIndex(currentIds, lastAddedColumnId, insertPosition);
-      setLastAddedColumnId(col.id);
-      setInsertPosition(at + 1);
-      const newOrder = [
-        ...currentIds.slice(0, at),
-        col.id,
-        ...currentIds.slice(at),
-      ];
-      // onColumnsReordered (useBoard.reorderColumns) does its own optimistic
-      // update + rollback on failure and never rejects. Its rollback restores
-      // the old order only, so the column just added stays (#2964).
-      return onColumnsReordered(newOrder);
-    }
-  }, [board.columns, insertPosition, lastAddedColumnId, onColumnAdded, onColumnsReordered]);
+    // The ref, not `board`: the dialog calls the handler it captured before the create request, and another
+    // user may have added, deleted or reordered columns since. The WS `column.created` event can also land
+    // before the API response, so leave the new column out before splicing it in (#2964).
+    const current = boardRef.current.columns;
+    const others = current.filter((c) => c.id !== col.id);
+    const at = placement === null ? defaultColumnIndex(others) : placementIndex(others, placement);
+    const ids = others.map((c) => c.id);
+    const newOrder = [...ids.slice(0, at), col.id, ...ids.slice(at)];
+    // "Add and add another" goes on to the right of this one. Before the await, and only over the placement this
+    // add used, so a slow save never overwrites a reopened dialog's choice.
+    setPlacement((p) => (p === placement ? [...ids.slice(0, at), col.id] : p));
+    // Where the create left it: already on the board (echo), or appended.
+    const createdOrder = current.map((c) => c.id);
+    if (!createdOrder.includes(col.id)) createdOrder.push(col.id);
+    if (newOrder.join() === createdOrder.join()) return;
+    // onColumnsReordered (useBoard.reorderColumns) does its own optimistic update + rollback on failure and
+    // never rejects. Its rollback restores the old order only, so the column just added stays (#2964).
+    return onColumnsReordered(newOrder);
+  }, [placement, onColumnAdded, onColumnsReordered]);
 
   // #3379: the column menu's Move left/right. It swaps with the nearest column on screen, so a column
   // hidden by view preferences never makes a press look like it did nothing.
@@ -5130,10 +5121,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     if (!canAddStructure) return;
     return publishPageActions([
-      { id: "add-column", label: "Add column…", onBoard: true, run: () => { setInsertPosition(null); setShowAddColumn(true); } },
+      { id: "add-column", label: "Add column…", onBoard: true, run: () => openAddColumn() },
       { id: "add-swimlane", label: "Add swimlane…", onBoard: true, run: () => { setInsertSwimlanePosition(null); setShowAddSwimlane(true); } },
     ]);
-  }, [canAddStructure]);
+  }, [canAddStructure, openAddColumn]);
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
     if (isPhone && rulesSwitchOn !== null && rulesSwitchChange) {
@@ -5164,13 +5155,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onSelect: onRenameBoard,
       });
     }
-    // #3336: appends at the end. The toolbar's "+ Column" is gone; this, ⌘K and the column menu are the keyboard paths.
+    // #3527: defaults to just before the trailing done columns. The toolbar's "+ Column" is gone; this, ⌘K and the column menu are the keyboard paths.
     if (canAddStructure) {
       items.push({
         id: "add-column",
         label: "Add column…",
         icon: AddColumnIcon,
-        onSelect: () => { setInsertPosition(null); setShowAddColumn(true); },
+        onSelect: () => openAddColumn(),
       });
     }
     if (isAdmin) {
@@ -5220,7 +5211,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -6491,7 +6482,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onRequestDeleteColumn={(col) => setConfirmDeleteColumn(col)}
               onSwimlaneUpdated={handleLocalSwimlaneUpdated}
               onSwimlaneDeleted={onSwimlaneDeleted}
-              onAddColumn={() => { setInsertPosition(null); setShowAddColumn(true); }}
+              onAddColumn={() => openAddColumn()}
               onAddSwimlane={() => { setInsertSwimlanePosition(null); setShowAddSwimlane(true); }}
               focusedSwimlaneId={focusedSwimlaneId}
               onFocusLane={enterFocus}
@@ -6519,7 +6510,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
             <ColumnSeparator
               isAdmin={isAdmin}
-              onOpenAdd={() => { setInsertPosition(0); setShowAddColumn(true); }}
+              onOpenAdd={() => openAddColumn(0)}
               sepIndex={0}
               hoveredSepIndex={hoveredSepIndex}
               onSepHoverChange={setHoveredSepIndex}
@@ -6542,7 +6533,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     customFieldSets={board.custom_field_sets}
                     isAdmin={isAdmin}
                     columnIndex={idx}
-                    onAddColumnAt={isAdmin ? handleAddColumnAt : undefined}
+                    onAddColumnAt={isAdmin ? openAddColumn : undefined}
                     onMoveColumn={isAdmin ? handleMoveColumn : undefined}
                     canMoveLeft={board.columns.slice(0, idx).some((c) => !hiddenColumnIds.has(c.id))}
                     canMoveRight={board.columns.slice(idx + 1).some((c) => !hiddenColumnIds.has(c.id))}
@@ -6575,7 +6566,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   />
                   <ColumnSeparator
                     isAdmin={isAdmin}
-                    onOpenAdd={() => { setInsertPosition(idx + 1); setShowAddColumn(true); }}
+                    onOpenAdd={() => openAddColumn(idx + 1)}
                     // A hidden or collapsed 40px stub has no width to drag.
                     currentWidth={isNarrowColumn(col.id) ? undefined : colWidths.get(col.id)}
                     setWidth={isNarrowColumn(col.id) ? undefined : (w) => setColumnWidth(col.id, w)}
@@ -6602,7 +6593,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <p className="text-sm">{noColumnsSentence(isAdmin)}</p>
               {isAdmin && (
                 <button
-                  onClick={() => setShowAddColumn(true)}
+                  onClick={() => openAddColumn()}
                   className="text-sm bg-button-primary text-on-primary px-4 py-2 rounded font-medium hover:bg-button-primary-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
                   + Add column
@@ -6671,8 +6662,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       colWidths={colWidths}
                       setColumnWidth={setColumnWidth}
                       onInsertColumn={(colId) => {
-                        setInsertPosition(board.columns.findIndex((c) => c.id === colId));
-                        setShowAddColumn(true);
+                        openAddColumn(board.columns.findIndex((c) => c.id === colId));
                       }}
                       // #3026 — the lane menu's Add swimlane above / below; board index, not the viewer's sorted/filtered one (#2698).
                       onInsertSwimlane={addSwimlaneShown ? (where) => {
@@ -7038,11 +7028,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <AddColumnModal
           boardId={board.id}
           boardColors={boardColors}
-          positionText={newColumnPositionText(board.columns, nextColumnIndex)}
-          willBecomeIntake={wouldBecomeIntakeColumn(board.columns, nextColumnIndex)}
+          positionOptions={columnPositionOptions(board.columns)}
+          position={newColumnIndex === 0 ? "start" : String(board.columns[newColumnIndex - 1].id)}
+          onPositionChange={(value) => setPlacement(value === "start" ? [] : board.columns.slice(0, board.columns.findIndex((c) => String(c.id) === value) + 1).map((c) => c.id))}
+          willBecomeIntake={wouldBecomeIntakeColumn(board.columns, newColumnIndex)}
           replacesIntake={intakeColumnId !== null}
           onAdded={handleColumnAdded}
-          onClose={() => { setShowAddColumn(false); setInsertPosition(null); setLastAddedColumnId(null); }}
+          onClose={() => { setShowAddColumn(false); setPlacement(null); }}
           // #3336: the opener can be gone (empty state button, ⌘K from nowhere); never drop focus to <body>.
           restoreFocusTo={() => scrollEl}
         />

@@ -8,6 +8,7 @@ import { IntakeNoteIcon } from "./IntakeColumnCallout";
 import ModalWrapper from "../shared/ModalWrapper";
 import { isImeComposing } from "../../utils/imeComposition";
 import { activeWipLimit } from "../../utils/wipLimit";
+import { ChevronDownIcon } from "../Layout/shellIcons";
 
 interface Props {
   boardId: number;
@@ -16,8 +17,11 @@ interface Props {
   onClose: () => void;
   /** Colors in use on the board, offered in the custom color popover (#2098). */
   boardColors?: BoardColor[];
-  /** Where the new column will go (#3477); null on a board with no columns. */
-  positionText?: string | null;
+  /** The Position choices in board order (#3527); empty on a board with no columns, which hides the field. */
+  positionOptions?: { value: string; label: string }[];
+  /** The chosen option: "start" or the id of the column to the left. */
+  position?: string;
+  onPositionChange?: (value: string) => void;
   /** The new column would be the board's first not-done column (#2298). */
   willBecomeIntake?: boolean;
   /** ...and another not-done column is the intake today, so it loses the role. */
@@ -26,7 +30,7 @@ interface Props {
   restoreFocusTo?: () => HTMLElement | null;
 }
 
-export default function AddColumnModal({ boardId, onAdded, onClose, boardColors, positionText, willBecomeIntake, replacesIntake, restoreFocusTo }: Props) {
+export default function AddColumnModal({ boardId, onAdded, onClose, boardColors, positionOptions = [], position = "start", onPositionChange, willBecomeIntake, replacesIntake, restoreFocusTo }: Props) {
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLUMN_COLORS[0]);
   const [wipLimit, setWipLimit] = useState("");
@@ -39,6 +43,7 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
   const nameRef = useRef<HTMLInputElement>(null);
   // A ref, not `saving`: two Enter presses in one frame both read the stale state.
   const savingRef = useRef(false);
+  const positionLabel = positionOptions.find((o) => o.value === position)?.label;
 
   const handleSave = async (addAnother = false) => {
     if (!name.trim() || savingRef.current) return;
@@ -78,17 +83,13 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
   return (
     <ModalWrapper open={true} onClose={onClose} title="Add Column" maxWidth="max-w-md" placement="bottom" restoreFocusTo={restoreFocusTo}>
       <div className="flex flex-col gap-3">
-        {/* Not a live region: it would talk over the "Added" status. Read with Name, which describes itself by it. */}
-        {positionText && (
-          <p id="add-column-position" className="text-xs text-fg-secondary break-words">{positionText}</p>
-        )}
         <div>
           <label htmlFor="add-column-name" className="text-xs text-fg-tertiary mb-1 block">Name *</label>
           <input
             id="add-column-name"
             autoFocus
             ref={nameRef}
-            aria-describedby={positionText ? "add-column-position" : undefined}
+            aria-describedby={positionLabel ? "add-column-position-desc" : undefined}
             // Read-only while saving: the fields are cleared on success, so anything typed now would be lost.
             readOnly={saving !== false}
             value={name}
@@ -97,7 +98,31 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
             placeholder="e.g. In Progress"
             className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
           />
+          {/* Read with Name, so name-then-Enter still says where it goes. `hidden` is not read a second time. */}
+          {positionLabel && <span id="add-column-position-desc" hidden>Position: {positionLabel}.</span>}
         </div>
+        {positionOptions.length > 0 && (
+          <div className="min-w-0">
+            <label htmlFor="add-column-position" className="text-xs text-fg-tertiary mb-1 block">Position</label>
+            {/* appearance-none: WebKit ignores min-height and padding on a natively drawn select, so we draw the arrow. */}
+            <div className="relative">
+              <select
+                id="add-column-position"
+                value={position}
+                onChange={(e) => onPositionChange?.(e.target.value)}
+                disabled={saving !== false}
+                aria-describedby={willBecomeIntake ? "add-column-intake" : undefined}
+                title={positionLabel}
+                className="peer w-full min-w-0 truncate appearance-none bg-surface border border-line rounded pl-3 pr-8 py-1.5 text-sm text-fg-secondary max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {positionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <span aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-fg-tertiary peer-disabled:opacity-40">
+                <ChevronDownIcon />
+              </span>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label htmlFor="add-column-wip" className="text-xs text-fg-tertiary mb-1 block">WIP limit (optional)</label>
@@ -134,7 +159,7 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
             className="flex gap-2 rounded-lg border border-line bg-sunken px-3 py-2.5 text-xs text-fg-secondary"
           >
             <IntakeNoteIcon className="w-4 h-4" />
-            <p>
+            <p id="add-column-intake">
               {replacesIntake
                 ? "This column will become the board's intake column, because it will be the first not-done column. Analytics won't name it as the bottleneck. The current intake column can be named as the bottleneck again."
                 : "This will be the board's intake column, because it will be the first not-done column. Analytics won't name it as the bottleneck."}

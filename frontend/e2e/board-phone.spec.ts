@@ -1510,10 +1510,18 @@ for (const width of [390, 320]) {
     })
 
     test('Board actions offers Add column… with 44px targets, and add-another keeps the dialog inside the screen (#3336)', async ({ page }) => {
+      let created = BOARD_FULL.columns[0]
       await page.route('**/api/v1/boards/*/columns/', async (route) => {
         if (route.request().method() !== 'POST') return route.fallback()
         const { name, color } = JSON.parse(route.request().postData() ?? '{}') as { name: string; color: string }
-        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL.columns[0], id: 9001, uid: 'col00009001x', name, color, position: 99 }) })
+        created = { ...BOARD_FULL.columns[0], id: 9001, uid: 'col00009001x', name, color, position: 99 }
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+      })
+      // A spot before the done column saves the order too.
+      await page.route('**/api/v1/boards/*/columns/reorder/', (route) => {
+        const { order } = JSON.parse(route.request().postData() ?? '{}') as { order: number[] }
+        const all = [...BOARD_FULL.columns, created]
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order.map((id, position) => ({ ...all.find((c) => c.id === id)!, position }))) })
       })
       const actions = page.getByRole('banner').getByRole('button', { name: 'Board actions' })
       await actions.click()
@@ -1521,10 +1529,15 @@ for (const width of [390, 320]) {
       expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
       await item.click()
       const dialog = page.getByRole('dialog', { name: 'Add Column' })
-      // #3477 — where it goes, read with the Name field.
-      const last = BOARD_FULL.columns[BOARD_FULL.columns.length - 1].name
-      await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveAccessibleDescription(`Goes at the end, after “${last}”.`)
-      // One unbroken name, so the line that names it has to wrap inside the dialog (#3477).
+      // #3527 — where it goes: a 44px select, read with the Name field. Done columns at the end stay at the end.
+      const position = dialog.getByRole('combobox', { name: 'Position' })
+      expect((await position.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      let before = BOARD_FULL.columns.length
+      while (before > 0 && BOARD_FULL.columns[before - 1].is_done) before -= 1
+      const chosen = before === BOARD_FULL.columns.length ? `At the end, after “${BOARD_FULL.columns[before - 1].name}”` : before === 0 ? 'At the start' : `After “${BOARD_FULL.columns[before - 1].name}”`
+      await expect(position.locator('option:checked')).toHaveText(chosen)
+      await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveAccessibleDescription(`Position: ${chosen}.`)
+      // One unbroken name, so the option that names it has to clip inside the dialog.
       const long = 'Supercalifragilisticexpialidocious_handoff_to_implementation_team'
       await dialog.getByPlaceholder('e.g. In Progress').fill(long)
       const addAnother = dialog.getByRole('button', { name: 'Add and add another' })
@@ -1537,10 +1550,11 @@ for (const width of [390, 320]) {
       await addAnother.click()
       await expect(dialog.getByRole('status')).toHaveText(`Added “${long}”.`)
       await expect(dialog.getByPlaceholder('e.g. In Progress')).toHaveValue('')
-      const where = dialog.locator('#add-column-position')
-      await expect(where).toContainText(long)
-      expect(await where.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-      const box = (await where.boundingBox())!
+      await expect(position.locator('option:checked')).toContainText(long)
+      // The dialog's own box is what could scroll sideways; the page shell hides overflow.
+      expect(await dialog.evaluate((el) => [el, ...Array.from(el.querySelectorAll('*'))].filter((n) => n.tagName !== 'SELECT' && getComputedStyle(n).overflowX !== 'hidden' && getComputedStyle(n).overflowX !== 'visible' && n.scrollWidth > n.clientWidth).length)).toBe(0)
+      const box = (await position.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(width)
       await dialog.getByRole('button', { name: 'Done' }).click()
       await expect(dialog).toBeHidden()
