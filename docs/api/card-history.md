@@ -346,7 +346,7 @@ A client that names its groups (any list without `gate`) gets the same entries a
 ```
 
 <a id="timeline-counts"></a>
-**`counts`** (*added in 1.3; present only with `include_counts=true`)
+**`counts`** (*added in 1.3*; present only with `include_counts=true`)
 
 ```json
 {

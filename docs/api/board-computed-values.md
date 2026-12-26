@@ -104,7 +104,7 @@ Create a definition. Board admin or above. Returns `201` with the object above.
 
 **Request** `{ "aggregate": "sum", "field": 31, "card_scope": "label", "scope_label": 7, "filter_mode": "whole_lane" }`
 
-A Summary widget grouped by a dropdown field **: `{ "placement": "summary", "aggregate": "count", "group_by": "field", "group_field": 33 }`
+A Summary widget grouped by a dropdown field: `{ "placement": "summary", "aggregate": "count", "group_by": "field", "group_field": 33 }`
 
 All fields are optional except as noted in the table (`field` for any aggregate but `"count"`, `scope_label` / `scope_column_ids` for their scopes). `position` is server-assigned and ignored if supplied.
 

@@ -72,7 +72,7 @@ MCP_SERVER_ENABLED=true
 
 The server runs **stateless**: every request is self-contained and no session state is pinned to a single process. This means a deployment running several backend replicas needs no sticky-session configuration.
 
-See browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
+Browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
 
 **Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: the transport holds a long-lived Server-Sent Events response open, and a buffering proxy withholds event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
 

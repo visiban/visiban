@@ -532,7 +532,7 @@ Detection is automatic; there is no configuration and no per-release maintenance
    due date is nearest — the next upcoming due date, or, if every candidate is already past, the
    most recent past one (an overdue milestone is still the one in progress). "Past" is judged against
    today in [`INSTANCE_TIMEZONE`](../administration/configuration-features.md#instance-time-zone) (UTC by
-   default; *since 1.3).
+   default; *since 1.3*).
 2. Only when **no** candidate carries a due date *and* `column_dim=pipeline`: the milestone with
    the most issues sitting in Doing/Review.
 3. Otherwise no lane is marked.

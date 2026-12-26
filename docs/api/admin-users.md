@@ -100,6 +100,7 @@ Limits and exceptions:
 - `admins` overlaps `active` and `deactivated` (a deactivated admin is in both `deactivated` and `admins`), so the four numbers do not add up to `all`.
 - Without a `search` they are the site's totals.
 - *(1.3+)* `inactive` is included; it checks token use as well as `last_login`, so an account that works only through a token is not counted as inactive.
+
 `activity` *(1.3+)* is on every page too, and follows `search` and ignores `status` in the
 same way. It counts **active** accounts only:
 

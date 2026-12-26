@@ -74,4 +74,4 @@ The built-in pipeline templates already mark their finishing columns, so check b
 
 <a id="next-steps"></a>
 
-**Next:** Import a [sample board](sample-boards.md) to see a full one. To add people, see [Inviting your team](first-boot.md#inviting-your-team). See [Analytics](../features/analytics.md) covers the dwell-time heatmap, stalled cards, and CSV export.
+**Next:** Import a [sample board](sample-boards.md) to see a full one. To add people, see [Inviting your team](first-boot.md#inviting-your-team). [Analytics](../features/analytics.md) covers the dwell-time heatmap, stalled cards, and CSV export.

@@ -125,7 +125,7 @@ Not every error has a `code`; each endpoint's page documents its error bodies. V
 
 This covers:
 
-- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
+- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
 - `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`:
     - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter) (*added in 1.3*)
     - `period` on `throughput` and `overview`

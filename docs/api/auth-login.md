@@ -234,6 +234,7 @@ not accept the same body — but since 1.2 they enforce the same rules.
 
 - **Minimum 12 characters** (changed in 1.2). The minimum comes from the instance-wide
   password policy, so it matches every other password-set path.
+
 It otherwise behaves as `/auth/change-password/` does:
 
 - The current session stays alive; the caller is not logged out.

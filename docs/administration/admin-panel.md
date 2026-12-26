@@ -11,7 +11,7 @@ The panel has two groups of sections, and it is accessible to site admins only.
 
 Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General.
 
-See Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](site-admins.md).
+Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](site-admins.md).
 
 ## General and Email sections
 
@@ -97,7 +97,7 @@ Set how long the [personal access tokens](../features/personal-access-tokens.md)
 
 Changes to either field are recorded in [Change history](#change-history) (`pat_max_lifetime.changed`, `pat_default_lifetime.changed`).
 
-See [Maintenance Mode](maintenance-mode.md) is the full runbook: what everyone else sees, the exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a known limitation on tabs left open in the background.
+[Maintenance Mode](maintenance-mode.md) is the full runbook: what everyone else sees, the exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a known limitation on tabs left open in the background.
 
 ### Help links
 

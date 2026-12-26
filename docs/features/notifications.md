@@ -6,7 +6,7 @@ The bell in the navbar collects your in-app notifications. Choose which ones you
 
 Visiban surfaces in-app notifications for card assignment, @mention in a comment or description, due date warning, card moved, comment added, and board invite. Staleness alerts are delivered separately via the `notify_stale_cards` management command.
 
-See five of these events can also be **delivered by email**; see [Email notifications](#email-notifications) below.
+Five of these events can also be **delivered by email**; see [Email notifications](#email-notifications) below.
 
 **Watch out:** the due-date and stale-card scans run from management commands, and **nothing is sent until an operator turns on the scheduler**. See [Due date notifications](#due-date-notifications) and [Running the stale check](#running-the-stale-check).
 

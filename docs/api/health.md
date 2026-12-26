@@ -17,7 +17,7 @@ Two unauthenticated endpoints for liveness and readiness probes — usable with 
 | `GET /api/health/liveness/` | Process is running; no external checks | `200` | Restart the container |
 | `GET /api/health/readiness/` | Database reachable (Valkey is reported, not required) | `200` | `503`; withhold traffic |
 
-See the [Kubernetes example](#kubernetes-example) has both probes ready to paste.
+The [Kubernetes example](#kubernetes-example) has both probes ready to paste.
 
 ## `GET /api/health/liveness/`
 
@@ -69,7 +69,7 @@ The server log carries one `Cache unreachable (...)` warning per affected compon
 }
 ```
 
-Only the database can fail readiness, so `db` is the only key that appears in `errors`, with the fixed value `unavailable`. Failure details are written to the server log, not the response.
+Only the database can fail readiness, so `db` is the only key that appears in `errors`, with the fixed value `unavailable`. (Before 1.3 a Valkey failure returned `503` with a `redis` key; it now returns the `200` `degraded` response above.) Failure details are written to the server log, not the response.
 
 Use this as a **readiness probe**. Traffic should not be routed to the instance until it returns `200`.
 

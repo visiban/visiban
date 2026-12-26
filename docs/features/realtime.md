@@ -8,7 +8,7 @@ Background tabs can miss events. Visiban re-fetches the board when a tab returns
 
 **Watch out:** production needs a Valkey instance and a proxy that forwards the session cookie on `/ws/`; see [Real-time updates and Valkey](../administration/configuration-network.md#real-time-updates-and-valkey).
 
-See the [WebSocket API](../api/websockets.md) covers authentication, close codes, payloads, and delivery guarantees.
+The [WebSocket API](../api/websockets.md) covers authentication, close codes, payloads, and delivery guarantees.
 
 ## How it works
 

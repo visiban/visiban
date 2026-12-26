@@ -13,7 +13,7 @@ Your integration gets each change pushed to it, signed, in order, without pollin
 
 **Yes, but:** delivery is at-least-once and best-effort with retry. Deduplicate on `X-Visiban-Event-Id`; read the [change feed](events.md) directly if you need every event with certainty.
 
-See setup, scheduling the dispatcher and the private-network setting are in [Features — Webhooks](../features/webhooks.md).
+Setup, scheduling the dispatcher and the private-network setting are in [Features — Webhooks](../features/webhooks.md).
 
 !!! info "Since 1.3"
     Webhooks are new in Visiban 1.3, and off unless the operator sets `WEBHOOKS_ENABLED=true`.

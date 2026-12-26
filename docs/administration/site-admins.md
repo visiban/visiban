@@ -4,7 +4,7 @@ Two flags control what a "site admin" can do on your instance: who can manage it
 
 **Why it matters:** You can give a support engineer visibility into every board without instance-settings access, or give an admin the settings panel without reading every board.
 
-See Day-to-day actions live in the [Admin Panel](admin-panel.md).
+Day-to-day actions live in the [Admin Panel](admin-panel.md).
 
 ## What is a site admin?
 

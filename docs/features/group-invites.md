@@ -8,7 +8,7 @@ Group admins create a link, or email one, and whoever uses it joins the group wi
 
 A group holds up to **5 active shareable links**. Emailed invites are counted separately.
 
-See [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/group-invites.md#invite-links) covers the endpoints.
+[Groups](groups.md) covers roles and inheritance; the [Groups API](../api/group-invites.md#invite-links) covers the endpoints.
 
 ## Create a link
 

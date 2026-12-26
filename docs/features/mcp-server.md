@@ -13,7 +13,7 @@ Set `MCP_SERVER_ENABLED=true` on the backend, generate a token with the **mcp:re
 
 This guide connects an AI agent (Claude Desktop or any other [Model Context Protocol](https://spec.modelcontextprotocol.io) (MCP) client) to a self-hosted Visiban instance: enabling the server, issuing a credential, and wiring up the client.
 
-See for the full tool/resource reference (argument and return shapes, error codes), see [API Reference — MCP Server](../api/mcp.md).
+For the full tool/resource reference (argument and return shapes, error codes), see [API Reference — MCP Server](../api/mcp.md).
 
 ## What is the Visiban MCP server?
 

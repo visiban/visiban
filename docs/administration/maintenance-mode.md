@@ -6,7 +6,7 @@ Turn on maintenance mode to put a Visiban instance into **read-only mode** for t
 
 **Why it matters:** an operator can stop concurrent writes without stopping the instance.
 
-See for the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
+For the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
 
 ## When to use it
 
