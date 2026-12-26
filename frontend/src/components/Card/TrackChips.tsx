@@ -29,14 +29,16 @@ function CheckChip({ check, spelledOut, truncate = false, kind, onEdit, openId, 
   const title = check.fromLane
     ? `${check.name}: not applicable for this swimlane. The swimlane sets this, so it can't be changed here.`
     : pending ? `${words}. Saving…` : editable ? `${words}. Select to change.` : `${words}.`;
-  const box = `${truncate ? `min-w-0 ${spelledOut ? "" : "max-w-[10rem] "}overflow-hidden ` : ""}inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(check.state, check.notSet)}${editable ? " [@media(pointer:coarse)]:min-h-11" : ""}`;
+  // A pinned chip off the phone cuts its name; every other chip stops at its card and wraps it (#2883).
+  const cut = truncate && !spelledOut;
+  const box = `${truncate ? "min-w-0 overflow-hidden " : ""}${cut ? "max-w-[10rem]" : "max-w-full"} inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(check.state, check.notSet)}${editable ? " [@media(pointer:coarse)]:min-h-11" : ""}`;
   const content = (
     <>
       <TrackIcon state={check.state} notSet={check.notSet} />
       <span className="sr-only">{words}</span>
       {/* Phone width spells the state out, so it is never cut. The dotted line is the always-visible edit cue of
           #371; `-mb-px` keeps the chip's height. */}
-      <span aria-hidden="true" className={`${truncate ? "min-w-0" : ""} ${truncate && !spelledOut ? "truncate" : ""} ${editable ? "-mb-px border-b border-dotted border-current" : ""}`}>{spelledOut ? words : check.name}</span>
+      <span aria-hidden="true" className={`min-w-0 ${cut ? "truncate" : "break-words"} ${editable ? "-mb-px border-b border-dotted border-current" : ""}`}>{spelledOut ? words : check.name}</span>
     </>
   );
   const data = { [kind === "track" ? "data-track-state" : "data-dimension-state"]: check.state };

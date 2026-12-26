@@ -879,7 +879,7 @@ export default function PhoneBoard({
               </div>
               {canAdd && addingLane === lane.id && !collapsed && (
                 <div className="flex flex-col gap-2" data-testid="phone-add-card">
-                  <p className="text-sm font-medium text-fg" data-testid="phone-add-card-heading">New card in {lane.name} · {column.name}</p>
+                  <p className="text-sm font-medium text-fg break-words" data-testid="phone-add-card-heading">New card in {lane.name} · {column.name}</p>
                   <input
                     ref={addInputRef}
                     autoFocus

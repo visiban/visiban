@@ -946,14 +946,14 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
           const others = dims.filter((d) => d.id !== focused?.id);
           return (
             <Fragment key={r.id}>
-              {head && <li className="pt-2 text-xs font-semibold text-fg-secondary">{head}</li>}
+              {head && <li className="pt-2 text-xs font-semibold text-fg-secondary break-words">{head}</li>}
               <li>
                 <button
                   type="button"
                   onClick={() => onOpenCard(r.id)}
                   className="w-full text-left bg-surface border border-line rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
-                  <span className="block text-sm font-medium text-fg">{r.title}</span>
+                  <span className="block text-sm font-medium text-fg break-words">{r.title}</span>
                   {cell && focused && (
                     <span className="flex items-center gap-1.5 text-sm text-fg-secondary">
                       <ResolutionMark res={cell.resolution} />
