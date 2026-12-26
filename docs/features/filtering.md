@@ -25,7 +25,7 @@ Top to bottom the panel has:
 
 - A click applies it and closes the panel; the applied one is checked. The row scrolls sideways.
 - With nothing saved and a filter active it reads "None yet. Save this view to reuse it in one click."; otherwise, and while you type a search, it is hidden.
-- Rename, share and delete stay in the filter bar's **Saved filters** menu.
+- To delete one, use the **Saved** dropdown in the filter bar. A saved filter can't be renamed or shared.
 
 **Active** section (1.3+): one row per field filtering when you opened the panel, its value a removable chip (capped at 210 pixels, full value in a tooltip; several values read "Jane, Laura +1").
 

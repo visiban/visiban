@@ -8,7 +8,7 @@ Set your filters, open the **Saved** dropdown next to the filter bar, and click 
 
 (1.3+) The **Filters** panel also shows your saved filters as one-click presets in a **Saved** row under its search box, always in view; clicking one applies it, and the applied one is shown checked. When a filter is active, the panel footer has **Save filter**: it asks for a name and saves the current filters exactly like **Save current filters** in the filter bar.
 
-Renaming, sharing and deleting stay in the filter bar.
+To delete one, use the **Saved** dropdown in the filter bar.
 
 Presets are stored server-side, so they follow you across devices and browsers.
 
@@ -21,6 +21,8 @@ Presets are stored server-side, so they follow you across devices and browsers.
 3. Click **Save current filters**, enter a descriptive name, and confirm.
 
 Later changes to the filter bar don't affect the stored preset.
+
+**Yes, but:** you can't rename or overwrite a preset. Saving under a name you already use on this board is rejected. To rename one, load it, save it under the new name, then delete the old one.
 
 <a id="loading-a-saved-filter"></a>
 <a id="deleting-a-saved-filter"></a>

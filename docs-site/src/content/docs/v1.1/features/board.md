@@ -324,7 +324,7 @@ You can save the current filter combination under a name and restore it later in
 
 **Loading a saved filter:**
 
-Saved filters appear as one-click **tab pills** above the filter bar (added in 1.1). Click any pill to apply that filter preset immediately — no dropdown required. The active pill is highlighted. Open the **Saved** dropdown to manage presets (save, rename, delete).
+Saved filters appear as one-click **tab pills** above the filter bar (added in 1.1). Click any pill to apply that filter preset immediately — no dropdown required. The active pill is highlighted. Open the **Saved** dropdown to save or delete presets.
 
 **Deleting a saved filter:**
 

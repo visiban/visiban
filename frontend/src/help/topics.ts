@@ -344,7 +344,7 @@ export const HELP_TOPICS = {
     path: "features/saved-filters/",
     anchor: "saving-a-filter",
     subject: "saved filters",
-    summary: "How to save, load and share a filter.",
+    summary: "How to save, load and delete a filter.",
   },
   shortcuts: {
     path: "features/keyboard-shortcuts/",

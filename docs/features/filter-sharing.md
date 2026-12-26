@@ -14,7 +14,7 @@ Save the current filter combination under a name and restore it later in one cli
 2. Click the **Saved** dropdown (to the right of the filter controls).
 3. Click **Save current filters**, enter a name, and confirm.
 
-**Loading:** saved filters are one-click **tab pills** above the filter bar; the active one is highlighted. Manage them (save, rename, delete) in the **Saved** dropdown.
+**Loading:** saved filters are one-click **tab pills** above the filter bar; the active one is highlighted. Save and delete them in the **Saved** dropdown. A saved filter can't be renamed or shared.
 
 **Deleting:** hover over a saved filter in the dropdown and click the delete icon. Deletion is permanent.
 

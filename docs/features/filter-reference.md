@@ -13,7 +13,7 @@ Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then tu
 | Search | Card title, description, assignee name, label names and (1.3+) the custom-field values shown on the card (see below) |
 | **My cards** | Quick filter — shows only cards assigned to the current user |
 | Assignee | Any board member, or "Unassigned" |
-| Labels | One or more labels (card must have all selected) |
+| Labels | One or more labels. A card must have all of them (default) or, with [**Any**](filter-sharing.md#labels-all-or-any) (1.3+), at least one |
 | Priority | One or more of low / medium / high / urgent |
 | Due date | None set · Overdue · Due today · Due this week · **Custom range** (1.3+) |
 
