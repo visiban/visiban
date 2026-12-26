@@ -346,7 +346,7 @@ Enterprise keeps three things: cross-period comparison, scheduled analytics repo
 
 **Supersedes.** #865 calls "predictive lead time" part of the deeper slicing that "is enterprise territory"; this ruling replaces that for single-board and card-scoped forecasting. That line predates the analytics split, and the issue's notes hold no separate ruling.
 
-Per-assignee throughput and SLA tracking are unaffected. *Note (2026-12-21):* SLA tracking has since been split; see [Build, maintain and pay](#build-maintain-and-pay). The [flow metric definitions](../adr/0014-flow-metric-definitions.md) apply wherever the flow charts and forecasts ship.
+Per-assignee throughput and SLA tracking are unaffected. *Note (2026-12-21):* SLA tracking has since been split; see [Build, maintain and pay](#build-maintain-and-pay). The [flow metric definitions](../development/flow-metric-definitions.md) apply wherever the flow charts and forecasts ship.
 
 **MCP flow-metrics tools: OSS (decided 2026-11-05, #1151).** The read-only `board_flow_metrics` and `aging_cards` MCP tools are OSS. They are thin readers over the OSS flow service and answer the same "where does work pile up?" question the OSS charts do, so a small team's own agents need them.
 

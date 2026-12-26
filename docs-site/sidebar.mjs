@@ -458,6 +458,7 @@ export const sidebar = [
         ['security-invariants-writes', 'Invariants: Writes'],
         ['authorization-entry-points', 'Authorization Entry Points'],
         ['websocket-event-contract', 'WebSocket Event Contract'],
+        ['flow-metric-definitions', 'Flow Metric Definitions'],
         ['card-detail-extensions', 'Card-Detail Extensions'],
         ['upgrade-drills', 'Upgrade Drills & PostgreSQL Matrix'],
         ['nightly-load-test', 'Nightly Load Test'],

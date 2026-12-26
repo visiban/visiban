@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed, implemented as recommended, owner sign-off pending (#1441). Dated 2026-12-12. The owner's ruling goes in a dated note under this record. |
+| **Status** | Accepted 2026-12-26 (owner sign-off, #1441); implemented as recommended on 2026-12-12. The owner's ruling is recorded as a dated note under this record. |
 | **Date** | 2026-12-12 |
 | **Issues** | #1441 |
 
@@ -53,6 +53,4 @@ No existing board is read or written, and nothing here crosses the OSS/enterpris
 
 **Dialog:** the import dialog has an "Include board members" option (#1441), off by default and shown only when the JSON file lists members. It sends `import_members: true` only when ticked and reports `import_summary.members` as notes after the import (unmatched people as one count). A `.zip` archive is not read by the dialog, so it does not offer the option; the API still accepts it.
 
-## If the owner approves
-
-Add a dated note under this record and change **Status** to Accepted. To let an import grant `admin`, raise the cap here and in the import together; the cap is one constant (`_IMPORT_MEMBER_ROLE_CAP`). To carry emails, first answer how a non-unique email is matched without guessing.
+**2026-12-26:** the owner accepted this record: member export and opt-in import as built, including the limits listed above.

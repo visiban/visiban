@@ -5,7 +5,7 @@ and cumulative flow are computed here and nowhere else. The REST endpoints, the
 Summary and Analytics views, and the later MCP tools (#1151) all call this
 module, so one card gives one number on every surface. The definitions, and the
 reasoning behind each rule below, are the "Flow metric definitions" record in
-``docs/adr/0014-flow-metric-definitions.md``; a rule that looks odd here is explained
+``docs/development/flow-metric-definitions.md``; a rule that looks odd here is explained
 there. Change the record first, then this file.
 
 Everything here is independent of HTTP. ``load_board_flow`` issues a fixed

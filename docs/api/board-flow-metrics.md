@@ -8,7 +8,7 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics-flow-charts.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../adr/0014-flow-metric-definitions.md), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../adr/0014-flow-metric-definitions.md#swimlane-comparison-2266).
+`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics-flow-charts.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../development/flow-metric-definitions.md), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../development/flow-metric-definitions.md#swimlane-comparison-2266).
 
 **Query parameters** (`days`, `from_date`, `to_date`, `label_id` and `parent_id` on all nine; `swimlane_id` on all but `swimlanes`):
 
@@ -345,7 +345,7 @@ The response also carries the done band's rate *(added in 1.3)*:
 Limits and exceptions:
 
 - **`completed`:**
-    - First completion means first entry into a done column, the [throughput](../adr/0014-flow-metric-definitions.md) definition.
+    - First completion means first entry into a done column, the [throughput](../development/flow-metric-definitions.md) definition.
     - A card that moves from one done column to another, or finishes again after a reopen, counts once, so this is not the sum of the done columns' `entered`.
 - **`completed_per_week`:**
     - It is a mean over the range, not throughput's weekly median.

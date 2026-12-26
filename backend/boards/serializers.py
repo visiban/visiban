@@ -4039,7 +4039,7 @@ def _movement_column_key(prefix):
     points to, else the name snapshot marked as a name, else NULL (unknown).
     The ``name:`` mark keeps a name from ever comparing equal to a uid: a
     column deleted and recreated under one name is a different column (see
-    *Flow metric definitions* in docs/adr/0014-flow-metric-definitions.md).
+    *Flow metric definitions* in docs/development/flow-metric-definitions.md).
     """
     return Coalesce(
         NullIf(F(f"{prefix}_column_uid"), _db_models.Value("")),

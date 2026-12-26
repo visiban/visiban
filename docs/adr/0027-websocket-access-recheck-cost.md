@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed, implemented as recommended, owner sign-off pending (#2008). Dated 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite. |
+| **Status** | Accepted 2026-12-26 (owner sign-off, #2008); implemented as recommended on 2026-12-12. The owner's ruling is recorded as a dated note under this record. |
 | **Date** | 2026-12-12 |
 | **Issues** | #2008 |
 
@@ -43,3 +43,5 @@ The window is the documented revocation bound: `docs/api/websockets.md` § Acces
 **Load-test coverage:** the nightly load test (`scripts/nightly_load_test.py`) has no WebSocket scenario today. A scenario that holds N sockets on a busy board and measures frame latency needs a WebSocket client in that script, and its p95 budget can only come from a run on the load-test host, so it would land with `"budget_p95_ms": null`. It stays open under #2008 for that reason, and would need a `pending_budget` entry citing that issue.
 
 **Implemented on branch `feat/1743-broadcast-decide-whether-group-join-and-`:** this record and the [WebSocket access re-check load](../administration/sizing.md#websocket-access-re-check-load) section of the sizing page.
+
+**2026-12-26:** the owner accepted the recommended option (E): the WebSocket access re-check window stays as it is.

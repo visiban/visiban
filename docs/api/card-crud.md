@@ -218,7 +218,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`position`:** update it via the [move endpoint](card-moves.md#move) only. Since 1.2, a `PATCH`/`PUT` that changes it returns `400 Bad Request`.
 - **`last_move_is_creation`:** the creation movement has an empty `from_column_name` and type `move`. Clients use this field to avoid labeling a new card "moved"; `last_moved_at` is unchanged.
 - **`column_entered_at`:**
-    - It is the clock the [dwell time overlay](../features/filtering.md#dwell-time) runs from. Definition: [Flow metric definitions](../adr/0014-flow-metric-definitions.md#bottleneck-overlay-459).
+    - It is the clock the [dwell time overlay](../features/filtering.md#dwell-time) runs from. Definition: [Flow metric definitions](../development/flow-metric-definitions.md#bottleneck-overlay-459).
     - A swimlane-only move does not change it, unlike `last_moved_at`. A move to another column, a restore or a reopen does.
     - `null` for an archived card, a card in a done column, and a card with no measured open visit (no recorded movement, or a column that does not match its history).
     - Not on the anonymous share-link payload.

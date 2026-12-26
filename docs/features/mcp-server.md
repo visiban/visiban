@@ -109,7 +109,7 @@ Once connected, Claude Desktop lists Visiban as an MCP server with:
 - A tool call can't override: there is no `force`, so a limit an admin could override in the web app acts as hard, and an entry-requirements column in **Block** acts as **Hard**.
 - A refused call returns a structured error (`wip_limit_exceeded`, `wip_hard_blocked`, `weight_limit_exceeded`, their `swimlane_` forms, or `entry_requirements_unmet`) and the card does not move.
 
-The three flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric decision record](../adr/0014-flow-metric-definitions.md)).
+The three flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric decision record](../development/flow-metric-definitions.md)).
 
 **What each tool returns:**
 

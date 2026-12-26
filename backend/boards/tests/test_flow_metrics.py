@@ -1,7 +1,7 @@
 """The flow metric service and its REST endpoints (#448, ADR #1532).
 
 The edge-case and missing-history tests follow the tables in
-``docs/adr/0014-flow-metric-definitions.md`` (Flow metric definitions) row by row, so a
+``docs/development/flow-metric-definitions.md`` (Flow metric definitions) row by row, so a
 change to the record has one obvious place to land.
 """
 import dataclasses
@@ -110,7 +110,7 @@ class DefinitionTests(TestCase):
         docs = Path(settings.BASE_DIR).parent / "docs"
         if not docs.is_dir():
             self.skipTest("docs/ is not in this checkout (a backend-only image)")
-        pages = [(docs / page).read_text() for page in ("adr/0014-flow-metric-definitions.md", "features/flow-metrics.md")]
+        pages = [(docs / page).read_text() for page in ("development/flow-metric-definitions.md", "features/flow-metrics.md")]
         # The commitment-point variants (#2050) are quoted the same way.
         quoted = [*fm.DEFINITIONS.items(), *(("commitment_" + k, v) for k, v in fm.COMMITMENT_DEFINITIONS.items())]
         for metric, definition in quoted:

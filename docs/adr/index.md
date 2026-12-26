@@ -26,13 +26,13 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 | [0018](0018-csv-custom-field-type-inference.md) | Custom field types on CSV import | Accepted | 2026-12-16 |
 | [0019](0019-dimension-plans-templates-csv.md) | Dimension plans in board templates and the CSV | Accepted | 2026-12-16 |
 | [0020](0020-parent-links-export-import.md) | Parent/child links in JSON export and import | Accepted | 2026-12-16 |
-| [0021](0021-member-export-import.md) | Board members and roles in JSON export and import | Proposed | 2026-12-12 |
+| [0021](0021-member-export-import.md) | Board members and roles in JSON export and import | Accepted | 2026-12-26 |
 | [0022](0022-archived-card-annotations.md) | Writes to an archived card's comments, attachments, checklist and relations | Accepted | 2026-12-18 |
 | [0023](0023-registry-retention.md) | Registry retention and release image tags | Accepted | 2026-11-30 |
 | [0024](0024-public-demo-mode.md) | Public demo mode | Accepted | 2026-11-30 |
 | [0025](0025-group-membership-board-frames.md) | Board-channel frames for a group join or group role change | Accepted | 2026-12-16 |
 | [0026](0026-bounded-blocked-peer-fan-out.md) | Bounded blocked-peer fan-out | Accepted | 2026-12-16 |
-| [0027](0027-websocket-access-recheck-cost.md) | WebSocket access re-check cost | Proposed | 2026-12-12 |
+| [0027](0027-websocket-access-recheck-cost.md) | WebSocket access re-check cost | Accepted | 2026-12-26 |
 | [0028](0028-computed-values.md) | Computed values | Accepted | 2026-12-02 |
 | [0029](0029-invite-links-limited-authority.md) | Invite links carry limited authority | Accepted | 2026-12-03 |
 | [0030](0030-webhooks-proxy-checked-address.md) | Webhooks tunnel through a proxy to the checked address | Accepted | 2026-12-13 |
