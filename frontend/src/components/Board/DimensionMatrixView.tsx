@@ -402,11 +402,11 @@ export default function DimensionMatrixView({
             key={c.key}
             type="button"
             data-testid={`matrix-filter-chip-${c.key.replace(/^cf:/, "")}`}
-            className="inline-flex items-center gap-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs border border-info/40 text-info-on-tint bg-primary-emphasis/10 px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex max-w-full items-center gap-1 text-left max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs border border-info/40 text-info-on-tint bg-primary-emphasis/10 px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             aria-label={`Remove filter ${c.label}`}
             onClick={() => { chipMessage.current = `${c.label} removed`; try { c.onDismiss(); } finally { chipMessage.current = null; } }}
           >
-            {c.label} <span aria-hidden="true">✕</span>
+            <span className="min-w-0 break-words">{c.label}</span> <span aria-hidden="true">✕</span>
           </button>
         ))}
         <span className="flex-1" />
@@ -863,9 +863,9 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
             const idx = shown.findIndex((x) => x.id === d.id);
             return (
               <div key={d.id} className="flex items-center gap-2 px-3 py-1.5 text-sm text-fg-secondary">
-                <label className="flex-1 flex items-center gap-2">
-                  <input type="checkbox" className="accent-primary" checked={on} disabled={on && shown.length === 1} onChange={() => (on ? onHide(d.id) : onShow(d.id))} />
-                  {d.name}
+                <label className="flex-1 min-w-0 flex items-center gap-2">
+                  <input type="checkbox" className="shrink-0 accent-primary" checked={on} disabled={on && shown.length === 1} onChange={() => (on ? onHide(d.id) : onShow(d.id))} />
+                  <span className="min-w-0 break-words">{d.name}</span>
                 </label>
                 {on && (
                   <>
@@ -926,7 +926,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
       </div>
       {focused && <p className="px-4 text-xs text-fg-secondary">{countsLine(counts[String(focused.id)]) || "Counts loading"}</p>}
       {status === "ready" && total > 0 && (
-        <p className="px-4 py-1 text-xs text-fg-secondary">Showing {total} {total === 1 ? "card" : "cards"} · {groupLabel} · {focused?.name} in focus</p>
+        <p className="px-4 py-1 text-xs text-fg-secondary break-words">Showing {total} {total === 1 ? "card" : "cards"} · {groupLabel} · {focused?.name} in focus</p>
       )}
       {status === "loading" && <p className="px-4 py-3 text-sm text-fg-secondary">Loading cards…</p>}
       {status === "error" && (
@@ -957,7 +957,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
                   {cell && focused && (
                     <span className="flex items-center gap-1.5 text-sm text-fg-secondary">
                       <ResolutionMark res={cell.resolution} />
-                      {focused.name}: {cellStateName(cell)} · {cell.lane_rule ? "Lane rule" : ageText(days)}
+                      <span className="min-w-0 break-words">{focused.name}: {cellStateName(cell)} · {cell.lane_rule ? "Lane rule" : ageText(days)}</span>
                       {stale && <span className="text-warning font-semibold">stale</span>}
                       {cellShowsOwner(cell) && !cell.lane_rule && <span>· {ownerInitials(cell.owner_id) ?? "Unassigned"}</span>}
                     </span>

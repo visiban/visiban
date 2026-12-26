@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacementFit, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
@@ -80,12 +80,20 @@ export default function AnchoredMenuPanel({
     if (placed) onPlacedRef.current?.();
   }, [placed]);
 
+  // `minWidth` is only the narrowest the panel can be: a long option makes it wider, and a panel clamped by
+  // `minWidth` then ran off the right edge (#2883). Clamp by its drawn width, before paint.
+  const [drawnWidth, setDrawnWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (placed && align !== "right") setDrawnWidth(panelRef.current?.offsetWidth ?? 0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `deps` is the caller's list of what resizes the content
+  }, [placed, align, anchor, panelRef, ...deps]);
+
   if (!anchor) return null;
 
   const horizontal = align === "right"
     ? { right: Math.max(POPOVER_VIEWPORT_MARGIN, window.innerWidth - anchor.right) }
     : {
-        left: clampLeftToVisible(anchor.left, minWidth),
+        left: clampLeftToVisible(anchor.left, Math.max(minWidth, drawnWidth)),
       };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

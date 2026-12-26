@@ -246,7 +246,7 @@ function CheckboxDropdownInner<T extends string | number>(
                     type="checkbox"
                     checked={selected.includes(opt.value)}
                     onChange={() => toggle(opt.value)}
-                    className="rounded accent-primary"
+                    className="shrink-0 rounded accent-primary"
                   />
                   {opt.color && (
                     <span
@@ -254,7 +254,7 @@ function CheckboxDropdownInner<T extends string | number>(
                       style={{ backgroundColor: opt.color }}
                     />
                   )}
-                  {opt.label}
+                  <span className="min-w-0 break-words">{opt.label}</span>
                 </label>
               </div>
             ))

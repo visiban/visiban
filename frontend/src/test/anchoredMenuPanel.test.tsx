@@ -38,6 +38,20 @@ describe("CheckboxDropdown menu (#1482)", () => {
     expect(screen.getByRole("checkbox", { name: /alpha/i })).toHaveFocus();
   });
 
+  it("clamps by the drawn width, so a menu wider than its minimum stays on screen (#2883)", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 900, right: 980, top: 10, bottom: 40, width: 80, height: 30, x: 900, y: 10, toJSON: () => ({}) });
+    try {
+      render(<CheckboxDropdown label="Label" options={OPTIONS} selected={[]} onChange={() => {}} />);
+      await userEvent.setup().click(screen.getByRole("button", { name: /label/i }));
+      // 1024px jsdom window, 8px margin: 1024 - 8 - 300. Its 140px minimum alone would have allowed 876.
+      expect(screen.getByRole("group", { name: "Label" }).style.left).toBe("716px");
+    } finally {
+      width.mockRestore();
+      rect.mockRestore();
+    }
+  });
+
   it("keeps the menu open for a click inside the portaled panel and closes on an outside click", async () => {
     const onOpenChange = vi.fn();
     render(<CheckboxDropdown label="Label" options={OPTIONS} selected={[]} onChange={() => {}} onOpenChange={onOpenChange} />);

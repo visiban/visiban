@@ -329,13 +329,13 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
                   {selected.columns_json.map((col) => (
                     <span
                       key={col.name}
-                      className="inline-flex items-center gap-1.5 text-xs text-fg bg-surface-hover rounded-lg px-2.5 py-1"
+                      className="inline-flex max-w-full items-center gap-1.5 text-xs text-fg bg-surface-hover rounded-lg px-2.5 py-1"
                     >
                       <span
                         className="color-dot w-2 h-2 rounded-full flex-shrink-0"
                         style={{ backgroundColor: col.color }}
                       />
-                      {col.name}
+                      <span className="min-w-0 break-words">{col.name}</span>
                     </span>
                   ))}
                 </div>

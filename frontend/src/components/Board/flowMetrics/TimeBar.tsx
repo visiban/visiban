@@ -173,13 +173,13 @@ export default function TimeBar({ columns, groups, isolated = null }: { columns:
       )}
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary" aria-label="Time bar legend">
         {segments.map(({ column, index }) => (
-          <li key={column.uid} className="flex items-center gap-1.5">
+          <li key={column.uid} className="flex max-w-full items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-3 h-3 rounded-sm bg-surface"
+              className="w-3 h-3 shrink-0 rounded-sm bg-surface"
               style={column.bottleneck ? { backgroundImage: HATCH } : { backgroundImage: `linear-gradient(${chartTint(columnAlpha(index, columns.length))}, ${chartTint(columnAlpha(index, columns.length))})` }}
             />
-            {column.name}{grouped ? "" : ` ${formatDays(column.medianTime)}`}{column.bottleneck ? " (bottleneck, hatched)" : ""}
+            <span className="min-w-0 break-words">{column.name}{grouped ? "" : ` ${formatDays(column.medianTime)}`}{column.bottleneck ? " (bottleneck, hatched)" : ""}</span>
           </li>
         ))}
         {!grouped && firstDotted && (
