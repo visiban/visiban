@@ -154,7 +154,7 @@ import {
 } from "../../utils/cardActions";
 import { moveRefusedCardIds, withMoveRefusalSentence } from "../../utils/cardMoveAccess";
 import { boardHasColumnRules } from "../../utils/columnRulesVisibility";
-import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
+import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, publishAdvancedFiltersBoard, publishColumnRulesSwitch } from "../../utils/columnRulesSwitchStore";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
@@ -4147,12 +4147,27 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   columnRulesDrawnRef.current = columnRulesDrawn;
   const columnRulesSwitchRef = useRef(columnRulesSwitch);
   columnRulesSwitchRef.current = columnRulesSwitch;
+  // #3537: the Filters panel is drawn on the Board tab in Cards and Matrix modes (not Children mode). Elsewhere the
+  // palette does not offer "Open Advanced filters" and the event is ignored.
+  const filterPanelDrawn = view === "board" && !childrenMode;
+  const filterPanelDrawnRef = useRef(filterPanelDrawn);
+  filterPanelDrawnRef.current = filterPanelDrawn;
+  useEffect(() => {
+    publishAdvancedFiltersBoard(filterPanelDrawn ? board.id : null);
+  }, [board.id, filterPanelDrawn]);
+  useEffect(() => () => publishAdvancedFiltersBoard(null), []);
+  // #3537: a panel request dies with the panel. A newly mounted FilterPanel would otherwise replay the last one and
+  // open Filters unprompted on return to the Board tab.
+  useEffect(() => {
+    if (!filterPanelDrawn) setPanelRequest(null);
+  }, [filterPanelDrawn, panelRequest]);
   useEffect(() => {
     const toggle = () => {
       const sw = columnRulesSwitchRef.current;
       if (sw && !sw.locked && columnRulesDrawnRef.current) sw.onChange(!sw.checked);
     };
     const openAdvanced = () => {
+      if (!filterPanelDrawnRef.current) return;
       setShowFilters(true);
       requestPanel("join", "join", null);
     };

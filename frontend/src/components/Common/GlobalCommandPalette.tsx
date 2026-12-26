@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useOptionalBoardContext } from "../../contexts/BoardContext";
-import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useColumnRulesSwitchSnapshot } from "../../utils/columnRulesSwitchStore";
+import { COLUMN_RULES_LOCKED_REASON, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useAdvancedFiltersBoardId, useColumnRulesSwitchSnapshot } from "../../utils/columnRulesSwitchStore";
 import CommandPalette, { type StaticAction } from "./CommandPalette";
 import type { BoardPresetId, Card } from "../../types";
 import { listBoardPresets } from "../../boardPresets/registry";
@@ -105,6 +105,7 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
   // modified it is offered as "Reset to preset: …" instead.
   const activePreset = useActivePreset();
   const columnRulesSwitch = useColumnRulesSwitchSnapshot();
+  const advancedFiltersBoardId = useAdvancedFiltersBoardId();
   const presetActions = useMemo((): StaticAction[] => {
     if (!board) return [];
     const snap = activePreset && activePreset.boardId === board.id ? activePreset : null;
@@ -114,7 +115,8 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
     const active = snap?.modified ? listBoardPresets().find((p) => p.id === snap.activePresetId) : undefined;
     if (active) actions.push({ id: PRESET_RESET_ID, label: `Reset to preset: ${active.name}`, boardOnly: true });
     // #3174 — the View menu's Show column rules switch, omitted for admins (nothing published for them), and
-    // Open Advanced filters for everyone. Board-wide, so hidden with the presets while a card is targeted.
+    // Open Advanced filters for everyone, only where the Filters panel is drawn (#3537). Board-wide, so hidden with
+    // the presets while a card is targeted.
     const rules = columnRulesSwitch && columnRulesSwitch.boardId === board.id ? columnRulesSwitch : null;
     if (rules) {
       actions.push({
@@ -124,9 +126,11 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
         ...(rules.locked ? { disabledReason: COLUMN_RULES_LOCKED_REASON } : {}),
       });
     }
-    actions.push({ id: ADVANCED_FILTERS_ACTION_ID, label: "Open Advanced filters", boardOnly: true });
+    if (advancedFiltersBoardId === board.id) {
+      actions.push({ id: ADVANCED_FILTERS_ACTION_ID, label: "Open Advanced filters", boardOnly: true });
+    }
     return actions;
-  }, [board, activePreset, columnRulesSwitch]);
+  }, [board, activePreset, columnRulesSwitch, advancedFiltersBoardId]);
 
   // #3024: the current page's commands (Home publishes New board, Import board, New group; the board view publishes
   // Add column… and Add swimlane… for admins, #3336).

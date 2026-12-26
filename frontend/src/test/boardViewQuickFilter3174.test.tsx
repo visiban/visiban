@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Column, User } from '../types'
 import { updateQuietDefaultsPrefs } from '../api/auth'
-import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
+import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useAdvancedFiltersBoardId, useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
 
@@ -373,6 +373,10 @@ function SwitchProbe() {
   return <output data-testid="switch-probe">{snapshot ? `${snapshot.boardId}:${snapshot.checked ? 'on' : 'off'}:${snapshot.locked ? 'locked' : 'free'}` : 'none'}</output>
 }
 const probe = () => screen.getByTestId('switch-probe').textContent
+function FiltersProbe() {
+  return <output data-testid="filters-probe">{useAdvancedFiltersBoardId() ?? 'none'}</output>
+}
+const filtersOffer = () => screen.getByTestId('filters-probe').textContent
 
 function renderAs(role: 'admin' | 'member', overrides: Partial<BoardFull> = {}, onUserUpdated = vi.fn()) {
   const board = makeBoard({
@@ -382,7 +386,7 @@ function renderAs(role: 'admin' | 'member', overrides: Partial<BoardFull> = {}, 
   })
   mockBoardContextValue = defaultContext({ board })
   const currentUser = role === 'admin' ? fakeUser : memberUser
-  return { onUserUpdated, ...render(<><SwitchProbe /><BoardView currentUser={currentUser} onUserUpdated={onUserUpdated} /></>) }
+  return { onUserUpdated, ...render(<><SwitchProbe /><FiltersProbe /><BoardView currentUser={currentUser} onUserUpdated={onUserUpdated} /></>) }
 }
 
 describe('BoardView — ⌘K bridge (#3174)', () => {
@@ -463,5 +467,41 @@ describe('BoardView — ⌘K bridge (#3174)', () => {
     act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
     expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
     expect(screen.getByTestId('filter-panel')).toHaveAttribute('data-request', 'join:join')
+  })
+
+  it.each([
+    ['Summary', 'view=summary', 'summary-view'],
+    ['Analytics', 'view=analytics', 'analytics-view'],
+    ['Children', 'show=children', 'children-mode-stub'],
+  ])('%s draws no Filters panel: not offered, the event is ignored, nothing opens later (#3537)', async (_name, search, stub) => {
+    renderAs('member', { cards_can_have_children: true })
+    expect(filtersOffer()).toBe('1')
+    act(() => navigateTo(search))
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(filtersOffer()).toBe('none')
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    act(() => navigateTo(''))
+    expect(await screen.findByTestId('filter-panel')).toHaveAttribute('data-request', '')
+    expect(screen.queryByTestId('filter-bar')).toBeNull()
+  })
+
+  it('Matrix mode draws the Filters panel: offered, and the event opens it (#3537)', async () => {
+    renderAs('member', { custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never })
+    act(() => navigateTo('layout=matrix'))
+    expect(await screen.findByTestId('matrix-stub')).toBeInTheDocument()
+    expect(filtersOffer()).toBe('1')
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('data-request', 'join:join')
+  })
+
+  it('a served request is not replayed to the panel after leaving the Board tab (#3537)', async () => {
+    renderAs('member')
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('data-request', 'join:join')
+    act(() => navigateTo('view=summary'))
+    expect(await screen.findByTestId('summary-view')).toBeInTheDocument()
+    act(() => navigateTo(''))
+    expect(await screen.findByTestId('filter-panel')).toHaveAttribute('data-request', '')
   })
 })

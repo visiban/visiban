@@ -56,7 +56,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
     - They are not listed while the palette is acting on a card. No new shortcut key.
 - **Column rules and Advanced filters** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers these:
     - **Show column rules** or **Hide column rules**: your own [View › Show column rules](board-toolbar.md) switch. It is listed only on the Board tab in Cards view (Children and Matrix do not show column rules). It is not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and it is unavailable while the board's **Always show column rules** lock is on.
-    - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced.
+    - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. It is listed only on the Board tab in Cards and Matrix views, where the Filter panel is (not in Children view).
 
     Like the presets, they are not listed while the palette is acting on a card. No new shortcut key.
 - **Add column and Add swimlane** <span class="vb-version" title="Added in 1.3">1.3+</span>: board admins get **Add column…** and **Add swimlane…** on a board's Board tab in Cards view; each opens its dialog. Neither is listed in maintenance mode (except to site admins), and both are hidden while a card is the palette's target.
