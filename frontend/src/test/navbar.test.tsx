@@ -73,6 +73,13 @@ function renderNavbarWithRoutes(props: Partial<React.ComponentProps<typeof Navba
   )
 }
 
+/** jsdom lays nothing out: every element reads as clipped until the returned restore runs. */
+function mockClip() {
+  const sw = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500)
+  const cw = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100)
+  return () => { sw.mockRestore(); cw.mockRestore() }
+}
+
 describe('Navbar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -144,12 +151,31 @@ describe('Navbar', () => {
     expect(nav.textContent).toBe('Home')
   })
 
-  it('sets title attribute on long names so truncation exposes the full value on hover', () => {
+  it('reveals a clipped crumb and page name in full on focus, with no title and no extra stop on the link (#2747)', () => {
+    const widths = mockClip()
     const longGroup = 'A very long group name that will definitely exceed twelve rem and be truncated'
     const longBoard = 'An equally verbose board name chosen deliberately for testing the eighteen rem cap'
     renderNavbar({ breadcrumb: [{ label: longGroup, href: '/groups/1' }, { label: longBoard }] })
-    expect(screen.getByRole('link', { name: longGroup })).toHaveAttribute('title', longGroup)
-    expect(screen.getByText(longBoard)).toHaveAttribute('title', longBoard)
+    const link = screen.getByRole('link', { name: longGroup })
+    const page = screen.getByText(longBoard)
+    expect(link).not.toHaveAttribute('title')
+    expect(link).not.toHaveAttribute('tabindex')
+    expect(link).toHaveAttribute('href', '/groups/1')
+    expect(page).not.toHaveAttribute('title')
+    expect(page).toHaveAttribute('tabindex', '0')
+    vi.useFakeTimers()
+    try {
+      for (const [el, name] of [[link, longGroup], [page, longBoard]] as const) {
+        fireEvent.focus(el)
+        act(() => { vi.advanceTimersByTime(300) })
+        expect(screen.getByRole('tooltip')).toHaveTextContent(name)
+        fireEvent.blur(el)
+        expect(screen.queryByRole('tooltip')).toBeNull()
+      }
+    } finally {
+      vi.useRealTimers()
+      widths()
+    }
   })
 
   it('renders notification bell', () => {

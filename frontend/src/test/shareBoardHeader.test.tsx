@@ -9,12 +9,14 @@ function renderHeader(name = 'Roadmap') {
 }
 
 describe('ShareBoardHeader (#2480)', () => {
-  it('shows the logo tile (not a button), the board name as the h1 with its full-name title, and the read-only pill', () => {
+  it('shows the logo tile (not a button), the board name as the h1 with no title-only text, and the read-only pill', () => {
     renderHeader('A very long board name')
     expect(screen.getByRole('img', { name: 'Visiban' })).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
     const h1 = screen.getByRole('heading', { level: 1, name: 'A very long board name' })
-    expect(h1).toHaveAttribute('title', 'A very long board name')
+    // Not clipped (jsdom lays nothing out), so it is not a tab stop either (#2747; clippedName2747.test.tsx).
+    expect(h1).not.toHaveAttribute('title')
+    expect(h1).not.toHaveAttribute('tabindex')
     expect(screen.getByText('Shared view, read-only')).toBeInTheDocument()
   })
 

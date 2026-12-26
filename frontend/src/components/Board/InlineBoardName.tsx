@@ -2,6 +2,7 @@ import { errorFieldProps } from "../../utils/fieldError";
 import { useEffect, useRef, useState } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { isImeComposing } from "../../utils/imeComposition";
+import ClippedName from "../Common/ClippedName";
 import { PencilIcon } from "../Layout/shellIcons";
 
 // The one message about the typed name, so the one that marks the field (#3381).
@@ -54,7 +55,11 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
   useInlineEditEscape(() => editing, cancel);
 
   if (!canEdit) {
-    return <span className="text-fg text-sm font-medium max-[599px]:truncate max-[599px]:min-w-0" title={name}>{name}</span>;
+    return (
+      <ClippedName name={name}>
+        <span className="text-fg text-sm font-medium max-[599px]:truncate max-[599px]:min-w-0">{name}</span>
+      </ClippedName>
+    );
   }
 
   const start = () => {
@@ -113,15 +118,16 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
         />
       ) : (
         <>
-          <button
-            type="button"
-            ref={triggerRef}
-            onClick={start}
-            title={name}
-            className="text-fg text-sm font-medium cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 max-[599px]:mx-0 max-[599px]:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors max-w-[12rem] max-[599px]:max-w-none max-[599px]:min-w-0 max-[599px]:shrink truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            {name}
-          </button>
+          <ClippedName name={name} interactive>
+            <button
+              type="button"
+              ref={triggerRef}
+              onClick={start}
+              className="text-fg text-sm font-medium cursor-text border border-transparent hover:border-line-emphasis rounded px-1 -mx-1 max-[599px]:mx-0 max-[599px]:min-h-11 [@media(pointer:coarse)]:min-h-11 transition-colors max-w-[12rem] max-[599px]:max-w-none max-[599px]:min-w-0 max-[599px]:shrink truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              {name}
+            </button>
+          </ClippedName>
           {/* Mouse-only shortcut: the name button is the single keyboard tab stop (#1376). */}
           <button
             type="button"

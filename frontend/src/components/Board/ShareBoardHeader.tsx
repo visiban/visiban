@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import ClippedName from "../Common/ClippedName";
 import { BrandTile, buttonClasses } from "../Page";
 
 interface Props {
@@ -15,9 +16,11 @@ export default function ShareBoardHeader({ boardName }: Props) {
   return (
     <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-sunken border-b border-line flex items-center px-4 gap-3 shrink-0">
       <BrandTile size="sm" />
-      <h1 className="truncate min-w-0 text-sm font-semibold text-fg" title={boardName}>
-        {boardName}
-      </h1>
+      <ClippedName name={boardName}>
+        <h1 className="truncate min-w-0 text-sm font-semibold text-fg">
+          {boardName}
+        </h1>
+      </ClippedName>
       <span className="max-sm:hidden inline-flex items-center gap-1.5 h-6 px-2 rounded-full bg-primary-emphasis/10 text-info-on-tint text-xs font-medium shrink-0 whitespace-nowrap">
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-info" />
         Shared view, read-only

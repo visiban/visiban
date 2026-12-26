@@ -7,6 +7,7 @@ import { formatShortcut } from "../../utils/platform";
 import { useNavbarSearchLabel } from "../../hooks/useNavbarSearchLabel";
 import { DEMO_MARK_READ_REASON } from "../../constants/demoCopy";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
+import ClippedName from "../Common/ClippedName";
 import { useNavDrawer } from "../../contexts/ShellNavContext";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { OPEN_DRAWER_ACCOUNT_EVENT } from "./shellNavModel";
@@ -261,21 +262,23 @@ drawer && (
             const body = item.render ? (
               item.render
             ) : item.href && !isLast ? (
-              <Link
-                to={item.href}
-                className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate max-sm:inline-block max-sm:leading-[2.75rem] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:leading-[2.75rem] [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:text-center"
-                title={item.label}
-              >
-                {item.label}
-              </Link>
+              <ClippedName name={item.label} interactive>
+                <Link
+                  to={item.href}
+                  className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate max-sm:inline-block max-sm:leading-[2.75rem] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:leading-[2.75rem] [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:text-center"
+                >
+                  {item.label}
+                </Link>
+              </ClippedName>
             ) : (
-              <span
-                className="text-sm text-fg font-semibold max-w-[18rem] truncate block"
-                title={item.label}
-                aria-current={isLast ? "page" : undefined}
-              >
-                {item.label}
-              </span>
+              <ClippedName name={item.label}>
+                <span
+                  className="text-sm text-fg font-semibold max-w-[18rem] truncate block"
+                  aria-current={isLast ? "page" : undefined}
+                >
+                  {item.label}
+                </span>
+              </ClippedName>
             );
             return (
               <span key={i} className={`flex items-center ${isLast && phoneBoard ? "flex-1 " : ""}${i > 0 && !isLast && afterBreadcrumb ? "min-w-16 shrink-[100]" : "min-w-0"}${isLast ? "" : afterBreadcrumb ? " max-[899px]:hidden" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>

@@ -1,6 +1,7 @@
 import React, { useRef, useState, useId, useEffect, useLayoutEffect, cloneElement } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { assignRef } from "../../utils/assignRef";
 
 /** Gap between trigger and box, and the least space kept to the viewport edge. */
 const GAP = 6;
@@ -26,12 +27,6 @@ interface Props {
   describe?: boolean;
   /** Sentence-length content: wrap at `max-w-xs` and keep the box inside the viewport (#3113). */
   wrap?: boolean;
-}
-
-/** Hands `node` to a callback or object ref; module-level so the component never mutates a prop. */
-function assignRef(ref: React.Ref<HTMLElement> | undefined, node: HTMLElement | null) {
-  if (typeof ref === "function") ref(node);
-  else if (ref) (ref as React.RefObject<HTMLElement | null>).current = node;
 }
 
 export default function Tooltip({ content, children, position = "bottom", delay = 300, disabled = false, describe = true, wrap = false }: Props) {
@@ -133,6 +128,19 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     };
     window.addEventListener("scroll", onScroll, true);
     return () => window.removeEventListener("scroll", onScroll, true);
+  }, [visible]);
+
+  // A tap opens the box (focus, or the mouseenter iOS makes up for it), but iOS sends neither a blur nor a
+  // mouseleave for the next tap on plain page, so a touch outside the trigger and the box closes it (#2747).
+  useEffect(() => {
+    if (!visible) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target as Node | null;
+      if (e.pointerType !== "touch" || (t && (triggerRef.current?.contains(t) || tooltipRef.current?.contains(t)))) return;
+      setVisible(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [visible]);
 
   // React 19 keeps a child's `ref` in its props, and cloneElement's `ref` replaces it: forward the

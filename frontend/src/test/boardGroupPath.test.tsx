@@ -33,7 +33,8 @@ describe('BoardGroupPath', () => {
     expect(screen.getByText('Alpha / Beta / Gamma')).toBeInTheDocument()
   })
 
-  it('applies middle-ellipsis when path exceeds 3 segments', () => {
+  // #2747: the path sits inside the board's own button, so a shortened path could not be opened by touch.
+  it('shows a deep path in full, wrapping, with no title and no ellipsis', () => {
     render(
       <BoardGroupPath
         ancestors={[
@@ -46,27 +47,9 @@ describe('BoardGroupPath', () => {
         directGroupName="Epsilon"
       />,
     )
-    // Always preserve the first and the board's direct parent — the middle
-    // collapses to a single ellipsis (Maya VoC: deep hierarchies must truncate
-    // gracefully while keeping the most meaningful segment visible).
-    expect(screen.getByText('Alpha / … / Epsilon')).toBeInTheDocument()
-  })
-
-  it('exposes the full untruncated path via the title attribute', () => {
-    render(
-      <BoardGroupPath
-        ancestors={[
-          { id: 1, name: 'Root' },
-          { id: 2, name: 'Alpha' },
-          { id: 3, name: 'Beta' },
-          { id: 4, name: 'Delta' },
-        ]}
-        currentGroupId={1}
-        directGroupName="Epsilon"
-      />,
-    )
-    const el = screen.getByText('Alpha / … / Epsilon')
-    expect(el).toHaveAttribute('title', 'Alpha / Beta / Delta / Epsilon')
+    const el = screen.getByText('Alpha / Beta / Delta / Epsilon')
+    expect(el).not.toHaveAttribute('title')
+    expect(el.className).toContain('break-words')
   })
 
   it('uses subdued metadata styling — not equal weight to board name (Sam VoC blocker)', () => {
@@ -80,7 +63,7 @@ describe('BoardGroupPath', () => {
     const el = screen.getByText('Frontend')
     expect(el.className).toContain('text-xs')
     expect(el.className).toContain('text-fg-muted')
-    expect(el.className).toContain('truncate')
+    expect(el.className).not.toContain('truncate')
     expect(el.className).toContain('min-w-0')
   })
 
