@@ -303,7 +303,11 @@ It isn't a silent default. The self-test fails a scenario whose budget is null w
     - **Fixture:** 4 boards of 2,500 cards, every other card assigned to one of 20 members who lose access when the group moves, and every fifth card archived. It adds 10,000 cards, so other budgets may move.
     - **Guard:** the script refuses a preview that does not move 4 boards or counts no more cards than the unassign cap.
     - **Index:** the preview's card reads use the partial index `card_board_open_assignee_idx` (migration `0175_card_board_open_assignee_idx`). Every scheduled run has recorded the scenario with it.
-    - **Before and after the index:** measurement recorded below.
+    - **Before and after the index:** No measurable difference at this fixture size.
+        - Measured 2026-12-26 on a laptop (not a NUC figure; load1 about 14), PostgreSQL 17.11, the CI seed with `--move-preview-group` (12,395 cards, 10,000 of them under the moved group).
+        - Two copies of one database, one with the index dropped, served by two `runserver` processes; requests alternated between them. 60 timed requests per arm, run twice.
+        - p95 with the index: 75.7 and 74.1 ms. Without it: 75.1 and 71.9 ms. p50 62.8 to 64.9 ms in every arm.
+        - The planner used the index (an index-only scan for the distinct board and assignee read). Most of the table is under the moved group here, so a board-id scan reads little extra; an install with much archived or unassigned history under the group may differ.
 - `my_cards` ([#3192](https://gitlab.com/visiban/visiban/-/issues/3192)) is pending against [#3267](https://gitlab.com/visiban/visiban/-/issues/3267). NUC runs since 2026-12-20 have recorded it; the local EXPLAIN is in [the `my_cards` EXPLAIN note](#the-my_cards-explain-3192).
 - `my_checks` ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503), the read of [#3497](https://gitlab.com/visiban/visiban/-/issues/3497)) is committed at 100 ms p95, from job 19320913525 (2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC, load1 about 1): 68.5 ms. It is measured after every other scenario.
 - `dimension_matrix`, `dimension_matrix_next_page` and `dimension_matrix_500` ([#2745](https://gitlab.com/visiban/visiban/-/issues/2745), the matrix read of #2652) are committed at 260, 85 and 120 ms p95, from the same job: 183.6, 58.4 and 82.2 ms.
