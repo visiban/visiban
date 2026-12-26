@@ -2254,9 +2254,9 @@ class DemoSiteDataModuleTests(TestCase):
                     yield from strings(item)
 
         # BOARDS includes the overlay board, which is also the sales_overlay sample's source (#2774).
-        # "Pricing" alone is the Deal Desk lane for a customer's discounts (#3529), not a price of ours.
-        for text in strings(_demo_site_data.BOARDS):
-            if text == "Pricing":
+        # "Pricing" is also the Deal Desk lane for a customer's discounts (#3529), not a price of ours.
+        for board, text in ((spec["name"], text) for spec in _demo_site_data.BOARDS for text in strings(spec)):
+            if (board, text) == ("Deal Desk", "Pricing"):
                 continue
             lowered = text.lower()
             for word in ("pric", "per seat", "seats", "plan tier", "subscription"):

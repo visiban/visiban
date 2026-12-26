@@ -55,7 +55,8 @@ _POINTS = {
     "Profile slow query": (3, 5, 3), "Add audit log entry": (2, 3, 2), "Update dependency": (1, 2, 1),
 }
 _RELEASES = {
-    "Backlog": ("1.5", "Later", "1.5", "Later", "1.4"), "In Progress": ("1.4", "1.5"), "Review": ("1.4", "1.4", "1.5"), "Done": ("1.4",),
+    "Backlog": ("1.5", "Later", "1.5", "Later", "1.4"), "In Progress": ("1.4", "1.5"), "Review": ("1.4", "1.4", "1.5"),
+    "Rollout": ("1.4",), "Done": ("1.4",),
 }
 
 
