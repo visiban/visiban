@@ -82,6 +82,13 @@ for (const width of [320, 390, 768]) {
       await expectRevealed(page, header, LONG, height)
       await page.touchscreen.tap(width / 2, 700)
       await expect(page.getByRole('tooltip')).toHaveCount(0)
+      // iOS keeps the name focused after a tap on plain page, so the next tap brings no focus event.
+      await name.focus()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      await expect(name).toBeFocused()
+      await name.dispatchEvent('click')
+      await expectRevealed(page, header, LONG, height)
     })
 
     test('a name that fits is not a tab stop', async ({ page }) => {

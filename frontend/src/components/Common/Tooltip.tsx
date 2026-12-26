@@ -27,9 +27,14 @@ interface Props {
   describe?: boolean;
   /** Sentence-length content: wrap at `max-w-xs` and keep the box inside the viewport (#3113). */
   wrap?: boolean;
+  /**
+   * A tap on the trigger opens the box again. For a trigger with no action of its own (#2747): after a tap outside
+   * closed the box, the trigger can still hold focus, so the next tap sends neither a focus nor a mouseenter.
+   */
+  openOnClick?: boolean;
 }
 
-export default function Tooltip({ content, children, position = "bottom", delay = 300, disabled = false, describe = true, wrap = false }: Props) {
+export default function Tooltip({ content, children, position = "bottom", delay = 300, disabled = false, describe = true, wrap = false, openOnClick = false }: Props) {
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,12 +136,12 @@ export default function Tooltip({ content, children, position = "bottom", delay 
   }, [visible]);
 
   // A tap opens the box (focus, or the mouseenter iOS makes up for it), but iOS sends neither a blur nor a
-  // mouseleave for the next tap on plain page, so a touch outside the trigger and the box closes it (#2747).
+  // mouseleave for the next tap on plain page, so a touch or pen outside the trigger and the box closes it (#2747).
   useEffect(() => {
     if (!visible) return;
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Node | null;
-      if (e.pointerType !== "touch" || (t && (triggerRef.current?.contains(t) || tooltipRef.current?.contains(t)))) return;
+      if (e.pointerType === "mouse" || (t && (triggerRef.current?.contains(t) || tooltipRef.current?.contains(t)))) return;
       setVisible(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -160,6 +165,12 @@ export default function Tooltip({ content, children, position = "bottom", delay 
       hideSoon();
       children.props.onMouseLeave?.(e);
     },
+    ...(openOnClick && {
+      onClick: (e: React.MouseEvent) => {
+        show();
+        children.props.onClick?.(e);
+      },
+    }),
     onFocus: (e: React.FocusEvent) => {
       show();
       children.props.onFocus?.(e);

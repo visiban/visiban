@@ -207,7 +207,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Common/SelectDropdown.tsx': 1, // enabled trigger; opening lists the options (a disabled one wraps)
   'components/Dashboard/StageBar.tsx': 2, // aria-hidden end labels; the stage list names them
   'components/Group/InviteLinkPanel.tsx': 1, // monospace link tokens with their copy buttons
-  'components/Layout/BoardSwitcher.tsx': 1, // fixed 36px trigger; aria-label carries the name and the panel lists it
+  'components/Layout/BoardSwitcher.tsx': 1, // fixed 36px trigger; ClippedName reveals it on focus, and the panel lists it
   // Fixed-height headers (owner ruling 2026-12-26): the name stays on one line and `ClippedName` reveals it in full
   // on focus, tap or hover. `keeps every header name behind ClippedName` below pins the wrapper.
   'components/Layout/Navbar.tsx': 3, // breadcrumb link and page name; and the search shell, app copy

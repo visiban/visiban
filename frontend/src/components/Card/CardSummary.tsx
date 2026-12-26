@@ -824,8 +824,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             ))}
             <div className="flex justify-between gap-3">
               <dt className="text-fg-secondary">Assignee</dt>
-              <dd className={`flex items-center gap-1.5 ${card.assignee ? "text-fg" : "text-fg-tertiary"}`}>
-                {card.assignee ? <><Avatar user={card.assignee} size="sm" />{card.assignee.display_name || card.assignee.username}</> : "Not set"}
+              <dd className={`flex min-w-0 items-center gap-1.5 ${card.assignee ? "text-fg" : "text-fg-tertiary"}`}>
+                {card.assignee ? <><Avatar user={card.assignee} size="sm" /><span className="min-w-0 break-words">{card.assignee.display_name || card.assignee.username}</span></> : "Not set"}
               </dd>
             </div>
             {sections.due_date && (
