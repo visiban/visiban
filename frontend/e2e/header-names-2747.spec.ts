@@ -80,10 +80,12 @@ for (const width of [320, 390, 768]) {
       await name.evaluate((el) => (el as HTMLElement).blur())
       await name.tap()
       await expectRevealed(page, header, LONG, height)
-      await page.touchscreen.tap(width / 2, 700)
+      // The page's own margin: mid-screen is a board row's link at 768px.
+      await page.touchscreen.tap(3, 780)
       await expect(page.getByRole('tooltip')).toHaveCount(0)
       // iOS keeps the name focused after a tap on plain page, so the next tap brings no focus event.
       await name.focus()
+      await expectRevealed(page, header, LONG, height)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('tooltip')).toHaveCount(0)
       await expect(name).toBeFocused()
