@@ -58,6 +58,27 @@ With more than one backend replica, `deploy/...` shows one pod only. Use `-l app
 
 The `analytics` container serves the Analytics and Summary views. The webhook dispatcher, when enabled, is `deploy/visiban-webhook-dispatcher`, and each scheduled job runs as its own CronJob pod.
 
+### JSON logs
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Set `LOG_FORMAT=json` to write each application log record as one JSON object per line, so a log shipper needs no parsing rules for Visiban. The default is `text`.
+
+```json
+{"timestamp": "2026-12-26T15:04:05.123Z", "level": "WARNING", "logger": "django.request", "message": "Not Found", "process": 7, "status_code": 404, "method": "GET", "route": "unresolved"}
+```
+
+| Key | Present |
+|---|---|
+| `timestamp`, `level`, `logger`, `message`, `process` | Always. `timestamp` is UTC |
+| `status_code`, `method`, `route` | On records about a request. `route` is the URL pattern, such as `api/v1/boards/<board_pk>/cards/`, or `unresolved` |
+| `exc_type`, `traceback` | When an exception was logged |
+
+- **Compose:** add `LOG_FORMAT=json` to `.env`, then run `docker compose -f docker-compose.prod.yml up -d`.
+- **On a request record,** `message` is the status text (`Not Found`), not the text you see in the `text` format. Match on `status_code` and `route` instead.
+- **Accept lines that are not JSON.** These are not converted: the server's access log, output that management commands print, anything written before logging is configured at startup, and nginx, PostgreSQL and Valkey output.
+- **Tracebacks are not scrubbed.** They contain the exception's own text, so give log storage the same access rules as the database.
+
 ## Log lines worth an alert
 
 | Line contains | It means |
