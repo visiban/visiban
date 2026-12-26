@@ -22,7 +22,7 @@ interface Props {
   /** The Preset picker (a SingleSelectDropdown; the caller owns its apply/undo wiring). */
   /**
    * #3174 — View › Show column rules, the person's own switch (`User.show_column_rules`). The first item, so
-   * View, Enter, Space toggles it and Escape closes. Omitted for board admins, who always see the rules.
+   * View, Enter, Space toggles it and Escape closes. Omitted for board admins, who always see the rules, and in Children and Matrix view (#3534).
    * `locked`: the board's "Always show column rules" lock is on, so the switch shows on and cannot change.
    */
   columnRules?: { checked: boolean; locked: boolean; onChange: (show: boolean) => void };

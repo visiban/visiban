@@ -518,7 +518,7 @@ describe('Board actions › Show column rules on a phone (#3233)', () => {
     expect(item()).toBeNull()
   })
 
-  // #3534: the switch only changes the Board tab's column headers, so other tabs do not offer it. The test harness
+  // #3534: the switch only changes the Board tab's column rules, so other tabs do not offer it. The test harness
   // draws no header slot on a phone's Summary or Analytics, so the ⌘K store (same gate as the menu item) is the probe.
   const Probe = () => <span data-testid="rules-probe">{useColumnRulesSwitchSnapshot() ? 'published' : 'none'}</span>
   it('publishes the switch to the palette on the Board tab', async () => {
@@ -565,7 +565,7 @@ describe('Board actions › Show column rules on a phone (#3233)', () => {
     } finally { slot.remove() }
   })
 
-  it('is not in the board menu in Matrix mode, which draws no column headers', async () => {
+  it('is not in the board menu in Matrix mode, which shows no column rules', async () => {
     asMember({ cards_can_have_children: true })
     mockSearchParams = new URLSearchParams('layout=matrix')
     render(<BoardView currentUser={seenAll} />)

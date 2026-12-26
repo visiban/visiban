@@ -13,7 +13,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
   onChange: (next: boolean) => Promise<void>;
 }) {
   const id = useId();
-  // The switch is View › Show column rules on a desktop and Board actions › Show column rules below 600px (#3233, #3253), and only on the Board tab in Cards mode (#3534), so the phone path says so.
+  // The switch is View › Show column rules on a desktop and Board actions › Show column rules below 600px (#3233, #3253), and only on the Board tab in Cards view (#3534), so both paths say Cards view and the phone path also says the Board tab.
   const switchPath = useIsPhoneViewport("board") ? "Board actions" : "View";
   const [pending, setPending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
       )}
       <p id={`${id}-hint`} className="mt-1 text-xs text-fg-secondary">
         {/* #3174: "can't hide" is true only while the lock is on; off, each person's own switch decides. */}
-        {value ? "Members can't hide them here. " : `Off, each person chooses with ${switchPath} › Show column rules${switchPath === "View" ? "" : " (on the Board tab)"}. `}
+        {value ? "Members can't hide them here. " : `Off, each person chooses with ${switchPath} › Show column rules${switchPath === "View" ? " (in Cards view)" : " (on the Board tab, in Cards view)"}. `}
         What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
       </p>
       {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}

@@ -209,12 +209,13 @@ describe("FirstMeetTip and UpgradeLine (#3201)", () => {
   });
 
   it("the member line names View on a desktop and Board actions on a phone", () => {
-    expect(UPGRADE_LINE_MEMBER_TEXT).toBe("Column rules now show when they apply. Show them all the time: View › Show column rules.");
+    expect(UPGRADE_LINE_MEMBER_TEXT).toBe("Column rules now show when they apply. Show them all the time in Cards view: View › Show column rules.");
     const orig = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: /max-width: (599|639)px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never;
     try {
       render(<UpgradeLine admin={false} onDismiss={vi.fn()} onShowEverything={vi.fn()} />);
-      expect(screen.getByText(UPGRADE_LINE_MEMBER_PHONE_TEXT)).toHaveTextContent("Board actions › Show column rules");
+      expect(screen.getByText(UPGRADE_LINE_MEMBER_PHONE_TEXT)).toHaveTextContent("Show them all the time in Cards view: Board actions › Show column rules.");
+      expect(UPGRADE_LINE_MEMBER_PHONE_TEXT).not.toContain("on the Board tab");
     } finally {
       window.matchMedia = orig;
     }
