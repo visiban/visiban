@@ -184,7 +184,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
                   <div role="presentation" className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
                     {s.icon === "downstream" && <ArrowTurnIcon className="w-3.5 h-3.5" />}
                     {s.icon === "upstream" && <ArrowTurnUpIcon className="w-3.5 h-3.5" />}
-                    {s.title}
+                    <span className="min-w-0 break-words">{s.title}</span>
                   </div>
                   {s.options.map((o, oi) => {
                     const i = offsets[si] + oi;

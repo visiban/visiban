@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction } from './helpers'
-import { BOARD_FULL, CARD, BOARD_USER } from './fixtures/board'
+import { BOARD_FULL, BOARD_LIST_ITEM, CARD, BOARD_USER } from './fixtures/board'
 import { answerMetric, cumulativeFlow, cycleTime, dwell, openAnalytics } from './fixtures/analytics'
 
 // #2883 — user-entered names that were bare strings in a flex box, each measured with an unbroken name. Such a string
@@ -221,6 +221,35 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('dialog', { name: 'Checks' })).toBeVisible()
       expect(await past(page.getByRole('dialog', { name: 'Checks' }))).toEqual([])
       expect(await past(matrix)).toEqual([])
+    })
+
+    test('board switcher section heading', async ({ page }) => {
+      await routeAuth(page)
+      const board = { ...BOARD_FULL, group: 5, group_name: LONG }
+      await routeBoard(page, asBoard(board))
+      const rows = [{ ...BOARD_LIST_ITEM, id: board.id, group: 5, group_name: LONG }, { ...BOARD_LIST_ITEM, id: 777, name: 'Other', group: 5, group_name: LONG }]
+      await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(ok(r.request().url().includes('starred=true') ? { count: 0, results: [] } : { count: rows.length, results: rows })))
+      await page.goto(`/boards/${board.id}`)
+      await page.getByRole('button', { name: /switch board$/ }).click()
+      await expectWraps(page.getByRole('listbox', { name: 'Boards' }))
+    })
+
+    test('health history setter name', async ({ page }) => {
+      await routeAuth(page)
+      const who = { id: 9, username: 'p', display_name: LONG, avatar_url: null }
+      const lane = { ...BOARD_FULL.swimlanes[0], health_status: 'at_risk', effective_health_status: 'at_risk', health_status_origin: 'manual', health_status_changed_at: '2026-12-01T00:00:00Z', health_status_changed_by: who, health_status_note: 'x' }
+      await routeBoard(page, asBoard({ ...ADMIN, swimlanes: [lane, ...BOARD_FULL.swimlanes.slice(1)] }))
+      await page.route(/health-history\/$/, (r) => r.fulfill(ok({ count: 1, results: [{ id: 1, kind: 'manual', from_status: 'on_track', to_status: 'at_risk', changed_by: who, changed_at: '2026-12-01T00:00:00Z', note: 'n', reason: '' }] })))
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByRole('button', { name: /At risk/ }).first().click()
+      const dialog = page.getByRole('dialog').first()
+      await dialog.getByRole('button', { name: /History/ }).click()
+      const row = dialog.getByRole('listitem').filter({ hasText: LONG }).last()
+      await row.scrollIntoViewIfNeeded()
+      await expectWraps(row)
+      expect(await past(dialog)).toEqual([])
+      // The whole row, not only the name: nothing in the popover scrolls sideways.
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     })
 
     test('time bar legend', async ({ page }) => {

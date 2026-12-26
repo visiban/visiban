@@ -529,7 +529,7 @@ export default function SingleSelectDropdown<T extends string | number>({
             {triggerPrefix}
           </span>
         )}
-        {labelClassName !== undefined ? <span className={labelClassName}>{displayLabel}</span> : displayLabel}
+        {labelClassName !== undefined ? <span className={labelClassName}>{displayLabel}</span> : <span className="min-w-0 break-words">{displayLabel}</span>}
         {triggerSuffix}
         <svg
           className="w-3 h-3 text-fg-muted"

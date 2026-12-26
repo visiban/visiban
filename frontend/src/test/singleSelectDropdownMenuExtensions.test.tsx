@@ -102,8 +102,10 @@ describe('SingleSelectDropdown menu extensions (#1146)', () => {
   it('leaves callers without the new props unchanged', async () => {
     render(<SingleSelectDropdown label="Pick" options={[{ value: 'a', label: 'Alpha' }]} selected={null} onChange={vi.fn()} />)
     const trigger = screen.getByRole('button', { name: 'Pick' })
-    // The text node sits directly in the button, not in a wrapper span.
-    expect(Array.from(trigger.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent === 'Pick')).toBe(true)
+    // The label sits in one span that lets a long name wrap (#2883), with none of the opt-in wrappers around it.
+    const text = within(trigger).getByText('Pick')
+    expect(text.parentElement).toBe(trigger)
+    expect(text).toHaveClass('min-w-0', 'break-words')
     await userEvent.click(trigger)
     expect(screen.getAllByRole('menuitem')).toHaveLength(1)
     expect(screen.getByRole('menuitem')).not.toHaveAttribute('aria-checked')
