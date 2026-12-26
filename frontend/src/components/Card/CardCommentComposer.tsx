@@ -28,7 +28,7 @@ interface Props {
   /**
    * The phone sheet's pinned form (#3530): while the box is empty and unfocused the demo note is screen-reader
    * only (Post still names it through aria-describedby), and the empty status line takes no gap, so the pinned
-   * stack stays one row tall. The note shows once the box has focus or text, before anything is posted.
+   * stack stays one row tall. The note shows once the box has focus or text, or Post is tapped.
    */
   phoneSheet?: boolean;
   tourStep?: string;
@@ -65,6 +65,8 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // image into the next draft, so it waits and says why.
   const [uploading, setUploading] = useState(0);
   const [waitNotice, setWaitNotice] = useState<null | "wait" | "ready">(null);
+  // The phone sheet's quiet demo note (#3530), once a tap on Post has asked why it is off.
+  const [demoRevealed, setDemoRevealed] = useState(false);
   // The wait line turns into "ready" when the upload lands, so it never clears without a word.
   useEffect(() => { if (uploading === 0) setWaitNotice((n) => (n === "wait" ? "ready" : n)); }, [uploading]);
   const submit = () => {
@@ -75,7 +77,9 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   const button = (
     <button
       type="button"
-      onClick={submit}
+      // A tap on the refused Post shows the demo reason (#3530 ux-review): touch browsers such as iOS Safari do not
+      // focus a button on tap, so focus-within alone would leave the refusal unexplained.
+      onClick={() => { if (demoMode) setDemoRevealed(true); submit(); }}
       aria-disabled={demoMode ? true : undefined}
       aria-describedby={demoMode ? reasonId : undefined}
       className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${demoMode ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"}`}
@@ -102,7 +106,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
     />
   );
-  const quietDemo = phoneSheet && value.trim() === "";
+  const quietDemo = phoneSheet && value.trim() === "" && !demoRevealed;
   const demo = demoMode && <p id={reasonId} className={`text-xs text-fg-muted ${quietDemo ? "sr-only group-focus-within/composer:not-sr-only" : ""}`}>{demoReason}</p>;
   // The live region stays mounted so a failure is announced; compact reserves no height for it until there is one.
   const status = (

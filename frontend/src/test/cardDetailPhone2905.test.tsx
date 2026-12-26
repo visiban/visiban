@@ -285,6 +285,18 @@ describe('Phone card sheet space (#3530)', () => {
     expect(within(pinned).getByText(DEMO_COMMENT_REASON)).not.toHaveClass('sr-only')
   })
 
+  it('phone demo: a tap on the empty Post shows why it is off', async () => {
+    // The previous test's typed draft is kept per card; start from an empty box.
+    localStorage.clear()
+    sessionStorage.clear()
+    goPhone()
+    await renderCard({}, true)
+    const pinned = screen.getByTestId('comment-composer-pinned')
+    expect(within(pinned).getByText(DEMO_COMMENT_REASON)).toHaveClass('sr-only')
+    await userEvent.click(within(pinned).getByRole('button', { name: 'Post' }))
+    expect(within(pinned).getByText(DEMO_COMMENT_REASON)).not.toHaveClass('sr-only')
+  })
+
   it('desktop demo: the footer note stays pinned and the composer note is always shown', async () => {
     await renderCard({}, true)
     expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByTestId('card-demo-footer'))
