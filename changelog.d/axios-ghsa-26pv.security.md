@@ -1,1 +1,0 @@
-Upgraded `axios` from 1.21.1 to 1.22.0 to clear GHSA-26pv-57r2-4g6r (moderate): `allowAbsoluteUrls: false` could be bypassed when `baseURL` consisted only of slashes. Visiban does not set `allowAbsoluteUrls`, so the affected option was not in use.

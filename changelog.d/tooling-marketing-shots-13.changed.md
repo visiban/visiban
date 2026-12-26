@@ -1,1 +1,0 @@
-The marketing screenshot spec (`npm run shots:marketing`) now also renders the 1.3 views: an Account Pipeline board with the account → opportunity → execution hierarchy, its Children view, and three Analytics flow views (bottleneck and headline numbers, how work flows, aging and blocked work), all from typed fixtures

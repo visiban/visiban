@@ -1,1 +1,0 @@
-The card description editor now has **Insert link** and **Insert image** buttons, and an image pasted or dropped onto it goes inline, uploaded at once with an **Undo** toast. Deleting an inline image from a description asks "Also remove the file from Links and files?" (keep is the default), and an inline image's caption has **Rename** when you may edit the file. (#3268, #2896)

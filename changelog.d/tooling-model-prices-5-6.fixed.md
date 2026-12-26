@@ -1,1 +1,0 @@
-- Cost records price Claude Opus 5.6 and Claude Sonnet 5.6 instead of showing `n/a`.

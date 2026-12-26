@@ -1,1 +1,0 @@
-The nightly load test now times `GET /api/v1/cards/mine/` (Home's My cards) as a user with about 1,600 open assigned cards across 199 boards; its budget is pending a first run. `seed_demo_data` gains an opt-in `--assign-extra-board-cards` flag for that fixture (#3192).

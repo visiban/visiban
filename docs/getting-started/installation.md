@@ -170,7 +170,7 @@ CERTBOT_EMAIL=admin@yourdomain.com     # required — used for cert expiry alert
 # Use the tag you checked out. In production, that is the latest stable release:
 # https://github.com/visiban/visiban/releases/latest
 # A tag ending in -alpha.N, -beta.N or -rc.N is a pre-release.
-APP_VERSION=v1.3.0-alpha.3
+APP_VERSION=v1.3.0-alpha.4
 ```
 
 <a id="pre-flight-security-checklist"></a>

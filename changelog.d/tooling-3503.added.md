@@ -1,1 +1,0 @@
-- The nightly load test now times Home's "My checks" read (`my_checks`) for an account that owns 12,000 checks; its latency budget is pending (#3503).

@@ -1,1 +1,0 @@
-Updated the `semver` npm package to 6.3.2 and 7.8.6 in the frontend and documentation-site build dependencies, which fixes advisory GHSA-rfgr-cjwv-66j6 (moderate). These are build-time tools and do not ship in the application image.
