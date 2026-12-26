@@ -254,6 +254,50 @@ describe('EntryResolveDialog (#2571)', () => {
     await waitFor(() => expect(props.save).toHaveBeenCalledWith([{ field_definition: 1, value: '60000' }]))
   })
 
+  describe('a multi-select a teammate fills in meanwhile, and a late failure (#3508)', () => {
+    const regions = def({ id: 6, uid: 'f-regions', name: 'Regions', field_type: 'multi_select', choices: ['EMEA', 'APAC', 'LATAM'] })
+    const regionsReq: EntryUnmetItem = { ...ownerReq, requirement_uid: 'r6', field_uid: 'f-regions', field_name: 'Regions' }
+    const card = (value?: string) => makeCard({ custom_field_values: value ? [{ field_definition: 6, value }] : [] })
+    const props = (over = {}) => ({
+      open: true, columnName: 'Proposal', unmet: unmetRegions, definitions: [regions], mode: 'move' as const,
+      save: vi.fn().mockResolvedValue({}), retry: vi.fn().mockResolvedValue({ ok: true }), onClose: vi.fn(), ...over,
+    })
+    const unmetRegions = [regionsReq]
+    const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+      await user.click(screen.getByRole('button', { name: /, Regions$/ }))
+      await user.click(screen.getByRole('option', { name }))
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+    }
+
+    it('keeps their choice beside the one picked here, and starts from both after a refused move', async () => {
+      const user = userEvent.setup()
+      const p = props({ retry: vi.fn().mockResolvedValue({ ok: false, error: new Error('x') }) })
+      const { rerender } = render(<EntryResolveDialog {...p} card={card()} />)
+      await pick(user, 'APAC')
+      rerender(<EntryResolveDialog {...p} card={card('["EMEA"]')} />)
+      await user.click(screen.getByRole('button', { name: 'Save and move' }))
+      await waitFor(() => expect(p.save).toHaveBeenCalledWith([{ field_definition: 6, value: '["EMEA","APAC"]' }]))
+      rerender(<EntryResolveDialog {...p} card={card('["EMEA","APAC"]')} />)
+      expect(await screen.findByRole('button', { name: 'EMEA, APAC, Regions' })).toBeInTheDocument()
+      await pick(user, 'EMEA')
+      await user.click(screen.getByRole('button', { name: 'Save and move' }))
+      await waitFor(() => expect(p.save).toHaveBeenLastCalledWith([{ field_definition: 6, value: '["APAC"]' }]))
+    })
+
+    it('says in a toast that the save failed once the dialog is gone', async () => {
+      const user = userEvent.setup()
+      let refuse = () => {}
+      const p = props({ save: vi.fn(() => new Promise((_, reject) => { refuse = () => reject(new Error('x')) })) })
+      const { rerender } = render(<ToastProvider><EntryResolveDialog {...p} card={card()} /></ToastProvider>)
+      await pick(user, 'APAC')
+      await user.click(screen.getByRole('button', { name: 'Save and move' }))
+      rerender(<ToastProvider><div /></ToastProvider>)
+      refuse()
+      expect(await screen.findByText('Regions not saved on “Deal”')).toBeInTheDocument()
+      expect(p.retry).not.toHaveBeenCalled()
+    })
+  })
+
   it('Save and move saves the values, then sends the move again', async () => {
     const user = userEvent.setup()
     const props = setup()

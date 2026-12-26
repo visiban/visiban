@@ -152,6 +152,7 @@ vi.mock('../components/Card/RichTextEditor', async () => {
 
 import { cardDraftBlocks } from '../components/Card/descriptionDraftGuard'
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
+import { ToastProvider } from '../contexts/ToastContext'
 import { ChangedElsewhereError } from '../utils/fieldSaveFailure'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { ToastContext } from '../contexts/useToast'
@@ -1955,6 +1956,27 @@ describe('CardDetail', () => {
     expect(props.onClose).not.toHaveBeenCalled()
     await user.keyboard('{Escape}')
     expect(props.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // #3508: closing the card saves the picks of an open list, and the alert that would say it failed closes too.
+  it('says in a toast that picks saved by closing the card were refused (#3508)', async () => {
+    const props = defaultProps()
+    props.board = makeBoard({
+      custom_field_definitions: [{
+        id: 5, uid: 'cfuid005', name: 'Platforms', field_type: 'multi_select',
+        choices: ['web', 'ios'], position: 0, show_on_card: false, is_required: false,
+        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      }],
+    })
+    props.card = makeCard({ custom_field_values: [{ field_definition: 5, value: '["web"]' }] })
+    const view = render(<ToastProvider><CardDetail {...props} /></ToastProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'web, Platforms' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'ios' }))
+    mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => { view.rerender(<ToastProvider><div /></ToastProvider>) })
+    expect(mockUpdateCard).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { custom_field_values: [{ field_definition: 5, value: '["web","ios"]' }] })
+    expect(await screen.findByText('Platforms not saved on “Test Card”')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('Check your connection and try again.')
   })
 
   it('renders checklist progress when items exist', async () => {

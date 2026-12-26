@@ -43,6 +43,7 @@ import { REMOVE_UNDO_MS } from "./linksAndFilesItems";
 const INLINE_PASTE_TARGETS: ReadonlySet<PasteTarget> = new Set<PasteTarget>(["description", "comment"]);
 import type { PasteAction } from "./cardPaste";
 import { useToast } from "../../contexts/useToast";
+import { useMountedRef } from "../../hooks/useMountedRef";
 import { hiddenAttachmentIds, useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadOptions } from "../../api/cards";
@@ -70,7 +71,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
-import { ChangedElsewhereError, fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
+import { ChangedElsewhereError, fieldSaveFailureReason, lateSaveFailureToast } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -1234,6 +1235,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // Custom field saves send only the field that changed: the whole list would put back the old value of another
   // field whose save is still in flight (#3491).
+  const toast = useToast();
+  const mountedRef = useMountedRef();
   const save = async (patch: CardPatch) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
@@ -1246,6 +1249,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     } catch (err) {
       forgetSent();
       rollback(prev, patch);
+      // The sheet closed before the answer, so its own alert is gone (#3508).
+      if (!mountedRef.current) {
+        const fieldId = patch.custom_field_values?.[0]?.field_definition;
+        toast.notify(lateSaveFailureToast(prev, board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? "Change", err));
+      }
       throw err;
     } finally {
       ownSavesRef.current = ownSavesRef.current.filter((sent) => sent !== patch);
@@ -1755,7 +1763,6 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     remove: handleDeleteAttachment,
     defaultName: () => screenshotName(formatDateTimeUser(new Date(), currentUser)),
   });
-  const toast = useToast();
   const [linksCommand, setLinksCommand] = useState<LinksCommand | null>(null);
   const linksSeq = useRef(0);
   const dragDepth = useRef(0);

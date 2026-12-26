@@ -393,6 +393,29 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a multi-select choice a teammate added while the dialog was open (#3508)', async () => {
+    mockUpdateSwimlane.mockResolvedValue(makeSwimlane())
+    const modal = (value: string) => (
+      <EditSwimlaneModal
+        boardId={1} cardCount={0} onUpdated={vi.fn()} onDeleted={vi.fn()} onClose={vi.fn()}
+        swimlane={makeSwimlane({ custom_field_values: [{ field_definition: 3, value }] })}
+        swimlaneFieldDefinitions={[{
+          id: 3, uid: 'sfuid0000003', name: 'Markets', field_type: 'multi_select',
+          choices: ['EMEA', 'APAC', 'LATAM'], position: 0, show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false,
+          is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
+        }]}
+      />
+    )
+    const { rerender } = render(modal('["EMEA"]'))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'EMEA, Markets' }))
+    await user.click(screen.getByRole('option', { name: 'LATAM' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    rerender(modal('["EMEA","APAC"]'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mockUpdateSwimlane).toHaveBeenCalledWith(1, 1, expect.objectContaining({ custom_field_values: [{ field_definition: 3, value: '["EMEA","APAC","LATAM"]' }] }))
+  })
+
   // #1478 — a dropdown field's menu used to render inside the field list's
   // `overflow-y-auto` region and was clipped away. It must portal out of it.
   describe('dropdown swimlane field (#1478)', () => {

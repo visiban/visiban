@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { ToastProvider } from "../contexts/ToastContext";
 import CardItem from "../components/Card/CardItem";
 import Avatar from "../components/Common/Avatar";
 import type { Card, CustomFieldDefinition } from "../types";
@@ -265,22 +266,24 @@ describe("CardItem — pinned custom field chips (#371)", () => {
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalledWith(updatedCard));
   });
 
-  it("rolls back silently (no crash, no card mutation) when the quick-edit write fails", async () => {
+  it("keeps the value and says so when the quick-edit write fails (#3508)", async () => {
     vi.mocked(cardsApi.updateCard).mockRejectedValue(new Error("network error"));
     const onCardUpdated = vi.fn();
 
     render(
-      <CardItem
+      <ToastProvider><CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "false" }] })}
         customFieldDefinitions={[makeDefinition({ field_type: "checkbox", name: "Blocked" })]}
         boardId={7}
         onCardUpdated={onCardUpdated}
-      />
+      /></ToastProvider>
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Blocked: No/ }));
 
     await waitFor(() => expect(cardsApi.updateCard).toHaveBeenCalled());
+    expect(await screen.findByText("Couldn't change Blocked to Yes.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(onCardUpdated).not.toHaveBeenCalled();
     // Card face still reflects the last-known-good server state — the click
     // never optimistically mutated the `card` prop itself.
@@ -413,23 +416,25 @@ describe("CardItem — pinned custom field chips (#371)", () => {
     });
   });
 
-  it("rolls back silently (no crash, no card mutation) when the dropdown quick-edit write fails", async () => {
+  it("keeps the value and says so when the dropdown quick-edit write fails, its list long closed (#3508)", async () => {
     vi.mocked(cardsApi.updateCard).mockRejectedValue(new Error("network error"));
     const onCardUpdated = vi.fn();
 
     render(
-      <CardItem
+      <ToastProvider><CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "Beta" }] })}
         customFieldDefinitions={[makeDefinition({ field_type: "dropdown", name: "Stage", choices: ["Beta", "GA"] })]}
         boardId={7}
         onCardUpdated={onCardUpdated}
-      />
+      /></ToastProvider>
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Stage: Beta/ }));
     fireEvent.click(screen.getByRole("option", { name: "GA" }));
 
     await waitFor(() => expect(cardsApi.updateCard).toHaveBeenCalled());
+    expect(await screen.findByText("Couldn't change Stage to GA.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(onCardUpdated).not.toHaveBeenCalled();
     // Card face still reflects the last-known-good server state — the click
     // never optimistically mutated the `card` prop itself.

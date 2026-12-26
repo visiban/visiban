@@ -10,7 +10,7 @@ import { COLUMN_COLORS } from "../../constants/colors";
 import ColorSwatchPicker from "../Common/ColorSwatchPicker";
 import ModalWrapper from "../shared/ModalWrapper";
 import SwimlaneFieldEditRow from "./SwimlaneFieldEditRow";
-import { urlErrorFromServer } from "../../utils/customFieldValue";
+import { mergeMultiSelect, urlErrorFromServer } from "../../utils/customFieldValue";
 import { isImeComposing } from "../../utils/imeComposition";
 
 interface Props {
@@ -199,7 +199,12 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
       // silently cleared. A cleared field is sent as "" and deletes its row.
       const changed = defs
         .filter((d) => (fieldValues[d.id] ?? "") !== (initialValues[d.id] ?? ""))
-        .map((d) => ({ field_definition: d.id, value: fieldValues[d.id] ?? "" }));
+        .map((d) => {
+          const mine = fieldValues[d.id] ?? "";
+          // A multi-select keeps the choices a teammate changed while this was open (#3508).
+          const live = swimlane.custom_field_values?.find((v) => v.field_definition === d.id)?.value;
+          return { field_definition: d.id, value: d.field_type === "multi_select" ? mergeMultiSelect(initialValues[d.id], mine, live, d.choices) : mine };
+        });
 
       const updated = await updateSwimlane(boardId, swimlane.id, {
         name: name.trim(),

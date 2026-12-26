@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { ToastInput } from "./toastQueue";
 
 /** The first readable reason in a refused write's body: DRF's `detail`, or a field's first error. */
 function serverReason(data: unknown): string | null {
@@ -31,3 +32,11 @@ export function fieldSaveFailureReason(err: unknown): string {
   if (err.response.status === 429) return "Too many changes at once. Wait a moment and try again.";
   return "Please try again.";
 }
+
+/**
+ * The toast for a card save that fails once the surface that would have shown it is gone (#3508): a list or field
+ * saved by closing the card, then refused. It names the card, since the viewer has moved on. `what`: the field.
+ */
+export const lateSaveFailureToast = (card: { id: number; title: string }, what: string, err: unknown): ToastInput => ({
+  key: `late-save:${card.id}:${what}`, variant: "danger", title: `${what} not saved on “${card.title}”`, message: fieldSaveFailureReason(err),
+});

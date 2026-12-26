@@ -6,7 +6,7 @@ import CustomFieldEditRow from "../components/Card/CustomFieldEditRow";
 import { EMPTY_FILTER, isCustomFieldFilterActive, countActiveFilters } from "../components/Board/FilterBar";
 import { filterCards, hasActiveClientFilters } from "../utils/filterCards";
 import {
-  formatCustomFieldValue, isValidForType, parseMultiSelect, serializeMultiSelect,
+  formatCustomFieldValue, isValidForType, mergeMultiSelect, parseMultiSelect, serializeMultiSelect,
 } from "../utils/customFieldValue";
 import type { Card, CustomFieldDefinition, FieldDefinitionShape } from "../types";
 
@@ -70,6 +70,14 @@ describe("multi-select value helpers", () => {
   it("serializes canonically: deduped, choice order, orphans last, compact", () => {
     expect(serializeMultiSelect(["old", "android", "web", "web"], ["web", "ios", "android"]))
       .toBe('["web","android","old"]');
+  });
+
+  it.each([
+    ["adds and removes only what the viewer changed", '["web"]', '["ios"]', '["web","android"]', '["ios","android"]'],
+    ["takes the stored value when nothing was changed", '["web"]', '["web"]', "", ""],
+    ["reads a missing value as no entries", undefined, '["web"]', undefined, '["web"]'],
+  ])("merges two changes to one value: %s (#3508)", (_n, base, mine, theirs, merged) => {
+    expect(mergeMultiSelect(base, mine, theirs, ["web", "ios", "android"])).toBe(merged);
   });
 
   it("serializes the empty set as an empty string (clears the field)", () => {
