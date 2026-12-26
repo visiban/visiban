@@ -36,7 +36,7 @@ It counts cards whether or not they reached a done column, so it is not cycle ti
 
 **Changed in 1.3:** this section describes the 1.3 coloring: per-column thresholds, the two tiers, and how averages round against them.
 
-Cells are colored from each column's effective stale threshold *(the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored)* and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
+Cells are colored from each column's effective stale threshold (the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored) and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
 
 The heatmap has two colored tiers, each with a glyph and a word beside the days so color is never the only signal:
 
