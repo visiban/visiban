@@ -169,11 +169,11 @@ The notice carries a count only (`action_type` `needs_reassignment`, no card), a
 
 ## Staleness notifications
 
-Cards that have been in their current column longer than that column's stale threshold are **stale** (*changed in 1.3*).
+Cards that have been in their current column longer than that column's stale threshold are **stale** (*changed in 1.3*, along with the notification text below).
 
 The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards. Only those who have the **Card has gone stale** preference on are notified (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
 
-The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+)*.
+The notification text is `"<card title>" has been in <column> for N days (board: <board name>)`.
 
 - N counts from when the card entered its current column (or, for a card released from planned, from its release if that is later).
 - Each column's own stale threshold decides when a card is stale; a never-stale column sends none.
