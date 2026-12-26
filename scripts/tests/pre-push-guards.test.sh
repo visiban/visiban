@@ -41,7 +41,7 @@ for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachabilit
 done
 for s in check-script-tests-wired.sh check-migration-numbering.sh check-docs-version-accuracy.sh \
          check-gate-selftest-parity.sh check-pipefail-grep-q.sh check-skill-positionals.sh \
-         check-changelog-markup.sh; do
+         check-changelog-markup.sh check-db-pooling-mode.sh; do
   # shellcheck disable=SC2016 # the stub body is literal; STUB_FAIL expands when the stub runs
   printf '#!/usr/bin/env bash\n[ "${STUB_FAIL:-}" = "%s" ] && exit 1\nexit 0\n' "$s" >"$FX/scripts/$s"
   chmod +x "$FX/scripts/$s"
@@ -68,18 +68,18 @@ refute "view change does not run api-compat guard (skipped no-django or matched)
 
 files docs/features/boards.md README.md
 run --files-from "$TMP/files"
-expect "docs-only diff exits 0" 0 "2 ran, 0 failed"
-expect_ran "docs-only diff runs only the docs guards" "docs-version-accuracy help-link-anchors"
+expect "docs-only diff exits 0" 0 "3 ran, 0 failed"
+expect_ran "docs-only diff runs only the docs guards" "db-pooling-mode docs-version-accuracy help-link-anchors"
 
 files docs/api/websockets.md
 run --files-from "$TMP/files"
 expect_ran "docs/api/websockets.md also runs ws-event-reachability (as in CI)" \
-  "docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
+  "db-pooling-mode docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
 
 files docs/api/websocket-events-cards.md
 run --files-from "$TMP/files"
 expect_ran "an event page also runs ws-event-reachability (#3414)" \
-  "docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
+  "db-pooling-mode docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
 
 files frontend/src/components/Foo.tsx
 run --files-from "$TMP/files"
@@ -88,7 +88,7 @@ expect_ran "unrelated frontend diff runs only the every-MR guard" "docs-version-
 echo "newly mirrored guards (#2864 round 3)"
 files docs/development/new-resource-checklist.md
 run --files-from "$TMP/files"
-expect_ran "a checklist edit runs new-resource-checklist (#3409)" "docs-version-accuracy help-link-anchors new-resource-checklist"
+expect_ran "a checklist edit runs new-resource-checklist (#3409)" "db-pooling-mode docs-version-accuracy help-link-anchors new-resource-checklist"
 files backend/boards/views/cards.py
 STUB_FAIL=check-new-resource-checklist.py run --files-from "$TMP/files"
 expect "a failing checklist guard is named (#3409)" 1 "FAIL                 new-resource-checklist"

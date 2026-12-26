@@ -16,7 +16,7 @@ Scale in this order. Each step resolves the typical bottleneck before it bites.
 |---|---|---|
 | **1. Vertical scale** | p95 REST > 300 ms, or CPU > 70% sustained | Larger instance (vCPU + RAM) |
 | **2. Share attachment storage** | Before adding replicas | Give every backend replica the same attachment files |
-| **3. Add pgBouncer** | DB connections > 80% of `max_connections` | Connection pooling in front of PostgreSQL |
+| **3. Add pgBouncer** | DB connections > 80% of `max_connections` | Session-mode connection pooling in front of PostgreSQL |
 | **4. Add backend replicas** | After steps 2–3 | `backendReplicaCount: 2+` in Helm |
 | **5. PostgreSQL read replica** | Analytics queries affecting write latency | Route analytics ViewSet to replica |
 | **6. Valkey HA** | Valkey CPU > 60% or availability SLA | Managed HA endpoint via `externalRedis` |
@@ -132,7 +132,16 @@ shared_buffers = 256MB   -- 25% of RAM is a common starting point
 effective_cache_size = 1GB
 ```
 
-**Connection pooling (pgBouncer):** add pgBouncer in transaction-mode pooling between the application and PostgreSQL. It is the first step when connection count becomes a concern, before a read replica.
+**Connection pooling (pgBouncer):** put pgBouncer between the application and PostgreSQL in **session** mode. It is the first step when connection count becomes a concern, before a read replica.
+
+!!! warning "Transaction and statement pooling are not supported"
+    Visiban keeps state on its database connection, and these modes can move the next query to a different server connection:
+
+    - **Analytics time limit:** each analytics request sets PostgreSQL's `statement_timeout` for its session. It can miss its own queries and be left behind on another client's.
+    - **Session locks:** the migration lock and the archive-import slots can fail to release, so later imports are refused as busy.
+    - **Server-side cursors:** analytics and exports read large results with Django's `.iterator()`, which can fail mid-read.
+
+    If your pooler is in one of these modes, change it to session mode.
 
 ```yaml
 # docker-compose.yml addition
@@ -140,15 +149,21 @@ pgbouncer:
   image: edoburu/pgbouncer
   environment:
     DATABASE_URL: postgresql://visiban:password@db:5432/visiban
-    POOL_MODE: transaction
+    POOL_MODE: session
     MAX_CLIENT_CONN: 200
     DEFAULT_POOL_SIZE: 20
 ```
 
+**Yes, but:** session mode saves fewer server connections than transaction mode. pgBouncer holds a server connection for as long as the client stays connected.
+
+- **Default settings** (`DATABASE_POOL` off): each request disconnects when it ends, which frees the server connection for the next client. `DEFAULT_POOL_SIZE` caps the server connections, and further clients wait.
+- **With `DATABASE_POOL=true`:** the backend keeps its connections open, so each one occupies a server connection even when idle and pgBouncer shares none. Set `DEFAULT_POOL_SIZE` to at least the [most connections your processes can open](../administration/sizing.md#database-connection-pool), or leave one of the two pools off.
+- **`CONN_MAX_AGE`:** leave it unset. Persistent connections would hold server connections the same way.
+
 **Read replica:** analytics queries (the dwell-time heatmap, summary endpoint, stalled-cards list) are read-heavy. Route them to a replica with a `DATABASES["analytics"]` entry in `settings.py` and `queryset.using("analytics")` in the analytics ViewSet. Not required until analytics measurably hurts write latency on the primary.
 
 **When to act:**
-- Add pgBouncer when connection count regularly exceeds 80% of `max_connections`
+- Add pgBouncer when connection count regularly exceeds 80% of `max_connections`. It caps that count and makes the excess wait; it does not let more requests use the database at once
 - Vertical scale (more CPU/RAM) before a read replica — PostgreSQL scales well vertically
 - Add a read replica when analytics queries start affecting p95 write latency (observable via `pg_stat_activity` slow query logging)
 

@@ -52,7 +52,7 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
 With `DATABASE_POOL=true` each server process holds its own pool, so the analytics process doubles the connections the backend can open: `DATABASE_POOL_MAX_SIZE x 2 x replicas`, plus the scheduler and one-off commands.
 
 - Keep that below PostgreSQL's `max_connections`.
-- Behind PgBouncer keep session pooling (`pool_mode = session`).
+- Behind PgBouncer keep session pooling (`pool_mode = session`); transaction pooling is not supported ([why](../architecture/scaling.md#postgresql)).
 - A request waiting for an analytics slot holds a database connection, so keep `ANALYTICS_MAX_CONCURRENT` + 4 well under `DATABASE_POOL_MAX_SIZE`.
 
 Details: [Database connection pool](sizing.md#database-connection-pool).
