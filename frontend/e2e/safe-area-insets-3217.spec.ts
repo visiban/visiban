@@ -133,12 +133,12 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     // The landscape side inset on #root (#3254) is 0 too, so the banner still spans the screen.
     expect((await page.getByRole('banner').boundingBox())!.x).toBe(0)
 
-    // The max-sm floors alone: the card sheet's composer keeps its 8px and its header its 16px.
+    // The max-sm floors alone: the card sheet's composer keeps its 8px, and its header its 8px (16px before #3530 tightened the phone header).
     await page.getByText(CARD.title).first().click()
     const sheet = page.getByTestId('card-detail-dialog')
     await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
     expect(await pad(page, 'card-tab-composer', 'Bottom')).toBe(8)
-    expect(await sheet.locator('div.border-b').first().evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBe(16)
+    expect(await sheet.locator('div.border-b').first().evaluate((n) => parseFloat(getComputedStyle(n).paddingTop))).toBe(8)
     await page.keyboard.press('Escape')
 
     // A full-screen ModalWrapper panel: the spacer collapses to 0 and the footer keeps py-3.
