@@ -91,7 +91,11 @@ describe('healthStatus utils (#2245)', () => {
     const prior = { id: 7, name: 'Acme', contact_email: 'kept@x.test', health_status: null } as unknown as Swimlane
     const incoming = { id: 7, name: 'Acme', contact_email: '', health_status: null, effective_health_status: 'at_risk', health_status_origin: 'computed', computed_health_status: 'at_risk', health_computed_at: 'now', health_computed_counts: COUNTS } as unknown as Swimlane
     const stray = { id: 9, name: 'New' } as unknown as Swimlane
+    // The board view hears whose lanes these are only after they were applied (#3508).
+    const announced = vi.fn((e: Event) => ({ lanes: (e as CustomEvent).detail, applied: resolvers.length }))
+    window.addEventListener('visiban:own-lanes-saved', announced, { once: true })
     applyHealthRecompute({ board: board, swimlanes: [incoming, stray] }, merge, (r) => resolvers.push(r))
+    expect(announced).toHaveReturnedWith({ lanes: { swimlaneIds: [7, 9] }, applied: 2 })
     expect(merge).toHaveBeenCalledWith(pickBoardHealth(board))
     const state = { swimlanes: [prior] } as unknown as BoardFull
     expect(resolvers[0](state)).toMatchObject({ contact_email: 'kept@x.test', computed_health_status: 'at_risk', health_computed_at: 'now' })

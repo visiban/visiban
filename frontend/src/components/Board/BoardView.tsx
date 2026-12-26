@@ -16,6 +16,7 @@ import { activeDueDate, plannedStateMovesWithCard, type CardPlannedFields } from
 import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { CARD_PARENT_REFETCH_EVENT } from "../Card/cardParent";
 import { OWN_CARD_SAVED_EVENT } from "./entryResolve";
+import { OWN_LANES_SAVED_EVENT } from "../../utils/healthStatus";
 import { resetTour, updateQuietDefaultsPrefs } from "../../api/auth";
 import { shouldSeedAdvancedOpen } from "../../utils/advancedFiltersSeed";
 import { pinnedDimensionStates } from "../../utils/dimensionChips";
@@ -115,7 +116,7 @@ import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, viewMovedText } from "./movedHereText";
 import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
-import { formatFrozenTime, laneFrameOrigin, laneFrameSubject, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { formatFrozenTime, cardWriteSubject, laneFrameOrigin, laneFrameSubject, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 
 /** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
@@ -846,14 +847,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, []);
   useEffect(() => {
     const onSaved = (e: Event) => {
-      const id = (e as CustomEvent<{ cardId?: number }>).detail?.cardId;
-      if (typeof id === "number") noteOwnWrite(`card:${id}`);
+      const { cardId: id, version } = (e as CustomEvent<{ cardId?: number; version?: number } | null>).detail ?? {};
+      if (typeof id === "number") noteOwnWrite(cardWriteSubject({ id, version }));
+    };
+    const onLanesSaved = (e: Event) => {
+      (e as CustomEvent<{ swimlaneIds?: number[] } | null>).detail?.swimlaneIds?.forEach((id) => noteOwnWrite(`swimlane:${id}`));
     };
     window.addEventListener(OWN_CARD_SAVED_EVENT, onSaved);
-    return () => window.removeEventListener(OWN_CARD_SAVED_EVENT, onSaved);
+    window.addEventListener(OWN_LANES_SAVED_EVENT, onLanesSaved);
+    return () => {
+      window.removeEventListener(OWN_CARD_SAVED_EVENT, onSaved);
+      window.removeEventListener(OWN_LANES_SAVED_EVENT, onLanesSaved);
+    };
   }, [noteOwnWrite]);
-  const onOwnCardAdded = useCallback((card: Card) => { onCardAdded(card); noteOwnWrite(`card:${card.id}`); }, [onCardAdded, noteOwnWrite]);
-  const onOwnCardUpdated = useCallback((card: Card) => { onCardUpdated(card); noteOwnWrite(`card:${card.id}`); }, [onCardUpdated, noteOwnWrite]);
+  const onOwnCardAdded = useCallback((card: Card) => { onCardAdded(card); noteOwnWrite(cardWriteSubject(card)); }, [onCardAdded, noteOwnWrite]);
+  // `patched`: a count changed on the live card, whose version may be a teammate's write. Named without it, it claims no frame.
+  const onOwnCardUpdated = useCallback((card: Card, { patched = false }: { patched?: boolean } = {}) => {
+    onCardUpdated(card);
+    noteOwnWrite(cardWriteSubject(patched ? { id: card.id } : card));
+  }, [onCardUpdated, noteOwnWrite]);
   // #3202 — Preview as… a member. While a preview is on, the board is read-only: every
   // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
   // names who is previewed. The descriptor never carries the subject's content; the board
@@ -4557,11 +4569,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
     : undefined;
   // #3201: a card sheet save that sets a track on the card is using tracks, which retires that tip.
-  const onCardDetailUpdated = useCallback((c: Card) => {
+  const onCardDetailUpdated = useCallback((c: Card, opts?: { patched?: boolean }) => {
     const b = latestBoardRef.current;
     if (b && changedTrackValue(b.cards.find((x) => x.id === c.id), c, b.columns)) retireNoticeRef.current("tip_tracks");
     if (b && changedDimension(b.cards.find((x) => x.id === c.id), c, b.custom_field_definitions)) retireNoticeRef.current("tip_dimensions");
-    onOwnCardUpdated(c);
+    onOwnCardUpdated(c, opts);
   }, [onOwnCardUpdated]);
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
   const tourRunning = useOnboardingTourRunning();

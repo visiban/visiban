@@ -581,11 +581,15 @@ describe('useLiveLaneOrder: an order change from a server value re-read (#3486)'
 
 describe('laneFrameSubject (#3508)', () => {
   it.each([
+    [{ event: 'card.updated', data: { id: 12, version: 3 } }, 'card:12@3'],
+    [{ event: 'card.moved', data: { card: { id: 12, version: 4 }, movement: {} } }, 'card:12@4'],
     [{ event: 'card.updated', data: { id: 12 } }, 'card:12'],
-    [{ event: 'card.moved', data: { card: { id: 12 }, movement: {} } }, 'card:12'],
     [{ event: 'swimlane.created', data: { id: 3 } }, 'swimlane:3'],
     [{ event: 'column.updated', data: { id: 4 } }, 'column:4'],
-    [{ event: 'card.deleted', data: { card_uid: 'x' } }, undefined],
+    [{ event: 'card.deleted', data: { card_uid: 'x' } }, 'card.deleted'],
+    [{ event: 'swimlane.deleted', data: { swimlane_uid: 'x' } }, 'swimlane.deleted'],
+    [{ event: 'card.unarchived', data: { id: 12, version: 3 } }, 'card.unarchived'],
+    [{ event: 'card.children_changed', data: { parent_id: 1 } }, undefined],
     [{ event: 'card.updated', data: {} }, undefined],
     [{ event: 'card.updated' }, undefined],
     [{ event: 'label.updated', data: { id: 5 } }, undefined],
@@ -686,6 +690,49 @@ describe('useLiveLaneOrder: whose hold an own values read releases (#3508)', () 
     at()
     h.own('card:12')
     h.show({ ordered: AFTER, valuesReadAt: asked })
+    expect(h.order()).toEqual(names(BEFORE))
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(AFTER))
+  })
+
+  // One read answers several frames, so it is the viewer's only when all of them were.
+  it.each([
+    ["a teammate's frame", 'card:99@1'],
+    ["a teammate's delete", 'card.deleted'],
+    ["a teammate's earlier change to the same card", 'card:12@2'],
+  ])("keeps the hold of a read that %s shares with the viewer's own echo", (_n, theirs) => {
+    const h = start()
+    h.frame(theirs)
+    h.frame('card:12@3')
+    h.show({ ordered: AFTER, valuesReadAt: at() })
+    at()
+    h.own('card:12@3')
+    expect(h.order()).toEqual(names(BEFORE))
+    h.show({ valuesReadAt: at() })
+    expect(h.order()).toEqual(names(BEFORE))
+  })
+
+  it("releases a read of several echoes once each of the viewer's writes has answered", () => {
+    const h = start()
+    h.frame('swimlane:1')
+    h.frame('swimlane:2')
+    h.show({ ordered: AFTER, valuesReadAt: at() })
+    at()
+    h.own('swimlane:1')
+    expect(h.order()).toEqual(names(BEFORE))
+    h.own('swimlane:2')
+    expect(h.order()).toEqual(names(AFTER))
+  })
+
+  it("releases it when one write answered before the read landed", () => {
+    const h = start()
+    const asked = at()
+    h.frame('swimlane:1')
+    h.frame('swimlane:2')
+    at()
+    h.own('swimlane:1')
+    h.show({ ordered: AFTER, valuesReadAt: asked })
+    h.own('swimlane:2')
     expect(h.order()).toEqual(names(BEFORE))
     h.show({ valuesReadAt: at() })
     expect(h.order()).toEqual(names(AFTER))

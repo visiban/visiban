@@ -179,7 +179,8 @@ interface Props {
   board: BoardFull;
   onClose: () => void;
   onDeleted: (id: number) => void;
-  onUpdated: (card: Card) => void;
+  /** `patched`: not a saved card from the server but the live one with a new count, so its version is not this write's (#3508). */
+  onUpdated: (card: Card, opts?: { patched?: boolean }) => void;
   onArchived: (cardId: number) => void;
   /** `gatesPassed` only for a chosen sub-column stop of a split stage (#1102); omitted is the server default. */
   onMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<MoveOutcome | void>;
@@ -1686,7 +1687,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     // Replace file deletes right after this; it must count from the card just
     // handed to the board, not the prop that has not re-rendered yet.
     liveCardRef.current = next;
-    onUpdated(next);
+    onUpdated(next, { patched: true });
     return attachment;
   };
 
@@ -1750,7 +1751,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setLocalCard((c) => ({ ...c, attachment_count: Math.max(0, c.attachment_count - 1) }));
       {
         const base = liveCardBase();
-        onUpdated({ ...base, attachment_count: Math.max(0, base.attachment_count - 1) });
+        onUpdated({ ...base, attachment_count: Math.max(0, base.attachment_count - 1) }, { patched: true });
       }
     } finally {
       // No catch (#2890): a rejection reaches LinksAndFiles, which reports it
@@ -1790,7 +1791,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setNewItemText("");
       {
         const base = liveCardBase();
-        onUpdated({ ...base, checklist_total: base.checklist_total + 1 });
+        onUpdated({ ...base, checklist_total: base.checklist_total + 1 }, { patched: true });
       }
     } catch (err) {
       // The card's checklist cap (#2376) says why; show it as sent.
@@ -1838,7 +1839,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         setChecklist((prev) => [...prev, ...added]);
         {
           const base = liveCardBase();
-          onUpdated({ ...base, checklist_total: base.checklist_total + added.length });
+          onUpdated({ ...base, checklist_total: base.checklist_total + added.length }, { patched: true });
         }
       }
     }
@@ -1850,7 +1851,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     checklistRef.current = newChecklist;
     setChecklist((prev) => change(prev));
     const done = newChecklist.filter((i) => i.is_checked).length;
-    onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) });
+    onUpdated({ ...liveCardBase(), checklist_done: done, checklist_total: newChecklist.length, ...checklistFaceFields(newChecklist) }, { patched: true });
   };
 
   const handleToggleChecklistItem = async (item: CardChecklistItem) => {

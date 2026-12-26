@@ -682,8 +682,9 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             sets={board.custom_field_sets}
             mode={entryResolve.mode}
             save={async (values) => {
-              applyCard(await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values }));
-              announceOwnCardSaved(resolveCard.id);
+              const saved = await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values });
+              applyCard(saved);
+              announceOwnCardSaved(saved);
             }}
             retry={entryResolve.target && retryMoveCard ? () => retryMoveCard(entryResolve.target) : retryMoveCard}
             onSurfaced={() => setValuesSaved(true)}

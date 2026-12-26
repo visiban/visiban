@@ -15,6 +15,7 @@ import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import * as dndCore from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import { applyHealthRecompute } from '../utils/healthStatus'
 
 // Controllable search params — initial params can be set before render; the stateful mock
 // updates them on setSearchParams calls so the component re-renders with the new params.
@@ -213,10 +214,12 @@ vi.mock('../components/Card/CardItem', () => ({
 // #2278: the sub-column Move tests hand BoardView's props to the REAL CardDetail.
 const crash = vi.hoisted(() => ({ card: false, settings: false })) // #3370: make a lazy dialog throw on render
 const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/cards's factory reads it during import
+const cardDetailUpdated = vi.hoisted(() => ({ current: undefined as undefined | ((card: unknown, opts?: { patched?: boolean }) => void) }))
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number }) => {
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null; board?: { current_user_role?: string | null }; refreshSignal?: number; onUpdated?: (card: unknown, opts?: { patched?: boolean }) => void }) => {
+      cardDetailUpdated.current = props.onUpdated
       const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (crash.card) throw new Error('card sheet blew up')
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
@@ -7085,7 +7088,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
           it.each([
             ['create', 'card.created', created, () => rowCardProps.onCardAdded!(created)],
             ['quick edit', 'card.updated', edited, () => rowCardProps.onCardUpdated!(edited)],
-            ['"Fill in" save, which App hosts,', 'card.updated', edited, () => window.dispatchEvent(new CustomEvent('visiban:own-card-saved', { detail: { cardId: 1 } }))],
+            ['"Fill in" save, which App hosts,', 'card.updated', edited, () => window.dispatchEvent(new CustomEvent('visiban:own-card-saved', { detail: { cardId: 1, version: 2 } }))],
           ])('%s re-sorts at once', (_n, event, data, respond) => {
             start()
             act(() => { capturedSocketEvent!({ event, data }) })
@@ -7100,6 +7103,44 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
             act(() => { capturedSocketEvent!({ event: 'card.updated', data: { ...laneCard(2, 22), version: 2 } }) })
             act(() => { rowCardProps.onCardUpdated!({ ...laneCard(2, 22), version: 2 }) })
             expect(lanesNow()).toEqual(['20', '22', '21'])
+          })
+
+          // The frame and the response are about the same card, so only the version says whose write the frame carried.
+          it.each([
+            ['an autosave of the same card', () => rowCardProps.onCardUpdated!({ ...edited, version: 3 })],
+            ['a "Fill in" save of the same card', () => window.dispatchEvent(new CustomEvent('visiban:own-card-saved', { detail: { cardId: 1, version: 3 } }))],
+          ])("%s leaves a teammate's re-sort held", (_n, respond) => {
+            start()
+            act(() => { capturedSocketEvent!({ event: 'card.updated', data: edited }) })
+            act(() => { respond() })
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+          })
+
+          // A checklist or attachment change is patched onto the live card, which carries the teammate's version.
+          it("a count the open card patched in leaves a teammate's re-sort held", () => {
+            start()
+            fireEvent.click(screen.getByTestId('card-click-1'))
+            act(() => { capturedSocketEvent!({ event: 'card.updated', data: edited }) })
+            act(() => { cardDetailUpdated.current!({ ...edited, checklist_total: 1 }, { patched: true }) })
+            expect(lanesNow()).toEqual(['20', '22', '21'])
+          })
+
+          it('"Recompute now" re-sorts at once when the lane frames came first', () => {
+            mockSearchParams = new URLSearchParams('lsort=name')
+            let rerenderBoard = () => {}
+            const updateSwimlane = vi.fn(() => {
+              mockBoardContextValue = defaultContext({ board: renamed('Aaa'), updateSwimlane })
+              rerenderBoard()
+            })
+            mockBoardContextValue = defaultContext({ board: renamed('Zed'), updateSwimlane })
+            const { rerender } = render(<BoardView {...defaultProps()} />)
+            rerenderBoard = () => rerender(<BoardView {...defaultProps()} />)
+            vi.useFakeTimers()
+            fireEvent.keyDown(window, { key: 'a' })
+            act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }) })
+            expect(lanesNow()).toEqual(['21', '22', '20'])
+            act(() => { applyHealthRecompute({ board: makeBoard() as never, swimlanes: [{ id: 21 }, { id: 20 }] as never }, vi.fn(), vi.fn()) })
+            expect(lanesNow()).toEqual(['20', '21', '22'])
           })
 
           it('a lane edit re-sorts at once', () => {

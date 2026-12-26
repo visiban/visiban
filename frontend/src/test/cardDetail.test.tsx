@@ -2094,7 +2094,7 @@ describe('CardDetail', () => {
       expect(await screen.findByRole('button', { name: /^(\w+, )?Assigned to .+\. Change assignee for Mine$/ })).toBeInTheDocument()
       expect(props.onUpdated).toHaveBeenLastCalledWith(expect.objectContaining({
         checklist_open_assignee_ids: [fakeUser.id], checklist_open_due_dates: [],
-      }))
+      }), { patched: true }) // A count on the live card, not a saved card with a version of its own (#3508).
     })
 
     it('sets a due date with the native date input', async () => {
