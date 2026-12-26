@@ -1,0 +1,1 @@
+The nightly release-attestation check now reads every platform image the release index points at, for the newest releases and for every multi-arch release older than the 90-day registry cleanup age, also verifies signatures on a few of those older releases, and logs whether their per-arch tags are still there (#1651)

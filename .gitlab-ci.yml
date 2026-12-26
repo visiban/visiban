@@ -6869,6 +6869,13 @@ check-chart-registry:
 # (docs/administration/image-verification.md). Zero attestations is a failure.
 # Releases cut before #1153 were never signed and are listed as not checked
 # (#1606); until one is cut after #1153 the job exits 0 with a notice.
+# Every platform manifest a checked index references is also read by digest.
+# Of the multi-arch releases older than ATTEST_SWEPT_DAYS (the cleanup policy's
+# 90 days), the newest ATTEST_SWEPT_COUNT get the same checks (never-signed
+# ones: manifests only) and all the others get the manifest checks only, so a
+# sweep that took more than the per-arch tags turns this job red (#1651).
+# Signatures and attestations are verified only for the two windows; the log
+# also says whether each old `<tag>-<arch>` tag is still there.
 # GIT_DEPTH 0: the script reads .gitlab-ci.yml at each tag and fails on a tag
 # commit missing from the clone, so it needs full history, not a shallow
 # clone plus whatever `git fetch --tags` happens to deepen.
@@ -6896,6 +6903,8 @@ check-release-attestations:
   variables:
     GIT_DEPTH: "0"
     ATTEST_CHECK_COUNT: "3"
+    ATTEST_SWEPT_COUNT: "3"
+    ATTEST_SWEPT_DAYS: "90"
     ATTEST_BACKFILLED_TAGS: ""
     ATTEST_ACCEPTED_GAPS: ""
   before_script:
