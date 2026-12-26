@@ -292,6 +292,8 @@ Then visit `https://localhost:8080/admin/` in your browser.
 
     Django also checks the hostname: `https://localhost:8080` sends `localhost`, which it rejects with a `400` unless `ALLOWED_HOSTS` lists it, and a production install usually doesn't.
 
+    A request that starts **inside** the nginx container does match `allow 127.0.0.1`. In a throwaway `nginx:1.30-alpine` container with the same `allow` and `deny` lines, a request piped through `docker exec -i <container> nc 127.0.0.1 80` got a `200`, while one through the port published on the host's loopback got a `403`. So a route through the tunnel would have to relay each connection into the container (`ssh` to the host, then `docker compose -f docker-compose.prod.yml exec -T nginx nc 127.0.0.1 443`), not to a port on the host. We haven't tested that relay over SSH, with a browser, over TLS, or against the Django backend, so it isn't a supported route.
+
     We tested the last hop of the tunnel, a request from the Docker host's own loopback to the bundled 1.3 nginx, on Docker Desktop's Linux VM: it got the `403`. A full SSH tunnel to a standalone Linux Docker host has not been tested. Allow a VPN or bastion address instead, as described under [Docker Compose](#docker-compose) below. Don't allow the gateway address without first checking that outside visitors show up in the nginx log with their own addresses.
 
 ### Docker Compose
