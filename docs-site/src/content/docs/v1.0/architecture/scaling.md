@@ -99,7 +99,7 @@ effective_cache_size = 1GB
 ```
 
 **Connection pooling (pgBouncer):**
-Add pgBouncer in transaction-mode pooling between the application and PostgreSQL. This is the first step when connection count becomes a concern, before adding a read replica.
+Add pgBouncer in session-mode pooling between the application and PostgreSQL. Transaction-mode pooling is not supported. This is the first step when connection count becomes a concern, before adding a read replica.
 
 ```yaml
 # docker-compose.yml addition
@@ -107,7 +107,7 @@ pgbouncer:
   image: edoburu/pgbouncer
   environment:
     DATABASE_URL: postgresql://visiban:password@db:5432/visiban
-    POOL_MODE: transaction
+    POOL_MODE: session
     MAX_CLIENT_CONN: 200
     DEFAULT_POOL_SIZE: 20
 ```

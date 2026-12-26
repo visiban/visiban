@@ -40,7 +40,7 @@ Every Analytics request (the Summary tab, the dwell time heatmap, each `metrics/
     - Your proxy must pass the disconnect on; nginx does by default (`proxy_ignore_client_abort off`).
     - Where nothing reports the disconnect, `ANALYTICS_MAX_SECONDS` is the bound. It is the only one for the MCP flow tools: in MCP's Streamable HTTP transport, a dropped connection does not by itself cancel a call.
 - **MCP results:** the MCP server library encodes a tool's result itself, after the tool has returned and given its slot back. Visiban keeps it that way: encoding inside the slot would be extra work on top of the library's own, not instead of it. The results are small: at most 100 cards for `aging_cards` and `needs_attention`, and for `board_flow_metrics` at most a year of weekly counts plus totals per column, swimlane and blocked reason.
-- **Connection poolers:** the `statement_timeout` is a per-session setting, so behind a pooler use session pooling (PgBouncer `pool_mode = session`), not transaction pooling. The deadline checks between queries and row reads apply either way.
+- **Connection poolers:** the `statement_timeout` is a per-session setting, so behind a pooler use session pooling (PgBouncer `pool_mode = session`); transaction pooling is not supported ([why](../architecture/scaling.md#postgresql)). The deadline checks between queries and row reads apply either way.
 
 ### Sizing analytics for your pod
 

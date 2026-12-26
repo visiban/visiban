@@ -131,7 +131,7 @@ See [Helm chart README](https://gitlab.com/visiban/visiban/-/blob/main/helm/visi
 !!! note "Two processes per backend pod since 1.3"
     With connection pooling on (`DATABASE_POOL=true`), each server process holds its own pool. The [analytics process](configuration-network.md#analytics-process) is a second process, so the most connections the backend can open is `DATABASE_POOL_MAX_SIZE × 2 × replicas` (Compose: `× 2`, for `backend` and `backend-analytics`), plus the scheduler and other one-off commands.
 
-    Keep that below PostgreSQL's `max_connections`. Behind PgBouncer, keep session pooling (`pool_mode = session`).
+    Keep that below PostgreSQL's `max_connections`. Behind PgBouncer, keep session pooling (`pool_mode = session`); transaction pooling is not supported ([why](../architecture/scaling.md#postgresql)).
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -153,7 +153,7 @@ By default each HTTP request opens and closes its own PostgreSQL connection. Set
 
 **Health checks:** with the pool on, Visiban also enables Django's `CONN_HEALTH_CHECKS`, so a connection that died (PostgreSQL restart or failover) is replaced instead of being handed to a request.
 
-**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas. Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions, or put pgBouncer in front.
+**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas. Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions, or put [pgBouncer in session mode](../architecture/scaling.md#postgresql) in front.
 
 - The migrate init container, the CronJobs and the scheduler inherit the same environment, so each of them also opens up to `DATABASE_POOL_MIN_SIZE` connections while it runs; count them too.
 - The migration lock connection deliberately bypasses the pool.

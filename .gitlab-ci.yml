@@ -3943,6 +3943,11 @@ docs-version-accuracy:
   script:
     - bash scripts/check-docs-version-accuracy.sh --self-test
     - bash scripts/check-docs-version-accuracy.sh
+    # #2970: no shipped doc, Compose or Helm example configures transaction-mode
+    # pooling. It rides this job because this one runs on every MR, so a
+    # docs-only, Compose-only or Helm-only change cannot skip it.
+    - bash scripts/check-db-pooling-mode.sh --self-test
+    - bash scripts/check-db-pooling-mode.sh
 
 # In-app help links must resolve (#2591): every topic in the help registry
 # (frontend/src/help/topics.ts) has to point at a docs page and heading/<a id>

@@ -712,9 +712,9 @@ def _iter_export_rows(queryset, order):
     the field values of the first read.
 
     Not ``QuerySet.iterator()``: that opens a server-side cursor on
-    PostgreSQL, which breaks behind transaction-mode PgBouncer (the pooling
-    docs/architecture/scaling.md recommends) unless
-    ``DISABLE_SERVER_SIDE_CURSORS`` is set. ``id`` breaks position ties
+    PostgreSQL, which can fail behind a transaction-mode pooler. That mode is
+    not supported (docs/architecture/scaling.md), but this export does not
+    depend on it. ``id`` breaks position ties
     (positions repeat across columns), which makes the order, and so the
     ``relations`` indexes, reproducible.
     """

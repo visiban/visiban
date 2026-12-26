@@ -66,6 +66,7 @@ GUARDS=(
 "migration-numbering${TAB}migration-numbering-check${TAB}^(backend/|scripts/check-migration-numbering\\.sh$)${TAB}bash scripts/check-migration-numbering.sh --self-test ;; scripts/check-migration-numbering.sh --no-fetch"
 # docs-version-accuracy has no rules:changes: it runs on every MR, so it matches any changed path.
 "docs-version-accuracy${TAB}docs-version-accuracy${TAB}.${TAB}bash scripts/check-docs-version-accuracy.sh --self-test ;; bash scripts/check-docs-version-accuracy.sh"
+"db-pooling-mode${TAB}docs-version-accuracy${TAB}^(docs/|docs-site/src/content/docs/|helm/|docker-compose[^/]*\\.yml$|README\\.md$|\\.env\\.example$|scripts/check-db-pooling-mode\\.sh$)${TAB}bash scripts/check-db-pooling-mode.sh --self-test ;; bash scripts/check-db-pooling-mode.sh"
 "help-link-anchors${TAB}help-link-anchors${TAB}^(docs/|frontend/src/help/|scripts/check-help-link-anchors\\.py$)${TAB}python3 scripts/check-help-link-anchors.py --self-test ;; python3 scripts/check-help-link-anchors.py"
 "frontend-claude-md-size${TAB}frontend-claude-md-size${TAB}^(frontend/CLAUDE\\.md$|frontend/ui-conventions/|scripts/(check-frontend-claude-md\\.py|_paths\\.py)$|\\.gitlab-ci\\.yml$)${TAB}python3 scripts/check-frontend-claude-md.py --self-test ;; python3 scripts/check-frontend-claude-md.py"
 # Members of the folded lint-selftests-alpine job (#2523); each row is that member's read-set.

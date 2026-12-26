@@ -35,6 +35,7 @@ A skipped-no-django guard still runs in CI, so the summary counts those skips an
 Which guards a docs change runs:
 
 - any changed path, docs included: `docs-version-accuracy` (CI runs it on every MR)
+- any `docs/`, docs-site snapshot, Helm, Compose, `README.md` or `.env.example` path: `db-pooling-mode` (no transaction-mode pooling setting; runs in CI's `docs-version-accuracy` job)
 - any `docs/` path: `help-link-anchors`
 - `docs/api/websocket*.md`: also `ws-event-reachability` and its test, as in CI
 - `docs/development/new-resource-checklist.md`: also `new-resource-checklist`
