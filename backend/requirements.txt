@@ -33,8 +33,8 @@ requests==2.33.0
 # Already locked via requests (urllib3<3,>=1.26), so the lock is unchanged.
 urllib3>=2.8.0,<3
 # Operational metrics (#1467): text format, histograms and process stats for the
-# optional metrics listener (visiban/metrics.py). Apache-2.0, no dependencies of
-# its own, imported only when METRICS_ENABLED is on.
+# optional metrics listener (visiban/metrics.py). Apache-2.0 AND BSD-2-Clause, no
+# dependencies of its own, imported only when METRICS_ENABLED is on.
 prometheus-client==0.27.0
 # Pin transitive dep (via requests) to clear GHSA-65pc-fj4g-8rjx; within requests' idna<4 range.
 idna==3.18
