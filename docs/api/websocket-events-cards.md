@@ -2,8 +2,6 @@
 
 Card events, the `override`, `entry_unmet` and `sibling_positions` fields, and what deleting a container sends.
 
-**Why it matters:** card frames are what keep an open board current, so handle their optional fields.
-
 ### Card events
 
 | Event | Trigger | `data` shape |
@@ -109,7 +107,7 @@ A child board here is a board whose cards are linked as children of cards on thi
 
     Card objects in `card.*` frames use the same card serializer as the REST API, so
     they carry the additive, read-only `entry_override_at` (ISO 8601 or `null`) and
-    `entry_override_reason` (`""` when `entry_override_at` is `null`) from #2656; see
+    `entry_override_reason` (`""` when `entry_override_at` is `null`) from 1.3; see
     the card response field table in [cards.md](cards.md). Clients that do not know them ignore
     them. Anonymous share-link payloads do not carry them.
 
@@ -131,7 +129,7 @@ values set to `null` (since 1.3; see [Redacted card events](events.md#redacted-c
 Live frames are never redacted.
 
 These shapes are the same whichever writer made the change: the REST API or the
-[MCP](mcp.md) write tools. *Fixed in 1.2 (#1926): a card created, moved or updated
+[MCP](mcp.md) write tools. *Fixed in 1.2: a card created, moved or updated
 through MCP sent the MCP tool's own return shape in `card.created`, `card.moved`
 and `card.updated`, which clients could not apply.*
 
@@ -191,7 +189,7 @@ A move renumbers other cards. Leaving a cell closes the gap the card left
 one), and entering a cell, or a reorder within one, makes room (the `position`
 of every card at or after the target position rises by one). Before 1.3 the `card.moved` frame carried only the
 moved card, so other clients kept the old positions of those siblings until
-they reloaded the board (#1890).
+they reloaded the board.
 
 Since 1.3 the frame also carries `sibling_positions`: one entry for every
 **active** (not archived) card in the move's source and target cells whose
@@ -250,7 +248,7 @@ Since 1.3 the frame also carries `sibling_positions`: one entry for every
     - A frame with no `event_id` (from a server before the change feed) cannot
       be compared, so apply it.
 
-The Visiban web app applies these rules (since 1.3). An HTTP response has no
+The Visiban web app applies these rules. An HTTP response has no
 `event_id`, so a response that lands after a later frame can still put an
 older position on screen until the next frame for that card or the next full
 refresh; the same holds for a `card.updated` frame at an equal `version`.

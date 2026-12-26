@@ -4,8 +4,6 @@
 
 Children view shows child cards across the whole board.
 
-**Why it matters:** you can compare progress across parents in one place.
-
 <a id="children-mode"></a>
 
 ## Children view

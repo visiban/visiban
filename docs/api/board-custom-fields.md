@@ -2,8 +2,6 @@
 
 Manage labels, card custom fields and field sets.
 
-**Why it matters:** these definitions decide what every card on the board can record.
-
 ## Labels
 
 Label objects include a `uid` field — stable across renames, read-only.
@@ -19,7 +17,7 @@ Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "p
 Get a single label. Available to all board members.
 
 ### `POST /api/v1/boards/{id}/labels/`
-Create a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Create a label. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Bug", "color": "#EF4444" }`
 
@@ -46,7 +44,7 @@ Create a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets 
 | `404 Not Found` | The board does not exist or you have no access to it. |
 
 ### `PUT /api/v1/boards/{id}/labels/{label_id}/` / `PATCH /api/v1/boards/{id}/labels/{label_id}/`
-Update a label. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Update a label. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `color` (hex, see [Color values](board-settings.md#color-values))
 
@@ -64,7 +62,7 @@ Typed, per-board metadata fields that cards can carry: a label is an untyped tag
 Definition objects include a `uid` field — stable across renames, read-only.
 
 **Limits:** at most **30** definitions per board. Pins come from two separate pools
-*(changed in 1.3, #1922)*: at most **2** non-dimension fields with `show_on_card: true`,
+*(changed in 1.3)*: at most **2** non-dimension fields with `show_on_card: true`,
 and at most **3** [dimension](../features/dimension-fields.md#dimension-fields-13) fields (`is_dimension: true`) with
 `show_on_card: true`. A pinned dimension never takes one of the 2 generic slots.
 
@@ -253,7 +251,7 @@ Three optional, **display-only** settings on a `"number"` definition, on card an
 
 ### Number format presets (since 1.3)
 
-> **Added in 1.3** (#3017)
+> **Added in 1.3**
 
 An optional `number_style` on a `"number"` definition, on card and swimlane custom fields alike, records which preset filled the prefix, suffix and decimals. It is **display-only**: renderers read `number_prefix`, `number_suffix` and `number_decimals`, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
 
@@ -322,7 +320,7 @@ The rules are the same for both, except that an admin-only swimlane field's thre
   number (`"1e3"`, `"+5"`, `"1.50"` all parse); one that does not parse is not marked. A
   date value is compared by its day offset from **today in the viewer's timezone** (the
   same "today" as due dates); a value that is not a calendar date is not marked.
-- **Export and import.** The JSON export's `custom_fields` and, since #2217,
+- **Export and import.** The JSON export's `custom_fields` and, since 1.3,
   `swimlane_custom_fields` entries carry the five keys (additive — `schema_version` is
   unchanged), and import validates them with the same rules. An older server ignores
   them on import. A non-admin's export leaves out an admin-only swimlane definition
@@ -335,7 +333,7 @@ The rules are the same for both, except that an admin-only swimlane field's thre
 
 ### Choice colors
 
-> **Added in 1.2** · **Changed in 1.3:** a value may also be a custom `#RRGGBB` hex (#2096).
+> **Added in 1.2** · **Changed in 1.3:** a value may also be a custom `#RRGGBB` hex.
 
 An optional, **display-only** color per choice on a `"dropdown"` or `"multi_select"` definition, on card and swimlane custom fields alike. `choices` stays a plain list of strings; the colors live in a separate map keyed by choice text. Values are never touched.
 
@@ -345,7 +343,7 @@ An optional, **display-only** color per choice on a `"dropdown"` or `"multi_sele
 
 - **Shape.** An object mapping a choice (its text, exactly as in `choices`) to a palette
   key or a hex color. Default `{}`. A choice with no entry has no explicit color; the web UI renders it
-  with its automatic dot, the same as before 1.2.
+  with its automatic dot.
 - **A palette key or a hex color.** The palette keys are `slate`, `blue`, `green`,
   `amber`, `red`, `violet`, `pink`, `teal` (case-sensitive: `RED` is refused); the client
   owns how each key looks in light and dark themes.
@@ -410,7 +408,7 @@ Get a single definition. Available to all board members.
 
 ### `POST /api/v1/boards/{id}/custom-fields/`
 
-Create a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Create a definition. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "show_on_card": true }`
 
@@ -460,7 +458,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 Besides the `400` cases above, this endpoint answers `401` (no valid credential), `403` (below admin, or a token without the `write` scope) and `404` (no access to the board).
 
 ### `PATCH /api/v1/boards/{id}/custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/custom-fields/{field_id}/`
-Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Update a definition. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `is_dimension`, `choice_resolutions`, `choice_renames`, and the `threshold_*` fields
 
@@ -503,16 +501,16 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
       longer refuses the change; it is deleted with the flag, and the lane emits `swimlane.updated`.
     - An `is_dimension` value equal to the stored one is never refused.
 
-*(since 1.3, #3488)* **`is_dimension` and card plans:** turning it off hides every card's [`dimension_plans`](card-crud.md#get-apiv1boardsboard_idcardsid) entry for the field and keeps it; turning it on again brings the entries back unchanged.
+*(since 1.3)* **`is_dimension` and card plans:** turning it off hides every card's [`dimension_plans`](card-crud.md#get-apiv1boardsboard_idcardsid) entry for the field and keeps it; turning it on again brings the entries back unchanged.
 
 - **Turning off** clears `choice_resolutions`, writes no card history and changes no card's `version`. No `card.*` event is sent for the hidden plans.
 - **Turning on** with plans to bring back adds 1 to the `version` of each card holding one, archived cards included, and leaves its `updated_at`. After `custom_field.updated`, one [`card.bulk_updated`](websocket-events-cards.md) `{ "card_ids": [], "reload": true }` is sent if any of those cards is not archived, whatever their number: re-read the board. `choice_resolutions` is not restored; send it in the same request.
 
-*(1.3+, #3244)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.
+*(1.3+)* Renaming a field that a column's entry requirement names, on a child board, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so the Children Move dialog's rules line shows the new name. A rename of a field no requirement names sends none.
 
 #### Renaming a dimension's choice
 
-> **Added in 1.3** (#3489)
+> **Added in 1.3**
 
 A card stores its choice by name, so on a [dimension](../features/dimension-fields.md#rename-a-choice) a card left on an old name reads as open. Send `choice_renames`, `{old name: new name}`, with the new `choices` to update those cards in the same save:
 
@@ -520,7 +518,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
 { "choices": ["Pending", "Signed off"], "choice_renames": { "Approved": "Signed off" } }
 ```
 
-- **Optional and write-only.** Without it, or with `{}`, no card changes, as before 1.3. It is never in a response or an event.
+- **Optional and write-only.** Without it, or with `{}`, no card changes. It is never in a response or an event.
 - **All entries apply at once**, so a swap (`{ "A": "B", "B": "A" }`) or a chain is safe. Names are trimmed, and an entry whose names are equal is ignored.
 - **Each card holding an old name**, archived cards included, gets the new value, a `custom_field_changed` history entry, a new `updated_at` and 1 added to its `version`. `value_changed_at` is kept: a rename is not a change of state.
 - **`choice_resolutions`** follows the rename when you do not send it. If you send it, use the new names. **`choice_colors`** does not follow, because a color is keyed by the choice's name on every field that has choices and no card value depends on it: send the color under the new name to keep it.
@@ -544,7 +542,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
 
 ### `GET /api/v1/boards/{id}/custom-fields/{field_id}/choice-usage/`
 
-> **Added in 1.3** (#3489)
+> **Added in 1.3**
 
 How many cards hold each choice of a `"dropdown"` field. Requires board admin.
 
@@ -563,7 +561,7 @@ How many cards hold each choice of a `"dropdown"` field. Requires board admin.
 Delete a definition. Requires board admin.
 
 *(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children view frame as a rename. **Every card's value for that field is deleted
-with it.** *(since 1.3)* So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since #2664, groups by it.
+with it.** *(since 1.3)* So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since 1.3, groups by it.
 
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
 Reorder definitions. Requires board admin.
@@ -572,7 +570,7 @@ Reorder definitions. Requires board admin.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
 
-Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [3, 1, 2] }` — custom field IDs in the new order. IDs belonging to
 another board are ignored.
@@ -584,7 +582,7 @@ another board are ignored.
 ## Field sets (since 1.3)
 
 A field set groups some of a board's [card custom fields](#custom-fields-since-12) into a
-named, collapsible block on the card detail (#2570). It is display only: a set has no values
+named, collapsible block on the card detail. It is display only: a set has no values
 of its own, does not count against the 30-field cap, and enforces nothing.
 
 A field is in at
@@ -635,7 +633,7 @@ before the body is validated). `400` for a duplicate name, an id in `field_ids` 
 Read any role; write board admin. A set id from another board is a `404`.
 
 **Delete**
-ungroups the set's fields; it never deletes a field or a value. *(1.3+, #3244)* On a
+ungroups the set's fields; it never deletes a field or a value. *(1.3+)* On a
 child board, deleting a set a `set_complete` requirement names sends one
 `card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
 Children Move dialog's rules line shows the changed requirement count. A rename sends
@@ -647,7 +645,7 @@ Requires board admin. **Request** `{ "order": [3, 1, 2] }`.
 Ids on another board are ignored;
 sets not listed keep their relative order after the listed ones. **Response** the full list.
 
-Since 1.3 (#2863), every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
+Since 1.3, every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
 `1.5`, `true` and `1e999`.
 
 ### `POST /api/v1/boards/{id}/field-sets/copy/`

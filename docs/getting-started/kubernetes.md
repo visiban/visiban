@@ -6,7 +6,7 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 
 **Single server? Use Docker Compose.** If you are deploying to a single server, the [Docker Compose installation](installation.md) is simpler. This page is for Kubernetes clusters.
 
-**The big picture:**
+In context:
 
 - **Five steps:** pick a chart version, write your values files, install, retrieve the admin password, and verify.
 - **Then tune:** TLS, external databases, Valkey auth, network policies, scaling, and scheduled jobs.
@@ -155,7 +155,7 @@ Change this password immediately after first login. See [First boot](first-boot.
 helm test visiban --namespace visiban --logs
 ```
 
-**How it works:** `helm test` is the chart's own end-to-end probe. In order, it checks the backend's liveness endpoint, its readiness endpoint, that same readiness endpoint *through the frontend's nginx*, and the SPA itself. Each step points to a different failure:
+`helm test` is the chart's own end-to-end probe. In order, it checks the backend's liveness endpoint, its readiness endpoint, that same readiness endpoint *through the frontend's nginx*, and the SPA itself. Each step points to a different failure:
 
 | Step fails | What it means |
 |---|---|
@@ -164,7 +164,7 @@ helm test visiban --namespace visiban --logs
 | through nginx | The frontend can't resolve its backend upstream |
 | SPA | nginx proxies correctly but serves no bundle |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **readiness:** the step requires `{"status": "ok"}`. Since 1.3 a Valkey outage answers HTTP 200 with `{"status": "degraded"}`, which keeps pods in the Service but fails this step.
 
@@ -237,11 +237,11 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `backend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Backend image tag — bumped by `scripts/release.sh` on every release |
 | `frontend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Frontend image tag — bumped by `scripts/release.sh` on every release |
 | `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` (any [supported major](../administration/upgrade.md#supported-postgresql-versions)) |
-| `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0 (#1911). Must stay `false`; `true` fails the render |
+| `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0. Must stay `false`; `true` fails the render |
 | `valkey.enabled` | `true` | Use bundled Valkey 8; set `false` to use `externalRedis.url` |
 | `valkey.image.tag` | `8-alpine` | Official `valkey/valkey` image tag. Never `latest` or empty — the chart refuses both |
 | `valkey.primary.persistence.enabled` | `false` | Keep Valkey's AOF in a PVC across restarts |
-| `valkey.primary.maxmemory` | `128mb` | Valkey memory ceiling (#1130). Empty means no ceiling |
+| `valkey.primary.maxmemory` | `128mb` | Valkey memory ceiling. Empty means no ceiling |
 | `valkey.primary.maxmemoryPolicy` | `volatile-lru` | Eviction policy applied when `maxmemory` is reached |
 | `valkey.auth.enabled` | `false` | Require a password on the bundled Valkey |
 | `valkey.auth.password` | `""` | Chart-managed Valkey password, stored in the `<fullname>-valkey-auth` Secret |

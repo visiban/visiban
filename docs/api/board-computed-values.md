@@ -2,13 +2,11 @@
 
 Define computed values on a board and read their results.
 
-**Why it matters:** the server works out each computed value, so clients read the numbers instead of calculating them.
-
 ## Computed values (since 1.3)
 
 Per-board definitions of a number the swimlane band shows for each row: an aggregate (sum, average, minimum, maximum, count) of a card number custom field over the cards in that swimlane.
 
-*(1.3+)* A definition can instead be a **Summary widget** (`placement: "summary"`), grouped by swimlane, by column, or by the choices of a dropdown field (`group_by`). The Summary tab shows them above its table to members and viewers, never on share links (a swimlane value can opt in with `show_on_share_link`, below); see [Summary widgets](../features/computed-values.md#summary-widgets).
+A definition can instead be a **Summary widget** (`placement: "summary"`), grouped by swimlane, by column, or by the choices of a dropdown field (`group_by`). The Summary tab shows them above its table to members and viewers, never on share links (a swimlane value can opt in with `show_on_share_link`, below); see [Summary widgets](../features/computed-values.md#summary-widgets).
 
 These routes follow the 1.0+ compatibility rules from 1.3.0 GA (they may change before GA). The server computes every value; clients read definitions from the CRUD routes and numbers from `results/`.
 
@@ -45,7 +43,7 @@ The list is unpaginated (at most 16 rows) and always in position order; `?orderi
 **Yes, but:**
 
 - **`version`:**
-    - *since 1.3*: it covers `aggregate`, `field`, `card_scope`, `scope_label`, `scope_column_ids` (as a set), `filter_mode`, `group_by` and `group_field`. Not the label, position, placement, `show_on_share_link` or timestamps, so a rename keeps it.
+    - it covers `aggregate`, `field`, `card_scope`, `scope_label`, `scope_column_ids` (as a set), `filter_mode`, `group_by` and `group_field`. Not the label, position, placement, `show_on_share_link` or timestamps, so a rename keeps it.
     - Each entry of [`results/`](#get-apiv1boardsidcomputed-valuesresults) carries the `version` it was computed for; show a result only under a definition with the same `version`. Compare it as an opaque string: how it is computed may change.
 - **`label`:** empty or blank derives one on the server, e.g. `"Seats total"`, `"Average Seats"`, `"Lowest Seats"`, `"Highest Seats"`, `"Seats count"` (`"Card count"` with no field).
 - **`field`:**
@@ -106,7 +104,7 @@ Create a definition. Board admin or above. Returns `201` with the object above.
 
 **Request** `{ "aggregate": "sum", "field": 31, "card_scope": "label", "scope_label": 7, "filter_mode": "whole_lane" }`
 
-A Summary widget grouped by a dropdown field *(#2664)*: `{ "placement": "summary", "aggregate": "count", "group_by": "field", "group_field": 33 }`
+A Summary widget grouped by a dropdown field **: `{ "placement": "summary", "aggregate": "count", "group_by": "field", "group_field": 33 }`
 
 All fields are optional except as noted in the table (`field` for any aggregate but `"count"`, `scope_label` / `scope_column_ids` for their scopes). `position` is server-assigned and ignored if supplied.
 
@@ -121,7 +119,7 @@ All fields are optional except as noted in the table (`field` for any aggregate 
     - `label` is over 24 characters;
     - the board is at the cap of the definition's placement: `{"detail": "This board has 8 of 8 swimlane values, the most allowed. Remove one to add another."}` or `{"detail": "This board has 8 of 8 Summary widgets, the most allowed. Remove one to add another."}`.
 - A field or label deleted while the request was in flight answers the same `400` as an id that does not exist.
-- `400 Bad Request` *(since #3224)* if `show_on_share_link` is `true` on a Summary widget (`{"show_on_share_link": ["Summary widgets are not shown on share links."]}`).
+- `400 Bad Request` *(since 1.3)* if `show_on_share_link` is `true` on a Summary widget (`{"show_on_share_link": ["Summary widgets are not shown on share links."]}`).
 - `403 Forbidden` below board admin; `404 Not Found` without access to the board.
 
 ### `PATCH /api/v1/boards/{id}/computed-values/{value_id}/` / `PUT /api/v1/boards/{id}/computed-values/{value_id}/`
@@ -161,7 +159,7 @@ Send at most one of the two. Definitions with `filter_mode: "follow"` then count
 
 Ids that are not unarchived cards of this board match nothing. With neither parameter every definition counts every card in scope.
 
-*(since #3228)* Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds. Hold that entry back until the definitions catch up, rather than showing the new number under the old label.
+*(since 1.3)* Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds. Hold that entry back until the definitions catch up, rather than showing the new number under the old label.
 
 ```json
 [
@@ -208,7 +206,7 @@ Every result carries `lanes` (one entry per swimlane, whatever the definition's 
 | `cards` | integer | Cards in scope in this swimlane |
 | `without_number` | integer | Cards in scope with no numeric value for the field; left out of the aggregate |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`value`:** a count is never `null`.
 

@@ -2,8 +2,6 @@
 
 Columns are the steps of your process, and a board admin manages them from the column's **⋮** menu.
 
-**Why it matters:** a card's column is what says how far its work has got.
-
 You need the Admin role on the board.
 
 ## Add a column

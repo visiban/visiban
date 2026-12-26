@@ -58,7 +58,7 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 The board's toolbar has three quick-filter chips, **Overdue**, **Stale** and **Due soon**, each with the number of cards on the whole board (on a phone, under the **Filters**, **Lanes** and **View** buttons; see [Board toolbar layout](board-toolbar.md#board-toolbar-layout)).
 
 - **Click a chip** to hide every card that does not match, in every swimlane and sub-column. There is no **All cards** chip: click a chip that is on to turn it off.
-- **Several chips can be on at once** (1.3+): the board shows cards matching any of them (Overdue and Stale together show cards that are overdue or stale).
+- **Several chips can be on at once**: the board shows cards matching any of them (Overdue and Stale together show cards that are overdue or stale).
 - **Clear** turns every chip off and leaves the Filters alone.
 - **Count:** while any chip is on it reads **Showing X of N cards**. X is the cards the board actually draws (after the chip and the Filters, not counting lanes hidden by lane rules or the View menu; cards in a collapsed lane or column still count); N is the whole board. With no chip on, it reads the board totals (cards and swimlanes).
 - **Shareable, not saved:** a chip is kept in the page address (`?show=overdue`, `?show=stale` or `?show=due_soon`, or a comma list such as `?show=overdue,stale`), is not remembered between visits, and combines with the Filter panel.

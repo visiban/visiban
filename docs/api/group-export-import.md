@@ -7,7 +7,7 @@ Download a group as a file and import it again.
 <a id="group-export"></a>
 ## `GET /api/v1/groups/{id}/export/`
 
-*(1.3+, #2972)* Export every board directly in the group, with the [parent/child links](cards.md#parent-and-children-since-13) between them, as one JSON file. Boards in subgroups are not included.
+*(1.3+)* Export every board directly in the group, with the [parent/child links](cards.md#parent-and-children-since-13) between them, as one JSON file. Boards in subgroups are not included.
 
 **Permission:** group member (any role, inherited included).
 
@@ -51,7 +51,7 @@ The file is `<group-name>-<YYYYMMDD-HHMM>.json`:
 | `links[].needed_at_column` | Name of a column on the parent's board for a [planned child](../features/child-cards.md), or `null`. |
 | `links[].planned_released_at` | When a planned child was released, or `null`. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`boards`:** admin-only swimlane data is included only where you are a board admin.
 
@@ -63,9 +63,9 @@ With `?estimate=true`:
 
 It lists the boards you hold a role on. `included` is `false` for one its export restriction leaves out: the entry still shows that board's `id` and `name`, because you need a role on a board to see its name, and the file itself carries nothing of it.
 
-`links_left_out` *(1.3+, #3512)* is the number of parent/child links the file will not hold: links with one end on an included board and the other on a board that is not in the file. That is a board in another group, in a subgroup or in no group, or one with `included: false`.
+`links_left_out` *(1.3+)* is the number of parent/child links the file will not hold: links with one end on an included board and the other on a board that is not in the file. That is a board in another group, in a subgroup or in no group, or one with `included: false`.
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Links to a board you can't open are not counted**, although they are left out too. The number is therefore a minimum, and `0` does not prove that no link is lost.
 - Links of archived cards and planned children count, because the file would otherwise carry them. A link between two boards that are both left out does not.
@@ -85,14 +85,14 @@ The export writes one entry with `export_format` `group` to each exported board'
 | `404` | none | The group does not exist or you can't see it. |
 | `429` | none | Rate limited. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`export_not_importable`:** one example is a board with no column.
 
 <a id="group-import"></a>
 ## `POST /api/v1/groups/import/`
 
-*(1.3+, #2972)* Create a new top-level group, owned by you, from a group export. All boards are created or none is. No existing group, board or card is read or changed.
+*(1.3+)* Create a new top-level group, owned by you, from a group export. All boards are created or none is. No existing group, board or card is read or changed.
 
 **Permission:** any signed-in user, as for `POST /groups/`. Not available in the demo.
 
@@ -113,7 +113,7 @@ A board that carries a `date_anchor` (the [sample boards](board-crud.md#sample-b
 
 A link is dropped and counted, never repaired, if it is malformed, names a column its parent's board does not have, or breaks a link rule: the two cards are on different boards, the child's board does not allow children (`cards_can_have_children` is `false`), a child has one parent, a parent's children are on one board, a parent has at most 100, and a card is never both a parent and a child. When two entries conflict, the first one listed is kept. A default child board that the API would refuse is dropped the same way.
 
-*(#3513)* The parent's board may have `cards_can_have_children` set to `false`. Such a board keeps the children its cards already had, so the import keeps those links too. The setting itself is not changed. On the imported board, as through the API, only cards that came back with children can get more. The board setting no longer keeps a card from being both a parent and a child, so that rule is checked per card: an entry is dropped and counted in `skipped.parent_links` if its parent is already a child in an earlier entry, or its child is already a parent. An entry whose two cards are on the same board is dropped as well.
+The parent's board may have `cards_can_have_children` set to `false`. Such a board keeps the children its cards already had, so the import keeps those links too. The setting itself is not changed. On the imported board, as through the API, only cards that came back with children can get more. The board setting no longer keeps a card from being both a parent and a child, so that rule is checked per card: an entry is dropped and counted in `skipped.parent_links` if its parent is already a child in an earlier entry, or its child is already a parent. An entry whose two cards are on the same board is dropped as well.
 
 **Response:** `201 Created`
 

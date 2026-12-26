@@ -8,15 +8,15 @@ curl -H "Authorization: Token $TOKEN" \
 # 200 {"results": [{"id": 84213, "event": "card.moved", ...}], "next_cursor": 84213, "next": 84213}
 ```
 
-**Why it matters:** a consumer that drops offline can resume from its last cursor and miss nothing, without re-fetching the whole board.
+A consumer that drops offline can resume from its last cursor and miss nothing, without re-fetching the whole board.
 
-**How it works:** every board mutation is appended to a durable, ordered feed that a consumer outside the
+Every board mutation is appended to a durable, ordered feed that a consumer outside the
 Django process — a second front end, a CRM sync job, the MCP REST client — can read with a
 cursor instead of holding a WebSocket open and hoping it never drops.
 
 **Yes, but:** history is bounded by an operator-set retention window, so handle `410 Gone` by re-fetching `GET /api/v1/boards/{id}/full/`. See [Retention](#retention).
 
-**Go deeper:** [the endpoint](#get-apiv1boardsidevents), [stability guarantees](#stability-and-versioning) (the last section), [what each reader sees](#fields-that-depend-on-who-is-reading).
+See [the endpoint](#get-apiv1boardsidevents), [stability guarantees](#stability-and-versioning) (the last section), [what each reader sees](#fields-that-depend-on-who-is-reading).
 
 !!! info "Since 1.2"
     The change feed is new in Visiban 1.2.
@@ -83,7 +83,7 @@ Returns committed events for one board, in ascending `id` order.
 | `limit` | `100` | Maximum events to return. Must be between `1` and `500`. |
 | `event` | every type | *(1.3+)* Only events of these types, comma-separated, at most 20 (for example `swimlane.reordered`). |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`after`:** Pass the last `id` you processed. `0` (or omitted) starts at the oldest retained event.
 - **`event`:** It narrows the rows you may already read; it never shows a row the feed would not.
@@ -127,7 +127,7 @@ Returns committed events for one board, in ascending `id` order.
 | `next` | integer / null | **Deprecated; use `next_cursor`.** |
 | `held_back` | boolean | *Added in 1.3.* `true` when a write to the board was still committing. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`id`:** It appears as `event_id` on the matching WebSocket frame.
 - **`data`:** It is identical to the WebSocket frame's `data`, except on a [redacted row](#redacted-card-events).
@@ -153,13 +153,13 @@ curl -s -H "Authorization: Token vbn_..." \
 
 Call again with `after` set to the previous `next_cursor` until `next_cursor` is `null`. Order is by `id`.
 
-**How it works:** Ids follow insertion order, not commit order, but a page never reaches past an event that is still committing, so paging this way never skips one (see [Event coverage](#event-coverage)).
+Ids follow insertion order, not commit order, but a page never reaches past an event that is still committing, so paging this way never skips one (see [Event coverage](#event-coverage)).
 
 **Watch out:** Never re-sort by `created_at`: two events can share a timestamp.
 
 ### Pagination shapes
 
-Besides the standard offset envelope (`{count, offset, page_size, results}`) and bare arrays for small bounded lists, the API has three cursor/link shapes (see [Pagination](index.md#pagination) for the full list). They differ on purpose, and each is frozen by the release that introduced it (decision recorded for #1869):
+Besides the standard offset envelope (`{count, offset, page_size, results}`) and bare arrays for small bounded lists, the API has three cursor/link shapes (see [Pagination](index.md#pagination) for the full list). They differ on purpose, and each is frozen by the release that introduced it:
 
 | Endpoint | Shape | Why it stays |
 |---|---|---|
@@ -334,9 +334,9 @@ Two consequences worth knowing:
 
 - `is_moderator` is stripped from `member.added` and `member.updated` payloads
   for readers below `admin`, exactly as the WebSocket consumer strips it per
-  subscriber (#978) — except on the row belonging to the reader themselves,
-  which always carries the field (#1191, mirroring the `/full/` self-row
-  exception from #1173). Replaying from the feed cannot surface a field the
+  subscriber — except on the row belonging to the reader themselves,
+  which always carries the field (mirroring the `/full/` self-row
+  exception). Replaying from the feed cannot surface a field the
   socket withheld from that same reader.
 - `is_site_admin` is stripped from the same payloads for readers below
   `admin`, with no self-row exception, matching the WebSocket consumer (since
@@ -358,19 +358,19 @@ Two consequences worth knowing:
   [Boards](board-crud.md#get-apiv1boardsidfull)).
 - `board.star_changed`, `saved_filter.created` and `saved_filter.deleted` rows
   are returned only to the user named in their `user_id`, matching the
-  WebSocket, which delivers those frames only to that user's own sessions (#1677). Other readers' pages do not contain them; a page
+  WebSocket, which delivers those frames only to that user's own sessions. Other readers' pages do not contain them; a page
   is still filled to `limit` from the remaining rows, and cursors are unaffected.
 - `share_link.updated` rows (since 1.3) are returned to `admin` / `site_admin`
   readers only, matching the WebSocket, which sends that frame to admin
-  sockets only (#1967). As with per-user rows, other readers' pages do
+  sockets only. As with per-user rows, other readers' pages do
   not contain them and are still filled to `limit`. See
   [Share link events](websocket-events-access.md#share-link-events-since-13).
 - `invite` on an invite-redemption `member.added` row is returned to `admin` /
   `site_admin` readers only, with no self-row exception, matching the WebSocket
-  consumer (#1677). An unknown reader role strips it.
+  consumer. An unknown reader role strips it.
 - On `swimlane_custom_field.created`, `.updated`, `.reordered` and `.bulk_updated` rows,
   the five `threshold_*` keys of a field that is admin-only now (or deleted)
-  read as off for every reader below admin; admins keep them (#2217).
+  read as off for every reader below admin; admins keep them.
 - `custom_field_values` on `swimlane.created`, `swimlane.updated` and
   `swimlane.reordered` rows is re-filtered on every read against the board's
   **current** swimlane field definitions.
@@ -384,7 +384,7 @@ Two consequences worth knowing:
 
 ### Redacted card events
 
-> **Added in 1.3** (#1816)
+> **Added in 1.3**
 
 An operator can erase a card's content on request with the `purge_card_history` command (see [Card History Retention](../administration/card-history-retention.md#what-the-purge-redacts-in-the-change-feed)). It **redacts** that card's `card.created`, `card.updated`, `card.unarchived` and `card.moved` rows rather than deleting them, so cursors and paging are unaffected.
 
@@ -393,7 +393,7 @@ A redacted row has a non-null `redacted_at`, and in its `data`:
 - `title`, `description`, `blocked_reason` and `next_action` (since 1.3) are `null`, in the card object (the top-level `data`, or `data.card` for `card.moved`);
 - each `custom_field_values` entry keeps its `field_definition` and has `value: null`;
 - `external_ref`, when the card had one, keeps `provider` and has `ref: null` and `url: null`;
-- in `card.moved`, `movement.card_title` and `movement.notes` are `null`. `sibling_positions` (since 1.3, #1890) holds only ids, positions and versions, and is kept unchanged.
+- in `card.moved`, `movement.card_title` and `movement.notes` are `null`. `sibling_positions` (since 1.3) holds only ids, positions and versions, and is kept unchanged.
 
 Every key is kept, at every level, so the row has the same shape as when it was written. `uid`, `id`, `column`, `swimlane`, `labels`, `is_blocked`, `blocked_at` and the other fields are unchanged.
 
@@ -405,7 +405,7 @@ A consumer that replays rows into local state should skip the content fields of 
 
 Events are kept for `BOARD_EVENT_RETENTION_DAYS` days (default `30`) and removed by a management command. Nothing expires on its own: **an install that never runs the pruner grows the `board_events` table forever**.
 
-**How it works:** Retention bounds how much history the feed returns: any reader with access to the board receives every retained row for it, whenever they joined, each filtered by the rules in [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading).
+Retention bounds how much history the feed returns: any reader with access to the board receives every retained row for it, whenever they joined, each filtered by the rules in [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading).
 
 **Watch out:** Run the pruner on a schedule:
 
@@ -433,7 +433,7 @@ Host cron also works:
 
 See [Scheduled Jobs](../administration/scheduled-jobs.md).
 
-**How it works:** Deletion runs in batches (`--batch-size`, default `5000`), so a large cleanup does not hold locks against concurrent writers for the whole run. Each batch also records, per board and event type, the highest event id it deleted, in the same transaction; that record is what decides [when a cursor expires](#errors). `--dry-run` records nothing.
+Deletion runs in batches (`--batch-size`, default `5000`), so a large cleanup does not hold locks against concurrent writers for the whole run. Each batch also records, per board and event type, the highest event id it deleted, in the same transaction; that record is what decides [when a cursor expires](#errors). `--dry-run` records nothing.
 
 See [Configuration](../administration/configuration-env-vars.md#variables-documented-on-other-pages) for
 `BOARD_EVENT_RETENTION_DAYS`.
@@ -455,7 +455,7 @@ Pick a retention window longer than the longest outage a consumer should survive
 !!! warning "Experimental, 0.x"
     The Python and TypeScript clients are new in 1.3 and are **not published** to PyPI or npm. Their API can change in any 0.x release, and they follow the 1.x compatibility rules only once they reach 1.0. The feed itself is the stable contract; the clients are a convenience over it.
 
-**How it works:** Every consumer outside the Django process ends up writing the same loop: hold a cursor, page the feed, save the cursor, and handle `410` by re-syncing. The clients in [`clients/python`](https://gitlab.com/visiban/visiban/-/tree/main/clients/python) and [`clients/typescript`](https://gitlab.com/visiban/visiban/-/tree/main/clients/typescript) implement exactly that and nothing else. They are not a general REST SDK.
+Every consumer outside the Django process ends up writing the same loop: hold a cursor, page the feed, save the cursor, and handle `410` by re-syncing. The clients in [`clients/python`](https://gitlab.com/visiban/visiban/-/tree/main/clients/python) and [`clients/typescript`](https://gitlab.com/visiban/visiban/-/tree/main/clients/typescript) implement exactly that and nothing else. They are not a general REST SDK.
 
 **Watch out:** Both need **server 1.3 or later**, because only 1.3 returns `next_cursor` on a `410` (see [When a cursor expires](#errors)). Against a 1.2 server a `410` raises `ResyncUnsupported` rather than guessing a resume point.
 

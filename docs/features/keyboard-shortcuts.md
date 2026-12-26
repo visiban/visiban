@@ -6,9 +6,9 @@
 
 Press `?` on any signed-in page (or use the account menu → **Keyboard shortcuts**) to open the shortcuts overlay. It always leads with the **Everywhere** keys; on a board it also lists the board's own keys, and off a board it says to open a board to see them.
 
-**Why it matters:** For someone living in the board all day, a shortcut for every common action is the difference between staying in flow and reaching for the mouse.
+For someone living in the board all day, a shortcut for every common action is the difference between staying in flow and reaching for the mouse.
 
-**How it works:** shortcuts are platform-aware. macOS renders glyphs (⌘, ⇧, ⌥); Linux and Windows render named chords (`Ctrl`, `Shift`, `Alt`).
+Shortcuts are platform-aware. macOS renders glyphs (⌘, ⇧, ⌥); Linux and Windows render named chords (`Ctrl`, `Shift`, `Alt`).
 
 **Watch out:** single-letter shortcuts never fire while you type; see the rule below.
 

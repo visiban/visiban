@@ -45,12 +45,12 @@ On a move within one column the body has no `movement` key. Leaving a column wit
 - Card: `gates_passed` (integer, read-only).
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
-- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column has no sub-columns). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
-- Movement (#2655): `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
+- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column has no sub-columns). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*); one recorded before the change keeps `null`, as history is not rewritten.
+- Movement: `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/configuration/`
 
-*Added in 1.3 (#3116).* Board admins only (`403` for members, collaborators and viewers, checked before the body is read; `404` for callers without board access and for a column on another board). Column settings' one Save: the column's fields, its stage and any new or renamed track fields are saved in one transaction, all or nothing.
+*Added in 1.3.* Board admins only (`403` for members, collaborators and viewers, checked before the body is read; `404` for callers without board access and for a column on another board). Column settings' one Save: the column's fields, its stage and any new or renamed track fields are saved in one transaction, all or nothing.
 
 ```json
 {
@@ -124,11 +124,11 @@ Response: `{"column": <Column>, "remapped": [{"id", "gates_passed", "version", "
 
 Column settings saves through [`PUT .../configuration/`](#put-apiv1boardsboard_idcolumnscolumn_idconfiguration) instead, which saves the stage together with the column's other fields. This endpoint is unchanged. It does not take `last_sub_column_is_work`; send that with the column `PATCH` or the configuration save.
 
-Archived cards in the column are remapped too, since they keep `gates_passed`. The remap writes its gate transitions in one insert and its cards in one update per target sub-column (at most four), so a save runs a constant number of queries however many cards the stage holds (#2362).
+Archived cards in the column are remapped too, since they keep `gates_passed`. The remap writes its gate transitions in one insert and its cards in one update per target sub-column (at most four), so a save runs a constant number of queries however many cards the stage holds.
 
 ### `GET /api/v1/boards/{board_id}/columns/{column_id}/stage-card-counts/`
 
-Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3 (#2368). Column settings reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
+Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3. Column settings reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
 
 ```json
 {"sub_columns": [{"id": 12, "cards": 3, "archived_cards": 1}, {"id": 13, "cards": 0, "archived_cards": 0}]}
@@ -142,7 +142,7 @@ Every custom field value set, changed or cleared, on any transport, writes a car
 
 ### Card activity: dimension plan edits (since 1.3)
 
-*Added in 1.3* (#2703). Each [dimension plan](card-moves.md#dimension-plans-since-13) write records one card activity row for each part of the plan that changed, with the actor and `item_text` = the dimension field's name at the time. A write that repeats the stored plan records nothing.
+*Added in 1.3*. Each [dimension plan](card-moves.md#dimension-plans-since-13) write records one card activity row for each part of the plan that changed, with the actor and `item_text` = the dimension field's name at the time. A write that repeats the stored plan records nothing.
 
 | `event_type` | `from_value` / `to_value` |
 |---|---|

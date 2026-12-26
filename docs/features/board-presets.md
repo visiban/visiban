@@ -2,8 +2,6 @@
 
 Presets set card density and overlay in one step, and views show the same board data in other ways.
 
-**Why it matters:** you change how you read a board without changing the board.
-
 ## Board presets
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

@@ -34,7 +34,7 @@ Card attachments are capped per file, per card and per user, and optionally per 
     - It applies in development (`DEBUG`) too, where the default is otherwise `9999/hour`.
     - Helm: `backend.settings.attachmentUploadRate`.
 
-**How it works:**
+In detail:
 
 - An upload that would break a per-card quota gets `400` with `"code": "attachment_quota_exceeded"` and nothing is stored. An upload over the rate limit gets `429` with a `Retry-After` header.
 - The defaults are chosen so an existing install keeps working: few cards hold anywhere near 100 files. At the default 10 MB file size the count quota is reached before the byte quota, which starts to matter when you raise `MAX_UPLOAD_SIZE_BYTES`.
@@ -69,7 +69,7 @@ Card attachments are capped per file, per card and per user, and optionally per 
 - Comments and checklist items have their own per-card caps; see [Comment and checklist limits](limits.md#comment-and-checklist-limits).
 - The quota is checked while the card row is locked, so two uploads racing for a card's last slot cannot both succeed.
 
-**Yes, but:** the per-card quotas bound one card. A user can still spread uploads over many cards, which is what the rate limit and the storage budgets below bound: at the default rate one account can add at most about 1.2 GB an hour.
+The per-card quotas bound one card. A user can still spread uploads over many cards, which is what the rate limit and the storage budgets below bound: at the default rate one account can add at most about 1.2 GB an hour.
 
 Size the media volume, or lower the rate, with that in mind. Turning uploads off entirely is in **Site admin → General**.
 
@@ -89,7 +89,7 @@ Size the media volume, or lower the rate, with that in mind. Turning uploads off
     - The check sums every attachment on the site, which takes longer as the number of attachments grows.
     - At the default 10 MB file size on local storage this costs little. On slow object storage, with large files or many people uploading at once, uploads queue behind each other.
     - That is why the site budget is off by default; on a busy site prefer board budgets, which only queue uploads to the same board.
-    - A board import with files writes all its files first and holds the site lock from its final check until COMMIT (the new board's health pass, response and `board.created` event run in that window), not while it writes its files, so a large import does not hold up uploads while it stores files (since 1.3, #3355). An import refused at that check removes the files it wrote.
+    - A board import with files writes all its files first and holds the site lock from its final check until COMMIT (the new board's health pass, response and `board.created` event run in that window), not while it writes its files, so a large import does not hold up uploads while it stores files. An import refused at that check removes the files it wrote.
 - `0` = no limit; a negative value refuses to start.
 
 **What counts:** only attachment (file) bytes. Comments, descriptions and checklist items are not counted.

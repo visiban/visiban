@@ -4,7 +4,7 @@ Run `init-prod.sh` with `docker-compose.prod.yml` to run Visiban for real. To tr
 
 **Why it matters:** The production stack adds nginx, TLS, and startup guards that refuse to boot on unsafe settings. The local stack runs the Vite dev server and isn't safe for production.
 
-**The big picture:**
+In context:
 
 - **Try it locally:** four containers, a dev server, and `localhost` defaults. See [Try Visiban locally](local-install.md).
 - **Run it in production:** released images pinned by `APP_VERSION`, nginx, and Let's Encrypt or your own TLS. Three steps.
@@ -53,7 +53,7 @@ The production Docker Compose stack has been verified end to end. If you hit a p
 
 Run `init-prod.sh` once and it obtains a certificate, starts the stack, and tells you the URL.
 
-**Why it matters:** The production stack refuses to start on unsafe settings. Getting `.env` right the first time is most of the work.
+The production stack refuses to start on unsafe settings. Getting `.env` right the first time is most of the work.
 
 **What runs:** `docker-compose.prod.yml` replaces the Vite dev server with:
 

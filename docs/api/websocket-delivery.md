@@ -24,11 +24,11 @@ Operator maintenance outside those surfaces, such as the `clear_viewer_assignees
 
 The Visiban web app applies this rule to single-card frames and responses, and to cards that change while a full board refresh is in flight (since 1.3); see [Concurrent edits](../architecture/overview.md#concurrent-edits).
 
-**Watch out:** The socket itself has no at-least-once delivery guarantee. A frame sent while a client is disconnected, or dropped during a channel-layer outage, is never re-sent over the socket.
+The socket itself has no at-least-once delivery guarantee. A frame sent while a client is disconnected, or dropped during a channel-layer outage, is never re-sent over the socket.
 
 ### Access re-check and eviction
 
-A user who loses access to a board or group stops receiving its frames even if the `member.removed` frame announcing the removal is lost (since 1.2, #1477). That frame is best-effort like every other, so the server does not rely on it alone:
+A user who loses access to a board or group stops receiving its frames even if the `member.removed` frame announcing the removal is lost (since 1.2). That frame is best-effort like every other, so the server does not rely on it alone:
 
 - When the socket's own user is the subject of a `member.removed` frame, the server closes the socket at once. This is the fast path.
 - *(1.3+)* Some writes change who inherits access without removing a membership, so there is no `member.removed` to name a user. When one of them commits, the server re-checks every open socket on the affected channels:
@@ -66,7 +66,7 @@ The same window applies to the other changes the re-check picks up. A role chang
 
 #### Credential revocation (since 1.2)
 
-The re-check also verifies that the credential the socket connected with is still valid (#1483). The server closes the socket with `4003` within the access re-check window after logout, password change, or credential revocation:
+The re-check also verifies that the credential the socket connected with is still valid. The server closes the socket with `4003` within the access re-check window after logout, password change, or credential revocation:
 
 | Change | Cookie connection | Ticket connection |
 |---|---|---|
@@ -109,12 +109,12 @@ Related behavior and limits:
 
 **Watch out:** A transient publish failure does **not** close the socket, so a connected client gets no signal that it missed a frame and its view stays stale until its next resync. In the Visiban web app, the next resync is one of the following: the browser tab regaining focus, an event that triggers a refetch, or **Refresh board** in the connection popover. On the group page, it is the next socket reconnect.
 
-**How it works:** *(1.3+)* The group page also re-reads once when its socket first opens more than 1 second after the page loaded (a slow handshake, or a first connection attempt that failed and was retried), or opens before the page's initial load has been applied.
+*(1.3+)* The group page also re-reads once when its socket first opens more than 1 second after the page loaded (a slow handshake, or a first connection attempt that failed and was retried), or opens before the page's initial load has been applied.
 
 - Since 1.3 it re-reads the group, its subgroups, its members and its boards, and the subgroup boards while shown; before that only the boards list.
 - A socket that opens sooner than 1 second after the load does not re-read, so a frame committed inside that shorter gap is missed until the next reconnect.
 
-Only the most recently started boards read is applied, so a slower earlier read cannot overwrite it. A read that fails does not count and does not restore an older, superseded answer either, so the initial load's list is kept, with the frames recorded since the first re-read started applied on top (since 1.3, #2150).
+Only the most recently started boards read is applied, so a slower earlier read cannot overwrite it. A read that fails does not count and does not restore an older, superseded answer either, so the initial load's list is kept, with the frames recorded since the first re-read started applied on top (since 1.3).
 
 *(1.3+)* A group-channel frame applied while a boards re-read is in flight is applied again on top of its answer, in the order it arrived, so the re-read cannot undo it: a board deleted meanwhile stays gone even when the answer still lists it, a board created meanwhile stays even when the answer lacks it, and an update or star change is kept.
 

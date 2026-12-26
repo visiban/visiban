@@ -10,7 +10,7 @@ Board admins define typed fields on rows in **Board Settings → Swimlane fields
 
 Swimlane fields are a separate per-board schema from [card fields](custom-fields.md), with the same seven [types](custom-fields.md#field-types): Text, Number, Date, Dropdown, Checkbox, URL, and Multi-select. A multi-select shows up to three picks on the band, then **+N**; **Details** shows all.
 
-**By the numbers:** up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane band ([as many as fit](#band-fit)).
+Up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane band ([as many as fit](#band-fit)).
 
 **Filtering:** every type can hide lanes, whatever its Show setting; see [Lane filters](lane-filters.md#lane-filters) (1.3+). Text and URL fields offer [**contains**, **does not contain** and **matches wildcard**](lane-filters.md#text-operators-and-wildcards). Only board admins can filter on admin-only fields.
 

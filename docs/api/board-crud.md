@@ -70,7 +70,7 @@ Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error
 | `400 Bad Request` | `{"group": ["Unknown group, or you are not an admin of it."]}` | `group` names a group that does not exist or that the caller does not administer |
 | `400 Bad Request` | `{"card_sections": ["card_sections ..."]}` | *(1.3+)* `card_sections` is not an object, has an unknown key, or has a value that is not a boolean. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`unknown_template`:** *(Changed in 1.2)* a stale or mistyped `template` answers this `400` and creates no board. This is deliberately distinct from a per-field validation error.
 - **Unknown `group`:** a group that does not exist and one the caller does not administer return the same body.
@@ -346,9 +346,9 @@ Full board state: columns, swimlanes, cards, labels, members, `current_user_role
 
     The Visiban web app works this way from 1.2: it shows the link once, right after it is created, and offers **Rotate link** for a link created earlier.
 
-*(1.3+, #2891)* The payload carries [`card_sections`](board-settings.md#card-sections-since-13), with all eight keys, for every board role. It is read-only here; write it with `PATCH /api/v1/boards/{id}/`. Cards in the payload keep every value whether or not its section is shown.
+*(1.3+)* The payload carries [`card_sections`](board-settings.md#card-sections-since-13), with all eight keys, for every board role. It is read-only here; write it with `PATCH /api/v1/boards/{id}/`. Cards in the payload keep every value whether or not its section is shown.
 
-`cards` lists active cards only. Since 1.2, the payload also carries `archived_card_count` (integer) — the number of archived cards that `cards` omits but that a board delete would remove (#1289).
+`cards` lists active cards only. Since 1.2, the payload also carries `archived_card_count` (integer) — the number of archived cards that `cards` omits but that a board delete would remove.
 
 Since 1.2, each card in the payload also carries `external_ref` (`{ provider, ref, url }` or `null`) — see [External ref](cards.md#external-ref-since-12).
 
@@ -484,7 +484,7 @@ This example is for a board admin, with each list cut to its first entry.
 ### `POST /api/v1/boards/{id}/star/`
 Star (favorite) a board. Takes no body. Returns `200 OK` with the updated board object, whether or not it was already starred.
 
-**Permissions:** requires authentication and board access (any role). Sends `board.star_changed` to the requesting user's own WebSocket sessions only (#1677).
+**Permissions:** requires authentication and board access (any role). Sends `board.star_changed` to the requesting user's own WebSocket sessions only.
 
 ### `DELETE /api/v1/boards/{id}/star/`
 Unstar a board. Returns `200 OK` with the updated board object (`is_starred: false`), the same as `POST`, not `204 No Content`.
@@ -535,7 +535,7 @@ List the sample boards in gallery order.
 | `order` | Gallery order. Unique; the list is sorted by it. |
 | `schema_version` | The export schema version of the file. |
 | `date_anchor` | The day the board's dates are measured from |
-| `child_sample_id` | *(1.3+, #3507)* The sample whose board holds this board's child cards, or `null`. When it is set, [`GET /boards/samples/{id}/bundle/`](#get-apiv1boardssamplesidbundle) returns the two boards linked. |
+| `child_sample_id` | *(1.3+)* The sample whose board holds this board's child cards, or `null`. When it is set, [`GET /boards/samples/{id}/bundle/`](#get-apiv1boardssamplesidbundle) returns the two boards linked. |
 
 **Yes, but:**
 
@@ -558,7 +558,7 @@ The file holds one board and no links to other boards, so it imports the same wa
 
 ### `GET /api/v1/boards/samples/{id}/bundle/`
 
-*(1.3+, #3507)* Return a sample together with its child board, as one [group export](group-export-import.md) (`Content-Type: application/json`), with a strong `ETag` and the same `304 Not Modified` behavior as above. Post it to [`POST /api/v1/groups/import/`](group-export-import.md#group-import) to create a new group with both boards and their cards linked.
+*(1.3+)* Return a sample together with its child board, as one [group export](group-export-import.md) (`Content-Type: application/json`), with a strong `ETag` and the same `304 Not Modified` behavior as above. Post it to [`POST /api/v1/groups/import/`](group-export-import.md#group-import) to create a new group with both boards and their cards linked.
 
 `boards[0]` is the sample itself and `boards[1]` its child board. Each is the file from `GET /boards/samples/{id}/`, plus the history entries about the links. The file also carries the links and makes `boards[1]` the default child board of `boards[0]`.
 

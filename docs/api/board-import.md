@@ -37,7 +37,7 @@ A CSV import's row count is:
 - one per non-empty swimlane custom value per lane;
 - per row: 1 for the card, 2 for the generated weight and label activity entries, one per label reference in the `Labels` cell (repeats included) and one per non-empty `Custom: ` cell.
 
-A JSON import also caps its child collections (#1507). The caps sit well above a real board, but are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
+A JSON import also caps its child collections. The caps sit well above a real board, but are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
 
 | Collection | Limit |
 |---|---|
@@ -73,9 +73,9 @@ The whole-import limit caps every row the import inserts. It is counted from the
 - one per `members` entry when `import_members` is on;
 - for each card: 1 for the card, 1 for its MR/PR link, one per custom field value, one per comment, movement, activity, and label name, two per checklist item (the item and its "checklist item added" entry), and 2 for the "label added" and "weight changed" entries the importer may add.
 
-**Malformed values in a JSON file** return `400 Bad Request` naming the item and key, and nothing is created. Since 1.2 (#1507) this covers:
+**Malformed values in a JSON file** return `400 Bad Request` naming the item and key, and nothing is created. Since 1.2 this covers:
 
-- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+, #3245)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
+- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
 - Card positions are renumbered `0` to `n-1` inside each column and swimlane cell in `position` order, with ties broken by file order, so a file's absolute `position` values and any gaps between them are not preserved. A CSV import does the same in row order.
 - Column positions must be unique. A column with no `position` takes its index in the list, so an explicit position can collide with another column's default. Swimlane positions may repeat.
 - Text values must not be `null`, a list, or an object, and must not contain NUL characters. This covers column, swimlane, and label `color`; swimlane `contact_email` and `notes`; board and card `description`; card `next_action`; comment `body`; checklist `text`; movement `notes`; activity `from_value` and `to_value`.
@@ -99,7 +99,7 @@ Error messages quote only a short, truncated part of any file value. A value tha
 | `group_id` | | Place the imported board into this group. Requires group admin. |
 | `options` | | A JSON object, sent as a string, choosing what to import |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`file`:**
     - A zip is a name ending in `.zip` or a content type containing `zip`, and is checked first.
@@ -165,7 +165,7 @@ The `201` response's `import_summary` gains a `files` object <span class="vb-ver
 | `bytes` | integer | Bytes stored. |
 | `references_skipped` | integer | Card references not imported (an entry that is invalid, or over the per-card caps). |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`skipped`:**
     - For a plain JSON import, it counts every listed file.
@@ -176,7 +176,7 @@ The `201` response's `import_summary` gains a `files` object <span class="vb-ver
 
 ### Default board name
 
-> **Changed in 1.2** (#1446) — earlier releases named a JSON import after the file's `name` verbatim and every CSV import `Imported Board`. API callers that relied on the old default should send `name` explicitly.
+> **Changed in 1.2** — earlier releases named a JSON import after the file's `name` verbatim and every CSV import `Imported Board`. API callers that relied on the old default should send `name` explicitly.
 
 Without a `name` field, both formats name the new board `Imported: <name>`:
 
@@ -226,7 +226,7 @@ Three more options are not include flags. They move the file's dates (see [Date 
 | `shift_dates` | boolean, JSON only, optional, default `true` | `false` turns all shifting off |
 | `shift_dates_to` | `YYYY-MM-DD` string, JSON only, optional, default today (UTC) | The day to move dates *to*: the shifted board is dated around this day instead of today |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`shift_dates_from`, target day:** `shift_dates_to`, default today.
 - **`shift_dates_from`, what moves:** card due dates; checklist item due dates (since 1.3); `date` custom field values on cards and swimlanes; the timestamps on cards (including a blocked card's `blocked_at` and its `blocked_until` date), comments, movements and activities; and the old and new values of due-date-change history entries (card and checklist item) and of `date` custom field changes, and the due date a `planned_released` entry records.
@@ -249,7 +249,7 @@ One more option is JSON only and is not an include flag either:
 |---|---|---|
 | `import_members` | boolean, JSON only, optional, default `false` | *Added in 1.3*. Adds the file's [`members`](board-export-json.md#board-members-in-the-json-export) to the new board |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`import_members`, matching:** members are matched by username among the people the importer can see, roles capped at `member`; reported in `import_summary.members`. Echoed in `options_applied` and `import_options` when sent.
 - **`import_members`, CSV:** a CSV import refuses it as an unknown option.
@@ -262,7 +262,7 @@ One more option is CSV only and is not an include flag either:
 |---|---|---|
 | `infer_field_types` | boolean, CSV only, optional, default `false` | Types each `Custom:` and `Swimlane Custom:` column from its cells instead of creating a `text` field (*Added in 1.3*) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **The three date options:** a CSV import rejects all three as unknown options: dates in a CSV are always imported as written.
 - **`infer_field_types`:**
@@ -272,7 +272,7 @@ One more option is CSV only and is not an include flag either:
 
 ### Date shifting
 
-> **Added in 1.2** (#1452; the file's own anchor, `shift_dates` and `shift_dates_to` since #1949)
+> **Added in 1.2** (including the file's own anchor, `shift_dates` and `shift_dates_to`)
 
 The shipped [sample boards](../getting-started/sample-boards.md) are generated around a fixed day, so imported as written most cards would be overdue. Each sample file carries that day as a top-level `"date_anchor": "YYYY-MM-DD"` key. The importer resolves the shift like this:
 
@@ -354,7 +354,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
   formatting and pin settings are not restored. **JSON is the lossless format** for field
   definitions; use it when types matter. A multi-select cell such as `UI; DB` is stored as
   that plain text, not parsed into entries.
-- **Opt-in type inference** (*added in 1.3*, #1527). With the import option
+- **Opt-in type inference** (*added in 1.3*). With the import option
   `infer_field_types: true`, a column becomes a `number`, `checkbox` or `date` field when
   it has at least three non-empty cells and **every** non-empty cell has that type's
   exported shape:
@@ -453,7 +453,7 @@ import, `[]` when nothing was dropped). It holds at most 20 entries followed by 
 
 Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `import_summary` object (the `BoardImportResponse` component in the OpenAPI document).
 
-*Changed in 1.3 (#1903):* the body also carries `board` (the same board again) and `summary` (the same object as `import_summary`), so it has the same four keys as the [Trello import](board-import-trello.md#post-apiv1boardsimporttrello) and one client can read either. Nothing was removed: the board's fields stay at the top level. New clients should read `board` and `summary`.
+*Changed in 1.3:* the body also carries `board` (the same board again) and `summary` (the same object as `import_summary`), so it has the same four keys as the [Trello import](board-import-trello.md#post-apiv1boardsimporttrello) and one client can read either. Nothing was removed: the board's fields stay at the top level. New clients should read `board` and `summary`.
 
 ```json
 {
@@ -514,7 +514,7 @@ The `board.created` event for the new board carries the resolved options as an a
 
 **Errors**
 
-Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `ImportError` component). `detail` is for people and may be reworded; branch on `code`. See [Import error codes](#import-error-codes).
+Since 1.3 every error body is `{"detail": "...", "code": "..."}` (the `ImportError` component). `detail` is for people and may be reworded; branch on `code`. See [Import error codes](#import-error-codes).
 
 | Status | Body | When |
 |---|---|---|
@@ -524,7 +524,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 | `404 Not Found` | `{"detail": "...", "code": "not_found"}` | `group_id` does not match a group that exists and is visible to the caller |
 | `429 Too Many Requests` | `{"detail": "...", "code": "throttled"}` | The `board_import` rate limit was exceeded. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`400 Bad Request`, file:** the file is missing, empty, has an unsupported extension, exceeds the import size limit, is not valid JSON/CSV, or references columns/swimlanes that fail validation.
 - **`400 Bad Request`, size:** the code is `file_too_large`. The limit is the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, default 25 MB, reported as `board_import_max_bytes` on [`site-config`](authentication.md#get-apiv1authsite-config). *Changed in 1.3.*
@@ -534,7 +534,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 
 ### Import error codes
 
-> **Added in 1.3** (#1903). Both import endpoints use these. A code is never renamed or removed; new ones may be added, so treat an unknown code like `invalid_import`.
+> **Added in 1.3**. Both import endpoints use these. A code is never renamed or removed; new ones may be added, so treat an unknown code like `invalid_import`.
 
 | `code` | Status | Meaning |
 |---|---|---|

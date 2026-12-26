@@ -6,9 +6,9 @@ Group admins create a link, or email one, and whoever uses it joins the group wi
 
 **Why it matters:** You can onboard people, including external collaborators, without knowing their username.
 
-**The big picture:** a group holds up to **5 active shareable links**. Emailed invites are counted separately.
+A group holds up to **5 active shareable links**. Emailed invites are counted separately.
 
-**Go deeper:** [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/group-invites.md#invite-links) covers the endpoints.
+See [Groups](groups.md) covers roles and inheritance; the [Groups API](../api/group-invites.md#invite-links) covers the endpoints.
 
 ## Create a link
 

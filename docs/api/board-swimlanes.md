@@ -2,8 +2,6 @@
 
 Create, change, reorder and delete swimlanes, and define the custom fields they carry.
 
-**Why it matters:** swimlanes are how a board separates streams of work, each with its own limits and health.
-
 ## Swimlanes
 
 Swimlane objects include a `uid` field — stable across renames, read-only.
@@ -27,7 +25,7 @@ Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "p
 Get a single swimlane. Same role-gated field rules as the list endpoint.
 
 ### `POST /api/v1/boards/{id}/swimlanes/`
-Create a swimlane. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Create a swimlane. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Acme Corp", "contact_email": "", "color": "#3B82F6" }`
 
@@ -51,9 +49,9 @@ Swimlane response objects include the following fields:
 | `limit_enforcement` | string or null | Since 1.3. `"block"`, `"hard"` or `null` (the default) to inherit the board's enforcement settings |
 | `health_status` | string or null | Since 1.3. The lane's manual [health status](../features/health-status.md#lane-status): `on_track`, `at_risk`, `off_track`, or `null` (the default) |
 | `effective_health_status` | string or null | Read-only lane status shown (since 1.3) |
-| `health_status_origin` | string or null | Read-only, since 1.3 (#2245). `manual` (the pin), `computed`, or `null`. |
+| `health_status_origin` | string or null | Read-only, since 1.3. `manual` (the pin), `computed`, or `null`. |
 | `computed_health_status` | string or null | Read-only result of the auto health rule for this lane, from its own open cards (since 1.3) |
-| `health_computed_at` | string or null | Read-only, since 1.3 (#2245). When the lane was last computed; `null` = never. |
+| `health_computed_at` | string or null | Read-only, since 1.3. When the lane was last computed; `null` = never. |
 | `health_computed_counts` | object or null | Read-only `{ "open", "overdue", "stale", "blocked", "flagged" }` behind `computed_health_status` (since 1.3) |
 | `health_status_changed_at` | string or null | Read-only time the lane's pin was last set or confirmed (ISO 8601, since 1.3) |
 | `health_status_changed_by` | object or null | Read-only board member who last set or confirmed the pin (since 1.3) |
@@ -179,7 +177,7 @@ Same shape as the [board history](board-health-events.md#get-apiv1boardsidhealth
 History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules.
 
 ### `PUT /api/v1/boards/{id}/swimlanes/{swimlane_id}/` / `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
-Update a swimlane. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Update a swimlane. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `color`, `is_collapsed`, `contact_email`, `notes`, `custom_field_values` (since 1.2), `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `health_status` (since 1.3), `default_team` (since 1.3)
 
@@ -206,7 +204,7 @@ At most one entry per `field_definition` per request; a `field_definition` id fr
 
 ### Swimlane limits (since 1.3)
 
-> **Added in 1.3** (#1150)
+> **Added in 1.3**
 
 A swimlane can carry its own `wip_limit` and `weight_limit`, enforced on the same card write paths as a column's: a move, a card create, a restore from archive, and (weight only) a `PATCH` that raises a card's `weight`. Only cards in the swimlane's counted columns (`limit_column_ids`) count, and archived cards never do.
 
@@ -218,7 +216,7 @@ A swimlane can carry its own `wip_limit` and `weight_limit`, enforced on the sam
 ### `DELETE /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
 Delete a swimlane. Requires board admin.
 
-Since 1.2, if cards keep being created in, or moved into, the swimlane during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry (#1602). A create or move targeting the swimlane mid-delete waits for the delete, then returns `404`.
+Since 1.2, if cards keep being created in, or moved into, the swimlane during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry. A create or move targeting the swimlane mid-delete waits for the delete, then returns `404`.
 
 ### `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/set-collapsed/`
 Toggle a swimlane's default collapsed state. Requires admin or site admin; members, collaborators, and viewers are rejected.
@@ -256,14 +254,14 @@ Reorder swimlanes. Requires board admin.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
 
-Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [2, 1, 3] }`. `order` must be **exactly** this board's current swimlane IDs: every swimlane once, no duplicates, no ID from another board.
 
 A partial list, a duplicate, a foreign ID, or (on a board that has swimlanes) an empty list is rejected with `400` and body `{"order": "..."}`, never partially applied. *(Since 1.2, same rule
 as checklist-item reorder.)*
 
-*(1.3+, #2699)* Two optional body fields back **Save as board order**. A request that sends neither behaves exactly as before, and the response is the reordered list either way.
+*(1.3+)* Two optional body fields back **Save as board order**. A request that sends neither behaves exactly as before, and the response is the reordered list either way.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -356,8 +354,8 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none (*Since 1.2*) |
 | `band_visibility` | string \| null | no | Where the field shows on a lane band: `"band"`, `"details"`, `"hidden"`, or `null` (derived from position) (*Since 1.3*) |
 | `threshold_direction` | string | no | `""` (default, off), `"above"` or `"below"` (*Since 1.3*) |
-| `threshold_warn` | number \| null | no | *Since 1.3 (#2217).* Warning threshold; `null` (default) for none. `"number"` fields only |
-| `threshold_alert` | number \| null | no | *Since 1.3 (#2217).* Alert threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
+| `threshold_alert` | number \| null | no | *Since 1.3.* Alert threshold; `null` (default) for none. `"number"` fields only |
 | `threshold_warn_days` | integer \| null | no | Warning threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
 | `threshold_alert_days` | integer \| null | no | Alert threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
@@ -394,7 +392,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 
 ### Band visibility (since 1.3)
 
-`band_visibility` says where a swimlane field shows on each lane band (#2439):
+`band_visibility` says where a swimlane field shows on each lane band:
 
 - `"band"`: on the band. **At most 6** per board.
 
@@ -411,23 +409,23 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 
 - **Tiers written:** those it resolved to at read time (above): the first two by position become `"band"`, the next ones up to the grown cap `"details"`, and the rest `"hidden"`.
 - **Cap:** when the grown cap is above the stored one it is saved too and sent as `board.updated` after commit; a cap only grows this way, never shrinks.
-- **Events:** the changed fields are announced, after that `board.updated`, as one `swimlane_custom_field.bulk_updated` event carrying all of them *(1.3+)*, then each with its own `swimlane_custom_field.updated` event. See [WebSocket events](websocket-events-fields.md#swimlane-field-events-since-12).
+- **Events:** the changed fields are announced, after that `board.updated`, as one `swimlane_custom_field.bulk_updated` event carrying all of them, then each with its own `swimlane_custom_field.updated` event. See [WebSocket events](websocket-events-fields.md#swimlane-field-events-since-12).
 - **Applying them:** apply the bulk event in one step. A client that applies the per-row events one at a time resolves a board with tiers on some fields and `null` on others after each, and where the grown cap only just holds the Details fields that can show the last field as `"hidden"` until its own event arrives.
 - **Too low a cap:** a `lane_details_cap` PATCH below the number of fields that resolve to Details is a `400`, on a board without tiers too.
 
 After that, `reorder/` changes positions only and never moves a field between tiers; deleting a field does not refill its slot. A `null` field on a board that already has tiers (one created by an older server during an upgrade) is never `"band"`: it counts as `"details"` while there is room, else `"hidden"`.
 
-A create is a tier write: it materializes a board without tiers first (#2658), and the new field always gets an explicit tier. One that sends no `band_visibility` gets `"band"` while the board has fewer than two fields and all of them are `"band"` (an empty board's first two fields), else `"details"`, or `"hidden"` when the details are full, so an older client never gets a `400` for leaving it out. A board import keeps `null` fields `null`; they resolve as above.
+A create is a tier write: it materializes a board without tiers first, and the new field always gets an explicit tier. One that sends no `band_visibility` gets `"band"` while the board has fewer than two fields and all of them are `"band"` (an empty board's first two fields), else `"details"`, or `"hidden"` when the details are full, so an older client never gets a `400` for leaving it out. A board import keeps `null` fields `null`; they resolve as above.
 
 **Errors** (`400`, keyed `band_visibility`): `"The band holds 6 fields. Move one to Details first."` for a seventh band field, and `"Lane details hold N fields. Move one to Hidden first, or raise the limit."` past the cap.
 
-**Mixed versions:** a server without #2663 rejects a JSON import with 3 or more `"band"` fields, and during a rolling deploy its pods answer `400` to a tier PATCH on a board that already has 3 or more. A browser tab loaded before the upgrade shows two Band fields until it is reloaded.
+**Mixed versions:** a server that predates this rule rejects a JSON import with 3 or more `"band"` fields, and during a rolling deploy its pods answer `400` to a tier PATCH on a board that already has 3 or more. A browser tab loaded before the upgrade shows two Band fields until it is reloaded.
 
 **Stability:** `band_visibility` and `lane_details_cap` follow the 1.0 API rules: the values are only ever added to, `null` stays a valid value, and the field is never required on write.
 
 ### Thresholds on admin-only fields (since 1.3)
 
-Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them (#2217). Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
+Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them. Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
 
 - **Where it applies:** the list and single reads below, `GET /boards/{id}/full/`, the [WebSocket events](websocket-events-fields.md#custom-field-events-since-12), the [change feed](events.md) and webhooks (which read as a viewer). A JSON export by a non-admin leaves the whole admin-only definition out.
 - **Change feed:** the field's **current** `is_admin_only` decides, so an event recorded while the field was shared no longer shows its thresholds once the field is admin-only or deleted.
@@ -450,7 +448,7 @@ Get a single definition. Available to all board members. A definition `id` belon
 another board returns `404 Not Found`.
 
 ### `POST /api/v1/boards/{id}/swimlane-custom-fields/`
-Create a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Create a definition. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "show_on_row": true, "is_admin_only": true }`
 
@@ -471,7 +469,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
   swimlane field definitions, or a ninth field is pinned with `show_on_row`.
 
 ### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
-Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Update a definition. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13)), `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days` (1.3+; see [Threshold marking](board-custom-fields.md#threshold-marking))
 
@@ -514,7 +512,7 @@ Reorder definitions. Requires board admin.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
 
-Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [5, 3, 4] }`: swimlane custom field IDs in the new order. IDs from another board are silently ignored, neither reordered nor exposed.
 

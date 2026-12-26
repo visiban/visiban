@@ -2,8 +2,6 @@
 
 Home lists your boards, your cards and your groups. You land on it after signing in, unless you chose a default board.
 
-**Why it matters:** you can see what is waiting for you without opening each board.
-
 ![The Home page with Jump back in, My cards, Your groups and Needs attention](../images/basics-home.png)
 
 | Area | What it shows |

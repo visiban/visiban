@@ -7,17 +7,17 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/notifications
 # {"count": 5}
 ```
 
-**Why it matters:** each notification type except `webhook_disabled` has its own `notif_*` preference on `PATCH /api/v1/auth/me/`, so check the toggle for the type you expect.
+Each notification type except `webhook_disabled` has its own `notif_*` preference on `PATCH /api/v1/auth/me/`, so check the toggle for the type you expect.
 
-**By the numbers:** the list returns at most 50 notifications, unread only. Three endpoints, all authenticated: `GET /api/v1/notifications/`, `POST /api/v1/notifications/mark-read/`, and `GET /api/v1/notifications/unread-count/`.
+The list returns at most 50 notifications, unread only. Three endpoints, all authenticated: `GET /api/v1/notifications/`, `POST /api/v1/notifications/mark-read/`, and `GET /api/v1/notifications/unread-count/`.
 
-**How it works:** Visiban creates notifications for board members when:
+Visiban creates notifications for board members when:
 
 - A card is assigned to them (`notif_card_assigned`), or, since 1.3, a checklist item (same preference and `action_type` `assigned`; the `verb` reads `You were assigned a checklist item on "<card>": "<item>"`)
 - They are @mentioned in a comment or card description (`notif_mentioned`)
 - A card they own is moved to a different column or swimlane (`notif_card_moved`)
 - A card they own is due within 24 hours (`notif_due_soon`) — *added in 1.2*
-- A card they own has been in its column longer than that column's stale threshold (`notif_stale`; a card waiting until a date is left out until then unless an active blocking relation blocks it) — *added in 1.2; previously gated on `notif_due_soon`*
+- A card they own has been in its column longer than that column's stale threshold (`notif_stale`; a card waiting until a date is left out until then unless an active blocking relation blocks it) — *added in 1.2*
 - They are invited to a board (`notif_board_invite`)
 - Someone else comments on a card they created or are assigned to (`notif_comment_added`) — *added in 1.2*; suppressed when the same comment @mentions them
 - A [webhook](webhooks.md) on a board they administer was turned off automatically (`webhook_disabled`) — *added in 1.3*.
@@ -27,7 +27,7 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/notifications
 
 Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](auth-profile.md#patch-apiv1authme).
 
-**How it works:** Assignment, @mention, due-soon, card-moved, and comment-on-a-watched-card notifications
+Assignment, @mention, due-soon, card-moved, and comment-on-a-watched-card notifications
 can also be delivered by email, controlled by a parallel set of fields on the same
 endpoint — `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`,
 `email_notif_card_moved`, `email_notif_comment_added` — all of which default to `false`.
@@ -47,7 +47,7 @@ administers the board. Its link opens the board's Webhooks settings
 ### `GET /api/v1/notifications/`
 List the 50 most recent **unread** notifications for the current user. Requires authentication.
 
-Notifications referencing a board the requesting user no longer has access to are filtered from this list (and from `unread-count` below) — see #987.
+Notifications referencing a board the requesting user no longer has access to are filtered from this list (and from `unread-count` below).
 
 **Watch out:** since 1.3, this request also marks those notifications **read**, so each one leaves your inbox for good instead of staying unread behind the filter.
 
@@ -97,7 +97,7 @@ Notifications referencing a board the requesting user no longer has access to ar
 | `created_at` | string | ISO 8601 timestamp |
 | `target_available` | boolean | Since 1.3. Whether you can still open the notification's link. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`actor`:** `null` for system-generated notifications (e.g. stale-card alerts). Added in 1.1.
 - **`action_type`:**
@@ -131,7 +131,7 @@ Mark notifications as read. Requires authentication.
 { "all": true }
 ```
 
-`all` is read as a boolean: `true`, `"true"` and `1` mark everything; `false`, `"false"`, `0`, `""`, `null` or no `all` use `ids`. *(1.3+)* Any other value returns `400 Bad Request` (before 1.3 any truthy value, `"false"` included, marked everything).
+`all` is read as a boolean: `true`, `"true"` and `1` mark everything; `false`, `"false"`, `0`, `""`, `null` or no `all` use `ids`. *(1.3+)* Any other value returns `400 Bad Request`.
 
 **Response** `{ "ok": true }`
 
@@ -142,6 +142,6 @@ Mark notifications as read. Requires authentication.
 ### `GET /api/v1/notifications/unread-count/`
 Return the count of unread notifications for the current user. Used by the navbar bell badge. Requires authentication.
 
-The count is uncapped and covers every unread notification on a board you can still access (plus notifications with no board). It can exceed the 50 the list endpoint returns. Since 1.3 (#1959), rows on boards you have lost access to no longer reduce the count when they fall inside the newest 50.
+The count is uncapped and covers every unread notification on a board you can still access (plus notifications with no board). It can exceed the 50 the list endpoint returns. Since 1.3, rows on boards you have lost access to no longer reduce the count when they fall inside the newest 50.
 
 **Response** `{ "count": 5 }`

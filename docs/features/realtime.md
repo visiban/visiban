@@ -4,13 +4,11 @@
 
 WebSockets (Django Channels + Valkey) push every board change to all connected clients, with no polling.
 
-**Why it matters:** Open tabs and teammates stay in sync without a page refresh.
-
-**Yes, but:** background tabs can miss events. Visiban re-fetches the board when a tab returns to the foreground and after every reconnect; see [Tab-focus reconciliation](#tab-focus-reconciliation).
+Background tabs can miss events. Visiban re-fetches the board when a tab returns to the foreground and after every reconnect; see [Tab-focus reconciliation](#tab-focus-reconciliation).
 
 **Watch out:** production needs a Valkey instance and a proxy that forwards the session cookie on `/ws/`; see [Real-time updates and Valkey](../administration/configuration-network.md#real-time-updates-and-valkey).
 
-**Go deeper:** the [WebSocket API](../api/websockets.md) covers authentication, close codes, payloads, and delivery guarantees.
+See the [WebSocket API](../api/websockets.md) covers authentication, close codes, payloads, and delivery guarantees.
 
 ## How it works
 

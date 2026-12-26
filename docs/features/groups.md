@@ -8,12 +8,12 @@ Create a group, add people with a role, and they get that role on every board in
 
 **Why it matters:** A manager can onboard a whole team by adding one group instead of every board.
 
-**The big picture:** groups organize boards and users into a hierarchy.
+Groups organize boards and users into a hierarchy.
 
 - A board belongs to one group, and a group has one parent group.
 - Trees go **up to 6 levels deep**. Creating a subgroup, or moving a group, is refused when the result would be deeper.
 
-**Go deeper:** [Invite people with a link](group-invites.md), [Group Inheritance](rbac/inheritance.md), [Groups API](../api/groups.md).
+See [Invite people with a link](group-invites.md), [Group Inheritance](rbac/inheritance.md), [Groups API](../api/groups.md).
 
 ## Structure
 

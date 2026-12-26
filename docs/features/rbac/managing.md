@@ -4,8 +4,6 @@
 
 Board admins add, change, or remove members in the board settings panel or the API; group and site admin roles work the same way below.
 
-**Why it matters:** Roles determine what each person can do on a group, board, or the whole site.
-
 ## Board membership
 
 Board admins can add, change, or remove members via the board settings panel or the API.

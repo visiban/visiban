@@ -2,8 +2,6 @@
 
 Comments keep the discussion on the card, and typing `@` brings a board member into it.
 
-**Why it matters:** the next person to open the card reads the decision where the work is.
-
 You need the Collaborator role or higher. Viewers can read comments.
 
 1. Click the card to open it. The comment box stays at the bottom of the panel. Pressing **R** jumps to it.

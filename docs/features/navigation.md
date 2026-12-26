@@ -2,13 +2,11 @@
 
 <a id="navigation"></a>
 
-> **Changed in 1.3**: the persistent left sidebar (and its collapsed icon rail) is gone. Every signed-in page has one header, and navigation opens on demand in a drawer (#2473).
+> **Changed in 1.3**: the persistent left sidebar (and its collapsed icon rail) is gone. Every signed-in page has one header, and navigation opens on demand in a drawer.
 
 Every signed-in page shares one header. Its menu button opens the **navigation drawer**, which lists your boards and groups; the drawer closes again when you pick a destination.
 
-**Why it matters:** the board gets the full width of the screen, and the same header works the same way on every page, from a phone to a wide monitor.
-
-**How it works:** click the menu button at the left of the header, or press `[` anywhere, to open the drawer. On a board, click the board name in the header to switch boards without opening the drawer.
+Click the menu button at the left of the header, or press `[` anywhere, to open the drawer. On a board, click the board name in the header to switch boards without opening the drawer.
 
 **Yes, but:** the drawer does not stay open. There is no pinned or collapsed sidebar option.
 
@@ -49,7 +47,7 @@ To close the drawer, press `Escape`, press `[` again, click the X, or click outs
 
 ### Downstream boards
 
-*(New in 1.3, #2643.)* When cards on one board have [child cards](child-cards.md) on another, the parent's board is **upstream** and the child's board is **downstream**. Visiban works this out from the card links each time; there is nothing to set up and no folder to maintain.
+*(New in 1.3.)* When cards on one board have [child cards](child-cards.md) on another, the parent's board is **upstream** and the child's board is **downstream**. Visiban works this out from the card links each time; there is nothing to set up and no folder to maintain.
 
 - A board that feeds other boards gets a small toggle after its name with an arrow icon and the number of boards it feeds. Select it to list them under the board, with the caption "Feeds N boards, from card links". The list starts closed, and this browser remembers which lists you opened.
 - Each downstream board shows its home group (or **Personal**) when that differs from the upstream board's group. Only direct downstream boards are listed: in a chain A, B, C, B is under A and C is under B.
@@ -63,9 +61,9 @@ To close the drawer, press `Escape`, press `[` again, click the X, or click outs
     - A new downstream board slides into place, marked **Added now** for 10 seconds, and the count updates.
     - A removed one leaves the list; if it had keyboard focus, focus moves to the upstream board's toggle.
     - When the last one goes, the toggle goes too and focus moves to the board (under **Groups**, where the board's row also leaves, to its group).
-- *(1.3+, #2871.)* When a link names a board that someone else created or shared with you after the page loaded, the board list is read again and the row appears. A new board that no link names still does not appear until you reload.
-- *(1.3+, #2871.)* If you close the drawer and reopen it within 30 seconds, nothing is read on open, and what the next read brings is not marked **Added now**, because it may have changed while the drawer was closed.
-- *(1.3+, #2871.)* A read of the links that gets no answer for 25 seconds is given up. The drawer keeps the links it has and tries again; on the first load it says the links could not be loaded and offers **Retry**.
+- *(1.3+.)* When a link names a board that someone else created or shared with you after the page loaded, the board list is read again and the row appears. A new board that no link names still does not appear until you reload.
+- *(1.3+.)* If you close the drawer and reopen it within 30 seconds, nothing is read on open, and what the next read brings is not marked **Added now**, because it may have changed while the drawer was closed.
+- *(1.3+.)* A read of the links that gets no answer for 25 seconds is given up. The drawer keeps the links it has and tries again; on the first load it says the links could not be loaded and offers **Retry**.
 - **Limitation:** the drawer lists groups, not every board, so a board gets a row under its group only when it feeds other boards; boards that feed nothing are reached through their group, the [Groups page](groups.md#the-groups-page), or the switcher.
 - The drawer opens right away; the toggles appear when the links arrive. If they fail to load, one notice with **Retry** appears and everything else works as usual.
 
@@ -85,14 +83,14 @@ Reload the page, or use **Retry**, to count again. The counts are not a weekly t
 
 The board status (On track, At risk, Off track) is still the one auto health calculates once a day, or the one set by hand. A board can therefore show "On track" next to a blocked card that turned up today. If the counts cannot be loaded, the boards still list, the rows say "Stale, blocked: couldn't load", and **Retry** beside the line at the top tries again.
 
-- **Jump back in** shows the last three boards you opened *on this device*, with the group (or "Personal"), the status, a column bar, the card count, stale and blocked counts, and when you opened it. Where a status was set by hand or inherited from a group, the tile says so after the counts *(1.3+, #3028)*. It is stored in this browser only, so it is empty on a new device, and the section is hidden when it has nothing to show.
+- **Jump back in** shows the last three boards you opened *on this device*, with the group (or "Personal"), the status, a column bar, the card count, stale and blocked counts, and when you opened it. Where a status was set by hand or inherited from a group, the tile says so after the counts *(1.3+)*. It is stored in this browser only, so it is empty on a new device, and the section is hidden when it has nothing to show.
 - **My cards** *(1.3+)* lists the open cards assigned to you on every board you can open, so you can find your work without opening each board. Cards that are archived or in a done column are left out.
     - Each row shows the card's title, its due date (in red when it is overdue), **Blocked** when it is blocked, **Overdue** or **Stale** when they apply, and the board and column it is in. An overdue card shows **Overdue** only, even if it is also stale. Select a row to open the card on its board.
     - The soonest due cards come first, then cards without a due date, longest in their column first.
     - The list shows five rows (three on a phone or tablet); **Show all N** expands it to at most 50, and the heading counts every open card assigned to you. With none, the section says so.
     - It is not shown on first run, while Home itself could not load, and it does not update live: reload Home to refresh it.
     - On a board, the **My cards** [quick filter](filter-reference.md#filtering) does the same for that one board.
-- **My checks** *(1.3+, #3497)* lists the open checks you own on every board you can open, even when the card is assigned to someone else or to nobody. A [check](dimension-fields.md) is something every card needs settled, such as a security review, and you own it when you are the owner in its [plan](dimension-fields.md#dimension-plans-owner-next-action-target-date).
+- **My checks** *(1.3+)* lists the open checks you own on every board you can open, even when the card is assigned to someone else or to nobody. A [check](dimension-fields.md) is something every card needs settled, such as a security review, and you own it when you are the owner in its [plan](dimension-fields.md#dimension-plans-owner-next-action-target-date).
     - Each row shows the check and its value (or **Not set**), its target date, the next action, and the card, board and column. A date that has passed is red, with **Target passed**. Select a row to open the card on its board.
     - The soonest target date comes first, and checks without one come last. A card with two open checks you own has two rows, and it is also in **My cards** if it is assigned to you.
     - Checks that are done or not applicable are left out, and so are archived cards, cards in a done column, and boards that hide the **Checks** [card section](dimension-fields.md#dimensions-in-the-card-sheet).
@@ -113,12 +111,12 @@ The board status (On track, At risk, Off track) is still the one auto health cal
 - **The column bar** *(1.3+)* shows where a board's cards are: one segment per column that holds cards, sized by its share of the board's cards and filled with the column's color, with the first and last column names at its ends.
     - Cards in a column's sub-columns count toward that column, and archived cards are left out, so the segments add up to the card count.
     - Columns with no cards take no space but are still named in the bar's description for screen readers ("Cards by column: To Do 2, In Progress 0, Done 6"). A board with no columns has no bar.
-- **Over WIP limit** *(1.3+, #471)*: when a board has columns holding more cards than their WIP limit, its row under **All boards** and its *Jump back in* tile say so under the stale and blocked counts ("2 columns over WIP limit"), in amber, or in red with a barred circle when the board blocks moves over the limit for everyone. A column exactly at its limit is not counted. The line is as of when Home loaded.
-- **Updated** on a board row is the last change to the board or to any card on it that is not archived, and **All boards** lists starred boards first, then the most recently changed *(1.3+, #471; before that, card changes did not count)*.
-- **Starred** groups and **Needs attention** show five rows each; **Show all N** under a longer list expands it in place, and **Show fewer** collapses it *(1.3+, #2487)*.
-- **On a phone or tablet** *(1.3+, #3040)* the order is the greeting, **Jump back in**, **My cards**, **My checks** (when you own any), **Needs attention** (each three rows until **Show all N**), **All boards**, then **Your groups**. On a touch screen of any width, the buttons and filters on the Home page, the header controls and breadcrumb links, the buttons and fields in dialogs, the command palette, the board header controls and the navigation drawer rows are at least 44 px.
+- **Over WIP limit** *(1.3+)*: when a board has columns holding more cards than their WIP limit, its row under **All boards** and its *Jump back in* tile say so under the stale and blocked counts ("2 columns over WIP limit"), in amber, or in red with a barred circle when the board blocks moves over the limit for everyone. A column exactly at its limit is not counted. The line is as of when Home loaded.
+- **Updated** on a board row is the last change to the board or to any card on it that is not archived, and **All boards** lists starred boards first, then the most recently changed *(1.3+)*.
+- **Starred** groups and **Needs attention** show five rows each; **Show all N** under a longer list expands it in place, and **Show fewer** collapses it *(1.3+)*.
+- **On a phone or tablet** *(1.3+)* the order is the greeting, **Jump back in**, **My cards**, **My checks** (when you own any), **Needs attention** (each three rows until **Show all N**), **All boards**, then **Your groups**. On a touch screen of any width, the buttons and filters on the Home page, the header controls and breadcrumb links, the buttons and fields in dialogs, the command palette, the board header controls and the navigation drawer rows are at least 44 px.
 
-**Import** and **New board** sit in the header *(1.3+, #3024)*; on a phone **New board** is a floating button and **Import** stays in the header. `⌘K` (`Ctrl K`) on Home also lists **New board**, **Import board** and **New group** under **Actions**; while a dialog or the navigation drawer is open they are disabled until you close it. In a hosted demo, creating boards, importing them and creating groups is disabled with the reason shown.
+**Import** and **New board** sit in the header *(1.3+)*; on a phone **New board** is a floating button and **Import** stays in the header. `⌘K` (`Ctrl K`) on Home also lists **New board**, **Import board** and **New group** under **Actions**; while a dialog or the navigation drawer is open they are disabled until you close it. In a hosted demo, creating boards, importing them and creating groups is disabled with the reason shown.
 
 **First run.** With no boards and no groups, Home leads with joining a team: **I have an invite link** (paste a link or token). Then come the options for a board of your own: **Create a board** (pick a template or start from the plain Kanban default) and **Import a board** (Visiban or Trello).
 
@@ -132,13 +130,13 @@ On a board, the board name in the header opens **Switch board**. Type to filter 
 2. **Recent on this device**: the last 5 boards you opened in this browser.
 3. The rest of the current board's group (or **Personal boards**, on a personal board).
 
-When the current board has [downstream boards](#downstream-boards) or boards that feed it, two lists come first: **Downstream of this board** and **Feeds this board**, each showing the board's home group *(1.3+, #2643)*. While you type, the results become one list, **Matching boards**, with the relation and group beside each board ("Downstream · Delivery").
+When the current board has [downstream boards](#downstream-boards) or boards that feed it, two lists come first: **Downstream of this board** and **Feeds this board**, each showing the board's home group *(1.3+)*. While you type, the results become one list, **Matching boards**, with the relation and group beside each board ("Downstream · Delivery").
 
 Each board appears once, in the first list that has it. The board you are on is marked **Current**.
 
 If nothing matches, press `⌘K` to search cards and actions too. On a phone the list opens as a sheet from the bottom of the screen.
 
-Board admins rename a board from **Board actions ⋮ → Rename board** in the board header *(1.3+, #3122)*: the name turns into a text field. Press Enter to save or Escape to cancel; focus then returns to the board name.
+Board admins rename a board from **Board actions ⋮ → Rename board** in the board header *(1.3+)*: the name turns into a text field. Press Enter to save or Escape to cancel; focus then returns to the board name.
 
 ## Recent boards
 

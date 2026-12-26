@@ -4,11 +4,9 @@
 
 The bell in the navbar collects your in-app notifications. Choose which ones you get in **Settings → Notifications**.
 
-**Why it matters:** You get in-app notifications for assignments, @mentions, due dates, moves, comments, and board invites.
+Visiban surfaces in-app notifications for card assignment, @mention in a comment or description, due date warning, card moved, comment added, and board invite. Staleness alerts are delivered separately via the `notify_stale_cards` management command.
 
-**The big picture:** Visiban surfaces in-app notifications for card assignment, @mention in a comment or description, due date warning, card moved, comment added, and board invite. Staleness alerts are delivered separately via the `notify_stale_cards` management command.
-
-**Go deeper:** five of these events can also be **delivered by email**; see [Email notifications](#email-notifications) below.
+See five of these events can also be **delivered by email**; see [Email notifications](#email-notifications) below.
 
 **Watch out:** the due-date and stale-card scans run from management commands, and **nothing is sent until an operator turns on the scheduler**. See [Due date notifications](#due-date-notifications) and [Running the stale check](#running-the-stale-check).
 
@@ -87,7 +85,7 @@ Typing `@username` in a card comment **or description** notifies the mentioned u
 - Type `@` in the comment box or description field to open an inline autocomplete dropdown filtered by username and display name.
 - Keyboard navigation: ↑↓ to move through suggestions, Enter or Tab to select, Escape to dismiss.
 - Mentions are rendered as **bold blue** text in saved comments and descriptions.
-- *1.3+:* A username is read whole: a `.`, `-` or `+` between letters or digits is part of it, so `@ana.lee` notifies `ana.lee` (before 1.3 it notified `ana`). A full stop or hyphen that ends the sentence, as in "thanks @ana.", is not part of the name.
+- *1.3+:* A username is read whole: a `.`, `-` or `+` between letters or digits is part of it, so `@ana.lee` notifies `ana.lee`. A full stop or hyphen that ends the sentence, as in "thanks @ana.", is not part of the name.
 - The author is never notified for their own mention.
 - Only users who are members of the board (directly, via group inheritance, or site admins) can be mentioned.
 - The autocomplete suggests the board's members. Users who can open every board without being a member (all-content access) are suggested only to site admins; anyone else can still mention them by typing their full `@username`.
@@ -99,7 +97,7 @@ When a card's due date is approaching (within 24 hours by default), the assignee
 
 > ""\{card title\}" is due soon"
 
-Recipients opt in with the **Due date approaching** preference. Cards that are archived or in a done column are not notified (*changed in 1.3*, #2313), matching the board's *Due soon* status.
+Recipients opt in with the **Due date approaching** preference. Cards that are archived or in a done column are not notified (*changed in 1.3*), matching the board's *Due soon* status.
 
 **Scheduling:** the scan runs from the `notify_due_soon` management command rather than on a request, so it has to be scheduled. It runs daily at 07:00 UTC once you turn on the shipped scheduler (the Compose `scheduler` profile or the Helm `scheduledJobs.enabled` value), and **nothing is sent until you do**.
 
@@ -148,14 +146,14 @@ It appears in the bell dropdown with a **View board →** link, so it is clear t
 
 > **Changed in 1.2**
 > Before 1.2 the **Comment on a watched card** toggle was saved but never
-> created a notification (#1277). It now works as described below, and can
-> also be delivered by email (#1295).
+> created a notification. It now works as described below, and can
+> also be delivered by email.
 
 When someone comments on a card you are **watching**, you get a notification in the bell:
 
 > "\{username\} commented on "\{card title\}""
 
-For now, you are watching a card when you **created it** or **are assigned to it**. There is no separate watch or unwatch control yet, and commenting on a card does not make you a watcher. Explicit watch/unwatch is planned (#229).
+For now, you are watching a card when you **created it** or **are assigned to it**. There is no separate watch or unwatch control yet, and commenting on a card does not make you a watcher. Explicit watch/unwatch is planned.
 
 - **Off by default.** Turn on **Comment on a watched card** in **Settings → Notifications** to receive these.
 - **Never for your own comment.** Commenting on a card you created or are assigned to does not notify you.
@@ -346,4 +344,4 @@ The `GET /api/v1/notifications/` response returns an array of objects with the f
 The `action_type` field is a machine-readable classifier for the event. Possible values: `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`, `due_soon`, `comment_added` *(`due_soon` and `comment_added` added in 1.2)*, or `""` (empty string for legacy notifications created before action types were introduced). New values are additive; treat an unrecognized one as generic rather than as an error.
 
 !!! note "Added in 1.1"
-    The `actor` field (the user who triggered the notification) is included in the API response as a slim user object (#1007). It is `null` for system-generated notifications such as staleness alerts.
+    The `actor` field (the user who triggered the notification) is included in the API response as a slim user object. It is `null` for system-generated notifications such as staleness alerts.

@@ -68,7 +68,7 @@ Period, Swimlane, Label, Parent, **Break down by**, **Group lanes by**, **Sort**
 | Parameter | Values | Left out when |
 |---|---|---|
 | `a_days` | `30`, `90`, `180`, `365` | 90 (the default), or a custom range is set |
-| `a_from`, `a_to` | A custom range's first and last day, `YYYY-MM-DD` (1.3+); both or neither | no custom range |
+| `a_from`, `a_to` | A custom range's first and last day, `YYYY-MM-DD`; both or neither | no custom range |
 | `a_swimlane` | a swimlane id on this board | no swimlane filter |
 | `a_label` | a label id on this board | no label filter |
 | `a_parent` | a parent card id | no parent filter |

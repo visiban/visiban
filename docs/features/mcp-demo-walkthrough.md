@@ -4,8 +4,6 @@
 
 Point your own AI agent at a **local** Visiban instance with a read-only `mcp:read` token and ask it questions about the generic "Visiban Demo Board" from `seed_demo_data`. It takes about ten minutes.
 
-**Why it matters:** You can ask an agent questions about a realistic board, with a read-only token.
-
 **Go deeper:** for the full MCP reference, see [MCP Server](mcp-server.md).
 
 !!! note "Why this runs locally and not on try.visiban.com"

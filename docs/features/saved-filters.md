@@ -10,7 +10,7 @@ Set your filters, open the **Saved** dropdown next to the filter bar, and click 
 
 Renaming, sharing and deleting stay in the filter bar.
 
-**Why it matters:** Presets are stored server-side, so they follow you across devices and browsers.
+Presets are stored server-side, so they follow you across devices and browsers.
 
 **By the numbers:** a preset captures search text, assignee, labels, priority, due-date selection, custom-field filters (1.3+: including each field's operator, see [Number filter operators](custom-fields.md#number-filter-operators) and [Filter operators](custom-fields.md#filter-operators)), (1.3+) the **Match filters with** And / Or setting ([Match all or any](filter-sharing.md#match-all-or-any)), (1.3+) the Label filter's **All / Any** choice ([Labels: all or any](filter-sharing.md#labels-all-or-any)), (1.3+) [lane filters](lane-filters.md#lane-filters), and (1.3+) [sub-column and column-check filters](sub-columns.md#filtering-by-sub-column-and-track-state). Presets are private to you, and every board role, including Viewer, can create, load, and delete their own.
 
@@ -54,7 +54,7 @@ See [`docs/api/board-saved-filters.md`](../api/board-saved-filters.md#saved-filt
 
 Each saved filter carries a `state_version` field identifying the shape of its stored `state_json`. A future non-additive change (for example, splitting one field into two) can then be migrated without losing old presets.
 
-**By the numbers:** only version `1` exists today. The server accepts any `state_version` number ≥ 1, including one higher than it recognizes, so a mixed-version deploy where a newer frontend tags its write `state_version: 2` isn't rejected on the version number alone.
+Only version `1` exists today. The server accepts any `state_version` number ≥ 1, including one higher than it recognizes, so a mixed-version deploy where a newer frontend tags its write `state_version: 2` isn't rejected on the version number alone.
 
 **Yes, but:** that check is separate from the `state_json` key allow-list.
 

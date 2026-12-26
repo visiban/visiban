@@ -2,12 +2,10 @@
 
 Events for custom fields, field sets, swimlane fields and computed values.
 
-**Why it matters:** these events tell you when a definition or a swimlane field changed.
-
 ### Custom field events (since 1.2)
 
 Schema changes only. A change to a card's **values** arrives as `card.updated`, whose
-payload carries the card's `custom_field_values`. Since 1.3 (#2651) it also carries `dimension_states` (when each dimension's value last changed), like every card payload.
+payload carries the card's `custom_field_values`. Since 1.3 it also carries `dimension_states` (when each dimension's value last changed), like every card payload.
 
 | Event | Trigger | `data` shape |
 |---|---|---|
@@ -25,7 +23,7 @@ payload carries the card's `custom_field_values`. Since 1.3 (#2651) it also carr
 
 ### Field set events (since 1.3)
 
-A [field set](boards.md#field-sets-since-13) groups card custom fields for display (#2570).
+A [field set](boards.md#field-sets-since-13) groups card custom fields for display.
 Every set write is broadcast after its transaction commits.
 
 | Event | When | Payload |
@@ -61,11 +59,11 @@ arrives as `swimlane.updated`, whose payload carries the swimlane's
 - **`swimlane_custom_field.bulk_updated`, per-row events:** The same rows then follow as one `swimlane_custom_field.updated` each, for clients that predate this event; a client that applied this event can apply them again with no change.
 - **`swimlane_custom_field.bulk_updated`, older clients:** Applying only those per-row events, one at a time, can show a field as hidden on the lane band for one frame.
 
-*(1.3+, #2217)* The four `swimlane_custom_field.*` events that carry definitions include the five [threshold fields](boards.md#threshold-marking). For a definition with `is_admin_only: true` they are reset to `""` and `null` for every subscriber below `admin`; admins and site admins receive the real values.
+*(1.3+)* The four `swimlane_custom_field.*` events that carry definitions include the five [threshold fields](boards.md#threshold-marking). For a definition with `is_admin_only: true` they are reset to `""` and `null` for every subscriber below `admin`; admins and site admins receive the real values.
 
 ### Computed value events (since 1.3)
 
-Definition changes only (#1851). A computed value's **numbers** are not sent on the
+Definition changes only. A computed value's **numbers** are not sent on the
 socket: they change whenever a card's value, column, swimlane or archive state changes,
 so re-read [`GET /api/v1/boards/{id}/computed-values/results/`](../features/computed-values.md#api)
 on the card and swimlane events you already handle.
@@ -84,7 +82,7 @@ Deleting one field or label also affects computed values:
 
 Definitions carry `placement` (`swimlane` or `summary`): a client that draws the band keeps only `swimlane` ones. These events follow the 1.0+ compatibility rules from 1.3.0 GA.
 
-The definition objects carry `version` *(since #3228)*, and each `results/` entry carries the
+The definition objects carry `version` *(since 1.3)*, and each `results/` entry carries the
 `version` it was computed for. A results read can land before the `computed_value.updated` it
 follows from: show a result only under a definition with the same `version`, and hold it until
 the event (or a definitions re-read) brings the definition up to it.
@@ -105,4 +103,4 @@ the event (or a definitions re-read) brings the definition up to it.
     same rule to stored rows at read time: `swimlane.created`, `swimlane.updated`
     and `swimlane.reordered` rows replay only the values of fields that are
     shareable **now**. A field marked `is_admin_only` (or deleted) after a row was
-    written is absent from that row on every later read (#1677).
+    written is absent from that row on every later read.

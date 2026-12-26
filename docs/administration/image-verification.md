@@ -4,16 +4,16 @@
 
 Run `cosign verify` against any release image or the Helm chart to confirm Visiban's release pipeline built and pushed it. Every release cut after image signing shipped (the first release after `v1.2.0-alpha.4`) is signed keyless with [Sigstore cosign](https://docs.sigstore.dev/) by the GitLab CI job that published it.
 
-**Why it matters:** you check the signature instead of trusting the registry. There is no key to download.
+You check the signature instead of trusting the registry. There is no key to download.
 
-**The big picture:** CI attaches these to each release:
+CI attaches these to each release:
 
 | Artifact | Where | What CI attaches |
 |---|---|---|
 | Helm chart | `ghcr.io/visiban/charts/visiban` | A signature |
 | `backend` and `frontend` images | `ghcr.io/visiban/visiban/<image>` **and** `registry.gitlab.com/visiban/visiban/<image>` | A signature on the multi-arch index **and** on each platform image, plus a CycloneDX SBOM attestation on **each** platform image (`linux/amd64`, `linux/arm64`) |
 
-**How it works:** signatures and attestations are stored in the same registry as the image, so each registry carries its own copy. Verify against the registry you actually pull from.
+Signatures and attestations are stored in the same registry as the image, so each registry carries its own copy. Verify against the registry you actually pull from.
 
 - **Tag names:** cosign stores them as tags named `sha256-<64 hex>.sig` and `sha256-<64 hex>.att`, one per signed or attested digest.
 - **GHCR** keeps its copies indefinitely.
@@ -21,7 +21,7 @@ Run `cosign verify` against any release image or the Helm chart to confirm Visib
 - **A nightly CI job,** `check-release-attestations`, re-verifies the newest signed releases' signatures and SBOM attestations on both registries (releases cut before image signing shipped are skipped unless backfilled), so a sweep or delete does not go unnoticed. See [Self-tested gate scripts](../development/ci-gates-selftests.md).
 - **If one is deleted,** the backfill job can re-attach it, under a [different identity](#older-releases).
 
-**Go deeper:** [Container image retention](container-image-retention.md#signature-and-sbom-attestation-tags).
+See [Container image retention](container-image-retention.md#signature-and-sbom-attestation-tags).
 
 A signature is valid when its Sigstore certificate says it was issued to Visiban's GitLab CI pipeline. Every command below pins that identity:
 
@@ -33,7 +33,7 @@ IDENTITY='^https://gitlab\.com/visiban/visiban//\.gitlab-ci\.yml@refs/tags/v[0-9
 
 Use this tag-only identity for every release cut after image signing shipped. It proves the image was signed by a **release-tag pipeline of this project**. Only Maintainers can create `v*` tags, because they are protected.
 
-**Yes, but:** it does not pin *which* release. The certificate from any `v*` tag pipeline matches, so `v1.2.0-alpha.1`'s certificate would also pass on `v1.2.0`'s image. If you deploy one specific release, pin its exact identity instead:
+It does not pin *which* release. The certificate from any `v*` tag pipeline matches, so `v1.2.0-alpha.1`'s certificate would also pass on `v1.2.0`'s image. If you deploy one specific release, pin its exact identity instead:
 
 ```bash
 # Exact release: only the v1.2.0 tag pipeline's certificate matches.
@@ -148,7 +148,7 @@ Only Maintainers should run the job, and only after comparing the tag's current 
 
 The wider regexp also accepts any later backfill run on `main`; accepting it for every release would widen your trust for no benefit, so it is not the default.
 
-Charts published at or before `v1.2.0-alpha.2` are unsigned (#1284). See
+Charts published at or before `v1.2.0-alpha.2` are unsigned. See
 [Known CI failures](../maintainers/known-ci-failures.md) if verification fails for a version
 you expect to be signed.
 

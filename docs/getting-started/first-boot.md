@@ -6,7 +6,7 @@ On first start, Visiban creates an `admin` account and writes its one-time passw
 
 <a id="automatic-admin-bootstrap"></a>
 
-**How it works:**
+In detail:
 
 - **When no site admin exists,** `ensure_site_admin` creates one and writes the password to `/tmp/visiban_admin_password` by default.
 - **The password isn't printed to stdout,** so it can't end up in a log aggregator such as CloudWatch, Datadog, or the Docker log driver.
@@ -185,7 +185,7 @@ Choose how people join **before** you share the URL. Go to **Site admin → Gene
 - **Invite-only:** that's a site invite link or *(1.2+)* a group invite that a site admin emailed from a group's invite panel. Registration attempts without one are rejected.
 - **Closed:** site admins create accounts by hand under **Site admin → Users → Add user**.
 
-**How it works:** The change applies immediately, with no restart. Existing sessions and OAuth-linked accounts are never affected.
+The change applies immediately, with no restart. Existing sessions and OAuth-linked accounts are never affected.
 
 <a id="generating-invite-links-invite-only-mode"></a>
 

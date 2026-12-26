@@ -6,9 +6,9 @@
 
 Open **Profile & settings → Appearance** and pick one of three options: **System** (the default), **Dark**, or **Light**. It applies at once, with no reload. The account menu's **Theme** buttons (Dark, Light, System) set the same preference (1.3+).
 
-**Why it matters:** The preference is stored with your account, so it follows you to every browser and device you sign in on.
+The preference is stored with your account, so it follows you to every browser and device you sign in on.
 
-**How it works:**
+In detail:
 
 | Option | Behavior |
 |---|---|

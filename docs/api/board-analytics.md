@@ -5,9 +5,9 @@ Read a board's summary, analytics and card movement history.
 **Why it matters:** these reads are what dashboards and reports are built on, and some panels are limited by role.
 
 ## `GET /api/v1/boards/{id}/summary/`
-Board health summary: per-swimlane card counts, stage distribution, and velocity. Uses a fixed number of queries regardless of board size. *Changed in 1.3* (#448): velocity and cycle time replay the history of the cards that entered a done column in the last 30 days, so the cost grows with recent completions rather than with the board's whole history (before, this was SQL aggregates only).
+Board health summary: per-swimlane card counts, stage distribution, and velocity. Uses a fixed number of queries regardless of board size. *Changed in 1.3*: velocity and cycle time replay the history of the cards that entered a done column in the last 30 days, so the cost grows with recent completions rather than with the board's whole history (before, this was SQL aggregates only).
 
-**Errors:** besides `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3* (#2428). See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
+**Errors:** besides `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3*. See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
 
 **Response shape:**
 
@@ -40,7 +40,7 @@ Board health summary: per-swimlane card counts, stage distribution, and velocity
 | `done_30d` | integer | Cards whose first entry into a done column fell in the last 30 days, archived since or not |
 | `avg_cycle_days` | float\|null | Mean [cycle time](../adr/0014-flow-metric-definitions.md) in days of the cards whose first entry into a done column fell in the last 30 days; `null` if there are none |
 | `stage_distribution` | object | Card count per column for this swimlane (all columns, including zero counts) |
-| `velocity_7d` | integer | Cards whose first entry into a done column fell in the last 7 days, archived since or not (counts cards, not moves; *changed in 1.3*, #448) |
+| `velocity_7d` | integer | Cards whose first entry into a done column fell in the last 7 days, archived since or not (counts cards, not moves; *changed in 1.3*) |
 | `velocity_30d` | integer | The same over the last 30 days |
 | `blocked_cards` | integer | Active cards in this swimlane that are blocked now, manually or by an active `blocks` relation (*Added in 1.3*) |
 | `extension_panels` | array | `[]` in OSS |
@@ -64,7 +64,7 @@ Board health summary: per-swimlane card counts, stage distribution, and velocity
 
 ### Extension panel payload
 
-> **Added in 1.2** (#1770)
+> **Added in 1.2**
 
 Each `extension_panels` entry comes from an `ANALYTICS_EXTENSIONS` callable (`boards/hooks.py`), normalized by the API encoder: tuples become lists, date, time and UUID values become strings, and `Decimal` values become numbers. The web UI renders three panel types, `stats`, `table` and (since 1.3) `series`.
 
@@ -93,7 +93,7 @@ The shape is a public contract: existing types only gain optional fields, and an
 
     A missing key renders as `null`. Zero rows renders `No data.`
 
-`series` data (a line chart; added in 1.3, #1774): `{"labels": [...], "series": [{"label": ..., "values": [...]}]}`
+`series` data (a line chart; added in 1.3): `{"labels": [...], "series": [{"label": ..., "values": [...]}]}`
 
 - 1-60 `labels`, each a string of 1-40 characters, naming the points left to right (dates, weeks or any text). They are shared by every series.
 - 1-4 `series`; each `label` is a string of 1-80 characters. `values` has exactly one entry per label, in the same order, each a finite number with an absolute value of at most 1e15, or `null` (a gap in the line, shown as `—` in the table). A `values` array of a different length skips the panel.
@@ -140,7 +140,7 @@ A `series` panel:
 
 ### Panel visibility by role
 
-> **Changed in 1.2** (#1826)
+> **Changed in 1.2**
 
 The summary goes to every member who can read the board, viewers included, so each `ANALYTICS_EXTENSIONS` callable sets a `min_role` attribute naming the lowest board role that may see its panel:
 
@@ -221,9 +221,7 @@ With a window over 90 days (`days`, or a `from_date`/`to_date` range) and no `sw
 
 A `swimlane_id` or `label_id` that is not on this board, including one that belongs to another board, returns the same `400` as one that does not exist. A `parent_id` that is not a parent you can filter by gets the [parent filter](board-flow-metrics.md#flow-metric-parent-filter)'s one fixed `400`. Without any of the three parameters the filtering is unchanged.
 
-Before 1.3 a `parent_id` sent here was ignored like any unknown parameter. Since 1.3 (#2754) it narrows the response, validated by the same check as on `metrics/*`.
-
-Before 1.3 `from_date` and `to_date` were ignored on this endpoint too, like any unknown parameter. Since 1.3 (#3105) they set the window, and a non-empty `days` sent together with `from_date` or `to_date` returns `400` where it used to return `200`.
+*Changed in 1.3:* `parent_id`, `from_date` and `to_date` narrow the response; `parent_id` is validated by the same check as on `metrics/*`, and a non-empty `days` sent together with `from_date` or `to_date` returns `400`. An earlier server ignores all three.
 
 **Date range** (`from_date`, `to_date`, *added in 1.3*). Either may be sent alone.
 
@@ -238,7 +236,7 @@ Each of these is a `400` with `code: "invalid_query_param"` and the given `detai
 
 > **Added in 1.2** (`swimlane_id`, `label_id` and `parent_id`: 1.3)
 
-An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}` (before 1.2 the body had `detail` only), the API-wide shape for a bad query parameter — see [Error responses](index.md#error-responses).
+An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}`, the API-wide shape for a bad query parameter — see [Error responses](index.md#error-responses).
 
 **Response shape:**
 
@@ -322,9 +320,9 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
 | `swimlanes[].throughput_card_count_per_column` | object | Number of visits behind that average. `0` means no visit closed. |
 | `swimlanes[].throughput_is_outlier` | object | Whether `throughput_avg_days_per_column` for each active column meets or exceeds `staleness_threshold_days`. |
 | `swimlanes[].age_is_warning` | object | Whether the unrounded `age_avg_days_per_column` mean for each active column is in the warning (yellow) band (*Added in 1.3*) |
-| `swimlanes[].throughput_is_warning` | object | *Added in 1.3* (#2306). The same warning-band flag for the unrounded `throughput_avg_days_per_column` mean. |
+| `swimlanes[].throughput_is_warning` | object | *Added in 1.3*. The same warning-band flag for the unrounded `throughput_avg_days_per_column` mean. |
 | `swimlanes[].age_heat_level` | object | The heatmap tier of each active column's unrounded `age_avg_days_per_column` mean: `"high"`, `"warning"`, `"ok"` or `null` (*Added in 1.3*) |
-| `swimlanes[].throughput_heat_level` | object | *Added in 1.3* (#2331). The same tier for the unrounded `throughput_avg_days_per_column` mean. |
+| `swimlanes[].throughput_heat_level` | object | *Added in 1.3*. The same tier for the unrounded `throughput_avg_days_per_column` mean. |
 | `swimlanes[].throughput_wait_avg_days_per_column` | object | The mean time the period's visits spent in the stage's last sub-column, the wait time; `0` when the column counts it as work (*Added in 1.3*) |
 | `swimlanes[].age_wait_avg_days_per_column` | object | The same wait mean beside `age_avg_days_per_column` (*Added in 1.3*) |
 | `swimlanes[].throughput_work_avg_days_per_column` | object | *Added in 1.3*. The mean work time (every sub-column before the last, and the last one too when the column counts it as work with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13)) |
@@ -344,9 +342,9 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
 | `sampled` | boolean | `true` when a cut dropped something, `false` when everything fit (*New in 1.3*) |
 | `sub_column_medians_truncated` | boolean | `true` when the sub-column medians were emptied on the swimlane rows past `sub_column_medians_row_limit` (*New in 1.3*) |
 | `sub_column_medians_row_limit` | integer | How many rows keep their sub-column medians (currently `100`) (*New in 1.3*) |
-| `swimlanes[].stalled_cards_total` | integer | *New in 1.3* (#2429). Only with `limit`: that swimlane's stalled cards before the cut. |
+| `swimlanes[].stalled_cards_total` | integer | *New in 1.3*. Only with `limit`: that swimlane's stalled cards before the cut. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`age_excluded_incomplete_history`:**
     - What cannot be measured is an open stay with missing or broken history, or a card restored from the archive outside the app with no record of it. These cards add nothing to the `age_*` maps.
@@ -437,7 +435,7 @@ An invalid `days`, `stalled_days`, `from_date` or `to_date` returns `400 Bad Req
     - They are in board order, each `{sub_column_uid, name, is_wait}` (`is_wait` is `true` on the last, unless the column counts it as work with [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13); at most one per column).
     - `{}` on a board with no such column, and also when the request (after `swimlane_id`, `label_id` and `parent_id`) selects no card that is live outside a done column, was archived within the window or moved within it; the two `*_sub_column_medians` maps are then `{}` too.
 
-*Changed in 1.3* (#448): columns are matched by identity, never by name. A column deleted and recreated under the same name no longer inherits the old column's visits, done flag or blocked time.
+*Changed in 1.3*: columns are matched by identity, never by name. A column deleted and recreated under the same name no longer inherits the old column's visits, done flag or blocked time.
 
 A cell is flagged as an outlier (`is_outlier: true`) when its per-swimlane average meets or exceeds the board's `staleness_threshold_days`.
 
@@ -489,7 +487,7 @@ Board-level movement history for all cards, sorted newest first.
 
 `export_min_role` also applies to movement exports requested with `?export=<format>`: a caller below the threshold receives the same `403` with `code: "export_restricted"` as the board export, and each successful export is recorded in the [export history](board-export.md#get-apiv1boardsidexport-history). Movement exports share the board export rate limit (20 exports/hour per authenticated user, scope `board_export`; `429 Too Many Requests` when exceeded). Ordinary movement reads are not rate limited by it.
 
-*Changed in 1.3 (#2788):* `moved_after` and `moved_before` are days in the board's [`time_zone`](board-crud.md#get-apiv1boardsid), the same days the flow metrics bucket in, so a move the cumulative-flow `date` drill-down lists on a day is in this list filtered to that day. On a board in `Pacific/Auckland`, a move at 09:00 local time on 2 June (21:00 UTC on 1 June) matches `moved_after=2026-06-02&moved_before=2026-06-02`. A board whose `time_zone` is `null` keeps UTC days, as before.
+*Changed in 1.3:* `moved_after` and `moved_before` are days in the board's [`time_zone`](board-crud.md#get-apiv1boardsid), the same days the flow metrics bucket in, so a move the cumulative-flow `date` drill-down lists on a day is in this list filtered to that day. On a board in `Pacific/Auckland`, a move at 09:00 local time on 2 June (21:00 UTC on 1 June) matches `moved_after=2026-06-02&moved_before=2026-06-02`. A board whose `time_zone` is `null` keeps UTC days, as before.
 
 With neither `moved_after` nor `moved_before`, the full history is returned (no default date cutoff). Results are always paginated to `page_size: 50`, so a missing date window can't cause a runaway query.
 
@@ -556,11 +554,11 @@ Each result object fields:
 | `movement_type` | string | One of `move`, `archived`, `unarchived` |
 | `notes` | string | Optional notes recorded at move time |
 | `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | The [gate position](cards.md#new-read-fields) at each end of the movement (*Added in 1.3*) |
-| `entry_unmet` | array / null | *Added in 1.3* (#2655). The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
+| `entry_unmet` | array / null | *Added in 1.3*. The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
 | `card_deleted` | boolean | Read-only, never `null`: `true` when the card was hard-deleted (*Added in 1.3*) |
 | `imported_from_username` | string / null | `null` unless the record was created by a board import with history (*Since 1.2*) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`card_title`:** for a card that was hard-deleted, it is the title recorded on the movement (since 1.2; as of the upgrade or import for older rows).
 - **`from_gates_passed`, `from_gates_open`, `to_gates_passed`:**

@@ -4,7 +4,7 @@ Visiban signs users in with a password, Google, GitHub, GitLab, or any OIDC prov
 
 **Why it matters:** The sign-in method decides who can reach your instance and how they recover access. Accounts with a password share one password policy and one self-service reset flow.
 
-**The big picture:** Some methods are available in the OSS edition; others are planned for the enterprise edition.
+Some methods are available in the OSS edition; others are planned for the enterprise edition.
 
 | Method | OSS | Enterprise |
 |---|---|---|
@@ -54,12 +54,12 @@ Users with a password-based account can reset their own password from the login 
 
 **OAuth-only accounts** — if the email belongs to an account that has never set a password (signed up via Google, GitHub, GitLab, or OIDC and never used "Change password"):
 
-- If the address is **verified** on that account, Visiban sends a normal reset link, and following it sets the account's first password. This is the recovery path for someone who can no longer sign in with the provider they signed up with. *Changed in 1.2 (#1314)* — earlier versions never issued a link to these accounts.
-    - The link is tied to the address it was sent to. If that address is unverified or removed before the link is used, the link is refused, even if another address on the account is still verified (*1.2, #1337*).
+- If the address is **verified** on that account, Visiban sends a normal reset link, and following it sets the account's first password. This is the recovery path for someone who can no longer sign in with the provider they signed up with. *Changed in 1.2* — earlier versions never issued a link to these accounts.
+    - The link is tied to the address it was sent to. If that address is unverified or removed before the link is used, the link is refused, even if another address on the account is still verified (*1.2*).
     - Any change to which of the account's addresses are verified voids its outstanding links, so the user requests a new one.
 - If the address was never verified, Visiban sends an alternate email saying no password is set and directing the user to sign in with their provider. No reset token is issued, because mail reaching an unverified address proves nothing about who owns the account.
 
-**Older reset links and allauth's pages** — *Changed in 1.2 (#1554).* The server-rendered password-reset pages under `/accounts/password/reset/` (request, done, link, and link-done) now redirect to the app's `/forgot-password` page, so password reset has one implementation.
+**Older reset links and allauth's pages** — *Changed in 1.2.* The server-rendered password-reset pages under `/accounts/password/reset/` (request, done, link, and link-done) now redirect to the app's `/forgot-password` page, so password reset has one implementation.
 
 - A reset link already in an inbox (`/accounts/password/reset/key/<uid>-<key>/`) redirects to the app's reset page with the same uid and key and works until it expires.
 - A malformed link under `/accounts/password/reset/key/` redirects to `/forgot-password`.
@@ -87,7 +87,7 @@ For API details, see [Authentication API — Forgot password](../api/auth-login.
 
 ### Connected accounts and email collisions
 
-> **Added in 1.2** (#1314)
+> **Added in 1.2**
 
 Visiban never attaches a provider to an existing account only because the emails match, because a provider can report an address it never verified. Instead:
 
@@ -112,13 +112,13 @@ In the app this takes three steps on unbranded pages served by the backend:
 
 A user without a password isn't asked; their primary email address receives a notice that a sign-in provider was connected. Signing in with a provider is not affected.
 
-> **Changed in 1.2** (#1260)
+> **Changed in 1.2**
 
 A user without a password can set one in **Settings → Security**, but only within five minutes of signing in with one of their connected providers (allauth's `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds). After that, Settings asks them to sign out, sign in again with their provider, and set the password straight away; a user with no provider to sign in with is pointed to **Forgot password?**. This keeps a copied browser session from becoming a lasting password.
 
 The upgrade changes nothing here: a provider sign-in made shortly before the upgrade still counts while inside the five minutes. Users with a password change it with their current password as before, and a reset link still sets a first password without this step.
 
-> **Changed in 1.2** (#1932)
+> **Changed in 1.2**
 
 The same five-minute provider sign-in applies when a user without a password adds or changes an email address, in **Settings → Profile** and on the backend's `/accounts/email/` page. Outside it, Settings asks them to sign out, sign in again with their provider, and change the address straight away. Users with a password confirm it as before.
 

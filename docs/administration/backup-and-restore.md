@@ -5,7 +5,7 @@ Schedule `scripts/backup.sh` (Docker Compose) or the chart's backup CronJob (Kub
 **Why it matters:** Visiban keeps no backups of its own. Board deletion is permanent, and the bundled PostgreSQL is a single instance with no replica. If the disk or volume is lost, the only copy of your boards is the last backup you took.
 
 !!! note "Added in 1.3"
-    Before 1.3, backups were manual `pg_dump` and `tar` commands. 1.3 ships `scripts/backup.sh`, `scripts/restore.sh`, an opt-in Compose scheduler (the `backup` profile), and an opt-in Helm CronJob (`backup.enabled`). CI backs up a seeded Compose install, restores it into a fresh one and checks that boards, cards, movements and attachments come back, and so do parent/child links, planned children's needed-at columns and default child boards (#2626, #1464, #3514).
+    Before 1.3, backups were manual `pg_dump` and `tar` commands. 1.3 ships `scripts/backup.sh`, `scripts/restore.sh`, an opt-in Compose scheduler (the `backup` profile), and an opt-in Helm CronJob (`backup.enabled`). CI backs up a seeded Compose install, restores it into a fresh one and checks that boards, cards, movements and attachments come back, and so do parent/child links, planned children's needed-at columns and default child boards.
 
 ## What to back up
 
@@ -86,7 +86,7 @@ The `backup` container runs as root, so the sets it writes to `BACKUP_DIR` are o
 
 **Tip:** add `backup` to `COMPOSE_PROFILES` in `.env` (for example `COMPOSE_PROFILES=letsencrypt,scheduler,backup`) so every `docker compose -f docker-compose.prod.yml up -d`, including `init-prod.sh`, starts it too.
 
-**Yes, but:** if you prefer host cron, schedule `scripts/backup.sh` there instead and leave the profile off. Don't run both.
+If you prefer host cron, schedule `scripts/backup.sh` there instead and leave the profile off. Don't run both.
 
 ### Restore
 
@@ -126,7 +126,7 @@ backup:
     # existingClaim: my-backup-pvc
 ```
 
-**How it works:** each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgres:17` container.
+Each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgres:17` container.
 
 - It reads `DATABASE_URL` from the chart's Secret, mounts the media PVC **read-only**, and writes sets to the `<fullname>-backup` PVC ([`<fullname>`](upgrade.md#restoring-from-backup) is the chart's name prefix).
 - A failed backup fails the Job and is not retried (`backoffLimit: 0`), so alert on failed Jobs.

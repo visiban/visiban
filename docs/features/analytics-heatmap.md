@@ -28,13 +28,13 @@ Columns marked `is_done = true` are excluded from dwell-time calculations and hi
 
 ### Days first to last move column
 
-The rightmost column, **Days first to last move** (labeled **Velocity** before 1.3), shows per swimlane the average `deal_velocity_days`, the number of days from a card's first movement ever to its most recent movement, for cards whose most recent movement falls in the selected period.
+The rightmost column, **Days first to last move**, shows per swimlane the average `deal_velocity_days`, the number of days from a card's first movement ever to its most recent movement, for cards whose most recent movement falls in the selected period.
 
 It counts cards whether or not they reached a done column, so it is not cycle time. A card that has only been created, and never moved, is left out rather than counted as 0 days (*changed in 1.3*). A dash (`—`) means no velocity data for that swimlane.
 
 ### Color-coding
 
-Cells are colored from each column's effective stale threshold *(1.3+, #2913: the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored)* and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
+Cells are colored from each column's effective stale threshold *(1.3+: the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored)* and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
 
 *Changed in 1.3:* the heatmap has two colored tiers, each with a glyph and a word beside the days so color is never the only signal:
 
@@ -105,4 +105,4 @@ The file includes:
 - <span class="vb-version" title="Added in 1.3">1.3+</span> for each column split into sub-columns, two more columns, "(Build, work days)" and "(Build, wait days)", the mean work and wait time from the Table view. They come after every other column, so a script that reads the file by position keeps working
 - after those, one column per sub-column, "(Build, Doing, median days)", the Table view's [per-sub-column medians](flow-metrics.md#work-and-wait), empty where the median is withheld; a board with no sub-columns gets the same file as before
 
-The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview does not wait for it. Names in the export are quoted where needed, and a name that starts with `=`, `+`, `-` or `@` gets an apostrophe in front so a spreadsheet does not run it as a formula, the same as the board CSV export (before 1.3 those characters were removed).
+The heatmap data loads on demand (*changed in 1.3*): only when you open the **How work flows** Table view or click **Export CSV**, so the Overview does not wait for it. Names in the export are quoted where needed, and a name that starts with `=`, `+`, `-` or `@` gets an apostrophe in front so a spreadsheet does not run it as a formula, the same as the board CSV export.

@@ -4,7 +4,7 @@ In the app, open **Import** on the Dashboard and pick a board under **Start from
 
 **Why it matters:** An empty board teaches you nothing about analytics or history. Each sample has real columns, swimlanes, labels, and cards, plus typed custom fields, a full audit trail, and enough movement history to fill the analytics charts.
 
-**The big picture:** The samples are a set of templates. The in-app gallery needs no download. The sections below are for importing the files yourself.
+The samples are a set of templates. The in-app gallery needs no download. The sections below are for importing the files yourself.
 
 ## Available samples
 
@@ -130,9 +130,9 @@ cd visiban && git sparse-checkout set backend/boards/sample_boards
 Visiban moves a sample's dates so the board looks current. The CSV files are the exception.
 
 !!! note "Changed in 1.2"
-    Before #1949, only the in-app gallery moved a sample's dates. A sample file chosen from disk or downloaded with `curl` kept the dates it was generated with (around March 2026).
+    A sample file chosen from disk or downloaded with `curl` has its dates moved too, not only one picked in the in-app gallery.
 
-**How it works:** The samples are generated around a fixed day, and each sample file records that day as its `date_anchor`. On import, Visiban moves every date in the board forward by the number of days between that anchor and today, keeping their spacing.
+The samples are generated around a fixed day, and each sample file records that day as its `date_anchor`. On import, Visiban moves every date in the board forward by the number of days between that anchor and today, keeping their spacing.
 
 That covers due dates, date custom fields, card creation, comments (including when they were edited), moves, and history. It happens however the JSON reaches Visiban: the gallery, **Import** with a downloaded file, or an API upload.
 
@@ -203,7 +203,7 @@ All people, companies, and links in the samples are fictional.
 
 **Watch out:** the samples are exported, not hand-written. Don't edit the JSON or CSV by hand: `SampleBoardDriftTests` in the backend suite re-exports them and fails if the committed files differ.
 
-Every sample is also a board on the hosted demo (#2774, #3507). The demo board definitions are the one source: the exporter seeds them the way the demo does and exports each board through the same board exporter a user's export goes through.
+Every sample is also a board on the hosted demo. The demo board definitions are the one source: the exporter seeds them the way the demo does and exports each board through the same board exporter a user's export goes through.
 
 | File | Contains |
 |------|----------|
@@ -214,7 +214,7 @@ Every sample is also a board on the hosted demo (#2774, #3507). The demo board d
 | `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner |
 | `backend/boards/management/commands/_sample_export.py` | Seeds the boards, exports each one, and builds the JSON, CSV, manifest and sample tables |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`_demo_site_gallery.py`:** each definition is its `gallery` entry (id, order, title, summary, highlights), columns, lanes, cards, fields, checklists and links. Sales Territory (Overlay) is `SALES_OVERLAY`.
 - **`_demo_site_data.py`:** its ten definitions keep their gallery entries in one table, `_GALLERY`. The order of `BOARDS` is each board's id on the demo.

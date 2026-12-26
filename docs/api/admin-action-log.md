@@ -6,8 +6,6 @@ Read the audit trail of instance-wide admin actions.
 
 > **Added in 1.2**
 
-**Why it matters:** it shows who held admin rights and what they changed.
-
 ## `GET /api/v1/admin/action-log/`
 
 Return the audit trail of instance-wide admin actions, newest first. Site-admin only — an
@@ -56,7 +54,7 @@ and an audit log an admin can edit is not evidence of anything.
 | `metadata` | object | Action-specific detail. Keys are additive-only |
 | `created_at` | string | ISO 8601 timestamp |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`actor_id`:**
     - Most management commands record no actor; `purge_card_history` records the superuser named by its `--actor` option.
@@ -103,7 +101,7 @@ and an audit log an admin can edit is not evidence of anything.
 | `invite_link.revoked` | `{"invite_id": 7, "delivery": "link", "reason": "admin"}` *(1.3+)* |
 | `legacy_token.revoked` | `{"token_id": 17, "prefix": "vbn_3f9a", "owner_id": 42, "owner_username": "jordan"}` *(1.3+)* |
 
-**Yes, but:**
+Limits and exceptions:
 
 - New action types may be added in any minor release; treat an unrecognized `action` as an opaque string rather than failing on it.
 - **`pat_max_lifetime.changed` and `pat_default_lifetime.changed`:** values are in days, and `null` means unset.

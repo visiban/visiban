@@ -6,7 +6,7 @@
 
 Export the board from Trello as JSON, click **Import** on the Dashboard or a group page, then **Import a Trello export**. Review the preview, and Visiban creates a **new board** from it.
 
-**Why it matters:** Lists, cards, labels, checklists, comments, and attachment links come across, and a preview shows how they map before anything is created.
+Lists, cards, labels, checklists, comments, and attachment links come across, and a preview shows how they map before anything is created.
 
 !!! note "What is not supported"
     - Importing into an **existing** board. The import always creates a new board.
@@ -105,7 +105,7 @@ Only people you can already see in Visiban are checked: people who share a board
 
 **Add matched members to this board** is off by default.
 
-- **On:** matched users become board members with the Member role. They are assigned to their cards (the first matched Trello member on each card) and to their checklist items. *(1.3+)* Each person added gets a [board invite notification](notifications.md#board-invite-notifications) saying you added them while importing from Trello, unless they turned board invite notifications off (#2122).
+- **On:** matched users become board members with the Member role. They are assigned to their cards (the first matched Trello member on each card) and to their checklist items. *(1.3+)* Each person added gets a [board invite notification](notifications.md#board-invite-notifications) saying you added them while importing from Trello, unless they turned board invite notifications off.
 - **Off:** cards and checklist items are unassigned.
 
 A checklist item assigned to someone who did not match imports unassigned.
@@ -114,7 +114,7 @@ Either way, comments are attributed to you (see below). Apart from that board in
 
 ## Comment authors
 
-> **Changed in 1.2** (#1702)
+> **Changed in 1.2**
 
 Every imported comment is posted under your name, the person who ran the import, whether or not its Trello author matched a Visiban user. This matches how a [JSON import](export-import.md#import) records comments and [card history](card-history.md#imported-history). Each comment:
 

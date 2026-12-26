@@ -2,8 +2,6 @@
 
 Connect to the group channel and read its events.
 
-**Why it matters:** it keeps a group page current without polling.
-
 ## Group channel (since 1.1)
 
 Pushes board create/update/delete events for boards that currently live in the group, letting the group page keep its board list live without polling.
@@ -62,7 +60,7 @@ The server checks that the user is a member of the group or one of its ancestors
 - **`board.deleted`, payload:** An outright delete sends `{ "board_uid": <string> }`. A move-out sends `{ "board_uid": <string>, "board_id": <int> }` (the legacy integer is retained on move-out only because clients keyed by `board_id` need to find the row to remove). Treat `board_id` as optional.
 - **`board.star_changed`:** It fires alongside the board-channel `board.star_changed`. Star is per-user state: delivered only to the sockets of the user in `user_id`, never to other subscribers. Clients should still filter on `user_id === me`.
 
-**Yes, but:** for group events.
+For group events.
 
 - **`group.created`, channels:** Creating a group fires on both the new group's channel and the parent's channel.
 - **`group.created`, `is_starred`:** It is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2). Use `group.star_changed` for per-user star state.
@@ -86,7 +84,7 @@ The server checks that the user is a member of the group or one of its ancestors
 - **`group.deleted`, channels:** Sent on the group's channel and on each ancestor's (parent, grandparent and so on). *(1.3+)* A subgroup deleted with it (`Group.parent` cascades) is announced on that subgroup's own channel with its own `id`.
 - **`group.star_changed`:** Per-user state: delivered only to the sockets of the user in `user_id`. Clients should still filter on `user_id === me`.
 
-**Yes, but:** for `member.added` and `member.updated`.
+For `member.added` and `member.updated`.
 
 - **`member.added`, naming:** Named to mirror the board channel's `member.added` so one frontend socket layer handles both.
 - **`member.added`, board channel:** Unlike a removal, a join sends no board-channel `member.*` frame to the group's boards (see the note under [Member events](websocket-events-access.md#member-events)).
@@ -104,7 +102,7 @@ The server checks that the user is a member of the group or one of its ancestors
 - **`member.updated`, descendants:** *(1.3+)* A role change on a group, a join, an invite or confirmation grant, an ownership transfer, or a removal also sends this direct-row frame on the channel of each descendant where that user holds a direct row, since the row's `inherited_role` may have changed (same 500-frame and depth bounds).
 - **`member.updated`, counts:** *(1.3+)* Each such descendant also gets one `group.updated`, since whether its direct row still raises the user changes its `custom_direct_count`.
 
-**Yes, but:** for `member.removed` and invite events.
+For `member.removed` and invite events.
 
 - **`member.removed`, board channel:** It fires alongside the board-channel `member.removed` sent to each board the user lost access to. That one evicts their board socket, this one keeps the group members panel live for the admins watching it.
 - **`member.removed`, board cap:** *(1.3+)* One removal sends that board-channel frame to at most 500 boards, lowest board id first.
@@ -119,7 +117,7 @@ The server checks that the user is a member of the group or one of its ancestors
 - **`invite_link.revoked`, lost admin rights:** *(1.2+)* It also fires when the sender lost group admin rights through a demotion, a removal or the clearing of their `can_access_all_content` flag via `PATCH /admin/users/{id}/`: once for each of their unused links in that group and its subgroups they can no longer administer.
 - **`invite_link.revoked`, deleted or moved:** Also fired when the creator's account is deleted, and *(1.2+)* when a `parent` change on `PATCH /groups/{id}/` leaves a link's creator without admin rights over the moved subtree (unused links only; a consumed single-use link is left alone).
 
-**How it works:** A board that moves between groups emits two events atomically (single `transaction.on_commit` callback): `board.deleted` on the old group's channel and `board.created` on the new group's channel.
+A board that moves between groups emits two events atomically (single `transaction.on_commit` callback): `board.deleted` on the old group's channel and `board.created` on the new group's channel.
 
 - A board moved out of a group to personal sends only the `board.deleted`, and a personal board moved into a group sends only the `board.created`.
 - Since 1.2 this is the same whether the move is made with [`POST /api/v1/boards/{id}/move-group/`](boards.md#post-apiv1boardsidmove-group) or by changing `group` with `PATCH`/`PUT /api/v1/boards/{id}/` or in the Django admin.

@@ -6,7 +6,7 @@ How a failed MCP tool call is shaped, and notes on individual error codes.
 
 ## Result envelope
 
-> **Changed in 1.2** (before GA, #2004)
+> **Changed in 1.2** (before GA)
 
 A failed call is a `CallToolResult` with `isError: true`. The [error payload](mcp.md#tool-errors) is in `structuredContent` under `result`, exactly where a successful call puts its payload, and the same payload is repeated as a single JSON text block in `content`:
 
@@ -31,7 +31,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - The advertised `outputSchema` is unchanged, and an error result still conforms to it (its `result` is an object).
 - The MCP Python SDK's client checks `structuredContent` against `outputSchema` only when `isError` is `false`.
 
-*Changed in 1.2 (before GA, #2004): the 1.2 pre-releases returned these errors with `isError: false`. The payload, its location and its text block did not change; only `isError` did. Verified against the MCP Python SDK `mcp` 2.3.0, which passes a tool's error result through with its `structuredContent` intact.*
+*Changed in 1.2 (before GA): the 1.2 pre-releases returned these errors with `isError: false`. The payload, its location and its text block did not change; only `isError` did. Verified against the MCP Python SDK `mcp` 2.3.0, which passes a tool's error result through with its `structuredContent` intact.*
 
 `isError: true` does not always come with a structured payload. There are two kinds of failure result:
 

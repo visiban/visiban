@@ -2,8 +2,6 @@
 
 List, create, read, update, delete, and archive the cards on a board.
 
-**Why it matters:** most other card calls need the card ID that these calls return.
-
 ## Cards
 
 ### `GET /api/v1/boards/{board_id}/cards/`
@@ -20,7 +18,7 @@ Without `limit`/`offset` the response is the first 200 matching cards, as before
 | `X-Total-Count` | Number of active cards matching the filters, ignoring `limit`/`offset` |
 | `X-Truncated` | `true` when more matching cards exist after the returned ones, otherwise `false` |
 
-Both headers are CORS-exposed, so cross-origin browser clients can read them. Before 1.2 a board with more than 200 matching cards was truncated with no signal.
+Both headers are CORS-exposed, so cross-origin browser clients can read them.
 
 To walk past the cap, page with `limit` and `offset` (offset paging, not the cursor paging of `GET /api/v1/cards/`):
 
@@ -67,12 +65,12 @@ Rows are ordered by `ordering` with the card ID as tiebreaker, so a walk over an
 - **`?blocked=true`:** a card can be blocked manually or by an active `blocks` relation. `false` returns the rest. *Added in 1.3*.
 - **`?ordering=<field>`:** prefix with `-` for descending. Allowed fields are `position` (default), `due_date`, `created_at` and `priority`. Example: `?ordering=-due_date`.
 
-A filter value that fails its type check returns `400` with the field-keyed body this endpoint has returned since 1.1, plus `detail` and `code` (*added in 1.2, #1832*): `?assignee=x` gives `{"assignee": ["Enter a number."], "detail": "assignee: Enter a number.", "code": "invalid_query_param"}`. Branch on `code`. See [Error responses](index.md#error-responses).
+A filter value that fails its type check returns `400` with the field-keyed body this endpoint has returned since 1.1, plus `detail` and `code` (*added in 1.2*): `?assignee=x` gives `{"assignee": ["Enter a number."], "detail": "assignee: Enter a number.", "code": "invalid_query_param"}`. Branch on `code`. See [Error responses](index.md#error-responses).
 
 ### `POST /api/v1/boards/{board_id}/cards/`
 Create a card. Requires member or above. The target column must have `allow_card_creation` enabled.
 
-The target column's WIP and weight limits are enforced exactly as on a [move](card-moves.md#wip-weight-limit-enforcement) into it: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass the optional `?force=true` query parameter to override a soft limit (anyone else gets `403`; hard mode has no override). *Changed in 1.2 (#1428): creates were not checked before.*
+The target column's WIP and weight limits are enforced exactly as on a [move](card-moves.md#wip-weight-limit-enforcement) into it: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass the optional `?force=true` query parameter to override a soft limit (anyone else gets `403`; hard mode has no override). *Changed in 1.2: creates were not checked before.*
 
 `notify_assignee` (optional boolean, default `false`, since 1.3): `true` sends the card's assignee the `assigned` notification ("You were assigned to ..."), once the create commits. It is the same one an assignee change sends.
 
@@ -86,11 +84,11 @@ When the `assigned` notification is sent, the card's creation does not also send
 
 Every other create keeps its "moved" notification: an assignee who has **Card moved** on is still told the new card "moved to" its first column.
 
-Since 1.3 (#2191), the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid, where they previously got `400` with field errors for an invalid body. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
+Since 1.3, the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
 
-*Changed in 1.3* (#2822): a create in a [column with sub-columns](card-stages.md#gated-stages-and-gate-transitions-13-1102) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
+*Changed in 1.3*: a create in a [column with sub-columns](card-stages.md#gated-stages-and-gate-transitions-13-1102) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
 
-Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight (#1602).
+Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight.
 
 **Request**
 ```json
@@ -336,7 +334,7 @@ A PATCH/PUT racing an archive or move is evaluated against the card's state when
 
 **Patchable fields:** `title`, `description`, `priority`, `weight`, `due_date`, `assignee_id`, `label_ids`, `custom_field_values`, `external_ref`
 
-*(1.3+, #2654)* Changing the `title` or `assignee_id` of a card that is a live child also sends `card.children_changed` `{parent_id}` to its parent's board (not for other fields), so the parent's Children tab and Children view refresh. The same holds for a title or assignee change made through MCP or the Django admin. See [WebSockets](websockets.md).
+*(1.3+)* Changing the `title` or `assignee_id` of a card that is a live child also sends `card.children_changed` `{parent_id}` to its parent's board (not for other fields), so the parent's Children tab and Children view refresh. The same holds for a title or assignee change made through MCP or the Django admin. See [WebSockets](websockets.md).
 
 > **Links and images in a description (changed in 1.3):** on every instance, a `description` write is held to the same link and image rules as a `"markdown"` comment:
 >
@@ -351,7 +349,7 @@ A PATCH/PUT racing an archive or move is evaluated against the card's state when
 >
 > A request that resends the card's current description unchanged is not checked, so a description saved before 1.3 keeps saving alongside edits to other fields.
 
-> **Public demo (since 1.3, #2896):** on a [public demo](../administration/demo-data.md#hosted-demo-instance) instance (`DEMO_MODE`), a `description` that contains a link or an image is refused with `400` on `description` and `code: "demo_read_only"` (detail: "This is a shared demo — links and images can't be added here."). Descriptions without links or images, and every other field, save as usual.
+> **Public demo (since 1.3):** on a [public demo](../administration/demo-data.md#hosted-demo-instance) instance (`DEMO_MODE`), a `description` that contains a link or an image is refused with `400` on `description` and `code: "demo_read_only"` (detail: "This is a shared demo — links and images can't be added here."). Descriptions without links or images, and every other field, save as usual.
 
 **`PUT /api/v1/boards/{board_id}/cards/{id}/`** is also accepted, with the same permissions, ownership gate, side effects and errors. The difference is which fields are required:
 
@@ -388,7 +386,7 @@ Any other field a `PUT` leaves out keeps its current value; it is not reset. Pre
 - A `field_definition` id that does not belong to this card's board is rejected with `400`,
   as is the same field appearing twice in one payload.
 - Setting a value is a card edit: it uses the same role allow-list and ownership gate as any other field, bumps `version`, and appears in the `card.updated` WebSocket payload.
-- A field definition's `is_required` is **deprecated (#1433) and never enforced** in 1.x: a create or update that leaves it empty is accepted. Column [entry requirements](boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) are the way to require a value.
+- A field definition's `is_required` is **deprecated and never enforced** in 1.x: a create or update that leaves it empty is accepted. Column [entry requirements](boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) are the way to require a value.
 
 **Errors:**
 - `400 Bad Request` with the message on `custom_field_values` for any of the above. The whole update is rolled back, so one failed value never leaves a card half-updated.
@@ -456,7 +454,7 @@ Delete a card. Requires member or above.
 
 Deleting a card also deletes its [relations](card-relations.md#relations-since-12). Broadcasts
 `card.deleted`, plus `card.updated` for every card this one was actively
-blocking, whose `blocker_count` drops as a result. *(1.3+, #2234)* Above 100 such
+blocking, whose `blocker_count` drops as a result. *(1.3+)* Above 100 such
 cards on one board, that board gets one `card.bulk_updated`
 `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
@@ -477,7 +475,7 @@ If the card is already archived this is a no-op — `200 OK` is returned with th
 
 **Response** — full card object with `archived_at` set.
 
-Broadcasts `card.archived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](card-relations.md#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+, #2234)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
+Broadcasts `card.archived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](card-relations.md#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/unarchive/`
 Unarchive a card. Takes no request body (`force` is a query parameter, below). **Minimum role: Member.**
@@ -494,7 +492,7 @@ Archived cards do not count toward a column's limits, so a restore is checked li
 
 A board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override a soft limit with the optional `?force=true` query parameter; hard mode has no override. Restoring a card that is not archived is still a no-op `200`. *Changed in 1.2.*
 
-Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](card-relations.md#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+, #2234)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
+Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](card-relations.md#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/archived/`
 List all archived cards for the board, newest archived first; cards with the same `archived_at` are ordered by `id`, highest first. Available to all board members including viewers.

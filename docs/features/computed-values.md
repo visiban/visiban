@@ -6,11 +6,11 @@
 
 A computed value is a per-board total, average, minimum, maximum or count of a card [number field](custom-fields.md), worked out for each swimlane: "Seats total 870", "Average deal $45,912.5".
 
-**Why it matters:** a team that tracks a number per card (estimate, cost, seats) can read the total for a swimlane without exporting the board to a spreadsheet.
+A team that tracks a number per card (estimate, cost, seats) can read the total for a swimlane without exporting the board to a spreadsheet.
 
-**The big picture:** board admins define the values; everyone who can open the board reads them. The server computes every value, so every client reads the same number. The REST API and the [MCP server](mcp-server.md)'s `list_computed_values` tool serve the results, and a [JSON board export](board-toolbar.md#export-import) carries the definitions.
+Board admins define the values; everyone who can open the board reads them. The server computes every value, so every client reads the same number. The REST API and the [MCP server](mcp-server.md)'s `list_computed_values` tool serve the results, and a [JSON board export](board-toolbar.md#export-import) carries the definitions.
 
-**By the numbers:** up to **8** swimlane values and, separately, up to **8** [Summary widgets](#summary-widgets) per board; labels up to **24** characters.
+Up to **8** swimlane values and, separately, up to **8** [Summary widgets](#summary-widgets) per board; labels up to **24** characters.
 
 **Yes, but:** a value counts only the cards on one board, and the band shows two values per swimlane; the rest sit behind **+N**. A board admin can show individual swimlane values on the board's public share link; see [On public share links](#on-public-share-links).
 
@@ -113,7 +113,7 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 | `POST /` | Add one (admin) |
 | `GET /{id}/`, `PATCH /{id}/`, `PUT /{id}/`, `DELETE /{id}/` | Read, change (admin) or remove (admin) one |
 | `POST /reorder/` | `{"order": [<id>, ...]}` (admin) |
-| `GET /results/` | Every definition's value for every swimlane, and its `groups` (#2664) |
+| `GET /results/` | Every definition's value for every swimlane, and its `groups` |
 
 **Yes, but:**
 
@@ -139,7 +139,7 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 
 While a board filter hides cards, send the cards it shows as `?cards=1,2,3`, or the cards it hides as `?hidden=7,8`, whichever list is shorter (at most 1,000 ids). Definitions with `filter_mode: "follow"` then count only the shown cards and return `"shown_only": true`; `whole_lane` definitions ignore the list. Ids that are not unarchived cards of this board match nothing.
 
-Each entry's `version` *(since #3228)* names the definition content it was computed for, and every definition read carries its current `version`. Show an entry only under a definition with the same `version`: when another admin edits a value, a results read can land before the `computed_value.updated` event does, and its numbers answer the edited definition, not the one you hold. A rename does not change the `version`.
+Each entry's `version` *(since 1.3)* names the definition content it was computed for, and every definition read carries its current `version`. Show an entry only under a definition with the same `version`: when another admin edits a value, a results read can land before the `computed_value.updated` event does, and its numbers answer the edited definition, not the one you hold. A rename does not change the `version`.
 
 ## Live updates
 
@@ -151,7 +151,7 @@ Why the server computes values, how they are stored, and the aggregate set: [Com
 
 ## On public share links
 
-*Added in 1.3 (#3224).*
+*Added in 1.3.*
 
 Each swimlane value has a **Show on public share links** checkbox under **Public share link** in its form. It is off for every new value and for every value that existed before this setting, so nothing changes on a board that is already shared. When a board admin turns it on, anyone holding the board's [public share link](board-settings.md) sees that value in the share page's lane panel (on a phone, in the lane's header card).
 

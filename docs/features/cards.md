@@ -2,8 +2,6 @@
 
 Add, read, move, and act on cards.
 
-**Why it matters:** most of the day on a board is spent on cards.
-
 ## Find your task
 
 <a id="card-density"></a><a id="overdue"></a><a id="show-chips"></a><a id="personal-density-override"></a><a id="card-layout"></a>

@@ -31,29 +31,29 @@ Visiban does many things, but other tools do those too. These four are what set 
 
 ### 1. Rows are entities, and they carry data
 
-**The big picture:** Many boards treat rows as an afterthought: a label, or nothing at all. In Visiban a swimlane is a first-class object, such as one customer, one project, or one team. It has a name, a position, and *(as of 1.2)* **typed custom fields of its own**.
+Many boards treat rows as an afterthought: a label, or nothing at all. In Visiban a swimlane is a first-class object, such as one customer, one project, or one team. It has a name, a position, and *(as of 1.2)* **typed custom fields of its own**.
 
 **Why it matters:** That last part is why teams stop keeping a spreadsheet beside the board. The spreadsheet exists because many boards hold *cards* but not *the thing the cards are about*. A renewal date, an account tier, a contract value, or a region belongs to the row, not to any one card.
 
-**Go deeper:** [Custom Fields](../features/custom-fields.md)
+See [Custom Fields](../features/custom-fields.md)
 
 <a id="2-movement-history-is-not-an-activity-log"></a>
 
 ### 2. Flow intelligence is built on the movement history
 
-**How it works:** Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently.
+Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently.
 
 [Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics-views.md#swimlanes-view) compares lanes by cycle time and blocked time.
 
-**Why it matters:** In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
+In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
 
 **Yes, but:** Visiban describes how work has flowed. It does not forecast delivery dates or recommend actions.
 
-**Go deeper:** [Card History](../features/card-history.md) and [Analytics](../features/analytics.md)
+See [Card History](../features/card-history.md) and [Analytics](../features/analytics.md)
 
 ### 3. Bring your own agent: nothing leaves your install
 
-**How it works:** Visiban ships a first-class [MCP server](../features/mcp-server.md). Any MCP-capable assistant you already run can list boards, query cards, and make changes. It authenticates with a [scoped personal access token](../features/personal-access-tokens.md) that you issue and can revoke.
+Visiban ships a first-class [MCP server](../features/mcp-server.md). Any MCP-capable assistant you already run can list boards, query cards, and make changes. It authenticates with a [scoped personal access token](../features/personal-access-tokens.md) that you issue and can revoke.
 
 **Be precise about this:** **Visiban does not ship AI features.** There is no bundled model, no vendor relationship, no telemetry, and no data egress.
 
@@ -65,11 +65,11 @@ Visiban ships the *interface*. You bring the model, which can be a local one, an
 
 ### 4. SSO is in the free, open-source core
 
-**How it works:** OIDC and OAuth are part of the Apache-2.0 core. That covers Google, GitHub, GitLab, and any OIDC-compliant provider such as Keycloak, Okta, or Authentik. SSO is not a paid tier or an add-on.
+OIDC and OAuth are part of the Apache-2.0 core. That covers Google, GitHub, GitLab, and any OIDC-compliant provider such as Keycloak, Okta, or Authentik. SSO is not a paid tier or an add-on.
 
 **Why it matters:** Planka, for example, lists SSO via OIDC only in its paid Pro edition *(checked 2026-12)*. That can force a team onto a commercial tier it otherwise wouldn't need. Ours is a deliberate position, so check it against the alternatives.
 
-**Go deeper:** [OAuth and SSO](oauth.md)
+See [OAuth and SSO](oauth.md)
 
 ## How it compares
 
@@ -131,7 +131,7 @@ This is the honest version: each of these tools is better than Visiban at someth
 
 *Checked 2026-12.*
 
-**The big picture:** Kanban boards get pressed into service as sales pipelines all the time.
+Kanban boards get pressed into service as sales pipelines all the time.
 
 EspoCRM (AGPLv3), Twenty, and Odoo (LGPLv3) can be self-hosted. EspoCRM and Twenty document Docker installs, and Twenty says self-hosting its open-source core is free. All three also sell paid hosting: EspoCRM and Twenty sell cloud plans, and Odoo sells plans hosted on Odoo Online.
 

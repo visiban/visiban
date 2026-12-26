@@ -37,13 +37,13 @@ The suggested filename is `<board-slug>-<YYYYMMDD>-<HHMM>.<csv|json>`, for examp
 
 Requires board membership; a caller with no access gets `404 Not Found`, as for a missing board. A member whose role is below the board's `export_min_role` gets `403 Forbidden` with body `{"detail": "...", "code": "export_restricted", "min_role": "<threshold>"}`. Owners and site admins always bypass the threshold.
 
-<a id="csv-formula-escaping"></a>**Formula escaping.** <span class="vb-version" title="Changed in 1.3">1.3+</span> A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A text cell that starts with one of these, or with one or more apostrophes followed by one of them, is written with one extra apostrophe (`'`) in front: `-5 degrees` is written `'-5 degrees`, and `'=x` is written `''=x`. No character is removed, and the [CSV importer](board-import.md#csv-formula-escaping) takes the apostrophe off again. A spreadsheet or script that reads the file sees the apostrophe. Number and checkbox custom field values are written as stored. `Movement History` starts with a timestamp, so the names inside it are not escaped. Before 1.3 the export removed the leading characters instead.
+<a id="csv-formula-escaping"></a>**Formula escaping.** <span class="vb-version" title="Changed in 1.3">1.3+</span> A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A text cell that starts with one of these, or with one or more apostrophes followed by one of them, is written with one extra apostrophe (`'`) in front: `-5 degrees` is written `'-5 degrees`, and `'=x` is written `''=x`. No character is removed, and the [CSV importer](board-import.md#csv-formula-escaping) takes the apostrophe off again. A spreadsheet or script that reads the file sees the apostrophe. Number and checkbox custom field values are written as stored. `Movement History` starts with a timestamp, so the names inside it are not escaped.
 
 **CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column`, then `References` last
 
 `Sub-column` <span class="vb-version" title="Added in 1.3">1.3+</span> is the name of the [sub-column](../features/sub-columns.md) the card sits in, and empty when its column has none. It comes after every other column, so no earlier column moves. The CSV importer ignores it and creates no sub-columns, so a board imported from CSV has none; use the JSON export to keep sub-columns and each card's position in them.
 
-`References` <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and [formula-escaped](#csv-formula-escaping) as one cell. It is the last column, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
+`References` <span class="vb-version" title="Added in 1.3">1.3+</span> is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and [formula-escaped](#csv-formula-escaping) as one cell. It is the last column, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
 
 `Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`. Since 1.2, a record created by a board import with history has `<moved_by>` followed by ` (imported, originally <name>)`, or ` (imported)` when the import file named nobody.
 
@@ -62,7 +62,7 @@ Return recent successful board exports for audit. Requires board `admin` or `sit
 
 A `member`, `collaborator`, or `viewer` gets `403 Forbidden` with body `{"detail": "Export history is restricted to board admins."}`. Failed exports (permission denied, rate limited) are not logged.
 
-A CSV export is recorded before its first byte is sent (since 1.3, #2585), because a download that is cut off has still delivered data. The export's `row_count` is the board's card count until the download completes, then the number of rows sent. So an interrupted CSV download appears in this list.
+A CSV export is recorded before its first byte is sent (since 1.3), because a download that is cut off has still delivered data. The export's `row_count` is the board's card count until the download completes, then the number of rows sent. So an interrupted CSV download appears in this list.
 
 **Query parameters:** `offset` (default `0`) and `page_size` (default `50`, max `200`).
 
@@ -96,7 +96,7 @@ A CSV export is recorded before its first byte is sent (since 1.3, #2585), becau
 | `export_format` | The format or kind of export |
 | `row_count` | Number of rows exported: cards for a board export, movements for a movement-history export (`movements_<format>`). |
 | `created_at` | ISO 8601 timestamp. |
-| `files_included` | Boolean, since 1.3 (#2897). `true` for an export with files. |
+| `files_included` | Boolean, since 1.3. `true` for an export with files. |
 | `file_count` | Integer or `null` (since 1.3) |
 | `file_bytes` | Integer or `null`, since 1.3. Bytes of those files; `null` for every other export. |
 
@@ -162,7 +162,7 @@ The board's content stays the caller's own read, which the 1.3 client renders re
 | `deciding_layer` | string | Which layer decided `show_column_rules`: `"board_lock"` (the board's `always_show_column_rules`), `"own_switch"` (the subject's own switch) or `"site_default"`. |
 | `advanced_open` | boolean or null | Whether the subject keeps the advanced filters open; `null` when not set, and always `null` for `"default"`. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`can_move_others`:**
     - This is the server's ownership rule: `true` for a `member` with the moderator flag (and for admins).
@@ -180,7 +180,7 @@ The board's content stays the caller's own read, which the 1.3 client renders re
 | `403` | The caller's role on the board is below admin. |
 | `404` | The caller cannot access the board, or the subject cannot be previewed |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`404`:** one identical `404` covers any subject that cannot be previewed: an admin, the owner, a site admin, a user with all-content access, a deactivated account, a user who is not on the board, a user id that does not exist, or the caller. The response never says which.
 
@@ -188,7 +188,7 @@ The board's content stays the caller's own read, which the 1.3 client renders re
 
 ### `GET /api/v1/boards/{id}/preview-history/`
 
-*(Experimental in 1.3, #3202.)* Who started a Preview as… on this board, of whom, and when, newest first. Paginated with the standard [envelope](index.md#pagination) (`count`, `offset`, `page_size`, `results`; query params `offset` and `page_size`, as for [`setting-changes`](board-health-events.md#get-apiv1boardsidsetting-changes)).
+*(Experimental in 1.3.)* Who started a Preview as… on this board, of whom, and when, newest first. Paginated with the standard [envelope](index.md#pagination) (`count`, `offset`, `page_size`, `results`; query params `offset` and `page_size`, as for [`setting-changes`](board-health-events.md#get-apiv1boardsidsetting-changes)).
 
 **Permission:** board admins and site admins with all-content access only. Other members get `403 Forbidden`; non-members get `404 Not Found`.
 

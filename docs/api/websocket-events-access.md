@@ -2,8 +2,6 @@
 
 Events for board members, invite links, the public share link, Git Lens connections and webhooks.
 
-**Why it matters:** who receives a frame, and what it carries, differs between these events.
-
 ### Member events
 
 | Event | Trigger | `data` shape |
@@ -12,16 +10,16 @@ Events for board members, invite links, the public share link, Git Lens connecti
 | `member.updated` | Member role or moderator flag changed | Full `BoardMembershipSerializer` object |
 | `member.removed` | User removed from board | `{ "user_id": <int> }` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`member.added`, invites:** When the member joined through an invite it also carries `"invite": { "id": <int>, "created_by_id": <int or null> }` (additive, since 1.2), for `admin` / `site_admin` subscribers only (see the note below).
 
 !!! note "`is_moderator` is filtered per-recipient"
-    On `member.added` and `member.updated`, the `is_moderator` field is stripped from the broadcast payload for non-`admin` / non-`site_admin` subscribers (consistent with the REST response filtering, #978) — **except on the row that is the subscriber's own membership**, which always carries the field so a member promoted to moderator sees their own entitlement over the socket (#1191, mirroring the `/full/` self-row exception from #1173). Every other row stays stripped for a non-admin subscriber.
+    On `member.added` and `member.updated`, the `is_moderator` field is stripped from the broadcast payload for non-`admin` / non-`site_admin` subscribers (consistent with the REST response filtering) — **except on the row that is the subscriber's own membership**, which always carries the field so a member promoted to moderator sees their own entitlement over the socket (mirroring the `/full/` self-row exception from #1173). Every other row stays stripped for a non-admin subscriber.
 
     `is_site_admin` (since 1.2) is sent only to `admin` / `site_admin` subscribers, with no self-row exception — see [Members](boards.md#members).
 
-    `invite` on an invite-redemption `member.added` (since 1.2) is sent only to `admin` / `site_admin` subscribers, with no self-row exception (#1677). It exists so an admin's open invite list can refetch; other subscribers receive the membership row without it.
+    `invite` on an invite-redemption `member.added` (since 1.2) is sent only to `admin` / `site_admin` subscribers, with no self-row exception. It exists so an admin's open invite list can refetch; other subscribers receive the membership row without it.
 
     **Which role the filter uses (since 1.2).** The subscriber's role is resolved when the socket connects and re-resolved from the database whenever a `member.added` or `member.updated` frame is about the subscriber themselves.
 
@@ -50,7 +48,7 @@ This is by decision (see [Decision record](../adr/0025-group-membership-board-fr
 
 The payload shape is a secondary consideration: `member.added` and `member.updated` carry a board membership row with a numeric `id`, and a group-inherited member has no such row.
 
-**Watch out:** three changes to *where a board sits* in the group tree also change its roster without a `member.*` frame on the board channel. Each board lists the members of its group and that group's ancestors, so moving a board, or moving the group above it, changes who is listed and with which role:
+Three changes to *where a board sits* in the group tree also change its roster without a `member.*` frame on the board channel. Each board lists the members of its group and that group's ancestors, so moving a board, or moving the group above it, changes who is listed and with which role:
 
 | Change | Board-channel frames today | Stale until the client re-reads `GET /api/v1/boards/{id}/full/` |
 |---|---|---|
@@ -58,7 +56,7 @@ The payload shape is a secondary consideration: `member.added` and `member.updat
 | A group re-parented | None on the boards of the moved subtree | The roster lacks members of the new ancestors. |
 | A group deleted | `board.updated` on each board of the deleted subtree | The roster still lists the users whose role came through the deleted group. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **A board moved to another group:** The move is `POST /api/v1/boards/{id}/move-group/`, or `PATCH /api/v1/boards/{id}/` with `group`. A user who belongs to both trees shows the role from the old one.
 - **A group re-parented:** The call is `PATCH /api/v1/groups/{id}/` with `parent`. The share-link frames described below are still sent. A user whose nearest group is now a new ancestor shows the role from the old one.
@@ -155,7 +153,7 @@ action response, once. Nor does it carry the admin who enabled the link.
 `share_link.updated` rows in the [change feed](events.md) are stored with no
 actor, so their `actor_id` and `actor` are `null`.
 
-Each of these changes also sends `board.updated`, as before 1.3. That frame
+Each of these changes also sends `board.updated`. That frame
 cannot carry the share state, so clients should read it from
 `share_link.updated`.
 

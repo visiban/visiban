@@ -73,7 +73,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 
 - **Description:** it is stored as markdown. See [Card Descriptions](card-descriptions.md).
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Checklist:** a line under the add-item field reads "Steps for this card only." (on a card that can have children it adds "For work with its own workflow on another board, use the Children tab."). For that, or a check every card in a column needs, see [Breaking work down: which tool?](breaking-work-down.md)
 - **Comments:** type `@` to mention a member. Timestamps are relative ("5m ago", "3h ago") when recent, full date and time when older. See [Rich comments and inline images](cards-comments.md#rich-comments-and-inline-images).

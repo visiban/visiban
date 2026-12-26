@@ -4,7 +4,7 @@ Run, update, back up, and fix a Compose-based Visiban stack, local or production
 
 **Why it matters:** Most "it won't start" problems on a Compose install have a short, known fix. This page collects them so [Installation](../getting-started/installation.md) can stay a straight path to a running instance.
 
-**Go deeper:** [Install locally or in production](../getting-started/installation.md), [Configuration](configuration.md), [Back up and restore](backup-and-restore.md), [Upgrading](upgrade.md).
+See [Install locally or in production](../getting-started/installation.md), [Configuration](configuration.md), [Back up and restore](backup-and-restore.md), [Upgrading](upgrade.md).
 
 <a id="troubleshooting"></a>
 
@@ -155,7 +155,7 @@ SITE_DOMAIN=localhost:8001
 VITE_API_URL=http://localhost:8001
 ```
 
-**How it works:** Inside the Compose network, containers always listen on the canonical ports (`5432`, `8000`, `5173`, `8080`). Only the host-side mapping changes. Vite's HMR client port follows `FRONTEND_PORT` automatically, so hot reload keeps working.
+Inside the Compose network, containers always listen on the canonical ports (`5432`, `8000`, `5173`, `8080`). Only the host-side mapping changes. Vite's HMR client port follows `FRONTEND_PORT` automatically, so hot reload keeps working.
 
 <a id="dev-bind-address"></a>
 
@@ -203,7 +203,7 @@ docker compose -f docker-compose.prod.yml up -d
 - Changing `APP_VERSION` is the step that upgrades. Without it, `pull` fetches the version you already run.
 - `up -d` doesn't update the nginx config. When a release you crossed changed it, [re-render it and recreate nginx](upgrade.md#5-re-render-the-nginx-config).
 
-**How it works:** The `backend-init` service applies the new migrations before the new backend starts, and `frontend-build` copies the new SPA into place. See the [Upgrade guide](upgrade.md) for version-specific notes and rollback. Then check the backend logs:
+The `backend-init` service applies the new migrations before the new backend starts, and `frontend-build` copies the new SPA into place. See the [Upgrade guide](upgrade.md) for version-specific notes and rollback. Then check the backend logs:
 
 ```bash
 docker compose -f docker-compose.prod.yml logs backend | tail -20

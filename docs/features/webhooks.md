@@ -11,7 +11,7 @@ A board admin can register a URL that receives a signed HTTP `POST` for every ch
 !!! note "Off by default"
     Webhooks are disabled until an operator sets `WEBHOOKS_ENABLED=true` **and** starts the webhook dispatcher. While they are off, the board's **Webhooks** settings tab says so, and the API refuses every webhook action except the status check.
 
-**Go deeper:** the endpoint reference, the payload, the headers and signature-verification code are in [API Reference — Webhooks](../api/webhooks.md).
+The endpoint reference, the payload, the headers and signature-verification code are in [API Reference — Webhooks](../api/webhooks.md).
 
 ## How delivery works
 
@@ -120,7 +120,7 @@ The email is sent whatever your email notification settings are, but only to a v
 
 The notice says exactly three things: the board, the webhook's number, and the reason code with its plain-language label. It never contains the address, the host, or anything the receiver sent back. **Open board settings** in the notification goes straight to the Webhooks tab.
 
-The email has a plain-text part and, since 1.3, a simple HTML part with the same three facts in a table, one **Open Board settings** button, and a footer saying why it was sent despite your email settings. It has no images or remote content. This is the only notification email with an HTML part: the others stay plain text, because their text includes card titles and names that an HTML email would have to escape perfectly every time (#2066).
+The email has a plain-text part and, since 1.3, a simple HTML part with the same three facts in a table, one **Open Board settings** button, and a footer saying why it was sent despite your email settings. It has no images or remote content. This is the only notification email with an HTML part: the others stay plain text, because their text includes card titles and names that an HTML email would have to escape perfectly every time.
 
 Turning a webhook off yourself sends no notice.
 

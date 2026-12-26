@@ -2,8 +2,6 @@
 
 An overlay shades each cell of the board by a measure you choose.
 
-**Why it matters:** you see where work piles up or sits still without opening a card.
-
 ## Grid overlays
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>

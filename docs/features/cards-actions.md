@@ -50,7 +50,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 **How to open it:**
 
 - **Mouse:** right-click a card.
-- **Keyboard:** focus a card and press the <kbd>Menu</kbd> key or <kbd>Shift+F10</kbd>, or press <kbd>V</kbd> to open it with **Move to…** already open *(1.3+)*. The arrow keys go from card to card ([Moving between cards](keyboard-shortcuts.md#move-between-cards)).
+- **Keyboard:** focus a card and press the <kbd>Menu</kbd> key or <kbd>Shift+F10</kbd>, or press <kbd>V</kbd> to open it with **Move to…** already open. The arrow keys go from card to card ([Moving between cards](keyboard-shortcuts.md#move-between-cards)).
 - **Touch screen:** tap the **⋯ More actions** button. It shows on a selected card, and on the card that has focus, for example the one whose detail panel you just closed. Pressing and holding a card picks it up to drag it; lift your finger without moving it and the card's read-only summary opens instead (see [Card peek](cards.md#card-peek)).
 
 **Which cards it acts on:** right-click a card that is part of your current selection and the menu acts on every selected card. Right-click any other card and it acts on that one card only, without changing your selection; that card is outlined while the menu is open.
@@ -58,7 +58,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | Item | One card | Several cards |
 |---|---|---|
 | **Open card** | Opens the card detail panel | Select one card |
-| **Why is this stale?** *(1.3+)* | Opens a dialog for that card (a bottom sheet on a phone) with its exact age in the column | Not shown |
+| **Why is this stale?** | Opens a dialog for that card (a bottom sheet on a phone) with its exact age in the column | Not shown |
 | **Copy link to card** | Copies a link that opens this card | Select one card |
 | **Move to… ▸** | Moves to a column (the card keeps its swimlane), or one place earlier or later in its cell | Moves each card to a column |
 | **Assign to… ▸** | Sets or clears the assignee | Same, for each card |

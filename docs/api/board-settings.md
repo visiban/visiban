@@ -13,9 +13,9 @@ Requires board admin. *(1.3+)* A `group` change that takes the board out of its 
 
 Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsid).
 
-*(1.3+, #2894)* Sending `enforce_weight_limits: true` on a board whose weight limits were [switched to card counts](board-columns.md#weight-limits-since-13) also clears `weight_limits_suspended` and turns the `weight` [card section](#card-sections-since-13) back on, in the same write, so no weight limit is enforced while Weight is hidden.
+*(1.3+)* Sending `enforce_weight_limits: true` on a board whose weight limits were [switched to card counts](board-columns.md#weight-limits-since-13) also clears `weight_limits_suspended` and turns the `weight` [card section](#card-sections-since-13) back on, in the same write, so no weight limit is enforced while Weight is hidden.
 
-*(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` (and, since #3244, `staleness_threshold_days`) on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it. This way Children view shows the new name, WIP enforcement and each column's rules line. See [WebSockets](websockets.md).
+*(1.3+)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` (and, since 1.3, `staleness_threshold_days`) on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it. This way Children view shows the new name, WIP enforcement and each column's rules line. See [WebSockets](websockets.md).
 
 **`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it.
 
@@ -27,7 +27,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 
 ### Card sections (since 1.3)
 
-*(#2891)* `card_sections` chooses which card sections the board uses. A response always carries all eight keys, and a key missing from the stored value reads as `true`.
+`card_sections` chooses which card sections the board uses. A response always carries all eight keys, and a key missing from the stored value reads as `true`.
 
 ```json
 {
@@ -127,7 +127,7 @@ A group delete that arrives while such a request is in flight waits for it, then
 | Status | Body | Condition |
 |---|---|---|
 | `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or can see the target group but is not an admin of it |
-| `404 Not Found` | `{"detail": "..."}` | Target group does not exist or is not visible to the caller (both answer the same; before 1.2 a group the caller was not a member of returned `403`) |
+| `404 Not Found` | `{"detail": "..."}` | Target group does not exist or is not visible to the caller (both answer the same) |
 
 **Yes, but:**
 
@@ -159,12 +159,12 @@ Only board admins can change it. Not on the public share payload.
 Every change to these settings is recorded in `BoardSettingChange` (actor, setting, old and new value), which is not pruned with the change feed:
 
 - `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`;
-- `always_show_column_rules` (since 1.3);
+- `always_show_column_rules`;
 - a swimlane's `limit_enforcement`;
-- `commitment_column_uid` (since 1.3);
-- (since 1.3) each [card section](#card-sections-since-13) switch, as `card_sections.<key>`.
+- `commitment_column_uid`;
+- each [card section](#card-sections-since-13) switch, as `card_sections.<key>`.
 
-**Column configuration changes** *(since 1.3)* are recorded there too, as `column:<column uid>:is_done`, `:policy`, `:last_sub_column_is_work`, `:entry_requirements` and `:stage` (value formats in [the data model](../architecture/data-model-stages-audit.md#boardsettingchange-13)).
+**Column configuration changes** are recorded there too, as `column:<column uid>:is_done`, `:policy`, `:last_sub_column_is_work`, `:entry_requirements` and `:stage` (value formats in [the data model](../architecture/data-model-stages-audit.md#boardsettingchange-13)).
 
 - Lane exceptions are part of a column's stage, and the deletes that cascade into a column write its rows too: a dimension field, a field set or a swimlane (through the API or the Django admin).
 - Editing a column's lane exceptions also writes a `:stage` row for every other column that tracks an affected field.
@@ -176,4 +176,4 @@ Every change to these settings is recorded in `BoardSettingChange` (actor, setti
 
 - A column that is already done has already written that row, so deleting it or moving it later writes no second one.
 - The Django admin writes the same rows.
-- Setting `is_done` back to `false` makes the stored uid read as set again. That writes a `column:<uid>:is_done` row *(since 1.3)*, not a `commitment_column_uid` row, so the log shows the restoration as the column's own change.
+- Setting `is_done` back to `false` makes the stored uid read as set again. That writes a `column:<uid>:is_done` row, not a `commitment_column_uid` row, so the log shows the restoration as the column's own change.

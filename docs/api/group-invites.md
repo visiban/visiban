@@ -14,7 +14,7 @@ Links sent by email (`delivery: "email"`, below) are capped separately, up to 50
 
 A link is revoked automatically (set inactive, freeing its slot, and announced as `invite_link.revoked`) when its creator is deactivated or deleted, loses group admin rights, or when a `parent` change moves the group so the creator no longer administers the link's group. Unused links only; a consumed single-use link is left alone. Join and preview independently refuse any link whose creator no longer qualifies, so nobody is admitted through a stale one.
 
-Upgrade cleanup: on upgrade, unused links whose creator was already deleted or deactivated are deactivated once. **Not backfilled:** links whose creator still exists and is active but was demoted, removed, or moved out of administering the group before this fix (tracked in #1565). They stay listed as active and hold a slot until revoked manually, but still admit nobody.
+Upgrade cleanup: on upgrade, unused links whose creator was already deleted or deactivated are deactivated once. **Not backfilled:** links whose creator still exists and is active but was demoted, removed, or moved out of administering the group before this rule existed. They stay listed as active and hold a slot until revoked manually, but still admit nobody.
 
 Inherited group-admin rights (which decide whether a link's creator still counts as an admin, and which links are revoked on demotion) are considered only up to 6 ancestor levels; nesting deeper than that is not honored for these checks.
 
@@ -46,11 +46,11 @@ All fields are optional. `single_use` (boolean, default `false`) creates a link 
 - **`role`:** `admin` is refused with `400`, because a shareable link is a bearer credential *(1.2+)*. An [emailed invite](#post-apiv1groupsidinvite-linkssend) is capped the same way.
 - **`expiry_days`:** `null` and values over `30` are refused with `400`: a shareable link always expires.
 
-Upgrading to 1.2 revokes unused shareable links that had the `admin` role and gives unused links with no expiry an expiry 7 days after the upgrade (#1940). Revoked links no longer appear in this list. A legacy non-admin link (member, collaborator or viewer) that already expires more than 30 days out keeps that expiry.
+Upgrading to 1.2 revokes unused shareable links that had the `admin` role and gives unused links with no expiry an expiry 7 days after the upgrade. Revoked links no longer appear in this list. A legacy non-admin link (member, collaborator or viewer) that already expires more than 30 days out keeps that expiry.
 
 > **Added in 1.2**
 
-A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). Two creates on the same group run one after the other, so they cannot together exceed the 5-active-link cap.
+A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. Two creates on the same group run one after the other, so they cannot together exceed the 5-active-link cap.
 
 **Response (create only)** — the raw secret is returned once and never again, in a field named `token`:
 
@@ -116,7 +116,7 @@ A create that arrives while the group is being deleted waits for the delete to f
 | `status` | string | Computed status: `pending`, `used`, `expired` or `revoked` |
 | `delivery` | string | `link` or `email`. Added in 1.2 |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`token`:** the full token can never be retrieved later; admins identify links by `prefix`.
 - **`role`:** No new invite grants `admin`, shareable or emailed *(1.2+)*. An `admin` value can appear only on a link created before the cap, and such a link grants nothing.
@@ -171,13 +171,13 @@ The response is identical whether the address belongs to a member, a non-member 
 | Status | Body | Reason |
 |---|---|---|
 | `400 Bad Request` | field errors | Invalid or missing `email`, address with a line break, `expiry_days` outside `1`–`30` or `null` |
-| `400 Bad Request` | `{"code": "invite_email_cap_reached", ...}` | The group already has 50 pending emailed links (active, unexpired, unused; *(#2006)* an unusable `admin` invite, or *(#2015)* one whose stored role is outside the group roles, does not count) |
+| `400 Bad Request` | `{"code": "invite_email_cap_reached", ...}` | The group already has 50 pending emailed links (active, unexpired, unused; an unusable `admin` invite, or one whose stored role is outside the group roles, does not count) |
 | `403 Forbidden` | — | Caller is not a group admin |
 | `403 Forbidden` | `{"code": "invite_email_disabled", ...}` | `INVITE_EMAIL_ENABLED=false`, or the instance runs in demo mode |
 | `429 Too Many Requests` | — | Rate limit (see below) |
 | `502 Bad Gateway` | `{"code": "<error code>", ...}` | The mail server refused or could not be reached |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`429`:** 10 sends/hour per user, 30/day per group (shared by all its admins), 200/day instance-wide for group invites. Requests refused for another reason, and sends the mail server rejected, don't count.
 - **`502`:**
@@ -188,7 +188,7 @@ A successful send emits `invite_link.created` (payload `{ "id" }` only) on the g
 
 > **Added in 1.2**
 
-A send that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). No email is sent.
+A send that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. No email is sent.
 
 ### `DELETE /api/v1/groups/{id}/invite-links/{link_id}/`
 Revoke a single invite link. Requires group admin. Works the same for shareable and emailed links.
@@ -202,13 +202,11 @@ Revoke a single invite link. Requires group admin. Works the same for shareable 
 
 > **Added in 1.2**
 
-A revoke that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). A revoke waits for a join through the same link that is in flight, and then answers the consumed-link `400` if that join used it.
+A revoke that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. A revoke waits for a join through the same link that is in flight, and then answers the consumed-link `400` if that join used it.
 
 ## Join (public)
 
 Preview an invite, then join the group.
-
-**Why it matters:** a client can show the group name and role before asking the person to register or sign in.
 
 **Watch out:** the GET preview needs no authentication; the POST that joins does. Both share 10 requests per hour per IP.
 
@@ -259,7 +257,7 @@ An authenticated caller who is already a member of the link's group gets `200` w
 ### `POST /api/v1/groups/join/{token}/`
 Join the group with the role configured on the invite link. Requires authentication. Rate-limited to 10 requests/hour per IP, shared with the board join endpoints.
 
-> **Added in 1.2** (#1678)
+> **Added in 1.2**
 
 An emailed link (`delivery: "email"`) works only for an account with the address it was sent to. Otherwise the response is `403 {"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`, nothing is written, and the link is not consumed.
 
@@ -309,7 +307,7 @@ Nothing is written and the invite is left unconsumed, so a single-use link stays
 
 A link with a gone creator is `404` whatever its other state, even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder.
 
-*(1.2+, #1940)* A shareable (`delivery: "link"`) link with the `admin` role answers `404` and nothing is written, the same as a revoked link. *(#2006)* An emailed `admin` invite sent before the cap is refused the same way. *(#2015)* So is a link whose stored role is outside the group roles; nothing is written and a single-use link stays unconsumed.
+*(1.2+)* A shareable (`delivery: "link"`) link with the `admin` role answers `404` and nothing is written, the same as a revoked link. An emailed `admin` invite sent before the cap is refused the same way. So is a link whose stored role is outside the group roles; nothing is written and a single-use link stays unconsumed.
 
 > **Added in 1.2**
 
@@ -317,4 +315,4 @@ If the caller is already a member of the link's group, a consumed single-use lin
 
 > **Added in 1.2**
 
-A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1638). *(1.3+, #3134)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. A group deleted right after the join commits therefore no longer turns that join into a `500`: the `201` or `200` answers with the group as the join left it.
+A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. *(1.3+)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. A group deleted right after the join commits therefore no longer turns that join into a `500`: the `201` or `200` answers with the group as the join left it.

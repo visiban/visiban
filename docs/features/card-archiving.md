@@ -6,9 +6,9 @@
 
 Click **Archive card** in the card detail panel to hide a card from the board. Its history stays, and you can unarchive it any time.
 
-**Why it matters:** Archiving is a soft-delete and is reversible; deletion is not. Archive a card that is complete or on hold but may be referenced later. Delete a card you no longer need at all.
+Archiving is a soft-delete and is reversible; deletion is not. Archive a card that is complete or on hold but may be referenced later. Delete a card you no longer need at all.
 
-**The big picture:** archived cards vanish from the board grid and drag-and-drop but still count in analytics for the period they were active.
+Archived cards vanish from the board grid and drag-and-drop but still count in analytics for the period they were active.
 
 **Watch out:** deleting a column, swimlane, or board also deletes the archived cards in it. See [Column and swimlane deletion](#column-and-swimlane-deletion).
 
@@ -43,7 +43,7 @@ Archive and unarchive events are broadcast to all board members over WebSockets:
 | `card.archived` | Card is removed from the active board view |
 | `card.unarchived` | Card is added back to the board in its column/swimlane |
 
-While the **Archived** tab (or, before 1.3, the **Archived cards** panel) is open, it follows these events too: a card archived by someone else appears at the top, and a card someone else unarchives or deletes disappears from the list. The count and **Load more** stay accurate.
+While the **Archived** tab is open, it follows these events too: a card archived by someone else appears at the top, and a card someone else unarchives or deletes disappears from the list. The count and **Load more** stay accurate.
 
 ## Analytics and dwell time
 
@@ -68,6 +68,6 @@ Archived cards count toward the typed confirmation:
 - A board with no active cards but hundreds of archived ones can no longer be deleted with a single click.
 - Only a board with no cards at all deletes without typing its name.
 
-> **Added in 1.2** (#1289)
+> **Added in 1.2**
 
 The active card count shown elsewhere (for example on the dashboard) still excludes archived cards; the delete dialogs report the two numbers separately.

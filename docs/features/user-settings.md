@@ -2,8 +2,6 @@
 
 Open your avatar menu at the right of the header and choose **Settings**.
 
-**Why it matters:** These preferences belong to you, not to a board, so they follow you across boards.
-
 ## Profile
 
 **Settings → Profile** holds your name, email address, username, and how dates and numbers are shown to you.

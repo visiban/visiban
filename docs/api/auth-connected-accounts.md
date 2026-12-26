@@ -4,7 +4,7 @@ List, connect, re-authenticate and disconnect the sign-in providers on your own 
 
 **Why it matters:** disconnecting the wrong provider can cost you a way to sign in.
 
-**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [Common errors](authentication.md#common-errors).
+See [send the token](authentication.md#2-make-authenticated-requests), [Common errors](authentication.md#common-errors).
 
 ---
 
@@ -12,7 +12,7 @@ List, connect, re-authenticate and disconnect the sign-in providers on your own 
 
 ## `GET /api/v1/auth/me/connected-accounts/`
 
-List the sign-in providers the caller has connected. One row per provider configured on the instance, plus any provider the caller is still connected to that the operator has since removed. Added in 1.2 (#1314).
+List the sign-in providers the caller has connected. One row per provider configured on the instance, plus any provider the caller is still connected to that the operator has since removed. Added in 1.2.
 
 **Permission:** Requires authentication. Only the caller's own accounts are listed.
 
@@ -97,7 +97,7 @@ The recent-authentication rule above still applies at the callback. An account w
 | `404 Not Found` | No such provider, or it isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
 | `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched): `{"detail": "Couldn't start connecting that account. Please try again."}` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Token caller:** checked before the provider is looked up, so the answer is the same for every provider.
 - **`403 Forbidden`:** also returned when the CSRF token or trusted origin check fails, or a forced change is pending.
@@ -155,20 +155,20 @@ None of these records anything.
 | `429 Too Many Requests` | The general per-user API rate limit (5000 requests per hour by default) is used up |
 | `502 Bad Gateway` | The authorization URL couldn't be built: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Token caller:** the message is shared with the connect start. Checked before the provider is looked up.
 - **`403 Forbidden`:** also returned when the CSRF token or trusted origin check fails, or a forced change is pending.
 
 ## `DELETE /api/v1/auth/me/connected-accounts/{provider}/`
 
-Disconnect a provider from the caller's account. Added in 1.2 (#1314).
+Disconnect a provider from the caller's account. Added in 1.2.
 
-**Permission:** Requires authentication. Only the caller's own accounts can be named. **Interactive session only** (1.2, #1794): a request authenticated with a token (a personal access token, whatever its scopes, or the login API token) is refused with `403 Forbidden`, so a leaked token cannot remove a way to sign in.
+**Permission:** Requires authentication. Only the caller's own accounts can be named. **Interactive session only** (1.2): a request authenticated with a token (a personal access token, whatever its scopes, or the login API token) is refused with `403 Forbidden`, so a leaked token cannot remove a way to sign in.
 
 **Request body:** none.
 
-**Response** `204 No Content` — no body. Re-fetch [`GET /api/v1/auth/me/connected-accounts/`](#connected-accounts) to show the new state. Before 1.2.0 GA this returned `200` with the refreshed list; it was changed to `204` to match the other 1.2 revoke endpoints (#2005).
+**Response** `204 No Content` — no body. Re-fetch [`GET /api/v1/auth/me/connected-accounts/`](#connected-accounts) to show the new state.
 
 | Status | Reason |
 |---|---|

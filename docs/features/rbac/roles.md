@@ -7,7 +7,7 @@ Five roles control access at the group, board, and site level; the tables below 
 
 **Why it matters:** Getting a role wrong either blocks a contributor from doing their job or gives a reviewer write access they shouldn't have. This page supersedes any other permission table in these docs; if another page's description ever disagrees with this one, this page is correct.
 
-**Go deeper:** how group membership cascades down to boards is in [Group Inheritance](inheritance.md), and assigning roles is in [Managing Roles](managing.md).
+How group membership cascades down to boards is in [Group Inheritance](inheritance.md), and assigning roles is in [Managing Roles](managing.md).
 
 ## Role hierarchy
 
@@ -209,7 +209,7 @@ Visiban tracks two flags on the User model, independent for accounts that are no
 | `is_site_admin` | Access to the admin panel (`/admin`) and admin API (`/api/v1/admin/*`), and protection from demotion |
 | `can_access_all_content` | Read/write access to every board and group on the instance, regardless of membership |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`is_site_admin`:** it does **not** grant board or group access on its own.
 - **`can_access_all_content`:** this is the flag that bypasses board-level role checks.

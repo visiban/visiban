@@ -4,8 +4,6 @@
 
 Open **Summary** in the toolbar toggle for a health check across all swimlanes: card counts, finished cards and blocked cards.
 
-**Why it matters:** It shows which pipelines are finishing work without opening each one.
-
 ## Summary widgets
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

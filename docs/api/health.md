@@ -6,9 +6,9 @@ Point your liveness probe at `/api/health/liveness/` and your readiness probe at
 curl -i http://localhost:8000/api/health/readiness/   # 200 {"status": "ok"}, 200 {"status": "degraded"} if only Valkey is down, 503 if the database is down
 ```
 
-**Why it matters:** the two probes answer different questions. A failed liveness probe means restart the container; a failed readiness probe means stop sending it traffic.
+The two probes answer different questions. A failed liveness probe means restart the container; a failed readiness probe means stop sending it traffic.
 
-**The big picture:** two unauthenticated endpoints for liveness and readiness probes — usable with Kubernetes, Docker Compose `healthcheck` directives, or any uptime monitoring tool.
+Two unauthenticated endpoints for liveness and readiness probes — usable with Kubernetes, Docker Compose `healthcheck` directives, or any uptime monitoring tool.
 
 **By the numbers:**
 
@@ -17,7 +17,7 @@ curl -i http://localhost:8000/api/health/readiness/   # 200 {"status": "ok"}, 20
 | `GET /api/health/liveness/` | Process is running; no external checks | `200` | Restart the container |
 | `GET /api/health/readiness/` | Database reachable (Valkey is reported, not required) | `200` | `503`; withhold traffic |
 
-**Go deeper:** the [Kubernetes example](#kubernetes-example) has both probes ready to paste.
+See the [Kubernetes example](#kubernetes-example) has both probes ready to paste.
 
 ## `GET /api/health/liveness/`
 
@@ -69,7 +69,7 @@ The server log carries one `Cache unreachable (...)` warning per affected compon
 }
 ```
 
-Only the database can fail readiness, so `db` is the only key that appears in `errors`, with the fixed value `unavailable`. (Before 1.3 a Valkey failure returned `503` with a `redis` key; it now returns the `200` `degraded` response above.) Failure details are written to the server log, not the response.
+Only the database can fail readiness, so `db` is the only key that appears in `errors`, with the fixed value `unavailable`. Failure details are written to the server log, not the response.
 
 Use this as a **readiness probe**. Traffic should not be routed to the instance until it returns `200`.
 

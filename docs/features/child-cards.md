@@ -4,8 +4,6 @@
 
 Give a card child cards on another board when the work needs its own workflow.
 
-**Why it matters:** the parent shows progress without anyone copying status between boards.
-
 ## Child cards setting
 
 <a id="child-cards"></a>
@@ -73,7 +71,7 @@ The name appears in two places: on a child card, the parent row is labeled with 
 
 A card on a board whose cards cannot have children can be linked to one **parent** card on another board. The parent's own columns and this card's columns stay independent: moving one never moves the other.
 
-An archived card cannot be linked to a parent and its Needed cannot be changed; restore it first. Unlinking a parent or child still works on an archived card (*since 1.3*, #1957).
+An archived card cannot be linked to a parent and its Needed cannot be changed; restore it first. Unlinking a parent or child still works on an archived card (*since 1.3*).
 
 - **Link a parent.** The **Parent** row at the top of the card details reads "Not linked" with a **Link a parent** button, for members and admins, when you belong to at least one parent board.
     - The picker lists those boards in a **Board** select; search by title or card number, then choose **Link to** *card* (Up, Down and Enter work).

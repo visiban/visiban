@@ -147,7 +147,7 @@ you save.
 
 ## On the board
 
-*Added in 1.3* (#2656). The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
+*Added in 1.3*. The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
 
 - **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. The dense layout shows "2 unmet".
     - A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead.

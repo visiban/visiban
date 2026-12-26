@@ -4,8 +4,6 @@
 
 The Children tab on a parent card lists its children and lets you act on them.
 
-**Why it matters:** you can follow the work without opening the child's board.
-
 ## Children tab (parent side)
 
 A card on a parent board has a **Children** tab between **Card** and **Comments and history**, with the number of its children in the tab name. The tab is a filtered view of the children's board, scoped to this card: the children stay ordinary cards on their own board, with that board's columns, colors, WIP limits and history.

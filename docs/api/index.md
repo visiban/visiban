@@ -8,9 +8,9 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/boards/
 
 **Why it matters:** versioned REST endpoints live under the `/api/v1/` prefix. Most need a valid token or session, and an unauthenticated request gets `401`; the exceptions are public endpoints, such as the health probes, sign-in, and the public share-link board.
 
-**Go deeper:** the reference table below, [versioning policy](#versioning-policy), and [common conventions](#common-conventions) (errors, pagination, maintenance mode).
+See the reference table below, [versioning policy](#versioning-policy), and [common conventions](#common-conventions) (errors, pagination, maintenance mode).
 
-**The big picture:** Visiban exposes a REST JSON API. All endpoints require an authenticated session unless noted otherwise.
+Visiban exposes a REST JSON API. All endpoints require an authenticated session unless noted otherwise.
 
 **Base URL:** `http://localhost:8000/api/v1` (dev) or `https://<your-domain>/api/v1` (production)
 
@@ -124,7 +124,7 @@ Not every error has a `code`; each endpoint's page documents its error bodies. V
 
 This covers:
 
-- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
+- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
 - `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`:
     - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter) (*added in 1.3*)
     - `period` on `throughput` and `overview`
@@ -134,11 +134,11 @@ This covers:
 - `GET /boards/{id}/movements/`: `moved_after`, `moved_before`, `swimlane_id`, `to_column_id`, `moved_by_id` and `parent_id`
 - `GET /boards/{id}/events/`: `after` and `limit`
 - An `offset` above `2^62` on `GET /boards/{id}/movements/`, `GET /boards/{id}/cards/`, `GET /boards/{id}/cards/archived/` and `GET /boards/{id}/cards/{id}/timeline/`
-- `GET /boards/{id}/cards/{id}/timeline/`: an unknown group in `event_types`. Before 1.2 this body was `{detail}` only; `code` is added
+- `GET /boards/{id}/cards/{id}/timeline/`: an unknown group in `event_types`.
 - `GET /admin/action-log/`: `action`
 - `GET /admin/board-invite-links/`: `status`
 - `GET /cards/`: a `cursor` that cannot be decoded, or whose position is not a timestamp Postgres can store (not a valid date and time, or a UTC offset of 16 hours or more)
-- A `search` containing a NUL (0x00) character on `GET /cards/`, `GET /admin/users/`, `GET /users/` and `/boards/{id}/cards/`, both the list and the card detail routes (`GET`, `PUT`, `PATCH`, `DELETE` on `/boards/{id}/cards/{id}/`), and an `exclude_type` containing one on `GET /boards/{id}/movements/`. These were a `500` on PostgreSQL before 1.3 (#1887). The `detail` names the parameter: `"search must not contain NUL (0x00) characters."`
+- A `search` containing a NUL (0x00) character on `GET /cards/`, `GET /admin/users/`, `GET /users/` and `/boards/{id}/cards/`, both the list and the card detail routes (`GET`, `PUT`, `PATCH`, `DELETE` on `/boards/{id}/cards/{id}/`), and an `exclude_type` containing one on `GET /boards/{id}/movements/`. The `detail` names the parameter: `"search must not contain NUL (0x00) characters."`
 - Card filter parameters whose value fails the filter's type check, on `GET /boards/{id}/cards/` and `GET /cards/`. These also keep the field-keyed entry the board card list has answered with since 1.1, so a 1.1 client that reads it is unaffected:
 
 ```json
@@ -407,7 +407,7 @@ parameter still `400`, whatever the limits.
 
 ### Actor fields ("who did it")
 
-> **Settled in 1.2** (#1663)
+> **Settled in 1.2**
 
 Resources that record which user did something use one of three shapes. Each is
 deliberate, and none will be removed or renamed in 1.x:
@@ -456,4 +456,4 @@ Endpoints that return a foreign key as an integer id may support a nested compan
 
 `group` is the only expansion implemented today. The parameter is parsed as a comma-separated list (e.g. `?expand=group,other`), so values can be combined as more expansions are added, but any value other than `group` is silently ignored. The original FK id fields (`group`, `group_name`) always remain in the response for backward compatibility.
 
-The `ancestors` field on the expanded `group_detail` payload is root-first and excludes the group itself (already in `name`), which lets you render breadcrumbs without a follow-up request. Added in 1.1 (#845).
+The `ancestors` field on the expanded `group_detail` payload is root-first and excludes the group itself (already in `name`), which lets you render breadcrumbs without a follow-up request. Added in 1.1.

@@ -2,8 +2,6 @@
 
 Filters, saved filters, overlays, presets, and views change what you see, not the cards.
 
-**Why it matters:** a large board is only readable when you can narrow it to the question in front of you.
-
 ## Filter panel
 
 The toolbar's **Filters** button opens a panel. Its header, search box and footer stay in place; only the list scrolls.

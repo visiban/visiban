@@ -2,15 +2,11 @@
 
 Manage accounts, and list or revoke Personal Access Tokens created before 1.2.
 
-**Why it matters:** these endpoints control who can get into the instance.
-
 ---
 
 ## Users
 
 List, edit, deactivate, and unlock accounts.
-
-**Why it matters:** this is how an admin manages access to the instance.
 
 **Watch out:** you cannot deactivate your own account, and only a superuser can deactivate or unlock a superuser account.
 
@@ -89,7 +85,7 @@ Paginated list of all accounts on the instance. Site admin only.
 | `last_login` | ISO 8601\|null | *(1.3+)* Read-only. The account's last browser sign-in (password or a sign-in provider), or `null` if it never signed in. |
 | `owned_boards` | array | Boards owned by this user — each entry has `id`, `uid`, and `name`. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`is_superuser`:**
     - Superuser status implies `is_site_admin` and `can_access_all_content`, and neither can be cleared through `PATCH` while it is set, so the admin panel does not offer **Demote admin** or **Revoke all-content** on these rows.
@@ -104,7 +100,7 @@ Paginated list of all accounts on the instance. Site admin only.
 - `admins` overlaps `active` and `deactivated` (a deactivated admin is in both `deactivated` and `admins`), so the four numbers do not add up to `all`.
 - Without a `search` they are the site's totals.
 - *(1.3+)* `inactive` is included; it checks token use as well as `last_login`, so an account that works only through a token is not counted as inactive.
-`activity` *(1.3+, #3184)* is on every page too, and follows `search` and ignores `status` in the
+`activity` *(1.3+)* is on every page too, and follows `search` and ignores `status` in the
 same way. It counts **active** accounts only:
 
 | Key | Accounts counted |
@@ -132,8 +128,8 @@ Create a new local account. Site admin only.
 
 | Field | Required | Notes |
 |---|---|---|
-| `username` | Yes | Must be unique on the instance (case-insensitive), and since 1.2 can't be another active user's email address (#1221) |
-| `email` | Yes | Must be unique on the instance, and since 1.2 can't be another active user's email or any user's username, compared ignoring case (#1221) |
+| `username` | Yes | Must be unique on the instance (case-insensitive), and since 1.2 can't be another active user's email address |
+| `email` | Yes | Must be unique on the instance, and since 1.2 can't be another active user's email or any user's username, compared ignoring case |
 | `password` | Yes | Minimum 12 characters |
 | `force_password_reset` | No | Default `true` — the user must set a new password on first login |
 
@@ -201,7 +197,7 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 | `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. |
 | `409 Conflict` | `{"code": "owned_boards", "detail": "...", "owned_boards": [{"id", "uid", "name"}, ...]}` | Caller tried to deactivate a user who owns one or more boards. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`400` grant refused:** this is a caller who is not an active superuser setting `can_access_all_content: true` on an account that does not have it. Nothing in the request is applied.
 - **`403`:** *(1.3+)* a demotion (`is_site_admin: false`) or deactivation (`is_active: false`) verifies the caller's access again when the change is applied; if it no longer holds, this response is returned and nothing is changed.
@@ -223,7 +219,7 @@ Deactivate a user account and transfer ownership of any boards they own to other
 
 Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2-behavior.md)).
 
-*(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websocket-connecting.md#board-channel) with the new `owner`, recorded in the board's change feed. A board in a group also receives it on that [group's channel](websocket-group-channel.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
+*(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websocket-connecting.md#board-channel) with the new `owner`, recorded in the board's change feed. A board in a group also receives it on that [group's channel](websocket-group-channel.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload.
 
 **Permission:** `IsSiteAdmin`. Cannot deactivate your own account. Only a superuser can deactivate a superuser account (`400`).
 
@@ -280,17 +276,17 @@ After a successful deactivation with transfers, `owned_boards` will be `[]` — 
 | `403 Forbidden` | Caller is not a site admin. |
 | `409 Conflict` | User owns one or more boards and no `transfers` were provided |
 
-**Yes, but:** *(1.3+)* the caller's access is verified again when the deactivation is applied; if it no longer holds, the `403` is returned and nothing is changed.
+*(1.3+)* the caller's access is verified again when the deactivation is applied; if it no longer holds, the `403` is returned and nothing is changed.
 
 If a `transfers` item is malformed (missing or non-integer `board_id` or `transfer_to`), the `400` body keys the item errors by zero-based item index, for example `{"transfers": {"1": {"board_id": ["A valid integer is required."]}}}`; valid items are omitted. Through 1.2.0-beta.1 (Django REST framework 3.17) this was an array with one entry per item.
 
 ### `POST /api/v1/admin/users/{id}/clear-lockout/`
 
-Clear the target user's per-account login lockout early (#1203). The `login_failed` lockout (5 failed login or password-change attempts / 5 minutes; see [Rate limiting](../architecture/deployment.md#rate-limiting)) normally expires on its own. This endpoint lets a site admin lift it at once, for a user who can't wait and either can't complete a password reset (the other early-recovery path, which clears it automatically) or has no need to change their password.
+Clear the target user's per-account login lockout early. The `login_failed` lockout (5 failed login or password-change attempts / 5 minutes; see [Rate limiting](../architecture/deployment.md#rate-limiting)) normally expires on its own. This endpoint lets a site admin lift it at once, for a user who can't wait and either can't complete a password reset (the other early-recovery path, which clears it automatically) or has no need to change their password.
 
 **Permission:** `IsSiteAdmin`. Only a superuser can clear the lockout of a superuser account (`400` otherwise).
 
-Idempotent — calling it on an account that isn't currently locked out succeeds and changes nothing. Visiban accepts login by username or email, and since 1.2 (#1206) both count against one lockout keyed on the account. The call clears that lockout, plus the username- and email-string buckets (used for identifiers that don't resolve to exactly one account, and by lockouts recorded before the upgrade).
+Idempotent — calling it on an account that isn't currently locked out succeeds and changes nothing. Visiban accepts login by username or email, and since 1.2 both count against one lockout keyed on the account. The call clears that lockout, plus the username- and email-string buckets (used for identifiers that don't resolve to exactly one account, and by lockouts recorded before the upgrade).
 
 **Request body:** none.
 
@@ -313,7 +309,7 @@ List and revoke personal access tokens created before 1.2.
 
 ### `GET /api/v1/admin/legacy-tokens/`
 
-> **Added in 1.3** (#1571)
+> **Added in 1.3**
 
 List every unexpired personal access token created before 1.2 (no scopes recorded), across all
 users, so an administrator can ask each owner to replace theirs before
@@ -360,7 +356,7 @@ email address is not included.
 
 ### `DELETE /api/v1/admin/legacy-tokens/{id}/`
 
-> **Added in 1.3** (#3045)
+> **Added in 1.3**
 
 Revoke one listed legacy token, whoever owns it. This is the same revocation the owner gets from
 [`DELETE /api/v1/auth/tokens/{id}/`](auth-tokens.md#delete-apiv1authtokensid): the token is deleted, so the next request
