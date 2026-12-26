@@ -53,7 +53,7 @@ DEAL_DESK = {
         ("Agree multi-year terms with Summit Financial", "A three-year term at a fixed rate.",
          2, 1, "high", "maya", ("Non-standard terms", "Closing soon"), [("jordan", "Sent back: add a cap on the yearly increase, and put the start date in the order form.")], 1, 4),
         ("Settle the flagged contract clause with Avon Insurance", "New wording for the one clause that legal review flagged.",
-         1, 1, "high", "jordan", ("Non-standard terms", "Closing soon"), [("jordan", "New wording sent to their counsel.")], 4, -1),
+         1, 1, "high", "admin", ("Non-standard terms", "Closing soon"), [("admin", "New wording sent to their counsel.")], 4, -1),
         ("Answer Avon Insurance's security questionnaire", "Their questionnaire for suppliers that hold claims data.",
          3, 2, "medium", "maya", (), [], 5, None),
         ("Approve a multi-year discount for Jeddah Retail", "A discount on the 200-store renewal in exchange for three years.",
@@ -137,7 +137,7 @@ DEAL_DESK = {
     "relations": [],
     "external_refs": {},
     "blocks": [
-        ("Settle the flagged contract clause with Avon Insurance", "jordan", "Waiting for the customer's counsel to answer.", None, "external"),
+        ("Settle the flagged contract clause with Avon Insurance", "admin", "Waiting for the customer's counsel to answer.", None, "external", None, 2),
     ],
     "structure": {
         "wip": {}, "sub_columns": {}, "placement": {}, "tracks": {}, "field_sets": [], "entry_requirements": {},

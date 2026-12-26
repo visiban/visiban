@@ -56,7 +56,7 @@ _POINTS = {
 }
 _RELEASES = {
     "Backlog": ("1.5", "Later", "1.5", "Later", "1.4"), "In Progress": ("1.4", "1.5"), "Review": ("1.4", "1.4", "1.5"),
-    "Rollout": ("1.4",), "Done": ("1.4",),
+    "Done": ("1.4",),
 }
 
 

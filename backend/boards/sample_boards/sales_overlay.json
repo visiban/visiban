@@ -1355,17 +1355,17 @@
       "external_ref": null,
       "comments": [
         {
-          "author": "demo2",
-          "body": "OSA walked their architects through the event-streaming design; no blockers on our side.",
-          "created_at": "2026-03-13T00:00:00+00:00",
+          "author": "demo1",
+          "body": "Deputy CIO wants a reference call with another tier-one bank before the board meeting.",
+          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
         },
         {
-          "author": "demo1",
-          "body": "Deputy CIO wants a reference call with another tier-one bank before the board meeting.",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "author": "demo2",
+          "body": "OSA walked their architects through the event-streaming design; no blockers on our side.",
+          "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -1608,6 +1608,17 @@
           "column_name": null
         },
         {
+          "event_type": "comment_added",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo1",
+          "created_at": "2026-03-06T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "checklist_item_checked",
           "from_value": "",
           "to_value": "Discovery workshop",
@@ -1646,17 +1657,6 @@
           "to_value": "",
           "actor": "demo2",
           "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2917,7 +2917,7 @@
         },
         {
           "author": "demo1",
-          "body": "Legal returned redlines on data residency; counsel is turning them now.",
+          "body": "Counsel has their data residency redlines and is turning them now.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -6563,7 +6563,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Retrospective validation shows strong recall; clinicians want more on false positives.",
+          "body": "Retrospective validation shows strong recall; our OSA is taking the clinicians through the false positives.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -7439,7 +7439,7 @@
         {
           "author": "demo2",
           "body": "Underwriting leadership wants a reference before expanding. Escalated to our VP.",
-          "created_at": "2026-03-07T00:00:00+00:00",
+          "created_at": "2026-02-25T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -7658,6 +7658,17 @@
           "column_name": null
         },
         {
+          "event_type": "comment_added",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo2",
+          "created_at": "2026-02-25T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "Complete",
@@ -7665,17 +7676,6 @@
           "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Security review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo2",
-          "created_at": "2026-03-07T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
           "assigned_by": null,
           "column_name": null
         },
@@ -11346,7 +11346,7 @@
         {
           "author": "demo3",
           "body": "Compliance flagged a data residency question; OSA is drafting the response.",
-          "created_at": "2026-03-12T00:00:00+00:00",
+          "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -11590,7 +11590,7 @@
           "from_value": "",
           "to_value": "",
           "actor": "demo3",
-          "created_at": "2026-03-12T00:00:00+00:00",
+          "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,

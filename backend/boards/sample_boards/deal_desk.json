@@ -1492,7 +1492,7 @@
       "column": "In review",
       "swimlane": "Contract terms",
       "priority": "high",
-      "assignee": "demo2",
+      "assignee": "demo3",
       "labels": [
         "Closing soon",
         "Non-standard terms"
@@ -1513,7 +1513,7 @@
       "external_ref": null,
       "comments": [
         {
-          "author": "demo2",
+          "author": "demo3",
           "body": "New wording sent to their counsel.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
@@ -1558,7 +1558,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo2",
+          "to_value": "demo3",
           "actor": "demo2",
           "created_at": "2026-03-06T06:00:00+00:00",
           "imported_from_username": null,
@@ -1611,11 +1611,22 @@
           "column_name": null
         },
         {
+          "event_type": "comment_added",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo3",
+          "created_at": "2026-03-11T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "blocked",
           "from_value": "",
           "to_value": "Waiting for the customer's counsel to answer.",
-          "actor": "demo2",
-          "created_at": "2026-03-10T12:00:00+00:00",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1625,32 +1636,21 @@
           "event_type": "block_category_changed",
           "from_value": "",
           "to_value": "external",
-          "actor": "demo2",
-          "created_at": "2026-03-10T12:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo2",
-          "created_at": "2026-03-11T00:00:00+00:00",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
           "column_name": null
         }
       ],
-      "blocked_at": "2026-03-10T12:00:00+00:00",
+      "blocked_at": "2026-03-13T00:00:00+00:00",
       "blocked_reason": "Waiting for the customer's counsel to answer.",
       "blocked_until": null,
       "blocks": [
         {
-          "blocked_at": "2026-03-10T12:00:00+00:00",
-          "blocked_by": "demo2",
+          "blocked_at": "2026-03-13T00:00:00+00:00",
+          "blocked_by": "demo3",
           "reason": "Waiting for the customer's counsel to answer.",
           "unblocked_at": null,
           "unblocked_by": null,

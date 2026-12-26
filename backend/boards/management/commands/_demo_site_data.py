@@ -206,10 +206,10 @@ BOARDS = [
             ("Audit endpoints for IDOR", "Confirm every detail endpoint checks object-level access.", 2, 1, "urgent", "admin", ("Tech debt",),
              [("maya", "Found two candidates in the attachments routes; filed follow-ups.")], 1, 1),
             ("Add health check for the load balancer", "A cheap /healthz that checks the DB connection.", 4, 1, "medium", "jordan", ("Feature",), [], 0, None),
-            ("Upgrade PostgreSQL 15 to 16", "Plan the maintenance window and test the restore path.", 0, 2, "medium", None, ("Tech debt",), [], 6, 14),
-            ("Automated database backups to S3", "Nightly pg_dump with 14-day retention.", 1, 2, "high", "admin", ("Feature",),
+            ("Upgrade PostgreSQL 15 to 16", "Rehearse the switch to a replica and test the restore path.", 0, 2, "medium", None, ("Tech debt",), [], 6, 14),
+            ("Automated database backups to S3", "Nightly pg_dump with 14-day retention.", 1, 2, "high", "jordan", ("Feature",),
              [("jordan", "Restore drill scheduled for Friday.")], 2, 5),
-            ("Reduce frontend bundle below 200 KB gzipped", "Split the analytics charts into a lazy chunk.", 3, 0, "medium", "maya", ("Tech debt",), [], 5, 3),
+            ("Reduce frontend bundle below 200 KB gzipped", "Split the analytics charts into a lazy chunk.", 3, 0, "medium", "jordan", ("Tech debt",), [], 5, 3),
             ("Set up preview environments for merge requests", "One ephemeral stack per MR, torn down on merge.", 0, 2, "low", None, ("Feature",), [], 0, None),
             ("Migrate CI images to kaniko", "Drop Docker-in-Docker from the build jobs.", 4, 2, "medium", "jordan", ("Tech debt",), [], 1, None),
             ("Investigate flaky concurrent-moves test", "Fails roughly one run in twenty; suspect a missing row lock.", 1, 2, "high", "jordan", ("Bug",),
@@ -235,10 +235,10 @@ BOARDS = [
             "Add health check for the load balancer": {"Story points": "2"},
             "Upgrade PostgreSQL 15 to 16": {"Story points": "8", "Target release": "1.5"},
             "Automated database backups to S3": {"Story points": "5", "Target release": "1.4"},
-            "Reduce frontend bundle below 200 KB gzipped": {"Story points": "5", "Target release": "1.5"},
+            "Reduce frontend bundle below 200 KB gzipped": {"Story points": "5", "Target release": "1.4"},
             "Migrate CI images to kaniko": {"Story points": "3"},
             "Investigate flaky concurrent-moves test": {"Story points": "3", "Target release": "1.4"},
-            "Structured JSON logging": {"Story points": "3"},
+            "Structured JSON logging": {"Story points": "3", "Target release": "1.4"},
             "Write the on-call runbook": {"Story points": "2", "Target release": "1.5"},
         },
         "swimlane_fields": [
@@ -1397,14 +1397,16 @@ def _filler_cards(spec, count, subjects, places, column_counts, label_names):
 
 
 def _detail_filler(spec, generated, details):
-    """Give the generated cards ``details`` names their own description, lane and label."""
+    """Give the generated cards ``details`` names their own description, lane, label and, if it names one, assignee."""
     if set(details) - generated:
         raise ValueError(f"{spec['name']}: no generated card is called {sorted(set(details) - generated)}")
     lanes = [lane[0] for lane in spec["swimlanes"]]
     for i, card in enumerate(spec["cards"]):
         if card[0] in details:
-            description, lane, label = details[card[0]]
-            spec["cards"][i] = (card[0], description, card[2], lanes.index(lane), *card[4:6], (label,), *card[7:])
+            description, lane, label, *assignee = details[card[0]]
+            spec["cards"][i] = (
+                card[0], description, card[2], lanes.index(lane), card[4], *(assignee or card[5:6]), (label,), *card[7:],
+            )
 
 
 def _resolutions(**by_choice):
@@ -1428,7 +1430,7 @@ _STRUCTURE = {
             "Cache board summary: swimlane settings": ("Keep the row settings in the board summary cache, so a large board loads without reading them again.", "API", "Tech debt"),
             "Profile slow query: board header": ("The query that counts cards for the board header is slow on large boards.", "API", "Bug"),
             "Tighten validation: attachments": ("Refuse a file that is too large or not what its name says, a finding of the last security review.", "API", "Bug"),
-            "Add audit log entry: board header": ("Record who renamed a board or changed its settings, a finding of the last security review.", "API", "Feature"),
+            "Add audit log entry: board header": ("Record who renamed a board or changed its settings, a finding of the last security review.", "API", "Feature", "maya"),
         },
         "wip": {"In Progress": (8, 30), "Review": (24, 80)},
         "sub_columns": {"Review": ["Code review", "QA", "Ready to merge"]},

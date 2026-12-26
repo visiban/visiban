@@ -676,7 +676,7 @@
       "column": "Backlog",
       "swimlane": "Web App",
       "priority": "low",
-      "assignee": "demo1",
+      "assignee": "demo3",
       "labels": [
         "Feature"
       ],
@@ -725,7 +725,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo1",
+          "to_value": "demo3",
           "actor": "demo2",
           "created_at": "2026-03-09T01:12:00+00:00",
           "imported_from_username": null,
@@ -10944,7 +10944,7 @@
       "column": "Ready",
       "swimlane": "Security",
       "priority": "medium",
-      "assignee": "demo1",
+      "assignee": "demo2",
       "labels": [
         "Improvement"
       ],
@@ -11015,7 +11015,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo1",
+          "to_value": "demo2",
           "actor": "demo1",
           "created_at": "2026-03-10T04:48:00+00:00",
           "imported_from_username": null,

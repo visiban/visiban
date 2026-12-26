@@ -95,21 +95,24 @@ def _older_done_cards(board_name):
 
     Five of the overlay's deals were won before their delivery work on Customer
     Implementation began (#3507). What a deal needed from Deal Support or Deal
-    Desk was done while the deal was still open, so it is that old (#3529).
+    Desk was done while the deal was still open, so some of it is that old (#3529). A card
+    is named here only if it needs to be; ``DemoSiteDataModuleTests`` checks that.
     """
-    from boards.management.commands._demo_site_deal_desk import DEAL_DESK
-    from boards.management.commands._demo_site_deal_support import DEAL_SUPPORT
-
-    if board_name == OVERLAY:
-        return {
+    return {
+        OVERLAY: {
             "Branch analytics renewal", "Network analytics renewal", "Accessibility compliance integration",
             "Population health dashboards", "Research workspace renewal",
-        }
-    for spec in (DEAL_SUPPORT, DEAL_DESK):
-        if board_name == spec["name"]:
-            done = {i for i, (_name, _color, is_done) in enumerate(spec["columns"]) if is_done}
-            return {card[0] for card in spec["cards"] if card[2] in done}
-    return set()
+        },
+        "Deal Support": {
+            "Approve a three-year ramp for Evergreen's clinical platform",
+            "Demo the dashboards to Evergreen's population health team",
+            "Compile Harborview's branch analytics usage review",
+        },
+        "Deal Desk": {
+            "Agree one contract for all Atlas Retail Group stores", "Answer Brightwave Systems' security questionnaire",
+            "Answer Avon Insurance's security questionnaire", "Answer Cirrus Cloud's security questionnaire",
+        },
+    }.get(board_name, set())
 
 
 class _PinnedDemoSiteSeed:
@@ -2203,6 +2206,8 @@ class DemoSiteDataModuleTests(TestCase):
 
         for spec in (b for b in BOARDS if "cards" in b):
             done = {i for i, (_n, _c, is_done) in enumerate(spec["columns"]) if is_done}
+            older = _older_done_cards(spec["name"])
+            self.assertEqual(older, {c[0] for c in spec["cards"] if c[0] in older and c[2] in done and c[8] > 2})
             for card in spec["cards"]:
                 title, col_i, last_moved, due = card[0], card[2], card[8], card[9]
                 self.assertIsInstance(last_moved, int, title)
@@ -2211,7 +2216,7 @@ class DemoSiteDataModuleTests(TestCase):
                 self.assertNotIn(last_moved, (3, 7), title)
                 if col_i in done:
                     self.assertIsNone(due, title)
-                    if title not in _older_done_cards(spec["name"]):
+                    if title not in older:
                         self.assertLessEqual(last_moved, 2, title)
 
 

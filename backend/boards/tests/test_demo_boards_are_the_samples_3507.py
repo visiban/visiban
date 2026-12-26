@@ -636,6 +636,88 @@ class LinkedCardsAgreeTests(SimpleTestCase):
         }
         self.assertEqual(found, self.LANES)
 
+    #: The territory of every pipeline deal that waits for paperwork (#3529).
+    DEAL_LANES = {
+        "Atlas Retail Group -- 200-Store Operations Deal": "Japan & Korea",
+        "Brightwave Systems -- 300-Seat Migration from Jira": "EMEA",
+        "Summit Financial -- Compliance Workflow Package": "UK & Ireland",
+        "Avon Insurance -- Claims Processing Board": "UK & Ireland",
+        "Jeddah Retail -- 200-Store Operations License": "Middle East",
+        "Cirrus Cloud -- DevOps Pipeline Board License": "Southeast Asia",
+        "Coral Coast Health -- Patient Journey Board": "Middle East",
+        "Iberian Software -- Platform Migration 200 Users": "EMEA",
+        "Outback Mining -- Safety Incident Board": "ANZ",
+        "Acme Corp -- Annual Platform License": "North America",
+        "Celtic Insurance -- Claims Processing Board": "UK & Ireland",
+        "Nordic Finance Group -- SOC 2 Compliance Package": "EMEA",
+        "Frankfurt Finance -- Compliance Workflow Deal": "DACH",
+        "Vanguard Logistics -- 150-Seat Renewal + Expansion": "DACH",
+    }
+
+    def test_a_deal_that_waits_for_paperwork_sits_in_its_own_territory(self):
+        data = _sample(connected.PIPELINE)
+        parents = {row[1] for row in connected.LINKS if row[0] == connected.PIPELINE}
+        deals = {c["title"]: c for c in _active(data) if c["title"] in parents}
+        self.assertEqual({title: c["swimlane"] for title, c in deals.items()}, self.DEAL_LANES)
+        lanes = {s["name"] for s in data["swimlanes"]}
+        for title, card in deals.items():
+            with self.subTest(title):
+                # A description that names a territory names the card's own.
+                self.assertLessEqual({lane for lane in lanes if lane in card["description"]}, {card["swimlane"]})
+
+    def test_a_parent_waits_on_somebody_else(self):
+        """The one child its parent's own assignee holds is paperwork that was sent back to the rep (#3529)."""
+        cards = {(name, c["title"]): c for name in SPECS for c in _active(_sample(name))}
+        for parent_board, parent_title, child_board, child_title, *_rest in connected.LINKS:
+            parent, child = cards[parent_board, parent_title], cards[child_board, child_title]
+            with self.subTest(parent=parent_title, child=child_title):
+                if (child_board, child["column"]) == (connected.DEAL_DESK, "Needs changes"):
+                    self.assertIsNotNone(child["assignee"])
+                    self.assertEqual(child["assignee"], parent["assignee"])
+                elif child["assignee"]:
+                    self.assertNotEqual(child["assignee"], parent["assignee"])
+
+    #: (parent board, parent, how its comment starts, child): the comment that raises the need for a child.
+    RAISED_BY = (
+        (connected.OVERLAY, "Core ledger modernization", "Deputy CIO wants a reference", "Line up a tier-one bank reference for Harborview's deputy CIO"),
+        (connected.OVERLAY, "Claims automation proof of concept", "Requesting an OAE", "Assign an overlay AE to Bluefin's claims automation deal"),
+        (connected.OVERLAY, "Warehouse automation competitive eval", "No overlay AE or SA", "Assign an overlay AE and SA to Keystone's warehouse evaluation"),
+        (connected.OVERLAY, "Underwriting workflow expansion", "Underwriting leadership wants a reference", "Find an underwriting reference customer for Bluefin"),
+        (connected.OVERLAY, "Pharmacovigilance data lake", "Compliance flagged", "Answer Halcyon's data residency question for the safety data lake"),
+        (connected.PIPELINE, "Avon Insurance -- Claims Processing Board", "Legal review flagged", "Settle the flagged contract clause with Avon Insurance"),
+        (connected.PIPELINE, "Frankfurt Finance -- Compliance Workflow Deal", "Legal review flagged", "Review Frankfurt Finance's data processing agreement"),
+    )
+    #: The same, for the comment that reports a child as done.
+    REPORTED_BY = (
+        (connected.OVERLAY, "Pharmacovigilance data lake", "Residency response accepted", "Answer Halcyon's data residency question for the safety data lake"),
+        (connected.OVERLAY, "NOC consolidation observability", "Firewall change landed", "Connect Copperline's third NOC to the proof of value"),
+        (connected.OVERLAY, "Clinical data platform expansion", "Services scoping done", "Scope services for Evergreen's four new hospitals"),
+    )
+
+    def test_a_deals_comments_and_its_childrens_dates_tell_one_story(self):
+        cards = {(name, c["title"]): c for name in SPECS for c in _active(_sample(name))}
+
+        def written(board, parent, start):
+            return next(c["created_at"] for c in cards[board, parent]["comments"] if c["body"].startswith(start))
+
+        for board, parent, start, child in self.RAISED_BY:
+            with self.subTest(child=child, comment=start):
+                self.assertLessEqual(written(board, parent, start), cards[connected.DEFAULT_CHILD_BOARDS[board], child]["created_at"])
+        for board, parent, start, child in self.REPORTED_BY:
+            with self.subTest(child=child, comment=start):
+                done = cards[connected.DEFAULT_CHILD_BOARDS[board], child]["movements"][-1]["moved_at"]
+                self.assertGreaterEqual(written(board, parent, start), done)
+        # The firewall change let the last NOC in, so it was not connected while the deal still said two of three.
+        self.assertLess(
+            written(connected.OVERLAY, "NOC consolidation observability", "Proof of value is live on two of three"),
+            cards[connected.DEAL_SUPPORT, "Connect Copperline's third NOC to the proof of value"]["movements"][-1]["moved_at"],
+        )
+
+    def test_what_is_rolling_out_is_in_the_current_release(self):
+        rollout = [c for c in _active(_sample(connected.SOFTWARE)) if c["column"] == "Rollout"]
+        self.assertTrue(rollout)
+        self.assertEqual({c["custom_field_values"].get("Target release") for c in rollout}, {"1.4"})
+
     def test_a_child_is_in_rollout_under_an_initiative_that_has_not_shipped(self):
         program, team = _sample(connected.PROGRAM_BOARD_NAME), _sample(connected.SOFTWARE)
         stage = {c["title"]: c["column"] for c in _active(program)}
@@ -681,6 +763,13 @@ class _SalesChildBoardTests:
                 self.assertEqual(card["custom_field_values"]["Customer"], customer)
                 self.assertIn(customer.split()[0], title)
                 self.assertTrue(card["description"])
+
+    def test_an_open_block_started_in_the_column_the_card_is_in(self):
+        blocked = [c for c in self.cards.values() if c["blocked_at"]]
+        self.assertTrue(blocked)
+        for card in blocked:
+            with self.subTest(card["title"]):
+                self.assertGreater(card["blocked_at"], card["movements"][-1]["moved_at"])
 
     def _in(self, column):
         return [c for c in self.cards.values() if c["column"] == column]

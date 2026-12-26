@@ -13,7 +13,7 @@
     ],
     "file": "software_development.json",
     "order": 1,
-    "sha256": "8ffb44106351784e6ed959dc23b1710184fe27e652ca61d130b9a6a43429e776",
+    "sha256": "842a7d6b3d069b1ec75340ef13e99f3daf6693fa56cf03a5da3dc8d6a902be75",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -32,7 +32,7 @@
     ],
     "file": "sales_overlay.json",
     "order": 2,
-    "sha256": "1d67e8a71dbb9993f7437ceec801c236f8d98b6fbcb14a5c32a9b1ed0a5a0f51",
+    "sha256": "f478e0699838ecc06659fce88c7d324d70a5f9dd781318a526a2708b2c64b037",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -207,7 +207,7 @@
         {
           "parent": [
             0,
-            5
+            26
           ],
           "child": [
             1,
@@ -219,7 +219,7 @@
         {
           "parent": [
             0,
-            27
+            5
           ],
           "child": [
             1,
@@ -231,7 +231,7 @@
         {
           "parent": [
             0,
-            9
+            27
           ],
           "child": [
             1,
@@ -243,7 +243,7 @@
         {
           "parent": [
             0,
-            5
+            44
           ],
           "child": [
             1,
@@ -267,7 +267,7 @@
         {
           "parent": [
             0,
-            42
+            9
           ],
           "child": [
             1,
@@ -291,7 +291,7 @@
         {
           "parent": [
             0,
-            44
+            24
           ],
           "child": [
             1,
@@ -315,7 +315,7 @@
         {
           "parent": [
             0,
-            26
+            42
           ],
           "child": [
             1,
@@ -339,7 +339,7 @@
         {
           "parent": [
             0,
-            24
+            14
           ],
           "child": [
             1,
@@ -375,7 +375,7 @@
         {
           "parent": [
             0,
-            14
+            9
           ],
           "child": [
             1,
@@ -399,25 +399,25 @@
         {
           "parent": [
             0,
-            9
+            10
           ],
           "child": [
             1,
             30
           ],
-          "needed_at_column": null,
+          "needed_at_column": "Validate",
           "planned_released_at": null
         },
         {
           "parent": [
             0,
-            10
+            5
           ],
           "child": [
             1,
             31
           ],
-          "needed_at_column": "Validate",
+          "needed_at_column": null,
           "planned_released_at": null
         },
         {
@@ -509,8 +509,8 @@
               "event_type": "child_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo2",
-              "created_at": "2026-03-02T02:00:00+00:00",
+              "actor": "demo3",
+              "created_at": "2026-03-05T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -520,8 +520,8 @@
               "event_type": "child_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo3",
-              "created_at": "2026-03-05T02:00:00+00:00",
+              "actor": "demo2",
+              "created_at": "2026-03-08T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -538,7 +538,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo1",
-              "created_at": "2026-03-04T02:00:00+00:00",
+              "created_at": "2026-03-05T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -745,7 +745,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo3",
-              "created_at": "2026-02-14T02:00:00+00:00",
+              "created_at": "2026-02-05T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -841,7 +841,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo3",
-              "created_at": "2026-03-02T02:00:00+00:00",
+              "created_at": "2026-03-04T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1162,8 +1162,8 @@
               "event_type": "parent_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo2",
-              "created_at": "2026-03-02T02:00:00+00:00",
+              "actor": "demo3",
+              "created_at": "2026-02-05T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1174,6 +1174,23 @@
         {
           "board": 1,
           "card": 14,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo3",
+              "created_at": "2026-03-05T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 15,
           "rows": [
             {
               "event_type": "parent_linked",
@@ -1190,31 +1207,14 @@
         },
         {
           "board": 1,
-          "card": 15,
-          "rows": [
-            {
-              "event_type": "parent_linked",
-              "from_value": "",
-              "to_value": "",
-              "actor": "demo1",
-              "created_at": "2026-03-04T02:00:00+00:00",
-              "imported_from_username": null,
-              "item_text": null,
-              "assigned_by": null,
-              "column_name": null
-            }
-          ]
-        },
-        {
-          "board": 1,
           "card": 16,
           "rows": [
             {
               "event_type": "parent_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo3",
-              "created_at": "2026-03-05T02:00:00+00:00",
+              "actor": "demo1",
+              "created_at": "2026-03-03T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1247,8 +1247,8 @@
               "event_type": "parent_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo3",
-              "created_at": "2026-03-02T02:00:00+00:00",
+              "actor": "demo1",
+              "created_at": "2026-03-05T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1303,8 +1303,8 @@
               "event_type": "parent_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo1",
-              "created_at": "2026-03-03T02:00:00+00:00",
+              "actor": "demo3",
+              "created_at": "2026-02-25T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1349,7 +1349,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo3",
-              "created_at": "2026-02-14T02:00:00+00:00",
+              "created_at": "2026-03-04T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1383,7 +1383,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo3",
-              "created_at": "2026-02-25T02:00:00+00:00",
+              "created_at": "2026-03-06T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -1433,7 +1433,7 @@
               "event_type": "parent_linked",
               "from_value": "",
               "to_value": "",
-              "actor": "demo3",
+              "actor": "demo2",
               "created_at": "2026-03-06T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
@@ -1462,23 +1462,6 @@
         {
           "board": 1,
           "card": 30,
-          "rows": [
-            {
-              "event_type": "parent_linked",
-              "from_value": "",
-              "to_value": "",
-              "actor": "demo2",
-              "created_at": "2026-03-06T02:00:00+00:00",
-              "imported_from_username": null,
-              "item_text": null,
-              "assigned_by": null,
-              "column_name": null
-            }
-          ]
-        },
-        {
-          "board": 1,
-          "card": 31,
           "rows": [
             {
               "event_type": "parent_linked",
@@ -1528,6 +1511,23 @@
         },
         {
           "board": 1,
+          "card": 31,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-03-08T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
           "card": 33,
           "rows": [
             {
@@ -1544,7 +1544,7 @@
           ]
         }
       ],
-      "sha256": "7f02637b5d3040917c850e8c4a622224424112dcd3fd269c5d1e9eb6af2b686c"
+      "sha256": "91b4cd3def81f85cabc7f52fe530b5e5318c6cb4ae134860001abed9fe8db36f"
     }
   },
   {
@@ -1580,7 +1580,7 @@
     ],
     "file": "sales_pipeline.json",
     "order": 4,
-    "sha256": "73a13a61339af98143da668b24777b9734e4610cf21d69035c94ca1116f61ce1",
+    "sha256": "4578837c8b1e38d71943a8e34c3cbc214fd56fb14555ff184a9dde6765e373b6",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -2665,7 +2665,7 @@
           ]
         }
       ],
-      "sha256": "b98bed90b9654f134812d7ce74fc89aa51486fa779bd468459dc7671393407d5"
+      "sha256": "fbd05e2d916187c959de31990efec75413be95b62bace84456804e0283678303"
     }
   },
   {
@@ -2682,7 +2682,7 @@
     ],
     "file": "product_roadmap.json",
     "order": 5,
-    "sha256": "52aaca58e762ea7908d9bb91b51df548d415afff62447711df851fc5e60e2562",
+    "sha256": "1611bf73a897e342a8717ee8b6d709f7cf45837f5ab28cb031ddbb539429ea64",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -2882,7 +2882,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo2",
-              "created_at": "2026-03-02T02:00:00+00:00",
+              "created_at": "2026-02-27T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -3113,7 +3113,7 @@
               "from_value": "",
               "to_value": "",
               "actor": "demo2",
-              "created_at": "2026-03-02T02:00:00+00:00",
+              "created_at": "2026-02-27T02:00:00+00:00",
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
@@ -3314,7 +3314,7 @@
           ]
         }
       ],
-      "sha256": "549cb212a347ae58f710f5f26d478327400e78f35f6cc39bc587877a1309badb"
+      "sha256": "7839965c0cd8935487fca84c346b1c5d5589cd7476178b723ab5ce2af62fd63f"
     }
   },
   {
@@ -3464,7 +3464,7 @@
     ],
     "file": "software_team.json",
     "order": 13,
-    "sha256": "df5bea64be3a3b114aa7a52095b49dcf3eccbc361096f1478727ad0913362463",
+    "sha256": "c24f4ba6e9578b8b779067bf5fcc194025195ce8312a4905df180b69c2ba807d",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4080,7 +4080,7 @@
           ]
         }
       ],
-      "sha256": "051719d7e29793d5fc96fc142b48cd9d70b0c23fd99fda59732048acff774ca5"
+      "sha256": "017c36222cf6585d9fe6f7e2206ccb8a826d3998889be2b25c0b61d7ce8679c3"
     }
   },
   {
@@ -4115,7 +4115,7 @@
     ],
     "file": "deal_support.json",
     "order": 23,
-    "sha256": "d3da66b172759245fed8fafa566a6c1f6c4ac8641f33386aff70eeb6245f21f4",
+    "sha256": "372053e9b3bfc490c1f90331f3b41ae00b8d5996c160b785a5c0e07a5ad40182",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4134,7 +4134,7 @@
     ],
     "file": "deal_desk.json",
     "order": 24,
-    "sha256": "480b41f62a0b00999d69cce158156747fb97ea870c0af788887ea7a85fe57552",
+    "sha256": "dd95c6a8b24187a5413a92d21f2792735700354c876b2890423bf6b206c7edbd",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null

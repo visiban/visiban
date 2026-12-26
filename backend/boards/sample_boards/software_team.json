@@ -1096,7 +1096,7 @@
       "column": "Rollout",
       "swimlane": "Web app",
       "priority": "medium",
-      "assignee": "demo1",
+      "assignee": "demo2",
       "labels": [
         "Tech debt"
       ],
@@ -1108,7 +1108,7 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "5",
-        "Target release": "1.5",
+        "Target release": "1.4",
         "QA sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
@@ -1190,7 +1190,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo1",
+          "to_value": "demo2",
           "actor": "demo1",
           "created_at": "2026-02-23T18:00:00+00:00",
           "imported_from_username": null,
@@ -1235,7 +1235,7 @@
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "Not needed",
-          "actor": "demo1",
+          "actor": "demo2",
           "created_at": "2026-03-07T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": "QA sign-off",
@@ -2121,10 +2121,12 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "3",
+        "Target release": "1.4",
         "QA sign-off": "Passed"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
+        "Target release": null,
         "QA sign-off": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -2175,17 +2177,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": [
-            {
-              "requirement_uid": null,
-              "operator": "filled",
-              "operand": null,
-              "field_uid": null,
-              "field_name": "Target release",
-              "field_set_uid": null,
-              "field_set_name": "Planning"
-            }
-          ]
+          "entry_unmet": null
         },
         {
           "from_column": "Review",
@@ -3009,7 +3001,7 @@
     },
     {
       "title": "Upgrade PostgreSQL 15 to 16",
-      "description": "Plan the maintenance window and test the restore path.",
+      "description": "Rehearse the switch to a replica and test the restore path.",
       "next_action": "",
       "column": "Backlog",
       "swimlane": "Infrastructure",
@@ -3104,7 +3096,7 @@
       "column": "In Progress",
       "swimlane": "Infrastructure",
       "priority": "high",
-      "assignee": "demo3",
+      "assignee": "demo2",
       "labels": [
         "Feature"
       ],
@@ -3196,7 +3188,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo3",
+          "to_value": "demo2",
           "actor": "demo3",
           "created_at": "2026-03-09T04:48:00+00:00",
           "imported_from_username": null,
@@ -3252,7 +3244,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Nightly pg_dump job",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-09T17:16:48+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -3263,7 +3255,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Upload to S3 with a 14-day lifecycle",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-09T20:09:36+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -3274,7 +3266,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Restore drill",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-09T23:02:24+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -3285,7 +3277,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Document restore steps in the runbook",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-10T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -9785,7 +9777,7 @@
       "column": "Done",
       "swimlane": "API",
       "priority": "high",
-      "assignee": "demo3",
+      "assignee": "demo1",
       "labels": [
         "Feature"
       ],
@@ -9890,7 +9882,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo3",
+          "to_value": "demo1",
           "actor": "demo3",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
@@ -9935,7 +9927,7 @@
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "Passed",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-03-06T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": "QA sign-off",

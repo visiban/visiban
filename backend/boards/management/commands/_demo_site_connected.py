@@ -516,7 +516,8 @@ def _link_boards(seeded, users, acts, pairs):
             CardParentLink.objects.filter(pk=link.pk).update(planned_released_at=min(released_at, acts.latest))
 
 
-def _block(acts, card, actor, reason, start_frac, resolution=None, end_frac=None, category=None, until_days=None):
+def _block(acts, card, actor, reason, start_frac, resolution=None, end_frac=None, category=None, until_days=None,
+           blocked_at=None):
     """A manual block (#1149), open when ``resolution`` is None: row, card mirror and activity.
 
     ``category`` (#3020) is the block's Internal/External category; a block
@@ -524,9 +525,11 @@ def _block(acts, card, actor, reason, start_frac, resolution=None, end_frac=None
     the block's own time, as ``block_card`` does. ``until_days`` (#1842) is its
     "Waiting until" date, counted from the day it started; the
     ``block_until_changed`` rows are the ones block and unblock write.
+    ``blocked_at`` replaces the time ``start_frac`` gives, which is never after
+    the card's last move.
     """
     ET = CardActivity.EventType
-    blocked_at = _at(card, start_frac)
+    blocked_at = blocked_at or _at(card, start_frac)
     unblocked_at = _at(card, end_frac) if resolution is not None else None
     CardBlock.objects.create(
         card=card, board_id=card.board_id, card_uid=card.uid, card_title=card.title, blocked_at=blocked_at,
@@ -791,11 +794,13 @@ def add_card_states(spec, cards, users, anchor):
     with its activity, so the card and its history agree. A card, field, item
     or user the spec names wrongly raises at seed time.
 
-        blocks           [(card, actor, reason, resolution[, category[, until]])]; an open
+        blocks           [(card, actor, reason, resolution[, category[, until[, since]]])]; an open
                          block when resolution is None, else a closed one;
                          category (#3020) is "internal" or "external", absent
                          for uncategorized; until (#1842) is the "Waiting until"
-                         date in days from the block's start, absent for none
+                         date in days from the block's start, absent for none;
+                         since (#3529) is how many days ago an open block
+                         started, for one that began in the card's current column
         overrides        [(card, actor, (kind, ...), reason)]
         next_actions     {card: (text, actor)}
         checklist_plans  {card: (item_text, assignee, due_days_from_anchor)}
@@ -821,9 +826,11 @@ def add_card_states(spec, cards, users, anchor):
     ET = CardActivity.EventType
     acts = _Activities()
     for title, actor, reason, resolution, *rest in spec.get("blocks", ()):
-        category, until_days = (*rest, None, None)[:2]
+        category, until_days, since = (*rest, None, None, None)[:3]
         if resolution is None:
-            _block(acts, cards[title], users[actor], reason, 0.9, category=category, until_days=until_days)
+            blocked_at = anchor - datetime.timedelta(days=since) if since is not None else None
+            _block(acts, cards[title], users[actor], reason, 0.9, category=category, until_days=until_days,
+                   blocked_at=blocked_at)
         else:
             _block(acts, cards[title], users[actor], reason, 0.45, resolution, 0.6, category=category, until_days=until_days)
     for title, actor, kinds, reason in spec.get("overrides", ()):
