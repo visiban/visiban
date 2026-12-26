@@ -1068,7 +1068,7 @@ export default function FilterPanel({
           ))}
         </div>}
         {/* #2695 — saved filters as one-click presets in the pinned header, under search and scope. The
-            full list (rename, share, delete) stays in the filter bar's SavedFiltersDropdown. The row hides
+            full list, with delete, stays in the filter bar's SavedFiltersDropdown. The row hides
             while a query is typed, and when nothing is saved and nothing is active (nothing to save yet). */}
         {!needle && (savedFiltersLoading || savedFilters.length > 0 || hasChips) && (
           <div data-testid="filter-panel-saved" className="flex items-center gap-2 min-w-0">
