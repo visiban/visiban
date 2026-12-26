@@ -1,13 +1,17 @@
-import { test, expect, type Page } from './fixtures/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, SITE_CONFIG } from './fixtures/board'
 
 // The phone card sheet (#2905, spec #2893 § Phone), in a touch context: the tablist as a chip row,
 // key facts as 48px rows, and the Move / Add / Comment bar under the scrolling body. The bar is a
 // full-screen-sheet control (<= 640px); at 768 the sheet is not full screen and has no bar.
 
-async function openCard(page: Page) {
+async function openCard(page: Page, demo = false) {
   await routeAuth(page)
+  if (demo) {
+    await page.route('**/api/v1/auth/site-config/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...SITE_CONFIG, demo_mode: true }) }))
+  }
   const card = { ...CARD, due_date: '2999-01-01', assignee: BOARD_FULL.owner }
   await routeBoard(page, { ...BOARD_FULL, cards: [card] } as unknown as typeof BOARD_FULL)
   await page.goto(`/boards/${BOARD_FULL.id}`)
@@ -129,6 +133,58 @@ test.describe('phone card body height (#2905)', () => {
   })
 })
 
+// #3530: on a phone the Card tab's scroll body gets most of the sheet, in the shared demo too. The fixed
+// chrome (header, chip row, composer, bar, footer) was about 63% of the sheet on a 390x844 phone.
+async function bodyShare(dialog: Locator) {
+  const sheet = (await dialog.boundingBox())!
+  const body = (await dialog.getByRole('tabpanel').boundingBox())!
+  return body.height / sheet.height
+}
+
+for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+  for (const demo of [false, true]) {
+    test.describe(`phone card sheet space at ${width}x${height}${demo ? ', shared demo' : ''} (#3530)`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
+
+      test('the Card tab scroll body is at least 55% of the sheet', async ({ page }) => {
+        const dialog = await openCard(page, demo)
+        await expect(dialog.getByTestId('card-tab-composer')).toBeVisible()
+        await expect(dialog.getByTestId('card-phone-bar')).toBeVisible()
+        // Wait for the sheet to slide in and the card read to settle before measuring.
+        await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
+        await expect.poll(() => bodyShare(dialog)).toBeGreaterThanOrEqual(0.55)
+        console.log(`#3530 body share ${width}x${height} demo=${demo}: ${(await bodyShare(dialog)).toFixed(3)}`)
+        if (demo) {
+          // The composer's demo note takes no row while the box is empty, and shows once it has focus.
+          const composer = dialog.getByTestId('comment-composer-pinned')
+          const note = composer.getByText("This is a shared demo — comments aren't saved here.")
+          expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1)
+          await composer.locator('[contenteditable="true"]').focus()
+          await expect.poll(async () => (await note.boundingBox())!.height).toBeGreaterThan(10)
+          await expect(note).toBeInViewport()
+        }
+      })
+
+      test('header and bottom-stack controls stay 44px', async ({ page }) => {
+        const dialog = await openCard(page, demo)
+        await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
+        const targets = [
+          dialog.getByRole('button', { name: 'Back to board' }),
+          dialog.getByRole('button', { name: 'Close' }),
+          dialog.getByRole('tab').first(),
+          dialog.getByTestId('card-tab-composer').getByRole('button', { name: 'Post' }),
+          ...['Move', 'Add', 'Comment'].map((name) => dialog.getByTestId('card-phone-bar').getByRole('button', { name, exact: true })),
+        ]
+        for (const target of targets) {
+          if (!(await target.count())) continue
+          const b = (await target.boundingBox())!
+          expect(b.height).toBeGreaterThanOrEqual(44)
+        }
+      })
+    })
+  }
+}
+
 test.describe('tablet card sheet at 768px (#2905)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })
 
@@ -136,5 +192,8 @@ test.describe('tablet card sheet at 768px (#2905)', () => {
     const dialog = await openCard(page)
     await expect(dialog.getByRole('tab').first()).toBeVisible()
     await expect(page.getByTestId('card-phone-bar')).toHaveCount(0)
+    // #3530: at sm and up Archive and Delete stay pinned under the body.
+    await expect(dialog.getByTestId('card-sheet-footer')).toBeVisible()
+    await expect(dialog.getByRole('tabpanel').getByTestId('card-sheet-footer')).toHaveCount(0)
   })
 })

@@ -25,6 +25,12 @@ interface Props {
   className?: string;
   /** The Card tab's pinned form: Post beside the box and no reserved error line, so it takes little of a short sheet. */
   compact?: boolean;
+  /**
+   * The phone sheet's pinned form (#3530): while the box is empty and unfocused the demo note is screen-reader
+   * only (Post still names it through aria-describedby), and the empty status line takes no gap, so the pinned
+   * stack stays one row tall. The note shows once the box has focus or text, before anything is posted.
+   */
+  phoneSheet?: boolean;
   tourStep?: string;
   /**
    * Set while the sheet asks "Discard the draft and its N images?" (#3268): N inline images were
@@ -40,7 +46,7 @@ interface Props {
  * renders it on the Card tab (pinned) and on Comments and history, both over the same `value`, so
  * text typed in one shows in the other and a post clears both.
  */
-export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing }: Props) {
+export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, phoneSheet = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing }: Props) {
   const reasonId = `card-comment-demo-reason-${idSuffix}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const confirming = discardImageCount !== undefined;
@@ -96,10 +102,11 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       className="w-full max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
     />
   );
-  const demo = demoMode && <p id={reasonId} className="text-xs text-fg-muted">{demoReason}</p>;
+  const quietDemo = phoneSheet && value.trim() === "";
+  const demo = demoMode && <p id={reasonId} className={`text-xs text-fg-muted ${quietDemo ? "sr-only group-focus-within/composer:not-sr-only" : ""}`}>{demoReason}</p>;
   // The live region stays mounted so a failure is announced; compact reserves no height for it until there is one.
   const status = (
-    <p role="status" aria-live="polite" aria-atomic="true" className={compact ? "text-xs" : "text-xs min-h-4"}>
+    <p role="status" aria-live="polite" aria-atomic="true" className={compact ? `text-xs ${phoneSheet ? "empty:-mt-2" : ""}` : "text-xs min-h-4"}>
       {error ? <span className="text-danger">{error}</span> : waitNotice && <span className="text-fg-secondary">{waitNotice === "wait" ? "Wait for the image to finish uploading, then post." : "Image added. You can post now."}</span>}
     </p>
   );
@@ -109,7 +116,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       data-tour-step={tourStep}
       data-paste-target="comment"
       data-testid={`comment-composer-${idSuffix}`}
-      className={`flex flex-col gap-2 ${className}`}
+      className={`group/composer flex flex-col gap-2 ${className}`}
       onKeyDown={(e) => {
         // Escape in the discard question means "Keep editing": it never discards or closes the sheet.
         if (confirming && e.key === "Escape") {
