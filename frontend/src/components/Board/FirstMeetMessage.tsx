@@ -51,7 +51,7 @@ export function FirstMeetTip({ text, onDismiss, className = "mt-1.5", style }: {
  * and Board actions › Show column rules below 600px (the board toolbar's phone width, #3253), where BoardChromeMenu (View) never renders (#3233).
  */
 const upgradeLineMemberText = (phone: boolean) =>
-  `Column rules now show when they apply. Show them all the time: ${phone ? "Board actions" : "View"} › Show column rules.`;
+  `Column rules now show when they apply. Show them all the time: ${phone ? "Board actions" : "View"} › Show column rules${phone ? " (on the Board tab)" : ""}.`;
 export const UPGRADE_LINE_MEMBER_TEXT = upgradeLineMemberText(false);
 export const UPGRADE_LINE_MEMBER_PHONE_TEXT = upgradeLineMemberText(true);
 /** The admin line without its two links (no Preview as… or Board settings to open): the plain sentence. */

@@ -4143,12 +4143,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     publishColumnRulesSwitch(columnRulesSwitchOffered ? { boardId: board.id, checked: columnRulesSwitchOffered.checked, locked: columnRulesSwitchOffered.locked } : null);
   }, [board.id, columnRulesSwitchOffered?.checked, columnRulesSwitchOffered?.locked, columnRulesSwitchOffered]);
   useEffect(() => () => publishColumnRulesSwitch(null), []);
+  const columnRulesDrawnRef = useRef(columnRulesDrawn);
+  columnRulesDrawnRef.current = columnRulesDrawn;
   const columnRulesSwitchRef = useRef(columnRulesSwitch);
   columnRulesSwitchRef.current = columnRulesSwitch;
   useEffect(() => {
     const toggle = () => {
       const sw = columnRulesSwitchRef.current;
-      if (sw && !sw.locked) sw.onChange(!sw.checked);
+      if (sw && !sw.locked && columnRulesDrawnRef.current) sw.onChange(!sw.checked);
     };
     const openAdvanced = () => {
       setShowFilters(true);
