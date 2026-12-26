@@ -1,0 +1,1 @@
+- **Docs checks:** scheduled pipelines now check the external links written in `docs/`, without blocking merge requests. (#3428)
