@@ -40,7 +40,7 @@ Two exceptions.
 
 **Who can see it:** every board member, through the board's **History** view; users with [`can_access_all_content`](../features/rbac/roles.md#site-admin-and-content-access), who can open every board; and Django admin users with permission to view card movements (read-only).
 
-A deleted card's activity records are not in the **History** view. Since 1.3 they leave the board only in its [JSON export](../api/board-export-json.md#get-apiv1boardsidexportformatjson) (`deleted_card_history`), so they are readable by every member at or above the board's `export_min_role` (owners and site admins always), and by Django admin users with permission to view card activities (read-only). Since 1.3 the JSON export also carries a deleted card's block and gate transition records.
+A deleted card's activity records are not in the **History** view. Since 1.3 they leave the board only in its [JSON export](../api/board-export-json.md#get-apiv1boardsidexportformatjson) (`deleted_card_history`), so they are readable by every member at or above the board's `export_min_role` (owners and site admins always), and by Django admin users with permission to view card activities (read-only). The JSON export also carries a deleted card's block and gate transition records.
 
 **How long it lasts:** until the board is deleted, or until a superuser purges it with the command below. Nothing expires it on a schedule.
 
@@ -141,12 +141,12 @@ The selector that picks movement and block records also picks the card's [change
 
 **What changes:** in each matching `card.created`, `card.updated`, `card.unarchived` and `card.moved` event, the card's content values become `null`:
 
-- the card's `title`, `description`, `blocked_reason` (the free-text reason of a manual block, since 1.3) and `next_action` (the typed Next action, since 1.3);
+- the card's `title`, `description`, `blocked_reason` (the free-text reason of a manual block) and `next_action` (the typed Next action);
 - the `value` of each `custom_field_values` entry (the entry and its `field_definition` stay);
-- the `next_action` of each `dimension_plans` entry (since 1.3; `field_id`, `owner`, `target_date` and `updated_at` stay);
+- the `next_action` of each `dimension_plans` entry (`field_id`, `owner`, `target_date` and `updated_at` stay);
 - the `ref` and `url` of `external_ref` (`provider` stays);
 - in `card.moved`, the movement's `card_title` and `notes`, and the same card fields inside `card`;
-- the `reason` of the `override` object (since 1.3), on a `card.created`, `card.unarchived` or `card.moved` event that carries one.
+- the `reason` of the `override` object, on a `card.created`, `card.unarchived` or `card.moved` event that carries one.
 
 **What stays:** every key, and these values:
 

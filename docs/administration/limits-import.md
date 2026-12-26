@@ -40,7 +40,7 @@ Since 1.3 a native JSON import, including the `board.json` in an [import with fi
 
 - On PostgreSQL, a 5,000-card file writing 49,435 rows imported in about 8 seconds.
 - 20-board group files writing 46,700 to 49,900 rows took 6 to 22 seconds on a heavily loaded development machine, and 14 to 29 seconds to export again.
-- For a native JSON export with typical history (about 5.5 KB and 17.5 rows per card) the 50,000-row limit is reached first, at about 2,850 cards; the 25 MB file (since 1.3) holds about 4,700 such cards.
+- For a native JSON export with typical history (about 5.5 KB and 17.5 rows per card) the 50,000-row limit is reached first, at about 2,850 cards; the 25 MB file holds about 4,700 such cards.
 - 5,000 cards fit when they carry little history.
 
 !!! warning "Every proxy in front must accept the upload"
