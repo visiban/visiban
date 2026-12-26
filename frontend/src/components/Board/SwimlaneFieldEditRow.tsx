@@ -41,7 +41,7 @@ export default function SwimlaneFieldEditRow({ definition, value, onChange, onIn
     <div>
       {!isCheckbox && (
         <p className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary mb-1.5 flex items-center gap-1.5">
-          {definition.name}
+          <span className="min-w-0 break-words">{definition.name}</span>
           {definition.is_admin_only && <AdminOnlyFieldGlyph />}
         </p>
       )}

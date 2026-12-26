@@ -289,8 +289,8 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
 
           {!fixedHidden && !parentArchived && (offerDefault ? (
             <label className="flex min-h-11 items-center gap-2 text-sm text-fg-secondary">
-              <input type="checkbox" className="h-4 w-4 accent-primary focus:ring-2 focus:ring-primary-emphasis" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
-              Use {chosenBoard?.name} as the default for {boardName}
+              <input type="checkbox" className="h-4 w-4 shrink-0 accent-primary focus:ring-2 focus:ring-primary-emphasis" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
+              <span className="min-w-0 break-words">Use {chosenBoard?.name} as the default for {boardName}</span>
             </label>
           ) : (!hasDefault && !fixedVisible && !offerDefault && options.boards.length > 0 && (
             <p className="text-xs text-fg-muted">A board admin can set one so this step is skipped.</p>

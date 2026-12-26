@@ -226,7 +226,7 @@ export default function AnalyticsView({
     setFetched(null);
   }, [updateUrl]);
   return (
-    <div className="flex-1 relative overflow-y-auto bg-page" data-testid="analytics-page">
+    <div className="break-words flex-1 relative overflow-y-auto bg-page" data-testid="analytics-page">
       <div className="flex flex-col gap-4 p-4 min-w-0">
         <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone}
           loading={loading && !parentUnavailable} onRefresh={refresh} />

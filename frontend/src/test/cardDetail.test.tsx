@@ -857,15 +857,16 @@ describe('CardDetail', () => {
     const active = screen.getByRole('button', { name: 'Bug' })
     const idle = screen.getByRole('button', { name: 'Keep' })
 
-    // Idle: nothing but the name takes flow space, and the padding is symmetric.
-    expect(idle.children).toHaveLength(0)
+    // Idle: nothing but the name (in its own wrapping element, #2883) takes flow space, and the padding is symmetric.
+    expect(idle.children).toHaveLength(1)
+    expect(idle.firstElementChild).toHaveTextContent('Keep')
     expect(idle).toHaveClass('px-[1.125rem]')
     expect(idle).not.toHaveClass('px-2.5')
 
     // Active: a fixed-width, decorative check in the room the idle padding held.
     expect(active).toHaveClass('px-2.5', 'gap-1')
     expect(active).not.toHaveClass('px-[1.125rem]')
-    expect(active.children).toHaveLength(1)
+    expect(active.children).toHaveLength(2)
     expect(active.firstElementChild).toHaveClass('w-3', 'shrink-0')
     expect(active.firstElementChild).toHaveAttribute('aria-hidden', 'true')
   })

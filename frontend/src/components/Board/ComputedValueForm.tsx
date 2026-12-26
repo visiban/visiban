@@ -258,7 +258,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           />
         )}
         {scope === "columns" && (
-          <fieldset className="mt-2 flex flex-col gap-1">
+          <fieldset className="mt-2 min-w-0 flex flex-col gap-1">
             <legend className="sr-only">Columns to include</legend>
             {board.columns.map((c) => (
               <label key={c.id} className="flex items-center gap-2 min-h-9 max-sm:min-h-11 text-sm text-fg-secondary cursor-pointer">
@@ -266,9 +266,9 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
                   type="checkbox"
                   checked={columnIds.includes(c.id)}
                   onChange={(e) => setColumnIds((prev) => (e.target.checked ? [...prev, c.id] : prev.filter((x) => x !== c.id)))}
-                  className="rounded border-line-strong accent-primary focus:ring-2 focus:ring-primary-emphasis"
+                  className="shrink-0 rounded border-line-strong accent-primary focus:ring-2 focus:ring-primary-emphasis"
                 />
-                {c.name}
+                <span className="min-w-0 break-words">{c.name}</span>
               </label>
             ))}
           </fieldset>

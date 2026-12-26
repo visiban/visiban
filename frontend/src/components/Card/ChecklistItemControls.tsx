@@ -286,7 +286,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
                     onClick={() => choose(opt.id)}
                   >
                     <SelectedCheck selected={selected} testId="checklist-assignee-check" slotClassName="w-3 shrink-0 inline-flex" />
-                    {opt.name}
+                    <span className="min-w-0 break-words">{opt.name}</span>
                   </button>
                 </li>
               );

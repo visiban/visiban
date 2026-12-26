@@ -198,8 +198,8 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
                   key={sg.id}
                   className={`flex items-center gap-2 py-2 px-3 text-sm text-fg-secondary${i < createdSubgroups.length - 1 ? " border-b border-line" : ""}`}
                 >
-                  <span className="text-success"><CheckIcon size={12} /></span>
-                  {sg.name}
+                  <span className="shrink-0 text-success"><CheckIcon size={12} /></span>
+                  <span className="min-w-0 break-words">{sg.name}</span>
                 </div>
               ))}
             </div>

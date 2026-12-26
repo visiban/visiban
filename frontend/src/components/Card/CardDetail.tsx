@@ -3571,14 +3571,14 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                         // The check's room (w-3 + gap-1 = 1rem) is padding when idle, split
                         // evenly so the name is centered (#2618): px-[1.125rem] is px-2.5 plus
                         // half of it. Change the three together or toggling resizes the chip.
-                        className={`max-sm:min-h-11 cf-choice-badge inline-flex items-center gap-1 text-xs py-1 rounded-full border font-medium transition disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                        className={`max-sm:min-h-11 max-w-full cf-choice-badge inline-flex items-center gap-1 text-xs py-1 rounded-full border font-medium transition disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                           active ? "px-2.5 font-semibold shadow-[inset_0_0_0_1px_currentColor]" : "px-[1.125rem] disabled:opacity-40"
                         }`}
                         style={colorChipStyle(label.color)}
                       >
                         {/* Fixed width, not the glyph's own, so the idle padding can match it in any font. */}
                         {active && <span aria-hidden="true" className="w-3 shrink-0 text-center"><CheckIcon size={12} /></span>}
-                        {label.name}
+                        <span className="min-w-0 break-words">{label.name}</span>
                       </button>
                     );
                   })}

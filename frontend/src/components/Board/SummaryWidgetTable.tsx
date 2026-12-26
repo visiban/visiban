@@ -123,8 +123,8 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
         <>
           <p className="mt-3 text-sm text-fg-muted">{groupField?.name ?? "The grouping field"} is no longer a dropdown field, so this widget has nothing to group by.</p>
           {isAdmin && (
-            <button type="button" onClick={onEdit} className="mt-1 inline-flex items-center min-h-9 max-sm:min-h-11 px-1 -mx-1 text-sm font-medium text-fg-secondary hover:text-fg underline-offset-2 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-              Edit {def.label}
+            <button type="button" onClick={onEdit} className="mt-1 inline-flex max-w-full items-center text-left min-h-9 max-sm:min-h-11 px-1 -mx-1 text-sm font-medium text-fg-secondary hover:text-fg underline-offset-2 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+              <span className="min-w-0 break-words">Edit {def.label}</span>
             </button>
           )}
         </>
