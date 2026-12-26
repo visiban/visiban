@@ -1,0 +1,1 @@
+The nightly release-attestation check now reads every platform image a release index points at, also checks releases older than the 90-day registry cleanup age, and logs whether their per-arch tags are still there (#1651)
