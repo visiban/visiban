@@ -82,7 +82,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
           <thead>
             <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
               {/* Row 1: Section headers */}
-              <th className="pb-2 pr-4 font-medium text-left sticky left-0 bg-sunken" rowSpan={2}>Swimlane</th>
+              <th className="pb-2 pr-4 font-medium text-left sticky left-0 z-10 bg-sunken" rowSpan={2}>Swimlane</th>
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Cards</th>
               {/* #1149 — blocked now, manual or relation (the card's is_blocked). */}
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Blocked</th>
@@ -102,8 +102,10 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
             {data.swimlanes.map((row) => {
               const total = row.total_cards || 1;
               return (
-                <tr key={row.id} className="border-b border-line hover:bg-surface/50">
-                  <td className="py-2 pr-4 sticky left-0 bg-sunken">
+                <tr key={row.id} className="group border-b border-line hover:bg-surface/50">
+                  {/* z-10: the distribution segments carry an inline `opacity`, which makes each a stacking
+                      context painted over a z-index:auto sticky cell when scrolled under it (#3533). */}
+                  <td className="py-2 pr-4 sticky left-0 z-10 bg-sunken group-hover:bg-surface">
                     {/* The name's max-width caps an unbroken token; `break-words` keeps the column's
                         min-content at the longest word, so ordinary words are never split (#3145). */}
                     <div className="flex items-center gap-2">
