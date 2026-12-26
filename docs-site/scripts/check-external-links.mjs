@@ -49,7 +49,7 @@ export function verdict(result) {
 
 async function probe(url, fetcher) {
   try {
-    const res = await fetcher(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'docs-link-check' } })
+    const res = await fetcher(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; docs-link-check)', accept: 'text/html,*/*;q=0.8' } })
     await res.body?.cancel()
     return res.status
   } catch (error) {
