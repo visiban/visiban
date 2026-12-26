@@ -21,7 +21,7 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 - The chip row holds priority (at High and Urgent), pinned fields and labels, at most 3 chips, then `+N`.
 - The footer holds one paperclip count for links and files, checklist progress, weight (only under an active weight limit), due date and assignee avatar.
 
-**Yes, but, at Dense:**
+At Dense:
 
 - Labels, checklist, attachments, the reference link and the full due date are not drawn, and weight shows only under an active weight limit. A screen reader hears each in the card's name. The hover peek shows the due date, labels, checklist progress, weight, attachments and reference link; the summary and detail panel show the labels and due date.
 - Priority, the description icon, the moved-N-days text and the recently-moved dot are not drawn.

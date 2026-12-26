@@ -6,7 +6,7 @@ Rotate Visiban's three most critical secrets (`DJANGO_SECRET_KEY`, `DB_PASSWORD`
 
 **Docker Compose** reads secrets from `.env`. **Helm** has no `.env`: the values come from the chart's Secret, or from a Secret you manage, so follow the Kubernetes steps under each secret. A `kubectl rollout restart` alone rotates nothing.
 
-**Go deeper:** [Admin interface access](#admin-interface-access) covers restricting `/admin/` by IP.
+[Admin interface access](#admin-interface-access) covers restricting `/admin/` by IP.
 
 ---
 

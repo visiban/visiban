@@ -250,7 +250,7 @@ The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/e
 
 - **`frontend.securityContext.pod`:** `101` is `nginx:1.30-alpine`'s built-in `nginx` user and group.
 
-**Yes, but: the chart doesn't validate these blocks.** All three are passed through with `toYaml`, like `backend.resources`. You can override any block wholesale, for example if your base image can't run as the chart's numeric UID or needs a writable root filesystem. To run the bundled PostgreSQL with a writable root filesystem, on an image that writes somewhere this chart doesn't mount an `emptyDir`:
+The chart doesn't validate these blocks. All three are passed through with `toYaml`, like `backend.resources`. You can override any block wholesale, for example if your base image can't run as the chart's numeric UID or needs a writable root filesystem. To run the bundled PostgreSQL with a writable root filesystem, on an image that writes somewhere this chart doesn't mount an `emptyDir`:
 
 ```yaml
 # values.override.yaml
