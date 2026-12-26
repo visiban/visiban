@@ -6,6 +6,8 @@ from channels.layers import get_channel_layer
 from django.db import connection, transaction
 from rest_framework.renderers import JSONRenderer
 
+from visiban.metrics import count_channel_layer_failure
+
 from .services import share_cache
 
 logger = logging.getLogger(__name__)
@@ -393,6 +395,7 @@ def request_access_recheck(*, board_ids=(), group_ids=(), first_board_ids=(), fi
             send(room, {"type": ACCESS_RECHECK_MESSAGE_TYPE})
         except Exception as exc:  # noqa: BLE001 — best-effort publish, see docstring
             logger.warning("access re-check dropped: channel=%s error=%s", room, type(exc).__name__)
+            count_channel_layer_failure("recheck")
 
 
 def broadcast_board_event(
@@ -498,6 +501,7 @@ def broadcast_board_event(
             event_type,
             exc_info=True,
         )
+        count_channel_layer_failure("board")
 
 
 def persist_board_event(

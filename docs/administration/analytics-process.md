@@ -45,7 +45,7 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
     - Compose: `docker compose -f docker-compose.prod.yml logs backend-analytics`.
     - Helm: `kubectl logs <backend pod> -c analytics`.
 - **Watch:** container memory against its limit, container restarts, and the counts of `busy`, `too_large` and `timeout` outcomes.
-- **No metrics endpoint:** Visiban ships no Prometheus endpoint for this process. Use your platform's container metrics (memory, CPU, restarts) and the log line above.
+- **Metrics:** with [operational metrics](monitoring.md#operational-metrics) on (1.3+), this process serves its own, so scrape it as well as `backend`. They cover request rate, latency and process memory. For the outcome of each computation, use the log line above.
 
 ## Database pooling and PgBouncer
 

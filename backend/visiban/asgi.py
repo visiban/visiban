@@ -1,6 +1,5 @@
 import os
 import django
-from django.core.asgi import get_asgi_application
 from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.auth import AuthMiddlewareStack
 
@@ -29,7 +28,13 @@ except ModuleNotFoundError as exc:
         raise
 
 from mcp_server.asgi_mount import mount_mcp_server  # noqa: E402
+from visiban import metrics, metrics_listener  # noqa: E402
 from visiban.client_disconnect import ClientDisconnectSignal  # noqa: E402
+
+# Operational metrics (#1467). With METRICS_ENABLED off, the default, this creates
+# nothing, build_django_app() is Django's own get_asgi_application(), and the two
+# wrap_* calls below return their argument.
+metrics.install()
 
 # TicketAuthMiddleware nests INSIDE AuthMiddlewareStack, not outside it (#1109).
 # AuthMiddleware.resolve_scope() unconditionally overwrites scope["user"] from
@@ -49,8 +54,12 @@ application = ProtocolTypeRouter(
         #
         # ClientDisconnectSignal wraps only the Django app (#2846): it lets a
         # running sync view see that its client has gone.
-        "http": mount_mcp_server(ClientDisconnectSignal(get_asgi_application())),
-        # OptionalOriginValidator is outermost: a present Origin header must
+        #
+        # metrics.wrap_http is outermost so that it sees /mcp too.
+        "http": metrics.wrap_http(
+            mount_mcp_server(ClientDisconnectSignal(metrics.build_django_app()))
+        ),
+        # OptionalOriginValidator is the outermost check: a present Origin header must
         # match the configured origins; a missing one (non-browser ticket
         # clients) passes through to the auth middleware unchanged.
         #
@@ -64,15 +73,21 @@ application = ProtocolTypeRouter(
         # close reaches a browser as HTTP 403, a failed upgrade it retries;
         # the consumers' own 4001/4003 refusals accept first so their code
         # arrives (accounts.ws_auth.refuse_handshake, #2145).
-        "websocket": OptionalOriginValidator(
-            HandshakeOutageMiddleware(
-                AuthMiddlewareStack(
-                    TicketAuthMiddleware(URLRouter(websocket_urlpatterns))
+        "websocket": metrics.wrap_websocket(
+            OptionalOriginValidator(
+                HandshakeOutageMiddleware(
+                    AuthMiddlewareStack(
+                        TicketAuthMiddleware(URLRouter(websocket_urlpatterns))
+                    )
                 )
             )
         ),
     }
 )
+
+# Serve the metrics on their own port. Here and not in settings or AppConfig.ready,
+# so only a server process binds it: a management command never loads this file.
+metrics_listener.start_listener()
 
 # Freeze the startup heap out of the collector's reach (#3008). Last, so the
 # application and everything it imported are frozen. Off under the test runner
