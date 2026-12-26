@@ -4001,6 +4001,19 @@ docs-site-test:
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm test
 
+# External links in docs/ (#3428). Scheduled pipelines only, and allow_failure:
+# another site going down must never block a merge request. Fails (orange) on a
+# 404, a 410 or a host that does not resolve.
+docs-external-links:
+  stage: test
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/node:24-alpine
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      allow_failure: true
+  script:
+    - node docs-site/scripts/check-external-links.mjs
+
 # docs.visiban.com build (#2019). Builds both halves of the site with
 # docs-site/scripts/build-site.mjs: the newest GA snapshot at / and main's docs/
 # at /next/. Then runs the checks mkdocs --strict used to give us and more:

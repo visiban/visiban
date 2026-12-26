@@ -14,6 +14,7 @@
     "check:archive": "node scripts/check-archive.mjs",
     "check:sidebar": "node scripts/check-sidebar.mjs",
     "check:links": "node scripts/check-links.mjs",
+    "check:external-links": "node scripts/check-external-links.mjs",
     "check:facts": "node scripts/check-rewrite-facts.mjs",
     "check:version-anchors": "node scripts/check-version-anchors.mjs",
     "check:last-updated": "node scripts/check-last-updated.mjs",
@@ -29,7 +30,7 @@
     "test:archive": "node scripts/test-check-archive.mjs",
     "test:seo": "node scripts/test-seo.mjs",
     "test:links": "node scripts/test-check-links.mjs",
-    "test": "node scripts/test-check-archive.mjs && node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs && node scripts/test-cut-version.mjs && node scripts/test-seo.mjs && node scripts/test-check-links.mjs"
+    "test": "node scripts/test-check-archive.mjs && node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs && node scripts/test-cut-version.mjs && node scripts/test-seo.mjs && node scripts/test-check-links.mjs && node scripts/test-check-external-links.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.41.3",
