@@ -14,7 +14,7 @@ Flow metrics for one board over a rolling window, from the same service as the R
 
 WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 
-The `blocked` block follows the window, `swimlane_id` (since 1.3) and `label_id`, but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
+The `blocked` block follows the window, `swimlane_id` and `label_id`, but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](mcp.md#rate-limiting).
 
@@ -22,7 +22,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 - `board_id` (integer, required).
 - `window_days` (integer 1 to 365, default `90`, the REST `days` default).
-- `from_date`, `to_date` (`YYYY-MM-DD` strings, optional, *new in 1.3*): an inclusive date range in the board's [`time_zone`](boards.md#boards) instead of a rolling window.
+- `from_date`, `to_date` (`YYYY-MM-DD` strings, optional): an inclusive date range in the board's [`time_zone`](boards.md#boards) instead of a rolling window.
 - `swimlane_id` (integer, optional, must belong to the board).
 - `label_id` (integer, optional, must belong to the board; *new in 1.3*): only cards now carrying that label, the REST `label_id` filter.
 
@@ -34,22 +34,22 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 **Watch out:** A value that reaches the tool out of range, or a swimlane or label that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane or label of another board and a nonexistent one get the same message.
 
-**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
+**Errors:** besides `board_not_found` and `validation_error` `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
 **Returns:**
 
 | Key | Shape |
 |---|---|
 | `window_days`, `swimlane_id`, `label_id` | The arguments applied (`label_id` *new in 1.3*) |
-| `from_date`, `to_date` | *New in 1.3.* The date range applied |
+| `from_date`, `to_date` | The date range applied |
 | `window` | `{start, end}`, ISO 8601 UTC timestamps |
 | `cycle_time` | `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`, in days |
 | `lead_time` | *New in 1.3.* `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}` |
-| `split_work_days`, `split_wait_days`, `split_finished` | *New in 1.3.* The board-level work/wait split of In-period visits to columns with sub-columns |
+| `split_work_days`, `split_wait_days`, `split_finished` | The board-level work/wait split of In-period visits to columns with sub-columns |
 | `throughput` | `{definition, period: "week", total, median, weeks: [{start, count}]}` |
 | `wip` | `{definition, columns: [{column_id, column_uid, column_name, count}]}` |
 | `blocked` | `{total: {days, seconds, blocks}, days_per_column, seconds_per_column, blocks_per_column, top_reasons: [{reason, count, total_days, total_seconds}], reason_count}` |
-| `blocked_summary` | *New in 1.3.* The same payload as the REST `metrics/blocked` endpoint |
+| `blocked_summary` | The same payload as the REST `metrics/blocked` endpoint |
 
 Limits and exceptions:
 
@@ -64,11 +64,11 @@ Limits and exceptions:
 - **`split_work_days`, `split_wait_days`:** `null` on a board with no sub-columns or with fewer than 5 cards; `split_finished` is `null` with no sub-columns.
 - **`throughput`, weeks:** whole Monday-to-Sunday weeks inside the window, so the partial week at each end is left out and the default 90-day window holds twelve whole weeks (84 days).
 - **`throughput`, `median`:** needs five whole weeks and is `null` below that (always under 35 days, possibly up to 41); raise `window_days` for a median. `total` counts the completions in those weeks.
-- **`throughput`, time zone:** the weeks *(1.3+)* run Monday to Sunday in the board's [`time_zone`](boards.md#boards) (UTC when it is `null`), the same dating as `GET /boards/{id}/metrics/throughput/`.
+- **`throughput`, time zone:** the weeks run Monday to Sunday in the board's [`time_zone`](boards.md#boards) (UTC when it is `null`), the same dating as `GET /boards/{id}/metrics/throughput/`.
 - **`wip`:** counts cards, not archived, currently in each not-done column.
 - **`blocked`:**
     - Keyed by column name; the same object as the `/analytics/` blocked-time block, cut by `swimlane_id` when one is given.
-    - `days` and `total_days` are rounded to 0.1. `top_reasons` is ordered by block count, then by time, and holds at most 10. `reason_count` *(added in 1.3)* is the number of distinct reasons before that cut.
+    - `days` and `total_days` are rounded to 0.1. `top_reasons` is ordered by block count, then by time, and holds at most 10. `reason_count` is the number of distinct reasons before that cut.
 - **`blocked_summary`:** for the same window, `swimlane_id` and `label_id`, with reasons ranked by blocked time (not block count, as in `blocked`).
 
 The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts). Use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
@@ -80,7 +80,7 @@ The per-card `samples` and `card_uids` lists REST returns are left out so the re
 Cards that have been in their current column longer than the given percentile of how long cards stayed in that column.
 
 - **History:** the stays that ended in the last 90 days (`history_days`, REST's default dwell range), over the same cards the list is drawn from.
-- **Scope:** board-wide, or only the cards now in `swimlane_id` or carrying `label_id` when either is given (*new in 1.3*), as the REST heatmap cuts both its history and its current stays.
+- **Scope:** board-wide, or only the cards now in `swimlane_id` or carrying `label_id` when either is given, as the REST heatmap cuts both its history and its current stays.
 - **Time:** the 90-day history is elapsed time, `[now − 90 × 24h, now)`, the same in every board time zone, like the REST sample window for completed dwell.
 - Done columns and archived cards never appear.
 - All board roles; `mcp:read`; compute bucket.
@@ -91,15 +91,15 @@ Cards that have been in their current column longer than the given percentile of
 - A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
 - `aging_cards` takes no `from_date` or `to_date`: it reports the age of current work against a fixed 90-day history, not a date range.
 
-**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
+**Errors:** besides `board_not_found` and `validation_error` `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
 **Returns:** `{percentile, swimlane_id, label_id, history_days, excluded_incomplete_history, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
 
 - `columns`: one row per not-done column, `{column_id, column_uid, column_name, sample_size, threshold_days}`. `threshold_days` is `null` when the column has too few finished stays (fewer than 5, or too few for that percentile), and such a column flags nothing. An empty `cards` array therefore does not prove nothing is aging; read `columns`.
 - `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked, sub_column}`.
-    - `sub_column` (*new in 1.3*) is `{uid, name, is_wait}` for the card's sub-column in a column with sub-columns, `null` outside one. `is_wait` is `true` when its time there counts as waiting: the last sub-column, unless the column has [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13).
+    - `sub_column` is `{uid, name, is_wait}` for the card's sub-column in a column with sub-columns, `null` outside one. `is_wait` is `true` when its time there counts as waiting: the last sub-column, unless the column has [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13).
     - `value_days` is the time in the card's current column, in days (current dwell). `blocked` is the card's current blocked state, manual or by relation.
-- `excluded_incomplete_history` (*new in 1.3*): how many cards outside a done column, under the same `swimlane_id` and `label_id`, were left out of current dwell because their history is broken or misdated, so they are never listed however long they have been there. `0` when there are none.
+- `excluded_incomplete_history`: how many cards outside a done column, under the same `swimlane_id` and `label_id`, were left out of current dwell because their history is broken or misdated, so they are never listed however long they have been there. `0` when there are none.
     - This includes a card restored from the archive outside the app (the Django admin or a direct database update), which has no record of being restored.
     - A card with no recorded movement at all (imported without history) has no current dwell either, but is not in this count.
 - A planned child is never aging, and a released child is measured from its release (*1.3*).
@@ -124,7 +124,7 @@ The Analytics page's **Needs attention** list: live cards outside done that are 
 `window_days` is `null` and `from_date`/`to_date` hold the range applied (a missing end filled in) when a date range was sent; for a rolling window `from_date` and `to_date` are `null`. `window` is the same span as on `board_flow_metrics`.
 
 - `items`: `{card_uid, column_uid, swimlane_id, age_days, blocked_days, unmoved_days, column_age_days, stale_threshold_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement.
-    - `blocked_days` (*added in 1.3*) is the card's manual blocked time since its age started, as on REST [`metrics/attention/`](boards.md#get-apiv1boardsidmetricsattention): reported beside `age_days`, never subtracted, `null` exactly when `age_days` is, `0` for a card in progress never blocked.
+    - `blocked_days` is the card's manual blocked time since its age started, as on REST [`metrics/attention/`](boards.md#get-apiv1boardsidmetricsattention): reported beside `age_days`, never subtracted, `null` exactly when `age_days` is, `0` for a card in progress never blocked.
     - `column_age_days` is the days since the card entered its current column (or since its release, for a card released from planned, if that is later).
     - `stale_threshold_days` is that column's threshold (`null` for a never-stale column); `stalled` means `column_age_days` exceeds it.
     - `reasons` holds any of `blocked`, `past_p85`, `stalled`.

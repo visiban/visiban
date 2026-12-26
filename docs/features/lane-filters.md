@@ -15,7 +15,7 @@ On a board with many swimlanes (one per account, say), **Lane filters** in the f
         - The filter reads the [health status](health-status.md#lane-status) its header shows: the lane's own status if set, else the status computed by [auto health](health-status.md) on a board that uses it.
         - A lane with no status matches **is empty** and **is not**, and fails **is** and **is set**.
         - Every board role can use it.
-    - <span class="vb-version" title="Added in 1.3">1.3+</span> **Lane**: **is** or **is not** one swimlane, picked from the board's swimlanes.
+    - **Lane**: **is** or **is not** one swimlane, picked from the board's swimlanes.
         - Unlike **Lane name is**, it matches that one swimlane even when another has the same name; such swimlanes are listed with a number, for example *Backend (2)*, in board order.
         - A rule on a swimlane that has since been deleted is ignored.
         - Every board role can use it.

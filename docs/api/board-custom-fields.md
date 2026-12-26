@@ -633,7 +633,7 @@ before the body is validated). `400` for a duplicate name, an id in `field_ids` 
 Read any role; write board admin. A set id from another board is a `404`.
 
 **Delete**
-ungroups the set's fields; it never deletes a field or a value. *(1.3+)* On a
+ungroups the set's fields; it never deletes a field or a value. On a
 child board, deleting a set a `set_complete` requirement names sends one
 `card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
 Children Move dialog's rules line shows the changed requirement count. A rename sends
@@ -645,7 +645,7 @@ Requires board admin. **Request** `{ "order": [3, 1, 2] }`.
 Ids on another board are ignored;
 sets not listed keep their relative order after the listed ones. **Response** the full list.
 
-Since 1.3, every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
+Every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
 `1.5`, `true` and `1e999`.
 
 ### `POST /api/v1/boards/{id}/field-sets/copy/`

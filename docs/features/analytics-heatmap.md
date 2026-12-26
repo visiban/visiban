@@ -34,9 +34,11 @@ It counts cards whether or not they reached a done column, so it is not cycle ti
 
 ### Color-coding
 
-Cells are colored from each column's effective stale threshold *(1.3+: the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored)* and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
+**Changed in 1.3:** this section describes the 1.3 coloring: per-column thresholds, the two tiers, and how averages round against them.
 
-*Changed in 1.3:* the heatmap has two colored tiers, each with a glyph and a word beside the days so color is never the only signal:
+Cells are colored from each column's effective stale threshold (the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored) and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
+
+The heatmap has two colored tiers, each with a glyph and a word beside the days so color is never the only signal:
 
 - **Near** (`◆`, at the warning boundary, in the warning color)
 - **Stale** (`▲`, at the column's threshold, in the red color), for example `16.0d Stale`
@@ -55,15 +57,15 @@ A column with no card in any swimlane reads **No cards** in Current mode. CSV ex
 - With the defaults (7 days, 50%), the boundary is 3.5 days. With 75%, it is 5.25 days.
 - A value of `0` turns the Near band off, so cells are uncolored until the threshold.
 - The card [aging tint](card-history.md#card-aging-tint) uses the same boundary.
-- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d`. Against a 7-day threshold it stays uncolored when the Near band is off, or when that band begins at the threshold, and turns yellow otherwise (*changed in 1.3*). At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays uncolored (*fixed in 1.3*).
-- The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays uncolored (*changed in 1.3*). A threshold of `0` counts as 1 day for the colors.
+- A cell turns red only when its unrounded average reaches the threshold: an average of 6.96 days shows as `7.0d`. Against a 7-day threshold it stays uncolored when the Near band is off, or when that band begins at the threshold, and turns yellow otherwise. At a threshold of `0` (accepted by the API, blocked in the settings UI) the red tier also counts the threshold as 1 day, so an average of 0.96 days shows as `1.0d` and stays uncolored.
+- The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays uncolored. A threshold of `0` counts as 1 day for the colors.
 
 !!! note "Changed in 1.2"
     The boundary is the share of the threshold used, as the setting says. A board on any value other than the default 50% has its yellow band in a different place than before 1.2.
 
 | Color | Marker | Condition |
 |---|---|---|
-| None | none | Average dwell time is below the warning boundary (uncolored since 1.3) |
+| None | none | Average dwell time is below the warning boundary |
 | Yellow | ◆ Near | Average is at or above the warning boundary but below the full threshold |
 | Red | ▲ Stale | Average is at or above the column's stale threshold (outlier / bottleneck) |
 | Grey / dash | none | No data for that swimlane-column combination |

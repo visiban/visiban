@@ -89,7 +89,9 @@ Analytics says which rule a board uses: the cycle time and age panels show "Meas
 
 ## Work and wait
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> In a column split into [sub-columns](breaking-work-down.md), **wait** is the time cards spend in its last sub-column: done with this step and not yet taken by the next. The other sub-columns are **work**. A board admin can [count the last one as work too](sub-columns.md#last-sub-column-work); that column then has no wait. Time in a whole column is its **median time**, never "wait", so the two words do not overlap.
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+In a column split into [sub-columns](breaking-work-down.md), **wait** is the time cards spend in its last sub-column: done with this step and not yet taken by the next. The other sub-columns are **work**. A board admin can [count the last one as work too](sub-columns.md#last-sub-column-work); that column then has no wait. Time in a whole column is its **median time**, never "wait", so the two words do not overlap.
 
 **How the split is worked out.** The median time of a column and the medians of its work and wait cannot be added: each is the middle of a different ordering. So Analytics splits the median time by a share instead:
 
@@ -114,7 +116,7 @@ Where Analytics shows it:
 
 A column with no sub-columns reads exactly as before, and a board with none shows no dots, no legend entry and no **What is wait?**.
 
-**Work and wait in columns with sub-columns <span class="vb-version" title="Added in 1.3">1.3+</span>.** In a column with [sub-columns](sub-columns.md), the sub-columns before the last count as work time and the last one counts as wait time, unless the column [counts its last sub-column as work](sub-columns.md#last-sub-column-work). Changing that setting also changes past reports, because the split is worked out from the recorded history each time.
+**Work and wait in columns with sub-columns.** In a column with [sub-columns](sub-columns.md), the sub-columns before the last count as work time and the last one counts as wait time, unless the column [counts its last sub-column as work](sub-columns.md#last-sub-column-work). Changing that setting also changes past reports, because the split is worked out from the recorded history each time.
 
 The split comes from the recorded gate history: the sub-column a card entered in, then every gate passed or reopened while it stayed. A card reopened from the last sub-column goes back to work time, and a card that leaves with gates still open stops waiting when it leaves.
 
@@ -122,15 +124,15 @@ The API reports the split as additive fields, and no existing number changes:
 
 - each cycle-time sample carries `wait_days` (its time in the last sub-column of columns with sub-columns, 0 when it crossed none or when those columns count it as work) and `work_days` (`value_days` minus `wait_days`);
 - each dwell column carries `work_percentiles` and `wait_percentiles`, null for a column with no sub-columns, and for every column when the filters select no cards.
-- <span class="vb-version" title="Added in 1.3">1.3+</span> Each work-in-progress age sample's `dwell_by_column` entry for a split column carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
+- Each work-in-progress age sample's `dwell_by_column` entry for a split column carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
     - `work_days` and `wait_days` are null when none of its time there has a sub-column record
     - a sub-column in which the card had no time and no blocked time has no row in `sub_columns` (the totals still count every sub-column)
 - each heatmap swimlane carries `throughput_wait_avg_days_per_column` (In period) and `age_wait_avg_days_per_column` (Age), keyed only by columns with sub-columns.
-    - <span class="vb-version" title="Added in 1.3">1.3+</span> Beside them, `throughput_work_avg_days_per_column` and `age_work_avg_days_per_column` hold the work means of the same visits, so a work mean plus its wait mean is the mean of the visits with a sub-column record.
-    - <span class="vb-version" title="Added in 1.3">1.3+</span> It also carries `sub_columns`, `throughput_sub_column_medians` and `age_sub_column_medians`, each swimlane's [per-sub-column medians](../api/board-analytics.md#get-apiv1boardsidanalytics).
+    - Beside them, `throughput_work_avg_days_per_column` and `age_work_avg_days_per_column` hold the work means of the same visits, so a work mean plus its wait mean is the mean of the visits with a sub-column record.
+    - It also carries `sub_columns`, `throughput_sub_column_medians` and `age_sub_column_medians`, each swimlane's [per-sub-column medians](../api/board-analytics.md#get-apiv1boardsidanalytics).
     - A request with `limit` (the Table view's) keeps those medians on at most 100 swimlane rows, the ones its row cut ranks first, so the web table can show no medians on a lane of a very large board that Export CSV, which sends no `limit`, still lists.
-- <span class="vb-version" title="Added in 1.3">1.3+</span> each dwell column carries `wait_share`, `work_part_days`, `wait_part_days` and `split_sample_size`, and the cycle-time response carries `wait_share` and `wait_part_days`; see [Work and wait](#work-and-wait). All are null on a column (or board) with no sub-columns;
-- <span class="vb-version" title="Added in 1.3">1.3+</span> each dwell column with sub-columns carries `sub_columns`, one entry per current sub-column in board order:
+- Each dwell column carries `wait_share`, `work_part_days`, `wait_part_days` and `split_sample_size`, and the cycle-time response carries `wait_share` and `wait_part_days`; see [Work and wait](#work-and-wait). All are null on a column (or board) with no sub-columns;
+- Each dwell column with sub-columns carries `sub_columns`, one entry per current sub-column in board order:
     - `current_count`: cards in it now, as the board's sub-column counts read them
     - `start_count` and `end_count`: cards in it at cumulative flow's first and last count, null when the range has no whole day yet
     - `sample_size` and `percentiles` of the time closed visits spent there

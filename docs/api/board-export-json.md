@@ -26,7 +26,7 @@ Version history (owner rule): a key that is removed, renamed, becomes required o
 - **Version 1:** no released 1.x version writes it.
 - **Version 2:** every later key is additive within 2.
 
-Since 1.3 the payload also carries these keys, after the staleness keys:
+Since 1.3 the payload also carries the staleness keys, followed by these keys:
 
 - `allowed_priorities` (list of priority values, deprecated like the board field);
 - `enforce_wip_limits`, `enforce_wip_hard`;

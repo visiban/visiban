@@ -16,7 +16,7 @@ Cards can be linked parent to child across boards, and the hierarchy is two-tier
 
 To add a child, open the parent card's **Children** tab and select **Add child** ([details](#default-child-board-and-add-child)).
 
-To back up or move boards with the links between their cards, [export their group](export-import.md#export-a-group-of-boards) (1.3+); a single board's export has no links. To decide between a child card and a checklist item, see [Breaking work down: which tool?](breaking-work-down.md).
+To back up or move boards with the links between their cards, [export their group](export-import.md#export-a-group-of-boards); a single board's export has no links. To decide between a child card and a checklist item, see [Breaking work down: which tool?](breaking-work-down.md).
 
 
 A board admin chooses which one in **Board settings → Rules & limits → Child cards** with the **Cards on this board can have children** switch.
@@ -71,7 +71,7 @@ The name appears in two places: on a child card, the parent row is labeled with 
 
 A card on a board whose cards cannot have children can be linked to one **parent** card on another board. The parent's own columns and this card's columns stay independent: moving one never moves the other.
 
-An archived card cannot be linked to a parent and its Needed cannot be changed; restore it first. Unlinking a parent or child still works on an archived card (*since 1.3*).
+An archived card cannot be linked to a parent and its Needed cannot be changed; restore it first. Unlinking a parent or child still works on an archived card.
 
 - **Link a parent.** The **Parent** row at the top of the card details reads "Not linked" with a **Link a parent** button, for members and admins, when you belong to at least one parent board.
     - The picker lists those boards in a **Board** select; search by title or card number, then choose **Link to** *card* (Up, Down and Enter work).
@@ -79,8 +79,8 @@ An archived card cannot be linked to a parent and its Needed cannot be changed; 
 - **Siblings.** When the parent has two or more live children on this board, the Parent row reads, for example, "2 of 5 siblings done".
 
     A child counts as done in a done column unless it is blocked, the rule the parent's Children tab summary uses, so the two never disagree. Archived children and children on other boards are not counted. The line is not shown for a parent you can't open.
-- **On the card face.** In the Comfortable layout a linked card shows one line above its title with the parent's title, board and column, such as "↳ Renewal · Acme › Proposal" (*since 1.3*). An archived parent adds "· Archived". Long names wrap. Standard, Dense and Compact cards show no parent line, and no lock for a hidden parent.
-- **In the card summary.** The hover summary and the card summary show the same parent, board and column at every density (*since 1.3*).
+- **On the card face.** In the Comfortable layout a linked card shows one line above its title with the parent's title, board and column, such as "↳ Renewal · Acme › Proposal". An archived parent adds "· Archived". Long names wrap. Standard, Dense and Compact cards show no parent line, and no lock for a hidden parent.
+- **In the card summary.** The hover summary and the card summary show the same parent, board and column at every density.
 - **A parent you can't open.** When the parent is on a board you don't have access to, the card face and the Parent row show only "Linked card you can't open", with a lock. No title, board or column is shown.
 - **Unlink.** The **Unlink** button on the Parent row removes the link at once, without asking. It changes nothing else about the card.
     - A toast offers **Undo**, which links the same parent again; you can also link it again from the picker. Undo is offered on both sides of the link.

@@ -4,9 +4,9 @@
 
 Use an object's `uid`, not its name or numeric ID, as the key in any external system. A UID is a 16-character lowercase hex string such as `3a9f1c2d7e4b8a05`.
 
-**Why it matters:** Names change and numeric IDs go null on delete; a UID never does, so it's the safe key for external systems.
+Names change and numeric IDs go null on delete; a UID never does, so it's the safe key for external systems.
 
-**The big picture:** every board object (boards, columns, swimlanes, labels, cards, and custom field definitions (added in 1.2)) carries a stable, globally unique identifier called a **UID**.
+Every board object (boards, columns, swimlanes, labels, cards, and custom field definitions (added in 1.2)) carries a stable, globally unique identifier called a **UID**.
 
 **Yes, but:** exports don't carry UIDs, and import assigns brand-new ones. See [UIDs in export files](#uids-in-export-files) and [UIDs on import](#uids-on-import).
 

@@ -23,7 +23,7 @@ What follows from that design:
 - **At least once.** If the dispatcher stops between sending an event and recording it, the event is sent again. Use the `X-Visiban-Event-Id` header to discard duplicates.
 - **A failing receiver holds its own webhook back.** After a failure the webhook waits (30 seconds, then 1, 2, 4 minutes and so on, up to an hour) and retries the same event. Later events wait behind it, so order holds.
 - **A slow receiver delays others only for a bounded time.** The dispatcher sends one request at a time.
-    - *(1.3+)* In each run, one webhook keeps it for about 15 seconds (`WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`) plus the request already in flight, then the next webhook gets its turn. It gets further turns once the others have had one, while the run has time left.
+    - In each run, one webhook keeps it for about 15 seconds (`WEBHOOK_SUBSCRIPTION_BUDGET_SECONDS`) plus the request already in flight, then the next webhook gets its turn. It gets further turns once the others have had one, while the run has time left.
     - Several slow receivers still add up, so other webhooks can be delayed, but none is skipped: a run that reaches its time budget leaves the rest for the next run, which starts with those that have waited longest.
 - **Automatic turn-off.** After 20 failures in a row, or 24 hours of failing, the webhook is turned off and the board's admins are told (see [Notices](#notices)).
 - **Starting point.** A new webhook starts with the next event. Nothing that happened before it was created is sent.
@@ -89,7 +89,7 @@ Open the webhook with **Manage**, choose **Rotate secret…**, then one of:
 
 Either way the new secret is shown once, so until it arrives you can't close Board settings, switch tabs or go back to the list. Rotating again during the 24 hours keeps only the secret you just replaced, so update your receiver right after. Changing the webhook's address ends the overlap too.
 
-Once your receiver has the new secret you don't have to wait out the 24 hours: the API's [`end-overlap`](../api/webhooks.md#post-idend-overlap) action stops signing with the old secret straight away, without issuing another new one (since 1.3).
+Once your receiver has the new secret you don't have to wait out the 24 hours: the API's [`end-overlap`](../api/webhooks.md#post-idend-overlap) action stops signing with the old secret straight away, without issuing another new one.
 
 If the server takes more than 20 seconds to answer a create or a rotation, Visiban offers **Leave anyway**. Leaving then is safe for the board, but the change may still go through on the server, and its secret can't be shown to you.
 
@@ -120,7 +120,7 @@ The email is sent whatever your email notification settings are, but only to a v
 
 The notice says exactly three things: the board, the webhook's number, and the reason code with its plain-language label. It never contains the address, the host, or anything the receiver sent back. **Open board settings** in the notification goes straight to the Webhooks tab.
 
-The email has a plain-text part and, since 1.3, a simple HTML part with the same three facts in a table, one **Open Board settings** button, and a footer saying why it was sent despite your email settings. It has no images or remote content. This is the only notification email with an HTML part: the others stay plain text, because their text includes card titles and names that an HTML email would have to escape perfectly every time.
+The email has a plain-text part and a simple HTML part with the same three facts in a table, one **Open Board settings** button, and a footer saying why it was sent despite your email settings. It has no images or remote content. This is the only notification email with an HTML part: the others stay plain text, because their text includes card titles and names that an HTML email would have to escape perfectly every time.
 
 Turning a webhook off yourself sends no notice.
 
@@ -136,7 +136,7 @@ A webhook turned off because its stored address or secret can no longer be read 
 
 ### When another admin changes a webhook
 
-Since 1.3, an open Webhooks tab follows changes made elsewhere, by another board admin or by the dispatcher (a webhook starting to fail, recovering, or being turned off), without a reload.
+An open Webhooks tab follows changes made elsewhere, by another board admin or by the dispatcher (a webhook starting to fail, recovering, or being turned off), without a reload.
 
 - A changed row is marked **Changed just now**.
 - If the webhook you have open was deleted elsewhere, the tab says so and offers **Back to all webhooks**.
@@ -283,7 +283,7 @@ If your pod, service or node ranges are not in the default deny list, replace `d
 
 All settings, with their defaults, are in [Limits: Webhooks](../administration/limits-webhooks.md#webhooks): timeouts, retry and turn-off thresholds, and caps of 10 webhooks per board, 25 per user and 1000 per server.
 
-Since 1.3 the dispatcher also limits what one receiver gets, however many boards point webhooks at it: at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) in flight at once, per destination host. A webhook whose host is at a limit waits for a later run; it is not a failure, so it neither backs off nor moves toward being turned off.
+The dispatcher also limits what one receiver gets, however many boards point webhooks at it: at most `WEBHOOK_HOST_MAX_PER_MINUTE` (120) deliveries a minute and `WEBHOOK_HOST_MAX_CONCURRENCY` (2) in flight at once, per destination host. A webhook whose host is at a limit waits for a later run; it is not a failure, so it neither backs off nor moves toward being turned off.
 
 **How the limit counts:**
 

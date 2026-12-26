@@ -191,7 +191,7 @@ The change applies immediately, with no restart. Existing sessions and OAuth-lin
 
 ### Generate invite links (Invite-only mode)
 
-**The big picture:** Invite links work for both password and OAuth sign-up. If a user follows an invite link and signs up with Google, GitHub, GitLab, or OIDC, the token rides through the OAuth redirect and is consumed when sign-up succeeds. Nobody has to enter a token by hand.
+Invite links work for both password and OAuth sign-up. If a user follows an invite link and signs up with Google, GitHub, GitLab, or OIDC, the token rides through the OAuth redirect and is consumed when sign-up succeeds. Nobody has to enter a token by hand.
 
 To create a link:
 

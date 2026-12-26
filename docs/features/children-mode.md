@@ -50,7 +50,7 @@ Your choice is remembered per board in your browser. A shared board link has no 
 - **Moving a child.** If you are a member (or higher) on the child's board, each child card has a **Move** action that opens the Children tab's column picker with that board's limits and reasons. The action is an icon inside the card, on hover and focus, always on touch; screen readers hear "Move {title}".
 
     It changes the child's column only; the child keeps its current lane and never changes parent here. With the keyboard, press Right on a card to reach Move. After the move, focus stays on the card.
-- **Dragging a child** (since 1.3). On a desktop or tablet you can also drag a child to another column in its own row.
+- **Dragging a child**. On a desktop or tablet you can also drag a child to another column in its own row.
     - It needs the same role as **Move**, changes the column only, follows the same limits, and gives the same reasons when refused.
     - Columns that would refuse the card are marked while you drag, and the card lands at the bottom of the column.
     - A drop on another parent's row or lane is refused, because that would change the card's parent or lane.

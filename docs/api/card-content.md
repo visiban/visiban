@@ -447,7 +447,7 @@ Returns `201` with the link object, writes a `reference_added` [history entry](#
 | `400` | Missing or invalid field, as field errors: `{"url": ["Only http and https URLs are allowed."]}` |
 | `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits-attachments.md#attachment-limits)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
 | `403` | Viewer, or [public demo](#links-and-files-on-the-public-demo) |
-| `404` | No access to the board, the card is not on it, or the card is archived (*since 1.3*); nothing is saved |
+| `404` | No access to the board, the card is not on it, or the card is archived; nothing is saved |
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
 
@@ -469,7 +469,7 @@ Returns `200` with the link object. Each part that changes writes one `reference
 |---|---|
 | `400` | Invalid field |
 | `403` | Viewer; or editing someone else's link without moderator rights (`{"detail": "You can only edit your own links and files."}`); or public demo |
-| `404` | No access to the board, the card or link is not there, or the card is archived (*since 1.3*); nothing is saved |
+| `404` | No access to the board, the card or link is not there, or the card is archived; nothing is saved |
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
 
@@ -497,7 +497,7 @@ These writes add [activity](card-history.md#get-apiv1boardsboard_idcardsidactivi
 
 `<part>` is `title`, `description`, `url` (links only) or `pinned` (values `yes` / `no`).
 
-After a link's URL changes, the previous URL stays in the `reference_changed` entry's `from_value`, readable by anyone who can read the card's history. Editing or removing the link does not erase it. `attachment_added` and `attachment_deleted` are written by this API since 1.3.
+After a link's URL changes, the previous URL stays in the `reference_changed` entry's `from_value`, readable by anyone who can read the card's history. Editing or removing the link does not erase it. `attachment_added` and `attachment_deleted` are written by this API.
 
 ### Links and files on the public demo
 
