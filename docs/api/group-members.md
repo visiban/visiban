@@ -1,8 +1,6 @@
 # Manage group members and ownership
 
-List and manage who belongs to a group, directly or by inheritance.
-
-**Why it matters:** a member's role on the group decides which of the endpoints below they can call.
+List and manage who belongs to a group, directly or by inheritance. A member's role on the group decides which of the endpoints below they can call.
 
 ## Members
 

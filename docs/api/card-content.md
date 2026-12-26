@@ -104,13 +104,6 @@ Delete a comment. Writes a `comment_deleted` [history](card-history.md#history) 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/attachments/`
 List attachments, newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](card-history.md#paging-a-cards-history-lists).
 
-Response fields per attachment:
-
-- `id`, `filename`, `size` (bytes) and `uploaded_at`.
-- `url`: absolute URL (scheme + host + path, built from the request).
-- `uploaded_by`: user object, or `null` if the uploader has since been deleted.
-- `title`, `description`, `pinned_at` and `source` (since 1.3, stable in 1.x).
-
 The upload `201` and the [`PATCH`](#patch-apiv1boardsboard_idcardsidattachmentsattachment_id) `200` return the same object.
 
 | Field | Type | Notes |
@@ -118,13 +111,15 @@ The upload `201` and the [`PATCH`](#patch-apiv1boardsboard_idcardsidattachmentsa
 | `id` | integer | |
 | `filename` | string | Sanitized name of the uploaded file |
 | `size` | integer | Bytes |
-| `url` | string | Absolute download URL |
-| `uploaded_by` | object \| `null` | |
+| `url` | string | Absolute download URL (scheme, host and path, built from the request) |
+| `uploaded_by` | object \| `null` | `null` if the uploader has since been deleted |
 | `uploaded_at` | string | ISO 8601 timestamp |
 | `title` | string \| `null` | *Since 1.3.* At most 200 characters. `null` means show `filename` |
 | `description` | string | *Since 1.3.* At most 500 characters; `""` when none |
 | `pinned_at` | string \| `null` | *Since 1.3.* ISO 8601 time the file was pinned |
 | `source` | string | *Since 1.3.* How the file reached the card: `upload`, `paste`, `description` or `comment` |
+
+`title`, `description`, `pinned_at` and `source` are stable in 1.x.
 
 **Yes, but:**
 
@@ -237,7 +232,7 @@ The byte quota uses the same `code` with a different `detail`:
 
 **Inline images** *(since 1.3)*. An image (`image/jpeg`, `image/png`, `image/webp` or `image/gif`) uploaded with `source` `description` or `comment` is shown inline in the card, so the server removes its location and camera metadata before storing it.
 
-- Only `source` `description` and `comment` take these rules. Uploads with any other `source` are stored unchanged.
+- Uploads with any other `source` are stored unchanged.
 - A non-image file (PDF, Office document, text, CSV or ZIP) with one of those two sources is refused.
 - The image data itself is not re-encoded. The stored file, its `size` and its checksum are those of the cleaned image.
 - Kept chunks with a specified length are also held to it, so they cannot be padded with extra bytes. The image data is not decoded, so the check cannot see inside it.
@@ -324,7 +319,7 @@ Listing attachments does not count against it. The `Retry-After` header gives th
 { "detail": "Request was throttled. Expected available in 1800 seconds." }
 ```
 
-**Error response (viewer role)** — `403 Forbidden`. Viewers cannot upload attachments; collaborators and above can.
+**Error response (viewer role)** — `403 Forbidden`.
 
 ```json
 { "detail": "Viewers cannot perform this action." }
@@ -645,9 +640,8 @@ All checklist endpoints (`GET`, `POST`, `PATCH`, `POST .../reorder/`) return che
 **Yes, but:**
 
 - **`position` of a new item:** the highest position on the card plus one, so numbers can skip after a delete. Items that share a position are listed by `id`.
-- **`position` updates:** update it via `reorder/` only. Since 1.2, a `PATCH` that changes `position` returns `400 Bad Request`; echoing the current value back is accepted.
-- **`assignee_id`:** the user must be an assignable board member (never a viewer), otherwise `400`.
-- **`created_by`:** `null` for items created before this field was added (migration 0044) and for items whose creator's account was deleted. Only admins and moderators can edit or delete `null`-creator items.
+- **`position` updates:** use `reorder/`; see the `PATCH` note above.
+- **`created_by`:** `null` for items created before migration 0044 or by a since-deleted account; see the ownership gate above.
 
 **Example response**
 

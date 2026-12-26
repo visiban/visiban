@@ -179,14 +179,12 @@ Update the authenticated user's profile. All fields are optional.
     - Must be an absolute `http://` or `https://` URL with a host and no embedded credentials (`user:pass@`), or an empty string to clear.
     - Any other value (`javascript:`, `data:`, relative paths, `ftp:`) is rejected with `400` and an `avatar_url` error. Validated on write only; values stored earlier are returned unchanged.
 - **`show_column_rules`:** any other value answers `400` with a `show_column_rules` error. Added in 1.3.
-- **`advanced_filters_open`:** `true` or `false` stores the choice; `null` resets it to "not chosen" (same as `show_column_rules`). Any other type answers `400` with an `advanced_filters_open` error. Added in 1.3; `null` is accepted too.
+- **`advanced_filters_open`:** `true` or `false` stores the choice; `null` resets it to "not chosen". Any other type answers `400` with an `advanced_filters_open` error. Added in 1.3.
 - **`default_board_id`:** must be a board the user is a member of, or `null` to clear.
 
-**`default_board_id`** — set the board to redirect to after login. Accepts a board `id` (integer) or `null` to clear.
+A `default_board_id` the user is not a member of returns `400 Bad Request`, which prevents enumeration of boards the user has no access to. *(1.2+)* A membership whose stored role is not one of the four roles (`admin`, `member`, `collaborator`, `viewer`) does not count.
 
-The value must be a board the requesting user is a member of; supplying a foreign board ID returns `400 Bad Request`, which prevents enumeration of boards the user has no access to. *(1.2+)* A membership whose stored role is not one of the four roles (`admin`, `member`, `collaborator`, `viewer`) does not count.
-
-> **Changed in 1.2** — `username` is now checked case-insensitively and rate-limited, and under `EMAIL_VERIFICATION=mandatory` a changed `email` needs confirmation before it takes effect. Both fields remain writable. Earlier releases stored either value directly.
+> **Changed in 1.2** — `username` is now checked case-insensitively and rate-limited, and under `EMAIL_VERIFICATION=mandatory` a changed `email` needs confirmation before it takes effect. Both fields remain writable.
 
 **Notice to the previous address** (**added in 1.2**) — once an account's email changes to a different address, the previous address gets a short notice that the email changed.
 
@@ -256,14 +254,7 @@ PATCH /api/v1/auth/me/
 | `429 Too Many Requests` | Too many username or email changes — the request changed `username` or `email` and exhausted the per-user budget it shares with `POST /api/v1/auth/choose-username/` |
 | `401 Unauthorized` | Request is not authenticated |
 
-Limits and exceptions:
-
-- **`current_password` is wrong:** the same `400` answers when the account's password changed while the request was in flight (including a hash re-encode at login with the same password; retry).
-- **`email` changed with a token:** the token is a personal access token or the login API token, rather than an interactive session. Also applies to `PATCH` and `PUT /api/v1/auth/user/`.
-- **`email` changed on a password-less account:**
-    - This means `has_usable_password: false`, and a session that has not signed in to the account through one of its connected sign-in providers within the last 5 minutes (`ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds).
-    - Checked before any other `email` rule; nothing in the request is applied. Also applies to `PATCH` and `PUT /api/v1/auth/user/`.
-- **`username` changed with a token:** the token is a personal access token or the login API token, rather than an interactive session. Nothing in the request is applied. Also applies to `PATCH` and `PUT /api/v1/auth/user/`.
+The `403` rows also apply to `PATCH` and `PUT /api/v1/auth/user/`. In them, "token" means a personal access token or the login API token, and nothing in the request is applied.
 
 ### `GET /api/v1/auth/user/` / `PUT /api/v1/auth/user/` / `PATCH /api/v1/auth/user/`
 

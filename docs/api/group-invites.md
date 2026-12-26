@@ -1,8 +1,6 @@
 # Invite people to a group
 
-Create, list, and revoke the links that let people join a group.
-
-**Why it matters:** a link grants its role to whoever redeems it.
+Create, list, and revoke the links that let people join a group. A link grants its role to whoever redeems it.
 
 ## Invite links
 

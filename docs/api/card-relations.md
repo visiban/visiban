@@ -54,8 +54,8 @@ within each group.
 | Field | Type | Description |
 |---|---|---|
 | `id` | integer | Relation PK — pass to the delete endpoint |
-| `relation_type` | string (enum) | `blocks` or `relates_to` — the **stored** type, identical from both ends of the relation (*Changed in 1.3*: published as the `RelationTypeEnum` enum in OpenAPI; values unchanged) |
-| `direction` | string (enum) | `blocks`, `blocked_by`, or `relates_to` — the type as read from the card in the URL (*Changed in 1.3*: published as the `DirectionEnum` enum in OpenAPI; values unchanged) |
+| `relation_type` | string (enum) | `blocks` or `relates_to` — the **stored** type, identical from both ends of the relation |
+| `direction` | string (enum) | `blocks`, `blocked_by`, or `relates_to` — the type as read from the card in the URL |
 | `card` | object | The card at the other end — `{ id, uid, title, column, archived }` |
 | `created_at` | string | ISO 8601 timestamp of when the relation was created |
 
@@ -90,11 +90,9 @@ the board, and collaborators have read-only access to card state.
 | `to_card` | integer | PK of the card at the other end, on this board and not archived |
 | `direction` | string | `blocks`, `blocked_by`, or `relates_to` — stated from the point of view of the card in the URL. |
 
-The request names a **direction**, not a storage layout. `blocked_by` records
-"the other card blocks this one", so both readings are creatable from the same
-card without the client needing to know which end is stored as `from_card`.
-`relates_to` is normalized by card id, so sending it from either end produces
-the same row.
+The request names a **direction**, not a storage layout: `blocked_by` records
+"the other card blocks this one", so a client never needs to know which end is
+stored as `from_card`.
 
 Returns `201` with the same object shape as the list endpoint, resolved to the
 card in the URL.
@@ -112,10 +110,6 @@ single-item lists; that was normalized before 1.2.0.)
 | `archived_card` | `to_card` is archived |
 | `relation_exists` | The same relation already exists, including the same fact stated from the other end |
 | `relation_cycle` | `to_card` already blocks this card — two cards cannot block each other |
-
-**Yes, but:**
-
-- **`archived_card`:** existing relations to a card archived later are kept and flagged, but a new one is refused.
 
 An unknown `direction` is rejected as an ordinary field error on `direction`.
 
@@ -196,19 +190,14 @@ Refusals are `400` with a `code`:
 - **`link_not_allowed`, Undo:** a card that was linked to that parent and then unlinked may be linked back (Undo).
 - **`parent_archived`, order:** it is checked after `link_exists`, so re-saving a link the card already has still answers `link_exists`. Archiving or restoring a parent never removes its existing links.
 - **`parent_archived`:** one exception: a card that was linked to that parent and then unlinked may be linked back while it is archived, so an unlink can be undone. A card never linked to it is refused.
-- **`parent_archived`, Add child:** `POST .../children/` refuses an archived parent with the same code, always: its new card was never linked.
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/parent/`
 
 Remove this card's parent link. `204`, or `404` when it has none. Allowed on an archived card.
 
-The server
-remembers the pair, so the card can be linked back to the same parent even
-while that parent is archived (see `parent_archived` above).
-
-The record has no
-API, export or event of its own; linking the pair again clears it, and
-deleting either card removes it.
+The server remembers the pair for the Undo exception under `parent_archived`
+above. That record has no API, export or event of its own; linking the pair again
+clears it, and deleting either card removes it.
 
 The Board tab's Children view reads every parent's rollup and children on a board at once through [`GET /boards/{id}/children-view/`](boards.md#children-mode-since-13).
 
@@ -500,9 +489,8 @@ On the reads that carry `parent` (`/full/`, the card list, retrieve and
     - Its `due_date` is inactive: not Overdue, Due soon or Stale.
     - `is_stale` applies this rule on every read (board, card, card query, share link) whether or not these fields are present.
 - **`needed_now`:** released means the parent reached or skipped past the column, its column was deleted, or Needed was set to Now by hand. `needed_now_reason` says which.
-- **`planned_released_at`:** that is when the parent reached its column, it was pulled, its column was deleted, or Needed was set to Now by hand. Stale restarts from it. An already released child keeps its first value.
-- **`needed_now_reason`:** `null` whenever `needed_now` is false.
-- **`needed_now_reason`, `parent`:** the parent reached or skipped past the Needed column.
+- **`planned_released_at`:** the release time (a parent pull counts as a release). Stale restarts from it. An already released child keeps its first value.
+- **`needed_now_reason`:** `null` whenever `needed_now` is false. `parent` means the parent reached or skipped past the Needed column.
 - **`needed_now_reason`, `cancelled`:** the plan was called off (its column was deleted, or Needed was set to Now by hand, which also turns an earlier `parent` into `cancelled`; deleting the Needed column of an already released link does the same, and writes no history row).
 - **`needed_now_reason`, visibility:** it carries the cause only, never the parent, its column or who moved it, so every reader gets it, including one who cannot open the parent's board.
 

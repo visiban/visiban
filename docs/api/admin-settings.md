@@ -211,10 +211,7 @@ New codes may be added in any minor release; treat an unrecognized `code` as `un
 
 Switch the whole instance to read-only for an upgrade or migration.
 
-**Why it matters:** most writes stop while it is on, so turn it off again when the work is done.
-
-Turning `maintenance_mode` on puts the whole instance into read-only mode, for the duration
-of an upgrade or a migration.
+Turn it off again when the work is done: most writes stop while it is on.
 
 ```bash
 curl -X PATCH https://visiban.example.com/api/v1/admin/settings/ \
@@ -256,8 +253,6 @@ While it is active:
     The **only** exempt paths under `/accounts/` are the SSO login round trip — `/accounts/<provider>/login/` and `/accounts/<provider>/login/callback/` — so a signed-out SSO-only admin can still sign back in. Every other `/accounts/` write (signup, email management, password change, 3rd-party connect/disconnect) is **not** exempt.
 
     These are the recovery path: a maintenance mode you cannot switch off is an outage. Self-registration, profile updates and token creation are likewise **not** exempt and are blocked like any other write.
-    profile updates and token creation are likewise **not** exempt and are blocked like any other
-    write.
 
 ### Scheduled window
 

@@ -156,20 +156,9 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 Get a single card. The response includes two read-only values:
 
 - `uid`: a stable 16-character hex identifier that survives rename, move, and reassignment.
-- `version`: an integer that increments when the card changes, as listed below. It never decreases.
+- `version`: an integer that increments when the card changes. It never decreases.
 
-`version` increments when:
-
-- the card's fields are updated (including its labels and custom-field values)
-- the card is blocked or unblocked (since 1.3)
-- the card is moved
-- a field's **Use as a check** switch (`is_dimension`) is turned on again and the card's hidden dimension plan returns (since 1.3)
-- a dimension choice is renamed with `choice_renames` and the card's value moves to the new name (since 1.3)
-- the card is saved in the Django admin, including a save that only archives or restores it (since 1.3)
-
-Archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes, leave it unchanged.
-
-Clients may pass `version` back on the [move endpoint](card-moves.md#move) as an optimistic concurrency token.
+See `version` under the field table for what increments it.
 
 **Card response field table**
 
@@ -226,7 +215,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
     - A change records a `next_action_change` history row and broadcasts `card.updated`.
     - When it is empty, clients fall back to the first open checklist item, then the first open child card the viewer can open. The server never computes a fallback.
     - JSON export and import and the MCP card shape carry it.
-- **`position`:** update it via the [move endpoint](card-moves.md#move) only. Since 1.2, a `PATCH`/`PUT` that changes `position` returns `400 Bad Request`; echoing the current value back is accepted.
+- **`position`:** update it via the [move endpoint](card-moves.md#move) only. Since 1.2, a `PATCH`/`PUT` that changes it returns `400 Bad Request`.
 - **`last_move_is_creation`:** the creation movement has an empty `from_column_name` and type `move`. Clients use this field to avoid labeling a new card "moved"; `last_moved_at` is unchanged.
 - **`column_entered_at`:**
     - It is the clock the [dwell time overlay](../features/filtering.md#dwell-time) runs from. Definition: [Flow metric definitions](../adr/0014-flow-metric-definitions.md#bottleneck-overlay-459).
@@ -242,8 +231,8 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 - **`is_stale`, upgrade:** *changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - **`is_stale`, Done column:** such a card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 - **`is_stale`, waiting:** a card waiting until a date is not stale until that date.
-- **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), the card is moved, a field's **Use as a check** switch (`is_dimension`) is turned on again and returns the card's hidden dimension plan (since 1.3), or a `choice_renames` choice rename changes the card's value (since 1.3).
-- **`version`, admin saves:** every Django admin save of the card increments it, including one that only archives or restores it (since 1.3). A move sent with the `version` read before an admin save gets `409 version_conflict`.
+- **`version`, increments:** when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3), the card is moved, the card is saved in the Django admin, including a save that only archives or restores it (since 1.3), a field's **Use as a check** switch (`is_dimension`) is turned on again and returns the card's hidden dimension plan (since 1.3), or a `choice_renames` choice rename changes the card's value (since 1.3).
+- **`version`, admin saves:** after one, a move sent with the `version` read before an admin save gets `409 version_conflict`.
 - **`version`, unchanged by:** archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes.
 - **`version`, use:** it never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass it as `version` in the [move endpoint](card-moves.md#move) to enable OCC; PATCH and PUT do not accept or check `version`.
 - **`custom_field_values`:** readable and writable in the same shape; see below. It is an empty array when the card has no values.

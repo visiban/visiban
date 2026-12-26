@@ -229,23 +229,17 @@ not accept the same body — but since 1.2 they enforce the same rules.
     set their first password from a signed-in session, matching
     `/auth/change-password/`; a request authenticated with a token is refused
     with `403 Forbidden` in that case, and so is a session without a recent
-    with `403 Forbidden` in that case, and so is a session without a recent
     provider sign-in to the account (`"code": "recent_login_required"`, see
     `/auth/change-password/` above).
 
 - **Minimum 12 characters** (changed in 1.2). The minimum comes from the instance-wide
   password policy, so it matches every other password-set path.
-- The current session is kept alive after the change (same as
-  `/auth/change-password/`) — the caller is not logged out.
-- All of the user's Personal Access Tokens are revoked on success, same as
-  `/auth/change-password/` — see [Personal Access Tokens](auth-tokens.md#personal-access-tokens).
-- The login API token is revoked on success, and a caller that authenticated
-  with it receives a replacement in the optional `key` field, same as
-  `/auth/change-password/` — see
-  [API token on password change](#api-token-on-password-change).
-- **Clears `must_change_password` on success** (changed in 1.2), same
-  as `/auth/change-password/`. Either endpoint satisfies a forced password
-  change.
+It otherwise behaves as `/auth/change-password/` does:
+
+- The current session stays alive; the caller is not logged out.
+- All of the user's [Personal Access Tokens](auth-tokens.md#personal-access-tokens) are revoked.
+- The login API token is revoked, and a caller that authenticated with it receives a replacement in the optional `key` field ([API token on password change](#api-token-on-password-change)).
+- `must_change_password` is cleared (changed in 1.2), so either endpoint satisfies a forced password change.
 
 **Response** `200 OK { "detail": "New password has been saved." }` on success,
 plus `key` when the request was authenticated with the login API token.
