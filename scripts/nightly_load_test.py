@@ -45,10 +45,11 @@ cursor page, as a one-board user (#1805).
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
   - my_cards                GET  /api/v1/cards/mine/  (#3192, as demo3: about 1,600 open assigned cards over 199 boards)
   - my_checks               GET  /api/v1/cards/dimension-plans/mine/  (#3503, as loadtest_checks: 12,000 owned checks over 4 boards)
-  - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3; budget: #3187)
+  - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3)
   - dimension_matrix        GET  .../{dimension matrix board}/dimension-matrix/?group=column&sort=<first field>:age  (#2745, 2,000 cards x 12 dimensions, page 1)
   - dimension_matrix_next_page  the same read with page 1's next_cursor ("Show 50 more", served from the page-1 snapshot)
   - dimension_matrix_500    the page-1 read on the 500-card board (the #2652 acceptance size)
+  - ws_access_recheck       PATCH a card until the last of 100 sockets on its board has the frame (#2008)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -88,7 +89,8 @@ docs/development/nightly-load-test.md):
 --owner-token-file (the board owner, demo1) is REQUIRED for a meaningful
 board_list scenario: its 60ms budget was derived as the owner, whose access
 query spans all 20 board memberships. Without it the scenario would run as the
-plain member demo2 and silently measure a cheaper path. Likewise
+plain member demo2 and silently measure a cheaper path. The same token sends the
+ws_access_recheck card PATCH (#2008). Likewise
 --multi-board-token-file (demo3, who owns the --extra-boards fixture) is
 REQUIRED for card_search_multi_board: as demo2 it would measure the one-board
 plan again (#1810).
@@ -109,6 +111,10 @@ import os
 import re
 import statistics
 import sys
+import base64
+import selectors
+import socket
+import struct
 import threading
 import time
 import urllib.parse
@@ -478,6 +484,40 @@ def _second_pass(p95_first, memory_violations, samplers, results, budgets, write
     return violations, recovered
 
 
+def _ws_pass(measure, samples, iterations, warmup, budgets, p95_violations, samplers, results,
+             record, write_output):
+    """Measure the WebSocket scenarios after the HTTP second pass (#2008). Returns violations.
+
+    While a scenario's budget is pending a failure is a warning recorded in the artifact, so it
+    cannot cost the job its HTTP verdict; once the budget is set it is a violation. A p95 breach
+    is re-measured at once, since the second pass is already over.
+    """
+    violations = []
+    for name, sample in samples.items():
+        try:
+            measure(name, sample, iterations, warmup)
+        # Anything, not a list of types: a ticket response with no `ticket` (KeyError) or an
+        # oversized server ping (ValueError) must not cost the HTTP verdict while pending.
+        except Exception as exc:
+            results[name] = {"error": str(exc)}
+            pending_ref = _pending_budget(name, budgets)
+            if pending_ref:
+                results[name]["budget_pending"] = pending_ref
+                print(f"\nWARNING: {name} FAILED and was not measured: {exc}. Not failing the job "
+                      f"while {pending_ref} has not assigned its budget.", file=sys.stderr)
+            else:
+                violations.append(f"{name}: failed: {exc}")
+            continue
+        if name in p95_violations:
+            violation = _remeasure_one(name, samplers, results, budgets, _timed)
+            record["remeasured"].append(name)
+            record["breached_both" if violation else "recovered"].append(name)
+            if violation:
+                violations.append(violation)
+    write_output({**record, "complete": True})
+    return violations
+
+
 def _remeasure_summary(p95_first, recovered):
     """The artifact's top-level ``remeasure`` record: what was re-measured and how it ended."""
     return {
@@ -557,10 +597,18 @@ _MY_CARDS_SCENARIOS = ("my_cards",)
 # room for a smaller --extra-boards while still refusing an unassigned fixture.
 MY_CARDS_MIN_COUNT = 1000
 # #3503: Home's "My checks" list, as loadtest_checks (seeded by --owned-checks-boards, its own
-# boards). Measured LAST, so no earlier scenario's server heap changes.
+# boards). Measured after every HTTP scenario but ws_access_recheck, so no earlier one's server
+# heap changes.
 _MY_CHECKS_SCENARIOS = ("my_checks",)
 # The fixture leaves about 4,900 open checks of 12,000 owned; an unseeded or mostly-resolved one is refused.
 MY_CHECKS_MIN_COUNT = 3000
+# #2008: the cost of the per-socket access re-check (boards/consumers.py ACCESS_RECHECK_SECONDS,
+# about 7 s with jitter). Every socket's re-check runs on one thread per server process, so
+# frames queue behind them. The writes are paced so the timed ones span several windows.
+_WS_SCENARIOS = ("ws_access_recheck",)
+WS_SOCKETS = 100
+WS_WRITE_INTERVAL_SECONDS = 0.5
+WS_DELIVERY_TIMEOUT_SECONDS = 30
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
 # the movements pages are plain paged queries.
@@ -1264,7 +1312,7 @@ def _self_test():
             if _ok:
                 failures.append(f"_check_my_checks_body refused {_body!r} (#3503)")
     for name in (list(eps) + list(_HOME_COUNTS_SCENARIOS) + list(_MY_CARDS_SCENARIOS)
-                 + list(_MY_CHECKS_SCENARIOS)):
+                 + list(_MY_CHECKS_SCENARIOS) + list(_WS_SCENARIOS)):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -1272,6 +1320,17 @@ def _self_test():
                 f"scenario {name!r} has no budget_p95_ms in nightly-load-test-baseline.json "
                 "and no explicit pending_budget issue reference (#1810)"
             )
+    # #2008: the hand-written WebSocket client. Frames split across reads, both length forms.
+    if _ws_url("https://x:8000", 3, "a b") != "wss://x:8000/ws/boards/3/?ticket=a%20b":
+        failures.append("_ws_url must name the board socket with the quoted ticket (#2008)")
+    _long = b"z" * 300
+    _wire = b"\x81\x02hi" + b"\x81\x7e\x01\x2c" + _long
+    if _ws_parse_frames(_wire) != ([(1, b"hi"), (1, _long)], b"") \
+            or _ws_parse_frames(_wire[:-1]) != ([(1, b"hi")], _wire[4:-1]) \
+            or _ws_parse_frames(_wire[:6]) != ([(1, b"hi")], _wire[4:6]):
+        failures.append("_ws_parse_frames must split whole frames and keep a partial one (#2008)")
+    if _ws_client_frame(0xA, b"ab", b"\x00\x00\x00\x00") != b"\x8a\x82\x00\x00\x00\x00ab":
+        failures.append("_ws_client_frame must build a masked pong (#2008)")
     # run()'s budget branch: no baseline entry => measure-only, never a violation,
     # even at an absurd p95; an entry over budget is still flagged.
     if _evaluate_budget("board_list", 10**9, {"board_full": {"budget_p95_ms": 1}}) != (None, None, None):
@@ -2682,6 +2741,47 @@ def _self_test():
         if len(_v) != 2 or "peak RSS" not in _v[0] or "re-measure" not in _v[1] or _rec:
             failures.append(f"a breach on both passes plus a memory breach must fail the run: {_v}, {_rec}")
 
+    # #2008: a WebSocket failure warns while the budget is pending and fails once it is set;
+    # a set budget's breach is re-measured (the second pass has already run by then).
+    def _ws_case(entry, sample):
+        _res, _viol, _smps, _recs, _err = {}, {}, {}, [], io.StringIO()
+
+        def _measure(name, fn, iterations, warmup):
+            ms, p95 = _timed(fn)
+            _gate_scenario(name, (fn, iterations, warmup), ms, p95, {name: entry}, _viol, [], _smps, [])
+            _res[name] = ms
+
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(_err):
+            _out = _ws_pass(_measure, {"ws": sample}, 5, 1, {"ws": entry}, _viol, _smps, _res,
+                            _remeasure_summary({}, []), _recs.append)
+        return _out, _res["ws"], _recs, _err.getvalue()
+
+    def _ws_dies():
+        raise OSError("socket closed")
+
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": None, "pending_budget": "#2008"}, _ws_dies)
+    if _out or _res != {"error": "socket closed", "budget_pending": "#2008"} or "WARNING" not in _err \
+            or len(_recs) != 1:
+        failures.append(f"a pending WebSocket failure must warn and be recorded, not fail: {_out}, {_res}, {_err!r}")
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": 600}, _ws_dies)
+    if _out != ["ws: failed: socket closed"] or _res != {"error": "socket closed"} or len(_recs) != 1:
+        failures.append(f"a budgeted WebSocket failure must fail the job: {_out}, {_res}")
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": 600}, lambda: [900.0] * 5)
+    if len(_out) != 1 or _recs[-1].get("breached_both") != ["ws"] or _recs[-1].get("remeasured") != ["ws"]:
+        failures.append(f"a budgeted WebSocket breach must be re-measured and fail the job: {_out}, {_recs}")
+    _passes = iter([[900.0] * 5, [100.0] * 5])
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": 600}, lambda: next(_passes))
+    if _out or _recs[-1].get("recovered") != ["ws"] or _recs[-1].get("breached_both") != [] \
+            or _recs[-1].get("remeasured") != ["ws"]:
+        failures.append(f"a WebSocket breach then pass must be recovered only, not fail: {_out}, {_recs}")
+
+    def _ws_no_ticket():
+        raise KeyError("ticket")
+
+    _out, _res, _recs, _err = _ws_case({"budget_p95_ms": None, "pending_budget": "#2008"}, _ws_no_ticket)
+    if _out or _res != {"error": "'ticket'", "budget_pending": "#2008"} or "WARNING" not in _err:
+        failures.append(f"a pending WebSocket KeyError must warn, not escape: {_out}, {_res}, {_err!r}")
+
     # run() itself needs a live server, so its wiring is checked on its syntax tree.
     _nodes = list(ast.walk(ast.parse(inspect.getsource(_run_measurements))))
     _state = ["p95_violations", "memory_violations", "samplers"]
@@ -2698,6 +2798,12 @@ def _self_test():
     if (len(_decisions) != 1 or _args_of(_decisions[0].value)[:3] != _state
             or ast.unparse(_decisions[0].targets[0]).strip("()") != "violations, recovered"):
         failures.append(f"run() must assign violations, recovered = _second_pass({', '.join(_state)}, ...)")
+    _ws_calls = [n for n in _nodes if isinstance(n, ast.Call) and ast.unparse(n.func) == "violations.extend"
+                 and n.args and n.args[0] in _calls_to("_ws_pass")]
+    if len(_ws_calls) != 1 or not _decisions or _ws_calls[0].lineno <= _decisions[0].lineno:
+        failures.append("run() must extend violations with _ws_pass after _second_pass (#2008)")
+    if [ast.unparse(c.args[1]) for c in _calls_to("_recovered_warning_lines")] != ["ws_record['recovered']"]:
+        failures.append("run() must warn from ws_record['recovered'], which holds the WebSocket recoveries (#2008)")
     _stores = [n.id for n in _nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
     if any(_stores.count(name) != 1 for name in _state + ["violations"]):
         failures.append(f"run() must bind each of {_state} and violations exactly once")
@@ -3030,6 +3136,125 @@ def _time_requests(session, url, iterations, warmup, timeout=30):
         samples_ms.append(elapsed_ms)
     return samples_ms
 
+
+def _ws_url(base_url, board_id, ticket):
+    parts = urllib.parse.urlsplit(base_url)
+    scheme = "wss" if parts.scheme == "https" else "ws"
+    return f"{scheme}://{parts.netloc}/ws/boards/{board_id}/?ticket={urllib.parse.quote(ticket)}"
+
+
+def _ws_client_frame(opcode, payload, mask):
+    """One masked client frame (RFC 6455) with a payload under 126 bytes (control frames only)."""
+    if len(payload) > 125:
+        raise ValueError("control frame payload too long")
+    return bytes([0x80 | opcode, 0x80 | len(payload)]) + mask + bytes(
+        b ^ mask[i % 4] for i, b in enumerate(payload))
+
+
+def _ws_parse_frames(buffer):
+    """Split *buffer* (bytes from the server) into ``([(opcode, payload)], rest)``.
+
+    Server frames are unmasked. Daphne sends each event in one unfragmented frame and no
+    compression is offered in the handshake, so neither continuation nor deflate is handled.
+    """
+    frames = []
+    while len(buffer) >= 2:
+        opcode, length, offset = buffer[0] & 0x0F, buffer[1] & 0x7F, 2
+        if length == 126:
+            offset, fmt = 4, ">H"
+        elif length == 127:
+            offset, fmt = 10, ">Q"
+        if offset > 2:
+            if len(buffer) < offset:
+                break
+            length = struct.unpack(fmt, buffer[2:offset])[0]
+        if len(buffer) < offset + length:
+            break
+        frames.append((opcode, bytes(buffer[offset:offset + length])))
+        buffer = buffer[offset + length:]
+    return frames, buffer
+
+
+def _ws_connect(url):
+    """Open one WebSocket with the standard library; no client package is a backend dependency."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "ws":
+        raise RuntimeError("ws_access_recheck speaks plain ws only (the job's server is local).")
+    sock = socket.create_connection((parts.hostname, parts.port or 80), timeout=WS_DELIVERY_TIMEOUT_SECONDS)
+    key = base64.b64encode(os.urandom(16)).decode()
+    sock.sendall((
+        f"GET {parts.path}?{parts.query} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\n"
+        f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    ).encode())
+    response = b""
+    while b"\r\n\r\n" not in response:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        response += chunk
+    head, _, rest = response.partition(b"\r\n\r\n")
+    if not head.startswith(b"HTTP/1.1 101"):
+        sock.close()
+        raise RuntimeError(f"WebSocket handshake refused: {head[:80]!r}")
+    return sock, rest
+
+
+def _ws_wait_for(selector, marker):
+    """Read every socket until each has received a frame containing *marker*."""
+    waiting = {key.fileobj for key in selector.get_map().values()}
+    deadline = time.perf_counter() + WS_DELIVERY_TIMEOUT_SECONDS
+    while waiting:
+        ready = selector.select(timeout=max(0, deadline - time.perf_counter()))
+        if not ready:
+            raise RuntimeError(f"{len(waiting)} sockets did not receive the card.updated frame (#2008).")
+        for key, _ in ready:
+            chunk = key.fileobj.recv(65536)
+            if not chunk:
+                raise RuntimeError("The server closed a WebSocket during ws_access_recheck (#2008).")
+            frames, key.data["buffer"] = _ws_parse_frames(key.data["buffer"] + chunk)
+            for opcode, payload in frames:
+                if opcode == 0x8:
+                    raise RuntimeError(f"WebSocket closed by the server: {payload!r} (#2008).")
+                if opcode == 0x9:
+                    key.fileobj.sendall(_ws_client_frame(0xA, payload, os.urandom(4)))
+                elif marker in payload:
+                    waiting.discard(key.fileobj)
+
+
+def _time_ws_fanout(session, writer, base_url, board_id, card_id, iterations, warmup):
+    """Time each card PATCH until the last of WS_SOCKETS sockets has its frame (ms).
+
+    The sockets are *session*'s (a plain member); *writer* sends the PATCH.
+
+    The sockets are opened fresh on every call, so the #2726 re-measure starts the same way
+    as the first pass.
+    """
+    selector = selectors.DefaultSelector()
+    sockets = []
+    try:
+        for _ in range(WS_SOCKETS):
+            r = session.post(f"{base_url}/api/v1/auth/ws-ticket/", timeout=30)
+            r.raise_for_status()
+            sock, rest = _ws_connect(_ws_url(base_url, board_id, r.json()["ticket"]))
+            sockets.append(sock)
+            selector.register(sock, selectors.EVENT_READ, {"buffer": rest})
+        run = os.urandom(4).hex()
+        samples_ms = []
+        for i in range(warmup + iterations):
+            marker = f"ws-recheck-{run}-{i}"
+            start = time.perf_counter()
+            r = writer.patch(f"{base_url}/api/v1/boards/{board_id}/cards/{card_id}/", json={"title": marker}, timeout=30)
+            r.raise_for_status()
+            _ws_wait_for(selector, marker.encode())
+            elapsed = time.perf_counter() - start
+            if i >= warmup:
+                samples_ms.append(elapsed * 1000)
+            time.sleep(max(0, WS_WRITE_INTERVAL_SECONDS - elapsed))
+        return samples_ms
+    finally:
+        selector.close()
+        for sock in sockets:
+            sock.close()
 
 # ─── Exit run (#2588) ─────────────────────────────────────────────────────────
 # A one-off, manual stress run for the Analytics beta exit. It checks ABSOLUTE bars, not the
@@ -4136,7 +4361,8 @@ def _run_measurements(args, cleanups):
     # board_list measures the member-heavy path, which needs a viewer whose
     # access query spans the board's many memberships. The default user is a
     # plain member (only their own membership row is visible to the access
-    # filter), so an optional owner token is used for that scenario alone.
+    # filter), so an owner token is used for that scenario and for the card PATCH
+    # of ws_access_recheck (#2008).
     sessions = {}
     if args.owner_token_file:
         with open(resolve_within(cli_roots(), args.owner_token_file), encoding="utf-8") as fh:
@@ -4462,7 +4688,7 @@ def _run_measurements(args, cleanups):
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
 
-    # #3503: Home's My checks, as its own account. After everything else (the #2884 rule).
+    # #3503: Home's My checks, as its own account. After the other HTTP reads (the #2884 rule).
     checks_urls = _my_checks_endpoints(base_url)
     checks_probe = checks_session.get(checks_urls["my_checks"], timeout=60)
     checks_probe.raise_for_status()
@@ -4492,6 +4718,21 @@ def _run_measurements(args, cleanups):
     violations, recovered = _second_pass(
         p95_violations, memory_violations, samplers, results, budgets, write_output)
 
+    # #2008: WebSocket fan-out under the access re-check, sockets as the plain member and the
+    # write as the owner. Last of all, after the second pass wrote the artifact: its sockets grow
+    # the server heap, and a socket failure must not cost the HTTP verdict. It rewrites a card
+    # title, so not the timeline scenarios' card, whose history a re-measure reads.
+    ws_record = _remeasure_summary(p95_violations, recovered)
+    ws_card_id = next(c["id"] for c in cards if c["id"] != sample_card_id)
+    fixture["ws_sockets"] = WS_SOCKETS
+    ws_samples = {
+        name: lambda: _time_ws_fanout(session, sessions["board_list"], base_url, board_id, ws_card_id,
+                                      args.iterations, args.warmup)
+        for name in _WS_SCENARIOS
+    }
+    violations.extend(_ws_pass(measure, ws_samples, args.iterations, args.warmup, budgets,
+                               p95_violations, samplers, results, ws_record, write_output))
+
     if args.measure_only:
         print("\n--measure-only: not evaluating budgets. Use these p95 numbers "
               "(x1.3-1.5) to (re-)derive backend/nightly-load-test-baseline.json.")
@@ -4502,7 +4743,8 @@ def _run_measurements(args, cleanups):
         print(f"\nWARNING: PENDING BUDGET — {name} {what} is not gated; "
               f"{ref} assigns the budget.", file=sys.stderr)
 
-    for line in _recovered_warning_lines(results, recovered):
+    # ws_record's list, not `recovered`: it holds the HTTP recoveries plus the WebSocket ones.
+    for line in _recovered_warning_lines(results, ws_record["recovered"]):
         print(line, file=sys.stderr)
 
     if violations:
@@ -4528,7 +4770,8 @@ def main():
     parser.add_argument("--token-file", default=None, help="Path to a raw PAT (see manage.py provision_fuzz_token).")
     parser.add_argument(
         "--owner-token-file", default=None,
-        help="Optional PAT for the board OWNER, used only for the board_list scenario (#1723).",
+        help="PAT for the board OWNER: the board_list scenario (#1723) and the card PATCH of "
+             "ws_access_recheck (#2008). Required.",
     )
     parser.add_argument(
         "--multi-board-token-file", default=None,

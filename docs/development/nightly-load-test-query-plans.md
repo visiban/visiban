@@ -76,8 +76,33 @@ Local run, PostgreSQL 17.11, the nightly fixture (3,987 cards on 200 boards, not
 - **The many-board viewer scans the table for any broad term.** This is the scan-and-sort plan #1805 expected for that viewer, and the `card_search_multi_board` scenario times it. This run did not compare it with a pre-#1809 build.
 - **`ILIKE` against `UPPER(col) LIKE UPPER('%term%')`, per row.** Forcing a sequential scan (`enable_indexscan` and `enable_bitmapscan` off) over all 3,987 cards for `the`: median execution 7.3ms for `ILIKE`, 6.7ms for the old form, 7 runs each, about 8% more per row.
     - That does not reproduce the 184ms against 112ms #2063 saw on 60k rows (64% more).
-    - The fixture here is 15 times smaller, so a per-row cost that shows only at scale, or at 60k's cache behavior, is not ruled out by this run. The 60k-row broad-term question is still open in [#2063](https://gitlab.com/visiban/visiban/-/issues/2063).
+    - The fixture here is 15 times smaller, so a per-row cost that shows only at scale, or at 60k's cache behavior, is not ruled out by this run. The 60k-row run below measures it.
 - **The `card_search` budget was unchanged at 105ms at that derivation** (the baseline now holds 100ms). It was re-derived from NUC job 18170442650 (measured p95 73.2ms against 73.1ms before), so `ILIKE` and the trigram indexes did not move the one-board number.
+
+### At 60k rows (2026-12-26)
+
+**The slowdown is real, and at this size it is milliseconds.** Laptop, not a NUC figure: PostgreSQL 17.11 in a throwaway container, load1 about 12 from other work, 61,975 cards (the CI seed with `--move-preview-group`, every card then copied four times), descriptions averaging 71 characters. 11,975 cards match `the`.
+
+Each statement ran under `EXPLAIN (ANALYZE)` with the two forms interleaved; medians of 7 (endpoint) and 9 (full scan) runs.
+
+| Read | Term | `ILIKE` | `UPPER ... LIKE` |
+|---|---|---|---|
+| Full scan (`count(*)`, no bitmap or parallel plans) | `the` | 35.4ms | 28.9ms |
+| Full scan | `a` | 17.6ms | 12.1ms |
+| Full scan | `th` | 32.4ms | 26.6ms |
+| Full scan | `qz` (no match) | 36.9ms | 30.8ms |
+| Endpoint id read, viewer of 4 boards (about 50,000 cards) | `the` | 20.7ms (trigram `BitmapOr`) | 8.1ms (`Seq Scan`) |
+| Same | `a` | 11.9ms | 7.0ms |
+| Same | `th` | 12.3ms | 8.3ms |
+| Same | `qz` | 12.3ms | 8.5ms |
+| Same | `roadmap` (selective) | 0.1ms | 8.3ms |
+
+- **Per row,** `ILIKE` costs 20 to 45% more on a full scan.
+- **On the endpoint,** a broad term can also get a worse plan: `the` chose the trigram indexes under `ILIKE` and was 2.6 times slower than the old form's scan.
+- **Selective terms** are far faster with `ILIKE`, which is what #1809 was for.
+- **One-board viewers** were unaffected for `the`, `a` and `th`: about 0.1ms under both forms, walking `card_board_updated_idx`.
+- **Limit of the figure:** real descriptions are longer than this fixture's, which raises the per-row cost of both forms. The issue's 184ms against 112ms was not reproduced in absolute terms.
+- Whether search should require a minimum term length is not decided here.
 
 !!! note "Since #3076"
     The plans above are those of the one-statement card read. The page is now picked by a lean id read and only the page's cards are read in full, so the per-card joins and subqueries never run for every match. See [the `card_search` plan flip](nightly-load-test-card-search-history.md#the-card_search-plan-flip--3076).

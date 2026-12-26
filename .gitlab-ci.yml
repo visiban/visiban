@@ -7285,10 +7285,10 @@ nightly-load-test:
     # CI-only file; provision_fuzz_token writes the raw PAT here (mode 0600),
     # never to job output — same pattern as backend-schema-fuzz.
     VISIBAN_LOAD_TEST_TOKEN_FILE: "/tmp/visiban_load_test_token"
-    # Second token, for demo1 (the load-test board's owner), used ONLY by the
-    # board_list scenario (#1723): demo2 is a plain member, so the board-list
-    # access query would only ever see demo2's own membership row and the
-    # board's 20 members would not be exercised.
+    # Second token, for demo1 (the load-test board's owner), used by the board_list
+    # scenario (#1723) and the card PATCH of ws_access_recheck (#2008). demo2 is a
+    # plain member, so as demo2 the board-list access query would only ever see its
+    # own membership row and the board's 20 members would not be exercised.
     VISIBAN_LOAD_TEST_OWNER_TOKEN_FILE: "/tmp/visiban_load_test_owner_token"
     # Third token, for demo3 (owner of the --extra-boards fixture, so it can access
     # ~200 boards), used ONLY by the card_search_multi_board scenario (#1810).

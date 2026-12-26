@@ -1327,11 +1327,11 @@ class Card(models.Model):
             # boards) against the real GET /api/v1/cards/ query (board_id IN,
             # ORDER BY updated_at DESC, id DESC, LIMIT 51): a selective term
             # plans a BitmapOr over both trigram indexes, not card_board_updated_idx.
-            # Broad terms (e.g. "the") and 1-2 character terms still seq-scan and
-            # may be slower than before (ILIKE folds case per row; icontains
-            # evaluated UPPER on the constant once). Board search-as-you-type has
-            # no minimum term length, so short terms always take that path.
-            # Re-measurement is tracked in #2063.
+            # A broad or 1-2 character term walks card_board_updated_idx for a
+            # viewer of one board; a viewer of several can get a scan or a
+            # BitmapOr. In a scan ILIKE costs more per row than UPPER(col) LIKE
+            # (it folds case per row). Figures: docs/development/nightly-load-test-query-plans.md
+            # (#2063). Board search-as-you-type has no minimum term length.
             # Requires: CREATE EXTENSION IF NOT EXISTS pg_trgm (migration 0030).
             GinIndex(fields=["title"], name="card_title_trgm_idx", opclasses=["gin_trgm_ops"]),
             GinIndex(fields=["description"], name="card_desc_trgm_idx", opclasses=["gin_trgm_ops"]),
