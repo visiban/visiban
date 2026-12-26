@@ -25,9 +25,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 run_check() {
   local root="$1" p hits
   local paths=()
-  for p in docs docs-site/src/content/docs helm README.md .env.example docker-compose*.yml; do
-    # The glob is relative to the tree under test.
-    [[ -e "$root/$p" ]] && paths+=("$p")
+  # The glob expands under the tree being checked, not the caller's directory.
+  for p in "$root"/docs "$root"/docs-site/src/content/docs "$root"/helm \
+    "$root"/README.md "$root"/.env.example "$root"/docker-compose*.yml; do
+    [[ -e "$p" ]] && paths+=("${p#"$root"/}")
   done
   if (( ${#paths[@]} == 0 )); then
     echo "ERROR: nothing to scan under $root." >&2
