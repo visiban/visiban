@@ -42,6 +42,7 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import UserRateThrottle
 from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter, OpenApiResponse, OpenApiTypes
 from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
+from visiban.client_disconnect import disconnect_signal
 from visiban.colors import normalize_hex_color
 from visiban.import_limits import native_import_max_bytes
 from visiban.parsers import LimitedMultiPartParser
@@ -895,6 +896,15 @@ class _SpooledFileResponse(StreamingHttpResponse):
             super().close()
         finally:
             self._spool.close()
+
+
+def _unless_client_left(response, spool):
+    """``response``, or an empty one if the client has left, so that ``spool`` is closed promptly (#3357)."""
+    gone = disconnect_signal()
+    if gone is None or not gone.is_set():
+        return response
+    spool.close()
+    return HttpResponse(status=status.HTTP_204_NO_CONTENT)
 
 
 def _json_file_response(request, board, spool):
@@ -6041,6 +6051,15 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
 class BoardImportExportMixin:
     """Mixin providing import and export @action methods for BoardViewSet."""
 
+    def dispatch(self, request, *args, **kwargs):
+        # The view and its request refer to each other, and the view to its
+        # response: without this link a streamed export's temporary file is
+        # closed promptly however the request ends (#3357).
+        response = super().dispatch(request, *args, **kwargs)
+        if isinstance(response, _SpooledFileResponse):
+            del self.response
+        return response
+
     def finalize_response(self, request, response, *args, **kwargs):
         # Runs after handle_exception, so it also sees the bodies DRF builds
         # for raised exceptions. Scoped to the two import actions: the error
@@ -7130,7 +7149,8 @@ class BoardImportExportMixin:
                     )
                     if not response.streaming:  # refused: nothing will read the file
                         spool.close()
-                    return response
+                        return response
+                    return _unless_client_left(response, spool)
                 response = _json_file_response(request, board, spool)
                 response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.json"'
                 response["Cache-Control"] = "no-store"
@@ -7146,7 +7166,7 @@ class BoardImportExportMixin:
                     export_format="json",
                     row_count=row_count,
                 )
-                return response
+                return _unless_client_left(response, spool)
             except BaseException:
                 spool.close()
                 raise

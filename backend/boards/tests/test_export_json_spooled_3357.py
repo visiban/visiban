@@ -15,6 +15,7 @@ import io
 import json
 import tempfile
 import tracemalloc
+import weakref
 import zipfile
 from unittest import mock
 
@@ -35,6 +36,7 @@ from boards.models import (
 )
 from boards.tests.test_export_relations_history_2413 import _at, _Fixture
 from boards.views import import_export as ie
+from visiban.client_disconnect import ClientDisconnectSignal
 
 CONTACT = "lane-contact-3357@example.com"
 
@@ -383,17 +385,85 @@ class AsgiExportTests(_ResponseFixture):
         self.assertEqual(json.loads(b"".join(pieces))["name"], self.board.name)
         self.assertEqual([spool.closed for spool in recorder.opened], [True])
 
-    def test_a_disconnect_part_way_closes_the_file(self):
+    def _scope(self, fmt="json"):
         self.client.force_login(self.owner)
         cookie = self.client.cookies[settings.SESSION_COOKIE_NAME].value
-        recorder = _SpoolRecorder()
-        scope = {
+        return {
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http",
-            "path": self.url, "raw_path": self.url.encode(), "root_path": "", "query_string": b"format=json",
+            "path": self.url, "raw_path": self.url.encode(), "root_path": "",
+            "query_string": f"format={fmt}".encode(),
             "headers": [(b"host", b"testserver"), (b"cookie", f"{settings.SESSION_COOKIE_NAME}={cookie}".encode())],
             "client": ("127.0.0.1", 1), "server": ("testserver", 80),
         }
 
+    def _export_left_early(self, fmt, target, name):
+        """Request an export, and disconnect inside the call to ``name``.
+
+        Returns whether the file was closed, whether anything still referred to
+        it, and what was sent. Automatic garbage collection is off, so a file
+        that only the cycle collector would free is still referred to.
+        """
+        scope, recorder, sent, loops, left = self._scope(fmt), _SpoolRecorder(), [], [], []
+        original = getattr(target, name)
+
+        async def settle():
+            left[0].set()
+            # Ample turns for the handler to see the disconnect and cancel the request.
+            for _ in range(100):
+                await asyncio.sleep(0)
+
+        def leaving(*args, **kwargs):
+            result = original(*args, **kwargs)
+            asyncio.run_coroutine_threadsafe(settle(), loops[0]).result(10)
+            return result
+
+        async def run():
+            loops.append(asyncio.get_running_loop())
+            left.append(asyncio.Event())
+            requests = iter([{"type": "http.request", "body": b"", "more_body": False}])
+
+            async def receive():
+                for message in requests:
+                    return message
+                await left[0].wait()
+                return {"type": "http.disconnect"}
+
+            async def send(message):
+                sent.append(message)
+
+            # ``handle``: see test_a_disconnect_part_way_closes_the_file.
+            await ClientDisconnectSignal(ASGIHandler().handle)(scope, receive, send)
+
+        cache.clear()
+        gc.collect()
+        gc.disable()
+        try:
+            with _streamed(), recorder.patch(), mock.patch.object(target, name, leaving):
+                async_to_sync(run)()
+            closed = [spool.closed for spool in recorder.opened]
+            refs = [weakref.ref(spool) for spool in recorder.opened]
+            recorder.opened.clear()
+            return closed, [ref() is not None for ref in refs], sent
+        finally:
+            gc.enable()
+
+    def test_a_disconnect_during_the_build_closes_the_file(self):
+        for fmt in ("json", "zip"):
+            with self.subTest(fmt):
+                closed, _, sent = self._export_left_early(fmt, ie, "_write_json_export")
+                self.assertEqual((closed, sent), ([True], []))
+        # The data was read, so both are in the export history.
+        self.assertEqual(BoardExportLog.objects.count(), 2)
+
+    def test_a_disconnect_after_the_last_check_frees_the_file(self):
+        """The response is dropped unread, so nothing may keep it, or its file, alive."""
+        for fmt in ("json", "zip"):
+            with self.subTest(fmt):
+                _, referred_to, sent = self._export_left_early(fmt, ie, "_unless_client_left")
+                self.assertEqual((referred_to, sent), ([False], []))
+
+    def test_a_disconnect_part_way_closes_the_file(self):
+        recorder, scope = _SpoolRecorder(), self._scope()
         sent, open_when_left = [], []
 
         async def leave_after_the_first_piece():
