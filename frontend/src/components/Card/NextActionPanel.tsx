@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useLateFailure } from "../../hooks/useLateFailure";
 import { onPageHide } from "../../utils/date";
 import { buttonClasses } from "../Page/buttonClasses";
 import { NEXT_ACTION_LABEL, NEXT_ACTION_RULE, NEXT_ACTION_RULE_NO_CHILDREN, nextActionSourceLine, type NextAction } from "./nextAction";
@@ -19,6 +20,8 @@ interface Props {
   /** Children or checklist still loading: no fallback is shown until they settle. */
   loading?: boolean;
   onSave: (value: string) => Promise<void>;
+  /** A save that failed after the panel unmounted, so its own error line cannot say so (#3508). */
+  onLateFailure?: (err: unknown) => void;
   /**
    * The children read the chain falls back to failed (#2905 States). With nothing found before it, the
    * panel shows the failure and Retry, never "Not set": an empty state would claim there is no next action.
@@ -36,7 +39,8 @@ interface Props {
  * link (the public demo allows this write, so it must not become a link surface).
  * Viewers see the value or "Not set" and no controls (hidden, not disabled).
  */
-export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onSave, onCheckItem, failed = false, onRetry, withChildren = true }: Props) {
+export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onSave: saveValue, onLateFailure, onCheckItem, failed = false, onRetry, withChildren = true }: Props) {
+  const onSave = useLateFailure(saveValue, onLateFailure);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(typed);
   const [error, setError] = useState<string | null>(null);

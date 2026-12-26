@@ -1988,6 +1988,129 @@ describe('CardDetail', () => {
     expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('Check your connection and try again.')
   })
 
+  // #3508: a tab switch or a collapsed section unmounts the editor while the card stays open, so the editor's own
+  // error line is gone by the time its save fails. The alert in the card's header says it then, once, by field name.
+  describe('a save that fails once its editor is gone while the card stays open (#3508)', () => {
+    const fieldDef = (id: number, name: string, field_type: 'multi_select' | 'text', choices: string[] = []) => ({
+      id, uid: `cfuid00${id}`, name, field_type, choices, position: 0, show_on_card: false, is_required: false,
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+    })
+    const fieldSet = { id: 1, uid: 'fsuid0000001', name: 'Release', description: null, position: 0, default_size: 'expanded' as const, scope: 'all' as const, swimlanes: [], field_ids: [5], created_at: '' }
+    const OFFLINE = 'Check your connection and try again.'
+    // A collapsed field set is remembered in localStorage (useFieldSetSizePref): keep it out of the next test.
+    let keysBefore: string[] = []
+    beforeEach(() => { keysBefore = Object.keys(localStorage) })
+    afterEach(() => { for (const key of Object.keys(localStorage)) if (!keysBefore.includes(key)) localStorage.removeItem(key) })
+    /** The next save stays unanswered until the returned function rejects it. */
+    const refuseLater = () => {
+      let refuse = () => {}
+      mockUpdateCard.mockImplementationOnce(() => new Promise((_, reject) => { refuse = () => reject(new Error('offline')) }))
+      return () => act(async () => { refuse() })
+    }
+    /** Every place that says a save failed: the header alert, an editor's own line, a toast. */
+    const failureLines = () => (document.body.textContent ?? '').match(/Couldn't save|not saved|Failed to save/g) ?? []
+    const switchTab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
+    const renderWith = (definition: ReturnType<typeof fieldDef>, value: string, sets?: typeof fieldSet[]) => {
+      const props = defaultProps()
+      props.board = makeBoard({ custom_field_definitions: [definition], custom_field_sets: sets })
+      props.card = makeCard({ custom_field_values: [{ field_definition: definition.id, value }] })
+      return render(<ToastProvider><CardDetail {...props} /></ToastProvider>)
+    }
+    /** Ticks "ios" and closes the list, which saves the picks; the answer is held back. */
+    const pickAndClose = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'web, Platforms' }))
+      fireEvent.mouseDown(screen.getByRole('option', { name: 'ios' }))
+      const refuse = refuseLater()
+      fireEvent.mouseDown(document.body)
+      return refuse
+    }
+
+    it.each([
+      ['the Custom fields section is collapsed', undefined, () => fireEvent.click(screen.getByRole('button', { name: /^Custom fields/ }))],
+      ['the tab is switched', undefined, () => switchTab(/Comments/)],
+      ['its field set is collapsed', [fieldSet], () => fireEvent.click(screen.getByRole('button', { name: /^Release/, expanded: true }))],
+      ['the tab is switched away from its field set', [fieldSet], () => switchTab(/Comments/)],
+    ])('multi-select picks are reported in the header when %s', async (_name, sets, leave) => {
+      renderWith(fieldDef(5, 'Platforms', 'multi_select', ['web', 'ios']), '["web"]', sets)
+      const refuse = pickAndClose()
+      leave()
+      expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+      await refuse()
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent(`Couldn't save Platforms. ${OFFLINE}`)
+      expect(failureLines()).toHaveLength(1)
+    })
+
+    it('a text field saved by switching tab is reported in the header, until a later save of that field lands', async () => {
+      renderWith(fieldDef(6, 'Notes', 'text'), 'old')
+      const refuse = refuseLater()
+      const input = screen.getByDisplayValue('old')
+      input.focus()
+      fireEvent.change(input, { target: { value: 'new' } })
+      switchTab(/Comments/)
+      expect(mockUpdateCard).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { custom_field_values: [{ field_definition: 6, value: 'new' }] })
+      await refuse()
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent(`Couldn't save Notes. ${OFFLINE}`)
+      expect(failureLines()).toHaveLength(1)
+      switchTab(/^Card/)
+      const again = screen.getByDisplayValue('old')
+      fireEvent.change(again, { target: { value: 'newer' } })
+      fireEvent.blur(again)
+      await waitFor(() => expect(screen.queryByTestId('card-field-save-error')).toBeNull())
+      expect(mockUpdateCard).toHaveBeenCalledTimes(2)
+    })
+
+    it('the header alert gives way to the editor\'s own line when the field fails again with its editor open', async () => {
+      renderWith(fieldDef(5, 'Platforms', 'multi_select', ['web', 'ios']), '["web"]')
+      const refuse = pickAndClose()
+      switchTab(/Comments/)
+      await refuse()
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save Platforms.")
+      switchTab(/^Card/)
+      const refuseAgain = pickAndClose()
+      await refuseAgain()
+      expect(screen.queryByTestId('card-field-save-error')).toBeNull()
+      expect(screen.getByText("Couldn't save Platforms. Try again.")).toBeInTheDocument()
+    })
+
+    it('with the editor still open, only its own line reports the failure', async () => {
+      renderWith(fieldDef(5, 'Platforms', 'multi_select', ['web', 'ios']), '["web"]')
+      const refuse = pickAndClose()
+      await refuse()
+      expect(screen.getByText("Couldn't save Platforms. Try again.")).toBeInTheDocument()
+      expect(screen.queryByTestId('card-field-save-error')).toBeNull()
+      expect(screen.queryByText(/not saved on/)).toBeNull()
+    })
+
+    it('with the card closed too, only the toast reports the failure', async () => {
+      const view = renderWith(fieldDef(5, 'Platforms', 'multi_select', ['web', 'ios']), '["web"]')
+      const refuse = pickAndClose()
+      view.rerender(<ToastProvider><div /></ToastProvider>)
+      await refuse()
+      // findByText fails on two matches, so this is also "one toast".
+      expect(await screen.findByText('Platforms not saved on “Test Card”')).toBeInTheDocument()
+    })
+
+    it('a field whose save lands does not clear the alert about another field', async () => {
+      const props = defaultProps()
+      props.board = makeBoard({ custom_field_definitions: [fieldDef(6, 'Notes', 'text'), { ...fieldDef(7, 'Owner note', 'text'), position: 1 }] })
+      props.card = makeCard({ custom_field_values: [{ field_definition: 6, value: 'old' }, { field_definition: 7, value: 'other' }] })
+      render(<ToastProvider><CardDetail {...props} /></ToastProvider>)
+      const refuse = refuseLater()
+      const input = screen.getByDisplayValue('old')
+      input.focus()
+      fireEvent.change(input, { target: { value: 'new' } })
+      switchTab(/Comments/)
+      await refuse()
+      switchTab(/^Card/)
+      const other = screen.getByDisplayValue('other')
+      fireEvent.change(other, { target: { value: 'changed' } })
+      fireEvent.blur(other)
+      await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2))
+      await act(async () => {})
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save Notes.")
+    })
+  })
+
   it('renders checklist progress when items exist', async () => {
     const mockGetChecklist = getChecklist as ReturnType<typeof vi.fn>
     mockGetChecklist.mockResolvedValue([
@@ -4495,6 +4618,22 @@ describe('CardDetail — MR/PR link section (#352)', () => {
     expect(await screen.findByRole('link', { name: 'acme/web#12, opens in new tab' })).toBeInTheDocument()
   })
 
+  // #3508: the form and its own error line unmount with the Details tab, while the card stays open.
+  it('reports a link refused after the tab was switched in the card header (#3508)', async () => {
+    render(<ToastProvider><CardDetail {...defaultProps()} /></ToastProvider>)
+    fireEvent.click(await within(await screen.findByTestId('card-add-row')).findByRole('button', { name: 'Link' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ Link a pull or merge request' }))
+    await userEvent.click(screen.getByLabelText('URL'))
+    await userEvent.paste('https://github.com/acme/web/pull/12')
+    let refuse = () => {}
+    mockUpdateCard.mockImplementationOnce(() => new Promise((_, reject) => { refuse = () => reject(new Error('offline')) }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save link' }))
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    await act(async () => { refuse() })
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the pull request link. Check your connection and try again.")
+    expect((document.body.textContent ?? '').match(/Couldn't save|not saved/g)).toHaveLength(1)
+  })
+
   it('hides the section from a viewer when the card has no link', () => {
     const props = defaultProps()
     props.board = makeBoard({ current_user_role: 'viewer' })
@@ -4776,6 +4915,20 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       view.rerender(<ToastProvider><div /></ToastProvider>)
       await act(async () => { d.reject(new Error('boom')) })
       expect(screen.getByText('Checklist not saved on “Test Card”')).toBeInTheDocument()
+    })
+
+    // The checklist's error line is the sheet's own state, so a tab switch does not lose it (#3508).
+    it('checklist toggle: a rejection after a tab switch is on the Card tab when the viewer returns', async () => {
+      ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([item])
+      const d = deferred<unknown>()
+      mockUpdateChecklistItem.mockImplementationOnce(() => d.promise)
+      render(<ToastProvider><CardDetail {...defaultProps()} /></ToastProvider>)
+      await waitFor(() => expect(screen.getByText('Item 1')).toBeInTheDocument())
+      fireEvent.click(screen.getAllByRole('checkbox')[0])
+      fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+      await act(async () => { d.reject(new Error('boom')) })
+      fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+      expect(await screen.findByText('Could not update item.')).toBeInTheDocument()
     })
 
     it('checklist toggle: a rejection shows an error and leaves the item unchecked', async () => {

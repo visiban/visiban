@@ -1268,10 +1268,38 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
   };
 
-  const reportFieldSaveFailure = (what: string, err: unknown) => {
-    setFieldSaveError(`Couldn't save the ${what}. ${fieldSaveFailureReason(err)}`);
+  // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
+  const lateFailureOf = useRef<string | null>(null);
+  const showFieldSaveError = (subject: string, err: unknown) => {
+    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err)}`);
     setFieldSaveFailures((n) => n + 1);
   };
+  const reportFieldSaveFailure = (what: string, err: unknown) => {
+    lateFailureOf.current = null;
+    showFieldSaveError(`the ${what}`, err);
+  };
+  /**
+   * For an editor that shows its own error: a custom field row, Next action, the pull request link. A tab switch or
+   * a collapsed section unmounts it while the sheet stays open, and a save that fails after that has only the header
+   * alert left to say so (#3508). With the sheet closed too, `save` has already raised a toast. `key` names the
+   * field, so that only this field's next save clears the alert.
+   */
+  const reportLateFailure = (key: string, subject: string, err: unknown) => {
+    if (!mountedRef.current) return;
+    showFieldSaveError(subject, err);
+    lateFailureOf.current = key;
+  };
+  const reportLateCustomField = (definitionId: number, err: unknown) =>
+    reportLateFailure(`field:${definitionId}`, board.custom_field_definitions?.find((d) => d.id === definitionId)?.name ?? "the field", err);
+  /**
+   * The save for such an editor. Once it settles, an older header alert about the same field goes: the save landed,
+   * or it failed and the open editor (or a new alert, raised after this) says so.
+   */
+  const saveWithOwnError = (key: string, patch: CardPatch) => save(patch).finally(() => {
+    if (lateFailureOf.current !== key) return;
+    lateFailureOf.current = null;
+    setFieldSaveError(null);
+  });
   /**
    * A field save that says why it failed (#3364). `save` has already rolled the value back; without
    * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
@@ -1282,7 +1310,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Only the edited field: the server leaves fields a PATCH does not name alone. Sending the whole list let two
   // fields flushed together as the sheet closes undo each other, or one refused value take the other with it (#3478).
   const saveCustomField = (definitionId: number, value: string) =>
-    save({ custom_field_values: [{ field_definition: definitionId, value }] });
+    saveWithOwnError(`field:${definitionId}`, { custom_field_values: [{ field_definition: definitionId, value }] });
 
   /**
    * #3465: with their date in the notice, focus moving to this field's Use theirs or Clear button
@@ -3250,7 +3278,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 failed={childrenState.error}
                 withChildren={canHaveChildren}
                 onRetry={childrenState.reload}
-                onSave={(value) => save({ next_action: value })}
+                onSave={(value) => saveWithOwnError("next_action", { next_action: value })}
+                onLateFailure={(err) => reportLateFailure("next_action", "the next action", err)}
                 onCheckItem={canEdit ? (id) => {
                   const item = checklist.find((i) => i.id === id);
                   if (item) void handleToggleChecklistItem(item);
@@ -3604,6 +3633,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     onSave={saveCustomField}
+                    onLateFailure={reportLateCustomField}
                   />
                 </>
               )}
@@ -3643,6 +3673,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
                                   onSave={(v) => saveCustomField(definition.id, v)}
+                                  onLateFailure={(err) => reportLateCustomField(definition.id, err)}
                                 />
                                 {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={entryRequiredFor.label} />}
                               </div>
@@ -3991,7 +4022,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 externalRef={localCard.external_ref}
                 canEdit={canEditContent}
                 demoReason={demoMode ? DEMO_EXTERNAL_REF_REASON : undefined}
-                onSave={(next) => save({ external_ref: next })}
+                onSave={(next) => saveWithOwnError("external_ref", { external_ref: next })}
+                onLateFailure={(err) => reportLateFailure("external_ref", "the pull request link", err)}
               />}
 
               {/* Links and files (#2890): links, files and the PR/MR reference in one list. */}
