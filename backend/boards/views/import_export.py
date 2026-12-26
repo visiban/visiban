@@ -415,7 +415,9 @@ def _attachment_export_entry(att, with_files, files):
         except OSError:
             logger.warning("Export with files: attachment %s has no readable stored file; not carried", att.pk)
         else:
-            files.setdefault(sha, (att.size, att.file))
+            # Not ``att.file``: it leads back to the row, its card and all of
+            # the card's history, for as long as the export runs (#3357).
+            files.setdefault(sha, (att.size, functools.partial(att.file.storage.open, att.file.name, "rb")))
     return {
         "id": att.pk,
         "filename": att.filename,
@@ -726,8 +728,34 @@ def _export_attr(name):
 
 
 def _iter_export_cards(queryset):
-    """Yield the export's cards in ``(position, id)`` order, one chunk at a time (#1962)."""
-    return _iter_export_rows(queryset, ("position", "id"))
+    """Yield the export's cards in ``(position, id)`` order, one chunk at a time (#1962).
+
+    A card is released when the next one is asked for (#3357), so a caller
+    must take what it needs from each card before going on: a relation read
+    later would be queried again.
+    """
+    for card in _iter_export_rows(queryset, ("position", "id")):
+        yield card
+        _release_export_card(card)
+
+
+def _release_export_card(card):
+    """Cut the reference cycles between an exported card and its prefetched rows (#3357).
+
+    Each prefetched row points back at the card that lists it, so without this
+    a finished card and its history stay in memory until Python's cycle
+    collector next runs, which can be many chunks later. The swimlane is this
+    card's own instance (``select_related``), with the same cycle, and so is
+    an attachment row with its own file field.
+    """
+    for att in card.__dict__.get(_export_attr("attachments"), ()):
+        att.__dict__.pop("file", None)
+    swimlane = card._state.fields_cache.get("swimlane")
+    if swimlane is not None:
+        swimlane.__dict__.pop(_PARKED_SWIMLANE_CUSTOM_FIELD_VALUES, None)
+    for name in [name for name in card.__dict__ if name.startswith(_export_attr(""))]:
+        del card.__dict__[name]
+    card._state.fields_cache.clear()
 
 
 def _iter_export_rows(queryset, order):
@@ -7320,10 +7348,7 @@ class BoardImportExportMixin:
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        def opener(field):
-            return lambda: field.open("rb")
-
-        files = [(sha, size, opener(field)) for sha, (size, field) in export_files.items()]
+        files = [(sha, size, opener) for sha, (size, opener) in export_files.items()]
         body = _archive.iter_board_archive(board_json, files)
         if isinstance(request._request, ASGIRequest):
             # Under daphne (production) Django would read a sync iterator
