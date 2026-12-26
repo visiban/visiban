@@ -34,6 +34,7 @@ The samples are a set of templates. The in-app gallery needs no download. The se
 | `customer_implementation.json` | Customer Implementation | Customer | 21 | Go-live date, customer sponsor, environment, a Customer sign-off check, entry requirements on UAT and Live |
 | `platform_program.json` | Platform Program | Initiative theme | 8 | Target quarter, executive sponsor, design doc links, a Funding check |
 | `simple_kanban_one_lane.json` | Simple Kanban | Team | 10 | One swimlane, no custom fields, no limits |
+| `deal_support.json` | Deal Support | Kind of help | 50 | Four plain columns, a lead and a headcount per kind of help, and requests that wait for a person or a customer |
 
 [//]: # "END sample-table"
 
@@ -81,10 +82,12 @@ The sample gallery in the Import Board dialog:
 
 | Sample | Child board |
 |---|---|
-| Sales Territory (Overlay) | Customer Implementation |
+| Sales Territory (Overlay) | Deal Support |
 | Platform Program | Software Team |
 | Product Roadmap | Software Development |
-| Sales Pipeline | Project Delivery |
+| Sales Pipeline | Deal Support |
+
+Deal Support holds what open deals ask other people for: an expert, an approval, a reference call. It serves both sales samples, so its cards name their customer. In a pair, only the cards that belong to that sample's deals are linked; the rest have no parent card.
 
 Pick one of the four and click **Import group**. Visiban creates a new group that you own, with both boards in it and their cards linked.
 
@@ -175,12 +178,12 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 
     Sales Territory (Overlay) uses all of them on one board. At most two per template are pinned to the card face.
 - **Swimlane fields.** (Not on Customer Implementation, Platform Program or Simple Kanban.) Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.
-- **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban splits one or more columns into sub-columns, shows a check on a column and groups its card fields into sets. For example, Software Development has a Security review check, with some cards cleared, some waiting and some that don't need it.
-- **Entry requirements.** *(1.3+)* Every template except Simple Kanban names fields a card needs before it enters a column. Some block the move and some only warn; a card that came in without a field keeps the warning in its history.
-- **Health.** *(1.3+)* A status for the board, with a note that says why.
+- **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban and Deal Support splits one or more columns into sub-columns, shows a check on a column and groups its card fields into sets. For example, Software Development has a Security review check, with some cards cleared, some waiting and some that don't need it.
+- **Entry requirements.** *(1.3+)* Every template except Simple Kanban and Deal Support names fields a card needs before it enters a column. Some block the move and some only warn; a card that came in without a field keeps the warning in its history.
+- **Health.** *(1.3+)* A status for the board, with a note that says why. Simple Kanban has none.
 - **Column limits.** WIP and weight limits on the busy columns. On most templates a column is deliberately just over its limit, so you can see how that's flagged. Rollout Waves, Customer Implementation, Platform Program and Simple Kanban have none over.
 - **A full audit trail on every card.** Creation, assignments and reassignments, labels added and removed, priority escalations, due-date changes, renames, description edits, checklist items added, checked, unchecked, and deleted, and comments. Each entry has the user and time it happened, written in the same form the app writes it. So every label, assignee, and checked item on a card traces back to the entry that set it.
-- **Block history on Team Board, Sales Territory (Overlay), Customer Implementation and Software Team.** Blocked and unblocked entries in the activity trail; the first three each have a card that is still blocked.
+- **Block history on Team Board, Sales Territory (Overlay), Customer Implementation, Deal Support and Software Team.** Blocked and unblocked entries in the activity trail; the first four each have a card that is still blocked.
 - **Card relations.** *(1.3+)* Most templates have a card that blocks another, both still in progress, so the card face shows an open dependency, and a pair of related cards. They travel in the JSON file's `relations` list and are restored on import.
 - **Movement history.** Cards move through the workflow, sometimes skipping a column or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first.
 
@@ -209,6 +212,7 @@ Every sample is also a board on the hosted demo. The demo board definitions are 
 |------|----------|
 | `backend/boards/management/commands/_demo_site_data.py` | The board list, and ten of the board definitions |
 | `backend/boards/management/commands/_demo_site_gallery.py` | The other twelve board definitions |
+| `backend/boards/management/commands/_demo_site_deal_support.py` | The Deal Support board definition |
 | `backend/boards/management/commands/_demo_site_structure.py` | Sub-columns, checks, field sets, entry requirements and health of the hand-written boards |
 | `backend/boards/management/commands/_demo_site_connected.py` | The overlay board's extra deals, and the links between boards |
 | `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner |

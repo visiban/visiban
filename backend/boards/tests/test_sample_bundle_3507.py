@@ -25,12 +25,12 @@ from groups.views import GroupBundleImportThrottle
 User = get_user_model()
 LIST_URL = "/api/v1/boards/samples/"
 
-#: The owner's four pairs (#3507): parent sample -> child sample.
+#: The four pairs (#3507): parent sample -> child sample. Both sales boards share one (#3529).
 PAIRS = {
-    "sales_overlay": "customer_implementation",
+    "sales_overlay": "deal_support",
     "platform_program": "software_team",
     "product_roadmap": "software_development",
-    "sales_pipeline": "project_delivery",
+    "sales_pipeline": "deal_support",
 }
 
 
@@ -83,7 +83,7 @@ class SampleBundleEndpointTests(TestCase):
         self.assertEqual(self.client.get(_url("platform_program"), HTTP_IF_NONE_MATCH='"stale"').status_code, 200)
 
     def test_an_unknown_id_and_a_sample_without_a_child_board_get_the_same_404(self):
-        for sample_id in ("nope", "manifest", "software_development", "customer_implementation"):
+        for sample_id in ("nope", "manifest", "software_development", "deal_support", "customer_implementation"):
             resp = self.client.get(_url(sample_id))
             self.assertEqual((resp.status_code, resp.json()), (404, {"detail": "Sample not found."}), sample_id)
         for bad in ("..%2Fmanifest", "../sales_overlay", "Sales_Overlay", "%00"):
@@ -126,6 +126,20 @@ class SampleBundleContentTests(SimpleTestCase):
                         a for a in card["activities"] if a["event_type"] not in sample_export.LINK_EVENT_TYPES
                     ]
                 self.assertEqual(board, json.loads(sample_boards.get_sample(sample_id)[1]), sample_id)
+
+    def test_a_child_board_with_two_parents_gives_each_only_its_own_links(self):
+        """#3529: neither file has a link row of a card whose parent is on the other sales board."""
+        linked = {}
+        for parent_id in ("sales_overlay", "sales_pipeline"):
+            bundle = sample_boards.get_entry(parent_id)["bundle"]
+            children = {link["child"][1] for link in bundle["links"]}
+            self.assertEqual({a["card"] for a in bundle["activities"] if a["board"] == 1}, children)
+            linked[parent_id] = children
+        self.assertFalse(linked["sales_overlay"] & linked["sales_pipeline"])
+        cards = json.loads(sample_boards.get_sample("deal_support")[1])["cards"]
+        self.assertEqual(
+            set.union(*linked.values()), {i for i, card in enumerate(cards) if not card["archived_at"]},
+        )
 
     def test_the_link_history_reads_as_the_app_writes_it(self):
         anchor = sample_export.SAMPLE_DATE_ANCHOR
@@ -286,7 +300,7 @@ class SampleAloneImportTests(_ImportCase):
         board = Board.objects.get(pk=parent["id"])
         self.assertEqual((board.group_id, board.default_child_board_id), (group.pk, None))
         self.assertTrue(board.cards_can_have_children)
-        child = self._post("/api/v1/boards/import/", self.client.get(f"{LIST_URL}customer_implementation/").content)
+        child = self._post("/api/v1/boards/import/", self.client.get(f"{LIST_URL}deal_support/").content)
         self.assertIsNone(Board.objects.get(pk=child["id"]).group_id)
         self.assertFalse(CardParentLink.objects.exists())
         self.assertFalse(CardActivity.objects.filter(event_type__in=sample_export.LINK_EVENT_TYPES).exists())

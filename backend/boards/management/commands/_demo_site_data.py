@@ -10,19 +10,21 @@ Management (property), Construction (project), Sales Territory (account),
 Sales Territory (Overlay) (account — a second, richer account-coverage shape,
 deliberately overlapping Sales Territory per #1412), Content Moderation
 (content queue), Logistics Exceptions (shipment) and Rollout Waves (rollout
-wave). Simple Kanban, the two connected boards and the boards of
-``_demo_site_gallery.GALLERY_BOARDS`` are seeded too but are not showcase
-boards. The point of the roster is that a visitor recognizes one domain within
-a click and sees the swimlane as a real entity with its own fields, not as a
-Trello-style grouping.
+wave). Simple Kanban, Customer Implementation, Platform Program, the boards of
+``_demo_site_gallery.GALLERY_BOARDS`` and Deal Support
+(``_demo_site_deal_support``) are seeded too but are not showcase boards. The
+point of the roster is that a visitor recognizes one domain within a click and
+sees the swimlane as a real entity with its own fields, not as a Trello-style
+grouping.
 
 **The demo site and the import dialog list the same boards** (#3507): every
 entry of ``BOARDS`` carries a ``gallery`` dict, ``export_sample_boards`` writes
 one sample per entry, and the sample's title is the board's name. The demo site
 seeds nothing else.
 
-Seven of the showcase boards are written out below, as are Simple Kanban and
-the two connected boards; the other specs live in ``_demo_site_gallery``. The
+Seven of the showcase boards are written out below, as are Simple Kanban,
+Customer Implementation and Platform Program; the other specs live in
+``_demo_site_gallery`` and ``_demo_site_deal_support``. The
 place of every entry in ``BOARDS`` is load-bearing (it is the board's URL); see
 the comment on the overlay entry.
 
@@ -68,6 +70,7 @@ A field value is the string the API would store, except that a
 normalizer the API uses, so a value the API would refuse fails the seed.
 """
 
+from ._demo_site_deal_support import DEAL_SUPPORT
 from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, SETTLED, VALUES, CardFacts
 from ._demo_site_gallery import GALLERY_BOARDS, INFRA_DEVOPS, PRODUCT_ROADMAP, SALES_OVERLAY
 from ._demo_site_structure import STRUCTURE as HAND_WRITTEN_STRUCTURE
@@ -106,10 +109,10 @@ DEMO_SITE_USERS = {
 #: The group tree (#3196): a top-level group and its subgroups, each with the
 #: showcase boards it holds. A board not listed here stands alone on purpose
 #: (Simple Kanban, every board of ``GALLERY_BOARDS``), so the demo also
-#: shows an ungrouped board. The two connected boards sit where their domain
+#: shows an ungrouped board. The connected boards sit where their domain
 #: is: the program board above Software Team with Engineering, the delivery
-#: board under the overlay board's won deals with Revenue. ``labels`` are the
-#: group's shared label library.
+#: board and the overlay board's child board, Deal Support, with Revenue.
+#: ``labels`` are the group's shared label library.
 DEMO_SITE_GROUP_TOP = {
     "name": "Acme Co",
     "description": "The fictional company the demo boards belong to.",
@@ -129,8 +132,8 @@ DEMO_SITE_SUBGROUPS = (
     },
     {
         "name": "Revenue",
-        "description": "Territory planning and the delivery of closed deals.",
-        "boards": ("Sales Territory", "Sales Territory (Overlay)", "Customer Implementation"),
+        "description": "Territory planning, the help open deals ask for, and the delivery of closed deals.",
+        "boards": ("Sales Territory", "Sales Territory (Overlay)", "Deal Support", "Customer Implementation"),
         "labels": (),
     },
     {
@@ -149,8 +152,8 @@ RETIRED_BOARD_NAMES = ("Marketing Campaigns", "Hiring Pipeline", "Product Roadma
 #: The dead-simple first-run board (#2600).
 SIMPLE_BOARD_NAME = "Simple Kanban"
 
-#: The connected boards (#2598): a delivery board under the overlay board, and a
-#: program board above Software Team.
+#: A delivery board for won deals, a parent of nothing and a child of nothing
+#: since #3529, and a program board above Software Team (#2598).
 IMPLEMENTATION_BOARD_NAME = "Customer Implementation"
 PROGRAM_BOARD_NAME = "Platform Program"
 
@@ -1000,10 +1003,10 @@ BOARDS = [
 
     # Connected boards (#2598, #2599): appended after Simple Kanban so every
     # board above keeps its id (the overlay stays /boards/6, Simple Kanban
-    # /boards/10). Seeded after the overlay board, which they hang off; the
-    # parent/child links between them are written by _demo_site_connected.
-    # The delivery board that sits below the Sales Territory (Overlay) board:
-    # each customer's implementation work, the downstream half of the story.
+    # /boards/10). The parent/child links are written by _demo_site_connected.
+    # The delivery board: each customer's implementation work after the deal is
+    # won. It hangs off no board since #3529, when Deal Support took its place
+    # under Sales Territory (Overlay).
     {
         "name": IMPLEMENTATION_BOARD_NAME,
         "description": "Delivery work for the deals the sales overlay board has won. Which implementations are waiting on the customer?",
@@ -1045,7 +1048,7 @@ BOARDS = [
             ("Quarterly health check", "A standing review of usage and open requests.", 4, 0, "low", "maya", ("Go-live",), [], 1, None),
             ("Sandbox environment request", "A customer asked for a second sandbox.", 0, 1, "medium", None, ("Integration",), [], 4, 8),
             ("Success plan for new owners", "Hand over to the customer's new platform owners.", 1, 5, "medium", "jordan", ("Training",), [], 5, 15),
-            # Not linked to a deal: the third UAT card, so each UAT stage holds one (#2599).
+            # The third UAT card, so each UAT stage holds one (#2599).
             ("Claims portal acceptance run", "Customer testers walk the claims flows end to end.", 3, 5, "medium", "maya", ("Go-live",),
              [("jordan", "Two defects logged, both cosmetic.")], 2, 6),
         ],
@@ -1228,6 +1231,9 @@ BOARDS = [
 # board above so no earlier board id, and so no demo URL, moves.
 BOARDS.extend(b for b in GALLERY_BOARDS if b["name"] not in {listed["name"] for listed in BOARDS})
 
+# The child board of both sales boards (#3529), last for the same reason.
+BOARDS.append(DEAL_SUPPORT)
+
 #: The import dialog's entry for each board defined in this module (#3507);
 #: the ``_demo_site_gallery`` specs carry their own. ``id`` is the sample's file
 #: name and its public API id: never rename one. The title is the board's name.
@@ -1320,8 +1326,8 @@ for _spec in BOARDS:
 #      sets (#2570), column entry requirements (#1923, ``entry_requirements``)
 #      and a board health status (#1133). The seeder reads it in
 #      ``_add_demo_site_structure``.
-# The two connected boards (#2599) carry structure too but no filler: their
-# cards are the linked children Children mode counts, so they stay hand-written.
+# Customer Implementation and Platform Program (#2599) carry structure too but
+# no filler: their cards stay hand-written.
 # The boards with only hand-written cards are in ``_demo_site_structure`` (#3507).
 # ``held`` names (card, field) values left empty on purpose, so a card reads as
 # held back by the next column's entry requirements.
@@ -1550,7 +1556,7 @@ _STRUCTURE = {
         },
         "health": ("at_risk", "SHP-25390 is temperature-controlled and has four exceptions waiting on the carrier."),
     },
-    # The connected boards (#2599): structure in their own vocabulary, no filler.
+    # Two boards without generated cards (#2599): structure in their own vocabulary.
     IMPLEMENTATION_BOARD_NAME: {
         "fields": [
             ("Go-live date", "date", [], True, "The day the customer goes live."),

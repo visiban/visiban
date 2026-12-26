@@ -195,7 +195,7 @@ VALUES = {
     "Software Team": _software, "Property Management": _property, "Construction": _construction,
     "Sales Territory": _territory, "Content Moderation": _moderation, "Logistics Exceptions": _logistics,
 }
-#: The connected boards have hand-written cards only; their values need the due date and labels too.
+#: Customer Implementation and Platform Program have hand-written cards only; their values need the due date and labels too.
 CONNECTED_VALUES = {"Customer Implementation": _implementation, "Platform Program": _program}
 
 

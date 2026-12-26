@@ -11,10 +11,9 @@ helper (#3507). Three things happen, in this order:
    sub-columns, tracks, field sets, WIP and weight limits, entry requirements
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
-2. **Boards are connected** (#2598): the overlay board gets Customer
-   Implementation below it, Platform Program gets Software Team below it,
-   Product Roadmap gets Software Development and Sales Pipeline gets Project
-   Delivery (#3507).
+2. **Boards are connected** (#2598): Platform Program gets Software Team below
+   it, Product Roadmap gets Software Development (#3507), and both sales boards,
+   Sales Territory (Overlay) and Sales Pipeline, get Deal Support (#3529).
    Links are written directly (the seed is not a request), with the same rows
    the link service writes: a ``CardParentLink`` and one ``parent_linked`` /
    ``child_linked`` activity per end. Children mode reads real work.
@@ -57,6 +56,7 @@ from ._demo_site_data import (
     PROGRAM_BOARD_NAME,
     days_from_today,
 )
+from ._demo_site_deal_support import DEAL_SUPPORT_BOARD_NAME as DEAL_SUPPORT
 from ._seed_history import history_window, write_activity_trail
 
 OVERLAY = "Sales Territory (Overlay)"
@@ -64,7 +64,6 @@ SOFTWARE = "Software Team"
 ROADMAP = "Product Roadmap"
 DEVELOPMENT = "Software Development"
 PIPELINE = "Sales Pipeline"
-DELIVERY = "Project Delivery"
 
 # --- The overlay board (#2599) ----------------------------------------------
 
@@ -338,74 +337,98 @@ def _build_overlay(cmd, board, cards, users, anchor):
 #: ``kind``: None is a plain link ("Needed: Now"); ``planned`` is child work
 #: for a later parent stage (#2371); ``released`` is a planned child whose
 #: parent has reached the stage; ``relinked`` was linked, unlinked and linked
-#: again, so the timeline shows both directions. A child's progress fits its
+#: again, so the timeline shows both directions. A child is work its parent
+#: needs, judged from the two titles alone (#3529), and its progress fits its
 #: parent's stage: ``LinkedCardsAgreeTests`` holds the rules.
 LINKS = (
-    (OVERLAY, "Branch analytics renewal", IMPLEMENTATION_BOARD_NAME, "Migrate branch reporting data", None, None),
-    (OVERLAY, "Branch analytics renewal", IMPLEMENTATION_BOARD_NAME, "Train branch analysts", None, None),
-    (OVERLAY, "Network analytics renewal", IMPLEMENTATION_BOARD_NAME, "Connect network telemetry feeds", None, None),
-    (OVERLAY, "Network analytics renewal", IMPLEMENTATION_BOARD_NAME, "Cutover plan and rollback", None, None),
-    (OVERLAY, "Accessibility compliance integration", IMPLEMENTATION_BOARD_NAME, "Integrate screen reader audit tool", None, None),
-    (OVERLAY, "Accessibility compliance integration", IMPLEMENTATION_BOARD_NAME, "Accessibility acceptance testing", None, None),
-    (OVERLAY, "Population health dashboards", IMPLEMENTATION_BOARD_NAME, "Build cohort dashboards", None, None),
-    (OVERLAY, "Population health dashboards", IMPLEMENTATION_BOARD_NAME, "Load historical encounter data", None, None),
-    (OVERLAY, "Population health dashboards", IMPLEMENTATION_BOARD_NAME, "Clinician training sessions", None, None),
-    (OVERLAY, "Research workspace renewal", IMPLEMENTATION_BOARD_NAME, "Provision research workspaces", None, None),
-    (OVERLAY, "Research workspace renewal", IMPLEMENTATION_BOARD_NAME, "Migrate legacy notebooks", None, None),
-    (OVERLAY, "Security analytics add-on", IMPLEMENTATION_BOARD_NAME, "Plan the security analytics rollout", "Won", "planned"),
-    (OVERLAY, "Billing integration refresh", IMPLEMENTATION_BOARD_NAME, "Billing interface design review", "Won", "relinked"),
-    (OVERLAY, "HIPAA security review", IMPLEMENTATION_BOARD_NAME, "Security control mapping workshop", "Won", "planned"),
-    (OVERLAY, "Claims platform renewal", IMPLEMENTATION_BOARD_NAME, "Claims data validation", "Won", "planned"),
-    (OVERLAY, "Compliance reporting add-on", IMPLEMENTATION_BOARD_NAME, "Reporting template build", "Commit", "released"),
+    # What an open deal needs from somebody else (#3529). The help a won deal got came before it closed.
+    (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Walk Harborview's architects through the core ledger design", None, None),
+    (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Line up a tier-one bank reference for Harborview's deputy CIO", None, None),
+    (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Answer Harborview's core ledger security questionnaire", None, None),
+    (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Draft Harborview's core ledger contract terms", "Commercial", "planned"),
+    (OVERLAY, "Claims automation proof of concept", DEAL_SUPPORT, "Assign an overlay AE to Bluefin's claims automation deal", None, None),
+    (OVERLAY, "Claims automation proof of concept", DEAL_SUPPORT, "Prepare Bluefin's claims proof of concept readout", None, None),
+    (OVERLAY, "Clinical data platform expansion", DEAL_SUPPORT, "Approve a three-year ramp for Evergreen's clinical platform", None, None),
+    (OVERLAY, "Clinical data platform expansion", DEAL_SUPPORT, "Scope services for Evergreen's four new hospitals", None, None),
+    (OVERLAY, "Clinical data platform expansion", DEAL_SUPPORT, "Settle final terms with Evergreen's procurement team", None, None),
+    (OVERLAY, "Warehouse automation competitive eval", DEAL_SUPPORT, "Assign an overlay AE and SA to Keystone's warehouse evaluation", None, None),
+    (OVERLAY, "Warehouse automation competitive eval", DEAL_SUPPORT, "Write a competitive brief for Keystone's warehouse evaluation", None, None),
+    (OVERLAY, "Grid telemetry observability", DEAL_SUPPORT, "Turn Granite Peak's data residency redlines", None, None),
+    (OVERLAY, "Grid telemetry observability", DEAL_SUPPORT, "Agree two-region terms with Granite Peak's infrastructure team", None, None),
+    (OVERLAY, "Contract renewal at risk", DEAL_SUPPORT, "Get our CRO on a call with Keystone's VP Operations", None, None),
+    (OVERLAY, "Contract renewal at risk", DEAL_SUPPORT, "Draft Keystone's base platform renewal proposal", None, None),
+    (OVERLAY, "Underwriting workflow expansion", DEAL_SUPPORT, "Find an underwriting reference customer for Bluefin", None, None),
+    (OVERLAY, "Underwriting workflow expansion", DEAL_SUPPORT, "Brief our VP for Bluefin's underwriting alignment call", None, None),
+    (OVERLAY, "Fab yield analytics", DEAL_SUPPORT, "Run Altair's fab yield architecture workshop", None, None),
+    (OVERLAY, "Fare system data platform", DEAL_SUPPORT, "Check our state cooperative listing for Orion's fare platform", None, None),
+    (OVERLAY, "NOC consolidation observability", DEAL_SUPPORT, "Connect Copperline's third NOC to the proof of value", None, None),
+    (OVERLAY, "NOC consolidation observability", DEAL_SUPPORT, "Prepare Copperline's NOC readout for their SVP", None, None),
+    (OVERLAY, "NOC consolidation observability", DEAL_SUPPORT, "Draft Copperline's NOC consolidation proposal", "Commercial", "planned"),
+    (OVERLAY, "Board presentation on modernization", DEAL_SUPPORT, "Draft slides for Orion's public board meeting", None, None),
+    (OVERLAY, "Board presentation on modernization", DEAL_SUPPORT, "Clear Orion's board meeting slides for public release", None, None),
+    (OVERLAY, "Pharmacovigilance data lake", DEAL_SUPPORT, "Answer Halcyon's data residency question for the safety data lake", None, None),
+    (OVERLAY, "5G core security assessment", DEAL_SUPPORT, "Book a security specialist for Copperline's 5G core assessment", "Validate", "relinked"),
+    (OVERLAY, "Compliance reporting add-on", DEAL_SUPPORT, "Name a delivery lead for Halcyon's compliance reporting", "Commit", "released"),
+    (OVERLAY, "Population health dashboards", DEAL_SUPPORT, "Demo the dashboards to Evergreen's population health team", None, None),
+    (OVERLAY, "Branch analytics renewal", DEAL_SUPPORT, "Compile Harborview's branch analytics usage review", None, None),
+    (OVERLAY, "Store inventory integration", DEAL_SUPPORT, "Run the load test for Summit Retail's store inventory sync", None, None),
+    (OVERLAY, "Sepsis early-warning model", DEAL_SUPPORT, "Explain the sepsis model's false positives to Evergreen's clinicians", None, None),
+    (OVERLAY, "Cross-dock pilot proposal", DEAL_SUPPORT, "Quote the overlay engagement for Keystone's cross-dock pilot", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Upgrade PostgreSQL 15 to 16", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Automated database backups to S3", None, None),
     (PROGRAM_BOARD_NAME, "Zero-downtime upgrades", SOFTWARE, "Add health check for the load balancer", None, None),
     (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Cache board summary: swimlane settings", None, None),
-    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Profile slow query: attachments", None, None),
-    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Fix pagination cursors on Safari", None, None),
+    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Profile slow query: board header", None, None),
+    (PROGRAM_BOARD_NAME, "Faster board loads", SOFTWARE, "Reduce frontend bundle below 200 KB gzipped", None, None),
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Write the on-call runbook", "In Delivery", "planned"),
     (PROGRAM_BOARD_NAME, "Operational readiness", SOFTWARE, "Set up preview environments for merge requests", "In Delivery", "planned"),
-    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Structured JSON logging", None, None),
     (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Tighten validation: attachments", None, None),
-    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Update dependency: board header", None, None),
+    (PROGRAM_BOARD_NAME, "Secure by default", SOFTWARE, "Add audit log entry: board header", None, None),
     # The gallery's pairs (#3507). A feature and the engineering work behind it.
     (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Webhook retry with exponential backoff", None, None),
-    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Idempotency keys for card creation", None, None),
+    (ROADMAP, "Webhook retry dashboard with manual replay", DEVELOPMENT, "Manual replay of failed webhook deliveries", None, None),
     (ROADMAP, "Offline-first card editing", DEVELOPMENT, "Offline queue for card edits on flaky connections", None, None),
-    (ROADMAP, "Role-based API key scoping", DEVELOPMENT, "Audit API tokens older than one year", None, None),
-    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Typed client SDK generated from the OpenAPI schema", None, None),
-    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Add curl examples to every endpoint page", None, None),
-    (ROADMAP, "Tablet split-view for board and card detail", DEVELOPMENT, "Column header collapse remembers its state", None, None),
+    (ROADMAP, "Role-based API key scoping", DEVELOPMENT, "Enforce API key scopes on every endpoint", None, None),
+    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Typed client SDK for the analytics endpoints", None, None),
+    (ROADMAP, "Analytics API -- public endpoints", DEVELOPMENT, "Add curl examples to the analytics endpoint pages", None, None),
+    (ROADMAP, "Tablet split-view for board and card detail", DEVELOPMENT, "Tablet split view remembers its divider position", None, None),
     (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "Audit log writer shared by every service", None, None),
-    (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Add an updated_since filter to the card list", None, None),
+    (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Store saved filter views per board in the API", None, None),
     (ROADMAP, "Content Security Policy headers", DEVELOPMENT, "Add CSP headers to the web app", None, None),
     (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "SOC 2 evidence collection for access reviews", "Launched", "planned"),
     (ROADMAP, "Push notification preferences", DEVELOPMENT, "Push notification for cards assigned to me", "In Build", "planned"),
-    (ROADMAP, "Keyboard-driven command palette for navigation", DEVELOPMENT, "Keyboard shortcut cheat sheet overlay", "In Build", "planned"),
-    # A deal and what was promised in it. Delivery starts once the deal is won: the
-    # planned ones wait for it, and nothing below a won deal left Planning before it closed.
-    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Role-based portal access — admin vs viewer", None, None),
-    (PIPELINE, "Zurich Insurance AG -- Claims Workflow Board", DELIVERY, "Notification preferences center", None, None),
-    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Cloud security posture review — CIS benchmarks", None, None),
-    (PIPELINE, "Bahrain Fintech -- Compliance Workflow License", DELIVERY, "Network segmentation review with diagrams", None, None),
-    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Spend tracking dashboard — by vendor and category", None, None),
-    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DELIVERY, "Customer feedback widget embedded in portal", None, None),
-    (PIPELINE, "Jakarta Logistics -- Last-Mile Delivery Board", DELIVERY, "Usage dashboard — users and API calls", None, None),
-    (PIPELINE, "Alpine Engineering GmbH -- Manufacturing Board", DELIVERY, "Compliance certificate tracking — SOC 2, ISO", None, None),
-    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DELIVERY, "Data export — CSV and JSON download", "Closed Won", "planned"),
-    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DELIVERY, "Procurement approval workflow — multi-tier", "Closed Won", "planned"),
-    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DELIVERY, "API key management self-service", "Closed Won", "planned"),
+    (ROADMAP, "Keyboard-driven command palette for navigation", DEVELOPMENT, "Keyboard shortcut that opens the command palette", "In Build", "planned"),
+    # The other sales board asks the same people (#3529).
+    (PIPELINE, "Vanguard Logistics -- 150-Seat Renewal + Expansion", DEAL_SUPPORT, "Review Vanguard Logistics' renewal and expansion terms", None, None),
+    (PIPELINE, "Sakura Electronics -- 100-Seat Engineering Board", DEAL_SUPPORT, "Tailor a pitch deck for Sakura Electronics' engineers", None, None),
+    (PIPELINE, "Pinnacle Health -- HIPAA Module Add-on", DEAL_SUPPORT, "Explain our HIPAA safeguards to Pinnacle Health", None, None),
+    (PIPELINE, "Nordic Finance Group -- SOC 2 Compliance Package", DEAL_SUPPORT, "Walk Nordic Finance Group through our SOC 2 report", None, None),
+    (PIPELINE, "Celtic Insurance -- Claims Processing Board", DEAL_SUPPORT, "Build a claims processing demo for Celtic Insurance", None, None),
+    (PIPELINE, "Iberian Software -- Platform Migration 200 Users", DEAL_SUPPORT, "Scope Iberian Software's 200-user migration", None, None),
+    (PIPELINE, "Iberian Software -- Platform Migration 200 Users", DEAL_SUPPORT, "Review Iberian Software's license terms", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_SUPPORT, "Scope Brightwave Systems' 300-seat migration", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_SUPPORT, "Approve a volume discount for Brightwave Systems", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_SUPPORT, "Reserve a migration lead for Brightwave Systems", "Closed Won", "planned"),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DEAL_SUPPORT, "Compare our compliance workflow with a competitor's for Summit Financial", None, None),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DEAL_SUPPORT, "Get our executive sponsor on Summit Financial's closing call", None, None),
+    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DEAL_SUPPORT, "Book onboarding sessions for Cirrus Cloud's DevOps teams", "Closed Won", "planned"),
+    (PIPELINE, "Avon Insurance -- Claims Processing Board", DEAL_SUPPORT, "Settle the flagged contract clause with Avon Insurance", None, None),
+    (PIPELINE, "Jeddah Retail -- 200-Store Operations License", DEAL_SUPPORT, "Build the return on investment case for Jeddah Retail", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DEAL_SUPPORT, "Approve 200-store terms for Atlas Retail Group", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DEAL_SUPPORT, "Host an executive briefing for Atlas Retail Group", None, None),
+    (PIPELINE, "Outback Mining -- Safety Incident Board", DEAL_SUPPORT, "Find a safety reference customer for Outback Mining", None, None),
 )
 
 #: Which board is each board's default child board ("Add child" starts there).
-#: One entry per connected pair: ``LINKS`` joins no other boards.
+#: One entry per connected pair: ``LINKS`` joins no other boards. Two boards may
+#: share a child board; a card on it still has one parent.
 DEFAULT_CHILD_BOARDS = {
-    OVERLAY: IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DELIVERY,
+    OVERLAY: DEAL_SUPPORT, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DEAL_SUPPORT,
 }
 
 #: The boards the flagship layer and the activity vocabulary are written on. All
-#: or nothing, because the vocabulary spans the four.
-FLAGSHIP_BOARDS = (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE)
+#: or nothing, because the vocabulary spans them.
+FLAGSHIP_BOARDS = (OVERLAY, DEAL_SUPPORT, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE)
 
 
 class _Activities:
@@ -662,8 +685,8 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     admin, maya, jordan = users["admin"], users["maya"], users["jordan"]
     overlay, impl, program, software = (seeded[n][1] for n in (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE))
 
-    # Blocked and unblocked (#1149): one open block, which also turns a child
-    # into a "blocked" child in Children mode, and two that were cleared.
+    # Blocked and unblocked (#1149): two open blocks and two that were cleared.
+    # The blocked child cards of Children mode are in the Deal Support spec (#3529).
     # Both open ones wait on the customer, so they are External (#3020) and
     # "Exclude external blocks" in analytics has something to leave out.
     _block(acts, overlay["Contract renewal at risk"], maya, "Their VP Operations has not agreed to a call about the renewal.", 0.8,

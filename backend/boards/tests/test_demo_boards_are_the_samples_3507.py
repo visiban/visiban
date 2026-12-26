@@ -37,6 +37,9 @@ SPECS = {spec["name"]: spec for spec in BOARDS}
 #: The one board that stays plain on purpose (owner decision on #3507).
 PLAIN = "Simple Kanban"
 
+#: Four plain columns, a WIP limit and a health status, and nothing else of the 1.3 structure (#3529).
+FOUR_COLUMNS = connected.DEAL_SUPPORT
+
 #: Ids are a public API contract: the import endpoint takes them.
 FIRST_TWELVE_IDS = (
     "software_development", "sales_overlay", "simple_kanban", "sales_pipeline", "product_roadmap", "customer_support",
@@ -108,7 +111,7 @@ class OneListOfBoardsTests(SimpleTestCase):
         names = [spec["name"] for spec in BOARDS]
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(sorted(e["title"] for e in MANIFEST), sorted(names))
-        self.assertEqual(len(MANIFEST), 22)
+        self.assertEqual(len(MANIFEST), 23)
         for entry in MANIFEST:
             self.assertEqual(ID_BY_NAME[entry["title"]], entry["id"])
 
@@ -117,12 +120,12 @@ class OneListOfBoardsTests(SimpleTestCase):
 
         for sample_id in FIRST_TWELVE_IDS:
             self.assertIsNotNone(sample_boards.get_entry(sample_id), sample_id)
-        self.assertEqual([e["order"] for e in MANIFEST], list(range(1, 23)))
+        self.assertEqual([e["order"] for e in MANIFEST], list(range(1, 24)))
         self.assertEqual({e["id"] for e in MANIFEST[:12]}, set(FIRST_TWELVE_IDS))
 
 
 class StructureOnEverySampleTests(SimpleTestCase):
-    """Every sample but Simple Kanban shows the 1.3 structure, and it agrees with the cards."""
+    """Every sample but Simple Kanban and Deal Support shows the 1.3 structure, and it agrees with the cards."""
 
     def test_sub_columns_a_check_field_sets_and_health(self):
         for name in SPECS:
@@ -132,6 +135,9 @@ class StructureOnEverySampleTests(SimpleTestCase):
                 checks = [t for c in data["columns"] for t in c["tracks"]]
                 if name == PLAIN:
                     self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], [], [], None))
+                    continue
+                if name == FOUR_COLUMNS:
+                    self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], [], [], "at_risk"))
                     continue
                 self.assertTrue(split)
                 self.assertTrue(all(2 <= len(c["sub_columns"]) <= 4 for c in split))
@@ -505,11 +511,11 @@ class StructureOnEverySampleTests(SimpleTestCase):
 class LinkedCardsAgreeTests(SimpleTestCase):
     """A child card's progress makes sense under its parent (#3507)."""
 
-    #: The parent's stage at which its children's work goes on.
-    UNDER_WAY = {
-        connected.OVERLAY: "Won", connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build",
-        connected.PIPELINE: "Closed Won",
-    }
+    #: The boards whose cards are deals; their child cards are the help a deal asks for (#3529).
+    SALES = (connected.OVERLAY, connected.PIPELINE)
+
+    #: The parent's stage at which its children's work goes on. A deal has none: it needs help at any open stage.
+    UNDER_WAY = {connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build"}
 
     def test_every_pair(self):
         data = {name: _sample(name) for name in set(connected.DEFAULT_CHILD_BOARDS) | set(connected.DEFAULT_CHILD_BOARDS.values())}
@@ -522,26 +528,48 @@ class LinkedCardsAgreeTests(SimpleTestCase):
 
         for parent_board, parent_title, child_board, child_title, needed, state in connected.LINKS:
             parent, child = card[parent_board, parent_title], card[child_board, child_title]
-            at, under_way = order[parent_board].index(parent["column"]), order[parent_board].index(self.UNDER_WAY[parent_board])
+            at = order[parent_board].index(parent["column"])
+            under_way = order[parent_board].index(self.UNDER_WAY[parent_board]) if parent_board in self.UNDER_WAY else None
             started = [m["moved_at"] for m in child["movements"][1:] if m["movement_type"] == "move"]
             untouched = order[child_board].index(child["column"]) == 0
             with self.subTest(parent=parent_title, child=child_title):
+                if parent_board in self.SALES:
+                    # Nobody asks for help on a deal that does not exist yet.
+                    self.assertGreater(child["created_at"], parent["created_at"])
                 if state in ("planned", "relinked"):
                     self.assertTrue(untouched)
                     self.assertLess(at, order[parent_board].index(needed))
                 elif state == "released":
                     self.assertGreaterEqual(at, order[parent_board].index(needed))
                     self.assertGreater(min(started, default="9"), reached(parent, needed))
-                elif parent_board in (connected.OVERLAY, connected.PIPELINE):
-                    # Delivery work starts after the deal is won.
-                    self.assertEqual(at, under_way)
-                    self.assertGreater(min(started, default="9"), reached(parent, parent["column"]))
+                elif parent_board in self.SALES:
+                    # Help starts while the deal is open, so what a won deal needed was done before it closed (#3529).
+                    if parent["column"] in done[parent_board]:
+                        self.assertEqual(parent["column"], {"Sales Pipeline": "Closed Won"}.get(parent_board, "Won"))
+                        self.assertIn(child["column"], done[child_board])
+                        self.assertLess(max(started), reached(parent, parent["column"]))
                 elif parent["column"] in done[parent_board]:
                     self.assertIn(child["column"], done[child_board])
+                    self.assertLessEqual(max(started), reached(parent, parent["column"]))
                 elif at < under_way:
                     self.assertLessEqual(order[child_board].index(child["column"]), 1)
                 elif at > under_way or _sub_column(data[parent_board], parent) == "Rollout":
                     self.assertFalse(untouched)
+
+    def test_open_deals_have_help_in_several_stages_some_of_it_blocked_or_planned(self):
+        support = {c["title"]: c for c in _active(_sample(connected.DEAL_SUPPORT))}
+        for board in self.SALES:
+            data = _sample(board)
+            done = {c["name"] for c in data["columns"] if c["is_done"]}
+            stage = {c["title"]: c["column"] for c in _active(data)}
+            rows = [row for row in connected.LINKS if row[0] == board and stage[row[1]] not in done]
+            with self.subTest(board):
+                self.assertGreaterEqual(len({stage[row[1]] for row in rows}), 3)
+                self.assertTrue(any(support[row[3]]["blocked_at"] for row in rows))
+                self.assertTrue(any(row[5] == "planned" for row in rows))
+                self.assertEqual({"Backlog", "To do", "Doing", "Done"}, {support[row[3]]["column"] for row in rows})
+        self.assertEqual(collections.Counter(row[5] for row in connected.LINKS if row[5] in ("relinked", "released")),
+                         {"relinked": 1, "released": 1})
 
     def test_an_initiative_or_feature_under_way_has_a_child_under_way(self):
         for board in (connected.PROGRAM_BOARD_NAME, connected.ROADMAP):
@@ -552,6 +580,51 @@ class LinkedCardsAgreeTests(SimpleTestCase):
                 children = [row[3] for row in connected.LINKS if row[:2] == (board, card["title"]) and row[5] is None]
                 if children and card["column"] == self.UNDER_WAY[board]:
                     self.assertTrue(any(column[t] != first for t in children), card["title"])
+
+
+class DealSupportTests(SimpleTestCase):
+    """The child board of both sales boards: every card is help one deal needs (#3529)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.data = _sample(connected.DEAL_SUPPORT)
+        cls.cards = {c["title"]: c for c in _active(cls.data)}
+
+    def test_it_is_four_plain_columns_with_a_lane_per_kind_of_help(self):
+        self.assertEqual([c["name"] for c in self.data["columns"]], ["Backlog", "To do", "Doing", "Done"])
+        self.assertEqual([c["name"] for c in self.data["columns"] if c["is_done"]], ["Done"])
+        self.assertEqual(
+            [s["name"] for s in self.data["swimlanes"]],
+            ["Solutions engineering", "Overlay specialists", "Legal and deal desk", "Services", "Executive sponsors"],
+        )
+        self.assertEqual({c["swimlane"] for c in self.cards.values()}, {s["name"] for s in self.data["swimlanes"]})
+
+    def test_every_card_belongs_to_one_deal_and_names_its_customer(self):
+        rows = {row[3]: row for row in connected.LINKS if row[2] == connected.DEAL_SUPPORT}
+        self.assertEqual(len(rows), sum(row[2] == connected.DEAL_SUPPORT for row in connected.LINKS))
+        self.assertEqual(set(rows), set(self.cards))
+        account = {c["title"]: c["swimlane"] for c in _active(_sample(connected.OVERLAY))}
+        for title, card in self.cards.items():
+            board, deal = rows[title][:2]
+            with self.subTest(title):
+                overlay = board == connected.OVERLAY
+                customer = account[deal] if overlay else deal.split(" -- ")[0]
+                self.assertEqual(card["custom_field_values"]["Customer"], customer)
+                self.assertIn(customer.split()[0], title)
+                self.assertIn(" asked ", card["description"])
+                self.assertEqual("Overlay deal" in card["labels"], overlay)
+                self.assertEqual("Pipeline deal" in card["labels"], not overlay)
+
+    def test_its_health_note_states_facts(self):
+        self.assertEqual(
+            self.data["health_status_note"],
+            "Doing is two over its limit, and three requests are blocked: two need overlay specialists and one waits for a customer's counsel.",
+        )
+        limit = next(c["wip_limit"] for c in self.data["columns"] if c["name"] == "Doing")
+        self.assertEqual(sum(c["column"] == "Doing" for c in self.cards.values()), limit + 2)
+        blocked = collections.Counter(c["swimlane"] for c in self.cards.values() if c["blocked_at"])
+        self.assertEqual(blocked, {"Overlay specialists": 2, "Legal and deal desk": 1})
 
 
 class FieldValuesArePlausibleTests(SimpleTestCase):
@@ -845,6 +918,13 @@ class ConnectedPairsAreSkippedCleanlyTests(TestCase):
             CardParentLink.objects.count(), sum(1 for row in connected.LINKS if row[0] == connected.ROADMAP),
         )
         self.assertEqual(Board.objects.get(name=connected.ROADMAP).default_child_board.name, connected.DEVELOPMENT)
+
+    def test_a_shared_child_board_is_linked_to_the_one_parent_that_is_new(self):
+        """#3529: Deal Support serves both sales boards; without the overlay, only its pipeline cards get a parent."""
+        self._seed(connected.PIPELINE, connected.DEAL_SUPPORT)
+        rows = {row[3] for row in connected.LINKS if row[0] == connected.PIPELINE}
+        self.assertEqual(set(CardParentLink.objects.values_list("child__title", flat=True)), rows)
+        self.assertEqual(Board.objects.get(name=connected.PIPELINE).default_child_board.name, connected.DEAL_SUPPORT)
 
     def test_a_parent_without_its_child_board_gets_no_link_and_no_children_setting(self):
         self._seed(connected.PIPELINE)
