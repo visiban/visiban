@@ -95,15 +95,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/flowMetrics/FlowRow.tsx': 1,
   'components/Board/BulkActionToolbar.tsx': 1, // bulk error message
   'components/Common/ToastRegion.tsx': 1,
-  // Title-only by owner decision (2026-12-04): fixed 56px headers, where the name gives way by rule
-  // (#2333). The recorded open exception to #2747. This scan sees only clips paired with a `title`;
-  // the untitled sites are pinned below, and the sites that stay clipped, with reasons, are listed in
-  // frontend/ui-conventions/board-grid.md.
-  // Navbar's third site is the search placeholder, app copy that the button's aria-label carries.
-  'components/Board/InlineBoardName.tsx': 2,
-  'components/Board/ShareBoardHeader.tsx': 1,
-  'components/Group/BoardGroupPath.tsx': 1,
-  'components/Layout/Navbar.tsx': 3,
+  'components/Layout/Navbar.tsx': 1, // search placeholder, app copy that the button's aria-label carries
   'components/Board/YourViewIndicator.tsx': 1, // reasons line (#2711); the Filters panel and the Lanes menu list each reason in full
 }
 
@@ -216,7 +208,11 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Dashboard/StageBar.tsx': 2, // aria-hidden end labels; the stage list names them
   'components/Group/InviteLinkPanel.tsx': 1, // monospace link tokens with their copy buttons
   'components/Layout/BoardSwitcher.tsx': 1, // fixed 36px trigger; aria-label carries the name and the panel lists it
-  'components/Layout/Navbar.tsx': 1, // fixed 56px header, the open exception
+  // Fixed-height headers (owner ruling 2026-12-26): the name stays on one line and `ClippedName` reveals it in full
+  // on focus, tap or hover. `keeps every header name behind ClippedName` below pins the wrapper.
+  'components/Layout/Navbar.tsx': 3, // breadcrumb link and page name; and the search shell, app copy
+  'components/Board/InlineBoardName.tsx': 2,
+  'components/Board/ShareBoardHeader.tsx': 1,
   'components/Layout/UserMenu.tsx': 4, // menu entries, app copy
   'pages/JoinPage.tsx': 1, // "Joining…" status, app copy
   'components/Board/YourViewIndicator.tsx': 2, // saved filter name (Tooltip) and stale column; the line's title has both in full
@@ -268,6 +264,15 @@ describe('truncated names are not title-only (#2747)', () => {
   it('clips with no title only where the text is app copy or another control gives it', () => {
     expect(clippedWithoutTitle()).toEqual(UNTITLED_ALLOWED)
   }, 120_000)
+
+  it('keeps every header name behind ClippedName, with no title of its own', () => {
+    const headers: Record<string, number> = { 'Layout/Navbar.tsx': 2, 'Board/InlineBoardName.tsx': 2, 'Board/ShareBoardHeader.tsx': 1 }
+    for (const [path, n] of Object.entries(headers)) {
+      const wrapped = sources[`../components/${path}`].match(/<ClippedName [^>]*>\s*<\w+[^<]*?\btruncate\b[^<]*/g) ?? []
+      expect(wrapped, path).toHaveLength(n)
+      expect(wrapped.filter((w) => /\btitle=/.test(w)), path).toEqual([])
+    }
+  })
 
   it('clips with a title only where the full text is reachable another way', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
