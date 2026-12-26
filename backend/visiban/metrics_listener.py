@@ -22,6 +22,7 @@ from django.core.exceptions import ImproperlyConfigured
 logger = logging.getLogger(__name__)
 
 METRICS_PATH = "/metrics"
+DEFAULT_PORT = 9464
 TOKEN_MIN_LENGTH = 32
 # Prometheus's text format 0.0.4: every Prometheus version reads it.
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
@@ -50,7 +51,15 @@ def parse_enabled(value):
     raise ImproperlyConfigured("METRICS_ENABLED must be true or false.")
 
 
-def parse_port(value):
+def parse_port(value, enabled):
+    """The listener's port. Ignored when metrics are off, and not only as a courtesy:
+
+    Kubernetes sets ``METRICS_PORT=tcp://<ip>:<port>`` in every pod of a namespace
+    that has a Service named ``metrics``, so refusing it would stop installs that
+    never asked for metrics.
+    """
+    if not enabled:
+        return DEFAULT_PORT
     text = str(value)
     if not (text.isascii() and text.isdigit() and 1 <= int(text) <= 65535):
         raise ImproperlyConfigured("METRICS_PORT must be a port number from 1 to 65535.")

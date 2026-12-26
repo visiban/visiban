@@ -358,7 +358,7 @@ PAT_REFUSE_LEGACY_TOKENS = env.bool("PAT_REFUSE_LEGACY_TOKENS", default=False)
 # is not an env var: tests import visiban.asgi and must never bind a port.
 METRICS_ENABLED = _metrics_listener.parse_enabled(env.str("METRICS_ENABLED", default="false"))
 METRICS_TOKEN = _metrics_listener.validate_token(_secret_env("METRICS_TOKEN", default=""), METRICS_ENABLED)
-METRICS_PORT = _metrics_listener.parse_port(env.str("METRICS_PORT", default="9464"))
+METRICS_PORT = _metrics_listener.parse_port(env.str("METRICS_PORT", default="9464"), METRICS_ENABLED)
 METRICS_LISTENER_AUTOSTART = not _TESTING
 
 # gc.freeze() after startup in visiban/asgi.py and visiban/wsgi.py (#3008): moves

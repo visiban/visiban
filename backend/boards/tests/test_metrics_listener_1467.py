@@ -53,10 +53,10 @@ class ValidatorTests(SimpleTestCase):
             metrics_listener.parse_enabled("ture")
 
     def test_port_range(self):
-        self.assertEqual(metrics_listener.parse_port("9464"), 9464)
+        self.assertEqual(metrics_listener.parse_port("9500", True), 9500)
         for bad in ("0", "65536", "-1", "", "http", "94.64"):
             with self.subTest(port=bad), self.assertRaises(ImproperlyConfigured):
-                metrics_listener.parse_port(bad)
+                metrics_listener.parse_port(bad, True)
 
 
 class ListenerTests(SimpleTestCase):
@@ -261,6 +261,19 @@ class ServerProcessTests(SimpleTestCase):
             'visiban_http_requests_total{code="200",method="GET",route="api/health/liveness/"} 1.0',
             answer["body"],
         )
+
+    def test_a_kubernetes_service_named_metrics_does_not_stop_a_default_install(self):
+        # What the kubelet injects for a Service called "metrics" in the namespace.
+        result = subprocess.run(
+            [sys.executable, "-c", "import visiban.asgi; from django.conf import settings; print(settings.METRICS_PORT)"],
+            cwd=_BACKEND_DIR, capture_output=True, text=True, timeout=120,
+            env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": _pythonpath(), "DEBUG": "true",
+                 "DJANGO_SECRET_KEY": "test-secret-key-not-change-me-in-production",
+                 "DATABASE_URL": "sqlite:///dev.db", "METRICS_ENABLED": "false",
+                 "METRICS_PORT": "tcp://10.0.0.1:80"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-1], "9464")
 
     def test_bad_settings_refuse_to_start_without_echoing(self):
         for extra in ({"METRICS_TOKEN": ""}, {"METRICS_TOKEN": "sentinel-short"}, {"METRICS_ENABLED": "ture"},

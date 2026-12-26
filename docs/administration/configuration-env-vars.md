@@ -94,7 +94,7 @@ Only the first three are required. The rest default to safe local values, but pr
     - Helm: `backend.outboundTls.extraCA`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
 - **`METRICS_ENABLED`, `METRICS_TOKEN`, `METRICS_PORT`:**
     - With metrics on, a missing or unusable token, or a port that cannot be opened, stops startup. The message never repeats the token.
-    - With metrics off, the token and port do nothing. An invalid port still stops startup.
+    - With metrics off, the token and port are ignored.
     - Never publish the port or proxy to it. Helm: the `metrics` block; see [Turn metrics on with Helm](monitoring.md#turn-metrics-on-with-helm).
 - **`WEBHOOK_EGRESS_PROXY`:**
     - Deliveries go through it as a `CONNECT` tunnel to the destination address Visiban already checked. Added in 1.3.
