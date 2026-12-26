@@ -47,6 +47,23 @@ manage the Secret in that case and cannot inspect its contents.
 {{- end }}
 {{- end }}
 
+{{- /*
+    Metrics without a token (#1467). The backend refuses to start without one, so
+    this would otherwise be a crash loop. secret.existingSecret alone is not a
+    token source: the chart cannot see whether that Secret has the key. The
+    message never repeats the token.
+*/ -}}
+{{- if include "visiban.metricsEnabled" . }}
+{{- if not .Values.metrics.existingSecret }}
+{{- if .Values.secret.existingSecret }}
+{{- fail "\n\nVisiban: metrics.enabled is true and secret.existingSecret is set, so the chart manages no Secret to keep metrics.token in.\n\nPut the token in a Secret and name it:\n    --set metrics.existingSecret=<your-secret> --set metrics.existingSecretKey=metrics-token\nIt may be the same Secret as secret.existingSecret.\n" -}}
+{{- end }}
+{{- if not (regexMatch "^[!-~]{32,}$" (.Values.metrics.token | default "" | toString)) }}
+{{- fail "\n\nVisiban: metrics.enabled is true but metrics.token is missing, shorter than 32 characters, or contains spaces.\n\nGenerate one with:\n    python3 -c \"import secrets; print(secrets.token_urlsafe(32))\"\nand set metrics.token in your values.secret.yaml file, or name a Secret you manage with metrics.existingSecret.\n" -}}
+{{- end }}
+{{- end }}
+{{- end }}
+
 {{- if and .Values.backend.email.useTls .Values.backend.email.useSsl }}
 {{- fail "\n\nVisiban: backend.email.useTls and backend.email.useSsl cannot both be true.\nUse STARTTLS on port 587 (useTls), or implicit SSL on port 465 (useSsl).\n" -}}
 {{- end }}

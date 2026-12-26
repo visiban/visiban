@@ -54,6 +54,7 @@ The chart skips creating its own Secret when `existingSecret` is set. The applic
 | `oidc-client-id` | OIDC client ID (only if OIDC is enabled) |
 | `oidc-client-secret` | OIDC client secret (only if OIDC is enabled) |
 | `git-lens-gitlab-token` | Optional `read_api` GitLab token for the Issue Board Lens (read only when `backend.settings.gitLensEnabled` is on; the key may be absent, which keeps GitLab reads anonymous) |
+| `metrics-token` | Operational metrics token, only if you set `metrics.existingSecret` to this same Secret. See [Operational metrics](monitoring.md#operational-metrics) |
 | `email-password` | SMTP password (only if `backend.email.host` is set or `backend.email.backend` is `smtp`, and `backend.email.existingSecret` is empty) |
 
 ## External database and Valkey
@@ -292,6 +293,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 - Ingress controller → frontend (port 8080, the frontend container's own listen port; the frontend Service itself still fronts port 80 by default)
 - Frontend (and the `helm test` probe) → backend (port 8000)
 - Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
+- The peers you list in `metrics.networkPolicy.from` → the metrics ports (9464 and 9465), only while [operational metrics](monitoring.md#operational-metrics) are on. The list is empty by default, which admits nobody
 - Backend → PostgreSQL (port 5432)
 - Backend → Valkey (port 6379)
 

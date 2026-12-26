@@ -2718,6 +2718,8 @@ run_all_checks() {
   check_backup_job
   check_outbound_ca
   check_analytics_process
+  check_metrics
+  check_log_format
 }
 
 # ---------------------------------------------------------------------------
@@ -3065,6 +3067,145 @@ check_analytics_process() {
 }
 
 # ---------------------------------------------------------------------------
+# 25. Operational metrics: off leaves no trace, on exposes only what was asked (#1467).
+# ---------------------------------------------------------------------------
+# The metrics ports bypass nginx, so what must never happen is a Service or an
+# Ingress carrying them, a NetworkPolicy peer the operator did not write, or the
+# token anywhere but the Secret. And metrics without a token must not render: the
+# backend would refuse to start, as a crash loop.
+METRICS_CHECK_TOKEN="structure-check-metrics-token-0123456789"
+METRICS_TRACE_RE='METRICS_|metrics-token|94(64|65)|PodMonitor|allow-metrics'
+
+# metrics_render <out> <helm flags...>
+metrics_render() {
+  local out="$1"; shift
+  helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" "$@" > "$out" 2>"$RUN_TMP/helm-metrics-err.txt"
+}
+
+check_metrics() {
+  section "25. Operational metrics: no trace when off, token only in the Secret, no Service or Ingress port, peers only from values"
+  local bad=0 out got want label flags
+  out="$(mktemp "$RUN_TMP/metrics.XXXXXX")"
+
+  if got="$(grep -nE "$METRICS_TRACE_RE" "$RENDERED")"; then
+    fail "the default render mentions metrics: $(tr '\n' ' ' <<< "$got")"; bad=1
+  fi
+  # A release from before the block existed (helm upgrade --reuse-values), and
+  # one that has the block without its nested keys.
+  for flags in "--set metrics=null" "--set metrics.podMonitor=null --set metrics.networkPolicy=null"; do
+    # shellcheck disable=SC2086
+    if ! metrics_render "$out" $flags || ! cmp -s "$out" "$RENDERED"; then
+      fail "a values set with '$flags' must render exactly like the default: $(first_line < "$RUN_TMP/helm-metrics-err.txt")"; bad=1
+    fi
+  done
+  # shellcheck disable=SC2086
+  if ! metrics_render "$out" --set metrics.enabled=true --set-string metrics.token="$METRICS_CHECK_TOKEN" $flags; then
+    fail "metrics on without the nested blocks does not render: $(first_line < "$RUN_TMP/helm-metrics-err.txt")"; bad=1
+  fi
+
+  # No usable token source: the render fails, and never repeats the token.
+  while IFS='|' read -r label flags; do
+    # shellcheck disable=SC2086
+    if metrics_render "$out" --set metrics.enabled=true $flags; then
+      fail "metrics on with $label must fail to render"; bad=1
+    elif ! grep -q "metrics.enabled is true" "$RUN_TMP/helm-metrics-err.txt"; then
+      fail "metrics on with $label fails for another reason: $(first_line < "$RUN_TMP/helm-metrics-err.txt")"; bad=1
+    elif grep -q "tooshortvalue" "$RUN_TMP/helm-metrics-err.txt"; then
+      fail "the metrics token error repeats the token"; bad=1
+    fi
+  done <<EOF
+no token|
+a short token|--set-string metrics.token=tooshortvalue
+secret.existingSecret and only metrics.token|--set secret.existingSecret=mine --set-string metrics.token=$METRICS_CHECK_TOKEN
+EOF
+
+  # Everything on, with the chart-managed Secret.
+  if ! metrics_render "$out" --set metrics.enabled=true --set-string metrics.token="$METRICS_CHECK_TOKEN" \
+      --set metrics.podMonitor.enabled=true --set metrics.podMonitor.labels.release=prom \
+      --set 'metrics.networkPolicy.from[0].namespaceSelector.matchLabels.team=monitoring'; then
+    fail "metrics on does not render: $(first_line < "$RUN_TMP/helm-metrics-err.txt")"
+    return 0
+  fi
+  got="$(TOKEN="$METRICS_CHECK_TOKEN" yq -N 'select(. != null) | select(@json | contains(strenv(TOKEN))) | .kind' "$out" | sort -u | tr '\n' ' ')"
+  [ "$got" = "Secret " ] || { fail "the metrics token must be in the Secret and nowhere else (found in: '${got}')"; bad=1; }
+
+  got="$(yq -N 'select(.kind == "Service" or .kind == "Ingress" or .kind == "ConfigMap") | @json' "$out" | grep -cE '94(64|65)|"(an-)?metrics"' || true)"
+  [ "$got" = "0" ] || { fail "a Service, Ingress or nginx ConfigMap carries a metrics port"; bad=1; }
+
+  got="$(yq -N 'select(.kind == "Deployment" or .kind == "Job" or .kind == "CronJob" or .kind == "StatefulSet")
+      | (.spec.template.spec // .spec.jobTemplate.spec.template.spec) | ((.containers // []) + (.initContainers // []))[]
+      | select([.env[]?.name] | contains(["METRICS_TOKEN"]))
+      | .name + " " + (.env[] | select(.name == "METRICS_PORT") | .value) + " "
+        + (.env[] | select(.name == "METRICS_TOKEN") | .valueFrom.secretKeyRef | .name + "/" + .key) + " "
+        + ([.ports[] | select(.name | test("metrics$")) | .name + "=" + (.containerPort | tostring)] | join(","))' "$out" | sed '/^$/d' | sort)"
+  want="$(printf '%s\n' "analytics 9465 visiban/metrics-token an-metrics=9465" "backend 9464 visiban/metrics-token metrics=9464")"
+  [ "$got" = "$want" ] || { fail "exactly the backend and analytics containers must serve metrics, each on its own port with the token from the Secret (got '${got}')"; bad=1; }
+
+  got="$(yq -N 'select(.kind == "NetworkPolicy" and (.metadata.name | test("allow-metrics$"))) | .spec.ingress[] | ([.ports[].port | tostring] | join(",")) + " " + (.from | @json)' "$out" | sed '/^$/d')"
+  want='9464,9465 [{"namespaceSelector":{"matchLabels":{"team":"monitoring"}}}]'
+  [ "$got" = "$want" ] || { fail "the metrics NetworkPolicy must admit exactly metrics.networkPolicy.from to exactly the metrics ports (got '${got}')"; bad=1; }
+  got="$(yq -N 'select(.kind == "NetworkPolicy" and (.metadata.name | test("allow-metrics$") | not)) | @json' "$out" | grep -cE '94(64|65)|"team"' || true)"
+  [ "$got" = "0" ] || { fail "another NetworkPolicy names a metrics port or the metrics peers"; bad=1; }
+
+  got="$(yq -N 'select(.kind == "PodMonitor") | .metadata.labels.release + " " + ([.spec.podMetricsEndpoints[] | .port + ":" + .path + ":" + .authorization.type + ":" + .authorization.credentials.name + "/" + .authorization.credentials.key] | join(" "))' "$out" | sed '/^$/d')"
+  want="prom metrics:/metrics:Bearer:visiban/metrics-token an-metrics:/metrics:Bearer:visiban/metrics-token"
+  [ "$got" = "$want" ] || { fail "the PodMonitor must scrape both containers with the token by reference (got '${got}')"; bad=1; }
+
+  # A rotated token must replace the pods.
+  local sum_a sum_b
+  sum_a="$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.metadata.annotations."checksum/secret"' "$out" | sed '/^$/d')"
+  metrics_render "$out" --set metrics.enabled=true --set-string metrics.token="${METRICS_CHECK_TOKEN}-rotated" || bad=1
+  sum_b="$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.metadata.annotations."checksum/secret"' "$out" | sed '/^$/d')"
+  if [ -z "$sum_a" ] || [ "$sum_a" = "$sum_b" ]; then
+    fail "rotating metrics.token must change the backend's checksum/secret"; bad=1
+  fi
+  # That render sets no peers and no PodMonitor: neither may appear.
+  if grep -qE 'allow-metrics|kind: PodMonitor' "$out"; then
+    fail "a NetworkPolicy or PodMonitor for metrics renders without being asked for"; bad=1
+  fi
+
+  # An operator-managed Secret, without the analytics process.
+  if metrics_render "$out" --set metrics.enabled=true --set secret.existingSecret=mine --set metrics.existingSecret=scrape \
+      --set metrics.existingSecretKey=tok --set metrics.podMonitor.enabled=true --set backend.analyticsProcess.enabled=false; then
+    got="$(yq -N '(select(.kind == "Deployment") | .spec.template.spec.containers[].env[]? | select(.name == "METRICS_TOKEN") | .valueFrom.secretKeyRef | .name + "/" + .key), (select(.kind == "PodMonitor") | .spec.podMetricsEndpoints[] | .authorization.credentials | .name + "/" + .key)' "$out" | sed '/^$/d' | tr '\n' ' ')"
+    [ "$got" = "scrape/tok scrape/tok " ] || { fail "metrics.existingSecret must supply the backend and the PodMonitor (got '${got}')"; bad=1; }
+    if grep -qE '9465|an-metrics' "$out"; then
+      fail "the analytics metrics port renders with the analytics process off"; bad=1
+    fi
+  else
+    fail "metrics.existingSecret does not render: $(first_line < "$RUN_TMP/helm-metrics-err.txt")"; bad=1
+  fi
+
+  local notes
+  notes="$(render_notes "$CHART_UNDER_TEST" --set networkPolicy.enabled=true --set metrics.enabled=true --set-string metrics.token="$METRICS_CHECK_TOKEN" 2>/dev/null)" || true
+  grep -qF "admits nobody to the metrics" <<< "$notes" || { fail "NOTES.txt must warn when the NetworkPolicy blocks every scraper"; bad=1; }
+
+  [ "$bad" -eq 0 ] && pass "metrics leave no trace when off or absent, refuse to render without a usable token, keep it in the Secret, and reach only the peers in values"
+}
+
+# ---------------------------------------------------------------------------
+# 26. backend.settings.logFormat reaches every backend-image container (#1467).
+# ---------------------------------------------------------------------------
+check_log_format() {
+  section "26. backend.settings.logFormat sets LOG_FORMAT wherever settings load, and nothing else is accepted"
+  local bad=0 out got
+  # One LOG_FORMAT per container that gets DJANGO_SECRET_KEY, i.e. loads settings.
+  if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.settings.logFormat=json 2>&1)"; then
+    got="$(yq -N '.. | select(tag == "!!map" and has("env")) | [.env[].name] as $n | select($n | contains(["DJANGO_SECRET_KEY"])) | "value:" + ([.env[] | select(.name == "LOG_FORMAT") | .value] | join(","))' <<< "$out" | sed '/^$/d' | sort -u)"
+    [ "$got" = "value:json" ] || { fail "logFormat=json must set LOG_FORMAT=json once in every container that loads settings (got '${got}')"; bad=1; }
+  else
+    fail "backend.settings.logFormat=json does not render: $(first_line <<< "$out")"; bad=1
+  fi
+  if ! out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.settings.logFormat=null 2>&1)" || grep -q LOG_FORMAT <<< "$out"; then
+    fail "a values set without logFormat must render without LOG_FORMAT (helm upgrade --reuse-values)"; bad=1
+  fi
+  if helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.settings.logFormat=yaml >/dev/null 2>&1; then
+    fail "backend.settings.logFormat=yaml must be refused: the backend would not start"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "logFormat reaches every container that loads settings, may be absent, and accepts text or json only"
+}
+
+# ---------------------------------------------------------------------------
 # Self-test
 # ---------------------------------------------------------------------------
 # Fixture table, shared by the orchestrator and the per-fixture workers.
@@ -3281,6 +3422,19 @@ selftest_define_fixtures() {
     "analytics_process|24 duplicate 8001 Service port guard removed|templates/_validate.tpl|s/{{- if and .Values.backend.analyticsProcess.enabled (eq (int .Values.backend.service.port) 8001) }}/{{- if false }}/"
     # 24: the opt-out stops removing the Service port.
     "analytics_process|24 Service port ignores the opt-out|templates/backend-service.yaml|s/{{- if .Values.backend.analyticsProcess.enabled }}/{{- if true }}/"
+    # 25 (#1467): each promise of the metrics section, broken one at a time.
+    "metrics|25 metrics token guard removed|templates/_validate.tpl|s/{{- if not (regexMatch .*metrics.token.*/{{- if false }}/"
+    "metrics|25 metrics existingSecret guard removed|templates/_validate.tpl|/metrics.enabled is true and secret.existingSecret is set/d"
+    "metrics|25 metrics token rendered into the PodMonitor|templates/podmonitor.yaml|s/type: Bearer/type: {{ \$.Values.metrics.token }}/"
+    "metrics|25 metrics NetworkPolicy opens the application port|templates/networkpolicy.yaml|s/- port: 9464/- port: 8000/"
+    "metrics|25 metrics NetworkPolicy renders without peers|templates/networkpolicy.yaml|s/{{- if and (include \"visiban.metricsEnabled\" .) \$metricsPeers }}/{{- if include \"visiban.metricsEnabled\" . }}/"
+    "metrics|25 metrics port on the backend Service|templates/backend-service.yaml|s/targetPort: http\$/targetPort: metrics/"
+    "metrics|25 metrics on by default|values.yaml|/^metrics:\$/,/token:/{s/enabled: false/enabled: true/;s/token: \"\"/token: structure-check-metrics-token-0123456789/;}"
+    "metrics|25 metrics token missing from the chart Secret|templates/_helpers.tpl|/^metrics-token: /d"
+    "metrics|25 both containers on one metrics port|templates/backend-deployment.yaml|s/\"port\" 9465/\"port\" 9464/"
+    "metrics|25 metrics block not nil-safe|templates/_helpers.tpl|s/{{- if (.Values.metrics | default dict).enabled -}}/{{- if .Values.metrics.enabled -}}/"
+    "metrics|25 metrics scrape warning removed from NOTES|templates/NOTES.txt|/admits nobody to the metrics/d"
+    "log_format|26 LOG_FORMAT not wired|templates/_backend-env.tpl|s/- name: LOG_FORMAT/- name: LOG_FORMAT_X/"
     # 24: values-prod.yaml loses its analytics resources override, so the container is throttled to the chart default.
     "analytics_process|24 values-prod analytics resources override removed|values-prod.yaml|s/^  analyticsProcess:$/  analyticsProcessRemoved:/"
   )
