@@ -114,7 +114,7 @@ import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, viewMovedText } from "./movedHereText";
 import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
-import { formatFrozenTime, laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { formatFrozenTime, laneFrameOrigin, laneFrameSubject, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 
 /** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
@@ -606,6 +606,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const silentReload = useCallback(() => {
     liveLanesRef.current?.noteReload(silentReloadFromContext());
   }, [silentReloadFromContext]);
+  // A change that lands outside its frame but is someone else's all the same (#3486).
+  const applyAsRemote = useCallback((apply: () => void) => {
+    liveLanesRef.current?.noteRemote();
+    apply();
+    liveLanesRef.current?.noteFrameApplied();
+  }, []);
   // Backstop for #2325: every Move path (drag, menus, bulk, peek/detail forms, the entry
   // checklist, "Move anyway") ends in one of these two. A control that was already open
   // when the socket dropped still reaches them, so they refuse while moves are paused. The ref
@@ -783,7 +789,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // socket was down are not in the /full/ resync.
   const [socketReconnectSeq, setSocketReconnectSeq] = useState(0);
   // #1851: computed value definitions, not on /full/. Always read: the swimlane bands show them.
-  const computedValues = useComputedValueDefinitions(board.id, true, socketReconnectSeq);
+  // A re-read brings what others changed while the socket was down, and re-reads the values too (#3508).
+  const computedValues = useComputedValueDefinitions(board.id, true, socketReconnectSeq, applyAsRemote);
+  const noteSocketReconnect = useCallback(() => applyAsRemote(() => setSocketReconnectSeq((n) => n + 1)), [applyAsRemote]);
   const applyComputedValues = computedValues.apply;
   // #1851 — card events carry no values: an event that can change a number re-reads them. A ref
   // (set where the results hook is), so the frame adds no render of its own.
@@ -829,6 +837,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     liveLanesRef.current?.noteOwnChange();
     refreshValuesRef.current();
   }, [archiveCard]);
+  // The same for a card, lane or column the viewer created or edited (#3508), once its response has been applied. These
+  // include autosaves from the open card, so only a hold that the echo caused is released, never a teammate's.
+  const noteOwnWrite = useCallback((subject: string) => {
+    liveLanesRef.current?.noteOwnChange(subject);
+    refreshValuesRef.current();
+  }, []);
+  const onOwnCardAdded = useCallback((card: Card) => { onCardAdded(card); noteOwnWrite(`card:${card.id}`); }, [onCardAdded, noteOwnWrite]);
+  const onOwnCardUpdated = useCallback((card: Card) => { onCardUpdated(card); noteOwnWrite(`card:${card.id}`); }, [onCardUpdated, noteOwnWrite]);
   // #3202 — Preview as… a member. While a preview is on, the board is read-only: every
   // affordance gated on isAdmin / canEdit / canExport turns off together, and the banner
   // names who is previewed. The descriptor never carries the subject's content; the board
@@ -1110,6 +1126,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // board only `card.children_bulk_changed`. A flip here changes every sibling's line (#2443).
     if (!!wasDone !== !!column.is_done && boardHasLinkedChildren()) silentReloadRef.current();
   }, [onColumnUpdated, boardHasLinkedChildren]);
+  const onOwnColumnUpdated = useCallback((column: Column) => {
+    handleColumnUpdated(column);
+    noteOwnWrite(`column:${column.id}`);
+  }, [handleColumnUpdated, noteOwnWrite]);
   // The archived-cards panel is not backed by board.cards, so it listens to
   // the card frames directly (#2062).
   const cardEventListeners = useRef(new Set<(event: BoardEvent) => void>());
@@ -1129,10 +1149,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const ownParentReadsRef = useRef(new Set<number>());
   const ownRollupReadsRef = useRef(new Set<number>());
   const applyRead = useCallback((own: boolean, apply: () => void) => {
-    if (!own) liveLanesRef.current?.noteRemote();
-    apply();
-    if (!own) liveLanesRef.current?.noteFrameApplied();
-  }, []);
+    if (own) apply(); else applyAsRemote(apply);
+  }, [applyAsRemote]);
   const applyParentReads = useCallback((parents: ReadonlyMap<number, CardParent | null>, planned?: ReadonlyMap<number, CardPlannedFields>) => {
     let own = false;
     for (const id of parents.keys()) if (ownParentReadsRef.current.delete(id)) own = true;
@@ -1145,6 +1163,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const boardId = boardRef.current?.id;
     if (boardId === undefined || ids.length === 0) return;
     if (ids.length > PARENT_REFETCH_MAX_CARDS) {
+      // Held even when `own`: a board re-read brings everyone's changes. The viewer's own requests name one card each.
       silentReload();
       return;
     }
@@ -1709,7 +1728,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
     const origin = laneFrameOrigin(event, currentUserIdRef.current);
     if (origin.remote) {
-      liveLanesRef.current?.noteRemote();
+      liveLanesRef.current?.noteRemote(laneFrameSubject(event));
       if (origin.boardOrderAuthor !== undefined) liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
     }
     if (VALUES_EVENT_RE.test(event.event)) refreshValuesRef.current();
@@ -1784,9 +1803,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The re-read also has to refresh what `/full/` does not carry, as a reconnect does (below).
   const replayFallback = useCallback(() => {
     reconnectResync();
-    setSocketReconnectSeq((n) => n + 1);
+    noteSocketReconnect();
     bumpChildrenView();
-  }, [reconnectResync, bumpChildrenView]);
+  }, [reconnectResync, noteSocketReconnect, bumpChildrenView]);
   const { onEvent: onSocketFrame, start: startReplay, giveUp: giveUpReplay } = useFirstOpenReplay({
     boardId: board.id, apply: combinedSocketHandler, resync: replayFallback, recountArchived: recountArchivedCards,
   });
@@ -1810,14 +1829,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     reconnectResync();
     // After the re-read starts, so its response keeps the frames a dropped replay was holding.
     giveUpReplay();
-    setSocketReconnectSeq((n) => n + 1);
+    noteSocketReconnect();
     // #3366: the open card's comments, checklist and attachments missed the frames too.
     setCardDetailRefreshTick((t) => t + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     // A counts window already open sends this viewer nothing more (#2849).
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
-  }, [reconnectResync, giveUpReplay, bumpChildrenView, scheduleChildrenRecheck]);
+  }, [reconnectResync, giveUpReplay, noteSocketReconnect, bumpChildrenView, scheduleChildrenRecheck]);
   const { status: socketStatus, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
@@ -2824,7 +2843,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
         if (movedBetweenSteps(cards, r.done, column, target.gatesPassed)) retireNoticeRef.current("tip_sub_columns");
         if (movedIntoEntryColumn(cards, r.done, column)) retireNoticeRef.current("tip_entry_requirements");
-        r.done.forEach((c) => onCardUpdated(c));
+        r.done.forEach((c) => onOwnCardUpdated(c));
         if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
         if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
@@ -2836,14 +2855,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const userId = value == null ? null : Number(value);
         const member = current.members.find((m) => m.user.id === userId);
         const r = await assignCards(current.id, cards, userId, cardActionStateRef.current.cardActionContext);
-        r.done.forEach((c) => onCardUpdated(c));
+        r.done.forEach((c) => onOwnCardUpdated(c));
         finish(r.failureMessage, successMessage("assign", cards, member ? userDisplayName(member.user) : undefined));
         return;
       }
       case "priority": {
         const priority = String(value) as Card["priority"];
         const r = await setCardsPriority(current.id, cards, priority, cardActionStateRef.current.cardActionContext);
-        r.done.forEach((c) => onCardUpdated(c));
+        r.done.forEach((c) => onOwnCardUpdated(c));
         finish(r.failureMessage, successMessage("priority", cards, priority));
         return;
       }
@@ -3388,7 +3407,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const handleLocalSwimlaneUpdated = useCallback((s: Swimlane) => {
     markLaneLocalEdit(s.id);
     onSwimlaneUpdated(s);
-  }, [markLaneLocalEdit, onSwimlaneUpdated]);
+    noteOwnWrite(`swimlane:${s.id}`);
+  }, [markLaneLocalEdit, onSwimlaneUpdated, noteOwnWrite]);
   // #2660 — a swimlane field row in the Filter panel opens the Lanes popover on that field's rule.
   const [lanePreselect, setLanePreselect] = useState<LaneFieldKey | null>(null);
   const openLaneFilters = useCallback((fieldId?: LaneFieldKey) => {
@@ -3884,9 +3904,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   // #3225 — a Card count or Sum sort reads the number the band draws (the server's), not the loaded cards.
+  // A failed re-read keeps the last good numbers (#3508): the loaded cards could give another order, and lanes would
+  // move because a request failed. With no good read for this filter there are none, and the cards stand in.
   const laneSortServerValues = useMemo(
-    () => (valuesFailed ? undefined : serverLaneSortValues(bandValueDefinitions, valueResults.results)),
-    [valuesFailed, bandValueDefinitions, valueResults.results],
+    () => serverLaneSortValues(bandValueDefinitions, valueResults.results),
+    [bandValueDefinitions, valueResults.results],
   );
   const laneSortWholeLane = useMemo(() => wholeLaneSortKeys(bandValueDefinitions), [bandValueDefinitions]);
   // #2698 — the per-viewer lane sort (URL state only; never a write).
@@ -4282,6 +4304,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const handleSwimlaneAdded = useCallback((swimlane: Swimlane) => {
     markLaneLocalEdit(swimlane.id);
     onSwimlaneAdded(swimlane);
+    noteOwnWrite(`swimlane:${swimlane.id}`);
     if (insertSwimlanePosition !== null) {
       // Filter the new swimlane's ID out of currentIds before splicing it in.
       // If the WS `swimlane.created` event fires before the API response,
@@ -4297,7 +4320,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // update + rollback on failure and never rejects.
       void onSwimlanesReordered(newOrder);
     }
-  }, [board.swimlanes, insertSwimlanePosition, onSwimlaneAdded, onSwimlanesReordered, markLaneLocalEdit]);
+  }, [board.swimlanes, insertSwimlanePosition, onSwimlaneAdded, onSwimlanesReordered, markLaneLocalEdit, noteOwnWrite]);
 
 
   // Mouse drags start after 5px; touch drags on press-and-hold (#1287).
@@ -4529,8 +4552,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const b = latestBoardRef.current;
     if (b && changedTrackValue(b.cards.find((x) => x.id === c.id), c, b.columns)) retireNoticeRef.current("tip_tracks");
     if (b && changedDimension(b.cards.find((x) => x.id === c.id), c, b.custom_field_definitions)) retireNoticeRef.current("tip_dimensions");
-    onCardUpdated(c);
-  }, [onCardUpdated]);
+    onOwnCardUpdated(c);
+  }, [onOwnCardUpdated]);
   const movedNote = firstMeet.message?.kind === "moved" ? firstMeet.message : null;
   const tourRunning = useOnboardingTourRunning();
   const movedNoteRef = useRef(movedNote);
@@ -5446,7 +5469,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // #1935: share-link state (never the token) back into board state.
         onShareChanged={mergeBoardState}
         shareLinkIssuedAt={shareLinkIssuedAt}
-        onColumnUpdated={handleColumnUpdated}
+        onColumnUpdated={onOwnColumnUpdated}
       />
       </SectionErrorBoundary>
     )}
@@ -6477,8 +6500,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               laneDetailsCap={board.lane_details_cap}
               intakeColumnId={intakeColumnId}
-              onCardAdded={onCardAdded}
-              onColumnUpdated={handleColumnUpdated}
+              onCardAdded={onOwnCardAdded}
+              onColumnUpdated={onOwnColumnUpdated}
               onRequestDeleteColumn={(col) => setConfirmDeleteColumn(col)}
               onSwimlaneUpdated={handleLocalSwimlaneUpdated}
               onSwimlaneDeleted={onSwimlaneDeleted}
@@ -6537,7 +6560,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     onMoveColumn={isAdmin ? handleMoveColumn : undefined}
                     canMoveLeft={board.columns.slice(0, idx).some((c) => !hiddenColumnIds.has(c.id))}
                     canMoveRight={board.columns.slice(idx + 1).some((c) => !hiddenColumnIds.has(c.id))}
-                    onColumnUpdated={handleColumnUpdated}
+                    onColumnUpdated={onOwnColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
                     isCommitmentPoint={col.id === commitmentColumnId}
                     commitmentInProgress={commitmentInProgress ?? 0}
@@ -6697,7 +6720,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       contextTargetCardId={cardMenu && cardMenu.cardIds.length === 1 && !selectedCardIds.has(cardMenu.originId) ? cardMenu.originId : null}
                       showSubColumns={showSubColumns}
                       onCardClick={handleCardClick}
-                      onCardAdded={onCardAdded}
+                      onCardAdded={onOwnCardAdded}
                       onSwimlaneUpdated={handleLocalSwimlaneUpdated}
                       onSwimlaneDeleted={onSwimlaneDeleted}
                       // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.

@@ -4,7 +4,7 @@ import { useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane } from '../types'
-import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
+import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, laneFrameSubject, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
 import LaneOrderControl, { LaneSortBandSlot } from '../components/Board/LaneOrderControl'
 import type { LiveLaneOrder } from '../hooks/useLiveLaneOrder'
 import { useLaneSort } from '../hooks/useLaneSort'
@@ -576,5 +576,61 @@ describe('useLiveLaneOrder: an order change from a server value re-read (#3486)'
     act(() => { h.next({ ordered: AFTER, valuesReadAt: at() }) })
     expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
     expect(h.result.current.notice?.actions.map((a) => a.label)).toEqual(['Sort again'])
+  })
+})
+
+describe('laneFrameSubject (#3508)', () => {
+  it.each([
+    [{ event: 'card.updated', data: { id: 12 } }, 'card:12'],
+    [{ event: 'card.moved', data: { card: { id: 12 }, movement: {} } }, 'card:12'],
+    [{ event: 'swimlane.created', data: { id: 3 } }, 'swimlane:3'],
+    [{ event: 'column.updated', data: { id: 4 } }, 'column:4'],
+    [{ event: 'card.deleted', data: { card_uid: 'x' } }, undefined],
+    [{ event: 'card.updated', data: {} }, undefined],
+    [{ event: 'card.updated' }, undefined],
+    [{ event: 'label.updated', data: { id: 5 } }, undefined],
+  ])('%j is about %s', (event, subject) => { expect(laneFrameSubject(event)).toBe(subject) })
+})
+
+describe('useLiveLaneOrder: a re-sort that is already held (#3508)', () => {
+  const frame = (h: ReturnType<typeof setup>, ordered: Swimlane[], subject?: string) =>
+    act(() => { h.result.current.noteRemote(subject); h.rerender({ ordered, sortOn: true, busy: true }); h.result.current.noteFrameApplied() })
+
+  it('turning "Keep sorted" off drops the hold, so its timer never applies the order', () => {
+    const h = setup({ ordered: BEFORE, sortOn: true })
+    press()
+    act(() => { h.result.current.noteRemote(); h.rerender({ ordered: AFTER, sortOn: true }); h.result.current.noteFrameApplied() })
+    expect(h.result.current.notice?.text).toMatch(/Lanes will re-sort when you pause/)
+    act(() => { h.result.current.setKeepSorted(false) })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    expect(h.result.current.tags.get(3)).toBe('Would move up 2')
+    expect(h.result.current.notice?.actions.map((a) => a.label)).toEqual(['Sort again'])
+    act(() => { h.result.current.setKeepSorted(true) })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+  })
+
+  it("the viewer's own write releases the hold its echo caused, and only that one", () => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true })
+    frame(h, AFTER, 'card:1')
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { h.result.current.noteOwnChange('card:1'); h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+    expect(h.result.current.notice).toBeNull()
+  })
+
+  it('a frame that changed no order, or one from an earlier hold, does not count as the echo', () => {
+    const h = setup({ ordered: BEFORE, sortOn: true, busy: true })
+    frame(h, BEFORE, 'card:1')
+    frame(h, AFTER, 'card:2')
+    act(() => { h.result.current.noteOwnChange('card:1') })
+    expect(names(h.result.current.displayed)).toEqual(names(BEFORE))
+    act(() => { h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
+    frame(h, BEFORE, 'card:3')
+    act(() => { h.result.current.noteOwnChange('card:2') })
+    expect(names(h.result.current.displayed)).toEqual(names(AFTER))
   })
 })
