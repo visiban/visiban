@@ -261,7 +261,7 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     window.matchMedia = ((q: string) => ({ matches: /max-width: (599|639)px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
     try {
       const phone = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
-      expect(phone.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with Board actions › Show column rules\./)
+      expect(phone.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with Board actions › Show column rules \(on the Board tab\)\./)
       phone.unmount()
     } finally {
       window.matchMedia = orig

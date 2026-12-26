@@ -5833,7 +5833,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <span ref={presetPickerRef} className="contents">
                 <BoardViewMenu
                   icon={ViewMenuIcon}
-                  columnRules={columnRules.switchProps}
+                  columnRules={columnRulesSwitchOffered}
                   phone={isPhone}
                   movedHereNote={movedNote?.key === "moved_view" && showAsModes ? (
                     <MovedHereNote

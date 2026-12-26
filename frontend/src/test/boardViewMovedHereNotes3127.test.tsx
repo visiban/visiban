@@ -3,6 +3,8 @@
  * `useFirstMeetMessage`: what opening Board actions or View spends, that a note is never spent unseen, Esc order,
  * the tour hold-back, the phone flag on the View note, and that a column tip never shows with a note.
  */
+import { BoardHeaderSlotContext } from '../components/Board/boardHeaderSlot'
+import { flagsWrapper } from './instanceFlagsWrapper'
 import { useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -531,6 +533,36 @@ describe('Board actions › Show column rules on a phone (#3233)', () => {
     render(<><BoardView currentUser={seenAll} /><Probe /></>)
     await screen.findByTestId('view-tab-strip')
     expect(screen.getByTestId('rules-probe')).toHaveTextContent('none')
+  })
+
+  // The real page puts Board actions in the header slot, on every tab; the slot is what draws it on a phone's Summary
+  // and Analytics. Another item must be listed, so an empty menu cannot pass.
+  it.each(['summary', 'analytics'])('opens Board actions on the %s tab without Show column rules (#3534)', async (tab) => {
+    asMember()
+    mockSearchParams = new URLSearchParams(`view=${tab}`)
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    try {
+      render(<BoardHeaderSlotContext.Provider value={slot}><BoardView currentUser={seenAll} /></BoardHeaderSlotContext.Provider>)
+      await userEvent.click(await screen.findByRole('button', { name: /Board actions/ }))
+      expect(document.querySelectorAll('[role^=menuitem]').length).toBeGreaterThan(0)
+      expect(item()).toBeNull()
+    } finally { slot.remove() }
+  })
+
+  it('is the first item in the menu on the Board tab, and stays tab-local in the public demo (#3534)', async () => {
+    asMember()
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    try {
+      render(<BoardHeaderSlotContext.Provider value={slot}><BoardView currentUser={seenAll} /></BoardHeaderSlotContext.Provider>, { wrapper: flagsWrapper({ demo_mode: true }) })
+      await userEvent.click(boardActionsButton())
+      expect(document.querySelector('[role^=menuitem]')).toBe(item())
+      await userEvent.click(item()!)
+      expect(mockPrefs).not.toHaveBeenCalled()
+      await userEvent.click(boardActionsButton())
+      await waitFor(() => expect(item()).toHaveAttribute('aria-checked', 'true'))
+    } finally { slot.remove() }
   })
 
   it('is not in the board menu in Matrix mode, which draws no column headers', async () => {

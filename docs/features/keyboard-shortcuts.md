@@ -55,7 +55,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
     - They do exactly what the toolbar [Preset dropdown](filtering.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens).
     - They are not listed while the palette is acting on a card. No new shortcut key.
 - **Column rules and Advanced filters** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers these:
-    - **Show column rules** or **Hide column rules**: your own [View › Show column rules](board-toolbar.md) switch. It is listed only on the Board tab in Cards view. It is not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and it is unavailable while the board's **Always show column rules** lock is on.
+    - **Show column rules** or **Hide column rules**: your own [View › Show column rules](board-toolbar.md) switch. It is listed only on the Board tab in Cards view (Children and Matrix draw no column headers). It is not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and it is unavailable while the board's **Always show column rules** lock is on.
     - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced.
 
     Like the presets, they are not listed while the palette is acting on a card. No new shortcut key.

@@ -542,7 +542,7 @@ gets a row here before it ships.
 | Move to… rules line ("Needs Design link · Stale after 14 days") | Movers | Always, whatever the switch says |
 | Needs reassignment cue | Board admins | Always (1.3), #3203 |
 | "Matching any" chip | Every role | While an Or filter is on; opens Filters with Advanced expanded |
-| View › Show column rules | Non-admins | First View item; locked on when the board's lock is on |
+| View › Show column rules | Non-admins | First View item; locked on when the board's lock is on. Not listed in Children or Matrix mode (#3534: no column pills are drawn there), like the phone and ⌘K copies |
 | Board actions › Show column rules (phone, below 600px) | Non-admins | The board menu at 390 (#3233), first item, a `menuitemcheckbox` (`OverflowItem.toggle`); checked and disabled with "This board always shows column rules" when the board's lock is on. Drawn only on the Board tab in Cards mode, where the pills are (#3534: on Summary, Analytics, Children and Matrix it changed nothing visible; the saved choice is kept). Not drawn on a desktop, where View holds it. `● Board ▾` never draws below 600px (phones never collapse the tabs), so Board actions is the phone's board menu (#3233 lives there because `BoardChromeMenu`, which holds View, never renders below 600px) |
 | Rules & limits › Always show column rules | Board admins (read-only text for others: "Always show column rules on this board: On") | Always, beside the stale threshold |
 | Phone column stale count | Every role | As the desktop count, in the phone column header; selecting it opens the same stale quick filter |

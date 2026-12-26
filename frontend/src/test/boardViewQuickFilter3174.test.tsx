@@ -419,6 +419,35 @@ describe('BoardView — ⌘K bridge (#3174)', () => {
     expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: memberUser.id, show_column_rules: true }))
   })
 
+  // #3534: the switch only changes the pills of the Board tab's column grid, so off it the event changes nothing.
+  it('the toggle event does nothing on the Summary tab, where no pills are drawn (#3534)', async () => {
+    mockSearchParams = new URLSearchParams('view=summary')
+    renderAs('member')
+    await screen.findByTestId('view-tab-strip')
+    expect(probe()).toBe('none')
+    act(() => { window.dispatchEvent(new Event(TOGGLE_COLUMN_RULES_EVENT)) })
+    expect(updateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Matrix', 'layout=matrix', 'matrix-stub'],
+    ['Children', 'show=children', 'children-mode-stub'],
+  ])('%s mode draws no column pills: no palette switch, and the View menu drops Show column rules (#3534)', async (_name, search, stub) => {
+    const user = userEvent.setup()
+    renderAs('member', { cards_can_have_children: true, custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never })
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    expect(screen.getByRole('checkbox', { name: 'Show column rules' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    act(() => navigateTo(search))
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(probe()).toBe('none')
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    expect(screen.getByRole('dialog', { name: 'View options' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Show column rules' })).toBeNull()
+    act(() => { window.dispatchEvent(new Event(TOGGLE_COLUMN_RULES_EVENT)) })
+    expect(updateQuietDefaultsPrefs).not.toHaveBeenCalled()
+  })
+
   it('publishes the board lock, and the toggle event leaves a locked switch alone', () => {
     renderAs('member', { always_show_column_rules: true })
     expect(probe()).toBe('1:off:locked')
