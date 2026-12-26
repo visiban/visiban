@@ -33,9 +33,9 @@ UIDs appear in every API response that returns the object type.
 | Swimlane | `uid` | `GET /api/v1/boards/{id}/full/` (inside `swimlanes` array) |
 | Label | `uid` | `GET /api/v1/boards/{id}/full/` (inside `labels` array), `GET /api/v1/boards/{id}/labels/` |
 | Card | `uid` | All card endpoints |
-| Custom field definition | `uid` | `GET /api/v1/boards/{id}/custom-fields/`, `GET /api/v1/boards/{id}/swimlane-custom-fields/` — see [Custom Fields](custom-fields.md) (added in 1.2) |
+| Custom field definition | `uid` | `GET /api/v1/boards/{id}/custom-fields/`, `GET /api/v1/boards/{id}/swimlane-custom-fields/` — see [Custom Fields](../features/custom-fields.md) (added in 1.2) |
 
-The [MCP server](../api/mcp-card-tools.md#stable-identifiers-uid) returns the same `uid` on every board, column, swimlane, label, and card object in its tool and resource results (`archive_card` returns it as `card_uid`), and the movement `*_uid` fields below on its movements (added in 1.3; before 1.3 only `list_boards` carried a `uid`).
+The [MCP server](mcp-card-tools.md#stable-identifiers-uid) returns the same `uid` on every board, column, swimlane, label, and card object in its tool and resource results (`archive_card` returns it as `card_uid`), and the movement `*_uid` fields below on its movements (added in 1.3; before 1.3 only `list_boards` carried a `uid`).
 
 ## UIDs in movement history
 
@@ -77,7 +77,7 @@ This lookup works even if the column was renamed after the move, because `to_col
 
 ### Example: webhook deduplication
 
-Use `uid`, not the numeric `id`, to update records from [webhook](webhooks.md) events. To drop a repeated delivery, use the `X-Visiban-Event-Id` header:
+Use `uid`, not the numeric `id`, to update records from [webhook](../features/webhooks.md) events. To drop a repeated delivery, use the `X-Visiban-Event-Id` header:
 
 ```python
 def handle_webhook(headers, payload):
@@ -88,7 +88,7 @@ def handle_webhook(headers, payload):
         db.upsert("cards", uid=card["uid"], title=card["title"])
 ```
 
-The shape of `data` depends on the event: `card.moved` carries the card under `data.card`, and `card.deleted` and `card.archived` carry only `data.card_uid`. See [WebSocket events](../api/websockets.md).
+The shape of `data` depends on the event: `card.moved` carries the card under `data.card`, and `card.deleted` and `card.archived` carry only `data.card_uid`. See [WebSocket events](websockets.md).
 
 Numeric `id` values are local to each installation. UIDs are the right key for storing Visiban objects in an external system.
 

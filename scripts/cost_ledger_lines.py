@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """scripts/cost_ledger_lines.py - read and check the cost lines in an MR's `## Gates` section.
 
-The cost ledger (#2128, docs/development/cost-ledger.md) is the set of lines `/mr` and `/wave`
+The cost ledger (#2128, docs/maintainers/cost-ledger.md) is the set of lines `/mr` and `/wave`
 write under the `gate:` lines of `## Gates`:
 
   subagent-tokens: <N>                        measured (scripts/subagent-tokens.py)
@@ -319,7 +319,7 @@ def report(body, out=sys.stdout, err=sys.stderr):
     if problems:
         for p in problems:
             print("BAD COST LINE: " + p, file=err)
-        print("FAIL: %d cost-ledger problem(s) in `## Gates` (docs/development/cost-ledger.md)." % len(problems), file=err)
+        print("FAIL: %d cost-ledger problem(s) in `## Gates` (docs/maintainers/cost-ledger.md)." % len(problems), file=err)
         return 1
     print("OK: the cost lines in `## Gates` are well formed (or absent).", file=out)
     return 0

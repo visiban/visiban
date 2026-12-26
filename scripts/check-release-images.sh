@@ -17,7 +17,7 @@
 # is to go and look, on a schedule.
 #
 # Visiban publishes to TWO registries (see
-# docs/administration/container-image-retention.md for the retention setting
+# docs/maintainers/container-image-retention.md for the retention setting
 # recorded on each), so this checks both by default, unlike TruePPM's
 # single-registry original.
 #
@@ -250,7 +250,7 @@ verify_images() {
     echo "A published release tag must stay pullable AND cover every required" >&2
     echo "architecture (${RELEASE_REQUIRED_ARCHES}). For a MISSING image, check" >&2
     echo "each registry's cleanup/retention policy — see" >&2
-    echo "docs/administration/container-image-retention.md — its keep-regex" >&2
+    echo "docs/maintainers/container-image-retention.md — its keep-regex" >&2
     echo "must protect release tags and the latest tag unconditionally (see" >&2
     echo "that doc for the current regex), or a scheduled sweep" >&2
     echo "will delete them again. For an ARCH-MISSING image, the manifest-" >&2

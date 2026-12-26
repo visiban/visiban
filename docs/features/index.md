@@ -59,7 +59,7 @@ Start with [Lay out the board](board.md); every other feature builds on the grid
 | **Personal access tokens**<a id="personal-access-tokens"></a> | Call the API from scripts without sharing your password | [Personal Access Tokens](personal-access-tokens.md) · [Scopes](personal-access-tokens.md#scopes) |
 | **MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="mcp-server"></a> | Let an AI agent read and update boards; off by default | [MCP Server](mcp-server.md) · [Demo walkthrough](mcp-demo-walkthrough.md) |
 | **Webhooks <span class="vb-version" title="Added in 1.3">1.3+</span>**<a id="webhooks"></a> | Send board changes to your own tools; off by default | [Webhooks](webhooks.md) · [API](../api/webhooks.md) |
-| **Stable UIDs**<a id="stable-uids"></a> | Key external systems on IDs that survive renames | [Stable UIDs](stable-uids.md) |
+| **Stable UIDs**<a id="stable-uids"></a> | Key external systems on IDs that survive renames | [Stable UIDs](../api/stable-uids.md) |
 | **Issue Board Lens <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="issue-board-lens"></a> | View a public GitHub or GitLab repository's issues as a grid; off by default | [Issue Board Lens](issue-board-lens.md) |
 | **Site administration**<a id="site-administration"></a> | Manage sign-up, users, email and maintenance mode | [Administration](../administration/index.md) · [Admin Panel](../administration/admin-panel.md) · [Maintenance Mode](../administration/maintenance-mode.md) |
 | **OIDC sign-in**<a id="oidc-authentication"></a> | Sign in with any standard identity provider | [Authentication](../getting-started/oauth.md#generic-oidc) |

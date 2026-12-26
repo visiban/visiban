@@ -470,7 +470,7 @@ subagent only for usage after its own previous record), posts the record through
 nothing extra, and a re-run with nothing new to claim posts nothing. A `--round` whose window has
 no orchestrator usage posts nothing, claims nothing, and prints `cost record: none (<reason>)` (#2601). Do not run the three measuring
 scripts, `cost-table.py --next-since` or `--ledger`, or save a window pair by hand. The steps and
-the format are in `docs/development/cost-ledger-internals.md` § *The cost comments* and § *Non-overlap*, not here.
+the format are in `docs/maintainers/cost-ledger-internals.md` § *The cost comments* and § *Non-overlap*, not here.
 If it cannot post, say so in the report.
 
 The final report always carries the outcome as its own line: the script's one line, or

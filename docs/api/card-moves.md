@@ -207,7 +207,7 @@ The bodies add `swimlane_name`; `column_name` names the target cell's column, an
 
 When more than one limit trips, the response names the strictest: a hard limit before a soft one, then the column before the swimlane, then WIP before weight. A board with no swimlane limits gets exactly the column bodies above. One `?force=true` from a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) overrides every soft limit the move trips, and none of the hard ones.
 
-The `*_uid` fields in the movement record are permanent: they stay set after the referenced column or swimlane is deleted (the FK `*_id` becomes `null`, the UID is preserved). See [Stable UIDs](../features/stable-uids.md).
+The `*_uid` fields in the movement record are permanent: they stay set after the referenced column or swimlane is deleted (the FK `*_id` becomes `null`, the UID is preserved). See [Stable UIDs](stable-uids.md).
 
 ---
 
@@ -343,7 +343,7 @@ Every manual block of the card, newest first, open or closed. Readable by every 
 | `unblocked_by` | object \| `null` | |
 | `resolution` | string | `""` when none was given |
 | `column_name` | string | The column the card was in when it was blocked (kept after the column is deleted) |
-| `column_uid` | string | That column's [stable UID](../features/stable-uids.md) |
+| `column_uid` | string | That column's [stable UID](stable-uids.md) |
 | `duration_seconds` | integer | Measured to `unblocked_at`, or to now while open |
 | `imported_from_username` | string \| `null` | As on activities: set only on blocks created by a board import |
 | `category` | string \| `null` | *Added in 1.3.* `"internal"`, `"external"` or `null` (uncategorized) |

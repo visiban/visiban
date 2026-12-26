@@ -10,7 +10,7 @@ Board mutations that carry invariants live in `backend/boards/services/`, not in
 
 **Watch out:** the lock order is a deadlock-avoidance contract. Reordering locks can deadlock concurrent moves.
 
-**Go deeper:** [Field Enforcement](field-enforcement.md) lists which limits bind where.
+**Go deeper:** [Field Enforcement](../architecture/field-enforcement.md) lists which limits bind where.
 
 ## Why the layer exists
 

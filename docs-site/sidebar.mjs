@@ -16,21 +16,15 @@
 export const unpublished = [
   'audits',
   'maintainers',
-  'administration/container-image-retention',
   'development/analytics-redesign',
   'development/api-compat-gate',
   'development/board-redesign',
   'development/ci-gates',
   'development/ci-gates-schedules',
   'development/ci-gates-selftests',
-  'development/cost-ledger',
-  'development/cost-ledger-internals',
-  'development/cost-ledger-reporting',
   'development/dependency-lock',
   'development/docs-style-smart-brevity',
   'development/help-link-anchors',
-  'development/kaizen-fastpath-proposal',
-  'development/kaizen-yield-watch',
   'development/mutation-testing',
   'development/mutation-testing-baseline',
   'development/mutation-testing-ci-job',
@@ -39,15 +33,30 @@ export const unpublished = [
   'development/pre-push-guards',
   'development/rbac-and-broadcast-gates',
   'development/serializer-ts-parity',
+  'development/service-layer',
+  'development/service-layer-lock-order',
   'development/sonarcloud',
   'development/suppressions',
+]
+
+// Where unpublished pages used to live. The v1.2.0 tag still has them there, and
+// their old URLs redirect out of the site (#3417).
+export const movedFrom = [
+  'administration/container-image-retention',
+  'architecture/service-layer',
+  'architecture/service-layer-lock-order',
+  'development/cost-ledger',
+  'development/cost-ledger-internals',
+  'development/cost-ledger-reporting',
+  'development/kaizen-fastpath-proposal',
+  'development/kaizen-yield-watch',
   'development/wave-budget-stop',
 ]
 
 /** Whether a path (`docs/` prefix, extension and `index` optional) is unpublished. */
 export function isUnpublished(path) {
   const p = path.replace(/^docs\//, '').replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '').replace(/\/+$/, '')
-  return unpublished.some((u) => p === u || p.startsWith(`${u}/`))
+  return [...unpublished, ...movedFrom].some((u) => p === u || p.startsWith(`${u}/`))
 }
 
 // Releases whose snapshot keeps the unpublished pages: they stay as published.
@@ -204,13 +213,13 @@ export const sidebar = [
         ['mcp-server', 'MCP Server'],
         ['mcp-demo-walkthrough', 'Ask Your Agent About the Demo'],
         ['card-links', 'Pull & Merge Request Links'],
-        ['stable-uids', 'Stable UIDs'],
         ['links-and-files', 'Links and Files'],
         ['issue-board-lens', 'Issue Board Lens'],
         ['issue-board-lens-views', 'Issue Lens: Filter & Refresh'],
         ['issue-board-lens-operators', 'Issue Lens: Operators'],
         ['issue-board-lens-monitoring', 'Issue Lens: API Monitoring'],
       ]),
+      { slug: 'api/stable-uids', label: 'Stable UIDs' },
       {
         label: 'API Reference',
         collapsed: true,
@@ -374,8 +383,6 @@ export const sidebar = [
         ['data-model', 'Data Model'],
         ['data-model-stages-audit', 'Data Model: Stages and Audit'],
         ['data-model-custom-fields', 'Data Model: Custom Fields'],
-        ['service-layer', 'Service Layer'],
-        ['service-layer-lock-order', 'Service Layer: Lock Order'],
         ['api-versioning', 'API Versioning'],
         ['field-enforcement', 'Field Enforcement'],
         ['open-core-boundary', 'Open-Core Boundary'],

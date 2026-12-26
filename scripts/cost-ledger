@@ -6,7 +6,7 @@ section: the measured `subagent-tokens:`, `turns:`, `orchestrator-tokens:`, `cos
 that reads the setting's two layers; skills and scripts ask it with `enabled`. The same answer
 governs the `## Cost of this MR` records scripts/cost-table.py posts (macrodream/blueprint#384).
 
-Layers and precedence (docs/development/cost-ledger.md states this once):
+Layers and precedence (docs/maintainers/cost-ledger.md states this once):
   Effective value: off if .claude/cost-ledger.json says off; otherwise off if git config
   visiban.costLedger is false (local or global); otherwise on. A local setting can turn
   recording off, never on over a project that chose off. An unreadable layer counts as off.
@@ -119,7 +119,7 @@ def write_project(root, value, err):
         print("cost-ledger: cannot read %s" % REL, file=err)
         return 2
     if read_project(root) is None or len(VALUE_RE.findall(text)) != 1:
-        print("cost-ledger: %s is unreadable; fix it by hand (docs/development/cost-ledger.md)" % REL, file=err)
+        print("cost-ledger: %s is unreadable; fix it by hand (docs/maintainers/cost-ledger.md)" % REL, file=err)
         return 2
     new = VALUE_RE.sub(lambda m: m.group(1) + value + m.group(3), text)
     if new != text:
@@ -188,7 +188,7 @@ def main(argv, root=ROOT, out=sys.stdout, err=sys.stderr):
             print("cost-ledger: %s now says %s; commit it through a chore MR" % (REL, cmd), file=err)
         st = evaluate(root)
         if cmd == "on" and st["effective"] == "off":
-            print("cost-ledger: still off: %s wins (precedence: docs/development/cost-ledger.md)" % st["layer"], file=err)
+            print("cost-ledger: still off: %s wins (precedence: docs/maintainers/cost-ledger.md)" % st["layer"], file=err)
         print(status_line(st), file=out)
         return 0 if st["readable"] else 2
     print(__doc__.split("\n\nExit:")[0].split("Usage:")[1].rstrip(), file=err)
@@ -217,7 +217,7 @@ def self_test():
         os.makedirs(os.path.join(root, ".claude"))
         subprocess.run(["git", "init", "-q", root], check=True)
         pfile = os.path.join(root, REL)
-        template = ('{\n  "_doc": "macrodream/blueprint#348, docs/development/cost-ledger.md",\n'
+        template = ('{\n  "_doc": "macrodream/blueprint#348, docs/maintainers/cost-ledger.md",\n'
                     '  "schema": 1,\n  "cost-ledger": "%s"\n}\n')
 
         def git(scope, value):

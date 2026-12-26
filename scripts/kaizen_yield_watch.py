@@ -13,7 +13,7 @@ Reuse, not reinvention: ledger grammar and the gate-line parser come from
 scripts/kaizen_gate_ledger.py (the mechanical half of /kaizen), and the
 threshold is its MIN_RUNS_FOR_VERDICT (10). /kaizen states no *consecutive*
 threshold and no diff-shape dimension (it computes per-gate totals over a
-window), so this script defines both -- see docs/development/kaizen-yield-watch.md.
+window), so this script defines both -- see docs/maintainers/kaizen-yield-watch.md.
 
 Outcome semantics (never conflated -- that is the whole signal):
   N findings (N>0)  -> run; resets the streak

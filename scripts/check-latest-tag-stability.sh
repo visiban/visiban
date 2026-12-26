@@ -139,7 +139,7 @@ verify_latest() {
         echo "    backend-manifest/frontend-manifest exists to prevent — check whether"
         echo "    classify-release-tag.sh or its call sites regressed. To restore it manually"
         echo "    (no rebuild needed): docker buildx imagetools create -t ${latest_ref} ${stable_ref}"
-        echo "    — see docs/administration/container-image-retention.md."
+        echo "    — see docs/maintainers/container-image-retention.md."
         mismatches=$((mismatches + 1))
       fi
     done

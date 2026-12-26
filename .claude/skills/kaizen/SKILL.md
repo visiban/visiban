@@ -110,7 +110,7 @@ new number is wrong.
 
 The JSON's `cost` object (and the text report's `## Cost` section) reads the cost ledger
 lines `/wave` writes in `## Gates` (`subagent-tokens:`, `orchestrator-tokens:`,
-`est-cost-usd:`, or `cost-ledger: off`; #2128, `docs/development/cost-ledger.md`). **Per-MR
+`est-cost-usd:`, or `cost-ledger: off`; #2128, `docs/maintainers/cost-ledger.md`). **Per-MR
 cost is not the `## Gates` `est-cost-usd:`** (#2154): that is a go-ahead snapshot whose
 orchestrator share every MR of a wave repeats. The script sums the MR's
 `## Cost of this MR` records that state `Window: S to U`, posted by the token user or the MR
@@ -202,7 +202,7 @@ The continuous counterpart of this step is `scripts/kaizen_fastpath_proposal.py`
 proposed fast-path table diff plus a cited evidence section for a reviewed MR.
 This skill stays the manual cross-check of that proposal (it sees adoption,
 phantom gates and load-bearing gates, which the streak data does not). See
-`docs/development/kaizen-fastpath-proposal.md`.
+`docs/maintainers/kaizen-fastpath-proposal.md`.
 
 ---
 

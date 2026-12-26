@@ -45,6 +45,7 @@ Every other URL mike published (all 22 full-version directories, such as `/v1.2.
 
 - An entry is a `docs/` path without `.md`. It covers that page and everything under the directory of the same name.
 - The converter turns a link from a published page into a GitLab file link, so keep writing relative links in `docs/`.
+- When an unpublished or newly unpublished page moves, add its old path to `movedFrom` in `sidebar.mjs`, so that the checks still treat that path as left out.
 - A version cut leaves the pages out too. `v1.0` and `v1.1` keep them (`KEEPS_UNPUBLISHED`), as published.
 
 **To unpublish a page:**

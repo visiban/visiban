@@ -96,7 +96,7 @@ export const elsewhere = {
   'administration/limits-analytics/': ['administration/configuration/'],
   'administration/limits-webhooks/': ['administration/configuration/'],
   'architecture/open-core-boundary-extension-points/': ['architecture/open-core-boundary/'],
-  'architecture/service-layer-lock-order/': ['architecture/service-layer/'],
+  'api/stable-uids/': ['features/stable-uids/'],
   'architecture/data-model-stages-audit/': ['architecture/data-model/'],
   'architecture/data-model-custom-fields/': ['architecture/data-model/'],
   'administration/sizing/': ['getting-started/installation/'],

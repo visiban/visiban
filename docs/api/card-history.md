@@ -45,7 +45,7 @@ In addition to the FK and name fields, each record includes:
 
 When `card_deleted` is `true`, `card_uid` and `card_title` are the snapshot stored on the movement (the title as of that move), and the card endpoints answer `404` for that uid, so do not link to it. On a live card it is `false`. The field is additive and covered by the 1.0 compatibility promise.
 
-UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
+UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/stage-history/`
 *Added in 1.3*. Every stay of the card in a column, oldest first, split where its swimlane changed, plus the times it was manually blocked.

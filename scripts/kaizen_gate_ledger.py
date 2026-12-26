@@ -37,7 +37,7 @@ Usage:
 
 Cost (#2128). Beside yield, the report reads the cost ledger lines `/mr` and `/wave` write in
 `## Gates` (`subagent-tokens:`, `orchestrator-tokens:`, `est-cost-usd:`, or the one marker
-`cost-ledger: off`; docs/development/cost-ledger.md) through scripts/cost_ledger_lines.py, the
+`cost-ledger: off`; docs/maintainers/cost-ledger.md) through scripts/cost_ledger_lines.py, the
 same reader scripts/cost-table.py renders from. Per-MR est. cost does NOT come from `est-cost-usd:` (#2154):
 that line is a go-ahead snapshot whose orchestrator share every MR of a wave repeats. It comes from the
 sum of the MR's `## Cost of this MR` comment records that state `Window: S to U` (non-overlapping), read
@@ -808,7 +808,7 @@ def hook_miss_line(cost) -> str:
 
 def render_cost(cost) -> list:
     """The cost section of the text report. A disabled ledger is its own state, never 0."""
-    out = ["## Cost — per-MR cost is the sum of the MR's windowed cost records; a list-price estimate, not a billed amount (docs/development/cost-ledger.md)", ""]
+    out = ["## Cost — per-MR cost is the sum of the MR's windowed cost records; a list-price estimate, not a billed amount (docs/maintainers/cost-ledger.md)", ""]
     out.append(
         f"`## Gates` cost lines: {cost['recorded']} recorded, {cost['disabled']} disabled (`cost-ledger: off`), "
         f"{cost['none']} with no cost line, of {cost['mrs']} MRs. Disabled MRs are left out of every mean, "

@@ -145,7 +145,7 @@ def live(since_days, min_age, env=None, get=None):
         print("  " + l)
     if lines:
         print("Run `scripts/cost-ledger sweep` on the machine whose `scripts/cost-ledger host-id` is listed "
-              "(docs/development/cost-ledger.md).")
+              "(docs/maintainers/cost-ledger.md).")
     return 0
 
 

@@ -57,11 +57,11 @@ The kaizen scripts reject malformed arguments up front (#1377):
 - `--project` must be a plain `group/project` path (letters, digits, `_`, `.`, `-`; no leading `-`, no `.`/`..` segments); argparse rejects a malformed value (exit 2). `kaizen_gate_ledger.py` is stricter: when it fetches from GitLab (not with `--input`), it accepts only `visiban/visiban` (the default) or `visiban/visiban-enterprise` and exits 1 for anything else.
 - File-path arguments (`--input`, `--state`, `--declined`, `--write-state`) must resolve under the repository, the current directory, or the temp directory, through `scripts/_paths.py`. A path that escapes (via `..` or a symlink) exits non-zero. A bad `--declined` path is never treated as "nothing declined".
 
-See [CI gate scripts and path containment](ci-gates.md#path-containment-for-cli-arguments) for the shared helper.
+See [CI gate scripts and path containment](../development/ci-gates.md#path-containment-for-cli-arguments) for the shared helper.
 
 ## Scheduled job
 
-`kaizen-yield-watch` runs only in scheduled pipelines that set `KAIZEN_YIELD_WATCH=true`, which the consolidated Nightly schedule does (#1383; see [Scheduled pipelines](ci-gates-schedules.md#scheduled-pipelines)).
+`kaizen-yield-watch` runs only in scheduled pipelines that set `KAIZEN_YIELD_WATCH=true`, which the consolidated Nightly schedule does (#1383; see [Scheduled pipelines](../development/ci-gates-schedules.md#scheduled-pipelines)).
 
 - **Why daily:** it's more often than needed, but it's one small job in a pipeline that runs anyway. A separate weekly schedule would spawn a whole extra full pipeline just for this report.
 - **No double counting:** each run folds only MRs past the committed watermark.

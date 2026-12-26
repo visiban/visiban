@@ -1,4 +1,6 @@
 # Read-path latency held steady across 1.0, 1.1 and 1.2-dev on one fixture
+
+> **Historical record.** These are measurements of past versions, not a plan of pending work. Current nightly results are on [Nightly Load Test](nightly-load-test.md).
 <a id="load-test-version-benchmarks"></a>
 
 A point-in-time comparison of API read-path latency across Visiban 1.0, 1.1, and current `main` (pre-alpha, tracked here as "1.2-dev"), plus a search for the card/swimlane count at which the board stops feeling responsive.

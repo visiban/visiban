@@ -64,7 +64,7 @@ Sequential checklist events of one type collapse into one entry: "Added checklis
 
 Every column or swimlane change (not a reorder within one cell) writes a `CardMovement` with `movement_type` `move`, `archived`, or `unarchived` (restored from the Activity drawer's Archived tab), plus optional notes.
 
-The `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` fields are permanent. Correlate history in another system with these [stable UIDs](stable-uids.md), not names or IDs.
+The `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` fields are permanent. Correlate history in another system with these [stable UIDs](../api/stable-uids.md), not names or IDs.
 
 ## Activity log
 

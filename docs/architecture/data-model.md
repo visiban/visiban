@@ -467,7 +467,7 @@ See [Card History Retention](../administration/card-history-retention.md).
 
 **UIDs are stable external identifiers.** Boards, columns, swimlanes, labels, and cards each carry a `uid`: a 16-character random hex string assigned at creation and never changed or reused.
 
-UIDs survive renames and are preserved in `CardMovement` records after the referenced column or swimlane is deleted. They are the canonical key for integrations and webhooks that reference Visiban objects durably. See [Stable UIDs](../features/stable-uids.md).
+UIDs survive renames and are preserved in `CardMovement` records after the referenced column or swimlane is deleted. They are the canonical key for integrations and webhooks that reference Visiban objects durably. See [Stable UIDs](../api/stable-uids.md).
 
 **Archiving is a soft delete via `archived_at`; deleting is permanent.** Archiving sets `archived_at` and hides the card; restoring clears it. Both create a `CardMovement` record with the matching `movement_type`, so the event appears in the card's history. Deleting a live card removes its row for good, along with its comments, checklist and attachments; its movements and activities stay (see above). An archived card cannot be deleted this way.
 

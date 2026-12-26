@@ -40,7 +40,7 @@ python3 scripts/kaizen_fastpath_proposal.py --self-test
 - **The last line of stderr** is a one-line summary (after the evidence section when that goes to stderr), such as `3 candidate(s) over threshold, 1 diff edit(s),
 2 evidence-only note(s)`.
 - **An empty diff doesn't mean nothing reached the threshold.** Candidates with no automatic edit appear only in the evidence section, so read it (or the summary) every time.
-- **Paths** follow the [path containment rules](ci-gates.md#path-containment-for-cli-arguments); `--table` may also live under `~/.claude/`. On macOS the temp root is `$TMPDIR`, not `/tmp`. A rejected path exits 2 with the allowed roots listed.
+- **Paths** follow the [path containment rules](../development/ci-gates.md#path-containment-for-cli-arguments); `--table` may also live under `~/.claude/`. On macOS the temp root is `$TMPDIR`, not `/tmp`. A rejected path exits 2 with the allowed roots listed.
 - **Any other error** (a malformed state, an unreadable table) exits 2 with a message and no proposal.
 
 **Stale signal.** If the state's watermark (`last_merged_at`, the newest merge folded in) is more than **30 days** old (`STALE_DAYS`), or the state has no watermark:

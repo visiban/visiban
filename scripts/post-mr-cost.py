@@ -78,7 +78,7 @@ Any failure is fail-soft: the hook exits 0 and prints the command to re-run,
 can never block an MR. The hook posts only for the repo it runs in: the project in the printed MR URL
 must equal this repo's `origin` project (the hook's cwd is the session's directory, which can be a
 different repo from the one the MR was opened on), and every API call names its project explicitly. Opt out for yourself with `scripts/cost-ledger off --local`;
-see docs/development/cost-ledger.md. A `glab mr create` moved to the background before it printed the
+see docs/maintainers/cost-ledger.md. A `glab mr create` moved to the background before it printed the
 MR URL posts nothing (no hook fires when it finishes) and prints the `--retry` command instead (#2638).
 
 Usage: reads the hook JSON on stdin.            python3 scripts/post-mr-cost.py --self-test
@@ -142,7 +142,7 @@ def retry_hint(iid, sid):
     names the session, so it works without $CLAUDE_CODE_SESSION_ID; `<iid>` and `<session-id>` are
     literal placeholders when the value is not known."""
     return ("Re-run in this repo's checkout: python3 scripts/post-mr-cost.py --retry --mr %s --session %s "
-            "(docs/development/cost-ledger.md)." % (iid if iid else "<iid>", sid if SESSION_RE.match(sid or "") else "<session-id>"))
+            "(docs/maintainers/cost-ledger.md)." % (iid if iid else "<iid>", sid if SESSION_RE.match(sid or "") else "<session-id>"))
 
 
 def mr_ref(text):
@@ -890,7 +890,7 @@ def fork_time(runner, cwd, branch):
     rebase keeps author time while rewriting committer time, and an origin-only branch (or another clone)
     has no reflog, so each term covers a case the other misses. Both miss an origin-only branch whose author
     dates were reset by a rewrite (`rebase --ignore-date`, `commit --amend --reset-author`, a `reset --soft`
-    squash): its bound is then the rewrite time (docs/development/cost-ledger.md, known limits). It is never the merge base: a
+    squash): its bound is then the rewrite time (docs/maintainers/cost-ledger.md, known limits). It is never the merge base: a
     branch that merged the default branch to refresh a stale base has a merge base newer than its own
     implementer's work. The branch name is untrusted (the forge's): it becomes a
     `refs/...` argument, never an option."""
@@ -1509,7 +1509,7 @@ def process(payload, opts=None, runner=run, project=None, until=None, posted_by=
         return ("Record 1 (## Cost of this MR) is not posted: this command mentions glab mr create and was moved "
                 "to the background before an MR URL was printed. If it opens an MR, then when that background task "
                 "finishes, run this in a checkout of that MR's own project (its worktree): "
-                "python3 scripts/post-mr-cost.py --retry --mr <iid> --session %s (docs/development/cost-ledger.md)."
+                "python3 scripts/post-mr-cost.py --retry --mr <iid> --session %s (docs/maintainers/cost-ledger.md)."
                 % (sid if SESSION_RE.match(sid) else "<session-id>"))
     manual = retry_hint(iid, sid)
     if project is None:

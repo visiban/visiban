@@ -8,7 +8,7 @@
 # 15 minutes, then starts the sweep in its own session with a hard timeout ($COST_SWEEP_TIMEOUT,
 # default 300 s) that kills it and any hanging glab. Its output goes to <git common dir>/mr-cost-sweep.log,
 # beside mr-cost-hook.log. The hook payload on stdin is not read.
-# Opt out with `scripts/cost-ledger off --local`; docs/development/cost-ledger.md.
+# Opt out with `scripts/cost-ledger off --local`; docs/maintainers/cost-ledger.md.
 root="${CLAUDE_PROJECT_DIR:-}"
 [[ -n "$root" && -f "$root/scripts/post-mr-cost.py" ]] || exit 0
 nohup python3 "$root/scripts/post-mr-cost.py" --sweep --background </dev/null >/dev/null 2>&1 &
