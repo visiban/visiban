@@ -649,7 +649,7 @@ class LinkedCardsAgreeTests(SimpleTestCase):
         "Outback Mining -- Safety Incident Board": "ANZ",
         "Acme Corp -- Annual Platform License": "North America",
         "Celtic Insurance -- Claims Processing Board": "UK & Ireland",
-        "Nordic Finance Group -- SOC 2 Compliance Package": "EMEA",
+        "Nordic Finance Group -- SOC 2 Compliance Package": "Nordics",
         "Frankfurt Finance -- Compliance Workflow Deal": "DACH",
         "Vanguard Logistics -- 150-Seat Renewal + Expansion": "DACH",
     }

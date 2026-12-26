@@ -1580,7 +1580,7 @@
     ],
     "file": "sales_pipeline.json",
     "order": 4,
-    "sha256": "4578837c8b1e38d71943a8e34c3cbc214fd56fb14555ff184a9dde6765e373b6",
+    "sha256": "0b35422cae4412f57b5ed6bec5233ea90deb6db7a64f365c4c69c99d1eb09fd9",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -2665,7 +2665,7 @@
           ]
         }
       ],
-      "sha256": "fbd05e2d916187c959de31990efec75413be95b62bace84456804e0283678303"
+      "sha256": "70fc1e17481b30dc794754a51d22115916d7ca41e56d0a6eaff08253c03e848a"
     }
   },
   {
