@@ -6,7 +6,7 @@
 
 A board admin can give each column a short **policy**: its **entry criteria** (what must be true before a card moves in) and its **definition of done** (what must be true before the card moves on). Everyone on the board sees the policy from the column header.
 
-"make policies explicit" is a core Kanban practice, alongside WIP limits. When the rules for a column live only in people's heads, "Review" means something different to each person, and cards move on before they are ready.
+"Make policies explicit" is a core Kanban practice, alongside WIP limits. When the rules for a column live only in people's heads, "Review" means something different to each person, and cards move on before they are ready.
 
 The policy is text the board shows at the moments it matters: in the column header, while you drag a card over the column, and in card detail. In **Ask the mover to confirm** mode, a card dropped into the column first opens its entry criteria for the mover to confirm. Entry criteria belong to the column, not to one card: to choose between them, sub-columns, checks and a card's own to-dos, see [Breaking work down: which tool?](breaking-work-down.md).
 

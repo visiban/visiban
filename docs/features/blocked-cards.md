@@ -6,7 +6,7 @@
 
 Open a card and click **Block…** in its header. Say what it is waiting on, then click **Block card**. The card shows the blocked glyph with how long it has been blocked, for example **⊘ 3d**.
 
-"waiting on the customer" or "vendor outage" is not another card, so a [relation](card-relations.md) cannot say it. A block records who blocked the card, when, and why, so you can see how long work sat blocked, in which column, and for which reasons.
+"Waiting on the customer" or "vendor outage" is not another card, so a [relation](card-relations.md) cannot say it. A block records who blocked the card, when, and why, so you can see how long work sat blocked, in which column, and for which reasons.
 
 A card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics-needs-attention.md#why-cards-get-blocked). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics-needs-attention.md#why-cards-get-blocked)).
 

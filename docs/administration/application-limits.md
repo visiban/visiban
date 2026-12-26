@@ -4,7 +4,7 @@ Visiban has limits set in code that no environment variable changes, and a short
 
 **Why it matters:** An evaluator or operator can see what a user can hit and what has been tested, without reading the code or several admin pages.
 
-[hard limits](#hard-limits-fixed-in-code), [configurable limits](#configurable-limits), [what has been tested](#what-has-been-tested). For pod and database capacity, see [Sizing](sizing.md).
+This page covers [hard limits](#hard-limits-fixed-in-code), [configurable limits](#configurable-limits), [what has been tested](#what-has-been-tested). For pod and database capacity, see [Sizing](sizing.md).
 
 ## Hard limits fixed in code
 

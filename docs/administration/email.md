@@ -41,7 +41,7 @@ Configure these in `.env` (Docker Compose) or as environment variables in your H
     - Set it to `true` if your relay runs on this host.
     - `EMAIL_HOST` and the other variables above are your own configuration and are never checked.
 - **`EMAIL_USE_SSL`:** mutually exclusive with `EMAIL_USE_TLS`.
-- **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
+- **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND` (tracked in #3003). See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
 - **`NOTIFICATION_EMAIL_ENABLED`:** set it to `false` to stop notification mail instance-wide without touching per-user preferences. Password resets and email verification are unaffected, because silencing notifications must not lock anyone out of account recovery.
 - **`NOTIFICATION_EMAIL_TIMEOUT`:** notification mail is sent from the card-mutation path, so an unreachable SMTP host would otherwise hang a worker. It applies only when neither `EMAIL_TIMEOUT` nor the admin-UI timeout is set, so a timeout you configured is never overridden.
 - **`NOTIFICATION_EMAIL_ASYNC`:** the background thread keeps a slow or unreachable SMTP host from making card actions appear to hang, but delivery is best-effort: recycling a worker mid-send drops that batch. Set it to `false` to send inline.

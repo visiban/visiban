@@ -121,7 +121,7 @@ Remove a member. Requires group admin, and cannot remove a site admin who is a m
 
 Hand a group to another admin.
 
-owner-only actions, such as deleting the group, follow the owner.
+Owner-only actions, such as deleting the group, follow the owner.
 
 **Watch out:** only the current owner can transfer, and `confirmation` must match the group name exactly.
 

@@ -138,6 +138,7 @@ These four rules cover the body of every user and reference page: `features/`, `
 Don't write `#NNNN` or `!NNNN` in user or reference prose, linked or not. Say what the product does.
 
 - **ADR status lines are the exception.** A decision record may name the issue that set its status.
+- **A pointer to an open limitation stays.** Write "(tracked in #NNNN)" next to a limit or missing feature whose issue is open, and remove it when the issue closes.
 - Traceability belongs in the commit message, the MR, and the changelog.
 - A link to the issue tracker stays only when the reader has something to do there, such as report a problem.
 

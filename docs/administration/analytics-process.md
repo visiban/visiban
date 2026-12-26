@@ -6,7 +6,7 @@ Board analytics are served by a second `daphne` process: Compose service `backen
 
 **Why it matters:** a heavy Analytics request cannot slow card and board requests on the main process. In exchange you run, size and watch a second process.
 
-[what it serves](#what-it-serves), [sizing](#size-it), [health and what to watch](#health-and-what-to-watch), [PgBouncer and pooling](#database-pooling-and-pgbouncer), [turning it off](#turn-it-off), [examples](#examples).
+This page covers [what it serves](#what-it-serves), [sizing](#size-it), [health and what to watch](#health-and-what-to-watch), [PgBouncer and pooling](#database-pooling-and-pgbouncer), [turning it off](#turn-it-off), [examples](#examples).
 
 ## What it serves
 

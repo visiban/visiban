@@ -4,7 +4,7 @@ The Helm defaults fit a small team: raise backend memory before a large board wi
 
 **Why it matters:** An undersized backend pod is OOM-killed, which drops every WebSocket.
 
-[backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [WebSocket access re-checks](#websocket-access-re-check-load), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md); what has been tested is in [Application limits](application-limits.md#what-has-been-tested).
+This page covers [backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [WebSocket access re-checks](#websocket-access-re-check-load), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md); what has been tested is in [Application limits](application-limits.md#what-has-been-tested).
 
 ## Backend memory and CPU sizing
 

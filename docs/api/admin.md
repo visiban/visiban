@@ -13,7 +13,7 @@ Changes take effect within about 60 seconds, with no restart.
 
 See [Site settings](admin-settings.md#site-settings), [Action log](admin-action-log.md#action-log), [Email settings](admin-settings.md#email-settings), [Maintenance mode](admin-settings.md#maintenance-mode), [Users](admin-users.md#users), [Invite links](admin-invites.md#invite-links), [Board invites](admin-invites.md#board-invites), [Legacy tokens](admin-users.md#legacy-tokens).
 
-site-wide settings, the action log, email configuration, maintenance mode, users, invite
+These endpoints cover site-wide settings, the action log, email configuration, maintenance mode, users, invite
 links, and board invites — administrative endpoints, restricted to site admins.
 
 See [Admin Panel](../administration/admin-panel.md) for the equivalent UI and [Site Admins](../administration/site-admins.md) for first-boot setup.

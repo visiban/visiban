@@ -153,7 +153,7 @@ When someone comments on a card you are **watching**, you get a notification in 
 
 > "\{username\} commented on "\{card title\}""
 
-For now, you are watching a card when you **created it** or **are assigned to it**. There is no separate watch or unwatch control yet, and commenting on a card does not make you a watcher. Explicit watch/unwatch is planned.
+For now, you are watching a card when you **created it** or **are assigned to it**. There is no separate watch or unwatch control yet, and commenting on a card does not make you a watcher. Explicit watch/unwatch is planned (tracked in #229).
 
 - **Off by default.** Turn on **Comment on a watched card** in **Settings → Notifications** to receive these.
 - **Never for your own comment.** Commenting on a card you created or are assigned to does not notify you.

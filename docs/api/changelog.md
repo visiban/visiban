@@ -22,7 +22,8 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Import and export:** [group export and import](group-export-import.md), ZIP export with files, and [sample boards](board-crud.md) that import with their child board.
 - **Groups:** paged `members/`, `boards/`, `subgroups/`, `labels/` and `invite-links/` lists, each under a `paged/` path.
 - **Admin:** last sign-in and a `status` filter on the user list, a token lifetime policy, and revoking another user's legacy token.
-- **MCP:** `board_flow_metrics` and `aging_cards`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
+- **MCP:** `board_flow_metrics`, `aging_cards`, `needs_attention` and `list_computed_values`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
+- **Health and presets:** `health_status`, `effective_health_status` and `health_status_source` on boards and groups, and `default_preset` on [boards](board-crud.md).
 - **Lists:** optional `limit` and `offset` on card `activities/`, `comments/`, `attachments/` and `movements/`.
 
 ### Changed in 1.3
@@ -34,7 +35,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Boards out of groups:** moving one needs group admin or all-content access (`403`).
 - **Owners and group admins:** removing or demoting a board owner answers `400` `board_owner_protected`. A board role below the one an admin holds through the group answers `400` `group_admin_role_floor`.
 - **Validation order:** a caller whose role is too low now gets `403`, not `400` with field errors, on board, column, swimlane, label and field writes, card create and move, and group ownership transfer.
-- **Archived cards:** new comments, attachments, checklist items, relations, links and parent changes answer `404`. Deleting them still works.
+- **Archived cards:** `POST` and `PATCH` on comments, attachments, checklist items, relations and links answer `404`, as do parent and Needed changes. Deleting them still works.
 - **Stricter input (`400`):** colors must be `#RRGGBB` or `#RGB`, reorder `order` takes JSON integers only, and `all` on mark-read and `is_moderator` refuse unrecognized values.
 - **Card descriptions:** unsafe links, outside images and some raw HTML are refused with `400`.
 - **Caps:** 1000 comments, 500 checklist items and 100 attachments per card (`400`), with [other attachment quotas](../administration/limits-attachments.md#attachment-limits).
@@ -49,14 +50,18 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Import size:** native imports accept 25 MB by default instead of 10 MB.
 - **CSV export:** streamed, so the response has no `Content-Length`. Formula-like text gets a leading apostrophe.
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
+- **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.
+- **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.
+- **Custom field values:** dates and numbers are stored in a canonical form, including values written earlier.
+- **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
 
 ### Deprecated in 1.3
 
-- **`allowed_priorities`** on boards and groups. It was never enforced.
+- **`allowed_priorities`** on boards and groups. It was never enforced. It stays until a major release.
 - **`is_required`** on card and swimlane field definitions. It was never enforced.
-- **`board_id`** in the `lens_connection.removed` event: use `board_uid`.
-- **Personal Access Tokens with no scopes** (created before 1.2). REST responses to one carry a `Deprecation` header. Refusing them is planned to be on by default in 1.4.0.
-- **The `errors` object** on the `503` body of [`GET /api/health/readiness/`](health.md).
+- **`board_id`** in the `lens_connection.removed` event: use `board_uid`. It stays until a major release.
+- **Personal Access Tokens with no scopes** (created before 1.2). REST responses to one carry a `Deprecation` header. Refusing them is planned to be on by default in 1.4.0; `PAT_REFUSE_LEGACY_TOKENS=false` will keep them working until 2.0.
+- **The `errors` object** on the `503` body of [`GET /api/health/readiness/`](health.md). Planned removal: 2.0.
 
 ## 1.2
 
@@ -71,7 +76,8 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Import:** [Trello import](board-import-trello.md), [sample boards](board-crud.md), and options to leave parts of a file out.
 - **Admin:** the [action log](admin-action-log.md).
 - **Groups:** `GET /api/v1/groups/{id}/descendant-boards/paged/`.
-- **MCP:** `board://` and `card://` [resources](mcp-resources.md).
+- **MCP:** the [MCP server](mcp.md) at `/mcp`, with board, column, swimlane and card tools, and `board://` and `card://` [resources](mcp-resources.md).
+- **Issue Board Lens** (experimental): a [read-only board of GitHub or GitLab issues](git-lens.md).
 
 ### Changed in 1.2
 
@@ -84,20 +90,23 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Registration:** with mandatory email verification, an address already in use answers `201`, not `400`.
 - **Groups:** placing a group or board under a group needs admin of the target. Nesting stops at 6 levels, and the owner and last admin can't be removed or demoted (`400`).
 - **Positions:** a `PATCH` or `PUT` that changes `position` on a card, column, swimlane or checklist item returns `400`. Use the move and reorder endpoints.
-- **Reorder:** column and swimlane `reorder/` need the complete `order` list, and custom-field reorder endpoints are `POST` only.
+- **Reorder:** column and swimlane `reorder/` need the complete `order` list.
 - **Card moves:** a `PATCH` or `PUT` with a different `column` or `swimlane` is refused. Use the [move endpoint](card-moves.md).
 - **Limits:** WIP and weight limits apply to every card write path except board import.
+- **Resend verification email:** has its own rate limit.
 - **Query errors:** refused query parameters answer `400` with `code: "invalid_query_param"`.
+- **Deactivate user:** a `400` for a malformed `transfers` item returns `transfers` as an object keyed by item index, not an array.
+- **OpenAPI schema:** component names changed for [`/auth/user/` and the sign-in responses](../administration/upgrade/1.2-behavior.md).
+- **First password:** on an account without one, setting it without a recent provider sign-in answers `403` `recent_login_required`.
 - **Email conflicts:** email verification answers `409` with `code: "email_in_use"`.
 - **WebSockets:** the `Origin` header is checked, and `is_starred` is sent only to the user who made the change.
-- **MCP:** tool errors set `isError`, and `assignee_email` is no longer accepted.
 
 ### Deprecated in 1.2
 
 - **`Group.default_board_member_role`:** it never affected access.
 - **`next`** on the change feed: use `next_cursor`.
 - **`is_starred`** in `board.created` and `board.updated` events: use `board.star_changed`.
-- **`share_token`** on `GET /api/v1/boards/{id}/full/`: read it from the [share-link response](board-members.md) when you create the link.
+- **`share_token`** on `GET /api/v1/boards/{id}/full/`: read it from the [share-link response](board-members.md) when you create the link. Planned removal: 2.0.
 - **Instance flags on `GET /api/v1/auth/user/`:** read them from [`GET /api/v1/auth/site-config/`](auth-registration.md).
 
 ## 1.1
@@ -108,13 +117,14 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Boards:** `?expand=group` adds `group_detail`, and public share links can expire.
 - **Exports:** a per-board [export history](board-export.md).
 - **Swimlanes:** `PATCH .../swimlanes/{id}/set-collapsed/`.
+- **WebSockets:** a group channel, `ws/groups/<id>/`, and the `board.star_changed` event, which carries the board's `uid`.
+- **New rate limits:** login, board export, email verification and password-reset confirm (see [Rate limits](index.md#rate-limits)).
 
 ### Changed in 1.1
 
 - **Reorder events:** the plural `columns.reordered` and `swimlanes.reordered` names are no longer sent. Listen for `column.reordered` and `swimlane.reordered`.
-- **`board.star_changed`:** the payload carries `uid` instead of the integer `board_id`.
 - **Exports:** CSV and JSON responses send `Cache-Control: no-store`.
-- **Rate limits:** added for board imports, resend-verification email and public share tokens (see [Rate limits](index.md#rate-limits)).
+- **Rate limits:** added for board imports and public share tokens (see [Rate limits](index.md#rate-limits)).
 - **Unsupported versions:** `/api/vN/` other than `v1` now requires authentication.
 - **Notifications:** entries for boards you can no longer open are filtered out.
 
