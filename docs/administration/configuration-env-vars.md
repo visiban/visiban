@@ -33,6 +33,7 @@ Only the first three are required. The rest default to safe local values, but pr
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm` |
 | `OIDC_PROVIDER_NAME` | No | Label on the OIDC login button (default: `SSO`). |
 | `OUTBOUND_TLS_EXTRA_CA_FILE` | No | Path to a PEM file of extra root CAs the server trusts **in addition to** the public roots <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `LOG_FORMAT` | No | Application log format: `text` (default) or `json`, one JSON object per line. Any other value stops startup. See [JSON logs](monitoring.md#json-logs) <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `WEBHOOK_EGRESS_PROXY` | No | `http://host:port` of an explicit HTTP proxy for every webhook delivery and test send |
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none` (see [TLS modes](../getting-started/installation.md#tls-modes)) |
 | `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments (default: `false`) |

@@ -7,6 +7,7 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
+from visiban.log_format import apply_log_format, validate_log_format
 from visiban.utils import normalize_app_version
 
 # Env var rename helpers (#1873). Kept under their historical private names:
@@ -1730,6 +1731,10 @@ if not DEBUG and "example.com" in DEFAULT_FROM_EMAIL:
         "configure a sender address in Admin → Settings → Email."
     )
 
+# "text" (default) or "json": one JSON object per line for everything that goes
+# through Python logging (#1467). Applied to LOGGING at the end of this file.
+LOG_FORMAT = validate_log_format(env.str("LOG_FORMAT", default="text"))
+
 # Log auth failures (401/403) at WARNING so operators can detect brute-force
 # attempts and misconfigured clients. Previously these were suppressed, hiding
 # legitimate security signals alongside the benign initial session check.
@@ -1815,3 +1820,7 @@ try:
 except ModuleNotFoundError as exc:
     if not enterprise_module_missing(exc, "enterprise.settings"):
         raise
+
+# After the enterprise import, so a replaced LOGGING still gets the operator's
+# chosen format. With LOG_FORMAT=text this returns LOGGING itself.
+LOGGING = apply_log_format(LOGGING, LOG_FORMAT)
