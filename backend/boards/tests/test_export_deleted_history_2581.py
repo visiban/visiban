@@ -30,7 +30,7 @@ class DeletedHistoryChunkTests(_Fixture):
 
     def _history(self, size):
         with mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", size), CaptureQueriesContext(connection) as ctx:
-            history = ie._deleted_card_history_export(self.board)
+            history = list(ie._deleted_card_history_export(self.board))
         return history, [q["sql"] for q in ctx.captured_queries]
 
     def test_output_does_not_depend_on_the_chunk_size(self):
@@ -58,10 +58,13 @@ class DeletedHistoryChunkTests(_Fixture):
     def test_a_type_larger_than_a_chunk_is_read_a_window_at_a_time(self):
         _, queries = self._history(2)
         movement_reads = [q for q in queries if 'FROM "card_movements"' in q]
-        # First page, the id list, then the one remaining row fetched by id.
-        self.assertEqual(len(movement_reads), 3, movement_reads)
+        # First page, the id list, then one read by id per group of entries
+        # (#3357): each of the three cards has over a chunk of rows of all types.
+        self.assertEqual(len(movement_reads), 5, movement_reads)
         self.assertIn("LIMIT 2", movement_reads[0])
-        self.assertIn('"card_movements"."id" IN (', movement_reads[2])
+        self.assertNotIn("LIMIT", movement_reads[1])
+        for read in movement_reads[2:]:
+            self.assertIn('"card_movements"."id" IN (', read)
 
 
 @unittest.skipUnless(connection.vendor == "postgresql", "reads PostgreSQL query plans")

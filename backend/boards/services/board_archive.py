@@ -35,6 +35,7 @@ import datetime
 import hashlib
 import json
 import logging
+import os
 import re
 import secrets
 import stat
@@ -509,9 +510,11 @@ class _Sink:
         return out
 
 
-def iter_board_archive(board_json: bytes, files):
+def iter_board_archive(board_json, files):
     """Yield the bytes of a board archive, streaming each file.
 
+    ``board_json`` is the JSON export as a seekable binary file, read from its
+    start a piece at a time (#3357); the caller closes it.
     ``files`` is a list of ``(sha256, size, opener)`` with distinct SHA-256s;
     ``opener()`` returns a binary file object. Files are stored, not deflated:
     they are mostly compressed already, and storing keeps the ratio check on
@@ -531,7 +534,15 @@ def iter_board_archive(board_json: bytes, files):
         "files": [{"sha256": sha, "size": size} for sha, size, _ in files],
     }
     with zipfile.ZipFile(sink, "w", allowZip64=True) as zf:
-        zf.writestr(info(BOARD_JSON, zipfile.ZIP_DEFLATED), board_json)
+        member = info(BOARD_JSON, zipfile.ZIP_DEFLATED)
+        # Known up front, as ``writestr`` sets it: it decides the zip64 form.
+        member.file_size = board_json.seek(0, os.SEEK_END)
+        board_json.seek(0)
+        with zf.open(member, "w") as dst:
+            while chunk := board_json.read(_CHUNK):
+                dst.write(chunk)
+                if data := sink.drain():
+                    yield data
         yield sink.drain()
         zf.writestr(info(MANIFEST_JSON, zipfile.ZIP_DEFLATED), json.dumps(manifest, indent=2).encode())
         yield sink.drain()

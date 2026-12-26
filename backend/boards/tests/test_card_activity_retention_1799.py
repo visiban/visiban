@@ -368,11 +368,11 @@ class DeletedCardHistoryExportImportTests(_Fixture):
 
         self._deleted_card_with_history()
         with self.assertNumQueries(4):
-            _deleted_card_history_export(self.board)
+            list(_deleted_card_history_export(self.board))
         for _ in range(3):
             self._deleted_card_with_history()
         with self.assertNumQueries(4):
-            self.assertEqual(len(_deleted_card_history_export(self.board)), 4)
+            self.assertEqual(len(list(_deleted_card_history_export(self.board))), 4)
 
     def test_round_trip_restores_retained_rows_on_the_new_board(self):
         uid = self._deleted_card_with_history()

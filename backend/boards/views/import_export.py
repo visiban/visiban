@@ -2,6 +2,7 @@
 
 import asyncio
 import collections
+import collections.abc
 import contextlib
 import csv
 import dataclasses
@@ -17,6 +18,7 @@ import math
 import os
 import re
 import reprlib
+import tempfile
 import traceback
 import zoneinfo
 
@@ -534,8 +536,31 @@ def _gate_transition_export_entry(gt, movement_index):
     }
 
 
+def _deleted_history_reads(board):
+    """``(rows, timestamp field)`` for each retained record type, in the order an entry lists them."""
+    return (
+        (
+            CardMovement.objects.filter(board=board, card__isnull=True)
+            .select_related("from_column", "to_column", "from_swimlane", "to_swimlane", "moved_by"),
+            "moved_at",
+        ),
+        (
+            CardActivity.objects.filter(board=board, card__isnull=True).select_related("actor", "assigned_by"),
+            "created_at",
+        ),
+        (
+            CardBlock.objects.filter(board=board, card__isnull=True).select_related("blocked_by", "unblocked_by"),
+            "blocked_at",
+        ),
+        (
+            CardGateTransition.objects.filter(board=board, card__isnull=True).select_related("actor"),
+            "created_at",
+        ),
+    )
+
+
 def _deleted_card_history_export(board, exported_uids=frozenset()):
-    """The board's retained history of hard-deleted cards, for the JSON export (#1796).
+    """Yield the board's retained history of hard-deleted cards, for the JSON export (#1796).
 
     Since #1469 (movements) and #1799 (activities), a hard-deleted card's rows
     stay on its board with ``card`` NULL and the card's uid and title kept as a
@@ -547,11 +572,15 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
     entry's ``movements``. ``card_title`` is the newest snapshot among the
     card's rows. Read by the rows' own ``board``, as Board History reads them:
     four queries for fewer than ``_EXPORT_CHUNK_SIZE`` rows of each type, no
-    per-card query. Each type is read in chunks like the live cards
-    (:func:`_iter_export_rows`, #2581), so the model instances held are
-    bounded however many deleted cards a long-lived board has; the entries
-    themselves are still built whole. Movements and activities, the two large
-    types, each have a partial ``card IS NULL`` index (migrations 0146, 0147).
+    per-card query. Movements and activities, the two large types, each have a
+    partial ``card IS NULL`` index (migrations 0146, 0147).
+
+    With more rows than that, the ids and timestamps of every row are read
+    first (four light queries). They fix the entries' order, and the entries
+    are then built and yielded a group at a time, each group holding the cards
+    whose rows together reach ``_EXPORT_CHUNK_SIZE`` (#3357). So the rows and
+    entries held at once are bounded by the chunk, or by the one card with the
+    longest history, and not by how many deleted cards the board has.
 
     Not in the CSV export: a CSV row is a card, and the CSV importer creates a
     card from every row, so a deleted card there would come back to life
@@ -563,24 +592,46 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
     each card once (an import would otherwise restore it twice, live and
     deleted).
     """
-    movements = _iter_export_rows(
-        CardMovement.objects.filter(board=board, card__isnull=True)
-        .select_related("from_column", "to_column", "from_swimlane", "to_swimlane", "moved_by"),
-        ("moved_at", "id"),
-    )
-    activities = _iter_export_rows(
-        CardActivity.objects.filter(board=board, card__isnull=True).select_related("actor", "assigned_by"),
-        ("created_at", "id"),
-    )
-    blocks = _iter_export_rows(
-        CardBlock.objects.filter(board=board, card__isnull=True)
-        .select_related("blocked_by", "unblocked_by"),
-        ("blocked_at", "id"),
-    )
-    gate_transitions = _iter_export_rows(
-        CardGateTransition.objects.filter(board=board, card__isnull=True).select_related("actor"),
-        ("created_at", "id"),
-    )
+    size = _EXPORT_CHUNK_SIZE
+    reads = [(rows.order_by(at, "id"), at) for rows, at in _deleted_history_reads(board)]
+    pages = [list(rows[:size]) for rows, _ in reads]
+    if all(len(page) < size for page in pages):
+        yield from _deleted_card_entries(pages, exported_uids)
+        return
+    del pages
+    # Card uid -> its first timestamp, and its row ids per record type.
+    first, row_ids = {}, {}
+    for i, (rows, at) in enumerate(reads):
+        for pk, uid, when in rows.select_related(None).values_list("pk", "card_uid", at):
+            if uid in exported_uids:
+                continue
+            if uid not in first or when < first[uid]:
+                first[uid] = when
+            row_ids.setdefault(uid, ([], [], [], []))[i].append(pk)
+    group, held = [], 0
+    # Sorted as _deleted_card_entries sorts: ties keep first-seen order.
+    for uid in sorted(row_ids, key=first.__getitem__):
+        group.append(row_ids.pop(uid))
+        held += sum(map(len, group[-1]))
+        if held >= size:
+            yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
+            group, held = [], 0
+    if group:
+        yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
+
+
+def _deleted_history_rows(reads, group):
+    """The rows of one group of deleted cards: a list per record type, fetched by primary key."""
+    out = []
+    for i, (rows, _) in enumerate(reads):
+        ids = [pk for card_rows in group for pk in card_rows[i]]
+        out.append(list(rows.filter(pk__in=ids)) if ids else [])
+    return out
+
+
+def _deleted_card_entries(rows_by_type, exported_uids):
+    """Entries for ``rows_by_type`` (movements, activities, blocks, gate transitions), each oldest first."""
+    movements, activities, blocks, gate_transitions = rows_by_type
     entries = {}
     newest = {}
     first = {}
@@ -682,9 +733,6 @@ def _iter_export_cards(queryset):
 def _iter_export_rows(queryset, order):
     """Yield ``queryset`` in ``order`` (ending in ``id``), one chunk at a time (#1962).
 
-    Cards, and since #2581 each record type of ``deleted_card_history``;
-    "card" below means any row of ``queryset``.
-
     The first chunk is a plain ``LIMIT`` page. A board of fewer than
     ``_EXPORT_CHUNK_SIZE`` cards is wholly in a not-full page, so it exports in one card
     query, a single read, as before chunking. A first page that is full
@@ -732,7 +780,8 @@ def _iter_export_rows(queryset, order):
         missing = [pk for pk in window if pk not in held]
         by_pk = {card.pk: card for card in queryset.filter(pk__in=missing)} if missing else {}
         for pk in window:
-            card = held.pop(pk, None) or by_pk.get(pk)
+            # Popped, so this window is released before the next one is read.
+            card = held.pop(pk, None) or by_pk.pop(pk, None)
             if card is not None:
                 yield card
 
@@ -793,6 +842,47 @@ async def _stream_under_asgi(chunks, board_id, what="CSV export"):
         if chunk is done:
             return
         yield chunk
+
+
+# A board's JSON export up to this size stays in memory and is sent whole; a
+# larger one is on disk while it is built and sent (#3357).
+_EXPORT_SPOOL_MEMORY_BYTES = 1024 * 1024
+_EXPORT_SEND_BYTES = 64 * 1024
+
+
+class _SpooledFileResponse(StreamingHttpResponse):
+    """A streamed response that also closes ``spool``, the temporary file its body reads (#3357).
+
+    Django calls ``close()`` once it has sent the body or stopped sending it. A
+    ``finally`` in the body's generator would not run if the body was never
+    started, and an async body has no ``close`` for Django to register.
+    """
+
+    def __init__(self, spool, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._spool = spool
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            self._spool.close()
+
+
+def _json_file_response(request, board, spool):
+    """Serve the JSON export written to ``spool``, a piece at a time when it is large (#3357)."""
+    size = spool.tell()
+    spool.seek(0)
+    if size <= _EXPORT_SPOOL_MEMORY_BYTES:
+        with spool:
+            return HttpResponse(spool.read(), content_type="application/json")
+    body = iter(functools.partial(spool.read, _EXPORT_SEND_BYTES), b"")
+    if isinstance(request._request, ASGIRequest):
+        body = _stream_under_asgi(body, board.pk, "JSON export")
+    response = _SpooledFileResponse(spool, body, content_type="application/json")
+    # The size is known, so a download that stops early is seen as incomplete.
+    response["Content-Length"] = str(size)
+    return response
 
 
 def _relations_export(board, card_index):
@@ -5231,7 +5321,7 @@ def _export_sources(board, role):
     # _iter_export_cards, in chunks, so the model instances and
     # their prefetched history are bounded per chunk however large the
     # board. The CSV body is streamed a chunk at a time (#2585); the JSON
-    # document is still assembled in memory.
+    # document is written to a spooled file a card at a time (#3357).
     cards = (
         Card.objects.filter(board=board)
         .select_related("column", "swimlane", "assignee", "created_by")
@@ -5378,12 +5468,87 @@ def _json_export_document(board, role, *, with_files=False):
     The caller has already applied the export gate. Returns the payload, the
     ``{card pk: index into "cards"}`` map, and the files an export with files
     adds (empty otherwise).
+
+    The payload is whole, for a caller that reads it as an object (the group
+    export plans it, #2972). The board's own export writes the same sections
+    to a file instead: :func:`_write_json_export`.
+    """
+    card_index, export_files = {}, {}
+    payload = {
+        # The lazy sections are read here, in the document's order.
+        key: list(value) if isinstance(value, collections.abc.Iterator) else value
+        for key, value in _json_export_sections(board, role, card_index, export_files, with_files=with_files)
+    }
+    return JsonExportDocument(payload, card_index, export_files)
+
+
+# The JSON export's text form: what a consumer's diff of two exports reads.
+_JSON_EXPORT_ENCODER = json.JSONEncoder(indent=2, ensure_ascii=False)
+# Text gathered before a write, so a board of many small cards is not one
+# encode and one write per card.
+_JSON_EXPORT_WRITE_CHARS = 64 * 1024
+
+
+def _json_export_text(sections):
+    """The document's text in pieces, one list item at a time (#3357).
+
+    ``sections`` yields ``(key, value)``, and an iterator value is written as
+    an array without being gathered first. The pieces join to exactly
+    ``json.dumps(document, indent=2, ensure_ascii=False)``. Each value is
+    encoded on its own and then indented to its depth: a line break inside a
+    string is always escaped, so every literal one is the encoder's own.
+    """
+    encode = _JSON_EXPORT_ENCODER.encode
+    before = "{\n  "
+    for key, value in sections:
+        yield f"{before}{encode(key)}: "
+        before = ",\n  "
+        if not isinstance(value, (list, collections.abc.Iterator)):
+            yield encode(value).replace("\n", "\n  ")
+            continue
+        opened = False
+        for item in value:
+            yield (",\n    " if opened else "[\n    ") + encode(item).replace("\n", "\n    ")
+            opened = True
+        yield "\n  ]" if opened else "[]"
+    yield "\n}"
+
+
+def _write_json_export(board, role, out, *, with_files=False):
+    """Write one board's JSON export to the binary file ``out`` as UTF-8, a card at a time (#3357).
+
+    The same document as :func:`_json_export_document`, without holding it:
+    what stays in memory is a chunk of cards (see :func:`_iter_export_rows`)
+    and the pending text. Returns ``(card count, files)``. The caller has
+    applied the export gate, and serves ``out`` only once this has returned,
+    so an error on any card is still an error status and never a cut-off file.
+    """
+    card_index, export_files = {}, {}
+    pending, held = [], 0
+    for text in _json_export_text(
+        _json_export_sections(board, role, card_index, export_files, with_files=with_files)
+    ):
+        pending.append(text)
+        held += len(text)
+        if held >= _JSON_EXPORT_WRITE_CHARS:
+            out.write("".join(pending).encode("utf-8"))
+            pending, held = [], 0
+    out.write("".join(pending).encode("utf-8"))
+    return len(card_index), export_files
+
+
+def _json_export_sections(board, role, card_index, export_files, *, with_files=False):
+    """Yield the JSON export's ``(key, value)`` pairs in document order (#3357).
+
+    ``cards`` and ``deleted_card_history`` are iterators, and each must be read
+    to its end before the next pair is taken: reading ``cards`` fills
+    ``card_index`` (card pk to index) and ``export_files``, and the sections
+    after it are built from those. Everything else is a plain JSON value.
     """
     (
         cards, custom_field_definitions, swimlane_field_definitions,
         _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
     ) = _export_sources(board, role)
-    export_files = {}
     # Prefetch columns and swimlanes onto the export-bound board in a
     # single trip so ``.all()`` reads from the prefetch cache instead
     # of issuing one ORDER BY query each (#994).  ``Meta.ordering``
@@ -5464,22 +5629,20 @@ def _json_export_document(board, role, *, with_files=False):
         f"{_export_attr('attachments')}__uploaded_by",
     )
 
-    cards_data = []
-    # Card pk -> its index in ``cards_data``: how ``relations`` (#1448)
-    # name a card.
-    card_index = {}
     # Uids of the cards emitted, so deleted_card_history below does
     # not also carry one deleted while the export ran.
     exported_uids = set()
-    for card in _iter_export_cards(cards):
-        card_index[card.pk] = len(cards_data)
+
+    def card_entry(card):
+        # Card pk -> its index in "cards": how ``relations`` (#1448) name a card.
+        card_index[card.pk] = len(card_index)
         exported_uids.add(card.uid)
         # Read the prefetch cache + sorted() instead of issuing an ORDER BY
         # query per card for movements, comments, and checklist; through
         # _prefetched(), not .all(), so no queryset is cloned per read (#3443).
         movements = sorted(_prefetched(card, "movements"), key=lambda m: (m.moved_at, m.id))
         movement_index = {mv.pk: i for i, mv in enumerate(movements)}
-        cards_data.append({
+        return {
             "title": card.title,
             "description": card.description,
             # Next action (#2893). Additive: schema_version stays 2,
@@ -5574,9 +5737,9 @@ def _json_export_document(board, role, *, with_files=False):
                 _attachment_export_entry(att, with_files, export_files)
                 for att in sorted(_prefetched(card, "attachments"), key=lambda a: (a.uploaded_at, a.pk))
             ],
-        })
+        }
 
-    payload = {
+    yield from {
         "schema_version": 2,
         "name": board.name,
         "description": board.description,
@@ -5831,20 +5994,20 @@ def _json_export_document(board, role, *, with_files=False):
             }
             for cv in board.computed_value_definitions.order_by("position", "id")
         ],
-        "cards": cards_data,
-        # Retained history of hard-deleted cards (#1796), after "cards"
-        # so every existing key keeps its place. Additive: schema_version
-        # stays 2, and an importer that predates the key ignores it.
-        "deleted_card_history": _deleted_card_history_export(board, exported_uids),
-        # Card relations (#1448), last so every existing key keeps its
-        # place. Additive: schema_version stays 2.
-        "relations": _relations_export(board, card_index),
-        # Board members by username and role (#1441), last so every
-        # existing key keeps its place. Additive: schema_version stays
-        # 2. Restored only with the opt-in ``import_members``.
-        "members": _members_export(board),
-    }
-    return JsonExportDocument(payload, card_index, export_files)
+    }.items()
+    # Lazy: one card is built, written and dropped before the next (#3357).
+    yield "cards", map(card_entry, _iter_export_cards(cards))
+    # Retained history of hard-deleted cards (#1796), after "cards"
+    # so every existing key keeps its place. Additive: schema_version
+    # stays 2, and an importer that predates the key ignores it.
+    yield "deleted_card_history", _deleted_card_history_export(board, exported_uids)
+    # Card relations (#1448), last so every existing key keeps its
+    # place. Additive: schema_version stays 2.
+    yield "relations", _relations_export(board, card_index)
+    # Board members by username and role (#1441), last so every
+    # existing key keeps its place. Additive: schema_version stays
+    # 2. Restored only with the opt-in ``import_members``.
+    yield "members", _members_export(board)
 
 
 class BoardImportExportMixin:
@@ -6927,28 +7090,38 @@ class BoardImportExportMixin:
         stamp = _export_timestamp(request.user)
 
         if export_format == "json":
-            document = _json_export_document(board, role, with_files=with_files)
-            row_count = len(document.payload["cards"])
-
-            content = json.dumps(document.payload, indent=2, ensure_ascii=False)
-            if with_files:
-                return self._export_archive(request, board, role, content, document.files, safe_name, stamp, row_count)
-            response = HttpResponse(content, content_type="application/json")
-            response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.json"'
-            response["Cache-Control"] = "no-store"
-            # #842: audit-log the successful export after the response body is
-            # assembled. Not wrapped in a transaction — a failure during the
-            # network send should still leave the audit row in place because
-            # the data was read from the DB. Failed/denied exports are
-            # deliberately not logged; the permission gate returns earlier.
-            BoardExportLog.objects.create(
-                board=board,
-                actor=request.user,
-                role_at_export=_role_at_export(board, request.user, role),
-                export_format="json",
-                row_count=row_count,
-            )
-            return response
+            # Written to a spooled file and served only once complete (#3357):
+            # a failure part-way is a 500, not a cut-off 200. The response
+            # closes the file; until there is one, this does.
+            spool = tempfile.SpooledTemporaryFile(max_size=_EXPORT_SPOOL_MEMORY_BYTES)
+            try:
+                row_count, export_files = _write_json_export(board, role, spool, with_files=with_files)
+                if with_files:
+                    response = self._export_archive(
+                        request, board, role, spool, export_files, safe_name, stamp, row_count,
+                    )
+                    if not response.streaming:  # refused: nothing will read the file
+                        spool.close()
+                    return response
+                response = _json_file_response(request, board, spool)
+                response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.json"'
+                response["Cache-Control"] = "no-store"
+                # #842: audit-log the successful export after the whole file is
+                # written. Not wrapped in a transaction — a failure during the
+                # network send should still leave the audit row in place because
+                # the data was read from the DB. Failed/denied exports are
+                # deliberately not logged; the permission gate returns earlier.
+                BoardExportLog.objects.create(
+                    board=board,
+                    actor=request.user,
+                    role_at_export=_role_at_export(board, request.user, role),
+                    export_format="json",
+                    row_count=row_count,
+                )
+                return response
+            except BaseException:
+                spool.close()
+                raise
 
         (
             cards, custom_field_definitions, swimlane_field_definitions,
@@ -7121,17 +7294,21 @@ class BoardImportExportMixin:
         response["Cache-Control"] = "no-store"
         return response
 
-    def _export_archive(self, request, board, role, content, export_files, safe_name, stamp, row_count):
+    def _export_archive(self, request, board, role, board_json, export_files, safe_name, stamp, row_count):
         """Stream the export with files (#2897), or refuse it before the first byte.
 
         Over the cap it fails with a clear error and never truncates (owner
         ruling, 2026-12-19): the cap is what this site's import accepts, so
         every export can be imported again.
+
+        ``board_json`` is the written JSON export, a binary file. The streamed
+        response closes it; on a refusal or an error the caller does.
         """
-        board_json = content.encode("utf-8")
+        json_bytes = board_json.seek(0, os.SEEK_END)
+        board_json.seek(0)
         file_bytes = sum(size for size, _ in export_files.values())
         cap = _archive.export_files_max_bytes()
-        if file_bytes + len(board_json) + _zip_overhead(len(export_files)) > cap or len(export_files) + 2 > _archive.archive_max_entries():
+        if file_bytes + json_bytes + _zip_overhead(len(export_files)) > cap or len(export_files) + 2 > _archive.archive_max_entries():
             return Response(
                 {
                     "detail": (
@@ -7153,7 +7330,7 @@ class BoardImportExportMixin:
             # whole before the first byte: up to the cap in memory per export,
             # and a failure after the response started would escape (#2585).
             body = _stream_under_asgi(body, board.pk, "Export with files")
-        response = StreamingHttpResponse(body, content_type="application/zip")
+        response = _SpooledFileResponse(board_json, body, content_type="application/zip")
         response["Content-Disposition"] = f'attachment; filename="{safe_name}-{stamp}.zip"'
         response["Cache-Control"] = "no-store"
         # Logged before the first byte, like the streamed CSV (#2585): data
