@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 /**
  * The open board's Show column rules switch (#3174), published by `BoardView` for the shell-level ⌘K
  * palette (`GlobalCommandPalette`), which sits outside the board view. `null` while no board is open and
- * for a board admin, who always sees the rules and gets no switch, so the palette omits the command.
+ * for a board admin, who always sees the rules and gets no switch, so the palette omits the command. It is also
+ * `null` off the Board tab's Cards view, where no column rules are drawn (#3534).
  * In memory only; the switch itself is saved on the account by `useColumnRulesSwitch`.
  */
 export interface ColumnRulesSwitchSnapshot {

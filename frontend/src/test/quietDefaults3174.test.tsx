@@ -255,13 +255,13 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     expect(box).toHaveAccessibleDescription(/What decides this: this board's lock if set, otherwise each person's own switch\./)
     // Off: members are not told they can't hide the rules.
     expect(box).not.toHaveAccessibleDescription(/can't hide/)
-    expect(box).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
+    expect(box).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules \(in Cards view\)\./)
     // Below 640px the switch lives in Board actions, so the sentence names that instead.
     const orig = window.matchMedia
     window.matchMedia = ((q: string) => ({ matches: /max-width: (599|639)px/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
     try {
       const phone = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
-      expect(phone.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with Board actions › Show column rules\./)
+      expect(phone.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with Board actions › Show column rules \(on the Board tab, in Cards view\)\./)
       phone.unmount()
     } finally {
       window.matchMedia = orig
@@ -270,7 +270,7 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 639px)', media: q, addEventListener: () => {}, removeEventListener: () => {} })) as never
     try {
       const mid = render(<BoardColumnRulesLock checked={false} isAdmin onChange={save} />)
-      expect(mid.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules\./)
+      expect(mid.container.querySelector('input[type=checkbox]') as HTMLElement).toHaveAccessibleDescription(/^Off, each person chooses with View › Show column rules \(in Cards view\)\./)
       mid.unmount()
     } finally {
       window.matchMedia = orig
