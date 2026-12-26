@@ -64,7 +64,7 @@ Sequential checklist events of one type collapse into one entry: "Added checklis
 
 Every column or swimlane change (not a reorder within one cell) writes a `CardMovement` with `movement_type` `move`, `archived`, or `unarchived` (restored from the Activity drawer's Archived tab), plus optional notes.
 
-The `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` fields are permanent. Correlate history in another system with these [stable UIDs](stable-uids.md), not names or IDs.
+The `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` fields are permanent. Correlate history in another system with these [stable UIDs](../api/stable-uids.md), not names or IDs.
 
 ## Activity log
 
@@ -111,7 +111,7 @@ A [JSON import](export-import.md#import) with **Card history** included brings t
 
 **Dwell time** is how long a card stayed in one column, from entering to leaving, or until now. A swimlane change doesn't end a stay. Archiving ends it, and restoring starts a new one.
 
-Analytics averages it per column to flag outliers; see the [flow metric definition](../adr/0014-flow-metric-definitions.md) and [Analytics](analytics.md#flow-metric-definitions).
+Analytics averages it per column to flag outliers; see the [flow metric definition](../development/flow-metric-definitions.md) and [Analytics](analytics.md#flow-metric-definitions).
 
 ## Stale card detection
 

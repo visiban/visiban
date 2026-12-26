@@ -6,7 +6,7 @@ finished numbers; now for WIP age and ``in_progress``; for dwell, the swimlane
 the card left the column from (just before the visit's end, the whole stay); each second for
 blocked share, split by time. Counts follow the instant. The ``swimlane_id`` filter, the summary
 rollup, the heatmap and the card directory stay on the current swimlane
-(docs/adr/0014-flow-metric-definitions.md, ADR #1532 "Filters", dated #2334 note).
+(docs/development/flow-metric-definitions.md, ADR #1532 "Filters", dated #2334 note).
 """
 from unittest import mock
 

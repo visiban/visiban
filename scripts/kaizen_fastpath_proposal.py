@@ -379,7 +379,7 @@ def evidence_md(state, edits, notes, source, stale=None):
     out += [
         "A streak is absence of evidence: confirm the gate was not only run on trivially safe diffs. "
         "Narrow a trigger, never delete a gate. `/kaizen` remains the manual cross-check "
-        "(see docs/development/kaizen-fastpath-proposal.md).",
+        "(see docs/maintainers/kaizen-fastpath-proposal.md).",
         "",
     ]
     return "\n".join(out)

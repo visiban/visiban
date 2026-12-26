@@ -21,7 +21,7 @@ Signatures and attestations are stored in the same registry as the image, so eac
 - **A nightly CI job,** `check-release-attestations`, re-verifies the newest signed releases' signatures and SBOM attestations on both registries (releases cut before image signing shipped are skipped unless backfilled), so a sweep or delete does not go unnoticed. See [Self-tested gate scripts](../development/ci-gates-selftests.md).
 - **If one is deleted,** the backfill job can re-attach it, under a [different identity](#older-releases).
 
-See [Container image retention](container-image-retention.md#signature-and-sbom-attestation-tags).
+See [Container image retention](../maintainers/container-image-retention.md#signature-and-sbom-attestation-tags).
 
 A signature is valid when its Sigstore certificate says it was issued to Visiban's GitLab CI pipeline. Every command below pins that identity:
 
@@ -65,7 +65,7 @@ too, so the same check also works against a single-platform digest (see below). 
 if your admission controller or pull policy resolves images to a platform digest.
 
 To pin a deployment to what you verified, record the digest and deploy by `@sha256:...`. See
-[Container image retention → Digest pinning](container-image-retention.md#digest-pinning).
+[Container image retention → Digest pinning](../maintainers/container-image-retention.md#digest-pinning).
 
 ## Verify and read an image's SBOM
 

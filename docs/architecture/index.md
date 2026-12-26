@@ -20,7 +20,7 @@ Technical documentation for developers and self-hosters.
 | [Diagram](diagram.md) | The production services and how they connect, in one picture |
 | [Overview](overview.md) | System diagram, full tech stack, REST and WebSocket request lifecycles |
 | [Data Model](data-model.md) | Database schema, key models, and their relationships |
-| [Service Layer](service-layer.md) | Where board-mutation invariants live, why they are not in the views, and the write paths that still bypass them |
+| [Service Layer](../development/service-layer.md) | Where board-mutation invariants live, why they are not in the views, and the write paths that still bypass them |
 | [Field Enforcement](field-enforcement.md) | Which constraint-shaped API fields are binding, advisory, or scaffold, and how the OpenAPI schema says so |
 | [API Versioning](api-versioning.md) | The `/api/v1/` backward-compatibility contract and how deprecation works |
 | [Open-Core Boundary](open-core-boundary.md) | OSS vs Enterprise classification for every feature area, and the extension points enterprise plugs into |

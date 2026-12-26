@@ -83,7 +83,7 @@
 /v1.1/api/events/ /v1.2/api/events/ 302
 /v1.1/api/git-lens/ /v1.2/api/git-lens/ 302
 /v1.1/api/mcp/ /v1.2/api/mcp/ 302
-/v1.1/architecture/service-layer/ /v1.2/architecture/service-layer/ 302
+/v1.1/architecture/service-layer/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/architecture/service-layer.md 302
 /v1.1/development/database-migrations/ /v1.2/development/database-migrations/ 302
 /v1.1/development/load-test-version-benchmarks/ /v1.2/development/load-test-version-benchmarks/ 302
 /v1.1/development/nightly-load-test/ /v1.2/development/nightly-load-test/ 302
@@ -109,7 +109,7 @@
 /next/audits/2026-10-29-prerelease-1-2-0/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/2026-10-29-prerelease-1-2-0.md 302
 /audits/2026-10-29-prerelease-1-2-0/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/2026-10-29-prerelease-1-2-0.md 302
 /v1.2/audits/2026-10-29-prerelease-1-2-0/ https://gitlab.com/visiban/visiban/-/blob/main/docs/audits/2026-10-29-prerelease-1-2-0.md 302
-/next/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/container-image-retention.md 302
+/next/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/container-image-retention.md 302
 /administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
 /v1.2/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
 /next/development/analytics-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/analytics-redesign.md 302
@@ -130,15 +130,15 @@
 /v1.2/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
 /v1.2/development/ci-gates-schedules/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-schedules.md 302
 /v1.2/development/ci-gates-selftests/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates-selftests.md 302
-/next/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
-/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
-/v1.2/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
-/next/development/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger-internals.md 302
-/development/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger-internals.md 302
-/v1.2/development/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger-internals.md 302
-/next/development/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger-reporting.md 302
-/development/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger-reporting.md 302
-/v1.2/development/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger-reporting.md 302
+/next/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger.md 302
+/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger.md 302
+/v1.2/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger.md 302
+/next/development/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-internals.md 302
+/development/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-internals.md 302
+/v1.2/development/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-internals.md 302
+/next/development/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-reporting.md 302
+/development/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-reporting.md 302
+/v1.2/development/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-reporting.md 302
 /next/development/dependency-lock/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/dependency-lock.md 302
 /development/dependency-lock/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/dependency-lock.md 302
 /v1.2/development/dependency-lock/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/dependency-lock.md 302
@@ -148,10 +148,10 @@
 /next/development/help-link-anchors/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/help-link-anchors.md 302
 /development/help-link-anchors/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/help-link-anchors.md 302
 /v1.2/development/help-link-anchors/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/help-link-anchors.md 302
-/next/development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/kaizen-fastpath-proposal.md 302
+/next/development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-fastpath-proposal.md 302
 /development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-fastpath-proposal.md 302
 /v1.2/development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-fastpath-proposal.md 302
-/next/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/kaizen-yield-watch.md 302
+/next/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-yield-watch.md 302
 /development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-yield-watch.md 302
 /v1.2/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-yield-watch.md 302
 /next/development/mutation-testing/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/mutation-testing.md 302
@@ -184,9 +184,9 @@
 /next/development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/suppressions.md 302
 /development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/suppressions.md 302
 /v1.2/development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/suppressions.md 302
-/next/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
-/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
-/v1.2/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
+/next/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/wave-budget-stop.md 302
+/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/wave-budget-stop.md 302
+/v1.2/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/wave-budget-stop.md 302
 /next/maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/ci-runners.md 302
 /next/maintainers/ci-variables/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/ci-variables.md 302
 /maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md 302
@@ -237,6 +237,43 @@
 /v1.1/maintainers/demo-deploy/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md 302
 /v1.1/maintainers/known-ci-failures/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/known-ci-failures.md 302
 /v1.1/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/tokens-and-rotation.md 302
+
+# Pages moved out of the published tree or to another directory (#3417).
+/next/maintainers/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger.md 302
+/maintainers/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger.md 302
+/v1.2/maintainers/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger.md 302
+/next/maintainers/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-internals.md 302
+/maintainers/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-internals.md 302
+/v1.2/maintainers/cost-ledger-internals/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-internals.md 302
+/next/maintainers/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-reporting.md 302
+/maintainers/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-reporting.md 302
+/v1.2/maintainers/cost-ledger-reporting/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/cost-ledger-reporting.md 302
+/next/maintainers/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/wave-budget-stop.md 302
+/maintainers/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/wave-budget-stop.md 302
+/v1.2/maintainers/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/wave-budget-stop.md 302
+/next/maintainers/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-fastpath-proposal.md 302
+/maintainers/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-fastpath-proposal.md 302
+/v1.2/maintainers/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-fastpath-proposal.md 302
+/next/maintainers/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-yield-watch.md 302
+/maintainers/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-yield-watch.md 302
+/v1.2/maintainers/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/kaizen-yield-watch.md 302
+/next/development/service-layer/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer.md 302
+/development/service-layer/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer.md 302
+/v1.2/development/service-layer/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer.md 302
+/next/development/service-layer-lock-order/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer-lock-order.md 302
+/development/service-layer-lock-order/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer-lock-order.md 302
+/v1.2/development/service-layer-lock-order/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer-lock-order.md 302
+/next/maintainers/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/container-image-retention.md 302
+/maintainers/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/container-image-retention.md 302
+/v1.2/maintainers/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/container-image-retention.md 302
+/next/features/stable-uids/ /next/api/stable-uids/ 302
+/features/stable-uids/ /api/stable-uids/ 302
+/next/architecture/service-layer/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer.md 302
+/architecture/service-layer/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/architecture/service-layer.md 302
+/v1.2/architecture/service-layer/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/architecture/service-layer.md 302
+/next/architecture/service-layer-lock-order/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer-lock-order.md 302
+/architecture/service-layer-lock-order/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer-lock-order.md 302
+/v1.2/architecture/service-layer-lock-order/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/service-layer-lock-order.md 302
 
 # Published pages merged into another page (#2798). The /next/ rule serves main;
 # the root rule takes over once a release without the page is at the root (a

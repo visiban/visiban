@@ -436,8 +436,20 @@ t('version menu: every `elsewhere` entry and target names a real page (#3424)', 
   for (const [from, targets] of Object.entries(elsewhere)) {
     // A key is a page in /next/, or one only an old release still has.
     assert.ok(sources.some((source) => has(source, from)) || redirects.includes(`/${from} `), from)
-    for (const target of targets) assert.ok(versions.some(({ slug }) => has(slug, target)), `${from} -> ${target}`)
+    // A target is a page some release has. A key /next/ no longer has was moved,
+    // so its target may be a page only /next/ has.
+    const reachable = has('next', from) ? versions.map(({ slug }) => slug) : sources
+    for (const target of targets) assert.ok(reachable.some((source) => has(source, target)), `${from} -> ${target}`)
   }
+})
+
+t('version menu: a moved page maps both ways between a release and /next/ (#3417)', () => {
+  const site = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
+  const has = pageSources(site, existsSync)
+  const inNext = (p) => has('next', p)
+  const inRelease = (p) => has(versions[0].slug, p)
+  assert.equal(counterpart('features/stable-uids/', inNext), 'api/stable-uids/')
+  assert.equal(counterpart('api/stable-uids/', inRelease), 'features/stable-uids/') // until a release has the new path
 })
 
 t('version menu: a page split from a larger one opens that page in every release that has it (#3424)', () => {

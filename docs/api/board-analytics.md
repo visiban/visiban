@@ -38,7 +38,7 @@ Board health summary: per-swimlane card counts, stage distribution, and velocity
 | `total_cards` | integer | Total active (non-archived) cards in this swimlane |
 | `active_cards` | integer | Cards in this swimlane that are not in a done column |
 | `done_30d` | integer | Cards whose first entry into a done column fell in the last 30 days, archived since or not |
-| `avg_cycle_days` | float\|null | Mean [cycle time](../adr/0014-flow-metric-definitions.md) in days of the cards whose first entry into a done column fell in the last 30 days; `null` if there are none |
+| `avg_cycle_days` | float\|null | Mean [cycle time](../development/flow-metric-definitions.md) in days of the cards whose first entry into a done column fell in the last 30 days; `null` if there are none |
 | `stage_distribution` | object | Card count per column for this swimlane (all columns, including zero counts) |
 | `velocity_7d` | integer | Cards whose first entry into a done column fell in the last 7 days, archived since or not (counts cards, not moves; *changed in 1.3*) |
 | `velocity_30d` | integer | The same over the last 30 days |
@@ -399,7 +399,7 @@ Limits and exceptions:
     - Present only with `limit`.
     - The rows are chosen by the same ranking as the `limit` row cut.
 - **`swimlanes[].age_avg_days_per_column`:**
-    - Current dwell, not age, whatever the field name says: it is measured over each card's open [visit](../adr/0014-flow-metric-definitions.md). Cards in done columns are excluded. `null` when the column has no currently-dwelling cards.
+    - Current dwell, not age, whatever the field name says: it is measured over each card's open [visit](../development/flow-metric-definitions.md). Cards in done columns are excluded. `null` when the column has no currently-dwelling cards.
     - *changed in 1.3*: a swimlane-only move does not reset a card's time, and a card whose column changed without a movement is left out. A restore still starts a new visit.
 - **`swimlanes[].throughput_avg_days_per_column`:**
     - Cards still dwelling are excluded. `null` when no visit closed during the window.

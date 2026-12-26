@@ -242,7 +242,7 @@ How it fits together:
 
 **Cleanup.** The drill pins the digest, so the tag is only a handle. It is the branch slug rather than the SHA: each branch overwrites one tag, the superseded manifest goes untagged, and the registry's garbage collection reclaims untagged manifests (GitLab.com runs online GC with a review delay of about a day, long enough for a drill that started a few minutes after its build).
 
-Tags of merged or deleted branches, and the 64-hex `ci/cache/*` tags, fall under the project's existing cleanup policy (`keep_n: 10`, `older_than: 90d`, `name_regex: ".*"`), which never protects them because `name_regex_keep` only matches release tags. See [Make sure registry cleanup never deletes a released image](../administration/container-image-retention.md).
+Tags of merged or deleted branches, and the 64-hex `ci/cache/*` tags, fall under the project's existing cleanup policy (`keep_n: 10`, `older_than: 90d`, `name_regex: ".*"`), which never protects them because `name_regex_keep` only matches release tags. See [Make sure registry cleanup never deletes a released image](container-image-retention.md).
 
 The build jobs pass `--cache-ttl=24h`, so a cached layer is at most 24 hours old (the Dockerfiles run unpinned `apt-get install`, so older layers could drift from a fresh build). The release push jobs build uncached, so what ships never depends on this cache.
 

@@ -58,7 +58,7 @@ Each `main` merge also pushes a short-SHA tag (e.g. `registry.gitlab.com/visiban
 !!! warning "GitLab-registry `:main` and short-SHA tags are amd64-only and unvetted"
     The GitLab-registry `:main` and short-SHA tags built on `main` are **linux/amd64 only** and have not been through a release's gates. Use `:latest` or a pinned release tag (for example `v1.2.0`) for anything you run in production; both are multi-arch, so they work on arm64 hosts (Apple Silicon, Graviton, Raspberry Pi).
 
-    GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](../administration/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
+    GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](../maintainers/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
 
 To build images manually:
 

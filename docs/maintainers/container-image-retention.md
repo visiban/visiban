@@ -76,7 +76,7 @@ Read it back with the command above, and update the recorded JSON.
 
 ### Signature and SBOM attestation tags
 
-[Verifying release images](image-verification.md) describes the cosign tags the keep-regex protects, and what to do if one is deleted. The nightly `check-release-attestations` job fails when the newest signed releases lose one, on either registry (see the [CI gates runbook](../development/ci-gates-selftests.md#self-tested-today)).
+[Verifying release images](../administration/image-verification.md) describes the cosign tags the keep-regex protects, and what to do if one is deleted. The nightly `check-release-attestations` job fails when the newest signed releases lose one, on either registry (see the [CI gates runbook](../development/ci-gates-selftests.md#self-tested-today)).
 
 <a id="per-arch-working-tags-1196"></a>
 

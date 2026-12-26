@@ -28,3 +28,13 @@
 .sl-markdown-content :is(td, th) code {
   overflow-wrap: normal;
 }
+
+/* Wide tables scroll in the wrapper that src/scripts/table-scroll.js adds (#3428). */
+.table-scroll {
+  overflow-x: auto;
+}
+.sl-markdown-content .table-scroll > table {
+  display: table;
+  overflow: visible;
+  margin-block: 0;
+}

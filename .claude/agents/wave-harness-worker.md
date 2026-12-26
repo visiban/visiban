@@ -25,7 +25,7 @@ and stops you (`.claude/hooks/pre-tool-agent-budget.sh`, macrodream/blueprint#35
 does not buy more calls. Your brief's budget is lower, and stopping there and reporting is your
 job. If a run is still calling tools at the limit, the harness ends you after a completed tool
 result with no chance to report (one probe; a stop inside a long-running tool call is untested),
-and a fresh agent continues from what is in the worktree (`docs/development/wave-budget-stop.md`).
+and a fresh agent continues from what is in the worktree (`docs/maintainers/wave-budget-stop.md`).
 So commit each coherent step once its tests pass, and leave no state that only your context can
 explain.
 

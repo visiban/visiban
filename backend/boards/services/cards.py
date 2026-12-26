@@ -1149,7 +1149,7 @@ def create_card(
 
     Board import and the seed commands deliberately do not come through here:
     they ``bulk_create`` a board as it was exported or designed, which may
-    legitimately be over its limits (see ``docs/architecture/service-layer.md``).
+    legitimately be over its limits (see ``docs/development/service-layer.md``).
     """
     role = _resolve_role(actor, board, role)
     _require_mutation_role(role)
@@ -2252,7 +2252,7 @@ def lock_cards_for_cascade(cards, *, entry_columns=None, boards=None):
     COMMIT, which ``FOR UPDATE`` would block while this delete waits on that
     column. Taken once, outside the retry savepoint, since nothing it guards
     changes between attempts. No path takes a board-row lock after a card or
-    column lock (``docs/architecture/service-layer-lock-order.md`` lists the order).
+    column lock (``docs/development/service-layer-lock-order.md`` lists the order).
 
     Link peers (#2409). The delete then records the unlink on each surviving
     parent/child link peer (``card_links.announce_cards_removal``), whose
@@ -2443,7 +2443,7 @@ def lock_board_for_card_write(board_id):
     before the card row (``lock_card_for_write``) and any column row, and
     the transaction then holds it while it waits for anything else. No path
     takes a board-row lock after a card or column lock
-    (``docs/architecture/service-layer-lock-order.md``). One more edge exists: at
+    (``docs/development/service-layer-lock-order.md``). One more edge exists: at
     COMMIT the card write takes ``FOR KEY SHARE`` on the user rows its
     foreign keys name (activity actor, ``created_by``, ``assignee``). So a
     transaction that holds a user row ``FOR UPDATE`` and then locks or

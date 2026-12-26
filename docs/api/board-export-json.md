@@ -144,7 +144,7 @@ On JSON import the list is ignored unless the import option `import_members` is 
 - `members` must be an array whether or not the option is on (otherwise `400`). With the option on it may hold at most 1,000 entries (otherwise `400` with code `limit_exceeded`); off, its length is not limited, because nothing reads it.
 - Its entries are lenient: one that is not an object, has no username, names a role outside the four, or repeats an earlier username is skipped and counted.
 
-The design and its threat model: [Decision record](../adr/0021-member-export-import.md#member-export-import) (proposed, owner sign-off pending).
+The design and its threat model: [Decision record](../adr/0021-member-export-import.md#member-export-import) (accepted 2026-12-26).
 
 `import_summary.notices` (since 1.3, JSON import only) is an array of strings: facts about the restore that lost nothing from the file. It currently holds one entry, that the board's export restriction (`export_min_role`) was reset to the default because a file does not carry it. Unlike `warnings`, it is present on every JSON import; clients should ignore unknown entries.
 

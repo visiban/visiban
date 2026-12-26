@@ -5,7 +5,7 @@ and cumulative flow are computed here and nowhere else. The REST endpoints, the
 Summary and Analytics views, and the later MCP tools (#1151) all call this
 module, so one card gives one number on every surface. The definitions, and the
 reasoning behind each rule below, are the "Flow metric definitions" record in
-``docs/adr/0014-flow-metric-definitions.md``; a rule that looks odd here is explained
+``docs/development/flow-metric-definitions.md``; a rule that looks odd here is explained
 there. Change the record first, then this file.
 
 Everything here is independent of HTTP. ``load_board_flow`` issues a fixed
@@ -3725,8 +3725,8 @@ def _in_progress_windows(flow, flow_range):
     From the cycle start to the first completion, and from every reopen to the
     next completion (an open round ends at archive, or now), clipped to the
     range. Post-reopen time counts, so blocked share covers the same in-progress
-    time that age and ``in_progress`` count (#2297; ADR 0014 "Blocked
-    share"); planned time does not (#2755). Cards with neither a measured cycle start nor a reopen have no window.
+    time that age and ``in_progress`` count (#2297; "Blocked share" in
+    docs/development/flow-metric-definitions.md); planned time does not (#2755). Cards with neither a measured cycle start nor a reopen have no window.
     """
     end_of_range = min(flow.now, flow_range.end)
     windows = {}

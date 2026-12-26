@@ -252,10 +252,6 @@
           "label": "Scaling"
         },
         {
-          "slug": "architecture/service-layer",
-          "label": "Service Layer"
-        },
-        {
           "slug": "architecture/open-core-boundary",
           "label": "Open-Core Boundary"
         },

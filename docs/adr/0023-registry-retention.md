@@ -8,7 +8,7 @@
 
 Migrated from the former single log, [Technology Decisions](../architecture/decisions.md), by #1354; the text is unchanged except for the links.
 
-The current policy and procedures are in [Container image retention](../administration/container-image-retention.md).
+The current policy and procedures are in [Container image retention](../maintainers/container-image-retention.md).
 
 ## Why the policy is watched
 

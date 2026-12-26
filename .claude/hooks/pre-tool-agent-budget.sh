@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook (matcher: "*") — a lifetime tool-call total per /wave implementer
-# (macrodream/blueprint#352; docs/development/wave-budget-stop.md § A total across runs).
+# (macrodream/blueprint#352; docs/maintainers/wave-budget-stop.md § A total across runs).
 #
 # `maxTurns` bounds each implementer RUN in turns, and a resume restarts it. This hook bounds
 # the implementer's whole life in the budget's own unit, tool calls: it counts every tool call

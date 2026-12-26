@@ -42,7 +42,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 
 **Yes, but:**
 
-- **`APP_VERSION`:** the compose file fails to start if it is unset; it does not fall back to the mutable `latest` tag (see [Container image retention](container-image-retention.md)). `.env.example` ships a pinned value. The backend strips only a leading `v`: `GET /api/v1/version/` reports bare semver (e.g. `1.1.0`) for a release tag, and serves a non-release value such as `latest` or `dev` back verbatim (see [Version API](../api/version.md)).
+- **`APP_VERSION`:** the compose file fails to start if it is unset; it does not fall back to the mutable `latest` tag (see [Container image retention](../maintainers/container-image-retention.md)). `.env.example` ships a pinned value. The backend strips only a leading `v`: `GET /api/v1/version/` reports bare semver (e.g. `1.1.0`) for a release tag, and serves a non-release value such as `latest` or `dev` back verbatim (see [Version API](../api/version.md)).
 - **`DB_PASSWORD`:** there is no default; the compose file errors on startup if it is missing.
 - **`REDIS_PASSWORD`:** the Valkey service starts with `--requirepass`, and `REDIS_URL`/`REDIS_CACHE_URL` are built from this value. Generate with `openssl rand -hex 32` (base64 output can contain `/`, which breaks the URL).
 - **`VALKEY_MAXMEMORY`:** for example `512mb`. The eviction policy is fixed at `volatile-lru`. Keep it below the container memory limit; see [Valkey memory limit and eviction](sizing.md#valkey-memory-limit-and-eviction).

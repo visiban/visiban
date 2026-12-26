@@ -1,4 +1,6 @@
 # Read-path latency held steady across 1.0, 1.1 and 1.2-dev on one fixture
+
+> **Historical record.** These are measurements of past versions, not a plan of pending work. Current nightly results are on [Nightly Load Test](nightly-load-test.md).
 <a id="load-test-version-benchmarks"></a>
 
 A point-in-time comparison of API read-path latency across Visiban 1.0, 1.1, and current `main` (pre-alpha, tracked here as "1.2-dev"), plus a search for the card/swimlane count at which the board stops feeling responsive.
@@ -156,7 +158,7 @@ timeouts (30s client timeout, never hit). The endpoint gets progressively slower
 | Wekan | Production sizing guidance: 4GB+ RAM recommended; "thousands of users" scale needs 3 frontend servers (2 CPU, 2 app containers each) plus a dedicated MongoDB host; largest known deployment ~30k users | Official | [Requirements wiki](https://github.com/wekan/wekan/wiki/Requirements) |
 | Kanboard | ~500 open tasks in one project reported causing 3-4s drag-and-drop delays; a separate report on SQLite specifically named single-writer file locking as the multi-user bottleneck, resolved by switching to MySQL/PostgreSQL | Anecdotal | [#3822](https://github.com/kanboard/kanboard/issues/3822), [community thread](https://kanboard.discourse.group/t/kanboard-performance-2024/3133) |
 | Kanboard | No official max-tasks-per-board or hardware-sizing guidance found | — | — |
-| Focalboard | One report of general sluggishness on the Mattermost-plugin build (not the personal-server build) — no card count given | Anecdotal | [#560](https://github.com/mattermost/focalboard/issues/560) |
+| Focalboard | One report of general sluggishness on the Mattermost-plugin build (not the personal-server build) — no card count given | Anecdotal | Mattermost Focalboard issue 560 (the page no longer resolves) |
 | Focalboard | Personal-server setup docs default to SQLite; no stated scale limits at all | Official (silent on scale) | [setup guide](https://docs.mattermost.com/developers/contribute/more-info/focalboard/personal-server-setup-guide) |
 | Planka | No specific card-count performance report found; one feature request cites "reduce lag on boards with many items" as motivation, with no count given | Anecdotal (weak signal) | [#774](https://github.com/plankanban/planka/issues/774) |
 | Taiga | Minimum sizing (1GB RAM, 20GB disk) explicitly scoped to "small/medium production, low traffic"; no story/task-count ceiling stated | Official | [production setup](https://docs.taiga.io/setup-production.html) |

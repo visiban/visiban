@@ -6,7 +6,7 @@
 # The hook is called directly with a synthetic event, as Claude Code would call it. This does
 # not run Claude Code: what the harness does with the hook's output (the call blocked, the
 # subagent alone stopped, agent_id stable across a resume) rests on the 2026-11-04 probe in
-# docs/development/wave-budget-stop.md § A total across runs. The settings.json registration is
+# docs/maintainers/wave-budget-stop.md § A total across runs. The settings.json registration is
 # held by the wiring check at the end (this repo has no load-bearing.declarations).
 # Ported from macrodream/blueprint#352 (#2564). Run: bash scripts/tests/pre-tool-agent-budget.test.sh
 

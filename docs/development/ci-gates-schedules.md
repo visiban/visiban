@@ -36,11 +36,13 @@ The Visiban schedules:
     - `trivy-scan` (blocking since #1072: HIGH/CRITICAL vulnerability, misconfiguration and secret findings all count; it runs on MRs that change its inputs and on Nightly via `CVE_SCAN=true`, not on every `main` push (#1267), and accepted findings live in `.trivyignore.yaml` with an expiry).
     - `sonar:scan`, `backend-schema-fuzz-deep`, `backend-test-slow` (blocking, #2524), `check-release-attestations` (blocking, #1542).
     - `kaizen-yield-watch` (`allow_failure: true`).
+    - `docs-external-links` (`allow_failure: true`, #3428: checks every external link written in `docs/`; see [Documentation site](../maintainers/docs-site.md)).
     - `stale-mr-report` (`allow_failure: true`, #2867: lists open MRs more than 100 commits behind `main` or with a head pipeline over 14 days old, via `scripts/check-stale-mrs.sh`; needs `GITLAB_API_TOKEN`, otherwise it only warns)
     - **Red:** a dependency on `main` has a new HIGH/CRITICAL advisory, a `trivy-scan` finding appears (a new misconfiguration or secret counts too) or a `.trivyignore.yaml` entry expires, or one of the `main` jobs it still runs failed (see below).
     - Fix or document it (an expiring `IgnoredVulns` entry for OSV).
     - **Yellow `backend-schema-fuzz-deep`:** a real API contract defect, never a flake (#1165); see its tracking issue.
     - **Yellow `sonar:scan`:** the SonarCloud dashboard didn't refresh that night.
+    - **Yellow `docs-external-links`:** a link answered 404 or 410, or its host did not resolve. The job log names it. Fix or remove the link in `docs/` in an MR. If the address opens for you, the failure was temporary, and the next Nightly run checks it again.
 - **Weekly mutation testing:**
     - **Red `backend-mutation-report`:** either the merged adjusted mutation score is under the 0.90 floor (exit 1; the log names any target under it on its own), or the run wasn't measured (exit 2: a shard or target died, or finished with untested mutants). The log says which.
     - See [Mutation testing](mutation-testing.md).

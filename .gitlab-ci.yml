@@ -692,7 +692,7 @@ lint-selftests-alpine:
         - .claude/skills/**/*
         - .claude/commands/**/*
         - docs/administration/image-verification.md
-        - docs/administration/container-image-retention.md
+        - docs/maintainers/container-image-retention.md
         - .gitlab-ci.yml
         - .gitlab/**/*.yml
   script:
@@ -1086,6 +1086,10 @@ backend-test:
         - docs/architecture/open-core-boundary-extension-points.md
         - requirements*.txt
         - .gitlab-ci.yml
+        # test_flow_metrics.py reads both, so every job backend-test-coverage
+        # needs must list them too, or the pipeline cannot be created.
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services: &backend-test-services
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
@@ -1173,6 +1177,8 @@ backend-test-migrations:
         - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services: *backend-test-services
   variables: *backend-test-variables
@@ -1382,6 +1388,8 @@ backend-test-coverage:
         - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
     - !reference [.pip-floor, script]
@@ -2756,6 +2764,10 @@ backend-test-git-lens:
         - backend/**/*
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
+        # backend-test-coverage runs on it and needs this job.
+        - frontend/src/test/fixtures/entry-requirements-cases.json
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
@@ -2827,7 +2839,11 @@ backend-test-mcp:
         - backend/**/*
         - requirements*.txt
         - .gitlab-ci.yml
+        - docs/development/flow-metric-definitions.md
+        - docs/features/flow-metrics.md
         - docs/api/mcp.md
+        # backend-test-coverage runs on it and needs this job.
+        - frontend/src/test/fixtures/entry-requirements-cases.json
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
@@ -4001,6 +4017,19 @@ docs-site-test:
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm test
 
+# External links in docs/ (#3428). Nightly schedule only (CVE_SCAN), and
+# allow_failure: another site going down must never block a merge request. Fails (orange) on a
+# 404, a 410 or a host that does not resolve.
+docs-external-links:
+  stage: test
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/node:24-alpine
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CVE_SCAN == "true"'
+      allow_failure: true
+  script:
+    - node docs-site/scripts/check-external-links.mjs
+
 # docs.visiban.com build (#2019). Builds both halves of the site with
 # docs-site/scripts/build-site.mjs: the newest GA snapshot at / and main's docs/
 # at /next/. Then runs the checks mkdocs --strict used to give us and more:
@@ -4684,7 +4713,7 @@ changelog-check:
 # with no record and the `Claude-Host` ids from its commits' trailers, so the owner knows which machine has
 # to run `scripts/cost-ledger sweep`. The live report runs on schedules; an MR that touches the script runs
 # its fixture self-test only. Reads this public project anonymously through scripts/lib/forge_http.py (the
-# shared HTTP helper); no token variable is needed. docs/development/cost-ledger.md.
+# shared HTTP helper); no token variable is needed. docs/maintainers/cost-ledger.md.
 cost-record-gaps:
   stage: lint
   needs: []
@@ -4800,7 +4829,7 @@ stale-mr-report:
 # schedule (#1383): daily is more often than it needs, but it is one small job
 # in a pipeline that runs anyway, where a separate weekly schedule would spawn
 # a whole extra full pipeline just for this report.
-# See docs/development/kaizen-yield-watch.md.
+# See docs/maintainers/kaizen-yield-watch.md.
 kaizen-yield-watch:
   interruptible: false  # files GitLab issues (#2419)
   retry: 0  # files GitLab issues; a retry would duplicate them (#2462)
@@ -5587,7 +5616,7 @@ sonar:rules-check:
 # overwrites one tag instead of minting one per commit. The superseded
 # manifest goes untagged and the registry's own garbage collection reclaims
 # it; a per-SHA tag would instead be retained by the cleanup policy for 90
-# days (keep_n 10 / older_than 90d, docs/administration/container-image-retention.md).
+# days (keep_n 10 / older_than 90d, docs/maintainers/container-image-retention.md).
 #
 # Layer cache (--cache-repo .../ci/cache/<name>): a helm-only or CI-only change
 # reuses every layer, so the build is mostly pull-and-push of cached layers.
@@ -6756,7 +6785,7 @@ helm-publish:
 # Checks the newest vX.Y.Z release's backend/frontend images on BOTH
 # registries Visiban publishes to (${CI_REGISTRY_IMAGE} and
 # ghcr.io/visiban/visiban — see
-# docs/administration/container-image-retention.md for the retention setting
+# docs/maintainers/container-image-retention.md for the retention setting
 # recorded on each). Runs on every scheduled pipeline, same slot helm-install
 # and helm-netpol already use, so this needs no new schedule infrastructure.
 # Deliberately NOT allow_failure (unlike those two): a self-hoster who cannot

@@ -3,7 +3,7 @@
 # container-registry cleanup policy's `name_regex_keep` protects (#1196, #1541).
 #
 # The policy is a GitLab project setting, not a file in this repo; the only
-# record of it is docs/administration/container-image-retention.md. This test
+# record of it is docs/maintainers/container-image-retention.md. This test
 # reads these regexes from that page and nothing else:
 #
 #   * LIVE  — the recorded-policy JSON block (the one carrying `next_run_at`)
@@ -38,7 +38,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DOC="${KEEP_REGEX_DOC:-$REPO_ROOT/docs/administration/container-image-retention.md}"
+DOC="${KEEP_REGEX_DOC:-$REPO_ROOT/docs/maintainers/container-image-retention.md}"
 CI_FILE="${KEEP_REGEX_CI_FILE:-$REPO_ROOT/.gitlab-ci.yml}"
 
 python3 -I - "$DOC" "$CI_FILE" <<'PY'

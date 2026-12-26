@@ -2,7 +2,7 @@
 """scripts/cost-table.py - render an MR's cost as numbered `## Cost of this MR` comments.
 
 Ported from Blueprint (macrodream/blueprint#383, macrodream/blueprint#384,
-macrodream/blueprint#386) for #2128; docs/development/cost-ledger.md is the contract.
+macrodream/blueprint#386) for #2128; docs/maintainers/cost-ledger.md is the contract.
 
 Why this exists. `/mr` and `/wave` write the cost ledger as bare lines at the end of `## Gates`
 (`subagent-tokens:`, `orchestrator-tokens:`, `est-cost-usd:`); GitLab renders them run together
@@ -34,7 +34,7 @@ regexes), so the format has one parser. Only the `## Gates` section is read, out
 with HTML comments stripped, exactly as that checker reads it.
 
 Governed by the cost-ledger setting (macrodream/blueprint#348,
-docs/development/cost-ledger.md), with no toggle of its own: when `scripts/cost-ledger enabled`
+docs/maintainers/cost-ledger.md), with no toggle of its own: when `scripts/cost-ledger enabled`
 says off (exit 1) or unreadable (exit 2, or anything else), or the description (or the ledger
 file) carries the `cost-ledger: off` marker, there is no record.
 

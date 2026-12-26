@@ -45,6 +45,7 @@ Every other URL mike published (all 22 full-version directories, such as `/v1.2.
 
 - An entry is a `docs/` path without `.md`. It covers that page and everything under the directory of the same name.
 - The converter turns a link from a published page into a GitLab file link, so keep writing relative links in `docs/`.
+- When an unpublished or newly unpublished page moves, add its old path to `movedFrom` in `sidebar.mjs`, so that the checks still treat that path as left out.
 - A version cut leaves the pages out too. `v1.0` and `v1.1` keep them (`KEEPS_UNPUBLISHED`), as published.
 
 **To unpublish a page:**
@@ -146,12 +147,13 @@ The `npm run check` suite:
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
 - **`npm run check:links`:** every internal link and `#anchor` in the built site resolves, and so does every GitLab file link into this repo at `main` or at a tag. `astro build` doesn't check any of this itself.
 
-    - External links are not checked.
+    - External links are not checked here. See the scheduled check below.
     - A link written in a page may not rely on `_redirects`.
     - A dead `main` link on a release page (`/vX.Y/` or its root copy) is only a warning. The snapshot can't be fixed after a rename.
     - When a page links a new repo file outside `docs/` at `main`, add its path to `docs-build`'s `changes:` list in `.gitlab-ci.yml`. A rename then runs the check in its own MR.
     - Anchors that outside links still name are listed in `scripts/legacy-anchors.mjs`.
 
+- **`npm run check:external-links`:** every external link written in `docs/` answers. It is not part of `npm run check`. The `docs-external-links` job runs it on the [Nightly schedule](../development/ci-gates-schedules.md) only, with `allow_failure`, so another site going down never blocks a merge request. It fails on a 404, a 410 or a host that does not resolve; a 401, 403, 429, 5xx or timeout is printed as unverified and passes. It skips this project's issue and merge request links, which GitLab rate-limits.
 - **`npm run check:seo`:** every page has its own description, `/vX.Y/` pages of the newest release are canonical at the root, older releases are `noindex`, and the sitemap lists no `/vX.Y/` page. `scripts/build-site.mjs` sets all of it from `scripts/seo.mjs`, so snapshots need no edits. `/next/` pages are neither: each is canonical at itself and stays indexable, but the sitemap `robots.txt` names does not list them.
 - **Build warnings:** `npm run build` fails on an `astro build` warning that is not listed in `scripts/build-warnings.mjs`. A fence language the highlighter lacks is aliased in `astro.config.mjs`.
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
@@ -168,6 +170,10 @@ The `npm run check` suite:
 
     `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
 - **`npm test`:** the version-slug guard, the publish decision and release lookup, the anchor model, the rewrite fact check, the converter, the archive check and the version cut, each with negative controls. The cut suite (`npm run test:cut`) runs the real `cut-version.mjs` on a throwaway copy of the site: a write that fails midway leaves no partial directory, a rerun refuses an existing slug without `--replace`, and the entry added to `docs-versions.mjs` passes the slug and order guard.
+
+## Wide tables
+
+`src/scripts/table-scroll.js`, added to every page by `astro.config.mjs`, wraps each table in a scrolling box. While a table is wider than its box, the box is a focusable region named after the heading above it, so that keyboard users can scroll it in Safari. `npm run test` covers the script.
 
 ## Dependency overrides
 

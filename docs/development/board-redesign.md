@@ -1,4 +1,6 @@
 # Board view redesign: what to build
+
+> **Shipped spec (1.3).** The redesign is built. This page records what was specified and stays the reference for the board design; it is not a plan of pending work.
 <a id="board-redesign"></a>
 
 This page is the build spec for the redesigned Board view. It records the design so that an implementer who cannot open the design canvas can still build it exactly.
