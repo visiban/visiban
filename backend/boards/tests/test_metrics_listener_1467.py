@@ -99,7 +99,7 @@ class ListenerTests(SimpleTestCase):
         answers = [
             self.request(authorization=value) for value in (
                 None, "", "Bearer", "Bearer ", "Bearer wrong", f"Basic {TOKEN}", TOKEN,
-                f"Bearer {TOKEN}x", f"Bearer  {TOKEN}", "Bearer \xe9\xe9".encode("latin-1"),
+                f"Bearer {TOKEN}x", f"Bearer {TOKEN[:-1]}", f"Bearer  {TOKEN}", "Bearer \xe9\xe9".encode("latin-1"),
             )
         ]
         # The path is not revealed to a caller without the token either.
@@ -195,7 +195,7 @@ class StartTests(SimpleTestCase):
 
     def test_a_port_in_use_refuses_to_start(self):
         with socket.socket() as taken:
-            taken.bind(("0.0.0.0", 0))
+            taken.bind(("0.0.0.0", 0))  # nosec B104 - the address the listener binds, on a free port
             taken.listen()
             with override_settings(METRICS_ENABLED=True, METRICS_LISTENER_AUTOSTART=True,
                                    METRICS_TOKEN=TOKEN, METRICS_PORT=taken.getsockname()[1]):
@@ -210,8 +210,10 @@ class StartTests(SimpleTestCase):
                 patch.object(metrics, "_instruments", None), \
                 patch.object(metrics_listener, "MetricsServer") as server:
             importlib.reload(asgi)
+            websocket = asgi.application.application_mapping["websocket"]
         importlib.reload(asgi)
         server.assert_not_called()
+        self.assertIsInstance(websocket, metrics._WebSocketMetrics)
 
 
 _SERVER_SCRIPT = """\
@@ -251,7 +253,7 @@ class ServerProcessTests(SimpleTestCase):
 
     def test_enabled_serves_the_applications_own_counters(self):
         with socket.socket() as probe:
-            probe.bind(("0.0.0.0", 0))
+            probe.bind(("0.0.0.0", 0))  # nosec B104 - the address the listener binds, on a free port
             port = probe.getsockname()[1]
         result = _server_process(METRICS_ENABLED="true", METRICS_TOKEN=TOKEN, METRICS_PORT=str(port))
         self.assertEqual(result.returncode, 0, result.stderr)
