@@ -178,6 +178,19 @@ class AdminMinimumPredicateTests(TestCase):
 class ConcurrentAdminRemovalTests(TransactionTestCase):
     """Two admins removed by different requests at once: exactly one succeeds."""
 
+    def _assert_exactly_one_removal(self, results):
+        """One request wins; the other is refused, either way the race can fall.
+
+        The loser is 400 when it passes the admin check before the winner
+        commits and then meets the last-admin guard, and 403 when the winner
+        removed it first so it is no longer an admin to act. Both leave exactly
+        one removal, which is the invariant; the status of the loser depends on
+        thread timing and is not part of it.
+        """
+        codes = sorted(results.values())
+        self.assertEqual(codes[0], 204, results)
+        self.assertIn(codes[1], (400, 403), results)
+
     def test_two_admins_removed_concurrently_leaves_one(self):
         a = User.objects.create_user(username="ga", password="pw")
         b = User.objects.create_user(username="gb", password="pw")
@@ -209,8 +222,7 @@ class ConcurrentAdminRemovalTests(TransactionTestCase):
         for t in threads:
             t.join(timeout=60)
 
-        codes = sorted(results.values())
-        self.assertEqual(codes, [204, 400], results)
+        self._assert_exactly_one_removal(results)
         self.assertEqual(
             GroupMembership.objects.filter(group=group, role=ADMIN).count(), 1
         )
@@ -248,7 +260,7 @@ class ConcurrentAdminRemovalTests(TransactionTestCase):
             t.join(timeout=60)
 
         # Three admin rows but only two are active: exactly one removal may succeed.
-        self.assertEqual(sorted(results.values()), [204, 400], results)
+        self._assert_exactly_one_removal(results)
         self.assertEqual(
             GroupMembership.objects.filter(group=group, role=ADMIN, user__is_active=True).count(), 1
         )
