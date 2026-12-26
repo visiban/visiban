@@ -171,6 +171,10 @@ The `npm run check` suite:
     `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
 - **`npm test`:** the version-slug guard, the publish decision and release lookup, the anchor model, the rewrite fact check, the converter, the archive check and the version cut, each with negative controls. The cut suite (`npm run test:cut`) runs the real `cut-version.mjs` on a throwaway copy of the site: a write that fails midway leaves no partial directory, a rerun refuses an existing slug without `--replace`, and the entry added to `docs-versions.mjs` passes the slug and order guard.
 
+## Wide tables
+
+`src/scripts/table-scroll.js`, added to every page by `astro.config.mjs`, wraps each table in a scrolling box. While a table is wider than its box, the box is a focusable region named after the heading above it, so that keyboard users can scroll it in Safari. `npm run test` covers the script.
+
 ## Dependency overrides
 
 `docs-site/package.json` has `overrides` that force `css-what` to `^8.1.0`, and `svgo`'s `css-select` to `^7.0.0` (the line built for `css-what` 8), for GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4 and GHSA-9j36-46c5-8qff. Remove both once `svgo` (through `astro`) ships `css-what` 8.1.0 or later.

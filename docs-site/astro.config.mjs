@@ -74,6 +74,9 @@ export default defineConfig({
       // custom.css: the Visiban accent on Starlight's tokens. .vb-version: the
       // inline "added in" badge (a plain <span>, so pages stay .md).
       customCss: ['./src/styles/custom.css', './src/styles/version-badge.css'],
+      // Makes wide tables keyboard-scrollable (#3428). A module script, so it
+      // runs after the page is parsed.
+      head: [{ tag: 'script', attrs: { type: 'module' }, content: readFileSync(new URL('./src/scripts/table-scroll.js', import.meta.url), 'utf8') }],
       // The version dropdown (src/components/VersionSelect.astro) lists /next/
       // and every release in both builds; starlight-versions' own dropdown can
       // list only the versions inside its build. /next/ also gets a banner
