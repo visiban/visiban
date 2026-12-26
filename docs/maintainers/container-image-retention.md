@@ -76,7 +76,7 @@ Read it back with the command above, and update the recorded JSON.
 
 ### Signature and SBOM attestation tags
 
-[Verifying release images](../administration/image-verification.md) describes the cosign tags the keep-regex protects, and what to do if one is deleted. The nightly `check-release-attestations` job fails when the newest signed releases, or the newest ones older than 90 days, lose one, on either registry (see the [CI gates runbook](../development/ci-gates-selftests.md#self-tested-today)).
+[Verifying release images](../administration/image-verification.md) describes the cosign tags the keep-regex protects, and what to do if one is deleted. The nightly `check-release-attestations` job fails when the newest signed releases, or the signed ones among the next few releases older than 90 days, lose one, on either registry. It does not check the signature tags of other releases (see the [CI gates runbook](../development/ci-gates-selftests.md#self-tested-today)).
 
 <a id="per-arch-working-tags-1196"></a>
 
@@ -90,7 +90,7 @@ Each release pushes `<tag>-amd64` and `<tag>-arm64` to both registries so `manif
     `sha256-<digest>.sig`/`.att` tags. Deleting them breaks `docker pull` for that platform
     and removes its signature and SBOM.
 
-- **GitLab registry:** the cleanup policy removes the tags only, about 90 days after the release. That the registry's garbage collection then keeps manifests an index references is GitLab's documented behavior. It is not yet confirmed here: no per-arch tag had been swept when the nightly probe was added. The nightly `check-release-attestations` job now reads every platform manifest by digest, including for releases older than 90 days, and fails if one is gone (#1651).
+- **GitLab registry:** the cleanup policy removes the tags only, about 90 days after the release. That the registry's garbage collection then keeps manifests an index references is GitLab's documented behavior. It is not yet confirmed here: no per-arch tag had been swept when the nightly probe was added. The nightly `check-release-attestations` job now reads by digest the platform manifests of the newest signed releases and of every multi-arch release older than 90 days, and fails if one cannot be read (#1651).
 - **GHCR:** there is no tag-only delete. Deleting the package version that carries `v1.2.0-amd64` deletes the amd64 platform manifest itself, with every tag on it. The tags stay (two names per image per release, no extra storage).
 - **Never delete by manifest digest** on either registry (`crane delete <repo>@<digest>`, or `DELETE /v2/<repo>/manifests/<digest>`).
 

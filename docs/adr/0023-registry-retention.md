@@ -32,5 +32,5 @@ Deleting them right after manifest assembly was rejected. On GHCR a version dele
 ## Not yet verified
 
 - That a signed release older than 90 days still verifies on the GitLab registry. The first, `v1.2.0-beta.1`, reaches that age around 2027-01-10 (#1541).
-- That GitLab garbage collection keeps manifests an index references. The first real sweep is expected around 2026-12-28 (#1651, due 2026-12-28). The nightly `check-release-attestations` job now probes this (each platform digest by digest, including releases older than 90 days, and whether each per-arch tag is still there), but it stays unverified until the sweep has run and a nightly log shows the tags gone with the manifests still readable.
+- That GitLab garbage collection keeps manifests an index references. The first real sweep is expected around 2026-12-28 (#1651, due 2026-12-28). The nightly `check-release-attestations` job now probes this (the platform manifests of every multi-arch release older than 90 days, by digest, and whether each per-arch tag is still there), but it stays unverified until the sweep has run and a nightly log shows the tags gone with the manifests still readable.
 - A safe way to remove per-arch tag names on GHCR (#1650).

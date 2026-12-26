@@ -38,20 +38,24 @@
 # 0; the self-test pins that the current .gitlab-ci.yml still defines the
 # signing jobs, so a rename cannot turn that notice into a permanent pass.
 #
-# ## The swept-release window (#1651)
+# ## Releases past the cleanup age (#1651)
 #
 # The newest releases are too young for the GitLab registry's cleanup policy to
-# have touched them, so a second window also checks the newest
-# ATTEST_SWEPT_COUNT releases older than ATTEST_SWEPT_DAYS (by git tag date)
-# whose .gitlab-ci.yml at that tag defines every job in ATTEST_MANIFEST_JOBS,
-# skipping tags already checked above. A signing-era or backfilled tag gets the
-# same full check. An older multi-arch release that was never signed gets the
-# manifest checks only (index and each platform digest), never a signature
-# failure. For every release past the threshold the log also says whether each
-# `<tag>-<arch>` working tag is still present, gone (not found), or unknown
-# (the lookup failed for another reason). That is information only and never a
-# failure. No eligible release is a notice; a tag whose age cannot be read is a
-# failure.
+# have touched them, so the job also checks releases older than
+# ATTEST_SWEPT_DAYS (by git tag date) whose .gitlab-ci.yml at that tag defines
+# every job in ATTEST_MANIFEST_JOBS, skipping tags already checked above.
+#   - The swept window, the newest ATTEST_SWEPT_COUNT of them: a signing-era or
+#     backfilled tag gets the same full check. A release that was never signed
+#     gets the manifest checks only (index and each platform digest), never a
+#     signature failure.
+#   - Every other one, signed or not: the manifest checks only, so a late sweep
+#     or garbage collection is still seen after a release leaves the window.
+#     Its signatures and attestations are NOT verified.
+# For every such release past the threshold, including already-checked ones, the
+# log also says whether each `<tag>-<arch>` working tag is still present, gone
+# (not found), or unknown (the lookup failed for another reason). That is
+# information only and never a failure. No eligible release is a notice; a tag
+# whose age cannot be read is a failure.
 #
 # Identity is the documented tag-only regexp
 # (docs/administration/image-verification.md). A tag listed in
@@ -88,8 +92,9 @@
 #                         .gitlab-ci.yml marks it as cut after image signing
 #                         shipped (default "backend-image-attest
 #                         frontend-image-attest").
-# ATTEST_SWEPT_COUNT      how many releases older than the cleanup age to also
-#                         check (default 3; 0 turns the window off).
+# ATTEST_SWEPT_COUNT      how many releases older than the cleanup age get the
+#                         full check (default 3; 0 leaves every one of them
+#                         with the manifest checks only).
 # ATTEST_SWEPT_DAYS       age in days past which a release is old enough to
 #                         have been swept (default 90, the policy's
 #                         `older_than`).
@@ -109,8 +114,8 @@
 #   scripts/check-release-attestations.sh
 #   scripts/check-release-attestations.sh --self-test
 #
-# Exit codes: 0 = every checked digest verified; 1 = at least one missing
-# platform manifest, or missing or failing signature/attestation; 2 =
+# Exit codes: 0 = every checked digest verified; 1 = at least one missing or
+# unreadable platform manifest, or missing or failing signature/attestation; 2 =
 # invocation error (no registry, no tag, non-numeric ATTEST_SWEPT_*).
 #
 # Tools: bash, git, jq, crane, cosign. Portable to bash 3.2 (no associative
@@ -232,13 +237,14 @@ resolve_release_tags() {
 
 # resolve_swept_tags <tags already being checked> → sets SWEPT_TAGS (the newest
 # ATTEST_SWEPT_COUNT other multi-arch releases older than ATTEST_SWEPT_DAYS),
-# AGED_TAGS (those, plus already-checked tags past the threshold, for the
-# per-arch report) and UNDATED. Epoch seconds come from git because `date -d`
+# OLDER_TAGS (every remaining one, checked by manifest only), AGED_TAGS (both,
+# plus already-checked tags past the threshold, for the per-arch report) and
+# UNDATED. Epoch seconds come from git because `date -d`
 # is not portable. A tag that does not resolve to a commit is skipped here only
 # because resolve_release_tags has already failed it.
 resolve_swept_tags() {
   local t created now picked=0
-  SWEPT_TAGS=""; AGED_TAGS=""; UNDATED=""
+  SWEPT_TAGS=""; OLDER_TAGS=""; AGED_TAGS=""; UNDATED=""
   now="$(date +%s)"
   for t in $(all_release_tags); do
     tag_defines_jobs "$t" "$ATTEST_MANIFEST_JOBS" || continue
@@ -247,12 +253,14 @@ resolve_swept_tags() {
       ''|*[!0-9]*) UNDATED="${UNDATED:+$UNDATED }$t"; continue ;;
     esac
     [ $((now - created)) -gt $((10#$ATTEST_SWEPT_DAYS * 86400)) ] || continue
+    AGED_TAGS="${AGED_TAGS:+$AGED_TAGS }$t"
     if in_list "$t" "$1"; then
-      AGED_TAGS="${AGED_TAGS:+$AGED_TAGS }$t"
+      continue
     elif [ "$picked" -lt "$ATTEST_SWEPT_COUNT" ]; then
       SWEPT_TAGS="${SWEPT_TAGS:+$SWEPT_TAGS }$t"
-      AGED_TAGS="${AGED_TAGS:+$AGED_TAGS }$t"
       picked=$((picked + 1))
+    else
+      OLDER_TAGS="${OLDER_TAGS:+$OLDER_TAGS }$t"
     fi
   done
   return 0
@@ -358,11 +366,17 @@ check_image() {
       *) fail "${ref}: index has no single linux/${arch} manifest"; continue ;;
     esac
     # An index keeps naming a platform manifest after the registry drops it.
-    if platform="$("$CRANE" manifest "${repo}@${digest}" 2>/dev/null)" && [ -n "$platform" ]; then
+    # Only a not-found answer means it is gone; a timeout, 5xx or auth error
+    # fails too, but must not send the reader hunting for a deletion.
+    if platform="$("$CRANE" manifest "${repo}@${digest}" 2>&1)" && [ -n "$platform" ]; then
       echo "  ok      ${repo}@${digest} (${arch}) manifest"
       CHECKED_MANIFESTS=$((CHECKED_MANIFESTS + 1))
     else
-      fail "${ref}: index references a linux/${arch} platform manifest that is gone: ${repo}@${digest} is not readable"
+      case "$platform" in
+        *MANIFEST_UNKNOWN*|*"404 Not Found"*)
+          fail "${ref}: index references a linux/${arch} platform manifest that is gone: ${repo}@${digest}" ;;
+        *) fail "${ref}: linux/${arch} platform manifest not readable (registry error): ${repo}@${digest}: ${platform%%$'\n'*}" ;;
+      esac
     fi
     [ "$mode" != manifests-only ] || continue
     if verify_sig "${repo}@${digest}" "$idre"; then
@@ -386,7 +400,7 @@ run_checks() {
   FAILURES=0
   CHECKED_ATTESTATIONS=0
   CHECKED_MANIFESTS=0
-  SWEPT_TAGS=""; AGED_TAGS=""; UNDATED=""
+  SWEPT_TAGS=""; OLDER_TAGS=""; AGED_TAGS=""; UNDATED=""
 
   for v in "$ATTEST_SWEPT_COUNT" "$ATTEST_SWEPT_DAYS"; do
     case "$v" in
@@ -435,10 +449,10 @@ run_checks() {
     for tag in $UNDATED; do
       fail "${tag}: its tag date cannot be read, so it cannot be told whether the cleanup policy has reached it"
     done
-    if [ -z "$SWEPT_TAGS" ]; then
+    if [ -z "$SWEPT_TAGS$OLDER_TAGS" ]; then
       echo "-- swept-release window: no multi-arch release older than ${ATTEST_SWEPT_DAYS} days to check beyond the newest ones (#1651)"
     fi
-    if [ -z "$tags" ] && [ -z "$SWEPT_TAGS" ]; then
+    if [ -z "$tags$SWEPT_TAGS$OLDER_TAGS" ]; then
       if [ "$FAILURES" -gt 0 ]; then
         echo "check-release-attestations: ${FAILURES} failure(s)." >&2
         return 1
@@ -468,12 +482,15 @@ run_checks() {
   # newest releases all having been skipped.
   newest_attestations="$CHECKED_ATTESTATIONS"
 
-  for tag in $SWEPT_TAGS; do
+  for tag in $SWEPT_TAGS $OLDER_TAGS; do
     rc=0
     signing_era "$tag" || rc=$?
     idre="$IDENTITY_TAG"
     v=""
-    if in_list "$tag" "$ATTEST_BACKFILLED_TAGS"; then
+    if in_list "$tag" "$OLDER_TAGS"; then
+      v="manifests-only"
+      echo "== ${tag} (older than ${ATTEST_SWEPT_DAYS} days, outside the swept window: manifests only)"
+    elif in_list "$tag" "$ATTEST_BACKFILLED_TAGS"; then
       idre="$IDENTITY_BACKFILL"
       echo "== ${tag} (swept window, documented backfill: main-or-tag identity)"
     elif [ "$rc" -eq 0 ]; then
@@ -534,6 +551,13 @@ self_test() {
       echo "[ -e '$tmp/no-image' ] && exit 1"
       # A platform manifest read by digest, then a per-arch working tag.
       echo "if [ \"\$1\" = manifest ]; then case \"\$2\" in"
+      # Only v1.1.0's index names a manifest the registry no longer has.
+      echo "  *:v1.1.0) [ -e '$tmp/old-manifest-lost' ] && { echo '{\"manifests\":[{\"digest\":\"$AMD\",\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}},{\"digest\":\"sha256:dddd\",\"platform\":{\"os\":\"linux\",\"architecture\":\"arm64\"}}]}'; exit 0; } ;;"
+      echo "  *@sha256:dddd) echo 'Error: GET x: MANIFEST_UNKNOWN: manifest unknown' >&2; exit 1 ;;"
+      echo "  *@$ARM) [ -e '$tmp/platform-manifest-error' ] && { echo 'Error: GET x: unexpected status code 503 Service Unavailable' >&2; exit 1; }"
+      echo "    [ -e '$tmp/platform-manifest-404' ] && { echo 'Error: GET x: unexpected status code 404 Not Found' >&2; exit 1; }"
+      echo "    ;;"
+      echo "esac; case \"\$2\" in"
       echo "  *@$ARM) [ -e '$tmp/no-platform-manifest' ] && { echo MANIFEST_UNKNOWN >&2; exit 1; }; echo '{}'; exit 0 ;;"
       echo "  *@sha256:*) echo '{}'; exit 0 ;;"
       echo "  *-amd64|*-arm64)"
@@ -586,7 +610,7 @@ esac
 STUB
   chmod +x "$tmp/cosign"
 
-  reset() { rm -f "$tmp"/no-platform-manifest "$tmp"/arch-tag-gone "$tmp"/arch-tag-error "$tmp"/no-digest "$tmp"/no-platform-sig "$tmp"/no-image "$tmp"/no-arm "$tmp"/no-sig "$tmp"/no-att "$tmp"/empty-att "$tmp"/bad-subject "$tmp"/identity.log; write_crane; }
+  reset() { rm -f "$tmp"/old-manifest-lost "$tmp"/platform-manifest-error "$tmp"/platform-manifest-404 "$tmp"/no-platform-manifest "$tmp"/arch-tag-gone "$tmp"/arch-tag-error "$tmp"/no-digest "$tmp"/no-platform-sig "$tmp"/no-image "$tmp"/no-arm "$tmp"/no-sig "$tmp"/no-att "$tmp"/empty-att "$tmp"/bad-subject "$tmp"/identity.log; write_crane; }
   run() { rc=0; out="$(run_checks 2>&1)" || rc=$?; }
 
   CRANE="$tmp/crane"; COSIGN="$tmp/cosign"
@@ -854,8 +878,12 @@ STUB
 
   echo "case: swept window bounds and dedupe"
   reset; ATTEST_SWEPT_COUNT=1; swept "$tmp/swept" 1
-  check "ATTEST_SWEPT_COUNT bounds the old releases checked, newest first" \
-    "$([ "$(headers v1.2.0)" -eq 1 ] && [ "$(headers v1.1.0)" -eq 0 ] && echo 0 || echo 1)"
+  check "ATTEST_SWEPT_COUNT bounds the old releases verified in full, newest first; the rest are manifests only" \
+    "$(has '== v1.2.0 (swept window: older than' && has '== v1.1.0 (older than 90 days, outside the swept window: manifests only)' && has '4 attestation(s) verified, 6 platform manifest(s) read' && has ':v1.1.0-arm64: per-arch tag present' && [ "$(headers v1.0.0)" -eq 0 ] && echo 0 || echo 1)"
+  : > "$tmp/old-manifest-lost"; swept "$tmp/swept" 1
+  check "a release outside the window that lost a platform manifest still fails" \
+    "$([ "$rc" -eq 1 ] && has 'check-release-attestations: 1 failure(s).' && has 'backend:v1.1.0: index references a linux/arm64 platform manifest that is gone: reg.example.com/v/v/backend@sha256:dddd' && echo 0 || echo 1)"
+  reset
   ATTEST_SWEPT_COUNT=3; ATTEST_SWEPT_DAYS=70; swept "$tmp/swept" 1
   check "ATTEST_SWEPT_DAYS moves the threshold" "$([ "$(headers v1.2.5)" -eq 1 ] && echo 0 || echo 1)"
   ATTEST_SWEPT_DAYS=90; swept "$tmp/swept" 3
@@ -898,6 +926,19 @@ STUB
   reset; : > "$tmp/no-platform-manifest"; run
   check "exits 1 and says the manifest is gone, not the signature" \
     "$([ "$rc" -eq 1 ] && has 'backend:v1.2.0: index references a linux/arm64 platform manifest that is gone' && ! has 'no verifying' && echo 0 || echo 1)"
+
+  ATTEST_SWEPT_COUNT=0; swept "$tmp/pre" 3
+  check "with no swept window, old manifests are still read and a lost one fails" \
+    "$([ "$rc" -eq 1 ] && has 'outside the swept window: manifests only' && has 'platform manifest that is gone' && echo 0 || echo 1)"
+  ATTEST_SWEPT_COUNT=3
+
+  echo "case: platform manifest lookup errors are not reported as a deletion"
+  reset; : > "$tmp/platform-manifest-error"; run
+  check "a registry error fails as not readable, never as gone" \
+    "$([ "$rc" -eq 1 ] && has 'backend:v1.2.0: linux/arm64 platform manifest not readable (registry error)' && has '503 Service Unavailable' && ! has 'that is gone' && echo 0 || echo 1)"
+  reset; : > "$tmp/platform-manifest-404"; run
+  check "a 404 reads as gone" \
+    "$([ "$rc" -eq 1 ] && has 'platform manifest that is gone' && ! has '(registry error)' && echo 0 || echo 1)"
 
   echo "case: nothing old enough"
   reset; swept "$tmp/repo" 3
